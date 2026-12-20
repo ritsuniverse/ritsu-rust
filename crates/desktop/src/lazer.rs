@@ -16,12 +16,15 @@ struct Row {
     audio: String,
     background: Option<String>,
     hits: [Option<String>; 4],
+    #[serde(default)]
+    samples: std::collections::HashMap<String, String>,
 }
 
 struct Assets {
     audio: PathBuf,
     background: Option<PathBuf>,
     hits: [Option<PathBuf>; 4],
+    samples: std::collections::HashMap<String, String>,
 }
 
 pub struct Store {
@@ -73,6 +76,10 @@ fn checked(base: &Path, path: &Path) -> Option<PathBuf> {
 }
 
 impl Store {
+    pub fn sample(&self, index: usize, name: &str) -> Option<PathBuf> {
+        let hash = self.assets[index].samples.get(&name.to_lowercase())?;
+        checked(&self.files, &hashed(&self.files, hash)?)
+    }
     fn resolve(&self, path: &Path) -> Result<PathBuf, String> {
         checked(&self.files, path).ok_or_else(|| {
             "Missing lazer file. Refresh the linked library or check the storage folder.".into()
@@ -171,6 +178,7 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
             audio,
             background: asset(row.background),
             hits: row.hits.map(asset),
+            samples: row.samples,
         });
         library.maps.push(MapInfo {
             title: row.title,

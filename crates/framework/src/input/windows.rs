@@ -9,7 +9,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::{
-    Foundation::{HWND, POINT},
+    Foundation::{HWND, POINT, WAIT_TIMEOUT},
     Graphics::Gdi::ScreenToClient,
     System::SystemInformation::GetTickCount64,
     UI::{
@@ -62,7 +62,7 @@ impl Shared {
 }
 
 enum Control {
-    Enable(Sender<bool>),
+    Enable([u16; 2], Sender<bool>),
     Disable,
     Shutdown,
 }
@@ -75,6 +75,7 @@ pub(crate) struct Capture {
     requested: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
     wanted: bool,
+    keys: [u16; 2],
 }
 
 impl Capture {
@@ -102,6 +103,7 @@ impl Capture {
             requested,
             worker: Some(worker),
             wanted: false,
+            keys: [VK_Z, VK_X],
         })
     }
 
@@ -114,7 +116,7 @@ impl Capture {
 
         if enabled {
             let (reply, result) = mpsc::channel();
-            if !self.post(Control::Enable(reply))
+            if !self.post(Control::Enable(self.keys, reply))
                 || !result.recv_timeout(COMMAND_TIMEOUT).unwrap_or(false)
             {
                 self.requested.store(false, Ordering::Release);
@@ -125,6 +127,10 @@ impl Capture {
             self.shared.lock().unwrap().deactivate(false);
             self.post(Control::Disable);
         }
+    }
+
+    pub(crate) fn set_keys(&mut self, keys: [u16; 2]) {
+        self.keys = keys;
     }
 
     fn post(&self, command: Control) -> bool {
@@ -211,14 +217,46 @@ fn capture_loop(
     let mut previous_devices = Vec::new();
     let mut held = HeldButtons::default();
     let mut enabled_tick = 0u32;
+    let mut keys = [VK_Z, VK_X];
+    let mut last_cursor = None;
     let mut message = MSG::default();
 
-    'messages: while unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } > 0 {
+    'messages: loop {
+        // Standard tablet drivers may only update the OS cursor and synthesize
+        // Windows mouse buttons, without emitting raw mouse packets.
+        // Poll while gameplay is focused, independently of the render interval.
+        if registered
+            && unsafe {
+                MsgWaitForMultipleObjectsEx(0, null(), 2, QS_ALLINPUT, MWMO_INPUTAVAILABLE)
+            } == WAIT_TIMEOUT
+        {
+            if unsafe { GetForegroundWindow() != main_window } {
+                unregister(window, &mut registered, &previous_devices);
+                shared.lock().unwrap().deactivate(true);
+            } else if requested.load(Ordering::Acquire) {
+                let events = poll_cursor(main_window, &mut last_cursor, &mut held);
+                let mut state = shared.lock().unwrap();
+                for event in events.into_iter().flatten() {
+                    if !state.active || !requested.load(Ordering::Acquire) {
+                        break;
+                    }
+                    if !state.push(event) {
+                        unregister(window, &mut registered, &previous_devices);
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        if unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } <= 0 {
+            break;
+        }
         match message.message {
             COMMAND => {
                 for command in controls.try_iter() {
                     match command {
-                        Control::Enable(reply) => {
+                        Control::Enable(new_keys, reply) => {
+                            keys = new_keys;
                             let focused = unsafe { GetForegroundWindow() == main_window };
                             if focused && requested.load(Ordering::Acquire) {
                                 previous_devices = original_registrations();
@@ -233,9 +271,10 @@ fn capture_loop(
                                 state.active = registered;
                                 state.focus_lost = !focused;
                                 if registered {
-                                    held.reset(current_held());
+                                    held.reset(current_held(keys));
+                                    last_cursor = cursor(main_window);
                                     enabled_tick = unsafe { GetTickCount64() as u32 };
-                                    if let Some(pos) = cursor(main_window) {
+                                    if let Some(pos) = last_cursor {
                                         state.push(RawEvent {
                                             at: Instant::now(),
                                             physical_pos: pos,
@@ -272,12 +311,13 @@ fn capture_loop(
                         && message.time.wrapping_sub(enabled_tick) <= i32::MAX as u32
                     {
                         let at = message_instant(message.time);
-                        let events = raw_events(message.lParam, main_window, at, &mut held);
+                        let events = raw_events(message.lParam, main_window, at, &mut held, keys);
                         let mut state = shared.lock().unwrap();
                         for event in events.into_iter().flatten() {
                             if !state.active || !requested.load(Ordering::Acquire) {
                                 break;
                             }
+                            last_cursor = Some(event.physical_pos);
                             if !state.push(event) {
                                 unregister(window, &mut registered, &previous_devices);
                                 break;
@@ -354,10 +394,10 @@ fn unregister(window: HWND, registered: &mut bool, previous: &[RAWINPUTDEVICE]) 
     }
 }
 
-fn current_held() -> u8 {
+fn current_held(keys: [u16; 2]) -> u8 {
     // Only the four gameplay buttons are queried, and only on foreground game
     // activation. A held key doesn't count as a fresh key press after retry.
-    [VK_Z, VK_X, VK_LBUTTON, VK_RBUTTON]
+    [keys[0], keys[1], VK_LBUTTON, VK_RBUTTON]
         .into_iter()
         .enumerate()
         .fold(0, |mask, (index, key)| {
@@ -376,6 +416,37 @@ fn cursor(main_window: HWND) -> Option<[i32; 2]> {
     } else {
         None
     }
+}
+
+fn poll_cursor(
+    main_window: HWND,
+    last_position: &mut Option<[i32; 2]>,
+    held: &mut HeldButtons,
+) -> [Option<RawEvent>; 3] {
+    let mut events = [None; 3];
+    let Some(pos) = cursor(main_window) else {
+        return events;
+    };
+    let at = Instant::now();
+    if *last_position != Some(pos) {
+        events[0] = Some(RawEvent {
+            at,
+            physical_pos: pos,
+            kind: GameplayInputKind::Move,
+        });
+        *last_position = Some(pos);
+    }
+    for (index, key) in [VK_LBUTTON, VK_RBUTTON].into_iter().enumerate() {
+        let pressed = unsafe { GetAsyncKeyState(key as i32) } < 0;
+        if let Some(kind) = held.transition(4 << index, pressed) {
+            events[index + 1] = Some(RawEvent {
+                at,
+                physical_pos: pos,
+                kind,
+            });
+        }
+    }
+    events
 }
 
 fn message_instant(message_tick: u32) -> Instant {
@@ -397,6 +468,7 @@ fn raw_events(
     main_window: HWND,
     at: Instant,
     held: &mut HeldButtons,
+    keys: [u16; 2],
 ) -> [Option<RawEvent>; 5] {
     let mut result = [None; 5];
     let mut input = RAWINPUT::default();
@@ -420,11 +492,10 @@ fn raw_events(
         {
             // The type and size are checked before reading the union.
             let keyboard = unsafe { input.data.keyboard };
-            let mask = match keyboard.VKey {
-                VK_Z => 1,
-                VK_X => 2,
-                _ => return result,
+            let Some(index) = keys.iter().position(|key| *key == keyboard.VKey) else {
+                return result;
             };
+            let mask = 1 << index;
             let pressed = keyboard.Flags & RI_KEY_BREAK as u16 == 0;
             if let Some(kind) = held.transition(mask, pressed)
                 && let Some(pos) = cursor(main_window)

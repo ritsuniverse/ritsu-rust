@@ -65,9 +65,11 @@ internal static class LazerCatalog
                     return null;
                 }).ToArray();
 
+                var samples = files.Where(pair => Path.GetExtension(pair.Key).ToLowerInvariant() is ".wav" or ".mp3" or ".ogg")
+                    .ToDictionary(pair => pair.Key.ToLowerInvariant(), pair => pair.Value);
                 foreach (var beatmap in difficulties)
                 {
-                    var entry = ReadEntry(beatmap, files, hitHashes, storage);
+                    var entry = ReadEntry(beatmap, files, hitHashes, samples, storage);
                     if (entry != null)
                         Console.WriteLine(JsonSerializer.Serialize(entry));
                 }
@@ -94,6 +96,7 @@ internal static class LazerCatalog
         IRealmObjectBase beatmap,
         Dictionary<string, string> files,
         string?[] hitHashes,
+        Dictionary<string,string> samples,
         string storage)
     {
         var fields = beatmap.DynamicApi;
@@ -123,7 +126,7 @@ internal static class LazerCatalog
             map,
             audio,
             ResolveFile(files, meta.Get<string>("BackgroundFile"), storage),
-            hitHashes);
+            hitHashes, samples);
     }
 
     private static string? ResolveFile(Dictionary<string, string> files, string? name, string storage)
@@ -149,5 +152,5 @@ internal static class LazerCatalog
         string map,
         string audio,
         string? background,
-        string?[] hits);
+        string?[] hits, Dictionary<string,string> samples);
 }

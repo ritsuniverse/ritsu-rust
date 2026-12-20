@@ -10,6 +10,15 @@ Trois difficultés originales de First Light sont fournies. Warmup propose des c
 
 Open folder lit des fichiers .osu standard extraits et leur audio local MP3, WAV ou Ogg Vorbis. Utiliser un petit dossier de confiance. Analyse synchrone jusqu’à cinq niveaux. Un chemin de dossier peut aussi être passé comme premier argument. Les données propres au prototype sont dans `%LOCALAPPDATA%/RitsuRust/local-001`. Ce profil neuf conserve le dossier choisi, le meilleur score et le dernier replay interne de chaque difficulté. Les fichiers sources restent en lecture seule.
 
+## Régler le jeu
+
+Ouvrir **Settings** dans Song select ou pendant la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. Échap ou **Back** annule les changements en cours.
+
+- **Controls** permet de choisir deux lettres distinctes (Z/X par défaut, R réservé au retry), les boutons de souris et la sensibilité. Le stylet passe par le curseur Windows. Pour une tablette en position absolue, commencer à 1×. En dessous de 1×, la sensibilité remonte vers les bords pour garder tout le terrain accessible.
+- **Gameplay** règle la taille du curseur, l’assombrissement et le décalage entre −300 et +300 ms. Une valeur positive retarde les objets par rapport au son. Après un changement en pause, recommencer la map pour un essai à décalage constant.
+- **Audio** sépare musique et effets. Les samples de map ont priorité sur le skin. Les banques normal, soft et drum, les suffixes, les fichiers personnalisés et les volumes par objet sont pris en charge pour les frappes et les points de slider. Les boucles continues restent à compléter.
+- **Display** propose plein écran et limite de 30 à 1 000 FPS ou illimitée. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows.
+
 ## Lier osu!lazer sous Windows
 
 Extraire tout le ZIP en gardant le sous-dossier `lazer` à côté de `ritsu-desktop.exe`. Depuis les sources, exécuter `./tools/package-windows.ps1` avec le SDK .NET prenant en charge net8.0 pour produire le paquet et installer le lecteur dans `target/release/lazer`. Le jeu local fonctionne aussi sans lecteur.
@@ -30,7 +39,7 @@ La barre de vie suit la difficulté HP de la map. Les pauses de la map interromp
 
 Le terrain reprend le style Argon avec fonds PNG/JPEG locaux assombris, couleurs de combo, animations des jugements, traînée, indicateurs de précision, sliders et spinners. La musique pilote une horloge interpolée via rodio. Les sons normal-hitnormal, normal-hitwhistle, normal-hitfinish et normal-hitclap du dossier peuvent remplacer les quatre effets intégrés.
 
-Le score standardisé tient compte de la précision pondérée, du combo, des ticks, des fins de sliders et des bonus. Les fichiers v2 utilisent ce barème. Les scores et replays v1 restent intacts et ne sont plus affichés. Sous Windows en partie au premier plan, un thread Raw Input reçoit le clavier et la souris. Les événements sont replacés sur l’horloge audio puis traités dans l’ordre avec une simulation au pas de 1 ms entre les changements. Le rendu et le déclenchement audio des jugements restent liés aux mises à jour de la fenêtre. Si la capture native est indisponible, le chemin egui conserve une précision à l’image. Le jeu reste en standard sans mods. La parité complète avec le client C#, les PP, les replays .osr, et les archives .osz restent à réaliser.
+Le score standardisé tient compte de la précision pondérée, du combo, des ticks, des fins de sliders et des bonus. Les fichiers v2 utilisent ce barème. Les scores et replays v1 restent intacts et ne sont plus affichés. Sous Windows en partie au premier plan, un thread Raw Input reçoit le clavier et la souris. Les événements sont replacés sur l’horloge audio puis traités dans l’ordre avec une simulation au pas de 1 ms entre les changements. Un thread de simulation traite les entrées natives et lance les effets entre deux images. La boucle graphique et la simulation synchronisent leur accès à la partie. Les replays sont avancés depuis la boucle graphique. Si la capture native est indisponible, le chemin egui conserve une précision à l’image. Le jeu reste en standard sans mods. La parité complète avec le client C#, les PP, les replays .osr, et les archives .osz restent à réaliser.
 
 ## Vérifier
 
@@ -44,6 +53,14 @@ cargo run --release --locked -p ritsu-desktop -- --self-test
 Ajouter un chemin de skin après `--self-test` pour vérifier son chargement. Utiliser `--self-test-fail` à la place pour laisser passer les notes et vérifier le redémarrage. Le test standard ouvre une fenêtre avec son, utilise un profil temporaire, injecte des entrées, vérifie les dix redémarrages et compare les jugements de Pulse avec la relecture. Il écrit des captures PNG du jeu dans le dossier temporaire du système. Aucun accès aux scores de l’installation classique.
 
 Pour vérifier la liaison avec un profil temporaire, exécuter `./target/Ritsu-Windows/ritsu-desktop.exe --self-test-lazer "$env:APPDATA/osu"` après la création du paquet. Ce test analyse toutes les difficultés standard référencées, lance un morceau, puis vérifie la mise à jour, la réouverture et la déconnexion.
+
+### Comparaison objet par objet
+
+Depuis le dépôt, avec les DLL de référence compilées (voir docs/status.md), exécuter `./tools/compare.ps1`. Le script teste trois difficultés sur quatre séquences générées. Pour une partie enregistrée dans le profil Rust, utiliser `./tools/compare.ps1 -Map 'chemin/vers/map.osu' -Trace 'chemin/vers/v2-….json'`. Le chemin du fichier sans extension de lazer est accepté. Le contenu de la map doit correspondre au replay v2.
+
+Les deux moteurs reçoivent les mêmes événements. L’adaptateur C# sans fenêtre s’appuie sur les DLL Ritsu pour les trajectoires, fenêtres de frappe, rotations, score et santé. Il simule lui-même le routage des touches et le suivi. Un écart donne l’objet, son sous-index (0 pour une tête, un cercle ou un spinner), le jugement, le temps, la vie et le score. Le script échoue si une différence est détectée. Les limites de cet essai sont détaillées dans le suivi.
+
+`./target/Ritsu-Windows/ritsu-desktop.exe --self-test-live` vérifie les paramètres et une interruption volontaire du rendu avec un profil temporaire. Garder la fenêtre au premier plan.
 
 [Suivi des vérifications](docs/status.md) · [Plan approuvé](docs/ritsu-rust-mvp.md) · [Plan général](docs/ritsu-rust.md)
 

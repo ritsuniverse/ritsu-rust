@@ -1,6 +1,10 @@
+mod bank;
 mod lazer;
 mod library;
+mod live;
+mod settings;
 mod smoke;
+mod trace;
 use egui::{Context, Event, Key, PointerButton};
 use library::*;
 use ritsu_core::*;
@@ -8,6 +12,8 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    settings: Settings,
+    bank: bank::Bank,
     synthetic: bool,
     sounds_dirty: bool,
     ui: ritsu_client::Client,
@@ -57,7 +63,13 @@ impl App {
                 }
             }
         }
+        let settings = settings::load(&lib.dir).unwrap_or_else(|e| {
+            error = Some(format!("Settings reset for this session: {e}"));
+            Settings::default()
+        });
         Ok(Self {
+            settings,
+            bank: bank::Bank::default(),
             link,
             synthetic: false,
             sounds_dirty: true,
@@ -89,6 +101,7 @@ impl App {
             (vec![], None)
         };
         self.ui.set_background(chart.background.as_deref());
+        self.bank = bank::Bank::new(&chart, &self.lib, self.selected, &self.ui, audio);
         audio.play(&chart.audio)?;
         audio.set_gameplay_input(!self.synthetic && !replay);
         self.chart = Some(chart);
@@ -101,10 +114,28 @@ impl App {
         Ok(())
     }
     fn command(&mut self, action: Action, audio: &mut Audio) -> Result<(), String> {
-        if self.link.busy() && !matches!(action, Action::Skin(_) | Action::None) {
+        if self.link.busy()
+            && !matches!(action, Action::Skin(_) | Action::Settings(_) | Action::None)
+        {
             return Ok(());
         }
         match action {
+            Action::Settings(s) => {
+                let persist = || {
+                    settings::validate(&s)?;
+                    atomic(
+                        &self.lib.dir.join("settings.json"),
+                        &serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?,
+                    )
+                };
+                if let Err(e) = persist() {
+                    self.error = Some(e);
+                    return Ok(());
+                }
+                settings::apply(&s, audio);
+                self.settings = s;
+                self.error = None;
+            }
             Action::LinkLazer(path) => {
                 self.error = None;
                 self.link.start(self.lib.dir.clone(), path);
@@ -158,7 +189,12 @@ impl App {
                 self.screen = Screen::Paused;
                 if self.playback.is_none() {
                     self.record(Frame {
-                        ms: audio.position_ms(),
+                        ms: live::time(
+                            &self.settings,
+                            audio.position_ms(),
+                            self.chart.as_ref().unwrap().info.duration_ms,
+                        )
+                        .max(self.game.input.ms),
                         keys: 0,
                         ..self.game.input
                     })
@@ -176,14 +212,12 @@ impl App {
         Ok(())
     }
     fn record(&mut self, f: Frame) {
-        self.game.step(self.chart.as_ref().unwrap(), f);
-        if self
-            .frames
-            .last()
-            .is_none_or(|last| last.keys != f.keys || last.pos != f.pos)
-        {
-            self.frames.push(f)
-        }
+        live::record(
+            &mut self.game,
+            &mut self.frames,
+            self.chart.as_ref().unwrap(),
+            f,
+        )
     }
     fn raw_events(
         &mut self,
@@ -191,31 +225,20 @@ impl App {
         rect: egui::Rect,
         now: f64,
     ) {
-        let mut f = self.game.input;
-        for event in events {
-            f.ms = event.ms.clamp(f.ms, now);
-            f.pos = [
-                (event.pos[0] - rect.left()) * 512. / rect.width().max(1.),
-                (event.pos[1] - rect.top()) * 384. / rect.height().max(1.),
-            ];
-            if let ritsu_framework::GameplayInputKind::Button { mask, pressed } = event.kind {
-                if pressed {
-                    f.keys |= mask
-                } else {
-                    f.keys &= !mask
-                }
-            }
-            self.record(f);
-            if self.game.health.failed {
-                return;
-            }
-        }
-        self.record(Frame { ms: now, ..f });
+        live::raw(
+            &mut self.game,
+            &mut self.frames,
+            self.chart.as_ref().unwrap(),
+            &self.settings,
+            events,
+            rect,
+            now,
+        )
     }
     fn advance(&mut self, ctx: &Context, audio: &mut Audio) {
         let duration = self.chart.as_ref().unwrap().info.duration_ms;
         let raw = audio.drain_gameplay_input();
-        let now = audio.position_ms().min(duration + 1000.);
+        let now = live::time(&self.settings, audio.position_ms(), duration).max(self.game.input.ms);
         self.game.sounds.clear();
         if let Some((index, _)) = &mut self.playback {
             let c = self.chart.as_ref().unwrap();
@@ -237,12 +260,8 @@ impl App {
             self.raw_events(events, ritsu_client::field(ctx.screen_rect()), now);
         } else {
             let rect = ritsu_client::field(ctx.screen_rect());
-            let convert = |p: egui::Pos2| {
-                [
-                    (p.x - rect.left()) * 512. / rect.width().max(1.),
-                    (p.y - rect.top()) * 384. / rect.height().max(1.),
-                ]
-            };
+            let gain = self.settings.sensitivity;
+            let convert = |p: egui::Pos2| live::convert([p.x, p.y], rect, gain);
             let mut f = Frame {
                 ms: now,
                 ..self.game.input
@@ -264,8 +283,8 @@ impl App {
                             f.pos = convert(pos);
                             (
                                 match button {
-                                    PointerButton::Primary => 4,
-                                    PointerButton::Secondary => 8,
+                                    PointerButton::Primary if self.settings.mouse_buttons => 4,
+                                    PointerButton::Secondary if self.settings.mouse_buttons => 8,
                                     _ => continue,
                                 },
                                 pressed,
@@ -277,10 +296,15 @@ impl App {
                             repeat: false,
                             ..
                         } => (
-                            match key {
-                                Key::Z => 1,
-                                Key::X => 2,
-                                _ => continue,
+                            if let Some(i) = self
+                                .settings
+                                .keys
+                                .iter()
+                                .position(|k| key.name() == k.to_string())
+                            {
+                                1 << i
+                            } else {
+                                continue;
                             },
                             pressed,
                         ),
@@ -303,9 +327,7 @@ impl App {
             });
             self.record(f);
         }
-        for mask in self.game.sounds.drain(..) {
-            audio.hit_sample(mask)
-        }
+        self.bank.play(audio, &mut self.game);
         if self.game.health.failed && self.playback.is_none() {
             audio.stop();
             self.screen = Screen::Results;
@@ -343,7 +365,7 @@ impl App {
             } else {
                 self.advance(ctx, audio)
             }
-        } else if ctx.input(|i| i.key_pressed(Key::Escape)) {
+        } else if !self.ui.settings_open() && ctx.input(|i| i.key_pressed(Key::Escape)) {
             command = match self.screen {
                 Screen::Paused => Action::Resume,
                 Screen::Results => Action::Back,
@@ -356,6 +378,7 @@ impl App {
             objects = self.game.render_objects(chart, now)
         }
         let view = View {
+            settings: &self.settings,
             screen: self.screen,
             maps: &self.lib.maps,
             lazer_linked: self.link.root.as_deref(),
@@ -401,6 +424,15 @@ impl App {
 fn main() -> Result<(), String> {
     if std::env::args_os()
         .nth(1)
+        .is_some_and(|s| s == "--self-test-live")
+    {
+        return smoke::live_test();
+    }
+    if std::env::args_os().nth(1).is_some_and(|s| s == "--trace") {
+        return trace::run();
+    }
+    if std::env::args_os()
+        .nth(1)
         .is_some_and(|s| s == "--self-test-lazer")
     {
         return smoke::lazer(
@@ -422,7 +454,16 @@ fn main() -> Result<(), String> {
         .join("RitsuRust")
         .join("local-001");
     let mut app = App::new(dir, std::env::args_os().nth(1).map(PathBuf::from))?;
-    ritsu_framework::run(move |ctx, audio| app.frame(ctx, audio))
+    let slot = live::Slot::default();
+    let mut init = false;
+    ritsu_framework::run_shared(settings::options(&app.settings), move |ctx, audio| {
+        if !init {
+            settings::apply(&app.settings, &mut audio.lock().unwrap());
+            live::spawn(&slot, audio);
+            init = true
+        }
+        app.spawn_frame(ctx, audio, &slot);
+    })
 }
 #[cfg(test)]
 mod tests;

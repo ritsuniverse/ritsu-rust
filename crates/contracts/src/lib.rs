@@ -20,6 +20,7 @@ pub enum Screen {
 pub enum Action {
     #[default]
     None,
+    Settings(Settings),
     Folder(PathBuf),
     LinkLazer(PathBuf),
     RefreshLazer,
@@ -83,7 +84,40 @@ impl Stats {
         }
     }
 }
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub keys: [char; 2],
+    pub offset_ms: i32,
+    pub sensitivity: f32,
+    pub cursor_scale: f32,
+    pub fps: u32,
+    pub vsync: bool,
+    pub fullscreen: bool,
+    pub music: f32,
+    pub effects: f32,
+    pub mouse_buttons: bool,
+    pub dim: f32,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            keys: ['Z', 'X'],
+            offset_ms: 0,
+            sensitivity: 1.,
+            cursor_scale: 1.,
+            fps: 0,
+            vsync: false,
+            fullscreen: false,
+            music: 1.,
+            effects: 1.,
+            mouse_buttons: true,
+            dim: 0.78,
+        }
+    }
+}
 pub struct View<'a> {
+    pub settings: &'a Settings,
     pub screen: Screen,
     pub maps: &'a [MapInfo],
     pub selected: usize,

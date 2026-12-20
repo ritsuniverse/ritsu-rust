@@ -278,3 +278,79 @@ pub fn lazer(root: PathBuf) -> Result<(), String> {
         }
     })
 }
+/// Exercise real Windows capture, settings persistence and a blocked render loop.
+pub fn live_test() -> Result<(), String> {
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let mut app = App::new(dir.path().into(), None)?;
+    let slot = live::Slot::default();
+    let mut frame = 0;
+    let mut capture = false;
+    let preferences = Settings {
+        keys: ['D', 'F'],
+        music: 0.25,
+        effects: 0.5,
+        fps: 120,
+        offset_ms: 20,
+        ..Settings::default()
+    };
+    ritsu_framework::run_shared(settings::options(&preferences), move |ctx, shared| {
+        frame += 1;
+        ctx.input(|i| {
+            for e in &i.events {
+                if let Event::Screenshot { image, .. } = e {
+                    let bytes: Vec<_> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
+                    let output = std::env::temp_dir()
+                        .join(format!("ritsu-{}-settings.png", std::process::id()));
+                    image::save_buffer(
+                        &output,
+                        &bytes,
+                        image.width() as u32,
+                        image.height() as u32,
+                        image::ColorType::Rgba8,
+                    )
+                    .unwrap();
+                    eprintln!("Screenshot {}", output.display());
+                    capture = true;
+                }
+            }
+        });
+        if frame == 1 {
+            live::spawn(&slot, shared);
+            app.command(
+                Action::Settings(preferences.clone()),
+                &mut shared.lock().unwrap(),
+            )
+            .unwrap();
+            app = App::new(dir.path().into(), None).unwrap();
+            assert_eq!(app.settings, preferences);
+            app.ui.open_settings(&app.settings);
+        }
+        if frame == 7 {
+            ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+        }
+        if frame == 16 {
+            assert!(capture);
+            app = App::new(dir.path().into(), None).unwrap();
+            app.command(Action::Play, &mut shared.lock().unwrap())
+                .unwrap();
+        }
+        app.spawn_frame(ctx, shared, &slot);
+        if frame == 35 {
+            let time = || {
+                slot.lock()
+                    .unwrap()
+                    .as_ref()
+                    .expect("game must have foreground focus")
+                    .game
+                    .input
+                    .ms
+            };
+            let before = time();
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            let elapsed = time() - before;
+            eprintln!("Simulation advanced {elapsed}ms while the render thread slept 150ms");
+            assert!(elapsed > 60.);
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+        }
+    })
+}

@@ -21,6 +21,14 @@ const GRAPHICS: &[&str] = &[
     "sliderendcircle",
     "sliderendcircleoverlay",
     "sliderb",
+    "sliderb-nd",
+    "sliderb-spec",
+    "scorebar-bg",
+    "scorebar-colour",
+    "scorebar-marker",
+    "scorebar-ki",
+    "scorebar-kidanger",
+    "scorebar-kidanger2",
     "sliderfollowcircle",
     "sliderscorepoint",
     "reversearrow",
@@ -53,6 +61,7 @@ pub(super) struct Skin {
     pub slider_border: Option<Color32>,
     pub slider_track: Option<Color32>,
     pub slider_ball_tint: bool,
+    pub slider_ball_colour: Option<Color32>,
     pub cursor_expand: bool,
     pub cursor_centre: bool,
     pub cursor_rotate: bool,
@@ -125,6 +134,7 @@ impl Skin {
                 "hit300",
                 "sliderscorepoint",
                 "followpoint",
+                "scorebar-colour",
             ] {
                 names.push(format!("{base}-{i}"));
             }
@@ -179,6 +189,7 @@ impl Skin {
         for (base, separator) in [
             ("sliderb", ""),
             ("sliderscorepoint", "-"),
+            ("scorebar-colour", "-"),
             ("followpoint", "-"),
             ("hit0", "-"),
             ("hit50", "-"),
@@ -293,6 +304,7 @@ impl Skin {
                     }
                 }
                 ("colours", "sliderborder") => self.slider_border = rgb(value),
+                ("colours", "sliderball") => self.slider_ball_colour = rgb(value),
                 ("colours", "slidertrackoverride") => self.slider_track = rgb(value),
                 ("colours", key) if key.starts_with("combo") => {
                     if let Ok(index) = key[5..].parse::<usize>()
@@ -672,7 +684,7 @@ mod tests {
     }
 
     fn fixture_ini() -> &'static [u8] {
-        b"[General]\nName: Local fixture\nCursorExpand: 0\nCursorRotate: 0\nAnimationFramerate: 60\n[Colours]\nCombo1: 200, 190, 180 // note\nCombo2: 100,200,30\nSliderBorder: 80,80,80\n[Fonts]\nHitCirclePrefix: digits\nHitCircleOverlap: 15\n"
+        b"[General]\nName: Local fixture\nCursorExpand: 0\nCursorRotate: 0\nAnimationFramerate: 60\n[Colours]\nCombo1: 200, 190, 180 // note\nCombo2: 100,200,30\nSliderBorder: 80,80,80\nSliderBall: 90,100,110\n[Fonts]\nHitCirclePrefix: digits\nHitCircleOverlap: 15\n"
     }
 
     #[test]
@@ -733,6 +745,12 @@ mod tests {
             ("skin/skin.ini", fixture_ini().to_vec()),
             ("skin/cursor@2x.png", png(128, 128)),
             ("skin/digits-1.png", png(30, 40)),
+            ("skin/sliderb-nd.png", png(128, 128)),
+            ("skin/sliderb-spec.png", png(128, 128)),
+            ("skin/scorebar-bg.png", png(280, 30)),
+            ("skin/scorebar-colour-0.png", png(260, 12)),
+            ("skin/scorebar-colour-1.png", png(260, 12)),
+            ("skin/scorebar-marker.png", png(20, 20)),
             ("../ignore.png", png(1, 1)),
         ] {
             archive.start_file(name, opts).unwrap();
@@ -743,6 +761,17 @@ mod tests {
         let skin = Skin::load(&path).unwrap();
         assert_eq!(skin.name, "Local fixture");
         assert_eq!(skin.sprite_size("cursor"), Some(vec2(64., 64.)));
+        assert_eq!(
+            skin.slider_ball_colour,
+            Some(Color32::from_rgb(90, 100, 110))
+        );
+        assert!(skin.has("sliderb-nd") && skin.has("sliderb-spec"));
+        assert_eq!(skin.sprite_size("scorebar-bg"), Some(vec2(280., 30.)));
+        assert_eq!(
+            skin.frame("scorebar-colour", 17.0, "-"),
+            "scorebar-colour-1"
+        );
+        assert!(skin.has("scorebar-marker"));
         assert_eq!(fs::read(&path).unwrap(), original);
         fs::remove_file(path).unwrap();
     }

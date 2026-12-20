@@ -4,6 +4,11 @@ using osu.Game.Rulesets.Osu.Scoring;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.Judgements;
 
+if (args is ["--compare", var path]) {
+    Environment.ExitCode = Compare.Run(path);
+    return;
+}
+
 foreach (string file in args)
 {
     var map = new FlatWorkingBeatmap(file).GetPlayableBeatmap(new OsuRuleset().RulesetInfo);

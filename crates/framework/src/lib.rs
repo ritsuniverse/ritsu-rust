@@ -5,7 +5,9 @@ mod sounds;
 pub use input::{GameplayInput, GameplayInputKind};
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use clock::PlaybackClock;
@@ -25,6 +27,13 @@ pub struct Audio {
     clock: Cell<PlaybackClock>,
     duration_ms: f64,
     buffer_ms: f64,
+    music_volume: f32,
+    effects_volume: f32,
+    fps_limit: Option<u32>,
+    fullscreen_change: Option<bool>,
+    samples: HashMap<PathBuf, SamplesBuffer>,
+    sample_count: usize,
+    gameplay_keys: [u16; 2],
     #[cfg(windows)]
     capture: Option<input::Capture>,
     input_enabled: bool,
@@ -44,6 +53,13 @@ impl Default for Audio {
             clock: Cell::new(PlaybackClock::default()),
             duration_ms: 0.0,
             buffer_ms: 0.0,
+            music_volume: 0.7,
+            effects_volume: 1.0,
+            fps_limit: None,
+            fullscreen_change: None,
+            samples: HashMap::new(),
+            sample_count: 0,
+            gameplay_keys: [90, 88],
             #[cfg(windows)]
             capture: None,
             input_enabled: false,
@@ -94,7 +110,7 @@ impl Audio {
         let samples = decoded.clone();
         self.stop();
         let music = Player::connect_new(self.device.as_ref().unwrap().mixer());
-        music.set_volume(0.7);
+        music.set_volume(self.music_volume);
         self.clock.get_mut().restart(Instant::now());
         music.append(samples);
         self.music = Some(music);
@@ -233,6 +249,90 @@ impl Audio {
         false
     }
 
+    /// Zero is muted; one is full scale. Applied immediately to playing music.
+    pub fn set_volumes(&mut self, music: f32, effects: f32) {
+        self.music_volume = gain(music);
+        self.effects_volume = gain(effects);
+        if let Some(player) = &self.music {
+            player.set_volume(self.music_volume);
+        }
+    }
+
+    pub fn set_fps_limit(&mut self, limit: Option<u32>) {
+        self.fps_limit = limit.filter(|fps| *fps > 0).map(|fps| fps.clamp(1, 1000));
+    }
+
+    pub fn set_fullscreen(&mut self, fullscreen: bool) {
+        self.fullscreen_change = Some(fullscreen);
+    }
+
+    /// Windows virtual-key codes for the two gameplay actions. Apply between
+    /// sessions so the simulation can reset its held-button state.
+    pub fn set_gameplay_keys(&mut self, keys: [u16; 2]) {
+        if self.gameplay_keys == keys
+            || keys[0] == keys[1]
+            || keys.iter().any(|key| !(8..=254).contains(key))
+        {
+            return;
+        }
+        self.gameplay_keys = keys;
+        #[cfg(windows)]
+        if let Some(capture) = &mut self.capture {
+            capture.set_keys(keys);
+        }
+    }
+
+    pub fn clear_samples(&mut self) {
+        self.samples.clear();
+        self.sample_count = 0;
+    }
+
+    pub fn prepare_sample(&mut self, path: &Path) -> Result<(), String> {
+        if self.samples.contains_key(path) {
+            return Ok(());
+        }
+        let decoded = sounds::decode(path, 512 * 1024)?;
+        self.cache_sample(path, decoded)
+    }
+
+    pub fn prepare_sample_bytes(&mut self, name: &Path, bytes: &[u8]) -> Result<(), String> {
+        if self.samples.contains_key(name) {
+            return Ok(());
+        }
+        let decoded = sounds::decode_bytes(bytes, name, 512 * 1024)?;
+        self.cache_sample(name, decoded)
+    }
+
+    fn cache_sample(&mut self, path: &Path, decoded: SamplesBuffer) -> Result<(), String> {
+        // Bounded 64 MiB total, with immutable predecoded samples shared
+        // by playback. Never open a file from the judgement path.
+        if self.sample_count + decoded.len() > 16 * 1024 * 1024 {
+            return Err("The hitsound sample cache is full.".into());
+        }
+        self.sample_count += decoded.len();
+        self.samples.insert(path.to_owned(), decoded);
+        Ok(())
+    }
+
+    pub fn hit_file(&mut self, path: &Path, volume: f32) -> bool {
+        if let (Some(device), Some(sample)) = (&self.device, self.samples.get(path)) {
+            device
+                .mixer()
+                .add(sample.clone().amplify(self.effects_volume * gain(volume)));
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn hit_layer(&mut self, index: usize, volume: f32) {
+        if let (Some(device), Some(sample)) = (&self.device, self.hit_sounds.get(index)) {
+            device
+                .mixer()
+                .add(sample.clone().amplify(self.effects_volume * gain(volume)));
+        }
+    }
+
     pub fn hit(&mut self) {
         self.hit_sample(0);
     }
@@ -240,20 +340,75 @@ impl Audio {
     /// Every successful hit plays normal, with the osu! hit flags adding
     /// whistle (2), finish (4) and clap (8) concurrently.
     pub fn hit_sample(&mut self, bits: u8) {
+        self.hit_sample_volume(bits, 1.0);
+    }
+
+    pub fn hit_sample_volume(&mut self, bits: u8, volume: f32) {
+        let volume = self.effects_volume * gain(volume);
         if let Some(device) = &self.device {
             let mixer = device.mixer();
-            mixer.add(self.hit_sounds[0].clone());
+            mixer.add(self.hit_sounds[0].clone().amplify(volume));
             for (index, sample) in self.hit_sounds.iter().enumerate().skip(1) {
                 if bits & (1 << index) != 0 {
-                    mixer.add(sample.clone());
+                    mixer.add(sample.clone().amplify(volume));
                 }
             }
         }
     }
 }
+fn gain(volume: f32) -> f32 {
+    if volume.is_finite() {
+        volume.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Settings that are applied at window creation. VSync changes require
+/// restarting the native renderer; fullscreen and FPS cap can change live.
+#[derive(Clone, Copy, Debug)]
+pub struct RunOptions {
+    pub vsync: bool,
+    pub fullscreen: bool,
+    pub fps_limit: Option<u32>,
+}
+
+impl Default for RunOptions {
+    fn default() -> Self {
+        Self {
+            vsync: true,
+            fullscreen: false,
+            fps_limit: None,
+        }
+    }
+}
+
+#[derive(Default)]
+struct FramePacer {
+    previous: Option<Instant>,
+}
+
+impl FramePacer {
+    fn wait(&mut self, limit: Option<u32>) {
+        let now = Instant::now();
+        if let (Some(last), Some(fps)) = (self.previous, limit) {
+            let period = Duration::from_secs_f64(1.0 / fps as f64);
+            let deadline = last + period;
+            let remaining = deadline.saturating_duration_since(now);
+            if remaining > Duration::from_micros(300) {
+                std::thread::sleep(remaining - Duration::from_micros(300));
+            }
+            while Instant::now() < deadline {
+                std::hint::spin_loop();
+            }
+        }
+        self.previous = Some(Instant::now());
+    }
+}
 struct Application<F> {
     callback: F,
-    audio: Audio,
+    audio: Arc<Mutex<Audio>>,
+    pacer: FramePacer,
     smoke_frames: Option<u32>,
     last_frame: Option<Instant>,
     frame_intervals: Vec<f64>,
@@ -261,13 +416,29 @@ struct Application<F> {
 
 impl<F> eframe::App for Application<F>
 where
-    F: FnMut(&egui::Context, &mut Audio),
+    F: FnMut(&egui::Context, &Arc<Mutex<Audio>>),
 {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
-        self.audio.input_scale = context.pixels_per_point();
-        (self.callback)(context, &mut self.audio);
+        let limit = {
+            let mut audio = self.audio.lock().unwrap();
+            audio.input_scale = context.pixels_per_point();
+            audio.fps_limit
+        };
+        // Input capture and simulation continue while the render thread waits.
+        self.pacer.wait(limit);
+        (self.callback)(context, &self.audio);
+        let (playing, fullscreen) = {
+            let mut audio = self.audio.lock().unwrap();
+            (
+                audio.clock.get().tick.is_some(),
+                audio.fullscreen_change.take(),
+            )
+        };
+        if let Some(fullscreen) = fullscreen {
+            context.send_viewport_cmd(egui::ViewportCommand::Fullscreen(fullscreen));
+        }
         // Keep the game clock rendering even when the mouse is stationary.
-        if self.smoke_frames.is_some() || self.audio.clock.get().tick.is_some() {
+        if self.smoke_frames.is_some() || playing {
             context.request_repaint()
         } else {
             context.request_repaint_after(Duration::from_millis(32))
@@ -297,6 +468,24 @@ where
 }
 
 pub fn run(app: impl FnMut(&egui::Context, &mut Audio) + 'static) -> Result<(), String> {
+    run_with_options(RunOptions::default(), app)
+}
+
+pub fn run_with_options(
+    options: RunOptions,
+    mut app: impl FnMut(&egui::Context, &mut Audio) + 'static,
+) -> Result<(), String> {
+    run_shared(options, move |context, audio| {
+        app(context, &mut audio.lock().unwrap())
+    })
+}
+
+/// Shared audio and input state for simulations that advance off the render
+/// thread. The callback owns its lock lifetimes; framework waits hold no lock.
+pub fn run_shared(
+    settings: RunOptions,
+    app: impl FnMut(&egui::Context, &Arc<Mutex<Audio>>) + 'static,
+) -> Result<(), String> {
     let smoke_frames = std::env::var("RITSU_SMOKE").ok().map(|value| {
         value
             .parse::<u32>()
@@ -306,19 +495,27 @@ pub fn run(app: impl FnMut(&egui::Context, &mut Audio) + 'static) -> Result<(), 
     });
     let mut options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
+        vsync: settings.vsync,
         viewport: egui::ViewportBuilder::default()
             .with_title("Ritsu")
             .with_inner_size([1280.0, 800.0])
+            .with_fullscreen(settings.fullscreen)
             .with_min_inner_size([800.0, 600.0]),
         ..Default::default()
     };
     // Keep VSync while limiting how many completed frames can queue for presentation.
     options.wgpu_options.desired_maximum_frame_latency = Some(1);
+    options.wgpu_options.present_mode = if settings.vsync {
+        eframe::wgpu::PresentMode::AutoVsync
+    } else {
+        eframe::wgpu::PresentMode::AutoNoVsync
+    };
     eframe::run_native(
         "Ritsu",
         options,
         Box::new(move |creation| {
             let mut audio = Audio::default();
+            audio.set_fps_limit(settings.fps_limit);
             #[cfg(windows)]
             {
                 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -333,7 +530,8 @@ pub fn run(app: impl FnMut(&egui::Context, &mut Audio) + 'static) -> Result<(), 
             }
             Ok(Box::new(Application {
                 callback: app,
-                audio,
+                audio: Arc::new(Mutex::new(audio)),
+                pacer: FramePacer::default(),
                 smoke_frames,
                 last_frame: None,
                 frame_intervals: Vec::new(),
@@ -341,4 +539,53 @@ pub fn run(app: impl FnMut(&egui::Context, &mut Audio) + 'static) -> Result<(), 
         }),
     )
     .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn audio_can_be_shared_with_simulation_thread() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<Arc<Mutex<Audio>>>();
+        let audio = Arc::new(Mutex::new(Audio::default()));
+        let worker_audio = audio.clone();
+        std::thread::spawn(move || {
+            let mut audio = worker_audio.lock().unwrap();
+            audio.set_volumes(0.25, 0.5);
+            audio.set_gameplay_keys([65, 66]);
+        })
+        .join()
+        .unwrap();
+        let audio = audio.lock().unwrap();
+        assert_eq!(audio.music_volume, 0.25);
+        assert_eq!(audio.effects_volume, 0.5);
+        assert_eq!(audio.gameplay_keys, [65, 66]);
+    }
+
+    #[test]
+    fn invalid_options_do_not_break_runtime_state() {
+        let mut audio = Audio::default();
+        audio.set_fps_limit(Some(0));
+        assert_eq!(audio.fps_limit, None);
+        audio.set_fps_limit(Some(2000));
+        assert_eq!(audio.fps_limit, Some(1000));
+        audio.set_volumes(f32::NAN, 1.5);
+        assert_eq!(audio.music_volume, 0.0);
+        assert_eq!(audio.effects_volume, 1.0);
+        audio.set_gameplay_keys([90, 90]);
+        assert_eq!(audio.gameplay_keys, [90, 88]);
+    }
+
+    #[test]
+    fn frame_pacer_enforces_limit_and_can_remove_it() {
+        let mut pacer = FramePacer::default();
+        pacer.wait(Some(100));
+        let first = pacer.previous.unwrap();
+        pacer.wait(Some(100));
+        assert!(pacer.previous.unwrap().duration_since(first) >= Duration::from_millis(10));
+        pacer.wait(None);
+    }
 }

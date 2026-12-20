@@ -19,6 +19,19 @@ pub(super) fn decode(path: &Path, max_samples: usize) -> Result<SamplesBuffer, S
     collect_samples(decoder, max_samples, &path.display().to_string())
 }
 
+pub(super) fn decode_bytes(
+    bytes: &[u8],
+    name: &Path,
+    max_samples: usize,
+) -> Result<SamplesBuffer, String> {
+    if bytes.len() > 2 * 1024 * 1024 {
+        return Err(format!("Sample file too large: {}", name.display()));
+    }
+    let decoder = rodio::Decoder::new(Cursor::new(bytes.to_vec()))
+        .map_err(|error| format!("Cannot decode audio {}: {error}", name.display()))?;
+    collect_samples(decoder, max_samples, &name.display().to_string())
+}
+
 fn collect_samples(
     decoder: impl Source,
     max_samples: usize,

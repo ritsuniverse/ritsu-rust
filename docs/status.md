@@ -39,8 +39,16 @@ Douze comparaisons réussies. Warmup ne contient aucun slider. Cette vérificati
 - Le test de liaison vérifie le rafraîchissement, le redémarrage avec la liaison et le retour à la bibliothèque locale. Empreinte de client.realm identique avant et après. Le lecteur fourni utilise Realm .NET 20.1.0, schéma dynamique et accès en lecture seule. La compatibilité avec tous les schémas reste à vérifier.
 - Tests de liste virtualisée sur 20 000 difficultés synthétiques, recherche après remplacement à taille égale, lecture de fonds sans extension, contrôle des chemins, échec de liaison et conservation des scores locaux entre dossier extrait et magasin de fichiers.
 
+### Phase 1 · comparaison sur entrées communes
+
+- Le script tools/compare.ps1 compare les événements de la trace Rust à une seconde évaluation par tools/reference/Compare.cs. Les résultats Rust ne sont consultés qu’après la construction des jugements de référence. Les horodatages sont comparés à 0,01 ms près, la vie à 0,0001 près, le score et le combo final à l’unité. Le code de sortie signale aussi les événements manquants.
+- Sur Pulse, Turns et Warmup, les cas clean, late, miss et break couvrent 228 jugements. Une première exécution a révélé un bonus de vie attribué à tort à la dernière note. Corrections validées sur ces douze cas. Sur trois difficultés denses de la bibliothèque liée, 8 648 jugements sur traces générées clean concordent après rétablissement de l’arrondi float de LegacyRulesetExtensions sur les vitesses héritées. Les entrées générées peuvent manquer des objets superposés.
+- L’adaptateur reproduit le routage en dehors du client interactif. Les blocages de notes, les appuis simultanés, les spinners et les pauses complexes nécessitent une comparaison supplémentaire avec une session C# réelle. Une divergence peut venir de l’adaptateur. Les bonus du spinner sont contrôlés par leur effet cumulé sur le score.
+- Avec le jeu au premier plan, le test live a constaté 150 ms de progression pendant 150 ms d’arrêt forcé du rendu. Un essai framework à 120 FPS sans synchronisation verticale a donné un intervalle p99 de 9,23 ms sur 120 images. Aucune mesure physique du délai entre l’entrée et la sortie audio ou vidéo.
+- La fenêtre de réglages est accessible en sélection et en pause. Le stylet via curseur OS reste à vérifier sur matériel. La fin de slider peut être validée 36 ms en avance, le son attend maintenant la fin réelle.
+
 ## Prochaines vérifications
 
 1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.
-2. Comparer la vie sur des maps avec objets superposés et spinners. Porter les banques soft et drum, les suffixes et volumes individuels, les options de skin manquantes et les storyboards. L'empilement reproduit la variante moderne à partir du format v6.
+2. Comparer la vie sur des maps avec objets superposés et spinners. Compléter les boucles audio des sliders, les options de skin manquantes et les storyboards. L'empilement reproduit la variante moderne à partir du format v6.
 3. Vérifier tablette, décalages par périphérique, grandes bibliothèques et replays inter-clients séparément. Nathan garde la validation du rendu et de la compatibilité externe.

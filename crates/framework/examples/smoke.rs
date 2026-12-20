@@ -7,7 +7,14 @@ fn main() -> Result<(), String> {
     let mut frame = 0;
     let mut paused_position = 0.0;
     let mut max_source_error = 0.0_f64;
-    ritsu_framework::run(move |ctx, audio| {
+    let options = ritsu_framework::RunOptions {
+        vsync: std::env::var_os("RITSU_NO_VSYNC").is_none(),
+        fullscreen: false,
+        fps_limit: std::env::var("RITSU_FPS_LIMIT")
+            .ok()
+            .and_then(|value| value.parse().ok()),
+    };
+    ritsu_framework::run_with_options(options, move |ctx, audio| {
         frame += 1;
         if let Some(path) = path.as_ref() {
             if automated {

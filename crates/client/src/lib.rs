@@ -1,6 +1,7 @@
 mod background;
 mod gameplay;
 mod library;
+mod settings;
 mod skin;
 mod theme;
 pub use theme::field;
@@ -17,6 +18,7 @@ pub struct Client {
     scroll_target: Option<usize>,
     themed: bool,
     game: gameplay::Gameplay,
+    settings: settings::SettingsPanel,
 }
 
 impl Client {
@@ -37,19 +39,35 @@ impl Client {
     pub fn set_background(&mut self, path: Option<&std::path::Path>) {
         self.game.background.load(path)
     }
+    pub fn open_settings(&mut self, current: &ritsu_contracts::Settings) {
+        self.settings.open(current);
+    }
+
+    pub fn settings_open(&self) -> bool {
+        self.settings.is_open()
+    }
+
     pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         if !self.themed {
             configure(ctx);
             self.themed = true;
         }
 
+        if self.settings.is_open() {
+            return self.settings.show(ctx, view.settings);
+        }
         let mut action = Action::None;
         match view.screen {
             Screen::Select => {
                 self.game.reset();
                 self.selection(ctx, view, &mut action);
             }
-            Screen::Playing | Screen::Paused => self.game.draw(ctx, view, &mut action),
+            Screen::Playing | Screen::Paused => {
+                self.game.draw(ctx, view);
+                if view.screen == Screen::Paused && pause_overlay(ctx, view, &mut action) {
+                    self.open_settings(view.settings);
+                }
+            }
             Screen::Results => {
                 self.game.reset();
                 results(ctx, view, &mut action);
@@ -92,6 +110,9 @@ impl Client {
                         .clicked()
                     {
                         self.data_source.open();
+                    }
+                    if ui.button("Settings").clicked() {
+                        self.open_settings(view.settings);
                     }
                     if view.lazer_busy {
                         ui.spinner();
@@ -190,7 +211,7 @@ impl Client {
                     ui.columns(2, |columns| {
                         columns[0].set_min_height(columns[0].available_height());
                         if let Some(map) = map {
-                            map_summary(&mut columns[0], map);
+                            map_summary(&mut columns[0], map, view.settings);
                         } else {
                             empty_library(&mut columns[0], view);
                         }
@@ -210,6 +231,10 @@ impl Client {
                 }
             });
 
+        if self.settings.is_open() {
+            *action = Action::None;
+            return;
+        }
         if self.data_source.open {
             self.data_source.show(ctx, view, action);
             return;
@@ -385,7 +410,7 @@ fn empty_library(ui: &mut Ui, view: &View<'_>) {
     );
 }
 
-fn map_summary(ui: &mut Ui, map: &MapInfo) {
+fn map_summary(ui: &mut Ui, map: &MapInfo, settings: &ritsu_contracts::Settings) {
     let (header, _) = ui.allocate_exact_size(vec2(ui.available_width(), 160.0), Sense::hover());
     sheared(ui.painter(), header, RAISED, 19.0);
     let mut bounds = header.shrink(24.0);
@@ -424,9 +449,18 @@ fn map_summary(ui: &mut Ui, map: &MapInfo) {
         });
     ui.add_space(16.0);
     ui.label(
-        RichText::new("Aim with the mouse  ·  Hit with Z / X or click")
-            .size(15.)
-            .color(TEXT),
+        RichText::new(format!(
+            "Aim with the mouse  ·  Hit with {} / {}{}",
+            settings.keys[0],
+            settings.keys[1],
+            if settings.mouse_buttons {
+                " or click"
+            } else {
+                ""
+            },
+        ))
+        .size(15.)
+        .color(TEXT),
     );
     ui.label(
         RichText::new(
@@ -447,7 +481,8 @@ fn map_summary(ui: &mut Ui, map: &MapInfo) {
     );
 }
 
-fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) {
+fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool {
+    let mut open_settings = false;
     let screen = ctx.screen_rect();
     ctx.layer_painter(egui::LayerId::new(
         egui::Order::Middle,
@@ -473,6 +508,9 @@ fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) {
                         if action_button(ui, "Resume", true) {
                             *action = Action::Resume;
                         }
+                        if action_button(ui, "Settings", false) {
+                            open_settings = true;
+                        }
                         if action_button(ui, "Retry", false) {
                             *action = Action::Retry;
                         }
@@ -482,6 +520,7 @@ fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) {
                     });
                 });
         });
+    open_settings
 }
 
 fn results(ctx: &Context, view: &View<'_>, action: &mut Action) {
@@ -779,6 +818,7 @@ mod tests {
             ] {
                 let view = View {
                     screen,
+                    settings: &ritsu_contracts::Settings::default(),
                     maps: std::slice::from_ref(&map),
                     selected: 0,
                     library_revision: 1,

@@ -224,7 +224,11 @@ fn tail_window_is_36ms_and_preheld_key_cannot_substitute() {
                     keys,
                 },
             );
+            if j < 2000 {
+                assert!(!g.sounds.contains(&(8, 4)))
+            }
         }
+        assert_eq!(g.sounds.contains(&(8, 4)), tail == 1);
         assert_eq!(g.stats.tail_hits, tail, "early {early}, preheld {other}");
         assert_eq!(g.stats.tick_hits, 3);
     }
@@ -448,4 +452,115 @@ fn raw_events_across_a_long_frame_match_individual_render_updates() {
         (app.game.stats, app.game.health.value, app.frames)
     };
     assert_eq!(run(true), run(false));
+}
+
+#[test]
+fn settings_persist_and_invalid_edits_preserve_previous_values() {
+    let (dir, mut app) = map();
+    let mut audio = Audio::default();
+    let mut settings = Settings {
+        keys: ['A', 'S'],
+        offset_ms: 65,
+        sensitivity: 1.75,
+        fullscreen: true,
+        music: 0.34,
+        ..Default::default()
+    };
+    app.command(Action::Settings(settings.clone()), &mut audio)
+        .unwrap();
+    let expected = settings.clone();
+    settings.keys = ['R', 'R'];
+    app.command(Action::Settings(settings), &mut audio).unwrap();
+    assert!(app.error.is_some());
+    assert_eq!(settings::load(dir.path()).unwrap(), expected);
+    assert_eq!(app.settings, expected);
+}
+
+#[test]
+fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
+    let (_dir, mut app) = map();
+    let chart = Chart::load(&app.lib.files[0]).unwrap();
+    app.settings.offset_ms = 55;
+    app.settings.sensitivity = 2.;
+    app.settings.mouse_buttons = false;
+    let pos = chart.objects[0].pos;
+    app.chart = Some(chart);
+    let events = [4, 1]
+        .into_iter()
+        .map(|mask| ritsu_framework::GameplayInput {
+            ms: 2055.,
+            pos: [(pos[0] + 256.) / 2., (pos[1] + 192.) / 2.],
+            kind: ritsu_framework::GameplayInputKind::Button {
+                mask,
+                pressed: true,
+            },
+        })
+        .collect();
+    app.raw_events(
+        events,
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(512., 384.)),
+        2010.,
+    );
+    let f = app.frames.last().unwrap();
+    assert_eq!((f.ms, f.pos, f.keys), (2000., pos, 1));
+    assert_eq!(app.game.stats.n300, 1);
+    assert_eq!(live::time(&app.settings, 12., 3000.), 0.);
+}
+
+#[test]
+fn legacy_slider_velocity_sample_layers_and_custom_filenames() {
+    let (_dir, app) = map();
+    let file = app.lib.files[0].with_file_name("samples.osu");
+    let base = std::fs::read_to_string(&app.lib.files[0]).unwrap();
+    let header = base.split_once("[TimingPoints]").unwrap().0;
+    let header = header
+        .lines()
+        .map(|line| {
+            if line.starts_with("SliderMultiplier:") {
+                "SliderMultiplier:2.02"
+            } else {
+                line
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&file,format!("{header}\n[TimingPoints]\n879,200,4,2,22,52,1,0\n1279,-192.307692307692,4,2,22,52,0,0\n[HitObjects]\n256,128,1279,6,0,L|256:228,1,52.5200000000001,2|0,3:2|2:0,2:0:0:0:\n280,260,1479,1,2,3:2:0:0:\n200,212,1800,1,0,0:0:0:75:click.wav\n")).unwrap();
+    let c = Chart::load(&file).unwrap();
+    assert_eq!((c.objects[0].end - 36.).ceil(), 1344.);
+    let samples = &c.samples[1][0];
+    assert!(samples
+        .iter()
+        .any(|s| s.name == "drum-hitnormal22" && s.volume == 0.52));
+    assert!(samples
+        .iter()
+        .any(|s| s.name == "soft-hitwhistle22" && s.layer == 1));
+    assert!(c.samples[2][0]
+        .iter()
+        .any(|s| s.name == "click.wav" && s.volume == 0.75));
+}
+
+#[test]
+fn final_note_has_no_unearned_combo_health_bonus() {
+    let (_dir, app) = map();
+    let chart = Chart::load(&app.lib.files[2]).unwrap();
+    let mut game = Game::default();
+    for o in &chart.objects {
+        game.step(
+            &chart,
+            Frame {
+                ms: o.start,
+                pos: o.pos,
+                keys: 1,
+            },
+        );
+        game.step(
+            &chart,
+            Frame {
+                ms: o.start + 1.,
+                pos: o.pos,
+                keys: 0,
+            },
+        );
+    }
+    assert!((game.health.value - 0.95234).abs() < 0.00001);
 }

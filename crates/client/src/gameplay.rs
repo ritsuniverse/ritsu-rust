@@ -1,8 +1,8 @@
 // Argon visual references: osu.Game.Rulesets.Osu/Skinning/Argon and
 // osu.Game/Skinning/ArgonSkin.cs (ppy Pty Ltd, MIT).
-use crate::{duration, pause_overlay, skin::Skin, theme::*};
+use crate::{duration, skin::Skin, theme::*};
 use egui::{Align2, Color32, Context, FontId, Mesh, Painter, Pos2, Rect, Stroke, Vec2, vec2};
-use ritsu_contracts::{Action, Kind, Object, Screen, View};
+use ritsu_contracts::{Kind, Object, Screen, View};
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
 
@@ -36,7 +36,7 @@ impl Gameplay {
         self.previous_note = None;
     }
 
-    pub fn draw(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+    pub fn draw(&mut self, ctx: &Context, view: &View<'_>) {
         if self.last_time.is_some_and(|last| view.time_ms < last) {
             self.reset();
         }
@@ -55,7 +55,9 @@ impl Gameplay {
                 bg.id(),
                 Rect::from_center_size(screen.center(), size * factor),
                 Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
-                Color32::from_gray(77),
+                Color32::from_gray(
+                    ((1.0 - view.settings.dim.clamp(0.0, 1.0)) * 255.0).round() as u8
+                ),
             );
         }
 
@@ -155,14 +157,12 @@ impl Gameplay {
         if view.screen == Screen::Playing {
             ctx.set_cursor_icon(egui::CursorIcon::None);
             self.draw_cursor(&painter, field, view);
-        } else {
-            pause_overlay(ctx, view, action);
         }
         self.last_time = Some(view.time_ms);
     }
 
     fn draw_cursor(&mut self, painter: &Painter, field: Rect, view: &View<'_>) {
-        let scale = field.width() / 512.0;
+        let scale = field.width() / 512.0 * view.settings.cursor_scale;
         let center = point(field, view.cursor[0], view.cursor[1]);
         // Sampling interpolated positions keeps the short trail continuous when the
         // frame rate is lower than the mouse report rate. Map time makes pause and
@@ -444,10 +444,19 @@ fn slider_track(
     } else {
         (colour, shade(colour, 0.20))
     };
-    for (r, c) in [
-        (track_radius, alpha(border, opacity)),
-        (track_radius - radius * 0.172, alpha(body, opacity)),
-    ] {
+    let body_radius = track_radius - radius * 0.172;
+    let layers = [
+        (track_radius, border),
+        (body_radius, body),
+        // A slightly lit inner edge gives the built-in track readable depth.
+        (
+            body_radius * 0.81,
+            if skin.active { body } else { shade(body, 1.24) },
+        ),
+    ];
+    let layer_count = if skin.active { 2 } else { 3 };
+    for &(r, colour) in &layers[..layer_count] {
+        let c = alpha(colour, opacity);
         painter.add(egui::Shape::line(points.to_vec(), Stroke::new(r * 2.0, c)));
         painter.circle_filled(points[0], r, c);
         painter.circle_filled(end, r, c);
@@ -590,15 +599,30 @@ fn draw_object(
                     );
                 }
                 let name = skin.frame("sliderb", (time - object.start).max(0.), "");
-                if skin.draw_rotated(
-                    painter,
-                    &name,
-                    ball,
-                    radius / 64.0,
-                    if skin.slider_ball_tint { color } else { WHITE },
-                    direction.angle(),
-                    true,
-                ) {
+                if skin.has(&name) {
+                    let ball_scale = radius / 64.0;
+                    skin.draw(
+                        painter,
+                        "sliderb-nd",
+                        ball,
+                        ball_scale,
+                        Color32::from_gray(5),
+                    );
+                    let tint = if skin.slider_ball_tint {
+                        color
+                    } else {
+                        skin.slider_ball_colour.unwrap_or(WHITE)
+                    };
+                    skin.draw_rotated(
+                        painter,
+                        &name,
+                        ball,
+                        ball_scale,
+                        tint,
+                        direction.angle(),
+                        true,
+                    );
+                    skin.draw(painter, "sliderb-spec", ball, ball_scale, WHITE);
                     return;
                 }
                 radial_disk(
@@ -1042,6 +1066,60 @@ fn counter(
     );
 }
 
+// Legacy health assets use the skin's original proportions and a clipped fill.
+fn legacy_health_bar(
+    painter: &Painter,
+    skin: &Skin,
+    origin: Pos2,
+    ui_scale: f32,
+    health: f32,
+    time: f64,
+) -> Option<f32> {
+    let fill_name = skin.frame("scorebar-colour", time, "-");
+    let bg_size = skin.sprite_size("scorebar-bg")?;
+    let fill_size = skin.sprite_size(&fill_name)?;
+    let scale = (270.0 / bg_size.x).min(32.0 / bg_size.y).min(1.0) * ui_scale;
+    let new_style = skin.has("scorebar-marker");
+    let offset = if new_style {
+        vec2(7.5, 7.8)
+    } else {
+        vec2(3.0, 10.0)
+    } * scale;
+    let fill_origin = origin + offset;
+    skin.draw_rotated(painter, "scorebar-bg", origin, scale, WHITE, 0.0, false);
+    let fill_rect = Rect::from_min_size(fill_origin, fill_size * scale);
+    let clipped = Rect::from_min_max(
+        fill_origin,
+        fill_origin + vec2(fill_rect.width() * health, fill_rect.height()),
+    );
+    skin.draw_rotated(
+        &painter.with_clip_rect(clipped.intersect(painter.clip_rect())),
+        &fill_name,
+        fill_origin,
+        scale,
+        WHITE,
+        0.0,
+        false,
+    );
+    let marker = if new_style {
+        "scorebar-marker"
+    } else if health < 0.2 && skin.has("scorebar-kidanger2") {
+        "scorebar-kidanger2"
+    } else if health < 0.5 && skin.has("scorebar-kidanger") {
+        "scorebar-kidanger"
+    } else {
+        "scorebar-ki"
+    };
+    skin.draw(
+        painter,
+        marker,
+        fill_origin + vec2(fill_rect.width() * health, fill_rect.height() * 0.5),
+        scale,
+        WHITE,
+    );
+    Some(bg_size.y * scale)
+}
+
 fn hud(painter: &Painter, skin: &Skin, screen: Rect, field: Rect, view: &View<'_>) {
     let stats = view.stats;
     let ui_scale = (screen.width() / 1024.0)
@@ -1050,25 +1128,28 @@ fn hud(painter: &Painter, skin: &Skin, screen: Rect, field: Rect, view: &View<'_
     timing_bars(painter, screen, view, ui_scale);
     let margin = 20.0 * ui_scale;
     let health = view.health.clamp(0.0, 1.0);
-    let hp_rect = Rect::from_min_size(
-        screen.left_top() + vec2(margin, 5.0 * ui_scale),
-        vec2(260.0, 5.0) * ui_scale,
-    );
-    painter.rect_filled(hp_rect, 2, Color32::from_rgb(54, 48, 58));
-    painter.rect_filled(
-        Rect::from_min_size(
-            hp_rect.min,
-            vec2(hp_rect.width() * health, hp_rect.height()),
-        ),
-        2,
-        if health < 0.2 { RED } else { CURSOR },
-    );
-    let left = screen.left_top() + vec2(margin, 13.0 * ui_scale);
-    let right = screen.right_top() + vec2(-margin, 13.0 * ui_scale);
+    let hp_origin = screen.left_top() + vec2(margin, 5.0 * ui_scale);
+    let hp_height = legacy_health_bar(painter, skin, hp_origin, ui_scale, health, view.time_ms)
+        .unwrap_or_else(|| {
+            let hp_rect = Rect::from_min_size(hp_origin, vec2(260.0, 5.0) * ui_scale);
+            painter.rect_filled(hp_rect, 2, Color32::from_rgb(54, 48, 58));
+            painter.rect_filled(
+                Rect::from_min_size(
+                    hp_rect.min,
+                    vec2(hp_rect.width() * health, hp_rect.height()),
+                ),
+                2,
+                if health < 0.2 { RED } else { CURSOR },
+            );
+            hp_rect.height()
+        });
+    let score_y = hp_origin.y - screen.top() + hp_height + 3.0 * ui_scale;
+    let left = screen.left_top() + vec2(margin, score_y);
+    let right = screen.right_top() + vec2(-margin, score_y);
     let lower = screen.left_bottom() + vec2(margin, -88.0 * ui_scale);
     let score_wedge = Rect::from_min_size(
-        screen.left_top() + vec2(0., 12.0 * ui_scale),
-        vec2(280.0, 69.0) * ui_scale,
+        screen.left_top() + vec2(0., score_y - ui_scale),
+        vec2(280.0, 63.0) * ui_scale,
     );
     sheared(
         painter,
@@ -1088,7 +1169,7 @@ fn hud(painter: &Painter, skin: &Skin, screen: Rect, field: Rect, view: &View<'_
         left,
         Align2::LEFT_TOP,
         "SCORE",
-        &format!("{}", stats.score),
+        &format!("{:08}", stats.score),
         34.0 * ui_scale,
         WHITE,
     );

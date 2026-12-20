@@ -16,19 +16,48 @@ use rosu_map::section::hit_objects::hit_samples::{
     HitSampleDefaultName, HitSampleInfo, HitSampleInfoName,
 };
 use score::{spins, Score, Spins};
-fn samples(items: &[HitSampleInfo]) -> u8 {
-    items.iter().fold(0, |bits, item| {
-        bits | match item.name {
-            HitSampleInfoName::Default(HitSampleDefaultName::Whistle) => 2,
-            HitSampleInfoName::Default(HitSampleDefaultName::Finish) => 4,
-            HitSampleInfoName::Default(HitSampleDefaultName::Clap) => 8,
-            _ => 0,
-        }
-    })
+#[derive(Clone, Debug)]
+pub struct Sample {
+    pub name: String,
+    pub base: String,
+    pub volume: f32,
+    pub layer: usize,
+}
+fn samples(items: &[HitSampleInfo]) -> Vec<Sample> {
+    items
+        .iter()
+        .map(|s| {
+            let layer = match s.name {
+                HitSampleInfoName::Default(HitSampleDefaultName::Whistle) => 1,
+                HitSampleInfoName::Default(HitSampleDefaultName::Finish) => 2,
+                HitSampleInfoName::Default(HitSampleDefaultName::Clap) => 3,
+                _ => 0,
+            };
+            let base = match &s.name {
+                HitSampleInfoName::Default(n) => format!("{}-{n}", s.bank),
+                HitSampleInfoName::File(name) => name.replace('\\', "/"),
+            };
+            let name = if let (HitSampleInfoName::Default(_), Some(index)) = (&s.name, s.suffix) {
+                format!("{base}{index}")
+            } else {
+                base.clone()
+            };
+            Sample {
+                name,
+                base,
+                volume: if s.volume <= 0 {
+                    1.
+                } else {
+                    s.volume.min(100) as f32 / 100.
+                },
+                layer,
+            }
+        })
+        .collect()
 }
 pub struct Chart {
     pub drain: health::Drain,
-    sound_masks: Vec<Vec<u8>>,
+    pub samples: Vec<Vec<Vec<Sample>>>,
     pub info: MapInfo,
     pub audio: PathBuf,
     pub background: Option<PathBuf>,
@@ -136,6 +165,22 @@ impl Chart {
         let mut budget = 2_000_000usize;
         for mut h in map.hit_objects {
             let start = h.start_time;
+            // LegacyRulesetExtensions.GetPrecisionAdjustedBeatLength rounds the
+            // inherited beat length to single precision before division. Without
+            // this intermediate, a tail can fall on the other side of a 1 ms step.
+            if let HitObjectKind::Slider(slider) = &mut h.kind {
+                let beat = map
+                    .control_points
+                    .timing_point_at(start)
+                    .map_or(500., |v| v.beat_len);
+                let sv = map
+                    .control_points
+                    .difficulty_point_at(start)
+                    .map_or(1., |v| v.slider_velocity);
+                let multiplier = (100. / sv) as f32;
+                slider.velocity = 100. * map.slider_multiplier
+                    / (beat * (f64::from(multiplier.clamp(10., 1000.)) / 100.));
+            }
             let end = h.end_time();
             if !(0.0..=14_400_000.).contains(&start) || !(start..=14_400_000.).contains(&end) {
                 return Err("Invalid object time".into());
@@ -164,6 +209,26 @@ impl Chart {
                     if let Some(head) = s.node_samples.first() {
                         sounds[0] = samples(head)
                     }
+                    let tick_sample =
+                        samples(&h.samples)
+                            .into_iter()
+                            .min_by_key(|s| s.layer)
+                            .map(|sample| {
+                                let bank = sample
+                                    .base
+                                    .split('-')
+                                    .next()
+                                    .filter(|s| matches!(*s, "normal" | "soft" | "drum"))
+                                    .unwrap_or("normal");
+                                let base = format!("{bank}-slidertick");
+                                let suffix = sample.name.strip_prefix(&sample.base).unwrap_or("");
+                                Sample {
+                                    name: format!("{base}{suffix}"),
+                                    base,
+                                    volume: sample.volume,
+                                    layer: 0,
+                                }
+                            });
                     let curve = s.path.curve();
                     let len = curve.dist();
                     if !(1..=1024).contains(&spans)
@@ -212,11 +277,12 @@ impl Chart {
                                 tick_positions.push(p)
                             }
                             sounds.push(if e.kind == SliderEventType::Tick {
-                                0
+                                tick_sample.clone().into_iter().collect()
                             } else {
                                 s.node_samples
                                     .get(e.span_idx as usize + 1)
-                                    .map_or(0, |node| samples(node))
+                                    .map(|node| samples(node))
+                                    .unwrap_or_default()
                             });
                             ticks.push(if e.kind == SliderEventType::Tick {
                                 0.015
@@ -288,7 +354,7 @@ impl Chart {
             objects,
             checks,
             radius,
-            sound_masks,
+            samples: sound_masks,
             od: map.overall_difficulty.clamp(0., 10.) as f64,
             preempt,
         })
@@ -307,12 +373,16 @@ struct State {
     done: bool,
     next: usize,
     held_at_head: u8,
+    tail_sound: bool,
     tracking: bool,
     spins: Spins,
     bonus: u32,
 }
+pub type AuditRow = (usize, usize, f64, u32, f64, u64);
 #[derive(Default)]
 pub struct Game {
+    /// (object, nested index, judgement time, value, health, running score)
+    pub audit: Option<Vec<AuditRow>>,
     pub health: health::Health,
     /// Replays from before health was implemented may play through zero HP.
     pub allow_failure_playback: bool,
@@ -323,7 +393,7 @@ pub struct Game {
     pub hits: Vec<([f32; 2], u32, f64)>,
     pub spinner_progress: f32,
     pub tracking: bool,
-    pub sounds: Vec<u8>,
+    pub sounds: Vec<(usize, usize)>,
     first: usize,
     states: Vec<State>,
     score: Score,
@@ -333,7 +403,7 @@ pub struct Game {
 fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
-fn slider_position(o: &Object, time: f64) -> [f32; 2] {
+pub fn slider_position(o: &Object, time: f64) -> [f32; 2] {
     let Kind::Slider { path, repeats, .. } = &o.kind else {
         return o.pos;
     };
@@ -476,7 +546,7 @@ impl Game {
             let last = c
                 .objects
                 .get(i + 1)
-                .is_none_or(|next| next.combo_index != o.combo_index);
+                .is_some_and(|next| next.combo_index != o.combo_index);
             let delta = (f.ms - o.start).abs();
             let mut result = None;
             if matches!(o.kind, Kind::Spinner) {
@@ -543,11 +613,14 @@ impl Game {
                 );
                 self.trace.push((i, value));
                 self.score.apply(&mut self.stats, value, 300);
+                if let Some(log) = &mut self.audit {
+                    log.push((i, 0, f.ms, value, self.health.value, self.stats.score))
+                }
                 let feedback = (o.pos, value, f.ms);
                 self.last = Some(feedback);
                 self.hits.push(feedback);
                 if value > 0 {
-                    self.sounds.push(c.sound_masks[i][0])
+                    self.sounds.push((i, 0))
                 }
             }
             if self.health.failed && !self.allow_failure_playback {
@@ -557,6 +630,21 @@ impl Game {
                 continue;
             }
             let checks = &c.checks[i];
+            // SliderInputManager.PostProcessHeadJudgement checks the whole
+            // skipped path before granting any ticks on a late press.
+            let catch_up = if result.is_some_and(|v| v > 0)
+                && f.ms > o.start
+                && distance(slider_position(o, f.ms), f.pos) <= c.radius * 2.4
+            {
+                Some(
+                    checks
+                        .iter()
+                        .take_while(|(t, _)| *t <= f.ms)
+                        .all(|(_, pos)| distance(*pos, f.pos) <= c.radius * 2.4),
+                )
+            } else {
+                None
+            };
             while let Some(&(time, pos)) = checks.get(s.next) {
                 let tail = s.next + 1 == checks.len();
                 let open = if tail {
@@ -588,13 +676,33 @@ impl Game {
                     }
                 }
                 let max = if tail { 150 } else { 30 };
-                let value = if s.tracking { max } else { 0 };
+                let tracked = catch_up.filter(|_| time <= f.ms).unwrap_or(s.tracking);
+                if catch_up == Some(false) {
+                    s.tracking = distance(slider_position(o, f.ms), f.pos) <= c.radius
+                }
+                let value = if tracked { max } else { 0 };
                 self.score.apply(&mut self.stats, value, max);
                 self.health
                     .tick(&c.drain, c.drain.gains[i][s.next], value != 0);
                 self.nested.push((i, max, value));
+                if let Some(log) = &mut self.audit {
+                    log.push((
+                        i,
+                        s.next + 1,
+                        f.ms,
+                        value,
+                        self.health.value,
+                        self.stats.score,
+                    ))
+                }
                 if value != 0 {
-                    self.sounds.push(c.sound_masks[i][s.next + 1])
+                    if tail {
+                        // A tail can be judged up to 36 ms early. Its sample
+                        // belongs on the actual endpoint, even after release.
+                        s.tail_sound = true;
+                    } else {
+                        self.sounds.push((i, s.next + 1))
+                    }
                 } else {
                     self.hits.push((pos, 0, f.ms))
                 }
@@ -608,6 +716,9 @@ impl Game {
             }
             follow(s, o, c.radius, f);
             if f.ms >= o.end {
+                if s.tail_sound {
+                    self.sounds.push((i, checks.len()))
+                }
                 if last
                     && (s.tracking
                         || self
