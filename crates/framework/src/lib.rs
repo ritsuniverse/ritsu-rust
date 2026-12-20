@@ -174,6 +174,16 @@ impl Audio {
         }
     }
 
+    pub fn prepare_linked_hits(&mut self, paths: &[Option<PathBuf>; 4]) {
+        self.hits_dir = None;
+        self.hit_sounds = std::array::from_fn(|i| {
+            paths[i]
+                .as_deref()
+                .and_then(|path| sounds::decode(path, 512 * 1024).ok())
+                .unwrap_or_else(|| self.skin_sounds[i].clone())
+        });
+    }
+
     /// Load a skin's supported hitsound files. Beatmap overrides still take
     /// precedence, and missing or invalid skin files use stock samples.
     pub fn set_skin_sounds<'a>(&mut self, files: impl Iterator<Item = (&'a str, &'a [u8])>) {

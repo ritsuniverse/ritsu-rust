@@ -1,0 +1,153 @@
+using System.Text;
+using System.Text.Json;
+using Realms;
+
+return LazerCatalog.Run(args);
+
+internal static class LazerCatalog
+{
+    private static readonly string[] HitNames =
+        ["normal-hitnormal", "normal-hitwhistle", "normal-hitfinish", "normal-hitclap"];
+
+    public static int Run(string[] args)
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        if (args.Length != 1)
+        {
+            Console.Error.WriteLine("Usage: Ritsu.Lazer.exe <osu!lazer data directory>");
+            return 2;
+        }
+
+        try
+        {
+            var root = Path.GetFullPath(args[0]);
+            var realmPath = Path.Combine(root, "client.realm");
+            var storage = Path.Combine(root, "files");
+            if (!File.Exists(realmPath) || !Directory.Exists(storage))
+                throw new DirectoryNotFoundException("The selected directory must contain client.realm and files.");
+
+            // Read the schema stored by the original installation. Never
+            // supply a migration, create a database, or open a write transaction.
+            using var realm = Realm.GetInstance(new RealmConfiguration(realmPath)
+            {
+                IsReadOnly = true,
+                IsDynamic = true,
+                ShouldDeleteIfMigrationNeeded = false,
+            });
+
+            foreach (IRealmObjectBase set in realm.DynamicApi.All("BeatmapSet"))
+            {
+                if (set.DynamicApi.Get<bool>("DeletePending"))
+                    continue;
+
+                var difficulties = set.DynamicApi.GetList<IRealmObjectBase>("Beatmaps")
+                    .Where(IsVisibleStandard).ToList();
+                if (difficulties.Count == 0)
+                    continue;
+
+                // Resolve the set's filename-to-content hashes only once.
+                var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var usage in set.DynamicApi.GetList<IRealmObjectBase>("Files"))
+                {
+                    var name = usage.DynamicApi.Get<string>("Filename").Replace((char)92, '/');
+                    var hash = ValidHash(usage.DynamicApi.Get<IRealmObjectBase>("File")?.DynamicApi.Get<string>("Hash"));
+                    if (hash != null)
+                        files.TryAdd(name, hash);
+                }
+
+                var hitHashes = HitNames.Select(name =>
+                {
+                    foreach (var extension in new[] { ".wav", ".ogg", ".mp3" })
+                    {
+                        if (files.TryGetValue(name + extension, out var hash) && Exists(storage, hash))
+                            return hash;
+                    }
+                    return null;
+                }).ToArray();
+
+                foreach (var beatmap in difficulties)
+                {
+                    var entry = ReadEntry(beatmap, files, hitHashes, storage);
+                    if (entry != null)
+                        Console.WriteLine(JsonSerializer.Serialize(entry));
+                }
+            }
+
+            return 0;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"Cannot read the osu!lazer catalogue: {exception.Message}");
+            return 1;
+        }
+    }
+
+    private static bool IsVisibleStandard(IRealmObjectBase beatmap)
+    {
+        var ruleset = beatmap.DynamicApi.Get<IRealmObjectBase>("Ruleset");
+        return ruleset != null
+            && ruleset.DynamicApi.Get<string>("ShortName") == "osu"
+            && !beatmap.DynamicApi.Get<bool>("Hidden");
+    }
+
+    private static CatalogEntry? ReadEntry(
+        IRealmObjectBase beatmap,
+        Dictionary<string, string> files,
+        string?[] hitHashes,
+        string storage)
+    {
+        var fields = beatmap.DynamicApi;
+        var metadata = fields.Get<IRealmObjectBase>("Metadata");
+        var map = ValidHash(fields.Get<string>("Hash"));
+        var audio = metadata == null ? null : ResolveFile(files, metadata.DynamicApi.Get<string>("AudioFile"), storage);
+        if (metadata == null || map == null || !Exists(storage, map) || audio == null)
+        {
+            // An incomplete beatmap is individually unplayable. Report it
+            // without discarding the other valid maps in the same catalogue.
+            Console.Error.WriteLine($"Skipping unplayable difficulty {fields.Get<string>("DifficultyName")}: missing metadata, map, or audio.");
+            return null;
+        }
+
+        var meta = metadata.DynamicApi;
+        var author = meta.Get<IRealmObjectBase>("Author");
+        var length = fields.Get<double>("Length");
+        var count = fields.Get<int>("TotalObjectCount");
+
+        return new CatalogEntry(
+            meta.Get<string>("Title"),
+            meta.Get<string>("Artist"),
+            author?.DynamicApi.Get<string>("Username") ?? string.Empty,
+            fields.Get<string>("DifficultyName"),
+            double.IsFinite(length) ? Math.Max(0, length) : 0,
+            Math.Max(0, count),
+            map,
+            audio,
+            ResolveFile(files, meta.Get<string>("BackgroundFile"), storage),
+            hitHashes);
+    }
+
+    private static string? ResolveFile(Dictionary<string, string> files, string? name, string storage)
+    {
+        return !string.IsNullOrEmpty(name)
+            && files.TryGetValue(name.Replace((char)92, '/'), out var hash)
+            && Exists(storage, hash) ? hash : null;
+    }
+
+    private static string? ValidHash(string? value) =>
+        value?.Length == 64 && value.All(Uri.IsHexDigit) ? value.ToLowerInvariant() : null;
+
+    private static bool Exists(string storage, string hash) =>
+        File.Exists(Path.Combine(storage, hash[..1], hash[..2], hash));
+
+    private sealed record CatalogEntry(
+        string title,
+        string artist,
+        string creator,
+        string version,
+        double duration_ms,
+        int count,
+        string map,
+        string audio,
+        string? background,
+        string?[] hits);
+}

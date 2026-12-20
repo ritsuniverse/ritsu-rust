@@ -33,6 +33,12 @@ Douze comparaisons réussies. Warmup ne contient aucun slider. Cette vérificati
 - Les taux de perte de vie par milliseconde correspondent à OsuHealthProcessor sur Pulse (0,000030517578125), Turns (0,0000457763671875) et Warmup (0,000034332275390625). Le test graphique sans appuis sur Pulse échoue après neuf notes manquées.
 - Un dossier de skin legacy externe a été testé en fenêtre sur Pulse, avec relecture à score identique. Un test séparé charge une archive .osk synthétique avec un sous-dossier. La variable RITSU_TEST_SKIN permet de tester un dossier local contenant curseur, cercle et sons. Aucun skin externe n’est fourni.
 
+### Liaison avec osu!lazer
+
+- Sur le dossier Windows de test, 359 difficultés standard visibles indexées et 359 décodées par le moteur. 357 fonds référencés et accessibles. La lecture audio et l’affichage en jeu ont été vérifiés sur une difficulté avec un skin externe. Les autres morceaux n’ont pas tous été joués.
+- Le test de liaison vérifie le rafraîchissement, le redémarrage avec la liaison et le retour à la bibliothèque locale. Empreinte de client.realm identique avant et après. Le lecteur fourni utilise Realm .NET 20.1.0, schéma dynamique et accès en lecture seule. La compatibilité avec tous les schémas reste à vérifier.
+- Tests de liste virtualisée sur 20 000 difficultés synthétiques, recherche après remplacement à taille égale, lecture de fonds sans extension, contrôle des chemins, échec de liaison et conservation des scores locaux entre dossier extrait et magasin de fichiers.
+
 ## Prochaines vérifications
 
 1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.

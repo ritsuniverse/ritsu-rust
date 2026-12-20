@@ -46,3 +46,31 @@ fn decode(path: &Path) -> Option<ColorImage> {
         img.to_rgba8().as_raw(),
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs::File;
+    #[test]
+    fn background_decodes_without_a_filename_extension() {
+        let path = std::env::temp_dir().join(format!(
+            "ritsu_bg_hash_{}_{:x}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+        ));
+        let image = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+            4,
+            3,
+            image::Rgba([1, 2, 3, 255]),
+        ));
+        image
+            .write_to(&mut File::create(&path).unwrap(), image::ImageFormat::Png)
+            .unwrap();
+        let decoded = decode(&path).expect("guess image format for an extensionless path");
+        assert_eq!(decoded.size, [4, 3]);
+        std::fs::remove_file(path).unwrap();
+    }
+}

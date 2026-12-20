@@ -1,5 +1,6 @@
 mod background;
 mod gameplay;
+mod library;
 mod skin;
 mod theme;
 pub use theme::field;
@@ -11,6 +12,9 @@ use theme::*;
 #[derive(Default)]
 pub struct Client {
     search: String,
+    search_index: library::SearchIndex,
+    data_source: library::DataSourceDialog,
+    scroll_target: Option<usize>,
     themed: bool,
     game: gameplay::Gameplay,
 }
@@ -56,19 +60,12 @@ impl Client {
 
     fn selection(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         let map = view.maps.get(view.selected);
-        let filter = self.search.to_lowercase();
-        let indices: Vec<_> = view
-            .maps
-            .iter()
-            .enumerate()
-            .filter(|(_, map)| {
-                [&map.title, &map.artist, &map.version, &map.creator]
-                    .iter()
-                    .any(|value| value.to_lowercase().contains(&filter))
-            })
-            .map(|(index, _)| index)
-            .collect();
-
+        let revision_changed =
+            self.search_index
+                .update(view.maps, view.library_revision, &self.search);
+        if revision_changed {
+            self.scroll_target = Some(self.search_index.position(view.selected).unwrap_or(0));
+        }
         egui::TopBottomPanel::top("library_header")
             .frame(egui::Frame::NONE.fill(RAISED).inner_margin(16))
             .show(ctx, |ui| {
@@ -77,13 +74,38 @@ impl Client {
                     ui.label(RichText::new("Song select").size(20.0).strong());
                     ui.separator();
                     ui.label(RichText::new("Local profile  ·  Offline").color(SECONDARY));
+                    ui.separator();
+                    let source_label = if view.lazer_linked.is_some() {
+                        "osu!lazer linked  ·  Manage"
+                    } else {
+                        "Link osu!lazer"
+                    };
+                    if ui
+                        .button(
+                            RichText::new(source_label).color(if view.lazer_linked.is_some() {
+                                LIME
+                            } else {
+                                TEXT
+                            }),
+                        )
+                        .on_hover_text("Link or manage an osu!lazer data folder")
+                        .clicked()
+                    {
+                        self.data_source.open();
+                    }
+                    if view.lazer_busy {
+                        ui.spinner();
+                        ui.label(RichText::new("Reading library…").color(SECONDARY));
+                    }
                 });
             });
         egui::TopBottomPanel::bottom("library_actions")
             .frame(egui::Frame::NONE.fill(RAISED).inner_margin(14))
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if action_button(ui, "Open folder", false)
+                    if view.lazer_linked.is_none()
+                        && !view.lazer_busy
+                        && action_button(ui, "Open folder", false)
                         && let Some(path) = rfd::FileDialog::new()
                             .set_title("Choose a local beatmap folder")
                             .pick_folder()
@@ -137,10 +159,17 @@ impl Client {
                     )
                     .response
                     .on_hover_text(&display_name);
-                    if view.can_replay && action_button(ui, "Watch replay", false) {
+                    if !view.lazer_busy
+                        && view.can_replay
+                        && action_button(ui, "Watch replay", false)
+                    {
                         *action = Action::Replay;
                     }
-                    if map.is_some() && action_button(ui, "Play  ·  Enter", true) {
+                    if !view.lazer_busy
+                        && map.is_some()
+                        && self.search_index.position(view.selected).is_some()
+                        && action_button(ui, "Play  ·  Enter", true)
+                    {
                         *action = Action::Play;
                     }
                 });
@@ -163,9 +192,9 @@ impl Client {
                         if let Some(map) = map {
                             map_summary(&mut columns[0], map);
                         } else {
-                            empty_library(&mut columns[0]);
+                            empty_library(&mut columns[0], view);
                         }
-                        self.map_list(&mut columns[1], view, &indices, action);
+                        self.map_list(&mut columns[1], view, action);
                     });
                 } else {
                     if let Some(map) = map {
@@ -175,14 +204,21 @@ impl Client {
                                 .color(SECONDARY),
                         );
                     } else {
-                        empty_library(ui);
+                        empty_library(ui, view);
                     }
-                    self.map_list(ui, view, &indices, action);
+                    self.map_list(ui, view, action);
                 }
             });
 
-        if matches!(action, Action::None) && !ctx.wants_keyboard_input() {
-            if ctx.input(|i| i.key_pressed(Key::Enter)) && map.is_some() {
+        if self.data_source.open {
+            self.data_source.show(ctx, view, action);
+            return;
+        }
+        if !view.lazer_busy && matches!(action, Action::None) && !ctx.wants_keyboard_input() {
+            if ctx.input(|i| i.key_pressed(Key::Enter))
+                && map.is_some()
+                && self.search_index.position(view.selected).is_some()
+            {
                 *action = Action::Play;
             }
             let direction = ctx.input(|i| {
@@ -194,17 +230,19 @@ impl Client {
                     0
                 }
             });
-            if direction != 0 && !indices.is_empty() {
-                let current = indices.iter().position(|&i| i == view.selected);
+            if direction != 0 && !self.search_index.matches.is_empty() {
+                let current = self.search_index.position(view.selected);
                 let next = current.map_or(0, |i| {
-                    (i as isize + direction).clamp(0, indices.len() as isize - 1) as usize
+                    (i as isize + direction).clamp(0, self.search_index.matches.len() as isize - 1)
+                        as usize
                 });
-                *action = Action::Select(indices[next]);
+                self.scroll_target = Some(next);
+                *action = Action::Select(self.search_index.matches[next]);
             }
         }
     }
 
-    fn map_list(&mut self, ui: &mut Ui, view: &View<'_>, indices: &[usize], action: &mut Action) {
+    fn map_list(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Beatmaps").size(21.0).strong());
             ui.label(RichText::new(format!("{} difficulties", view.maps.len())).color(SECONDARY));
@@ -214,80 +252,101 @@ impl Client {
                 .hint_text("Search title, artist, difficulty")
                 .desired_width(f32::INFINITY),
         );
+        let changed = self
+            .search_index
+            .update(view.maps, view.library_revision, &self.search);
+        if changed {
+            self.scroll_target = Some(0);
+            if !view.lazer_busy
+                && !self.data_source.open
+                && matches!(action, Action::None)
+                && self.search_index.position(view.selected).is_none()
+                && let Some(&first) = self.search_index.matches.first()
+            {
+                *action = Action::Select(first);
+            }
+        }
+        let indices = &self.search_index.matches;
         ui.add_space(6.0);
         if indices.is_empty() && !view.maps.is_empty() {
             ui.colored_label(SECONDARY, "No beatmaps match your search.");
         }
-        egui::ScrollArea::vertical()
+        let mut scroll = egui::ScrollArea::vertical()
             .id_salt("beatmaps")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                // Search changes take effect on the following repaint.
-                for &index in indices {
-                    let map = &view.maps[index];
-                    let selected = index == view.selected;
-                    let (rect, response) =
-                        ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::click());
-                    let painter = ui.painter_at(rect);
-                    let fill = if selected {
-                        CONTROL
-                    } else if response.hovered() {
-                        RAISED
-                    } else {
-                        SURFACE
-                    };
-                    painter.rect_filled(rect, 5, fill);
-                    if selected {
-                        painter.rect_stroke(
-                            rect,
-                            5,
-                            Stroke::new(1.5_f32, PINK),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
-                    painter.rect_filled(
-                        Rect::from_min_size(rect.min + vec2(8.0, 9.0), vec2(38.0, 42.0)),
-                        4,
-                        RAISED,
+            .auto_shrink([false, false]);
+        if let Some(target) = self.scroll_target.take() {
+            let stride = 60.0 + ui.spacing().item_spacing.y;
+            let viewport_height = ui.available_height();
+            let offset = (target as f32 * stride - viewport_height * 0.5).max(0.0);
+            scroll = scroll.vertical_scroll_offset(offset);
+        }
+        scroll.show_rows(ui, 60.0, indices.len(), |ui, visible| {
+            for row in visible {
+                let index = indices[row];
+                let map = &view.maps[index];
+                let selected = index == view.selected;
+                let (rect, response) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::click());
+                let painter = ui.painter_at(rect);
+                let fill = if selected {
+                    CONTROL
+                } else if response.hovered() {
+                    RAISED
+                } else {
+                    SURFACE
+                };
+                painter.rect_filled(rect, 5, fill);
+                if selected {
+                    painter.rect_stroke(
+                        rect,
+                        5,
+                        Stroke::new(1.5_f32, PINK),
+                        egui::StrokeKind::Inside,
                     );
-                    painter.circle_stroke(
-                        rect.min + vec2(27.0, 30.0),
-                        11.0,
-                        Stroke::new(2.0_f32, PINK),
-                    );
-                    text(
-                        &painter,
-                        rect.min + vec2(56.0, 10.0),
-                        Align2::LEFT_TOP,
-                        &map.title,
-                        17.0,
-                        TEXT,
-                    );
-                    text(
-                        &painter,
-                        rect.min + vec2(56.0, 33.0),
-                        Align2::LEFT_TOP,
-                        format!(
-                            "{} · {} · {}",
-                            map.artist,
-                            map.version,
-                            duration(map.duration_ms)
-                        ),
-                        13.0,
-                        SECONDARY,
-                    );
-                    if response.double_clicked() {
-                        // The preceding click already selected the row.
-                        *action = if selected {
-                            Action::Play
-                        } else {
-                            Action::Select(index)
-                        };
-                    } else if response.clicked() {
-                        *action = Action::Select(index);
-                    }
                 }
-            });
+                painter.rect_filled(
+                    Rect::from_min_size(rect.min + vec2(8.0, 9.0), vec2(38.0, 42.0)),
+                    4,
+                    RAISED,
+                );
+                painter.circle_stroke(
+                    rect.min + vec2(27.0, 30.0),
+                    11.0,
+                    Stroke::new(2.0_f32, PINK),
+                );
+                text(
+                    &painter,
+                    rect.min + vec2(56.0, 10.0),
+                    Align2::LEFT_TOP,
+                    &map.title,
+                    17.0,
+                    TEXT,
+                );
+                text(
+                    &painter,
+                    rect.min + vec2(56.0, 33.0),
+                    Align2::LEFT_TOP,
+                    format!(
+                        "{} · {} · {}",
+                        map.artist,
+                        map.version,
+                        duration(map.duration_ms)
+                    ),
+                    13.0,
+                    SECONDARY,
+                );
+                if !view.lazer_busy && !self.data_source.open && response.double_clicked() {
+                    // The preceding click already selected the row.
+                    *action = if selected {
+                        Action::Play
+                    } else {
+                        Action::Select(index)
+                    };
+                } else if !view.lazer_busy && !self.data_source.open && response.clicked() {
+                    *action = Action::Select(index);
+                }
+            }
+        });
     }
 }
 
@@ -300,12 +359,29 @@ fn duration(ms: f64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
-fn empty_library(ui: &mut Ui) {
+fn empty_library(ui: &mut Ui, view: &View<'_>) {
     ui.add_space(24.0);
+    if view.lazer_busy {
+        ui.label(
+            RichText::new("Reading osu!lazer library")
+                .size(28.0)
+                .strong(),
+        );
+        ui.spinner();
+        return;
+    }
+    if view.lazer_linked.is_some() {
+        ui.label(RichText::new("No beatmaps available").size(28.0).strong());
+        ui.colored_label(
+            SECONDARY,
+            "Refresh or manage the linked folder using the Library button.",
+        );
+        return;
+    }
     ui.label(RichText::new("Your local library").size(28.0).strong());
     ui.colored_label(
         SECONDARY,
-        "Open a folder containing extracted .osu beatmaps to begin.",
+        "Open an extracted beatmap folder or link an existing osu!lazer library.",
     );
 }
 
@@ -337,7 +413,11 @@ fn map_summary(ui: &mut Ui, map: &MapInfo) {
                     .color(PINK),
             );
             ui.horizontal(|ui| {
-                ui.label(format!("{} objects", map.count));
+                ui.label(if map.count == 1 {
+                    "1 object".to_owned()
+                } else {
+                    format!("{} objects", map.count)
+                });
                 ui.separator();
                 ui.label(duration(map.duration_ms));
             });
@@ -701,6 +781,10 @@ mod tests {
                     screen,
                     maps: std::slice::from_ref(&map),
                     selected: 0,
+                    library_revision: 1,
+                    lazer_detected: &[],
+                    lazer_linked: None,
+                    lazer_busy: false,
                     stats: &stats,
                     replay: false,
                     can_replay: true,
@@ -728,6 +812,49 @@ mod tests {
                     assert!(matches!(client.show(ctx, &view), Action::None));
                 });
                 assert!(!output.shapes.is_empty(), "screen {screen:?} is blank");
+                if screen == Screen::Select {
+                    let maps: Vec<_> = (0..20_000)
+                        .map(|index| MapInfo {
+                            title: format!("Fixture map {index}"),
+                            ..map.clone()
+                        })
+                        .collect();
+                    let detected = [std::path::PathBuf::from("C:/osu-lazer")];
+                    let linked = View {
+                        maps: &maps,
+                        selected: 19_999,
+                        library_revision: 2,
+                        lazer_detected: &detected,
+                        lazer_linked: Some(detected[0].as_path()),
+                        ..view
+                    };
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, size)),
+                        ..Default::default()
+                    };
+                    let output = ctx.run(input, |ctx| {
+                        assert!(matches!(client.show(ctx, &linked), Action::None));
+                    });
+                    assert_eq!(client.search_index.matches.len(), 20_000);
+                    assert!(
+                        output.shapes.len() < 500,
+                        "only viewport rows should be rendered"
+                    );
+                    let busy = View {
+                        lazer_busy: true,
+                        ..linked
+                    };
+                    client.data_source.open();
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, size)),
+                        ..Default::default()
+                    };
+                    let output = ctx.run(input, |ctx| {
+                        assert!(matches!(client.show(ctx, &busy), Action::None));
+                    });
+                    assert!(!output.shapes.is_empty());
+                    client.data_source.open = false;
+                }
             }
         }
     }

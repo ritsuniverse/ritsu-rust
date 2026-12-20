@@ -1,0 +1,16 @@
+# Windows x64 package. Run from PowerShell with Rust MSVC and the .NET SDK.
+$ErrorActionPreference = 'Stop'
+Push-Location (Join-Path $PSScriptRoot '..')
+try {
+    cargo build --release --locked -p ritsu-desktop
+    if ($LASTEXITCODE) { throw 'Rust release build failed' }
+    dotnet publish tools/lazer/Ritsu.Lazer.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o target/release/lazer
+    if ($LASTEXITCODE) { throw 'Cannot publish the Realm reader' }
+
+    $package = New-Item -ItemType Directory -Force target/Ritsu-Windows
+    Copy-Item target/release/ritsu-desktop.exe,README.md,Cargo.lock,docs/LICENCE-ppy.txt -Destination $package -Force
+    Copy-Item target/release/lazer -Destination $package -Recurse -Force
+    Compress-Archive -Path $package.FullName -DestinationPath target/Ritsu-Windows.zip -Force
+} finally {
+    Pop-Location
+}

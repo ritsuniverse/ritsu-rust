@@ -78,6 +78,7 @@ pub struct Record {
     pub frames: Vec<Frame>,
 }
 pub struct Library {
+    pub linked: Option<super::lazer::Store>,
     pub maps: Vec<MapInfo>,
     pub files: Vec<PathBuf>,
     pub ids: Vec<String>,
@@ -86,13 +87,14 @@ pub struct Library {
 impl Library {
     pub fn new(dir: PathBuf) -> Self {
         Self {
+            linked: None,
             maps: vec![],
             files: vec![],
             ids: vec![],
             dir,
         }
     }
-    fn path(&self, id: &str) -> PathBuf {
+    pub(super) fn path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("v2-{id}.json"))
     }
     pub fn has(&self, i: usize) -> bool {
@@ -136,19 +138,22 @@ impl Library {
         Ok((failed > 0).then(|| format!("Skipped {failed} difficulties. {error}")))
     }
     pub fn read(&self, c: &Chart) -> Result<Record, String> {
-        let file = fs::File::open(self.path(&c.id)).map_err(|e| e.to_string())?;
+        self.read_id(&c.id, c.info.duration_ms)
+    }
+    pub fn read_id(&self, id: &str, duration_ms: f64) -> Result<Record, String> {
+        let file = fs::File::open(self.path(id)).map_err(|e| e.to_string())?;
         if file.metadata().map_err(|e| e.to_string())?.len() > 96_000_000 {
             return Err("Replay too large".into());
         }
         let r: Record =
             serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
-        if r.map != c.id
+        if r.map != id
             || r.version != 2
             || r.frames.is_empty()
             || r.frames.windows(2).any(|p| p[0].ms > p[1].ms)
             || r.frames
                 .iter()
-                .any(|f| f.ms < 0. || f.ms > c.info.duration_ms + 5000.)
+                .any(|f| f.ms < 0. || f.ms > duration_ms + 5000.)
         {
             return Err("Incompatible replay".into());
         }

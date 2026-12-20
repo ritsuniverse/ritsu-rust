@@ -3,3 +3,5 @@
 *.log
 tools/reference/bin/
 tools/reference/obj/
+tools/lazer/bin/
+tools/lazer/obj/

@@ -161,3 +161,120 @@ pub fn run() -> Result<(), String> {
         }
     })
 }
+
+/// Test the actual packaged reader, direct audio playback and reconnect in a throwaway profile.
+pub fn lazer(root: PathBuf) -> Result<(), String> {
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let mut app = App::new(dir.path().to_owned(), None)?;
+    if let Some(skin) = std::env::args_os().nth(3) {
+        app.command(Action::Skin(Some(skin.into())), &mut Audio::default())?;
+    }
+    let local = app.lib.ids.clone();
+    app.command(Action::LinkLazer(root.clone()), &mut Audio::default())?;
+    let started = std::time::Instant::now();
+    let mut stage = 0;
+    let mut frames = 0;
+    let mut count = 0;
+    let mut screenshots = 0;
+    ritsu_framework::run(move |ctx, audio| {
+        assert!(
+            started.elapsed().as_secs() < 120,
+            "lazer integration timeout"
+        );
+        ctx.input_mut(|i| {
+            i.focused = true;
+            for e in &i.events {
+                if let Event::Screenshot { image, .. } = e {
+                    let bytes: Vec<_> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
+                    let output = std::env::temp_dir()
+                        .join(format!("ritsu-{}-{screenshots}.png", std::process::id()));
+                    image::save_buffer(
+                        &output,
+                        &bytes,
+                        image.width() as u32,
+                        image.height() as u32,
+                        image::ColorType::Rgba8,
+                    )
+                    .unwrap();
+                    eprintln!("Screenshot {}", output.display());
+                    screenshots += 1;
+                }
+            }
+            i.events.clear()
+        });
+        app.synthetic = true;
+        app.frame(ctx, audio);
+        assert!(app.error.is_none(), "{:?}", app.error);
+        if app.link.busy() {
+            return;
+        }
+        frames += 1;
+        let shot = || ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+        match stage {
+            0 if frames == 5 => {
+                count = app.lib.maps.len();
+                assert!(count > 0 && app.lib.linked.is_some());
+                eprintln!("Linked {count} difficulties in {:?}", started.elapsed());
+                shot();
+                stage = 1
+            }
+            1 if screenshots == 1 => {
+                let mut valid = 0;
+                let mut backgrounds = 0;
+                let mut first = None;
+                let mut probe = Audio::default();
+                for i in 0..count {
+                    match app.lib.chart(i, &mut probe) {
+                        Ok(c) => {
+                            valid += 1;
+                            if c.background.is_some() {
+                                backgrounds += 1;
+                                if first.is_none() && c.objects[0].start < 5000. {
+                                    first = Some(i)
+                                }
+                            }
+                        }
+                        Err(e) => eprintln!("Chart {i}: {e}"),
+                    }
+                }
+                eprintln!("Parsed {valid}/{count}, backgrounds {backgrounds}");
+                app.command(Action::Select(first.unwrap_or(0)), audio)
+                    .unwrap();
+                app.command(Action::Play, audio).unwrap();
+                stage = 2;
+            }
+            2 if audio.position_ms() > app.chart.as_ref().unwrap().objects[0].start.max(300.) => {
+                assert_eq!(app.screen, Screen::Playing);
+                eprintln!("Playing at {} ms", audio.position_ms());
+                shot();
+                stage = 3;
+            }
+            3 if screenshots == 2 => {
+                app.command(Action::Back, audio).unwrap();
+                app.command(Action::RefreshLazer, audio).unwrap();
+                stage = 4;
+            }
+            4 => {
+                assert_eq!(count, app.lib.maps.len());
+                app = App::new(dir.path().to_owned(), None).unwrap();
+                assert!(app.link.busy());
+                stage = 5;
+            }
+            5 => {
+                assert_eq!(app.link.root.as_ref(), Some(&root));
+                assert_eq!(count, app.lib.maps.len());
+                app.command(Action::UnlinkLazer, audio).unwrap();
+                assert_eq!(app.lib.ids, local);
+                assert!(App::new(dir.path().to_owned(), None)
+                    .unwrap()
+                    .link
+                    .root
+                    .is_none());
+                eprintln!("Refresh, restart and disconnect passed");
+                stage = 6;
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+            _ => {}
+        }
+    })
+}

@@ -1,3 +1,4 @@
+mod lazer;
 mod library;
 mod smoke;
 use egui::{Context, Event, Key, PointerButton};
@@ -11,6 +12,7 @@ struct App {
     sounds_dirty: bool,
     ui: ritsu_client::Client,
     lib: Library,
+    link: lazer::Link,
     selected: usize,
     screen: Screen,
     chart: Option<Chart>,
@@ -24,6 +26,7 @@ impl App {
         let demo = demo(&dir)?;
         let mut lib = Library::new(dir);
         lib.scan(&demo)?;
+        let restore = folder.is_none();
         let folder = folder.or_else(|| {
             std::fs::read_to_string(lib.dir.join("folder.txt"))
                 .ok()
@@ -43,7 +46,19 @@ impl App {
                 _ => {}
             }
         }
+        let mut link = lazer::Link::default();
+        link.detected = lazer::detect();
+        if restore {
+            if let Ok(value) = std::fs::read_to_string(lib.dir.join("lazer.txt")) {
+                if !value.trim().is_empty() {
+                    let root = PathBuf::from(value.trim());
+                    link.root = Some(root.clone());
+                    link.start(lib.dir.clone(), root);
+                }
+            }
+        }
         Ok(Self {
+            link,
             synthetic: false,
             sounds_dirty: true,
             ui,
@@ -58,12 +73,12 @@ impl App {
         })
     }
     fn start(&mut self, audio: &mut Audio, replay: bool) -> Result<(), String> {
-        let path = self
-            .lib
-            .files
-            .get(self.selected)
-            .ok_or("Select a difficulty")?;
-        let chart = Chart::load(path)?;
+        self.lib.select_linked(self.selected)?;
+        if self.sounds_dirty {
+            audio.set_skin_sounds(self.ui.skin_sounds());
+            self.sounds_dirty = false;
+        }
+        let chart = self.lib.chart(self.selected, audio)?;
         if chart.id != self.lib.ids[self.selected] {
             return Err("Map changed. Reopen its folder.".into());
         }
@@ -73,13 +88,6 @@ impl App {
         } else {
             (vec![], None)
         };
-        if self.sounds_dirty {
-            audio.set_skin_sounds(self.ui.skin_sounds());
-            self.sounds_dirty = false;
-        }
-        if let Some(dir) = path.parent() {
-            audio.prepare_hits(dir);
-        }
         self.ui.set_background(chart.background.as_deref());
         audio.play(&chart.audio)?;
         audio.set_gameplay_input(!self.synthetic && !replay);
@@ -93,13 +101,36 @@ impl App {
         Ok(())
     }
     fn command(&mut self, action: Action, audio: &mut Audio) -> Result<(), String> {
+        if self.link.busy() && !matches!(action, Action::Skin(_) | Action::None) {
+            return Ok(());
+        }
         match action {
+            Action::LinkLazer(path) => {
+                self.error = None;
+                self.link.start(self.lib.dir.clone(), path);
+            }
+            Action::RefreshLazer => {
+                self.error = None;
+                self.link.start(
+                    self.lib.dir.clone(),
+                    self.link.root.clone().ok_or("Link a folder first")?,
+                );
+            }
+            Action::UnlinkLazer => {
+                self.link.disconnect(&mut self.lib, &mut self.selected)?;
+                self.error = None;
+            }
             Action::Select(i) => {
+                self.lib.select_linked(i)?;
                 self.selected = i;
                 self.error = None
             }
             Action::Folder(path) => {
+                if self.link.root.is_some() {
+                    return Err("Disconnect lazer before opening a local folder.".into());
+                }
                 self.error = self.lib.scan(&path)?;
+                self.link.revision += 1;
                 self.selected = 0;
                 atomic(
                     &self.lib.dir.join("folder.txt"),
@@ -298,6 +329,9 @@ impl App {
         }
     }
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
+        if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
+            self.error = result.err();
+        }
         let mut command = Action::None;
         if self.screen == Screen::Playing {
             if audio.gameplay_input_focus_lost()
@@ -324,6 +358,10 @@ impl App {
         let view = View {
             screen: self.screen,
             maps: &self.lib.maps,
+            lazer_linked: self.link.root.as_deref(),
+            lazer_detected: &self.link.detected,
+            lazer_busy: self.link.busy(),
+            library_revision: self.link.revision,
             selected: self.selected,
             stats: &self.game.stats,
             replay: self.playback.is_some(),
@@ -361,6 +399,17 @@ impl App {
     }
 }
 fn main() -> Result<(), String> {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--self-test-lazer")
+    {
+        return smoke::lazer(
+            std::env::args_os()
+                .nth(2)
+                .ok_or("Pass a lazer data folder")?
+                .into(),
+        );
+    }
     if std::env::args_os()
         .nth(1)
         .is_some_and(|arg| arg == "--self-test" || arg == "--self-test-fail")

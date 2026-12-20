@@ -48,11 +48,24 @@ impl Chart {
             (200. - 10. * self.od).floor() - 0.5,
         ]
     }
-    pub fn load(file: &Path) -> Result<Self, String> {
+    fn read(file: &Path) -> Result<Vec<u8>, String> {
         if file.metadata().map_err(|e| e.to_string())?.len() > 8_000_000 {
             return Err("Map too large".into());
         }
-        let bytes = std::fs::read(file).map_err(|e| e.to_string())?;
+        std::fs::read(file).map_err(|e| e.to_string())
+    }
+    pub fn content_id(file: &Path) -> Result<String, String> {
+        Ok(blake3::hash(&Self::read(file)?).to_hex().to_string())
+    }
+    pub fn load(file: &Path) -> Result<Self, String> {
+        Self::load_with_media(file, None)
+    }
+    /// Linked stores address assets by hash, not by the paths inside the .osu.
+    pub fn load_with_media(
+        file: &Path,
+        media: Option<(PathBuf, Option<PathBuf>)>,
+    ) -> Result<Self, String> {
+        let bytes = Self::read(file)?;
         let id = blake3::hash(&bytes).to_hex().to_string();
         let map = Beatmap::from_bytes(&bytes).map_err(|e| e.to_string())?;
         if map.mode != GameMode::Osu || map.hit_objects.is_empty() || map.hit_objects.len() > 50000
@@ -72,40 +85,45 @@ impl Chart {
         if rows != map.hit_objects.len() {
             return Err("Malformed hit object".into());
         }
-        let base = file
-            .parent()
-            .ok_or("Missing folder")?
-            .canonicalize()
-            .map_err(|e| e.to_string())?;
-        let rel = Path::new(&map.audio_file);
-        if rel.components().any(|c| {
-            !matches!(
-                c,
-                std::path::Component::Normal(_) | std::path::Component::CurDir
-            )
-        }) {
-            return Err("Invalid audio path".into());
-        }
-        let audio = base
-            .join(rel)
-            .canonicalize()
-            .map_err(|_| format!("Missing audio: {}", map.audio_file))?;
-        if !audio.starts_with(&base) || !audio.is_file() {
-            return Err("Audio must be within the map folder".into());
-        }
-        let background = Path::new(&map.background_file);
-        let background = if background.components().all(|c| {
-            matches!(
-                c,
-                std::path::Component::Normal(_) | std::path::Component::CurDir
-            )
-        }) {
-            base.join(background)
-                .canonicalize()
-                .ok()
-                .filter(|p| p.starts_with(&base) && p.is_file())
+        let (audio, background) = if let Some(media) = media {
+            media
         } else {
-            None
+            let base = file
+                .parent()
+                .ok_or("Missing folder")?
+                .canonicalize()
+                .map_err(|e| e.to_string())?;
+            let rel = Path::new(&map.audio_file);
+            if rel.components().any(|c| {
+                !matches!(
+                    c,
+                    std::path::Component::Normal(_) | std::path::Component::CurDir
+                )
+            }) {
+                return Err("Invalid audio path".into());
+            }
+            let audio = base
+                .join(rel)
+                .canonicalize()
+                .map_err(|_| format!("Missing audio: {}", map.audio_file))?;
+            if !audio.starts_with(&base) || !audio.is_file() {
+                return Err("Audio must be within the map folder".into());
+            }
+            let background = Path::new(&map.background_file);
+            let background = if background.components().all(|c| {
+                matches!(
+                    c,
+                    std::path::Component::Normal(_) | std::path::Component::CurDir
+                )
+            }) {
+                base.join(background)
+                    .canonicalize()
+                    .ok()
+                    .filter(|p| p.starts_with(&base) && p.is_file())
+            } else {
+                None
+            };
+            (audio, background)
         };
         let mut objects = vec![];
         let mut sound_masks = vec![];
