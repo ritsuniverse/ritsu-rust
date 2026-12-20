@@ -9,6 +9,7 @@ use rosu_map::{
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+mod health;
 mod score;
 mod stack;
 use rosu_map::section::hit_objects::hit_samples::{
@@ -26,6 +27,7 @@ fn samples(items: &[HitSampleInfo]) -> u8 {
     })
 }
 pub struct Chart {
+    pub drain: health::Drain,
     sound_masks: Vec<Vec<u8>>,
     pub info: MapInfo,
     pub audio: PathBuf,
@@ -111,6 +113,7 @@ impl Chart {
         let mut number = 0;
         let mut after_spinner = true;
         let mut checks = vec![];
+        let mut gains = vec![];
         let mut duration: f64 = 0.;
         let mut budget = 2_000_000usize;
         for mut h in map.hit_objects {
@@ -121,6 +124,7 @@ impl Chart {
             }
             duration = duration.max(end);
             let mut points = vec![];
+            let mut ticks = vec![];
             let (new_combo, skip) = match &h.kind {
                 HitObjectKind::Circle(c) => (c.new_combo, c.combo_offset),
                 HitObjectKind::Slider(s) => (s.new_combo, s.combo_offset),
@@ -196,6 +200,11 @@ impl Chart {
                                     .get(e.span_idx as usize + 1)
                                     .map_or(0, |node| samples(node))
                             });
+                            ticks.push(if e.kind == SliderEventType::Tick {
+                                0.015
+                            } else {
+                                0.02
+                            });
                             points.push((e.time, p));
                         }
                     }
@@ -219,6 +228,7 @@ impl Chart {
                 combo_index: combo.saturating_sub(1),
             });
             checks.push(points);
+            gains.push(ticks);
             sound_masks.push(sounds);
         }
         let ar = map.approach_rate.clamp(0., 10.) as f64;
@@ -241,7 +251,18 @@ impl Chart {
             count: objects.len(),
             best: 0,
         };
+        let drain = health::Drain::new(
+            &objects,
+            gains,
+            &checks,
+            map.hp_drain_rate.clamp(0., 10.) as f64,
+            map.breaks
+                .into_iter()
+                .map(|b| (b.start_time, b.end_time))
+                .collect(),
+        );
         Ok(Self {
+            drain,
             audio,
             background,
             id,
@@ -274,6 +295,9 @@ struct State {
 }
 #[derive(Default)]
 pub struct Game {
+    pub health: health::Health,
+    /// Replays from before health was implemented may play through zero HP.
+    pub allow_failure_playback: bool,
     pub timing: Vec<(f64, f64)>,
     pub stats: Stats,
     pub input: Frame,
@@ -359,7 +383,7 @@ impl Game {
     /// Process stationary input on a map-time grid. Refresh-only callbacks
     /// must not change tracking, tail grading or spin history during replays.
     pub fn step(&mut self, c: &Chart, f: Frame) {
-        if f.ms < self.input.ms {
+        if (self.health.failed && !self.allow_failure_playback) || f.ms < self.input.ms {
             return;
         }
         let changed = f.keys != self.input.keys || f.pos != self.input.pos;
@@ -372,6 +396,9 @@ impl Game {
                     ..self.input
                 },
             );
+            if self.health.failed && !self.allow_failure_playback {
+                return;
+            }
             next += 1.;
         }
         if changed || self.states.is_empty() || f.ms == next {
@@ -383,6 +410,7 @@ impl Game {
             self.states.resize_with(c.objects.len(), State::default);
             self.score.init(c)
         }
+        self.health.advance(&c.drain, self.input.ms, f.ms);
         let press = f.keys & !self.input.keys;
         // StartTimeOrderedHitPolicy applies to circle and slider heads, never ticks or spinners.
         let target = if press == 0 {
@@ -427,6 +455,10 @@ impl Game {
             if s.done {
                 continue;
             }
+            let last = c
+                .objects
+                .get(i + 1)
+                .is_none_or(|next| next.combo_index != o.combo_index);
             let delta = (f.ms - o.start).abs();
             let mut result = None;
             if matches!(o.kind, Kind::Spinner) {
@@ -440,6 +472,8 @@ impl Game {
                     s.spins.advance(d.sin().atan2(d.cos()).to_degrees());
                     let bonus = s.spins.bonus(required, cap);
                     if bonus > s.bonus {
+                        self.health
+                            .recover(if bonus - s.bonus == 10 { 0.0085 } else { 0.01 });
                         self.stats.bonus += bonus - s.bonus;
                         s.bonus = bonus;
                         self.score.update(&mut self.stats)
@@ -483,6 +517,12 @@ impl Game {
                 }
             }
             if let Some(value) = result {
+                self.health.head(
+                    &c.drain,
+                    value,
+                    o.number == 1,
+                    last && !matches!(o.kind, Kind::Slider { .. }),
+                );
                 self.trace.push((i, value));
                 self.score.apply(&mut self.stats, value, 300);
                 let feedback = (o.pos, value, f.ms);
@@ -491,6 +531,9 @@ impl Game {
                 if value > 0 {
                     self.sounds.push(c.sound_masks[i][0])
                 }
+            }
+            if self.health.failed && !self.allow_failure_playback {
+                break;
             }
             if !s.head || !matches!(o.kind, Kind::Slider { .. }) {
                 continue;
@@ -529,6 +572,8 @@ impl Game {
                 let max = if tail { 150 } else { 30 };
                 let value = if s.tracking { max } else { 0 };
                 self.score.apply(&mut self.stats, value, max);
+                self.health
+                    .tick(&c.drain, c.drain.gains[i][s.next], value != 0);
                 self.nested.push((i, max, value));
                 if value != 0 {
                     self.sounds.push(c.sound_masks[i][s.next + 1])
@@ -536,9 +581,30 @@ impl Game {
                     self.hits.push((pos, 0, f.ms))
                 }
                 s.next += 1;
+                if self.health.failed && !self.allow_failure_playback {
+                    break;
+                }
+            }
+            if self.health.failed && !self.allow_failure_playback {
+                break;
             }
             follow(s, o, c.radius, f);
             if f.ms >= o.end {
+                if last
+                    && (s.tracking
+                        || self
+                            .nested
+                            .iter()
+                            .rev()
+                            .take_while(|n| n.0 == i)
+                            .any(|n| n.2 > 0)
+                        || self
+                            .trace
+                            .last()
+                            .is_some_and(|entry| entry.0 == i && entry.1 > 0))
+                {
+                    self.health.recover(self.health.combo_bonus())
+                }
                 s.done = true
             } else {
                 self.tracking |= s.tracking

@@ -1,5 +1,8 @@
 mod clock;
+mod input;
 mod sounds;
+
+pub use input::{GameplayInput, GameplayInputKind};
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -17,10 +20,16 @@ pub struct Audio {
     music: Option<Player>,
     cached_music: Option<(PathBuf, SamplesBuffer)>,
     hits_dir: Option<PathBuf>,
+    skin_sounds: [SamplesBuffer; 4],
     hit_sounds: [SamplesBuffer; 4],
     clock: Cell<PlaybackClock>,
     duration_ms: f64,
     buffer_ms: f64,
+    #[cfg(windows)]
+    capture: Option<input::Capture>,
+    input_enabled: bool,
+    input_mapping: input::InputTimeMapping,
+    input_scale: f32,
 }
 
 impl Default for Audio {
@@ -30,10 +39,16 @@ impl Default for Audio {
             music: None,
             cached_music: None,
             hits_dir: None,
+            skin_sounds: std::array::from_fn(sounds::stock),
             hit_sounds: std::array::from_fn(sounds::stock),
             clock: Cell::new(PlaybackClock::default()),
             duration_ms: 0.0,
             buffer_ms: 0.0,
+            #[cfg(windows)]
+            capture: None,
+            input_enabled: false,
+            input_mapping: input::InputTimeMapping::default(),
+            input_scale: 1.0,
         }
     }
 }
@@ -87,6 +102,7 @@ impl Audio {
     }
 
     pub fn stop(&mut self) {
+        self.set_gameplay_input(false);
         if let Some(music) = self.music.take() {
             music.stop();
         }
@@ -94,6 +110,7 @@ impl Audio {
     }
 
     pub fn pause(&mut self) {
+        self.set_gameplay_input(false);
         if self.clock.get().tick.is_some() {
             // Freeze the latest interpolated position before asking the
             // already-buffered audio to stop.
@@ -152,9 +169,58 @@ impl Audio {
     /// Missing or invalid sample files use the corresponding stock effect.
     pub fn prepare_hits(&mut self, dir: &Path) {
         if self.hits_dir.as_deref() != Some(dir) {
-            self.hit_sounds = sounds::prepare(dir);
+            self.hit_sounds = sounds::prepare(dir, &self.skin_sounds);
             self.hits_dir = Some(dir.to_owned());
         }
+    }
+
+    /// Load a skin's supported hitsound files. Beatmap overrides still take
+    /// precedence, and missing or invalid skin files use stock samples.
+    pub fn set_skin_sounds<'a>(&mut self, files: impl Iterator<Item = (&'a str, &'a [u8])>) {
+        self.skin_sounds = sounds::load_skin(files);
+        self.hit_sounds = self.skin_sounds.clone();
+        self.hits_dir = None;
+    }
+
+    /// Enable foreground-only gameplay capture while the player is actively
+    /// playing. Pausing, restarting or stopping audio disables this capture.
+    pub fn set_gameplay_input(&mut self, enabled: bool) {
+        if self.input_enabled != enabled {
+            self.input_enabled = enabled;
+            let ms = self.position_ms();
+            self.input_mapping.reset(Instant::now(), ms);
+            #[cfg(windows)]
+            if let Some(capture) = &mut self.capture {
+                capture.set_enabled(enabled);
+            }
+        }
+    }
+
+    /// Drain independently received gameplay events with map-clock timestamps.
+    /// None selects the existing egui input path (including self-test).
+    pub fn drain_gameplay_input(&mut self) -> Option<Vec<GameplayInput>> {
+        #[cfg(windows)]
+        {
+            if self.input_enabled {
+                let events = self.capture.as_mut()?.drain()?;
+                let ms = self.position_ms();
+                return Some(
+                    self.input_mapping
+                        .map(events, Instant::now(), ms, self.input_scale),
+                );
+            }
+        }
+        None
+    }
+
+    /// A loss of foreground focus or a full input queue invalidates the
+    /// capture. The desktop should pause and clear held game keys.
+    pub fn gameplay_input_focus_lost(&mut self) -> bool {
+        #[cfg(windows)]
+        if let Some(capture) = &mut self.capture {
+            return capture.take_focus_lost();
+        }
+        false
     }
 
     pub fn hit(&mut self) {
@@ -188,6 +254,7 @@ where
     F: FnMut(&egui::Context, &mut Audio),
 {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
+        self.audio.input_scale = context.pixels_per_point();
         (self.callback)(context, &mut self.audio);
         // Keep the game clock rendering even when the mouse is stationary.
         if self.smoke_frames.is_some() || self.audio.clock.get().tick.is_some() {
@@ -240,10 +307,23 @@ pub fn run(app: impl FnMut(&egui::Context, &mut Audio) + 'static) -> Result<(), 
     eframe::run_native(
         "Ritsu",
         options,
-        Box::new(move |_| {
+        Box::new(move |creation| {
+            let mut audio = Audio::default();
+            #[cfg(windows)]
+            {
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                // The automated desktop demo drives its existing synthetic
+                // egui events. It must not be affected by native devices.
+                if !std::env::args_os().any(|arg| arg == "--self-test")
+                    && let Ok(handle) = creation.window_handle()
+                    && let RawWindowHandle::Win32(handle) = handle.as_raw()
+                {
+                    audio.capture = input::Capture::start(handle.hwnd.get());
+                }
+            }
             Ok(Box::new(Application {
                 callback: app,
-                audio: Audio::default(),
+                audio,
                 smoke_frames,
                 last_frame: None,
                 frame_intervals: Vec::new(),

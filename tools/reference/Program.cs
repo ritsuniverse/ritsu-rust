@@ -7,6 +7,9 @@ using osu.Game.Rulesets.Judgements;
 foreach (string file in args)
 {
     var map = new FlatWorkingBeatmap(file).GetPlayableBeatmap(new OsuRuleset().RulesetInfo);
+    var hp = new OsuHealthProcessor(map.HitObjects[0].StartTime);
+    hp.ApplyBeatmap(map);
+    Console.WriteLine(FormattableString.Invariant($"{Path.GetFileName(file)} drain/ms {hp.DrainRate:R}"));
     foreach (var scenario in new[] {"perfect", "first100", "firstMiss", "tailMiss"})
         new ReferenceProcessor().Run(file, map, scenario);
 }

@@ -1,5 +1,6 @@
 mod background;
 mod gameplay;
+mod skin;
 mod theme;
 pub use theme::field;
 
@@ -15,6 +16,20 @@ pub struct Client {
 }
 
 impl Client {
+    pub fn set_skin(&mut self, path: Option<&std::path::Path>) -> Result<(), String> {
+        let skin = match path {
+            Some(path) => skin::Skin::load(path)?,
+            None => skin::Skin::default(),
+        };
+        self.game.skin = skin;
+        self.game.reset();
+        Ok(())
+    }
+
+    pub fn skin_sounds(&self) -> impl Iterator<Item = (&str, &[u8])> + '_ {
+        self.game.skin.sounds()
+    }
+
     pub fn set_background(&mut self, path: Option<&std::path::Path>) {
         self.game.background.load(path)
     }
@@ -75,6 +90,53 @@ impl Client {
                     {
                         *action = Action::Folder(path);
                     }
+                    let skin_name = if self.game.skin.active {
+                        self.game.skin.name.as_str()
+                    } else {
+                        "Argon"
+                    };
+                    let display_name = skin_name.replace('\u{300a}', "«").replace('\u{300b}', "»");
+                    let normalized_name = display_name
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let compact_name = if normalized_name.chars().count() > 30 {
+                        format!("{}…", normalized_name.chars().take(29).collect::<String>())
+                    } else {
+                        normalized_name
+                    };
+                    ui.menu_button(
+                        RichText::new(format!("Skin  ·  {compact_name}")).color(TEXT),
+                        |ui| {
+                            ui.label(RichText::new(&display_name).color(SECONDARY));
+                            ui.separator();
+                            if ui.button("Choose .osk archive").clicked() {
+                                ui.close_menu();
+                                if let Some(path) = rfd::FileDialog::new()
+                                    .set_title("Choose an osu! skin")
+                                    .add_filter("osu! skin", &["osk", "zip"])
+                                    .pick_file()
+                                {
+                                    *action = Action::Skin(Some(path));
+                                }
+                            }
+                            if ui.button("Choose skin folder").clicked() {
+                                ui.close_menu();
+                                if let Some(path) = rfd::FileDialog::new()
+                                    .set_title("Choose an extracted osu! skin folder")
+                                    .pick_folder()
+                                {
+                                    *action = Action::Skin(Some(path));
+                                }
+                            }
+                            if self.game.skin.active && ui.button("Use built-in Argon").clicked() {
+                                ui.close_menu();
+                                *action = Action::Skin(None);
+                            }
+                        },
+                    )
+                    .response
+                    .on_hover_text(&display_name);
                     if view.can_replay && action_button(ui, "Watch replay", false) {
                         *action = Action::Replay;
                     }
@@ -374,13 +436,15 @@ fn results(ctx: &Context, view: &View<'_>, action: &mut Action) {
                 &painter,
                 at(20.0, 0.0),
                 Align2::LEFT_TOP,
-                if view.replay {
+                if view.failed {
+                    "Failed"
+                } else if view.replay {
                     "Replay results"
                 } else {
                     "Results"
                 },
                 22.0 * scale,
-                PINK,
+                if view.failed { RED } else { PINK },
             );
 
             let header = Rect::from_min_max(at(0.0, 40.0), at(565.0, 169.0));
@@ -651,6 +715,8 @@ mod tests {
                     windows: [49.5, 99.5, 149.5],
                     hits: &[([150.0, 170.0], 300, 2100.0), ([190.0, 200.0], 100, 4400.0)],
                     spinner_progress,
+                    health: 0.6,
+                    failed: false,
                     pressed,
                     tracking,
                 };

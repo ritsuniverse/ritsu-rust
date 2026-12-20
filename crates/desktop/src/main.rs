@@ -7,6 +7,8 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    synthetic: bool,
+    sounds_dirty: bool,
     ui: ritsu_client::Client,
     lib: Library,
     selected: usize,
@@ -27,9 +29,24 @@ impl App {
                 .ok()
                 .map(PathBuf::from)
         });
-        let error = folder.and_then(|path| lib.scan(&path).unwrap_or_else(Some));
+        let mut error = folder.and_then(|path| lib.scan(&path).unwrap_or_else(Some));
+        let mut ui = ritsu_client::Client::default();
+        let config = lib.dir.join("skin.txt");
+        if config.exists() {
+            match std::fs::read_to_string(config) {
+                Ok(s) if !s.trim().is_empty() => {
+                    if let Err(e) = ui.set_skin(Some(std::path::Path::new(s.trim()))) {
+                        error = Some(format!("Skin unavailable. Using Argon. {e}"))
+                    }
+                }
+                Err(e) => error = Some(format!("Cannot read skin preference. {e}")),
+                _ => {}
+            }
+        }
         Ok(Self {
-            ui: Default::default(),
+            synthetic: false,
+            sounds_dirty: true,
+            ui,
             lib,
             selected: 0,
             screen: Screen::Select,
@@ -56,13 +73,19 @@ impl App {
         } else {
             (vec![], None)
         };
+        if self.sounds_dirty {
+            audio.set_skin_sounds(self.ui.skin_sounds());
+            self.sounds_dirty = false;
+        }
         if let Some(dir) = path.parent() {
             audio.prepare_hits(dir);
         }
         self.ui.set_background(chart.background.as_deref());
         audio.play(&chart.audio)?;
+        audio.set_gameplay_input(!self.synthetic && !replay);
         self.chart = Some(chart);
         self.game = Game::default();
+        self.game.allow_failure_playback = replay;
         self.frames = frames;
         self.playback = playback;
         self.screen = Screen::Playing;
@@ -83,10 +106,20 @@ impl App {
                     path.to_string_lossy().as_bytes(),
                 )?;
             }
+            Action::Skin(path) => {
+                self.ui.set_skin(path.as_deref())?;
+                self.sounds_dirty = true;
+                let value = path
+                    .as_deref()
+                    .map_or_else(String::new, |p| p.to_string_lossy().into_owned());
+                atomic(&self.lib.dir.join("skin.txt"), value.as_bytes())?;
+                self.error = None
+            }
             Action::Play | Action::Retry => self.start(audio, false)?,
             Action::Replay => self.start(audio, true)?,
             Action::Resume => {
                 audio.resume();
+                audio.set_gameplay_input(!self.synthetic && self.playback.is_none());
                 self.screen = Screen::Playing
             }
             Action::Pause => {
@@ -121,8 +154,36 @@ impl App {
             self.frames.push(f)
         }
     }
+    fn raw_events(
+        &mut self,
+        events: Vec<ritsu_framework::GameplayInput>,
+        rect: egui::Rect,
+        now: f64,
+    ) {
+        let mut f = self.game.input;
+        for event in events {
+            f.ms = event.ms.clamp(f.ms, now);
+            f.pos = [
+                (event.pos[0] - rect.left()) * 512. / rect.width().max(1.),
+                (event.pos[1] - rect.top()) * 384. / rect.height().max(1.),
+            ];
+            if let ritsu_framework::GameplayInputKind::Button { mask, pressed } = event.kind {
+                if pressed {
+                    f.keys |= mask
+                } else {
+                    f.keys &= !mask
+                }
+            }
+            self.record(f);
+            if self.game.health.failed {
+                return;
+            }
+        }
+        self.record(Frame { ms: now, ..f });
+    }
     fn advance(&mut self, ctx: &Context, audio: &mut Audio) {
         let duration = self.chart.as_ref().unwrap().info.duration_ms;
+        let raw = audio.drain_gameplay_input();
         let now = audio.position_ms().min(duration + 1000.);
         self.game.sounds.clear();
         if let Some((index, _)) = &mut self.playback {
@@ -141,6 +202,8 @@ impl App {
                     ..self.game.input
                 },
             );
+        } else if let Some(events) = raw {
+            self.raw_events(events, ritsu_client::field(ctx.screen_rect()), now);
         } else {
             let rect = ritsu_client::field(ctx.screen_rect());
             let convert = |p: egui::Pos2| {
@@ -212,6 +275,12 @@ impl App {
         for mask in self.game.sounds.drain(..) {
             audio.hit_sample(mask)
         }
+        if self.game.health.failed && self.playback.is_none() {
+            audio.stop();
+            self.screen = Screen::Results;
+            self.frames.clear();
+            return;
+        }
         if now >= duration + 650. {
             audio.stop();
             self.screen = Screen::Results;
@@ -231,7 +300,9 @@ impl App {
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
         let mut command = Action::None;
         if self.screen == Screen::Playing {
-            if ctx.input(|i| !i.focused || i.key_pressed(Key::Escape)) {
+            if audio.gameplay_input_focus_lost()
+                || ctx.input(|i| !i.focused || i.key_pressed(Key::Escape))
+            {
                 command = Action::Pause
             } else if ctx.input(|i| i.key_pressed(Key::R)) {
                 command = Action::Retry
@@ -256,7 +327,8 @@ impl App {
             selected: self.selected,
             stats: &self.game.stats,
             replay: self.playback.is_some(),
-            can_replay: matches!(self.screen, Screen::Select | Screen::Results)
+            can_replay: (self.screen == Screen::Select
+                || (self.screen == Screen::Results && !self.game.health.failed))
                 && self.lib.has(self.selected),
             error: self.error.as_deref(),
             time_ms: now,
@@ -269,6 +341,8 @@ impl App {
                 .chart
                 .as_ref()
                 .map_or([49.5, 99.5, 149.5], Chart::windows),
+            health: self.game.health.value as f32,
+            failed: self.game.health.failed && self.playback.is_none(),
             tracking: self.game.tracking,
             pressed: self.game.input.keys != 0,
             spinner_progress: self.game.spinner_progress,
@@ -289,7 +363,7 @@ impl App {
 fn main() -> Result<(), String> {
     if std::env::args_os()
         .nth(1)
-        .is_some_and(|arg| arg == "--self-test")
+        .is_some_and(|arg| arg == "--self-test" || arg == "--self-test-fail")
     {
         return smoke::run();
     }

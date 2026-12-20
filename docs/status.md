@@ -27,8 +27,14 @@ Douze comparaisons réussies. Warmup ne contient aucun slider. Cette vérificati
 - L'horloge suit la position soumise à rodio. L'exemple du framework a demandé un tampon de 512 échantillons, soit 10,67 ms à 48 kHz. Un essai sur 120 images donne un intervalle p99 de 15,06 ms. Aucune mesure physique clic → son ou clic → pixel.
 - La présentation reprend les références Argon en primitives egui. Les captures du jeu montrent les cercles, les indicateurs d'erreur, les sliders, la traînée, le spinner et le détail du résultat. Les polices et effets de lumière restent approximatifs.
 
+### Entrées, santé et skins
+
+- Windows, `cargo run --release -p ritsu-framework --example input_capture` vérifie deux activations du thread Raw Input, sa position initiale et le rétablissement des enregistrements winit à chaque pause. Les tests simulent un blocage de 120 ms et comparent trois frappes de 7 ms traitées ensemble ou séparément. Les six transitions, les jugements, la vie et le score concordent. Les positions sont échantillonnées à la réception.
+- Les taux de perte de vie par milliseconde correspondent à OsuHealthProcessor sur Pulse (0,000030517578125), Turns (0,0000457763671875) et Warmup (0,000034332275390625). Le test graphique sans appuis sur Pulse échoue après neuf notes manquées.
+- Un dossier de skin legacy externe a été testé en fenêtre sur Pulse, avec relecture à score identique. Un test séparé charge une archive .osk synthétique avec un sous-dossier. La variable RITSU_TEST_SKIN permet de tester un dossier local contenant curseur, cercle et sons. Aucun skin externe n’est fourni.
+
 ## Prochaines vérifications
 
-1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. L'entrée egui reste horodatée à l'image, malgré la simulation à pas de 1 ms entre événements.
-2. Porter la santé et l'échec, les banques de sons soft et drum, les suffixes et volumes individuels, les skins importés et les storyboards. L'empilement reproduit la variante moderne à partir du format v6.
+1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.
+2. Comparer la vie sur des maps avec objets superposés et spinners. Porter les banques soft et drum, les suffixes et volumes individuels, les options de skin manquantes et les storyboards. L'empilement reproduit la variante moderne à partir du format v6.
 3. Vérifier tablette, décalages par périphérique, grandes bibliothèques et replays inter-clients séparément. Nathan garde la validation du rendu et de la compatibilité externe.

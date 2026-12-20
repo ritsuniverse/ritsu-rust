@@ -1,4 +1,5 @@
 use std::fs::File;
+use std::io::Cursor;
 use std::path::Path;
 
 use rodio::{Source, buffer::SamplesBuffer};
@@ -15,22 +16,27 @@ pub(super) fn decode(path: &Path, max_samples: usize) -> Result<SamplesBuffer, S
         .map_err(|error| format!("Cannot open audio {}: {error}", path.display()))?;
     let decoder = rodio::Decoder::try_from(file)
         .map_err(|error| format!("Cannot decode audio {}: {error}", path.display()))?;
+    collect_samples(decoder, max_samples, &path.display().to_string())
+}
+
+fn collect_samples(
+    decoder: impl Source,
+    max_samples: usize,
+    name: &str,
+) -> Result<SamplesBuffer, String> {
     let channels = decoder.channels();
     let sample_rate = decoder.sample_rate();
     let samples: Vec<_> = decoder.take(max_samples + 1).collect();
     if samples.len() > max_samples {
-        return Err(format!(
-            "Audio exceeds the decoded sample limit: {}",
-            path.display()
-        ));
+        return Err(format!("Audio exceeds the decoded sample limit: {name}"));
     }
     if samples.is_empty() {
-        return Err(format!("Audio contains no samples: {}", path.display()));
+        return Err(format!("Audio contains no samples: {name}"));
     }
     Ok(SamplesBuffer::new(channels, sample_rate, samples))
 }
 
-pub(super) fn prepare(dir: &Path) -> [SamplesBuffer; 4] {
+pub(super) fn prepare(dir: &Path, fallback: &[SamplesBuffer; 4]) -> [SamplesBuffer; 4] {
     std::array::from_fn(|index| {
         for extension in ["wav", "ogg", "mp3"] {
             let path = dir.join(format!("{}.{extension}", SAMPLE_NAMES[index]));
@@ -38,8 +44,47 @@ pub(super) fn prepare(dir: &Path) -> [SamplesBuffer; 4] {
                 // Individual effects are short. Cap custom samples at 2 MiB.
                 match decode(&path, 512 * 1024) {
                     Ok(sample) => return sample,
-                    Err(error) => eprintln!("{error}; using stock hitsound"),
+                    Err(error) => eprintln!("{error}; using skin or stock hitsound"),
                 }
+            }
+        }
+        fallback[index].clone()
+    })
+}
+
+pub(super) fn load_skin<'a>(
+    files: impl Iterator<Item = (&'a str, &'a [u8])>,
+) -> [SamplesBuffer; 4] {
+    const EXTENSIONS: [&str; 3] = ["wav", "ogg", "mp3"];
+    const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
+    let mut candidates = [[None; 3]; 4];
+    for (name, bytes) in files {
+        if bytes.len() > MAX_FILE_BYTES {
+            continue;
+        }
+        let name = name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(name)
+            .to_ascii_lowercase();
+        let Some((stem, extension)) = name.rsplit_once('.') else {
+            continue;
+        };
+        if let Some(index) = SAMPLE_NAMES.iter().position(|sample| *sample == stem)
+            && let Some(format) = EXTENSIONS
+                .iter()
+                .position(|candidate| *candidate == extension)
+        {
+            candidates[index][format].get_or_insert(bytes);
+        }
+    }
+
+    std::array::from_fn(|index| {
+        for bytes in candidates[index].into_iter().flatten() {
+            if let Ok(decoder) = rodio::Decoder::new(Cursor::new(bytes.to_vec()))
+                && let Ok(samples) = collect_samples(decoder, 512 * 1024, SAMPLE_NAMES[index])
+            {
+                return samples;
             }
         }
         stock(index)
@@ -104,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn valid_custom_wav_replaces_only_the_named_effect() {
+    fn map_wav_overrides_skin_and_missing_layers_fall_back_to_stock() {
         let path = std::env::temp_dir().join(format!(
             "ritsu-sample-test-{}-{}",
             std::process::id(),
@@ -133,14 +178,31 @@ mod tests {
         for sample in [0_i16, 8192, -8192, 0] {
             wav.extend(sample.to_le_bytes());
         }
-        std::fs::write(&file, wav).unwrap();
+        std::fs::write(&file, &wav).unwrap();
 
-        let samples = prepare(&path);
+        let mut skin_wav = wav;
+        skin_wav[46..48].copy_from_slice(&4096_i16.to_le_bytes());
+        let fallback = load_skin(
+            [
+                ("NORMAL-HITNORMAL.WAV", skin_wav.as_slice()),
+                ("normal-hitwhistle.wav", skin_wav.as_slice()),
+                ("normal-hitfinish.wav", b"invalid".as_slice()),
+            ]
+            .into_iter(),
+        );
+        assert_eq!(
+            fallback[1].clone().collect::<Vec<_>>(),
+            [0.0, 0.125, -0.25, 0.0]
+        );
+        let samples = prepare(&path, &fallback);
         std::fs::remove_file(file).unwrap();
         std::fs::remove_dir(path).unwrap();
 
         for (index, sample) in samples.into_iter().enumerate() {
-            if index == 1 {
+            if index == 0 {
+                assert_eq!(sample.sample_rate().get(), 8000);
+                assert_eq!(sample.collect::<Vec<_>>(), [0.0, 0.125, -0.25, 0.0]);
+            } else if index == 1 {
                 assert_eq!(sample.sample_rate().get(), 8000);
                 assert_eq!(sample.collect::<Vec<_>>(), [0.0, 0.25, -0.25, 0.0]);
             } else {
@@ -151,7 +213,8 @@ mod tests {
 
     #[test]
     fn invalid_sample_directory_uses_complete_stock_set() {
-        let actual = prepare(Path::new("nonexistent-ritsu-hitsounds-test"));
+        let fallback = std::array::from_fn(stock);
+        let actual = prepare(Path::new("nonexistent-ritsu-hitsounds-test"), &fallback);
         for (index, sample) in actual.into_iter().enumerate() {
             assert_eq!(sample.collect::<Vec<_>>(), stock(index).collect::<Vec<_>>());
         }

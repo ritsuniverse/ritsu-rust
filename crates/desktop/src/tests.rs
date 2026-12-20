@@ -199,6 +199,7 @@ fn tail_window_is_36ms_and_preheld_key_cannot_substitute() {
     let c = Chart::load(&app.lib.files[0]).unwrap();
     for (early, other, tail) in [(35., false, 1), (37., false, 0), (37., true, 0)] {
         let mut g = Game::default();
+        g.allow_failure_playback = true;
         let extra = if other { 2 } else { 0 };
         g.step(
             &c,
@@ -233,6 +234,7 @@ fn rocking_back_and_forth_does_not_clear_a_spinner() {
     let (_dir, app) = map();
     let c = Chart::load(&app.lib.files[0]).unwrap();
     let mut g = Game::default();
+    g.allow_failure_playback = true;
     for j in 0..=200 {
         let pos = if j % 2 == 0 {
             [256., 100.]
@@ -339,4 +341,111 @@ fn old_replay_files_remain_untouched() {
     app.lib.save(0, 123, vec![Frame::default()]).unwrap();
     assert_eq!(std::fs::read(&original).unwrap(), b"old");
     assert_eq!(app.lib.read(&c).unwrap().last, 123);
+}
+
+#[test]
+fn drain_rates_match_reference_and_misses_fail() {
+    let (_temp, app) = map();
+    for (i, expected) in [3.0517578125e-5, 4.57763671875e-5, 3.4332275390625e-5]
+        .into_iter()
+        .enumerate()
+    {
+        let chart = Chart::load(&app.lib.files[i]).unwrap();
+        assert_eq!(chart.drain.rate, expected, "{}", chart.info.version);
+        let mut g = Game::default();
+        g.step(
+            &chart,
+            Frame {
+                ms: 1999.,
+                ..Default::default()
+            },
+        );
+        assert_eq!(g.health.value, 1.);
+        g.step(
+            &chart,
+            Frame {
+                ms: chart.info.duration_ms + 1000.,
+                ..Default::default()
+            },
+        );
+        assert!(g.health.failed, "{}", chart.info.version);
+        assert_eq!(g.health.value, 0.);
+        let frozen = g.stats.clone();
+        g.step(
+            &chart,
+            Frame {
+                ms: chart.info.duration_ms + 2000.,
+                ..Default::default()
+            },
+        );
+        assert_eq!(g.stats, frozen);
+    }
+}
+#[test]
+fn stationary_gaps_no_drain_before_first_note_or_during_break() {
+    let (_temp, app) = map();
+    let source = &app.lib.files[0];
+    let file = source.with_file_name("break.osu");
+    let base = std::fs::read_to_string(source).unwrap();
+    let (head, _) = base.split_once("[HitObjects]").unwrap();
+    let header = head.replace("[TimingPoints]", "[Events]\n2,3500,7900\n\n[TimingPoints]");
+    std::fs::write(
+        &file,
+        format!("{header}[HitObjects]\n100,100,2000,1,0\n100,100,3000,1,0\n100,100,8200,1,0\n"),
+    )
+    .unwrap();
+    let c = Chart::load(&file).unwrap();
+    let mut game = Game::default();
+    game.step(
+        &c,
+        Frame {
+            ms: 3200.,
+            ..Default::default()
+        },
+    );
+    let value = game.health.value;
+    assert!(value < 1. && value > 0.);
+    game.step(
+        &c,
+        Frame {
+            ms: 8150.,
+            ..Default::default()
+        },
+    );
+    assert_eq!(value, game.health.value);
+}
+#[test]
+fn raw_events_across_a_long_frame_match_individual_render_updates() {
+    use ritsu_framework::{GameplayInput, GameplayInputKind::Button};
+    let run = |batched: bool| {
+        let (_temp, mut app) = map();
+        let chart = Chart::load(&app.lib.files[0]).unwrap();
+        let mut events = vec![];
+        for (i, obj) in chart.objects.iter().take(3).enumerate() {
+            for (offset, pressed) in [(0., true), (7., false)] {
+                events.push(GameplayInput {
+                    ms: obj.start + offset,
+                    pos: obj.pos,
+                    kind: Button {
+                        mask: 1 << (i % 2),
+                        pressed,
+                    },
+                });
+            }
+        }
+        app.chart = Some(chart);
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(512., 384.));
+        if batched {
+            app.raw_events(events, rect, 3100.)
+        } else {
+            for event in events {
+                app.raw_events(vec![event], rect, event.ms)
+            }
+            app.raw_events(vec![], rect, 3100.);
+        }
+        assert_eq!(app.game.stats.n300, 3);
+        assert_eq!(app.frames.len(), 6);
+        (app.game.stats, app.game.health.value, app.frames)
+    };
+    assert_eq!(run(true), run(false));
 }

@@ -8,3 +8,4 @@ egui = { workspace = true }
 ritsu-contracts = { workspace = true }
 rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["png","jpeg"] }
+zip = { version = "9.8.1", default-features = false, features = ["deflate"] }

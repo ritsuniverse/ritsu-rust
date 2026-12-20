@@ -21,6 +21,7 @@ pub enum Action {
     #[default]
     None,
     Folder(PathBuf),
+    Skin(Option<PathBuf>),
     Select(usize),
     Play,
     Retry,
@@ -94,6 +95,8 @@ pub struct View<'a> {
     pub objects: &'a [Object],
     pub timing: &'a [(f64, f64)],
     pub windows: [f64; 3],
+    pub health: f32,
+    pub failed: bool,
     pub tracking: bool,
     pub pressed: bool,
     pub spinner_progress: f32,

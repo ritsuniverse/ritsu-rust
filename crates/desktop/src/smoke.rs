@@ -5,7 +5,17 @@ use egui::{Pos2, ViewportCommand};
 pub fn run() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let mut app = App::new(dir.path().to_owned(), None)?;
+    app.synthetic = true;
+    if let Some(skin) = std::env::args_os().nth(2) {
+        app.command(Action::Skin(Some(skin.into())), &mut Audio::default())?;
+    }
     let started = std::time::Instant::now();
+    let fail = std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--self-test-fail");
+    if fail {
+        app.lib.save(app.selected, 123, vec![Frame::default()])?;
+    }
     let mut frame = 0;
     let mut expected = None;
     let mut result_frames = 0;
@@ -53,7 +63,7 @@ pub fn run() -> Result<(), String> {
             i.focused = true;
             i.events.clear()
         });
-        if app.screen == Screen::Playing && app.playback.is_none() {
+        if !fail && app.screen == Screen::Playing && app.playback.is_none() {
             let t = audio.position_ms();
             let chart = app.chart.as_ref().unwrap();
             let field = ritsu_client::field(ctx.screen_rect());
@@ -114,6 +124,16 @@ pub fn run() -> Result<(), String> {
             }
             if result_frames == 15 {
                 eprintln!("End of run {:?} {:?}", app.playback, app.game.stats);
+                if fail {
+                    assert!(app.game.health.failed && app.game.health.value == 0.);
+                    let saved = app.lib.read(app.chart.as_ref().unwrap()).unwrap();
+                    assert_eq!((saved.best, saved.last), (123, 123));
+                    assert_eq!(saved.frames, vec![Frame::default()]);
+                    app.command(Action::Retry, audio).unwrap();
+                    assert!(!app.game.health.failed && app.game.health.value == 1.);
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                    return;
+                }
                 assert_eq!(app.game.trace.len(), 16);
                 assert!(app.game.stats.n300 >= 10);
                 if app.playback.is_some() {
@@ -133,6 +153,7 @@ pub fn run() -> Result<(), String> {
                         app.game.stats.clone(),
                     ));
                     app = App::new(dir.path().to_owned(), None).unwrap();
+                    app.synthetic = true;
                     app.command(Action::Replay, audio).unwrap();
                     result_frames = 0;
                 }
