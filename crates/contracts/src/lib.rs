@@ -1,0 +1,85 @@
+use std::path::PathBuf;
+#[derive(Clone, Debug)]
+pub struct MapInfo {
+    pub title: String,
+    pub artist: String,
+    pub version: String,
+    pub creator: String,
+    pub duration_ms: f64,
+    pub count: usize,
+    pub best: u64,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    Select,
+    Playing,
+    Paused,
+    Results,
+}
+#[derive(Debug, Default)]
+pub enum Action {
+    #[default]
+    None,
+    Folder(PathBuf),
+    Select(usize),
+    Play,
+    Retry,
+    Resume,
+    Pause,
+    Back,
+    Replay,
+}
+#[derive(Clone, Debug)]
+pub enum Kind {
+    Circle,
+    Slider {
+        path: Vec<[f32; 2]>,
+        repeats: u32,
+        tick_positions: Vec<[f32; 2]>,
+    },
+    Spinner,
+}
+#[derive(Clone, Debug)]
+pub struct Object {
+    pub pos: [f32; 2],
+    pub start: f64,
+    pub end: f64,
+    pub kind: Kind,
+    pub number: usize,
+}
+#[derive(Default, Debug, Clone, PartialEq)]
+pub struct Stats {
+    pub score: u64,
+    pub combo: u32,
+    pub max_combo: u32,
+    pub n300: u32,
+    pub n100: u32,
+    pub n50: u32,
+    pub misses: u32,
+}
+impl Stats {
+    pub fn accuracy(&self) -> f32 {
+        let n = self.n300 + self.n100 + self.n50 + self.misses;
+        if n == 0 {
+            100.
+        } else {
+            (6. * self.n300 as f32 + 2. * self.n100 as f32 + self.n50 as f32) * 100.
+                / (6. * n as f32)
+        }
+    }
+}
+pub struct View<'a> {
+    pub screen: Screen,
+    pub maps: &'a [MapInfo],
+    pub selected: usize,
+    pub stats: &'a Stats,
+    pub replay: bool,
+    pub can_replay: bool,
+    pub error: Option<&'a str>,
+    pub time_ms: f64,
+    pub preempt_ms: f64,
+    pub radius: f32,
+    pub cursor: [f32; 2],
+    pub objects: &'a [Object],
+    pub last_hit: Option<([f32; 2], u32, f64)>,
+}

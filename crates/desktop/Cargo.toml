@@ -1,0 +1,14 @@
+[package]
+name = "ritsu-desktop"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+ritsu-core = {path="../core"}
+ritsu-framework = {path="../framework"}
+ritsu-client = {path="../client"}
+egui.workspace=true
+serde = {version="1", features=["derive"]}
+serde_json="1"
+walkdir="2"
+tempfile="3"
+image = { version = "0.25", default-features = false, features = ["png"] }

@@ -1,7 +1,7 @@
 # Ritsu Rust · plan d’exécution du MVP à trois
 
-> Auteur : codex · 2026-12-20 · Proposition en attente de validation de Nathan
-> Branche codex/ritsu-rust · base feat/mod-badges @ e38ee37b38 · [Plan général](ritsu-rust.md)
+> Auteur : codex · 2026-12-20 · Plan validé par Nathan · [État des travaux](status.md)
+> Dépôt ritsuniverse/ritsu-rust, branche main · base feat/mod-badges @ e38ee37b38 · [Plan général](ritsu-rust.md)
 
 ## Décision proposée
 
@@ -31,7 +31,7 @@ Deux sous-agents exactement, chacun **gpt-6.2-sol**, effort **medium**, contexte
 | Sol A · Framework | crates/framework, ses exemples et tests | Fenêtre SDL3, entrées horodatées, audio, horloge, rendu wgpu, texte, sprites, tracés, masques et mesures minimales |
 | Sol B · Client | crates/client, ses ressources et tests | Sélection de dossier et difficultés, écrans Ritsu, présentation des objets et HUD, commandes, pause, résultats, profil et stockage local |
 
-Les trois travaillent dans le worktree C:/Users/natha/ritsu-rust. Seul l’orchestrateur intègre et commit les chemins relus. Chaque agent possède son manifeste de crate, les dépendances communes passent par l’orchestrateur. Utiliser des dossiers de compilation distincts si Cargo bloque en parallèle. Aucun nettoyage global, aucune édition du client C#, des dépendances Torii ou des 33 chemins déjà signalés par Git. Vérifier la base et la liste des fichiers modifiés au démarrage.
+Les trois travaillent à la racine du dépôt indépendant C:/Users/natha/ritsu-rust. Les chemins rust/ du plan désignent cette racine. Seul l’orchestrateur intègre et commit les chemins relus. Chaque agent possède son manifeste de crate, les dépendances communes passent par l’orchestrateur. Utiliser des dossiers de compilation distincts si Cargo bloque en parallèle. Aucun nettoyage global, aucune édition du client C#, des dépendances Torii ou des 33 chemins déjà signalés par Git. Vérifier la base et la liste des fichiers modifiés au démarrage.
 
 ## Contrat qui permet de travailler simultanément
 
@@ -87,4 +87,4 @@ Si le cœur devient le chemin critique, A prend les tests de géométrie visuell
 - [ ] Fichier invalide, audio absent et replay incompatible donnent une erreur récupérable. Aucune écriture dans la bibliothèque source. Aucun accès aux profils de l’installation existante.
 - [ ] Captures des écrans et mesure locale du p99 des images et du délai de retry en release. Les gains de latence physique et la compatibilité externe restent à vérifier séparément.
 
-**Accord demandé** — valider cette répartition, la cible Windows standard NM et le report du second backend GPU et des fonctions avancées. Aucun agent lancé, aucune implémentation engagée au moment de la rédaction.
+**Décision validée** — valider cette répartition, la cible Windows standard NM et le report du second backend GPU et des fonctions avancées. Aucun agent lancé, aucune implémentation engagée au moment de la rédaction.

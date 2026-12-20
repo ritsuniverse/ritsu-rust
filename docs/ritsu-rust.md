@@ -2,7 +2,7 @@
 
 > Auteur : codex · 2026-12-20 · Proposition de travail
 > Référence figée · feat/mod-badges @ e38ee37b38b45aadd377b3f3dcade9ceedd066ae
-> Branche · codex/ritsu-rust · Aucun portage ou gain de performance validé à ce stade.
+> Plan initial transféré dans ritsuniverse/ritsu-rust. Voir [le suivi](status.md) pour les choix réalisés.
 
 ## 1. Ce que le joueur doit pouvoir constater
 
@@ -14,9 +14,9 @@ Construire un second exécutable dans `rust/` à côté de `client/`. Garder le 
 
 ## 2. Point de départ et risques à lever
 
-- Lire [la roadmap](../ROADMAP.md), [les versions amont](../dependencies.json) et [l’inventaire Modosu](../MODOSU_INVENTORY.md). Construire un tableau par écran, raccourci, format et mode avec scénario C#, attendu, résultat Rust et preuve. Ajouter tout écran hérité, y compris édition et maintenance, avant d'annoncer une parité globale.
-- Reprendre [l’audit](performance-audit.md) comme liste d’hypothèses. Vérifier sur la branche les coûts du cache PP, des écritures de profils, du catalogue, des textures et du carrousel. Les constats historiques ne quantifient aucun gain Rust.
-- Partir de [ModMastery](../client/osu.Game/LocalPriority/ModMastery.cs), de [ses tests](../client/osu.Game.Tests/NonVisual/ModMasteryTest.cs) et du [shader des badges](../client/osu.Game/Shaders/sh_RitsuModBadge.fs) pour séparer calcul, persistance et rendu des paliers.
+- Lire [la roadmap](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/ROADMAP.md), [les versions amont](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/dependencies.json) et [l’inventaire Modosu](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/MODOSU_INVENTORY.md). Construire un tableau par écran, raccourci, format et mode avec scénario C#, attendu, résultat Rust et preuve. Ajouter tout écran hérité, y compris édition et maintenance, avant d'annoncer une parité globale.
+- Reprendre [l’audit](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/docs/performance-audit.md) comme liste d’hypothèses. Vérifier sur la branche les coûts du cache PP, des écritures de profils, du catalogue, des textures et du carrousel. Les constats historiques ne quantifient aucun gain Rust.
+- Partir de [ModMastery](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/client/osu.Game/LocalPriority/ModMastery.cs), de [ses tests](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/client/osu.Game.Tests/NonVisual/ModMasteryTest.cs) et du [shader des badges](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/client/osu.Game/Shaders/sh_RitsuModBadge.fs) pour séparer calcul, persistance et rendu des paliers.
 - Le validateur Rust du 11 décembre est documenté dans le workspace partagé. Son dossier local non suivi `rust-prototype/` est absent ici. Rechercher la fixture originale avant d'attribuer une divergence au moteur. La compression ORR côté serveur ne valide aucun jugement de gameplay.
 - Deux risques peuvent changer le projet dès le départ. Prouver la lecture directe d’une bibliothèque lazer sans migration ni copie imposée. Prouver que les événements réels restent calés sur le son même avec un rendu irrégulier. Mener ces essais avant une refonte complète des écrans.
 
@@ -92,7 +92,7 @@ Retenir wgpu si les écarts sont dans le bruit des répétitions et que les pilo
 
 ## 7. Comment décider si Rust apporte quelque chose
 
-Comparer des builds optimisés sur le même PC, mêmes maps, replay, résolution, skin, paramètres audio, limites de FPS et alimentation. Alterner C# et Rust sur cinq passages minimum, distinguer cache froid et chaud, publier médiane, p95, p99 et pires pics selon la métrique. Utiliser [le profileur actuel](frame-profiling.md) et [son analyseur](../tools/Analyze-FrameCapture.py). Documenter les différences d'instrumentation. Ne comparer que des scènes de complexité équivalente.
+Comparer des builds optimisés sur le même PC, mêmes maps, replay, résolution, skin, paramètres audio, limites de FPS et alimentation. Alterner C# et Rust sur cinq passages minimum, distinguer cache froid et chaud, publier médiane, p95, p99 et pires pics selon la métrique. Utiliser [le profileur actuel](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/docs/frame-profiling.md) et [son analyseur](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38/tools/Analyze-FrameCapture.py). Documenter les différences d'instrumentation. Ne comparer que des scènes de complexité équivalente.
 
 | Scénario | Mesure | Cible initiale à réviser après le lot 0 |
 | --- | --- | --- |

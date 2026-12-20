@@ -1,0 +1,36 @@
+osu file format v14
+
+[General]
+AudioFilename: pulse.wav
+Mode: 0
+
+[Metadata]
+Title:First Light
+Artist:Ritsu
+Creator:Ritsu
+Version:Warmup
+
+[Difficulty]
+HPDrainRate:4
+CircleSize:4
+OverallDifficulty:5
+ApproachRate:4
+SliderMultiplier:1.4
+SliderTickRate:1
+
+[TimingPoints]
+0,500,4,1,0,80,1,0
+
+[HitObjects]
+128,192,2000,1,0,0:0:0:0:
+256,96,3000,1,0,0:0:0:0:
+384,192,4000,1,0,0:0:0:0:
+256,288,5000,1,0,0:0:0:0:
+128,192,6000,1,0,0:0:0:0:
+256,96,7000,1,0,0:0:0:0:
+384,192,8000,1,0,0:0:0:0:
+256,288,9000,1,0,0:0:0:0:
+128,192,10000,1,0,0:0:0:0:
+256,96,11000,1,0,0:0:0:0:
+384,192,12000,1,0,0:0:0:0:
+256,288,13000,1,0,0:0:0:0:

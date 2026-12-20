@@ -1,0 +1,292 @@
+mod library;
+mod smoke;
+use egui::{Context, Event, Key, PointerButton};
+use library::*;
+use ritsu_core::*;
+use ritsu_framework::Audio;
+use std::path::PathBuf;
+
+struct App {
+    ui: ritsu_client::Client,
+    lib: Library,
+    selected: usize,
+    screen: Screen,
+    chart: Option<Chart>,
+    game: Game,
+    frames: Vec<Frame>,
+    playback: Option<(usize, u64)>,
+    error: Option<String>,
+}
+impl App {
+    fn new(dir: PathBuf, folder: Option<PathBuf>) -> Result<Self, String> {
+        let demo = demo(&dir)?;
+        let mut lib = Library::new(dir);
+        lib.scan(&demo)?;
+        let folder = folder.or_else(|| {
+            std::fs::read_to_string(lib.dir.join("folder.txt"))
+                .ok()
+                .map(PathBuf::from)
+        });
+        let error = folder.and_then(|path| lib.scan(&path).unwrap_or_else(Some));
+        Ok(Self {
+            ui: Default::default(),
+            lib,
+            selected: 0,
+            screen: Screen::Select,
+            chart: None,
+            game: Game::default(),
+            frames: vec![],
+            playback: None,
+            error,
+        })
+    }
+    fn start(&mut self, audio: &mut Audio, replay: bool) -> Result<(), String> {
+        let path = self
+            .lib
+            .files
+            .get(self.selected)
+            .ok_or("Select a difficulty")?;
+        let chart = Chart::load(path)?;
+        if chart.id != self.lib.ids[self.selected] {
+            return Err("Map changed. Reopen its folder.".into());
+        }
+        let (frames, playback) = if replay {
+            let record = self.lib.read(&chart)?;
+            (record.frames, Some((0, record.last)))
+        } else {
+            (vec![], None)
+        };
+        audio.play(&chart.audio)?;
+        self.chart = Some(chart);
+        self.game = Game::default();
+        self.frames = frames;
+        self.playback = playback;
+        self.screen = Screen::Playing;
+        self.error = None;
+        Ok(())
+    }
+    fn command(&mut self, action: Action, audio: &mut Audio) -> Result<(), String> {
+        match action {
+            Action::Select(i) => {
+                self.selected = i;
+                self.error = None
+            }
+            Action::Folder(path) => {
+                self.error = self.lib.scan(&path)?;
+                self.selected = 0;
+                atomic(
+                    &self.lib.dir.join("folder.txt"),
+                    path.to_string_lossy().as_bytes(),
+                )?;
+            }
+            Action::Play | Action::Retry => self.start(audio, false)?,
+            Action::Replay => self.start(audio, true)?,
+            Action::Resume => {
+                audio.resume();
+                self.screen = Screen::Playing
+            }
+            Action::Pause => {
+                audio.pause();
+                self.screen = Screen::Paused;
+                if self.playback.is_none() {
+                    self.record(Frame {
+                        ms: audio.position_ms(),
+                        keys: 0,
+                        ..self.game.input
+                    })
+                }
+            }
+            Action::Back => {
+                audio.stop();
+                self.screen = Screen::Select;
+                self.playback = None;
+                self.chart = None;
+                self.frames.clear()
+            }
+            Action::None => {}
+        }
+        Ok(())
+    }
+    fn record(&mut self, f: Frame) {
+        self.game.step(self.chart.as_ref().unwrap(), f);
+        if self
+            .frames
+            .last()
+            .is_none_or(|last| last.keys != f.keys || last.pos != f.pos)
+        {
+            self.frames.push(f)
+        }
+    }
+    fn advance(&mut self, ctx: &Context, audio: &mut Audio) {
+        let duration = self.chart.as_ref().unwrap().info.duration_ms;
+        let now = audio.position_ms().min(duration + 1000.);
+        let sounds = self.game.sounds;
+        if let Some((index, _)) = &mut self.playback {
+            let c = self.chart.as_ref().unwrap();
+            while let Some(&f) = self.frames.get(*index) {
+                if f.ms > now {
+                    break;
+                }
+                self.game.step(c, f);
+                *index += 1;
+            }
+            self.game.step(
+                c,
+                Frame {
+                    ms: now,
+                    ..self.game.input
+                },
+            );
+        } else {
+            let rect = ritsu_client::field(ctx.screen_rect());
+            let convert = |p: egui::Pos2| {
+                [
+                    (p.x - rect.left()) * 512. / rect.width().max(1.),
+                    (p.y - rect.top()) * 384. / rect.height().max(1.),
+                ]
+            };
+            let mut f = Frame {
+                ms: now,
+                ..self.game.input
+            };
+            ctx.input(|i| {
+                for event in &i.events {
+                    let (mask, pressed) = match *event {
+                        Event::PointerMoved(p) => {
+                            f.pos = convert(p);
+                            self.record(f);
+                            continue;
+                        }
+                        Event::PointerButton {
+                            pos,
+                            button,
+                            pressed,
+                            ..
+                        } => {
+                            f.pos = convert(pos);
+                            (
+                                match button {
+                                    PointerButton::Primary => 4,
+                                    PointerButton::Secondary => 8,
+                                    _ => continue,
+                                },
+                                pressed,
+                            )
+                        }
+                        Event::Key {
+                            key,
+                            pressed,
+                            repeat: false,
+                            ..
+                        } => (
+                            match key {
+                                Key::Z => 1,
+                                Key::X => 2,
+                                _ => continue,
+                            },
+                            pressed,
+                        ),
+                        _ => continue,
+                    };
+                    if pressed {
+                        f.keys |= mask
+                    } else {
+                        f.keys &= !mask
+                    }
+                    self.record(f)
+                }
+                if let Some(p) = i.pointer.hover_pos().filter(|_| {
+                    i.events
+                        .iter()
+                        .all(|e| !matches!(e, Event::PointerMoved(_) | Event::PointerButton { .. }))
+                }) {
+                    f.pos = convert(p)
+                }
+            });
+            self.record(f);
+        }
+        if self.game.sounds != sounds {
+            audio.hit()
+        }
+        if now >= duration + 650. {
+            audio.stop();
+            self.screen = Screen::Results;
+            if let Some((_, score)) = self.playback {
+                if score != self.game.stats.score {
+                    self.error = Some("Replay score mismatch".into())
+                }
+            } else if let Err(e) = self.lib.save(
+                self.selected,
+                self.game.stats.score,
+                std::mem::take(&mut self.frames),
+            ) {
+                self.error = Some(e)
+            }
+        }
+    }
+    fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
+        let mut command = Action::None;
+        if self.screen == Screen::Playing {
+            if ctx.input(|i| !i.focused || i.key_pressed(Key::Escape)) {
+                command = Action::Pause
+            } else if ctx.input(|i| i.key_pressed(Key::R)) {
+                command = Action::Retry
+            } else {
+                self.advance(ctx, audio)
+            }
+        } else if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            command = match self.screen {
+                Screen::Paused => Action::Resume,
+                Screen::Results => Action::Back,
+                _ => Action::None,
+            };
+        }
+        let now = self.game.input.ms;
+        let mut objects = vec![];
+        if let Some(chart) = &self.chart {
+            objects.extend(self.game.visible(chart, now).cloned())
+        }
+        let view = View {
+            screen: self.screen,
+            maps: &self.lib.maps,
+            selected: self.selected,
+            stats: &self.game.stats,
+            replay: self.playback.is_some(),
+            can_replay: matches!(self.screen, Screen::Select | Screen::Results)
+                && self.lib.has(self.selected),
+            error: self.error.as_deref(),
+            time_ms: now,
+            preempt_ms: self.chart.as_ref().map_or(1200., |c| c.preempt),
+            radius: self.chart.as_ref().map_or(32., |c| c.radius),
+            cursor: self.game.input.pos,
+            objects: &objects,
+            last_hit: self.game.last,
+        };
+        let action = self.ui.show(ctx, &view);
+        if matches!(command, Action::None) {
+            command = action
+        }
+        if let Err(e) = self.command(command, audio) {
+            audio.stop();
+            self.screen = Screen::Select;
+            self.error = Some(e)
+        }
+    }
+}
+fn main() -> Result<(), String> {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--self-test")
+    {
+        return smoke::run();
+    }
+    let dir = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("RitsuRust")
+        .join("local-001");
+    let mut app = App::new(dir, std::env::args_os().nth(1).map(PathBuf::from))?;
+    ritsu_framework::run(move |ctx, audio| app.frame(ctx, audio))
+}
+#[cfg(test)]
+mod tests;

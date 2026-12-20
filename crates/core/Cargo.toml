@@ -1,0 +1,9 @@
+[package]
+name = "ritsu-core"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+ritsu-contracts.workspace = true
+rosu-map = "0.2.2"
+serde = {version="1",features=["derive"]}
+blake3 = "1"

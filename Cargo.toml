@@ -1,0 +1,6 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+[workspace.dependencies]
+egui = "0.31.1"
+ritsu-contracts = { path = "crates/contracts" }

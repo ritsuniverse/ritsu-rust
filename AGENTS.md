@@ -1,0 +1,11 @@
+# Ritsu Rust
+
+## Contexte partagé
+
+Projet ai-workspace : `ritsu` → lire `$AI_WORKSPACE/projects/ritsu/project.md` et les dernières sessions avant de commencer.
+
+- Le workspace Cargo se trouve à la racine. Lire README.md, docs/status.md et docs/ritsu-rust-mvp.md. Les deux plans proviennent de l’ancienne branche. Les chemins rust/ y désignent désormais la racine.
+- Client C# de référence dans le dépôt voisin ritsu, base e38ee37b38. Lire ses instructions et son skill skills/ritsu-ui pour l’interface. Conserver les crédits et licences.
+- Préserver le fonctionnement hors ligne, les données sources en lecture seule et les profils Ritsu neufs. Aucune migration implicite, télémétrie, authentification ou soumission.
+- Séparer la simulation des entrées/sorties. contracts expose les types communs. core porte les règles, framework gère la plateforme et l’audio, client construit les écrans, desktop assemble et persiste.
+- Valider les évolutions avec les commandes du README et consigner les limites observées. Ne pas annoncer de parité avec un autre client avant contrôle.
