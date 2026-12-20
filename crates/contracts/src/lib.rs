@@ -46,6 +46,7 @@ pub struct Object {
     pub end: f64,
     pub kind: Kind,
     pub number: usize,
+    pub combo_index: usize,
 }
 #[derive(Default, Debug, Clone, PartialEq)]
 pub struct Stats {
@@ -56,9 +57,19 @@ pub struct Stats {
     pub n100: u32,
     pub n50: u32,
     pub misses: u32,
+    pub earned: u64,
+    pub possible: u64,
+    pub tick_hits: u32,
+    pub tick_misses: u32,
+    pub tail_hits: u32,
+    pub tail_misses: u32,
+    pub bonus: u32,
 }
 impl Stats {
     pub fn accuracy(&self) -> f32 {
+        if self.possible > 0 {
+            return (100. * self.earned as f64 / self.possible as f64) as f32;
+        }
         let n = self.n300 + self.n100 + self.n50 + self.misses;
         if n == 0 {
             100.
@@ -81,5 +92,11 @@ pub struct View<'a> {
     pub radius: f32,
     pub cursor: [f32; 2],
     pub objects: &'a [Object],
+    pub timing: &'a [(f64, f64)],
+    pub windows: [f64; 3],
+    pub tracking: bool,
+    pub pressed: bool,
+    pub spinner_progress: f32,
+    pub hits: &'a [([f32; 2], u32, f64)],
     pub last_hit: Option<([f32; 2], u32, f64)>,
 }

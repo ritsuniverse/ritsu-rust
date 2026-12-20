@@ -2,20 +2,33 @@
 
 > Auteur : codex · 2026-12-20
 
-Le plan à trois a été validé. Le dépôt indépendant remplace l’ancienne branche codex/ritsu-rust. Source C# e38ee37b38, framework Torii 25e68d530, ressources 2a516e45b. Bootstrap.ps1 a confirmé les révisions. Le build Rust est autonome.
+## Standard NM · référence feat/mod-badges
 
-| Lot | Responsable | Résultat observé |
-| --- | --- | --- |
-| Socle et simulation | Codex | Workspace, parsing, jugement, replay et sauvegarde locale. Tests des bornes OD5, second bouton, erreur de lecture et relecture à plusieurs cadences |
-| Framework | Sol 6.2 medium | wgpu via eframe/winit, audio WAV et MP3. Exemple MP3 de 120 images, p99 des intervalles de mise à jour 16,22 ms sur cette machine |
-| Client | Sol 6.2 medium | Sélection, rendu de jeu, pause et résultats. Deux tests egui, dont les quatre écrans |
-| Intégration | Codex | Release Windows, formatage, lint et cinq tests validés. Test graphique automatisé, pause, reprise, dix retries puis 16 jugements à 300, combo 16 et 6 240 points. Mêmes jugements et score après reconstruction du profil et relecture |
+Révision C# e38ee37b38, framework Torii 25e68d530, ressources 2a516e45b. Le prototype initial c44f0e4 comptait un seul jugement par objet. Le barème actuel reprend ScoreProcessor, OsuHitWindows, les jugements de sliders et la rotation signée de SpinnerSpinHistory. Les nouveaux scores et replays utilisent le préfixe v2. Les données v1 restent sur disque, sans conversion ni mise en concurrence des deux barèmes.
 
-La démo automatisée emploie la souris simulée et recrée l'application dans le même processus. Le p99 de l’exemple ne mesure ni la latence physique ni le coût d’une partie complète. Les captures n'ont pas valeur de validation du design par Nathan.
+### Comparaison du score
 
-## À vérifier ensuite
+Depuis la racine, avec le client de référence déjà compilé dans le dépôt voisin en Debug net11.0, exécuter `dotnet run --project tools/reference -- fixtures/pulse.osu fixtures/turns.osu fixtures/warmup.osu`. Le projet accepte aussi la propriété MSBuild RitsuBin. Cet outil de validation séparé utilise les DLL C# locales. L'exécutable Rust ne les charge pas.
 
-- Contrôler les entrées physiques, le sélecteur de dossier natif, la perte de focus et la relance complète sur plusieurs bibliothèques et sorties audio.
-- Construire le comparateur de traces C# pour les trois difficultés et les cas limites de sliders. Établir la parité des sous-jugements et du score avant toute comparaison inter-clients.
-- Mesurer la dérive de l’horloge et l’attente GPU. Comparer SDL3 à la solution de départ et sortir les scans de bibliothèque du thread de rendu.
-- Élargir le corpus de replays et contrôler les licences de distribution avant de publier une version.
+Le comparateur C# décode les difficultés et applique les résultats imposés à OsuScoreProcessor. Le test Rust standardised_scores_match_csharp simule les entrées correspondantes et compare les scores et combos maximums à ces valeurs. Chaque cellule donne les points puis le combo.
+
+| Difficulté | Tout réussi, bonus maximum | Premier 100 | Première note ratée | Toutes les fins de sliders ratées |
+| --- | --- | --- | --- | --- |
+| Pulse | 1 000 320 / 20 | 888 840 / 20 | 801 648 / 19 | 752 054 / 12 |
+| Turns | 1 000 000 / 25 | 795 248 / 25 | 680 201 / 24 | 235 628 / 6 |
+| Warmup | 1 000 000 / 12 | 847 932 / 12 | 727 665 / 11 | 1 000 000 / 12 |
+
+Douze comparaisons réussies. Warmup ne contient aucun slider. Cette vérification couvre le barème sur ces séquences. Il reste à faire jouer les mêmes mouvements et appuis au client C# pour évaluer son comportement interactif.
+
+### Exécution locale Windows
+
+- Le test graphique Pulse injecte des entrées dans une vraie fenêtre wgpu. Pause, reprise, dix retries puis relecture après reconstruction de l'application dans le même processus. Les deux passages donnent 16 résultats à 300, trois ticks ou répétitions, une fin de slider, 20 de combo et 1 000 070 points. Le spinner réalise ici 70 points de bonus sur les 320 possibles.
+- Tests ciblés sur les bornes OD5, le blocage des notes anticipées, les combos et empilements, le second bouton déjà maintenu, le relâchement à 35 et 37 ms de la fin du slider, le changement de direction du spinner et les replays à plusieurs cadences. Les fixtures de relâchement sont synthétiques.
+- L'horloge suit la position soumise à rodio. L'exemple du framework a demandé un tampon de 512 échantillons, soit 10,67 ms à 48 kHz. Un essai sur 120 images donne un intervalle p99 de 15,06 ms. Aucune mesure physique clic → son ou clic → pixel.
+- La présentation reprend les références Argon en primitives egui. Les captures du jeu montrent les cercles, les indicateurs d'erreur, les sliders, la traînée, le spinner et le détail du résultat. Les polices et effets de lumière restent approximatifs.
+
+## Prochaines vérifications
+
+1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. L'entrée egui reste horodatée à l'image, malgré la simulation à pas de 1 ms entre événements.
+2. Porter la santé et l'échec, les banques de sons soft et drum, les suffixes et volumes individuels, les skins importés et les storyboards. L'empilement reproduit la variante moderne à partir du format v6.
+3. Vérifier tablette, décalages par périphérique, grandes bibliothèques et replays inter-clients séparément. Nathan garde la validation du rendu et de la compatibilité externe.

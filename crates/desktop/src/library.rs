@@ -93,7 +93,7 @@ impl Library {
         }
     }
     fn path(&self, id: &str) -> PathBuf {
-        self.dir.join(format!("v1-{id}.json"))
+        self.dir.join(format!("v2-{id}.json"))
     }
     pub fn has(&self, i: usize) -> bool {
         self.ids.get(i).is_some_and(|id| self.path(id).is_file())
@@ -143,7 +143,7 @@ impl Library {
         let r: Record =
             serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
         if r.map != c.id
-            || r.version != 1
+            || r.version != 2
             || r.frames.is_empty()
             || r.frames.windows(2).any(|p| p[0].ms > p[1].ms)
             || r.frames
@@ -160,7 +160,7 @@ impl Library {
             best,
             last: score,
             map: self.ids[i].clone(),
-            version: 1,
+            version: 2,
             frames,
         };
         let bytes = serde_json::to_vec(&r).map_err(|e| e.to_string())?;

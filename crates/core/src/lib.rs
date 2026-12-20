@@ -9,9 +9,27 @@ use rosu_map::{
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+mod score;
+mod stack;
+use rosu_map::section::hit_objects::hit_samples::{
+    HitSampleDefaultName, HitSampleInfo, HitSampleInfoName,
+};
+use score::{spins, Score, Spins};
+fn samples(items: &[HitSampleInfo]) -> u8 {
+    items.iter().fold(0, |bits, item| {
+        bits | match item.name {
+            HitSampleInfoName::Default(HitSampleDefaultName::Whistle) => 2,
+            HitSampleInfoName::Default(HitSampleDefaultName::Finish) => 4,
+            HitSampleInfoName::Default(HitSampleDefaultName::Clap) => 8,
+            _ => 0,
+        }
+    })
+}
 pub struct Chart {
+    sound_masks: Vec<Vec<u8>>,
     pub info: MapInfo,
     pub audio: PathBuf,
+    pub background: Option<PathBuf>,
     pub id: String,
     pub objects: Vec<Object>,
     pub radius: f32,
@@ -21,6 +39,13 @@ pub struct Chart {
 }
 
 impl Chart {
+    pub fn windows(&self) -> [f64; 3] {
+        [
+            (80. - 6. * self.od).floor() - 0.5,
+            (140. - 8. * self.od).floor() - 0.5,
+            (200. - 10. * self.od).floor() - 0.5,
+        ]
+    }
     pub fn load(file: &Path) -> Result<Self, String> {
         if file.metadata().map_err(|e| e.to_string())?.len() > 8_000_000 {
             return Err("Map too large".into());
@@ -66,11 +91,29 @@ impl Chart {
         if !audio.starts_with(&base) || !audio.is_file() {
             return Err("Audio must be within the map folder".into());
         }
+        let background = Path::new(&map.background_file);
+        let background = if background.components().all(|c| {
+            matches!(
+                c,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        }) {
+            base.join(background)
+                .canonicalize()
+                .ok()
+                .filter(|p| p.starts_with(&base) && p.is_file())
+        } else {
+            None
+        };
         let mut objects = vec![];
+        let mut sound_masks = vec![];
+        let mut combo = 0usize;
+        let mut number = 0;
+        let mut after_spinner = true;
         let mut checks = vec![];
         let mut duration: f64 = 0.;
         let mut budget = 2_000_000usize;
-        for (i, mut h) in map.hit_objects.into_iter().enumerate() {
+        for mut h in map.hit_objects {
             let start = h.start_time;
             let end = h.end_time();
             if !(0.0..=14_400_000.).contains(&start) || !(start..=14_400_000.).contains(&end) {
@@ -78,11 +121,27 @@ impl Chart {
             }
             duration = duration.max(end);
             let mut points = vec![];
+            let (new_combo, skip) = match &h.kind {
+                HitObjectKind::Circle(c) => (c.new_combo, c.combo_offset),
+                HitObjectKind::Slider(s) => (s.new_combo, s.combo_offset),
+                _ => (false, 0),
+            };
+            let is_spinner = matches!(h.kind, HitObjectKind::Spinner(_));
+            if !is_spinner && (after_spinner || new_combo) {
+                number = 0;
+                combo += 1 + skip.max(0) as usize
+            }
+            number += 1;
+            after_spinner = is_spinner;
+            let mut sounds = vec![samples(&h.samples)];
             let (pos, kind) = match h.kind {
                 HitObjectKind::Circle(c) => ([c.pos.x, c.pos.y], Kind::Circle),
                 HitObjectKind::Spinner(_) => ([256., 192.], Kind::Spinner),
                 HitObjectKind::Slider(mut s) => {
                     let spans = s.span_count();
+                    if let Some(head) = s.node_samples.first() {
+                        sounds[0] = samples(head)
+                    }
                     let curve = s.path.curve();
                     let len = curve.dist();
                     if !(1..=1024).contains(&spans)
@@ -130,6 +189,13 @@ impl Chart {
                             if e.span_idx == 0 && e.kind == SliderEventType::Tick {
                                 tick_positions.push(p)
                             }
+                            sounds.push(if e.kind == SliderEventType::Tick {
+                                0
+                            } else {
+                                s.node_samples
+                                    .get(e.span_idx as usize + 1)
+                                    .map_or(0, |node| samples(node))
+                            });
                             points.push((e.time, p));
                         }
                     }
@@ -149,11 +215,23 @@ impl Chart {
                 start,
                 end,
                 kind,
-                number: i + 1,
+                number,
+                combo_index: combo.saturating_sub(1),
             });
             checks.push(points);
+            sound_masks.push(sounds);
         }
         let ar = map.approach_rate.clamp(0., 10.) as f64;
+        let radius = (54.4 - 4.48 * map.circle_size.clamp(0., 10.)) * 1.00041;
+        let preempt = (1200. - (ar - 5.) * if ar > 5. { 150. } else { 120. }).trunc();
+        if map.format_version >= 6 {
+            stack::apply(
+                &mut objects,
+                &mut checks,
+                preempt * map.stack_leniency as f64,
+                radius,
+            )
+        }
         let info = MapInfo {
             title: map.title,
             artist: map.artist,
@@ -165,13 +243,15 @@ impl Chart {
         };
         Ok(Self {
             audio,
+            background,
             id,
             info,
             objects,
             checks,
-            radius: 54.4 - 4.48 * map.circle_size.clamp(0., 10.),
+            radius,
+            sound_masks,
             od: map.overall_difficulty.clamp(0., 10.) as f64,
-            preempt: 1200. - (ar - 5.) * if ar > 5. { 150. } else { 120. },
+            preempt,
         })
     }
 }
@@ -187,42 +267,160 @@ struct State {
     head: bool,
     done: bool,
     next: usize,
-    collected: usize,
-    rotation: f32,
+    held_at_head: u8,
+    tracking: bool,
+    spins: Spins,
+    bonus: u32,
 }
 #[derive(Default)]
 pub struct Game {
+    pub timing: Vec<(f64, f64)>,
     pub stats: Stats,
     pub input: Frame,
     pub last: Option<([f32; 2], u32, f64)>,
-    pub sounds: u32,
+    pub hits: Vec<([f32; 2], u32, f64)>,
+    pub spinner_progress: f32,
+    pub tracking: bool,
+    pub sounds: Vec<u8>,
     first: usize,
     states: Vec<State>,
+    score: Score,
     pub trace: Vec<(usize, u32)>,
+    pub nested: Vec<(usize, u32, u32)>,
 }
 fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
+fn slider_position(o: &Object, time: f64) -> [f32; 2] {
+    let Kind::Slider { path, repeats, .. } = &o.kind else {
+        return o.pos;
+    };
+    let traversal = ((time - o.start) / (o.end - o.start)).clamp(0., 1.) * *repeats as f64;
+    let pct = 1. - (traversal % 2. - 1.).abs();
+    let n = pct * (path.len() - 1) as f64;
+    let a = path[n as usize];
+    let b = path[n.ceil() as usize];
+    [
+        a[0] + (b[0] - a[0]) * n.fract() as f32,
+        a[1] + (b[1] - a[1]) * n.fract() as f32,
+    ]
+}
+fn follow(s: &mut State, o: &Object, radius: f32, f: Frame) {
+    let held = if s.held_at_head == 0 {
+        f.keys != 0
+    } else {
+        f.keys & s.held_at_head != 0
+    };
+    if s.held_at_head != 0 && f.keys & !s.held_at_head == 0 {
+        s.held_at_head = 0
+    }
+    let reach = if s.tracking { radius * 2.4 } else { radius };
+    s.tracking = held && distance(slider_position(o, f.ms), f.pos) <= reach;
+}
 impl Game {
-    pub fn visible<'a>(&'a self, c: &'a Chart, now: f64) -> impl Iterator<Item = &'a Object> {
-        c.objects
+    // Emit only ticks still ahead of the ball on the current span.
+    pub fn render_objects(&self, c: &Chart, now: f64) -> Vec<Object> {
+        let mut visible = Vec::new();
+        for (i, o) in c
+            .objects
             .iter()
             .enumerate()
             .skip(self.first)
-            .take_while(move |(_, o)| o.start <= now + c.preempt)
-            .filter_map(|(i, o)| (!self.states[i].done).then_some(o))
-    }
-    pub fn step(&mut self, c: &Chart, f: Frame) {
-        if self.states.is_empty() {
-            self.states.resize_with(c.objects.len(), State::default)
+            .take_while(|(_, o)| o.start <= now + c.preempt)
+        {
+            let state = self.states.get(i);
+            if state.is_some_and(|s| s.done) {
+                continue;
+            }
+            let mut item = o.clone();
+            if let Kind::Slider {
+                repeats,
+                tick_positions,
+                ..
+            } = &mut item.kind
+            {
+                let span_duration = (o.end - o.start) / *repeats as f64;
+                let span = ((now - o.start).max(0.) / span_duration).floor() as usize;
+                let span_end = o.start + (span + 1) as f64 * span_duration;
+                tick_positions.clear();
+                for &(t, p) in c.checks[i].iter().skip(state.map_or(0, |s| s.next)) {
+                    if t >= span_end - 0.001 {
+                        break;
+                    }
+                    if t > now {
+                        tick_positions.push(p)
+                    }
+                }
+            }
+            visible.push(item)
         }
-        let mut press = f.keys & !self.input.keys != 0;
-        // Match OsuHitWindows.SetDifficulty in the pinned C# reference.
-        let window = |base: f64, slope: f64| (base - slope * c.od).floor() - 0.5;
-        let win = window(200., 10.);
+        visible
+    }
+    /// Process stationary input on a map-time grid. Refresh-only callbacks
+    /// must not change tracking, tail grading or spin history during replays.
+    pub fn step(&mut self, c: &Chart, f: Frame) {
+        if f.ms < self.input.ms {
+            return;
+        }
+        let changed = f.keys != self.input.keys || f.pos != self.input.pos;
+        let mut next = self.input.ms.floor() + 1.;
+        while next < f.ms {
+            self.process(
+                c,
+                Frame {
+                    ms: next,
+                    ..self.input
+                },
+            );
+            next += 1.;
+        }
+        if changed || self.states.is_empty() || f.ms == next {
+            self.process(c, f)
+        }
+    }
+    fn process(&mut self, c: &Chart, f: Frame) {
+        if self.states.is_empty() {
+            self.states.resize_with(c.objects.len(), State::default);
+            self.score.init(c)
+        }
+        let press = f.keys & !self.input.keys;
+        // StartTimeOrderedHitPolicy applies to circle and slider heads, never ticks or spinners.
+        let target = if press == 0 {
+            None
+        } else {
+            let mut blocking = None;
+            let mut target = None;
+            for i in self.first..c.objects.len() {
+                let o = &c.objects[i];
+                if o.start > f.ms + 400. {
+                    break;
+                }
+                if self.states[i].head || matches!(o.kind, Kind::Spinner) {
+                    continue;
+                }
+                if (f.ms - o.start).abs() <= 400. && distance(f.pos, o.pos) <= c.radius {
+                    if !blocking.is_some_and(|t| t < o.start && t > f.ms) {
+                        target = Some(i)
+                    }
+                    break;
+                }
+                if blocking.is_none() {
+                    blocking = Some(o.start)
+                }
+                if o.start > f.ms {
+                    blocking = Some(o.start)
+                }
+            }
+            target
+        };
+        let force_before = target.map_or(f64::NEG_INFINITY, |i| c.objects[i].start);
+        let [great, ok, win] = c.windows();
+        self.hits.retain(|h| f.ms - h.2 < 600.);
+        self.spinner_progress = 0.;
+        self.tracking = false;
         for i in self.first..c.objects.len() {
             let o = &c.objects[i];
-            if o.start > f.ms + win {
+            if o.start > (f.ms + win).max(force_before) {
                 break;
             }
             let s = &mut self.states[i];
@@ -231,98 +429,119 @@ impl Game {
             }
             let delta = (f.ms - o.start).abs();
             let mut result = None;
-            if !s.head
-                && !matches!(o.kind, Kind::Spinner)
-                && press
-                && delta <= win
-                && distance(f.pos, o.pos) <= c.radius
-            {
-                press = false;
-                s.head = true;
-                s.collected += 1;
-                if matches!(o.kind, Kind::Circle) {
-                    result = Some(if delta <= window(80., 6.) {
+            if matches!(o.kind, Kind::Spinner) {
+                if f.ms < o.start {
+                    continue;
+                }
+                let (required, cap) = spins(c.od, o.end - o.start);
+                if f.keys != 0 && f.ms < o.end && self.input.ms >= o.start {
+                    let angle = |p: [f32; 2]| (p[1] - 192.).atan2(p[0] - 256.);
+                    let d = angle(f.pos) - angle(self.input.pos);
+                    s.spins.advance(d.sin().atan2(d.cos()).to_degrees());
+                    let bonus = s.spins.bonus(required, cap);
+                    if bonus > s.bonus {
+                        self.stats.bonus += bonus - s.bonus;
+                        s.bonus = bonus;
+                        self.score.update(&mut self.stats)
+                    }
+                }
+                let p = s.spins.progress(required);
+                self.spinner_progress = p;
+                if f.ms >= o.end {
+                    s.done = true;
+                    result = Some(if p >= 1. {
                         300
-                    } else if delta <= window(140., 8.) {
+                    } else if p > 0.9 {
+                        100
+                    } else if p > 0.75 {
+                        50
+                    } else {
+                        0
+                    })
+                }
+            } else if !s.head {
+                if o.start < force_before || (target == Some(i) && delta > win) {
+                    result = Some(0)
+                } else if target == Some(i) {
+                    s.held_at_head = press;
+                    s.tracking = true;
+                    self.timing.retain(|(t, _)| f.ms - t < 2000.);
+                    self.timing.push((f.ms, f.ms - o.start));
+                    result = Some(if delta <= great {
+                        300
+                    } else if delta <= ok {
                         100
                     } else {
                         50
-                    })
-                } else {
-                    self.sounds += 1
+                    });
+                } else if f.ms > o.start + win {
+                    result = Some(0)
                 }
-            }
-            match o.kind {
-                Kind::Circle if f.ms > o.start + win => result = Some(0),
-                Kind::Slider { .. } => {
-                    let checks = &c.checks[i];
-                    while let Some(&(time, p)) = checks.get(s.next) {
-                        if time > f.ms {
-                            break;
-                        }
-                        let sample = if time == f.ms { f } else { self.input };
-                        if sample.keys != 0 && distance(sample.pos, p) <= c.radius * 2.4 {
-                            s.collected += 1;
-                            self.sounds += 1
-                        }
-                        s.next += 1;
-                    }
-                    if f.ms >= o.end {
-                        let total = checks.len() + 1;
-                        result = Some(if s.collected == total {
-                            300
-                        } else if 2 * s.collected >= total {
-                            100
-                        } else if s.collected > 0 {
-                            50
-                        } else {
-                            0
-                        })
-                    }
+                if result.is_some() {
+                    s.head = true;
+                    s.done = matches!(o.kind, Kind::Circle)
                 }
-                Kind::Spinner if f.ms >= o.start => {
-                    if self.input.keys != 0 && self.input.ms >= o.start && self.input.ms < o.end {
-                        let angle = |p: [f32; 2]| (p[1] - 192.).atan2(p[0] - 256.);
-                        let d = angle(f.pos) - angle(self.input.pos);
-                        s.rotation += d.sin().atan2(d.cos()).abs();
-                    }
-                    if f.ms >= o.end {
-                        let fraction = s.rotation
-                            / ((o.end - o.start) as f32 / 1000. * (2. + c.od as f32 * 0.2))
-                                .max(0.5)
-                            / std::f32::consts::TAU;
-                        result = Some(if fraction >= 1. {
-                            300
-                        } else if fraction >= 0.7 {
-                            100
-                        } else if fraction > 0.3 {
-                            50
-                        } else {
-                            0
-                        })
-                    }
-                }
-                _ => {}
             }
             if let Some(value) = result {
-                s.done = true;
-                self.last = Some((o.pos, value, f.ms));
                 self.trace.push((i, value));
-                let st = &mut self.stats;
-                match value {
-                    300 => st.n300 += 1,
-                    100 => st.n100 += 1,
-                    50 => st.n50 += 1,
-                    _ => st.misses += 1,
+                self.score.apply(&mut self.stats, value, 300);
+                let feedback = (o.pos, value, f.ms);
+                self.last = Some(feedback);
+                self.hits.push(feedback);
+                if value > 0 {
+                    self.sounds.push(c.sound_masks[i][0])
                 }
-                if value == 0 {
-                    st.combo = 0
+            }
+            if !s.head || !matches!(o.kind, Kind::Slider { .. }) {
+                continue;
+            }
+            let checks = &c.checks[i];
+            while let Some(&(time, pos)) = checks.get(s.next) {
+                let tail = s.next + 1 == checks.len();
+                let open = if tail {
+                    (time - 36.).max(o.start)
                 } else {
-                    self.sounds += 1;
-                    st.score += u64::from(value) * (25 + u64::from(st.combo)) / 25;
-                    st.combo += 1;
-                    st.max_combo = st.max_combo.max(st.combo);
+                    time
+                };
+                if open > f.ms {
+                    break;
                 }
+                // Probe the start of tail leniency even if a long frame spans a release.
+                if self.input.ms < open && open < f.ms {
+                    follow(
+                        s,
+                        o,
+                        c.radius,
+                        Frame {
+                            ms: open,
+                            ..self.input
+                        },
+                    );
+                } else {
+                    follow(s, o, c.radius, f)
+                }
+                if !s.tracking && tail && f.ms < time {
+                    follow(s, o, c.radius, f);
+                    if !s.tracking {
+                        break;
+                    }
+                }
+                let max = if tail { 150 } else { 30 };
+                let value = if s.tracking { max } else { 0 };
+                self.score.apply(&mut self.stats, value, max);
+                self.nested.push((i, max, value));
+                if value != 0 {
+                    self.sounds.push(c.sound_masks[i][s.next + 1])
+                } else {
+                    self.hits.push((pos, 0, f.ms))
+                }
+                s.next += 1;
+            }
+            follow(s, o, c.radius, f);
+            if f.ms >= o.end {
+                s.done = true
+            } else {
+                self.tracking |= s.tracking
             }
         }
         while self.states.get(self.first).is_some_and(|s| s.done) {

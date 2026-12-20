@@ -1,17 +1,23 @@
+mod background;
+mod gameplay;
 mod theme;
 pub use theme::field;
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Stroke, Ui, vec2};
-use ritsu_contracts::{Action, Kind, MapInfo, Object, Screen, View};
+use ritsu_contracts::{Action, MapInfo, Screen, View};
 use theme::*;
 
 #[derive(Default)]
 pub struct Client {
     search: String,
     themed: bool,
+    game: gameplay::Gameplay,
 }
 
 impl Client {
+    pub fn set_background(&mut self, path: Option<&std::path::Path>) {
+        self.game.background.load(path)
+    }
     pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         if !self.themed {
             configure(ctx);
@@ -20,9 +26,15 @@ impl Client {
 
         let mut action = Action::None;
         match view.screen {
-            Screen::Select => self.selection(ctx, view, &mut action),
-            Screen::Playing | Screen::Paused => gameplay(ctx, view, &mut action),
-            Screen::Results => results(ctx, view, &mut action),
+            Screen::Select => {
+                self.game.reset();
+                self.selection(ctx, view, &mut action);
+            }
+            Screen::Playing | Screen::Paused => self.game.draw(ctx, view, &mut action),
+            Screen::Results => {
+                self.game.reset();
+                results(ctx, view, &mut action);
+            }
         }
         action
     }
@@ -293,240 +305,6 @@ fn map_summary(ui: &mut Ui, map: &MapInfo) {
     );
 }
 
-fn gameplay(ctx: &Context, view: &View<'_>, action: &mut Action) {
-    let screen = ctx.screen_rect();
-    let painter = ctx.layer_painter(egui::LayerId::background());
-    let field = field(screen);
-    let scale = field.width() / 512.0;
-    let radius = view.radius * scale;
-    painter.rect_filled(screen, 0, Color32::from_rgb(12, 12, 19));
-
-    for object in view.objects.iter().rev() {
-        draw_object(
-            &painter,
-            object,
-            view.time_ms,
-            view.preempt_ms,
-            field,
-            radius,
-        );
-    }
-
-    if let Some((pos, result, when)) = view.last_hit {
-        let elapsed = view.time_ms - when;
-        if (0.0..450.0).contains(&elapsed) && result != 300 {
-            let color = match result {
-                100 => LIME,
-                50 => BLUE,
-                _ => RED,
-            };
-            let label = if result == 0 {
-                "MISS".into()
-            } else {
-                result.to_string()
-            };
-            text(
-                &painter,
-                point(field, pos[0], pos[1]) - vec2(0.0, 12.0 + elapsed as f32 * 0.045),
-                Align2::CENTER_CENTER,
-                label,
-                23.0 * scale,
-                color.gamma_multiply(1.0 - elapsed as f32 / 450.0),
-            );
-        }
-    }
-
-    let stats = view.stats;
-    text(
-        &painter,
-        screen.right_top() + vec2(-22.0, 16.0),
-        Align2::RIGHT_TOP,
-        format!("{:08}", stats.score),
-        30.0,
-        TEXT,
-    );
-    text(
-        &painter,
-        screen.right_top() + vec2(-22.0, 50.0),
-        Align2::RIGHT_TOP,
-        format!("{:.2}%", stats.accuracy()),
-        18.0,
-        SECONDARY,
-    );
-    text(
-        &painter,
-        screen.left_bottom() + vec2(22.0, -20.0),
-        Align2::LEFT_BOTTOM,
-        format!("{}x", stats.combo),
-        34.0,
-        TEXT,
-    );
-    if let Some(map) = view.maps.get(view.selected) {
-        let progress = (view.time_ms / map.duration_ms.max(1.0)).clamp(0.0, 1.0) as f32;
-        let bar = Rect::from_min_size(
-            screen.left_bottom() + vec2(0.0, -5.0),
-            vec2(screen.width(), 5.0),
-        );
-        painter.rect_filled(bar, 0, CONTROL);
-        painter.rect_filled(
-            Rect::from_min_size(bar.min, vec2(bar.width() * progress, 5.0)),
-            0,
-            PINK,
-        );
-        text(
-            &painter,
-            screen.left_top() + vec2(18.0, 16.0),
-            Align2::LEFT_TOP,
-            &map.title,
-            17.0,
-            SECONDARY,
-        );
-    }
-    if view.replay {
-        text(
-            &painter,
-            screen.center_top() + vec2(0.0, 20.0),
-            Align2::CENTER_TOP,
-            "WATCHING REPLAY",
-            13.0,
-            PINK,
-        );
-    }
-
-    if view.screen == Screen::Playing {
-        ctx.set_cursor_icon(egui::CursorIcon::None);
-        let cursor = point(field, view.cursor[0], view.cursor[1]);
-        painter.circle_stroke(cursor, 10.0 * scale, Stroke::new(2.0 * scale, PINK));
-        painter.circle_filled(cursor, 2.0 * scale, TEXT);
-    } else {
-        pause_overlay(ctx, view, action);
-    }
-}
-
-fn draw_object(
-    painter: &egui::Painter,
-    object: &Object,
-    time: f64,
-    preempt: f64,
-    field: Rect,
-    radius: f32,
-) {
-    let center = point(field, object.pos[0], object.pos[1]);
-    let approach = ((object.start - time) / preempt.max(1.0)).clamp(0.0, 1.0) as f32;
-    let opacity = ((1.0 - approach) * 4.0).clamp(0.0, 1.0);
-    let color =
-        [PINK, CYAN, BLUE, Color32::from_rgb(193, 157, 255)][object.number.saturating_sub(1) % 4];
-    let color = color.gamma_multiply(opacity);
-    if let Kind::Slider {
-        path,
-        repeats,
-        tick_positions,
-    } = &object.kind
-    {
-        let points: Vec<_> = path
-            .iter()
-            .map(|pos| point(field, pos[0], pos[1]))
-            .collect();
-        if points.len() >= 2 {
-            painter.add(egui::Shape::line(
-                points.clone(),
-                Stroke::new(radius * 1.95, TEXT.gamma_multiply(opacity * 0.85)),
-            ));
-            painter.add(egui::Shape::line(
-                points.clone(),
-                Stroke::new(radius * 1.68, SURFACE.gamma_multiply(opacity)),
-            ));
-            painter.add(egui::Shape::line(
-                points.clone(),
-                Stroke::new(radius * 0.18, color.gamma_multiply(0.8)),
-            ));
-            for tick in tick_positions {
-                painter.circle_filled(
-                    point(field, tick[0], tick[1]),
-                    radius * 0.13,
-                    TEXT.gamma_multiply(opacity),
-                );
-            }
-            let end = *points.last().unwrap();
-            for cap in [points[0], end] {
-                painter.circle_filled(cap, radius * 0.975, TEXT.gamma_multiply(opacity * 0.85));
-                painter.circle_filled(cap, radius * 0.84, SURFACE.gamma_multiply(opacity));
-            }
-            painter.circle_stroke(end, radius * 0.92, Stroke::new(radius * 0.08, color));
-            if *repeats > 1 {
-                let axis = (points[points.len() - 2] - end).normalized();
-                let side = vec2(-axis.y, axis.x);
-                let tip = end + axis * radius * 0.32;
-                for sign in [-1., 1.] {
-                    painter.line_segment(
-                        [tip, end - axis * radius * 0.22 + side * radius * sign * 0.4],
-                        Stroke::new(radius * 0.15, TEXT.gamma_multiply(opacity)),
-                    );
-                }
-            }
-            if time >= object.start && object.end > object.start {
-                let traversal = ((time - object.start) / (object.end - object.start)
-                    * *repeats as f64)
-                    .clamp(0.0, *repeats as f64);
-                let phase = traversal.fract();
-                let phase = if (traversal.floor() as u32).is_multiple_of(2) {
-                    phase
-                } else {
-                    1.0 - phase
-                };
-                let index = phase * (points.len() - 1) as f64;
-                let left = index.floor() as usize;
-                let right = (left + 1).min(points.len() - 1);
-                let ball = points[left].lerp(points[right], index.fract() as f32);
-                painter.circle_stroke(ball, radius * 1.6, Stroke::new(radius * 0.08, color));
-                painter.circle_filled(ball, radius * 0.45, color);
-            }
-        }
-        if time >= object.start {
-            return;
-        }
-    }
-
-    if matches!(object.kind, Kind::Spinner) {
-        let center = field.center();
-        let spin_radius = field.height() * 0.34;
-        painter.circle_filled(center, spin_radius * 0.82, SURFACE.gamma_multiply(opacity));
-        painter.circle_stroke(center, spin_radius, Stroke::new(4.0_f32, CONTROL));
-        let remaining = (object.end - time) / (object.end - object.start).max(1.0);
-        arc(
-            painter,
-            center,
-            spin_radius,
-            remaining as f32,
-            Stroke::new(5.0_f32, color),
-        );
-        text(painter, center, Align2::CENTER_CENTER, "SPIN!", 30.0, color);
-        return;
-    }
-
-    painter.circle_filled(center, radius, color.gamma_multiply(0.34));
-    painter.circle_stroke(
-        center,
-        radius * 0.94,
-        Stroke::new(radius * 0.10, TEXT.gamma_multiply(opacity)),
-    );
-    if object.start > time {
-        painter.circle_stroke(
-            center,
-            radius * (1.0 + 2.5 * approach),
-            Stroke::new(radius * 0.07, color),
-        );
-    }
-    text(
-        painter,
-        center,
-        Align2::CENTER_CENTER,
-        object.number,
-        radius * 0.90,
-        TEXT.gamma_multiply(opacity),
-    );
-}
-
 fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) {
     let screen = ctx.screen_rect();
     ctx.layer_painter(egui::LayerId::new(
@@ -675,6 +453,46 @@ fn results(ctx: &Context, view: &View<'_>, action: &mut Action) {
                 TEXT,
             );
 
+            if stats.possible > 0 {
+                for (x, name, value) in [
+                    (
+                        203.,
+                        "TICKS",
+                        format!(
+                            "{} / {}",
+                            stats.tick_hits,
+                            stats.tick_hits + stats.tick_misses
+                        ),
+                    ),
+                    (
+                        322.,
+                        "TAILS",
+                        format!(
+                            "{} / {}",
+                            stats.tail_hits,
+                            stats.tail_hits + stats.tail_misses
+                        ),
+                    ),
+                    (441., "BONUS", format!("+{}", stats.bonus)),
+                ] {
+                    text(
+                        &painter,
+                        at(x, 301.),
+                        Align2::LEFT_TOP,
+                        name,
+                        14. * scale,
+                        SECONDARY,
+                    );
+                    text(
+                        &painter,
+                        at(x, 326.),
+                        Align2::LEFT_TOP,
+                        value,
+                        21. * scale,
+                        TEXT,
+                    );
+                }
+            }
             for (index, (label, value, color)) in [
                 ("300", stats.n300, CYAN),
                 ("100", stats.n100, LIME),
@@ -746,6 +564,7 @@ fn results(ctx: &Context, view: &View<'_>, action: &mut Action) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ritsu_contracts::{Kind, Object};
     #[test]
     fn field_preserves_logical_coordinates_in_wide_and_narrow_windows() {
         for size in [vec2(1280.0, 720.0), vec2(420.0, 720.0), vec2(1024.0, 768.0)] {
@@ -774,6 +593,7 @@ mod tests {
                 start: 1000.0,
                 end: 1000.0,
                 number: 1,
+                combo_index: 0,
                 kind: Kind::Circle,
             },
             Object {
@@ -781,6 +601,7 @@ mod tests {
                 start: 2000.0,
                 end: 3000.0,
                 number: 2,
+                combo_index: 0,
                 kind: Kind::Slider {
                     path: vec![[200.0, 200.0], [300.0, 250.0]],
                     repeats: 2,
@@ -792,18 +613,25 @@ mod tests {
                 start: 4000.0,
                 end: 5000.0,
                 number: 3,
+                combo_index: 0,
                 kind: Kind::Spinner,
             },
         ];
-        let stats = ritsu_contracts::Stats::default();
+        let stats = ritsu_contracts::Stats {
+            score: 1_234_567,
+            ..Default::default()
+        };
         for size in [vec2(1280.0, 720.0), vec2(420.0, 720.0)] {
             let ctx = Context::default();
             let mut client = Client::default();
-            for screen in [
-                Screen::Select,
-                Screen::Playing,
-                Screen::Paused,
-                Screen::Results,
+            for (screen, time_ms, tracking, pressed, spinner_progress) in [
+                (Screen::Select, 800.0, false, false, 0.0),
+                (Screen::Playing, 800.0, false, false, 0.0),
+                (Screen::Playing, 2200.0, true, true, 0.0),
+                (Screen::Playing, 2800.0, false, false, 0.0),
+                (Screen::Playing, 4600.0, false, true, 0.7),
+                (Screen::Paused, 4600.0, false, false, 0.7),
+                (Screen::Results, 5000.0, false, false, 1.0),
             ] {
                 let view = View {
                     screen,
@@ -813,12 +641,18 @@ mod tests {
                     replay: false,
                     can_replay: true,
                     error: None,
-                    time_ms: 800.0,
+                    time_ms,
                     preempt_ms: 1200.0,
                     radius: 34.0,
                     cursor: [256.0, 192.0],
                     objects: &objects,
                     last_hit: None,
+                    timing: &[(1700., -23.)],
+                    windows: [49.5, 99.5, 149.5],
+                    hits: &[([150.0, 170.0], 300, 2100.0), ([190.0, 200.0], 100, 4400.0)],
+                    spinner_progress,
+                    pressed,
+                    tracking,
                 };
                 let input = egui::RawInput {
                     screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, size)),

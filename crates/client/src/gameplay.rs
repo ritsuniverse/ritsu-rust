@@ -1,0 +1,870 @@
+// Argon visual references: osu.Game.Rulesets.Osu/Skinning/Argon and
+// osu.Game/Skinning/ArgonSkin.cs (ppy Pty Ltd, MIT).
+use crate::{duration, pause_overlay, theme::*};
+use egui::{Align2, Color32, Context, FontId, Mesh, Painter, Pos2, Rect, Stroke, Vec2, vec2};
+use ritsu_contracts::{Action, Kind, Object, Screen, View};
+use std::collections::VecDeque;
+use std::f32::consts::TAU;
+
+const WHITE: Color32 = Color32::WHITE;
+const CURSOR: Color32 = Color32::from_rgb(252, 97, 143);
+const CURSOR_DARK: Color32 = Color32::from_rgb(187, 26, 65);
+const PALETTE: [Color32; 6] = [
+    Color32::from_rgb(0, 241, 53),
+    Color32::from_rgb(0, 82, 241),
+    Color32::from_rgb(241, 0, 0),
+    Color32::from_rgb(232, 235, 0),
+    Color32::from_rgb(92, 0, 241),
+    Color32::from_rgb(241, 116, 0),
+];
+
+#[derive(Default)]
+pub struct Gameplay {
+    pub(super) background: crate::background::Background,
+    trail: VecDeque<(f64, [f32; 2])>,
+    last_time: Option<f64>,
+    previous_first: Option<Object>,
+    previous_note: Option<Object>,
+}
+
+impl Gameplay {
+    pub fn reset(&mut self) {
+        self.trail.clear();
+        self.last_time = None;
+        self.previous_first = None;
+        self.previous_note = None;
+    }
+
+    pub fn draw(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        if self.last_time.is_some_and(|last| view.time_ms < last) {
+            self.reset();
+        }
+
+        let screen = ctx.screen_rect();
+        let painter = ctx.layer_painter(egui::LayerId::background());
+        let field = field(screen);
+        let scale = field.width() / 512.0;
+        let radius = view.radius * scale;
+        painter.rect_filled(screen, 0, Color32::from_rgb(5, 5, 9));
+        if let Some(bg) = self.background.texture(ctx) {
+            let size = bg.size_vec2();
+            let factor = (screen.width() / size.x).max(screen.height() / size.y);
+            painter.image(
+                bg.id(),
+                Rect::from_center_size(screen.center(), size * factor),
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+                Color32::from_gray(77),
+            );
+        }
+
+        // Follow points are behind objects (including the connection to the last
+        // judged object, retained only for the lifetime of those points).
+        if let Some(first) = view.objects.first() {
+            if let Some(previous) = &self.previous_first
+                && previous.start < first.start
+                && previous.end <= first.start
+            {
+                self.previous_note = Some(previous.clone());
+            }
+            if self
+                .previous_first
+                .as_ref()
+                .is_none_or(|previous| previous.start != first.start)
+            {
+                self.previous_first = Some(first.clone());
+            }
+            if let Some(previous) = &self.previous_note {
+                follow_points(
+                    &painter,
+                    field,
+                    previous,
+                    first,
+                    view.time_ms,
+                    view.preempt_ms,
+                );
+            }
+        }
+        for pair in view.objects.windows(2) {
+            follow_points(
+                &painter,
+                field,
+                &pair[0],
+                &pair[1],
+                view.time_ms,
+                view.preempt_ms,
+            );
+        }
+        for object in view.objects.iter().rev() {
+            if matches!(object.kind, Kind::Spinner) {
+                spinner(&painter, field, object, view);
+            }
+        }
+        for object in view.objects.iter().rev() {
+            if !matches!(object.kind, Kind::Spinner) {
+                draw_object(&painter, field, object, view, radius);
+            }
+        }
+        // Approach circles are proxied above all hit objects in the C# client.
+        for object in view.objects.iter().rev() {
+            if !matches!(object.kind, Kind::Spinner) && object.start > view.time_ms {
+                let elapsed = view.time_ms - object.start + view.preempt_ms;
+                let opacity = (elapsed
+                    / (2.0 * fade_time(view.preempt_ms))
+                        .min(view.preempt_ms)
+                        .max(1.0))
+                .clamp(0.0, 1.0) as f32
+                    * 0.9;
+                let approach =
+                    ((object.start - view.time_ms) / view.preempt_ms.max(1.0)).clamp(0., 1.) as f32;
+                let center = point(field, object.pos[0], object.pos[1]);
+                painter.circle_stroke(
+                    center,
+                    radius * (1.0 + 3.0 * approach),
+                    Stroke::new(radius * 0.055, alpha(combo_colour(object), opacity)),
+                );
+            }
+        }
+
+        for &(position, result, when) in view.hits {
+            judgement(
+                &painter,
+                point(field, position[0], position[1]),
+                radius,
+                scale,
+                result,
+                view.time_ms - when,
+            );
+        }
+        hud(&painter, screen, field, view);
+
+        if view.screen == Screen::Playing {
+            ctx.set_cursor_icon(egui::CursorIcon::None);
+            self.draw_cursor(&painter, field, view);
+        } else {
+            pause_overlay(ctx, view, action);
+        }
+        self.last_time = Some(view.time_ms);
+    }
+
+    fn draw_cursor(&mut self, painter: &Painter, field: Rect, view: &View<'_>) {
+        let scale = field.width() / 512.0;
+        let center = point(field, view.cursor[0], view.cursor[1]);
+        // Sampling interpolated positions keeps the short trail continuous when the
+        // frame rate is lower than the mouse report rate. Map time makes pause and
+        // replay deterministic.
+        while self
+            .trail
+            .front()
+            .is_some_and(|(t, _)| view.time_ms - *t > 130.0)
+        {
+            self.trail.pop_front();
+        }
+        if let Some(&(last_time, last)) = self.trail.back() {
+            let from = point(field, last[0], last[1]);
+            let delta = center - from;
+            let steps = (delta.length() / (2.4 * scale).max(0.5))
+                .ceil()
+                .clamp(0.0, 64.0) as usize;
+            if steps > 0 {
+                for step in 1..=steps {
+                    let a = step as f32 / steps as f32;
+                    let stamp = last_time + (view.time_ms - last_time) * a as f64;
+                    self.trail.push_back((
+                        stamp,
+                        [
+                            last[0] + (view.cursor[0] - last[0]) * a,
+                            last[1] + (view.cursor[1] - last[1]) * a,
+                        ],
+                    ));
+                }
+            } else if view.time_ms - last_time > 8.0 {
+                self.trail.push_back((view.time_ms, view.cursor));
+            }
+        } else {
+            self.trail.push_back((view.time_ms, view.cursor));
+        }
+
+        while self.trail.len() > 200 {
+            self.trail.pop_front();
+        }
+        for &(stamp, xy) in &self.trail {
+            let opacity = (1.0 - ((view.time_ms - stamp) / 130.0) as f32)
+                .clamp(0., 1.)
+                .powi(4);
+            let xy = point(field, xy[0], xy[1]);
+            radial_disk(
+                painter,
+                xy,
+                7.5 * scale,
+                &[
+                    (0.0, alpha(CURSOR, opacity * 0.35)),
+                    (0.35, alpha(CURSOR, opacity * 0.20)),
+                    (1.0, Color32::TRANSPARENT),
+                ],
+            );
+        }
+        let radius = 12.0 * scale * if view.pressed { 1.14 } else { 1.0 };
+        radial_disk(
+            painter,
+            center,
+            radius,
+            &[
+                (0., alpha(CURSOR_DARK, 0.30)),
+                (0.74, alpha(CURSOR_DARK, 0.34)),
+                (0.76, CURSOR_DARK),
+                (0.96, CURSOR),
+                (1.0, WHITE),
+            ],
+        );
+        painter.circle_stroke(
+            center,
+            radius * 0.98,
+            Stroke::new(scale * 0.8, alpha(WHITE, 0.8)),
+        );
+        radial_disk(
+            painter,
+            center,
+            radius * 0.60,
+            &[
+                (0., WHITE),
+                (0.16, WHITE),
+                (0.23, alpha(CYAN, 0.35)),
+                (1., Color32::TRANSPARENT),
+            ],
+        );
+    }
+}
+
+fn combo_colour(object: &Object) -> Color32 {
+    PALETTE[object.combo_index % PALETTE.len()]
+}
+
+fn fade_time(preempt: f64) -> f64 {
+    400.0 * (preempt / 450.0).clamp(0.01, 1.0)
+}
+
+fn alpha(colour: Color32, amount: f32) -> Color32 {
+    colour.gamma_multiply(amount.clamp(0., 1.))
+}
+
+fn shade(colour: Color32, amount: f32) -> Color32 {
+    Color32::from_rgb(
+        (colour.r() as f32 * amount) as u8,
+        (colour.g() as f32 * amount) as u8,
+        (colour.b() as f32 * amount) as u8,
+    )
+}
+
+// A concentric mesh makes the skin's gradient annuli continuous without painting
+// a pile of translucent disks over each other.
+fn radial_disk(painter: &Painter, center: Pos2, radius: f32, stops: &[(f32, Color32)]) {
+    if radius <= 0.0 {
+        return;
+    }
+    let sides = (radius * 1.4) as usize;
+    let sides = sides.clamp(24, 96) as u32;
+    let mut mesh = Mesh::default();
+    let antialias = [(1.0 + 0.7 / radius, Color32::TRANSPARENT)];
+    let fringe = if stops.last().is_some_and(|(_, color)| color.a() > 0) {
+        &antialias[..]
+    } else {
+        &[]
+    };
+    for &(fraction, colour) in stops.iter().chain(fringe) {
+        for i in 0..sides {
+            let angle = TAU * i as f32 / sides as f32;
+            mesh.colored_vertex(center + Vec2::angled(angle) * radius * fraction, colour);
+        }
+    }
+    for ring in 0..((stops.len() + fringe.len()).saturating_sub(1) as u32) {
+        let base = ring * sides;
+        for i in 0..sides {
+            let next = (i + 1) % sides;
+            mesh.add_triangle(base + i, base + next, base + sides + next);
+            mesh.add_triangle(base + i, base + sides + next, base + sides + i);
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+fn hit_circle(
+    painter: &Painter,
+    center: Pos2,
+    radius: f32,
+    colour: Color32,
+    opacity: f32,
+    number: usize,
+) {
+    // Relative radii reproduce the ArgonMainCirclePiece border and gradient widths.
+    let pale = shade(colour, 0.61);
+    let dark = shade(colour, 0.20);
+    radial_disk(
+        painter,
+        center,
+        radius,
+        &[
+            (0.0, alpha(dark, opacity)),
+            (0.38, alpha(dark, opacity)),
+            (0.55, alpha(pale, opacity)),
+            (0.56, alpha(shade(colour, 0.5), opacity)),
+            (0.73, alpha(colour, opacity)),
+            (0.862, alpha(colour, opacity)),
+            (0.863, alpha(dark, opacity)),
+            (0.931, alpha(dark, opacity)),
+            (0.932, alpha(WHITE, opacity)),
+            (1., alpha(WHITE, opacity)),
+        ],
+    );
+    text(
+        painter,
+        center - vec2(0., radius * 0.035),
+        Align2::CENTER_CENTER,
+        number,
+        radius * 0.84,
+        alpha(WHITE, opacity),
+    );
+}
+
+fn chevron(painter: &Painter, center: Pos2, direction: Vec2, width: f32, color: Color32) {
+    let side = vec2(-direction.y, direction.x);
+    painter.add(egui::Shape::line(
+        vec![
+            center - direction * width * 0.25 + side * width * 0.40,
+            center + direction * width * 0.30,
+            center - direction * width * 0.25 - side * width * 0.40,
+        ],
+        Stroke::new(width * 0.17, color),
+    ));
+}
+
+fn slider_track(painter: &Painter, points: &[Pos2], radius: f32, colour: Color32, opacity: f32) {
+    // On Argon the border is the combo colour and the interior a very dark shade
+    // of that colour. Draw both round-cap layers before the score points.
+    let end = points[points.len() - 1];
+    let track_radius = radius * 0.862;
+    for (r, c) in [
+        (track_radius, alpha(colour, opacity)),
+        (
+            track_radius - radius * 0.172,
+            alpha(shade(colour, 0.20), opacity),
+        ),
+    ] {
+        painter.add(egui::Shape::line(points.to_vec(), Stroke::new(r * 2.0, c)));
+        painter.circle_filled(points[0], r, c);
+        painter.circle_filled(end, r, c);
+    }
+}
+
+fn draw_object(painter: &Painter, field: Rect, object: &Object, view: &View<'_>, radius: f32) {
+    let time = view.time_ms;
+    let elapsed = time - object.start + view.preempt_ms;
+    let opacity = (elapsed / fade_time(view.preempt_ms)).clamp(0., 1.) as f32;
+    if opacity == 0.0 {
+        return;
+    }
+    let color = combo_colour(object);
+    let center = point(field, object.pos[0], object.pos[1]);
+
+    if let Kind::Slider {
+        path,
+        repeats,
+        tick_positions,
+    } = &object.kind
+    {
+        let points: Vec<_> = path
+            .iter()
+            .map(|pos| point(field, pos[0], pos[1]))
+            .collect();
+        if points.len() >= 2 {
+            slider_track(painter, &points, radius, color, opacity);
+            let last = points.len() - 1;
+            let traversal = if time >= object.start && object.end > object.start {
+                ((time - object.start) / (object.end - object.start) * *repeats as f64)
+                    .clamp(0.0, *repeats as f64)
+            } else {
+                0.0
+            };
+            let span = traversal.floor() as u32;
+            let forward = span.is_multiple_of(2);
+            let phase = traversal.fract();
+            let phase = if forward { phase } else { 1.0 - phase };
+            let index = phase * last as f64;
+            let left = index.floor() as usize;
+            let right = (left + 1).min(last);
+            let ball = points[left].lerp(points[right], index.fract() as f32);
+            let direction = (points[right.max(1)] - points[left.min(last - 1)]).normalized()
+                * if forward { 1.0 } else { -1.0 };
+
+            for tick in tick_positions {
+                painter.circle_stroke(
+                    point(field, tick[0], tick[1]),
+                    radius * 0.075,
+                    Stroke::new(radius * 0.047, alpha(color, opacity)),
+                );
+            }
+
+            // Only the endpoint at the upcoming reversal displays a reverse arrow.
+            if span + 1 < *repeats {
+                let (endpoint, direction) = if forward {
+                    (points[last], (points[last - 1] - points[last]).normalized())
+                } else {
+                    (points[0], (points[1] - points[0]).normalized())
+                };
+                painter.circle_filled(endpoint, radius * 0.48, alpha(shade(color, 0.25), opacity));
+                chevron(
+                    painter,
+                    endpoint,
+                    direction,
+                    radius * 0.84,
+                    alpha(WHITE, opacity),
+                );
+            } else {
+                let endpoint = if forward { points[last] } else { points[0] };
+                painter.circle_stroke(
+                    endpoint,
+                    radius * 0.63,
+                    Stroke::new(radius * 0.045, alpha(color, opacity * 0.8)),
+                );
+            }
+            if time >= object.start {
+                if view.tracking {
+                    radial_disk(
+                        painter,
+                        ball,
+                        radius * 2.4,
+                        &[
+                            (0., alpha(color, 0.1)),
+                            (0.94, alpha(color, 0.19)),
+                            (0.95, alpha(color, 0.81)),
+                            (1., alpha(color, 0.81)),
+                        ],
+                    );
+                }
+                radial_disk(
+                    painter,
+                    ball,
+                    radius * 0.862,
+                    &[
+                        (0., shade(color, 0.68)),
+                        (0.80, color),
+                        (0.81, WHITE),
+                        (1., WHITE),
+                    ],
+                );
+                chevron(painter, ball, direction, radius * 0.75, WHITE);
+                return;
+            }
+        }
+    }
+    hit_circle(painter, center, radius, color, opacity, object.number);
+}
+
+fn end_pos(object: &Object) -> [f32; 2] {
+    if let Kind::Slider { path, repeats, .. } = &object.kind
+        && !repeats.is_multiple_of(2)
+        && let Some(&end) = path.last()
+    {
+        return end;
+    }
+    object.pos
+}
+
+fn follow_points(
+    painter: &Painter,
+    field: Rect,
+    start: &Object,
+    end: &Object,
+    time: f64,
+    preempt: f64,
+) {
+    if start.combo_index != end.combo_index
+        || end.number != start.number + 1
+        || matches!(start.kind, Kind::Spinner)
+        || matches!(end.kind, Kind::Spinner)
+    {
+        return;
+    }
+    let scale = field.width() / 512.0;
+    let from = end_pos(start);
+    let from = point(field, from[0], from[1]);
+    let to = point(field, end.pos[0], end.pos[1]);
+    let vector = to - from;
+    let distance = vector.length() / scale;
+    if distance <= 80.0 {
+        return;
+    }
+    let direction = vector.normalized();
+    let mut step = 48.0;
+    while step < distance - 32.0 {
+        let fraction = step / distance;
+        let fade_end = start.end + fraction as f64 * (end.start - start.end);
+        let fade_start = fade_end - 800.0 * (preempt / 450.0).min(1.0);
+        let intro = ((time - fade_start) / 400.0).clamp(0., 1.) as f32;
+        let outro = (1.0 - ((time - fade_end) / 400.0).clamp(0., 1.)) as f32;
+        let opacity = intro * outro;
+        if opacity > 0.0 {
+            let center = from + vector * (fraction - (1.0 - intro) * 0.1);
+            chevron(
+                painter,
+                center - direction * 3.0 * scale,
+                direction,
+                7.0 * scale,
+                alpha(CURSOR_DARK, opacity),
+            );
+            chevron(
+                painter,
+                center,
+                direction,
+                7.0 * scale,
+                alpha(CURSOR, opacity),
+            );
+        }
+        step += 32.0;
+    }
+}
+
+fn arc_between(painter: &Painter, center: Pos2, radius: f32, start: f32, end: f32, stroke: Stroke) {
+    let count = ((end - start).abs() * 22.0).ceil().max(2.0) as usize;
+    let points = (0..=count)
+        .map(|i| center + Vec2::angled(start + (end - start) * i as f32 / count as f32) * radius)
+        .collect();
+    painter.add(egui::Shape::line(points, stroke));
+}
+
+fn spinner(painter: &Painter, field: Rect, object: &Object, view: &View<'_>) {
+    let elapsed = view.time_ms - object.start + view.preempt_ms;
+    let opacity = (elapsed / fade_time(view.preempt_ms)).clamp(0., 1.) as f32;
+    if opacity == 0.0 {
+        return;
+    }
+    let center = field.center();
+    let scale = field.width() / 512.0;
+    let radius = field.height() * 0.49;
+    let progress = if view.time_ms >= object.start {
+        view.spinner_progress.clamp(0., 1.)
+    } else {
+        0.0
+    };
+    let complete = progress >= 1.;
+    let theme = if complete { CYAN } else { CURSOR };
+    radial_disk(
+        painter,
+        center,
+        radius * 1.07,
+        &[
+            (0., Color32::TRANSPARENT),
+            (0.68, Color32::TRANSPARENT),
+            (0.88, alpha(theme, 0.1 * opacity)),
+            (0.94, alpha(theme, 0.23 * opacity)),
+            (1., Color32::TRANSPARENT),
+        ],
+    );
+    for offset in [0., TAU * 0.5] {
+        arc_between(
+            painter,
+            center,
+            radius,
+            offset + 0.50,
+            offset + TAU * 0.5 - 0.50,
+            Stroke::new(1.8 * scale, alpha(theme, opacity * 0.8)),
+        );
+        arc_between(
+            painter,
+            center,
+            radius * 0.96,
+            offset - 0.46,
+            offset + 0.46,
+            Stroke::new(8.0 * scale, alpha(WHITE, opacity * 0.18)),
+        );
+        if progress > 0. {
+            arc_between(
+                painter,
+                center,
+                radius * 0.96,
+                offset - 0.46 * progress,
+                offset + 0.46 * progress,
+                Stroke::new(8.0 * scale, alpha(CYAN, opacity)),
+            );
+        }
+    }
+    for i in 0..60 {
+        let angle = TAU * i as f32 / 60.0;
+        let vector = Vec2::angled(angle);
+        let len = if i % 5 == 0 { 12.0 } else { 5.0 };
+        painter.line_segment(
+            [
+                center + vector * (radius * 0.88 - len * scale),
+                center + vector * radius * 0.88,
+            ],
+            Stroke::new(scale, alpha(theme, opacity * 0.48)),
+        );
+    }
+    let time_left =
+        ((object.end - view.time_ms) / (object.end - object.start).max(1.)).clamp(0., 1.) as f32;
+    arc(
+        painter,
+        center,
+        radius * 0.82,
+        time_left,
+        Stroke::new(scale * 1.4, alpha(WHITE, opacity * 0.34)),
+    );
+    let center_size = if view.pressed { 20.0 } else { 40.0 } * scale;
+    painter.circle_stroke(
+        center,
+        center_size,
+        Stroke::new(2.0 * scale, alpha(theme, opacity)),
+    );
+    painter.circle_filled(center, center_size * 0.75, alpha(theme, opacity * 0.12));
+    text(
+        painter,
+        center,
+        Align2::CENTER_CENTER,
+        if complete { "CLEAR" } else { "SPIN" },
+        14.0 * scale,
+        alpha(WHITE, opacity),
+    );
+}
+
+fn judgement(painter: &Painter, center: Pos2, radius: f32, scale: f32, result: u32, elapsed: f64) {
+    if !(0.0..800.0).contains(&elapsed) {
+        return;
+    }
+    let t = (elapsed / 800.0) as f32;
+    let color = match result {
+        300 => Color32::from_rgb(102, 204, 255),
+        100 => Color32::from_rgb(136, 179, 0),
+        50 => Color32::from_rgb(255, 204, 34),
+        _ => Color32::from_rgb(237, 17, 33),
+    };
+    let fade = (1.0 - t).powi(2);
+    if result == 0 {
+        let size = (1.0 + 0.6 * (1.0 - (elapsed / 100.0).min(1.0) as f32)) * 13.0 * scale;
+        let center = center + vec2(0., 50.0 * scale * t.powi(5));
+        for sign in [-1., 1.] {
+            painter.line_segment(
+                [
+                    center - vec2(size, size * sign),
+                    center + vec2(size, size * sign),
+                ],
+                Stroke::new(3.0 * scale, alpha(color, fade)),
+            );
+        }
+        return;
+    }
+    let flash = (1.0 - elapsed as f32 / 170.0).clamp(0., 1.);
+    radial_disk(
+        painter,
+        center,
+        radius * (1.15 + t * 0.65),
+        &[
+            (0., alpha(color, flash * 0.4)),
+            (0.45, alpha(color, flash * 0.18)),
+            (1., Color32::TRANSPARENT),
+        ],
+    );
+    painter.circle_stroke(
+        center,
+        radius * (0.8 + 0.2 * (1.0 - t)),
+        Stroke::new(2.5 * scale, alpha(color, fade * 0.65)),
+    );
+    let count = match result {
+        300 => 8,
+        100 => 4,
+        _ => 3,
+    };
+    let travel = match result {
+        300 => 52.0,
+        100 => 31.0,
+        _ => 16.0,
+    } * scale;
+    for i in 0..count {
+        let angle = TAU * i as f32 / count as f32 + 0.18;
+        let distance = travel * (0.3 + 0.7 * (1.0 - (1.0 - t).powi(3)));
+        painter.circle_stroke(
+            center + Vec2::angled(angle) * distance,
+            (2.2 + (i % 2) as f32) * scale,
+            Stroke::new(scale * 1.5, alpha(color, fade)),
+        );
+    }
+    if result != 300 {
+        text(
+            painter,
+            center,
+            Align2::CENTER_CENTER,
+            result,
+            15.0 * scale,
+            alpha(color, fade),
+        );
+    }
+}
+
+fn counter(
+    painter: &Painter,
+    position: Pos2,
+    align: Align2,
+    label: &str,
+    value: &str,
+    size: f32,
+    color: Color32,
+) {
+    text(
+        painter,
+        position + vec2(0., 2.),
+        align,
+        label,
+        size * 0.32,
+        alpha(WHITE, 0.69),
+    );
+    painter.text(
+        position + vec2(0., size * 0.43),
+        align,
+        value,
+        FontId::monospace(size),
+        color,
+    );
+}
+
+fn hud(painter: &Painter, screen: Rect, field: Rect, view: &View<'_>) {
+    let stats = view.stats;
+    let ui_scale = (screen.width() / 1024.0)
+        .min(screen.height() / 768.0)
+        .max(0.4);
+    timing_bars(painter, screen, view, ui_scale);
+    let margin = 20.0 * ui_scale;
+    let left = screen.left_top() + vec2(margin, 13.0 * ui_scale);
+    let right = screen.right_top() + vec2(-margin, 13.0 * ui_scale);
+    let lower = screen.left_bottom() + vec2(margin, -88.0 * ui_scale);
+    let score_wedge = Rect::from_min_size(
+        screen.left_top() + vec2(0., 12.0 * ui_scale),
+        vec2(280.0, 69.0) * ui_scale,
+    );
+    sheared(
+        painter,
+        score_wedge.translate(vec2(5., 5.) * ui_scale),
+        Color32::from_rgb(34, 30, 39),
+        13.0 * ui_scale,
+    );
+    sheared(
+        painter,
+        score_wedge,
+        Color32::from_rgb(22, 21, 28),
+        13.0 * ui_scale,
+    );
+    counter(
+        painter,
+        left,
+        Align2::LEFT_TOP,
+        "SCORE",
+        &format!("{}", stats.score),
+        34.0 * ui_scale,
+        WHITE,
+    );
+    counter(
+        painter,
+        right,
+        Align2::RIGHT_TOP,
+        "ACCURACY",
+        &format!("{:.2}%", stats.accuracy()),
+        31.0 * ui_scale,
+        WHITE,
+    );
+    let combo_colour = if stats.combo == 0
+        && view
+            .hits
+            .last()
+            .is_some_and(|hit| hit.1 == 0 && view.time_ms - hit.2 < 500.0)
+    {
+        Color32::from_rgb(237, 17, 33)
+    } else {
+        WHITE
+    };
+    counter(
+        painter,
+        lower,
+        Align2::LEFT_TOP,
+        "COMBO",
+        &format!("{}x", stats.combo),
+        39.0 * ui_scale,
+        combo_colour,
+    );
+    if let Some(map) = view.maps.get(view.selected) {
+        let progress = (view.time_ms / map.duration_ms.max(1.0)).clamp(0., 1.) as f32;
+        let width = field.width() * 0.94;
+        let bar = Rect::from_center_size(
+            screen.center_bottom() - vec2(0., 13.0 * ui_scale),
+            vec2(width, 5.0 * ui_scale),
+        );
+        painter.rect_filled(bar, 2, Color32::from_rgb(46, 44, 49));
+        painter.rect_filled(
+            Rect::from_min_size(bar.min, vec2(width * progress, bar.height())),
+            2,
+            WHITE,
+        );
+        text(
+            painter,
+            bar.left_top() - vec2(0., 4.0 * ui_scale),
+            Align2::LEFT_BOTTOM,
+            duration(view.time_ms),
+            11.0 * ui_scale,
+            alpha(WHITE, 0.75),
+        );
+        text(
+            painter,
+            bar.right_top() - vec2(0., 4.0 * ui_scale),
+            Align2::RIGHT_BOTTOM,
+            duration(map.duration_ms),
+            11.0 * ui_scale,
+            alpha(WHITE, 0.75),
+        );
+    }
+    if view.replay {
+        text(
+            painter,
+            screen.center_top() + vec2(0., margin),
+            Align2::CENTER_TOP,
+            "WATCHING REPLAY",
+            13.0 * ui_scale,
+            CURSOR,
+        );
+    }
+}
+fn timing_bars(p: &Painter, screen: Rect, view: &View<'_>, scale: f32) {
+    let [great, good, limit] = view.windows;
+    let half = 100. * scale;
+    let units = half / limit as f32;
+    for sign in [-1., 1.] {
+        let mid = screen.center() + vec2(sign * (screen.width() * 0.5 - 12. * scale), 0.);
+        for (ms, color) in [(limit, BLUE), (good, LIME), (great, CYAN)] {
+            p.rect_filled(
+                Rect::from_center_size(mid, vec2(2.5 * scale, 2. * units * ms as f32)),
+                1.,
+                alpha(color, 0.82),
+            );
+        }
+        p.circle_filled(mid, 3.8 * scale, WHITE);
+        let mut total = 0.;
+        let mut weight = 0.;
+        for &(time, delta) in view.timing.iter().rev().take(50) {
+            let a = (1. - (view.time_ms - time) / 2000.).clamp(0., 1.) as f32;
+            let color = if delta.abs() <= great {
+                CYAN
+            } else if delta.abs() <= good {
+                LIME
+            } else {
+                BLUE
+            };
+            let y = delta as f32 * units;
+            total += a * y;
+            weight += a;
+            p.rect_filled(
+                Rect::from_center_size(mid + vec2(0., y), vec2(14., 4.) * scale),
+                1.,
+                alpha(color, a),
+            );
+        }
+        if weight > 0. {
+            let tip = mid + vec2(-10. * scale * sign, total / weight);
+            chevron(p, tip, vec2(sign, 0.), 6. * scale, WHITE);
+        }
+    }
+}

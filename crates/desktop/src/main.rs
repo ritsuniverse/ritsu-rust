@@ -56,6 +56,10 @@ impl App {
         } else {
             (vec![], None)
         };
+        if let Some(dir) = path.parent() {
+            audio.prepare_hits(dir);
+        }
+        self.ui.set_background(chart.background.as_deref());
         audio.play(&chart.audio)?;
         self.chart = Some(chart);
         self.game = Game::default();
@@ -120,7 +124,7 @@ impl App {
     fn advance(&mut self, ctx: &Context, audio: &mut Audio) {
         let duration = self.chart.as_ref().unwrap().info.duration_ms;
         let now = audio.position_ms().min(duration + 1000.);
-        let sounds = self.game.sounds;
+        self.game.sounds.clear();
         if let Some((index, _)) = &mut self.playback {
             let c = self.chart.as_ref().unwrap();
             while let Some(&f) = self.frames.get(*index) {
@@ -205,8 +209,8 @@ impl App {
             });
             self.record(f);
         }
-        if self.game.sounds != sounds {
-            audio.hit()
+        for mask in self.game.sounds.drain(..) {
+            audio.hit_sample(mask)
         }
         if now >= duration + 650. {
             audio.stop();
@@ -244,7 +248,7 @@ impl App {
         let now = self.game.input.ms;
         let mut objects = vec![];
         if let Some(chart) = &self.chart {
-            objects.extend(self.game.visible(chart, now).cloned())
+            objects = self.game.render_objects(chart, now)
         }
         let view = View {
             screen: self.screen,
@@ -260,6 +264,15 @@ impl App {
             radius: self.chart.as_ref().map_or(32., |c| c.radius),
             cursor: self.game.input.pos,
             objects: &objects,
+            timing: &self.game.timing,
+            windows: self
+                .chart
+                .as_ref()
+                .map_or([49.5, 99.5, 149.5], Chart::windows),
+            tracking: self.game.tracking,
+            pressed: self.game.input.keys != 0,
+            spinner_progress: self.game.spinner_progress,
+            hits: &self.game.hits,
             last_hit: self.game.last,
         };
         let action = self.ui.show(ctx, &view);

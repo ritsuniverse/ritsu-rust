@@ -1,3 +1,5 @@
 /target/
 *.pdb
 *.log
+tools/reference/bin/
+tools/reference/obj/

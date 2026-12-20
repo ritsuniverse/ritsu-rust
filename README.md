@@ -8,11 +8,13 @@ Avec Rust stable MSVC et les outils de compilation Visual Studio installés, ex�
 
 Trois difficultés originales de First Light sont fournies. Warmup propose des cercles, Turns des sliders et Pulse une partie mixte de 16 objets. Sélectionner une ligne et appuyer sur Entrée. Viser à la souris, jouer avec Z et X ou les deux boutons de souris, maintenir sur les sliders et tourner en maintenant sur les spinners. Échap met en pause et R recommence. Watch replay relit la dernière partie terminée.
 
-Open folder lit des fichiers .osu standard extraits et leur audio local MP3 ou WAV. Utiliser un petit dossier de confiance. Analyse synchrone jusqu’à cinq niveaux. Un chemin de dossier peut aussi être passé comme premier argument. Les données propres au prototype sont dans `%LOCALAPPDATA%/RitsuRust/local-001`. Ce profil neuf conserve le dossier choisi, le meilleur score et le dernier replay interne de chaque difficulté. Les fichiers sources restent en lecture seule.
+Open folder lit des fichiers .osu standard extraits et leur audio local MP3, WAV ou Ogg Vorbis. Utiliser un petit dossier de confiance. Analyse synchrone jusqu’à cinq niveaux. Un chemin de dossier peut aussi être passé comme premier argument. Les données propres au prototype sont dans `%LOCALAPPDATA%/RitsuRust/local-001`. Ce profil neuf conserve le dossier choisi, le meilleur score et le dernier replay interne de chaque difficulté. Les fichiers sources restent en lecture seule.
 
 ## État du portage
 
-Rendu via eframe, winit, egui et wgpu. Audio via rodio, horloge monotone logicielle. La capture des entrées se fait par image. Le contrôle de la file GPU et la comparaison avec SDL3 restent à faire. Le cœur utilise rosu-map pour les courbes et événements. Les fenêtres de jugement des cercles reprennent les bornes de la référence. Le score, le combo des sliders, les spinners et les hitsounds sont simplifiés. Le jeu accepte les parties sans mods et sans condition d’échec. La parité C#, les PP, les replays .osr, les skins importés, les archives .osz et la liaison Realm restent hors de ce prototype.
+Le terrain reprend le style Argon avec fonds PNG/JPEG locaux assombris, couleurs de combo, animations des jugements, traînée, indicateurs de précision, sliders et spinners. La musique pilote une horloge interpolée via rodio. Les sons normal-hitnormal, normal-hitwhistle, normal-hitfinish et normal-hitclap du dossier peuvent remplacer les quatre effets intégrés.
+
+Le score standardisé tient compte de la précision pondérée, du combo, des ticks, des fins de sliders et des bonus. Les fichiers v2 utilisent ce barème. Les scores et replays v1 restent intacts et ne sont plus affichés. Les entrées restent regroupées par image, la simulation progresse par pas de 1 ms et à chaque changement enregistré. Le jeu reste en standard sans mods, sans santé ni échec. La parité complète avec le client C#, les PP, les replays .osr, les skins importés, les archives .osz et la liaison Realm restent à réaliser.
 
 ## Vérifier
 

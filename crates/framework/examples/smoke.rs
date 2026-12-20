@@ -6,17 +6,30 @@ fn main() -> Result<(), String> {
     let automated = std::env::var_os("RITSU_SMOKE").is_some();
     let mut frame = 0;
     let mut paused_position = 0.0;
+    let mut max_source_error = 0.0_f64;
     ritsu_framework::run(move |ctx, audio| {
         frame += 1;
         if let Some(path) = path.as_ref() {
             if automated {
+                if ((10..30).contains(&frame) || (70..90).contains(&frame))
+                    && let Some(submitted) = audio.submitted_audio_position_ms()
+                {
+                    max_source_error =
+                        max_source_error.max((submitted - audio.position_ms()).abs());
+                }
                 match frame {
                     1 => {
                         audio.play(path).expect("music starts");
-                        eprintln!("Music decoded and device opened");
+                        if let Some(dir) = path.parent() {
+                            audio.prepare_hits(dir);
+                        }
+                        eprintln!(
+                            "Music decoded and device opened; requested buffer = {:.2} ms",
+                            audio.estimated_output_buffer_ms()
+                        );
                     }
                     30 => {
-                        audio.hit();
+                        audio.hit_sample(14);
                         audio.pause();
                         paused_position = audio.position_ms();
                     }
@@ -38,7 +51,10 @@ fn main() -> Result<(), String> {
                         assert!(audio.position_ms() > 0.0);
                         audio.stop();
                         assert_eq!(audio.position_ms(), 0.0);
-                        eprintln!("Music pause/resume/retry/stop clock checks passed");
+                        eprintln!(
+                            "Music pause/resume/retry/stop clock checks passed; max submitted-sample / map-clock difference = {:.2} ms",
+                            max_source_error
+                        );
                     }
                     _ => {}
                 }

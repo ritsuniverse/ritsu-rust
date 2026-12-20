@@ -96,6 +96,10 @@ pub fn run() -> Result<(), String> {
                 shot();
                 stage = 1
             }
+            if stage == 2 && t > 12000. {
+                shot();
+                stage = 3
+            }
             if stage == 1 && t > 6400. {
                 shot();
                 stage = 2
@@ -113,10 +117,21 @@ pub fn run() -> Result<(), String> {
                 assert_eq!(app.game.trace.len(), 16);
                 assert!(app.game.stats.n300 >= 10);
                 if app.playback.is_some() {
-                    assert_eq!(expected.as_ref(), Some(&app.game.trace));
+                    assert_eq!(
+                        expected.as_ref(),
+                        Some(&(
+                            app.game.trace.clone(),
+                            app.game.nested.clone(),
+                            app.game.stats.clone()
+                        ))
+                    );
                     ctx.send_viewport_cmd(ViewportCommand::Close)
                 } else {
-                    expected = Some(app.game.trace.clone());
+                    expected = Some((
+                        app.game.trace.clone(),
+                        app.game.nested.clone(),
+                        app.game.stats.clone(),
+                    ));
                     app = App::new(dir.path().to_owned(), None).unwrap();
                     app.command(Action::Replay, audio).unwrap();
                     result_frames = 0;
