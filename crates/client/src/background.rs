@@ -21,7 +21,7 @@ impl Background {
             .as_ref()
             .is_some_and(|image| image.pixels.iter().all(|pixel| pixel.a() == 255));
     }
-    pub fn texture(&mut self, ctx: &Context) -> Option<&TextureHandle> {
+    pub fn prepare(&mut self, ctx: &Context) {
         if let Some(img) = self.pending.take() {
             self.texture = Some(crate::load_texture(
                 ctx,
@@ -30,6 +30,9 @@ impl Background {
                 TextureOptions::LINEAR,
             ))
         }
+    }
+
+    pub fn texture(&self) -> Option<&TextureHandle> {
         self.texture.as_ref()
     }
 }

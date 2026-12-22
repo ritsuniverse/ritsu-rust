@@ -14,7 +14,12 @@ fn load_texture(
     ctx.load_texture(name, image, options)
 }
 mod background;
+pub mod fragments;
 mod gameplay;
+pub mod layout;
+pub mod workshop;
+pub use gameplay::{Gameplay, GameplayState, SliderMetrics};
+pub use skin::{Provider, SkinArchive, SkinOptions, SkinReport};
 mod library;
 pub mod performance;
 mod scene;
@@ -40,6 +45,10 @@ pub struct Client {
 }
 
 impl Client {
+    pub fn install_visuals(&mut self, visuals: Gameplay) {
+        self.game = visuals;
+    }
+
     pub fn scene_stats(&self) -> ritsu_framework::scene::RenderStats {
         self.heading.stats()
     }
@@ -93,7 +102,9 @@ impl Client {
             self.settings.can_manage = matches!(view.screen, Screen::Select);
             self.settings.status.replay_available = view.can_replay;
             self.settings.status.map_available = view.maps.get(view.selected).is_some();
-            if self.settings.skin != self.game.skin.name {
+            if !self.game.skin.active {
+                self.settings.skin.clear();
+            } else if self.settings.skin != self.game.skin.name {
                 self.settings.skin.clone_from(&self.game.skin.name);
             }
             let mut action = self.settings.show(ctx, view.settings);
@@ -112,7 +123,10 @@ impl Client {
                 self.selection(ctx, view, &mut action);
             }
             Screen::Playing | Screen::Paused => {
-                self.game.draw(ctx, view);
+                if view.screen == Screen::Playing {
+                    ctx.set_cursor_icon(egui::CursorIcon::None);
+                }
+                self.game.draw(ctx, &view.gameplay());
                 if view.screen == Screen::Paused && pause_overlay(ctx, view, &mut action) {
                     self.open_settings(view.settings);
                 }
@@ -162,6 +176,15 @@ impl Client {
                     }
                     if ui.button("Settings").clicked() {
                         self.open_settings(view.settings);
+                    }
+                    if ui
+                        .add_enabled(
+                            !view.lazer_busy && map.is_some(),
+                            egui::Button::new("Workshop"),
+                        )
+                        .clicked()
+                    {
+                        *action = Action::Workshop;
                     }
                     if view.lazer_busy {
                         ui.spinner();
@@ -933,6 +956,7 @@ mod tests {
                     spinner_rpm: 0.,
                     health: 0.6,
                     failed: false,
+                    keys: u8::from(pressed),
                     pressed,
                     tracking,
                 };

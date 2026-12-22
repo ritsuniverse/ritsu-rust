@@ -9,6 +9,7 @@ mod profiler;
 mod settings;
 mod smoke;
 mod trace;
+mod workshop;
 use egui::{Context, Event, Key, PointerButton};
 use library::*;
 use ritsu_core::*;
@@ -16,6 +17,8 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    workshop: Option<workshop::Session>,
+    skin_source: Option<PathBuf>,
     comparison: comparison::Comparison,
     monitor: monitor::Monitor,
     profiler: profiler::Profiler,
@@ -48,16 +51,25 @@ impl App {
         });
         let mut error = folder.and_then(|path| lib.scan(&path).unwrap_or_else(Some));
         let mut ui = ritsu_client::Client::default();
+        let mut skin_source = None;
         let config = lib.dir.join("skin.txt");
         if config.exists() {
             match std::fs::read_to_string(config) {
                 Ok(s) if !s.trim().is_empty() => {
-                    if let Err(e) = ui.set_skin(Some(std::path::Path::new(s.trim()))) {
-                        error = Some(format!("Skin unavailable. Using Argon. {e}"))
-                    }
+                    skin_source = Some(PathBuf::from(s.trim()));
                 }
                 Err(e) => error = Some(format!("Cannot read skin preference. {e}")),
                 _ => {}
+            }
+        }
+        match workshop::saved_visuals(&lib.dir, skin_source.as_deref()) {
+            Ok(visuals) => ui.install_visuals(visuals),
+            Err(e) => {
+                error = Some(format!("Using original graphics. {e}"));
+                if let Err(e) = ui.set_skin(skin_source.as_deref()) {
+                    skin_source = None;
+                    error = Some(format!("Skin unavailable. Using Argon. {e}"));
+                }
             }
         }
         let mut link = lazer::Link::default();
@@ -76,6 +88,8 @@ impl App {
             Settings::default()
         });
         Ok(Self {
+            workshop: None,
+            skin_source,
             comparison: Default::default(),
             monitor: monitor::Monitor::default(),
             profiler: profiler::Profiler::new(settings.vsync),
@@ -189,13 +203,19 @@ impl App {
                 )?;
             }
             Action::Skin(path) => {
-                self.ui.set_skin(path.as_deref())?;
-                self.sounds_dirty = true;
+                let visuals = workshop::saved_visuals(&self.lib.dir, path.as_deref())?;
                 let value = path
                     .as_deref()
                     .map_or_else(String::new, |p| p.to_string_lossy().into_owned());
                 atomic(&self.lib.dir.join("skin.txt"), value.as_bytes())?;
+                self.skin_source = path;
+                self.ui.install_visuals(visuals);
+                self.sounds_dirty = true;
                 self.error = None
+            }
+            Action::Workshop => {
+                self.workshop = Some(workshop::Session::open(self)?);
+                self.error = None;
             }
             Action::Play | Action::Retry => self.start(audio, false)?,
             Action::Replay => self.start(audio, true)?,
@@ -417,6 +437,7 @@ impl App {
             failed: self.game.health.failed && self.playback.is_none(),
             tracking: self.game.tracking,
             pressed: self.game.input.keys != 0,
+            keys: self.game.input.keys,
             spinner_progress: self.game.spinner_progress,
             spinner_angle: self.game.spinner_angle,
             spinner_rpm: self.game.spinner_rpm,
@@ -428,6 +449,12 @@ impl App {
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
             self.error = result.err();
+        }
+        if let Some(session) = &mut self.workshop {
+            if session.frame(ctx, &mut self.ui, &mut self.sounds_dirty) {
+                self.workshop = None;
+            }
+            return;
         }
         let mut command = Action::None;
         if self.screen == Screen::Playing {
@@ -460,6 +487,12 @@ impl App {
     }
 }
 fn main() -> Result<(), String> {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--self-test-workshop")
+    {
+        return workshop::check::run();
+    }
     if std::env::args_os()
         .nth(1)
         .is_some_and(|s| s == "--capture-replay")

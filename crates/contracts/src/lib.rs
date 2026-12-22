@@ -61,6 +61,7 @@ pub enum Action {
     RefreshLazer,
     UnlinkLazer,
     Skin(Option<PathBuf>),
+    Workshop,
     Select(usize),
     Play,
     Retry,
@@ -247,9 +248,72 @@ pub struct View<'a> {
     pub failed: bool,
     pub tracking: bool,
     pub pressed: bool,
+    pub keys: u8,
     pub spinner_progress: f32,
     pub spinner_angle: f32,
     pub spinner_rpm: f32,
     pub hits: &'a [([f32; 2], u32, f64)],
     pub last_hit: Option<([f32; 2], u32, f64)>,
+}
+
+/// One borrowed simulation frame. Rendering needs neither a selected map nor
+/// access to the menu, player profile, audio or input services.
+#[derive(Clone, Copy)]
+pub struct GameplaySnapshot<'a> {
+    pub settings: &'a Settings,
+    pub stats: &'a Stats,
+    pub replay: bool,
+    pub duration_ms: f64,
+    pub show_cursor: bool,
+    pub time_ms: f64,
+    pub first_hit_ms: f64,
+    pub preempt_ms: f64,
+    pub radius: f32,
+    pub cursor: [f32; 2],
+    pub objects: &'a [Object],
+    pub timing: &'a [(f64, f64)],
+    pub windows: [f64; 3],
+    pub health: f32,
+    pub failed: bool,
+    pub tracking: bool,
+    pub pressed: bool,
+    pub keys: u8,
+    pub spinner_progress: f32,
+    pub spinner_angle: f32,
+    pub spinner_rpm: f32,
+    pub hits: &'a [([f32; 2], u32, f64)],
+    pub last_hit: Option<([f32; 2], u32, f64)>,
+}
+
+impl<'a> View<'a> {
+    pub fn gameplay(&self) -> GameplaySnapshot<'a> {
+        GameplaySnapshot {
+            settings: self.settings,
+            stats: self.stats,
+            replay: self.replay,
+            duration_ms: self
+                .maps
+                .get(self.selected)
+                .map_or(0., |map| map.duration_ms),
+            show_cursor: self.screen == Screen::Playing,
+            time_ms: self.time_ms,
+            first_hit_ms: self.first_hit_ms,
+            preempt_ms: self.preempt_ms,
+            radius: self.radius,
+            cursor: self.cursor,
+            objects: self.objects,
+            timing: self.timing,
+            windows: self.windows,
+            health: self.health,
+            failed: self.failed,
+            tracking: self.tracking,
+            pressed: self.pressed,
+            keys: self.keys,
+            spinner_progress: self.spinner_progress,
+            spinner_angle: self.spinner_angle,
+            spinner_rpm: self.spinner_rpm,
+            hits: self.hits,
+            last_hit: self.last_hit,
+        }
+    }
 }

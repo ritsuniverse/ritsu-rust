@@ -1,0 +1,62 @@
+{
+  "FormatVersion": 1,
+  "ID": "78c5d78e-ea44-4d73-955b-5d0e05fded4b",
+  "Name": "",
+  "Gameplay": {
+    "FormatVersion": 2,
+    "ID": "25e92cf2-3d49-4969-8d24-d1cc07f47daf",
+    "Name": "",
+    "Layers": [
+      {
+        "ID": "8e94cfd5-85d6-40cb-89f8-ff3df3365a96",
+        "Name": "",
+        "Hidden": false,
+        "Locked": false,
+        "Elements": [
+          {
+            "FollowsPlayfield": false,
+            "Info": {
+              "type": "osu.Game.Skinning.LegacyScoreCounter, osu.Game",
+              "position": {
+                "x": -15.0,
+                "y": 8.0
+              },
+              "scale": {
+                "x": 1.0,
+                "y": 1.0
+              },
+              "anchor": 33,
+              "origin": 33,
+              "settings": {},
+              "children": []
+            }
+          },
+          {
+            "FollowsPlayfield": true,
+            "Info": {
+              "type": "osu.Game.Skinning.Interfaces.RitsuSkinPiece, osu.Game",
+              "position": {
+                "x": -15.0,
+                "y": 8.0
+              },
+              "scale": {
+                "x": 1.0,
+                "y": 1.0
+              },
+              "anchor": 33,
+              "origin": 33,
+              "settings": {
+                "piece_id": "0123456789abcdef",
+                "component_type": "osu.Game.Skinning.LegacyHealthDisplay, osu.Game"
+              },
+              "children": []
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "PlayMenuStart": 0,
+  "PlayMenu": null,
+  "Results": 0
+}

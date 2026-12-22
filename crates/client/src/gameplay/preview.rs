@@ -1,0 +1,172 @@
+//! Exercise the real render path without a window, player or score store.
+use super::*;
+use ritsu_contracts::{Settings, Stats};
+use ritsu_framework::render::{Frame, Renderer, set_renderer};
+use std::sync::{Arc, Mutex};
+
+#[derive(Default)]
+struct Recorder(Mutex<Vec<Frame>>);
+
+impl Renderer for Recorder {
+    fn submit(&self, frame: Frame) {
+        self.0.lock().unwrap().push(frame);
+    }
+}
+
+pub(super) fn snapshot<'a>(
+    settings: &'a Settings,
+    stats: &'a Stats,
+    objects: &'a [Object],
+    t: f64,
+) -> GameplaySnapshot<'a> {
+    GameplaySnapshot {
+        settings,
+        stats,
+        objects,
+        time_ms: t,
+        replay: true,
+        duration_ms: 5000.,
+        first_hit_ms: 100.,
+        preempt_ms: 450.,
+        radius: 25.,
+        cursor: [80. + t as f32 * 0.3, 125.],
+        show_cursor: true,
+        timing: &[],
+        windows: [30., 80., 140.],
+        health: (1. - t as f32 / 1000.).max(0.),
+        failed: false,
+        tracking: false,
+        pressed: t >= 100.,
+        keys: u8::from(t >= 100.),
+        spinner_progress: 0.,
+        spinner_angle: 0.,
+        spinner_rpm: 0.,
+        hits: &[],
+        last_hit: None,
+    }
+}
+
+#[test]
+fn separate_views_rebuild_the_same_frame_after_a_seek() {
+    let ctx = Context::default();
+    let recorder = Arc::new(Recorder::default());
+    set_renderer(&ctx, Some(recorder.clone()));
+    let mut game = Gameplay::default();
+    game.skin.cursor_expand = true;
+    let settings = Settings::default();
+    let before = Stats::default();
+    let after = Stats {
+        score: 300,
+        combo: 1,
+        n300: 1,
+        ..Stats::default()
+    };
+    let notes = [
+        Object {
+            pos: [40., 125.],
+            start: 100.,
+            end: 100.,
+            number: 1,
+            combo_index: 0,
+            map_colour: None,
+            kind: Kind::Circle,
+        },
+        Object {
+            pos: [160., 125.],
+            start: 200.,
+            end: 1000.,
+            number: 2,
+            combo_index: 0,
+            map_colour: None,
+            kind: Kind::Slider {
+                path: vec![[160., 125.], [320., 125.], [400., 220.]],
+                repeats: 1,
+                tick_positions: vec![],
+            },
+        },
+    ];
+    let early = snapshot(&settings, &before, &notes, 80.);
+    let hit = snapshot(&settings, &after, &notes[1..], 110.);
+    let target = snapshot(&settings, &after, &notes[1..], 150.);
+    let late = snapshot(&settings, &after, &notes[1..], 800.);
+    let left = Rect::from_min_size(Pos2::new(17., 29.), vec2(640., 480.));
+    let right = left.translate(vec2(672., 0.));
+    let (mut a, mut b) = (GameplayState::default(), GameplayState::default());
+    let first = ctx.run(Default::default(), |ctx| {
+        game.prepare(ctx);
+        game.draw_view(ctx, &mut a, left, &early);
+        game.draw_view(ctx, &mut b, right, &late);
+    });
+    let partial: Vec<_> = first
+        .textures_delta
+        .set
+        .iter()
+        .filter(|(_, delta)| delta.pos.is_some())
+        .collect();
+    assert_eq!(partial.len(), 2);
+    assert_ne!(
+        partial[0].0, partial[1].0,
+        "mutable sliders must own distinct textures"
+    );
+    assert_ne!(a.trail, b.trail);
+    assert_ne!(a.counters, b.counters);
+    let _ = ctx.run(Default::default(), |ctx| {
+        game.draw_view(ctx, &mut a, left, &hit);
+    });
+    recorder.0.lock().unwrap().clear();
+    b.reset();
+    game.advance(&mut b, right, &early);
+    game.advance(&mut b, right, &hit);
+    assert!(recorder.0.lock().unwrap().is_empty());
+    let output = ctx.run(Default::default(), |ctx| {
+        game.draw_view(ctx, &mut a, left, &target);
+        game.draw_view(ctx, &mut b, right, &target);
+    });
+    assert_eq!(a.trail, b.trail);
+    assert!(a.trail.len() > 2);
+    assert_eq!(a.cursor_expansion, b.cursor_expansion);
+    assert!(a.cursor_expansion > 1.);
+    assert_eq!(a.counters, b.counters);
+    assert_eq!(b.previous_note.as_ref().unwrap().start, 100.);
+    assert_eq!(a.slider_metrics().live_textures, 1);
+    assert_eq!(a.slider_metrics().cache_hits, 1);
+    assert_eq!(b.slider_metrics().created, 1);
+    assert_eq!(b.slider_metrics().partial_updates, 1);
+    assert!(b.slider_metrics().rasterized_pixels > 0);
+    assert_eq!(
+        output.platform_output.cursor_icon,
+        egui::CursorIcon::Default
+    );
+    for shape in output.shapes {
+        assert!(left.contains_rect(shape.clip_rect) || right.contains_rect(shape.clip_rect));
+    }
+
+    let frames = recorder.0.lock().unwrap();
+    let geometry = |r: Rect| {
+        frames
+            .iter()
+            .filter(|f| f.clip == Some([r.left(), r.top(), r.right(), r.bottom()]))
+            .flat_map(|f| f.vertices.iter())
+            .map(|v| (Pos2::from(v.pos) - r.min, v.uv, v.color))
+            .collect::<Vec<_>>()
+    };
+    let (l, r) = (geometry(left), geometry(right));
+    assert!(!l.is_empty());
+    assert_eq!(l.len(), r.len());
+    for ((xy, uv, color), (other, other_uv, other_color)) in l.iter().zip(&r) {
+        assert!((*xy - *other).length() < 0.001);
+        assert_eq!(uv, other_uv);
+        assert_eq!(color, other_color);
+    }
+    drop(frames);
+    let _ = ctx.run(Default::default(), |ctx| {
+        game.draw_view(ctx, &mut b, right, &target);
+    });
+    assert_eq!(a.trail, b.trail);
+    assert_eq!(a.counters, b.counters);
+    assert_eq!(a.cursor_expansion, b.cursor_expansion);
+    assert_eq!(b.slider_metrics().created, 0);
+    assert_eq!(b.slider_metrics().partial_updates, 0);
+    assert_eq!(b.slider_metrics().rasterized_pixels, 0);
+    assert_eq!(b.slider_metrics().cache_hits, 1);
+}

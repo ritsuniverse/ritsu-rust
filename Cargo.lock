@@ -2521,11 +2521,15 @@ dependencies = [
 name = "ritsu-client"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "egui",
  "image",
  "rfd",
  "ritsu-contracts",
  "ritsu-framework",
+ "serde",
+ "serde_json",
+ "tempfile",
  "zip",
 ]
 

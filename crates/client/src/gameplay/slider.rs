@@ -78,8 +78,22 @@ impl Style {
     }
 }
 
+/// CPU-side slider work for the last completed draw of one view.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SliderMetrics {
+    pub live_textures: usize,
+    pub created: usize,
+    pub partial_updates: usize,
+    pub rasterized_pixels: usize,
+    pub cache_hits: usize,
+}
+
 #[derive(Default)]
-pub(super) struct Cache(Vec<Track>);
+pub(super) struct Cache {
+    tracks: Vec<Track>,
+    pending: SliderMetrics,
+    pub(super) last: SliderMetrics,
+}
 
 struct Track {
     start: f64,
@@ -93,7 +107,10 @@ struct Track {
 
 impl Cache {
     pub(super) fn finish_frame(&mut self) {
-        self.0.retain_mut(|track| std::mem::take(&mut track.used));
+        self.tracks
+            .retain_mut(|track| std::mem::take(&mut track.used));
+        self.last = std::mem::take(&mut self.pending);
+        self.last.live_textures = self.tracks.len();
     }
 
     pub(super) fn draw(
@@ -131,21 +148,25 @@ impl Cache {
             radius: style.radius * scale,
             ..style
         };
-        let track = match self.0.iter().position(|t| {
+        let track = match self.tracks.iter().position(|t| {
             !t.used
                 && t.start == start
                 && t.bounds == bounds
                 && t.style == style
                 && t.texture.size() == size
         }) {
-            Some(i) => &mut self.0[i],
+            Some(i) => {
+                self.pending.cache_hits += 1;
+                &mut self.tracks[i]
+            }
             None => {
+                self.pending.created += 1;
                 let texture = ctx.load_texture(
                     "slider",
                     ColorImage::new(size, Color32::TRANSPARENT),
                     TextureOptions::LINEAR,
                 );
-                self.0.push(Track {
+                self.tracks.push(Track {
                     start,
                     bounds,
                     style,
@@ -154,7 +175,7 @@ impl Cache {
                     points: Vec::new(),
                     used: false,
                 });
-                self.0.last_mut().unwrap()
+                self.tracks.last_mut().unwrap()
             }
         };
         track.used = true;
@@ -167,6 +188,8 @@ impl Cache {
             let w = (dirty.right().ceil() as usize).min(size[0]) - x;
             let h = (dirty.bottom().ceil() as usize).min(size[1]) - y;
             if w > 0 && h > 0 {
+                self.pending.partial_updates += 1;
+                self.pending.rasterized_pixels += w * h;
                 let offset = egui::vec2(x as f32, y as f32);
                 let image = raster(
                     [w, h],

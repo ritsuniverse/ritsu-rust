@@ -248,6 +248,9 @@ impl SettingsPanel {
                                         &self.skin
                                     },
                                 );
+                                if self.can_manage && ui.add_enabled(self.status.map_available, egui::Button::new("Open workshop")).clicked() {
+                                    command = Action::Workshop;
+                                }
                                 ui.checkbox(&mut draft.numbers, "Show hit circle numbers");
                                 ui.label("Skin changes take effect immediately.");
                                 ui.horizontal_wrapped(|ui| {

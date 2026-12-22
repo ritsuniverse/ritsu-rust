@@ -1,5 +1,10 @@
 use egui::{Color32, ColorImage, Context, Pos2, Rect, TextureHandle, TextureOptions, Vec2, vec2};
 use ritsu_framework::render::Painter;
+mod archive;
+mod resolve;
+pub use archive::SkinArchive;
+pub(crate) use archive::safe_name;
+pub use resolve::{Provider, SkinOptions, SkinReport};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{Cursor, Read};
@@ -21,6 +26,15 @@ const GRAPHICS: &[&str] = &[
     "sliderb",
     "sliderb-nd",
     "sliderb-spec",
+    "ranking-x-small",
+    "ranking-s-small",
+    "ranking-a-small",
+    "ranking-b-small",
+    "ranking-c-small",
+    "ranking-d-small",
+    "ranking-f-small",
+    "inputoverlay-key",
+    "inputoverlay-background",
     "scorebar-bg",
     "scorebar-colour",
     "scorebar-marker",
@@ -80,6 +94,10 @@ pub(super) struct Skin {
     animation_counts: HashMap<String, usize>,
     sounds: BTreeMap<String, Vec<u8>>,
     pub active: bool,
+    report: SkinReport,
+    hide_numbers: bool,
+    uploaded: bool,
+    decoded_bytes: usize,
 }
 
 struct Sprite {
@@ -89,186 +107,6 @@ struct Sprite {
 }
 
 impl Skin {
-    pub fn load(path: &Path) -> Result<Self, String> {
-        let mut source = Source::open(path)?;
-        let mut skin = Self {
-            name: path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("Local skin")
-                .to_owned(),
-            cursor_expand: true,
-            cursor_centre: true,
-            cursor_rotate: true,
-            cursor_trail_rotate: true,
-            overlay_above_number: true,
-            number_prefix: "default".into(),
-            number_overlap: -2.0,
-            score_prefix: "score".into(),
-            combo_prefix: "score".into(),
-            animation_fps: 60.0,
-            active: true,
-            ..Default::default()
-        };
-        if let Some(ini) = source.read("skin.ini", 256 * 1024)? {
-            skin.parse_ini(&String::from_utf8_lossy(&ini));
-        }
-
-        let mut names: Vec<String> = GRAPHICS.iter().map(|name| (*name).into()).collect();
-        for base in [
-            "hitcircle",
-            "hitcircleoverlay",
-            "approachcircle",
-            "sliderstartcircle",
-            "sliderstartcircleoverlay",
-            "sliderendcircle",
-            "sliderendcircleoverlay",
-        ] {
-            for i in 1..=8 {
-                names.push(format!("{base}{i}"));
-            }
-        }
-        // Common animated legacy assets use a numeric frame suffix.
-        for i in 0..=63 {
-            names.push(format!("sliderb{i}"));
-            for base in [
-                "hit0",
-                "hit50",
-                "hit100",
-                "hit300",
-                "sliderscorepoint",
-                "followpoint",
-                "scorebar-colour",
-                "sliderfollowcircle",
-            ] {
-                names.push(format!("{base}-{i}"));
-            }
-        }
-        for prefix in [&skin.number_prefix, &skin.score_prefix, &skin.combo_prefix] {
-            for digit in 0..=9 {
-                names.push(format!("{prefix}-{digit}"));
-            }
-            for symbol in ["dot", "percent", "x", "comma"] {
-                names.push(format!("{prefix}-{symbol}"));
-            }
-        }
-        names.sort();
-        names.dedup();
-
-        let mut decoded = 0usize;
-        for name in names {
-            for (file, density) in [
-                (format!("{name}@2x.png"), 2.0),
-                (format!("{name}.png"), 1.0),
-            ] {
-                if let Some(data) = source.read(&file, MAX_ASSET)? {
-                    let mut reader = image::ImageReader::new(Cursor::new(&data))
-                        .with_guessed_format()
-                        .map_err(|e| format!("Skin image {file}: {e}"))?;
-                    let mut limits = image::Limits::default();
-                    limits.max_image_width = Some(4096);
-                    limits.max_image_height = Some(4096);
-                    limits.max_alloc = Some(64 * 1024 * 1024);
-                    reader.limits(limits);
-                    let image = reader
-                        .decode()
-                        .map_err(|e| format!("Skin image {file}: {e}"))?
-                        .into_rgba8();
-                    let size = [image.width() as usize, image.height() as usize];
-                    decoded += image.len();
-                    if decoded > MAX_DECODED {
-                        return Err("The skin exceeds the decoded texture budget (96 MiB).".into());
-                    }
-                    skin.sprites.insert(
-                        name.clone(),
-                        Sprite {
-                            logical_size: legacy_sprite_size(
-                                &name,
-                                vec2(size[0] as f32, size[1] as f32) / density,
-                            ),
-                            image: Some(ColorImage::from_rgba_unmultiplied(size, image.as_raw())),
-                            texture: None,
-                        },
-                    );
-                    break;
-                }
-            }
-        }
-        // Resolve fallback slots once per loaded skin, not once per visible object per frame.
-        for &base in GRAPHICS {
-            let available: Vec<_> = (1..=8)
-                .map(|i| format!("{base}{i}"))
-                .filter(|key| skin.has(key))
-                .collect();
-            if !available.is_empty() {
-                let count = if skin.combos.is_empty() {
-                    8
-                } else {
-                    skin.combos.len()
-                };
-                let slots = (0..count)
-                    .map(|i| {
-                        let name = format!("{base}{}", i + 1);
-                        if skin.has(&name) {
-                            name
-                        } else {
-                            available[i % available.len()].clone()
-                        }
-                    })
-                    .collect();
-                skin.variants.insert(base.into(), slots);
-            }
-        }
-        for (base, separator) in [
-            ("sliderb", ""),
-            ("sliderfollowcircle", "-"),
-            ("sliderscorepoint", "-"),
-            ("scorebar-colour", "-"),
-            ("followpoint", "-"),
-            ("hit0", "-"),
-            ("hit50", "-"),
-            ("hit100", "-"),
-            ("hit300", "-"),
-        ] {
-            let count = (0..64)
-                .take_while(|i| skin.has(&format!("{base}{separator}{i}")))
-                .count();
-            if count > 0 {
-                skin.animation_counts.insert(base.to_owned(), count);
-            }
-        }
-        for bank in ["normal", "soft", "drum"] {
-            for sample in [
-                "hitnormal",
-                "hitclap",
-                "hitwhistle",
-                "hitfinish",
-                "slidertick",
-                "sliderslide",
-                "sliderwhistle",
-            ] {
-                for ext in ["wav", "ogg", "mp3"] {
-                    let name = format!("{bank}-{sample}.{ext}");
-                    if let Some(data) = source.read(&name, MAX_ASSET)? {
-                        skin.sounds.insert(name, data);
-                    }
-                }
-            }
-        }
-        for base in ["combobreak", "failsound", "spinnerbonus", "spinnerspin"] {
-            for ext in ["wav", "ogg", "mp3"] {
-                let name = format!("{base}.{ext}");
-                if let Some(data) = source.read(&name, MAX_ASSET)? {
-                    skin.sounds.insert(name, data);
-                }
-            }
-        }
-        if skin.sprites.is_empty() && skin.sounds.is_empty() {
-            return Err("No supported gameplay images or sounds were found in this skin.".into());
-        }
-        Ok(skin)
-    }
-
     fn parse_ini(&mut self, text: &str) {
         let mut colors = BTreeMap::new();
         let mut section = String::new();
@@ -356,6 +194,10 @@ impl Skin {
     }
 
     pub fn prepare(&mut self, ctx: &Context) {
+        if self.uploaded {
+            return;
+        }
+        self.uploaded = true;
         for (name, sprite) in &mut self.sprites {
             if let Some(image) = sprite.image.take() {
                 sprite.texture = Some(crate::load_texture(
@@ -453,6 +295,9 @@ impl Skin {
         scale: f32,
         opacity: f32,
     ) -> bool {
+        if self.hide_numbers {
+            return true;
+        }
         self.draw_number(
             painter,
             &number.to_string(),
@@ -496,6 +341,19 @@ impl Skin {
         align: egui::Align2,
         fixed_digits: bool,
     ) -> Option<Rect> {
+        Some(
+            self.prepare_number(number, prefix, overlap, fixed_digits)?
+                .draw(self, painter, anchor, scale, opacity, align),
+        )
+    }
+
+    pub(crate) fn prepare_number(
+        &self,
+        number: &str,
+        prefix: &str,
+        overlap: f32,
+        fixed_digits: bool,
+    ) -> Option<PreparedNumber> {
         let names: Vec<_> = number
             .chars()
             .map(|digit| {
@@ -529,12 +387,42 @@ impl Skin {
         if width <= 0. || height <= 0. {
             return None;
         }
-        let overlap = overlap * scale;
-        let bound = align.anchor_size(anchor, vec2(width, height) * scale);
+        Some(PreparedNumber {
+            names,
+            sizes,
+            overlap,
+            size: vec2(width, height),
+        })
+    }
+}
+
+pub(crate) struct PreparedNumber {
+    names: Vec<String>,
+    sizes: Vec<Vec2>,
+    overlap: f32,
+    size: Vec2,
+}
+
+impl PreparedNumber {
+    pub(crate) fn size(&self) -> Vec2 {
+        self.size
+    }
+
+    pub(crate) fn draw(
+        &self,
+        skin: &Skin,
+        painter: &Painter,
+        anchor: Pos2,
+        scale: f32,
+        opacity: f32,
+        align: egui::Align2,
+    ) -> Rect {
+        let overlap = self.overlap * scale;
+        let bound = align.anchor_size(anchor, self.size() * scale);
         let mut x = bound.left();
-        for (name, size) in names.iter().zip(sizes) {
+        for (name, size) in self.names.iter().zip(&self.sizes) {
             let w = size.x * scale;
-            self.draw(
+            skin.draw(
                 painter,
                 name,
                 Pos2::new(x + w * 0.5, bound.center().y),
@@ -543,7 +431,7 @@ impl Skin {
             );
             x += w - overlap;
         }
-        Some(bound)
+        bound
     }
 }
 
@@ -578,147 +466,6 @@ fn rgb(value: &str) -> Option<Color32> {
         .collect::<Result<_, _>>()
         .ok()?;
     Some(Color32::from_rgb(*v.first()?, *v.get(1)?, *v.get(2)?))
-}
-
-fn safe_name(value: &str) -> Option<String> {
-    let value = value.replace('\\', "/").to_ascii_lowercase();
-    if value.starts_with('/')
-        || value.contains(':')
-        || value
-            .split('/')
-            .any(|prefix| prefix == ".." || prefix == "." || prefix.is_empty())
-    {
-        return None;
-    }
-    Some(value)
-}
-
-enum Entry {
-    File(PathBuf),
-    Zip(usize),
-}
-struct Source {
-    entries: HashMap<String, Entry>,
-    archive: Option<zip::ZipArchive<File>>,
-    read_bytes: usize,
-}
-
-impl Source {
-    fn open(path: &Path) -> Result<Self, String> {
-        let mut source = Self {
-            entries: HashMap::new(),
-            archive: None,
-            read_bytes: 0,
-        };
-        if path.is_dir() {
-            source.scan_dir(path, path, 0)?;
-        } else {
-            let file = File::open(path).map_err(|e| format!("Cannot open skin: {e}"))?;
-            if file.metadata().map_err(|e| e.to_string())?.len() > MAX_ARCHIVE {
-                return Err("Skin archive exceeds 512 MiB.".into());
-            }
-            let archive =
-                zip::ZipArchive::new(file).map_err(|e| format!("Cannot read .osk: {e}"))?;
-            if archive.len() > MAX_FILES {
-                return Err("Skin archive has too many files.".into());
-            }
-            for i in 0..archive.len() {
-                let file = archive
-                    .by_index_data(i)
-                    .map_err(|e| format!("Skin archive: {e}"))?;
-                if !file.is_file() || file.enclosed_name().is_none() {
-                    continue;
-                }
-                if let Ok(name) = file.name()
-                    && let Some(name) = safe_name(&name)
-                {
-                    source.entries.entry(name).or_insert(Entry::Zip(i));
-                }
-            }
-            source.archive = Some(archive);
-        }
-        // Support a single enclosing folder, as often found in zipped skins.
-        if !source.entries.contains_key("skin.ini") {
-            let roots: Vec<_> = source
-                .entries
-                .keys()
-                .filter_map(|key| key.strip_suffix("/skin.ini"))
-                .collect();
-            if roots.len() == 1 {
-                let prefix = format!("{}/", roots[0]);
-                source.entries = source
-                    .entries
-                    .into_iter()
-                    .filter_map(|(key, value)| {
-                        key.strip_prefix(&prefix)
-                            .map(|name| (name.to_owned(), value))
-                    })
-                    .collect();
-            }
-        }
-        Ok(source)
-    }
-
-    fn scan_dir(&mut self, root: &Path, path: &Path, depth: usize) -> Result<(), String> {
-        if depth > 3 {
-            return Ok(());
-        }
-        for item in fs::read_dir(path).map_err(|e| format!("Cannot read skin folder: {e}"))? {
-            let item = item.map_err(|e| e.to_string())?;
-            let ty = item.file_type().map_err(|e| e.to_string())?;
-            if ty.is_symlink() {
-                continue;
-            }
-            let path = item.path();
-            if ty.is_dir() {
-                self.scan_dir(root, &path, depth + 1)?;
-            } else if ty.is_file()
-                && let Ok(relative) = path.strip_prefix(root)
-                && let Some(relative) = relative.to_str().and_then(safe_name)
-            {
-                self.entries.entry(relative).or_insert(Entry::File(path));
-                if self.entries.len() > MAX_FILES {
-                    return Err("Skin folder has too many files.".into());
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn read(&mut self, name: &str, max: u64) -> Result<Option<Vec<u8>>, String> {
-        let Some(entry) = self.entries.get(name) else {
-            return Ok(None);
-        };
-        let mut bytes = Vec::new();
-        match entry {
-            Entry::File(path) => {
-                let file = File::open(path).map_err(|e| format!("{name}: {e}"))?;
-                if file.metadata().map_err(|e| e.to_string())?.len() > max {
-                    return Err(format!("Skin asset {name} is too large."));
-                }
-                file.take(max + 1)
-                    .read_to_end(&mut bytes)
-                    .map_err(|e| format!("{name}: {e}"))?;
-            }
-            Entry::Zip(index) => {
-                let archive = self.archive.as_mut().expect("archive entry has archive");
-                let file = archive
-                    .by_index(*index)
-                    .map_err(|e| format!("{name}: {e}"))?;
-                if file.size() > max {
-                    return Err(format!("Skin asset {name} is too large."));
-                }
-                file.take(max + 1)
-                    .read_to_end(&mut bytes)
-                    .map_err(|e| format!("{name}: {e}"))?;
-            }
-        }
-        self.read_bytes += bytes.len();
-        if bytes.len() as u64 > max || self.read_bytes > MAX_TOTAL {
-            return Err("Skin asset data exceeds the allowed size.".into());
-        }
-        Ok(Some(bytes))
-    }
 }
 
 #[cfg(test)]
@@ -871,5 +618,190 @@ mod tests {
         assert!(skin.has("cursor"));
         assert!(skin.active);
         assert!(!skin.sounds.is_empty());
+    }
+
+    #[test]
+    fn built_in_and_partial_skin_report_the_effective_palette_and_fallback() {
+        let builtin = Skin::resolve(None, SkinOptions::default()).unwrap();
+        assert_eq!(builtin.report().family, "Argon");
+        assert_eq!(
+            builtin.report().assets["hitcircle"].provider,
+            Provider::Builtin
+        );
+        assert_eq!(
+            builtin.combo_colour(None, true, 0),
+            (None, Provider::Builtin)
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("skin.ini"), fixture_ini()).unwrap();
+        fs::write(dir.path().join("Unknown.TXT"), b"keep this").unwrap();
+        fs::write(
+            dir.path().join("skininfo.json"),
+            br#"{"ID":"fixture","InstantiationInfo":"osu.Game.Skinning.LegacySkin, osu.Game"}"#,
+        )
+        .unwrap();
+        let skin = Skin::load(dir.path()).unwrap();
+        assert_eq!(skin.report().id.as_deref(), Some("fixture"));
+        assert_eq!(skin.report().family, "Legacy");
+        assert_eq!(skin.report().manifests[0].files["Unknown.TXT"], 9);
+        let mut archive = SkinArchive::open(dir.path()).unwrap();
+        assert_eq!(
+            archive.read_relative("unknown.txt", 9).unwrap().unwrap(),
+            b"keep this"
+        );
+        assert_eq!(
+            skin.combo_colour(Some([1, 2, 3]), true, 0),
+            (Some(Color32::from_rgb(1, 2, 3)), Provider::Beatmap)
+        );
+        assert_eq!(
+            skin.combo_colour(Some([1, 2, 3]), false, 0),
+            (Some(Color32::from_rgb(200, 190, 180)), Provider::Legacy)
+        );
+    }
+
+    #[test]
+    fn beatmap_graphics_and_samples_are_independent_and_sequences_do_not_mix() {
+        let base = tempfile::tempdir().unwrap();
+        let map = tempfile::tempdir().unwrap();
+        for index in 0..=65 {
+            fs::write(base.path().join(format!("sliderb{index}.png")), png(2, 2)).unwrap();
+        }
+        fs::write(base.path().join("normal-hitnormal.ogg"), b"skin").unwrap();
+        fs::write(map.path().join("normal-hitnormal.wav"), b"map").unwrap();
+        fs::write(map.path().join("sliderb0.png"), png(3, 3)).unwrap();
+        fs::write(map.path().join("sliderb2.png"), png(4, 4)).unwrap();
+        let load = |graphics, sounds| {
+            Skin::resolve(
+                Some(base.path()),
+                SkinOptions {
+                    beatmap: Some(map.path()),
+                    beatmap_graphics: graphics,
+                    beatmap_sounds: sounds,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        };
+        let skin = load(true, false);
+        assert_eq!(skin.report().animations["sliderb"], 1);
+        assert_eq!(skin.report().assets["sliderb0"].provider, Provider::Beatmap);
+        assert!(!skin.has("sliderb1") && !skin.has("sliderb2"));
+        assert_eq!(
+            skin.sounds().next(),
+            Some(("normal-hitnormal.ogg", b"skin".as_slice()))
+        );
+        let skin = load(false, true);
+        assert_eq!(skin.report().animations["sliderb"], 66);
+        assert_eq!(
+            skin.sounds().next(),
+            Some(("normal-hitnormal.wav", b"map".as_slice()))
+        );
+        fs::write(map.path().join("sliderb0.png"), b"invalid").unwrap();
+        fs::write(map.path().join("sliderb.png"), png(7, 7)).unwrap();
+        let skin = load(true, false);
+        assert_eq!(skin.sprite_size("sliderb"), Some(vec2(7., 7.)));
+        assert_eq!(skin.frame("sliderb", 200., ""), "sliderb");
+        assert!(!skin.report().diagnostics.is_empty());
+    }
+
+    #[test]
+    fn explicit_csharp_retouches_mask_replace_and_preserve_opaque_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let edits = tempfile::tempdir().unwrap();
+        let path = edits.path().join("retouches.json");
+        let raw=br##"{"Version":1,"ComboColours":["#123456"],"ShowApproachCircles":false,"Images":{"scorebar-colour":"images/strip-12ac@2x.png","cursor":"../no.png"},"Extra":{"future":true}}"##;
+        fs::write(&path, raw).unwrap();
+        fs::create_dir(edits.path().join("images")).unwrap();
+        fs::write(edits.path().join("images/strip-12ac@2x.png"), png(30, 8)).unwrap();
+        for name in [
+            "scorebar-colour-0",
+            "scorebar-colour-1",
+            "cursor",
+            "approachcircle",
+        ] {
+            fs::write(dir.path().join(format!("{name}.png")), png(4, 4)).unwrap();
+        }
+        let load = || {
+            Skin::resolve(
+                Some(dir.path()),
+                SkinOptions {
+                    retouches: Some(&path),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        };
+        let skin = load();
+        assert_eq!(skin.sprite_size("scorebar-colour"), Some(vec2(15., 4.)));
+        assert!(!skin.has("scorebar-colour-0"));
+        assert_eq!(skin.report().assets["approachcircle"].reason, "hidden");
+        assert_eq!(skin.report().assets["cursor"].provider, Provider::Legacy);
+        assert_eq!(
+            skin.combo_colour(None, true, 0),
+            (Some(Color32::from_rgb(18, 52, 86)), Provider::Retouch)
+        );
+        assert_eq!(fs::read(&path).unwrap(), raw);
+        fs::write(&path, br#"{"Version":2,"ShowApproachCircles":false}"#).unwrap();
+        let skin = load();
+        assert_eq!(
+            skin.report().assets["approachcircle"].provider,
+            Provider::Legacy
+        );
+        assert_eq!(skin.report().animations["scorebar-colour"], 2);
+        assert!(!skin.report().diagnostics.is_empty());
+    }
+
+    #[test]
+    fn strict_export_inventory_rejects_aliases_and_unsafe_names() {
+        for name in [
+            "LPT1.png",
+            "aux.wav",
+            "NUL",
+            "folder/../secret",
+            "tail. ",
+            "C:/path",
+            "a|b",
+        ] {
+            assert!(safe_name(name).is_none());
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("duplicates.osk");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        for name in ["Name.png", "name.PNG"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(b"opaque").unwrap();
+        }
+        zip.finish().unwrap();
+        assert!(SkinArchive::open(&path).is_err());
+    }
+    #[test]
+    fn scorebar_edits_upload_only_the_replaced_image() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["scorebar-bg", "ranking-s-small", "inputoverlay-key"] {
+            fs::write(dir.path().join(format!("{name}.png")), png(4, 4)).unwrap();
+        }
+        let mut skin = Skin::load(dir.path()).unwrap();
+        assert_eq!(skin.resident_bytes(), 3 * 4 * 4 * 4);
+        let ctx = Context::default();
+        skin.prepare(&ctx);
+        let before = crate::texture_loads();
+        skin.replace_scorebar(image::RgbaImage::new(12, 6), 2)
+            .unwrap();
+        skin.prepare(&ctx);
+        skin.prepare(&ctx);
+        assert_eq!(crate::texture_loads(), before + 1);
+        assert_eq!(skin.sprite_size("scorebar-bg"), Some(vec2(6., 3.)));
+        assert_eq!(skin.resident_bytes(), 2 * 4 * 4 * 4 + 12 * 6 * 4);
+        assert_eq!(
+            skin.report().assets["scorebar-bg"].provider,
+            Provider::Draft
+        );
+        assert!(
+            skin.replace_scorebar(image::RgbaImage::new(1, 1), 0)
+                .is_err()
+        );
+        assert_eq!(skin.sprite_size("scorebar-bg"), Some(vec2(6., 3.)));
     }
 }

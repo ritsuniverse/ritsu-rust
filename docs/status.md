@@ -105,6 +105,16 @@ Le HUD legacy dispose d’une disposition distincte d’Argon. Les arrière-plan
 
 La référence locale est une partie complète de Black Rover en C# sous Autoplay et une capture Rust à 30 images/s avec le même skin. Le harnais C# utilise un profil isolé. Le lecteur hors ligne permet l’inspection des deux vidéos. Les animations, la trajectoire de visée, les panneaux de replay et certaines couleurs restent à rapprocher. Le contrôle visuel est distinct du comparateur de jugements.
 
+### Phase 3.2 et première édition Legacy · 22 décembre 2026
+
+Le jeu, le replay et l’atelier emploient le même dessin. Deux vues peuvent afficher des instants distincts d’une difficulté sans lire d’audio ni écrire de score. La disposition pilote vie, score, précision, progression, combo, rang, touches et timing. Les ensembles et les pièces de HUD C# connus sont lus sur demande. Les zones v1 absentes héritent du skin et les calques volontairement vides restent vides.
+
+Sur Black Rover [Extreme] et WhiteCat 2.1 new-lite, les contrôles GPU en fenêtre ont utilisé une trace générée. Après retour en arrière, les deux vues à 450 × 253 ont les mêmes statistiques, vie et entrée. Dans chaque passage, Vulkan puis DirectX 12, 4 978 pixels diffèrent entre les deux emplacements d’écran, avec un écart maximal de 3 sur 255 par canal. Le contrôle hors GPU de la barre à 40 % vérifie l’ordre et la géométrie à 1024 × 768, 1280 × 720, 1920 × 1080 et 3440 × 1440 sur une origine décalée.
+
+Le test de déplacement du décor vérifie une seule annulation par glisser. Pour WhiteCat, deux groupes sont reconnus. Le losange est translaté de −125 et +8 unités, puis le test rouvre la recette et une nouvelle archive, compare les pixels SD et HD et vérifie l’empreinte de la source. Une entrée inconnue est conservée à l’export. La jauge de progression du HUD Legacy par défaut peut suivre ce déplacement dans le profil Rust. La copie Legacy ne contient pas cette relation. Le harnais C# local a importé la copie dans un profil isolé, contrôlé sa sélection et capturé Pulse jusqu’aux résultats (437 images). La parité visuelle et les autres clients restent à vérifier.
+
+Le lecteur C# couvre les remplacements d’images et de sons, certaines couleurs fixes et options de visibilité. Les transformations avec rotation, miroir ou échelles indépendantes sont signalées et simplifiées. Il reste à porter les dégradés, des familles complètes, le repli par image des pièces partielles et les animations de rang. Les touches affichent l’état instantané. Le catalogue des skins Realm, la découpe manuelle et l’édition générale des calques restent à faire. Les ateliers utilisent encore egui. Aucun gain de FPS n’est déduit de ces contrôles.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.

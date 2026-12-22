@@ -1,13 +1,17 @@
 // Argon visual references: osu.Game.Rulesets.Osu/Skinning/Argon and
 // osu.Game/Skinning/ArgonSkin.cs (ppy Pty Ltd, MIT).
+use crate::layout::{HudLayout, PieceSkins};
 use crate::{duration, skin::Skin, theme::*};
 use egui::{Align2, Color32, Context, Pos2, Rect, Stroke, Vec2, vec2};
-use ritsu_contracts::{Kind, Object, Screen, View};
+use ritsu_contracts::{GameplaySnapshot, Kind, Object};
 use ritsu_framework::render::Painter;
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
 
+#[cfg(test)]
+mod preview;
 mod slider;
+pub use slider::SliderMetrics;
 
 const WHITE: Color32 = Color32::WHITE;
 const CURSOR: Color32 = Color32::from_rgb(252, 97, 143);
@@ -23,10 +27,56 @@ const PALETTE: [Color32; 6] = [
 
 #[derive(Default)]
 pub struct Gameplay {
-    sliders: slider::Cache,
-    counters: hud::LegacyAnimation,
     pub(super) background: crate::background::Background,
     pub(super) skin: Skin,
+    pub(crate) hud_layout: Option<HudLayout>,
+    pub(crate) piece_skins: PieceSkins,
+    player: GameplayState,
+}
+
+impl Gameplay {
+    pub fn reset(&mut self) {
+        self.player.reset();
+    }
+
+    pub fn prepare(&mut self, ctx: &Context) {
+        self.skin.prepare(ctx);
+        self.piece_skins.prepare(ctx);
+        self.background.prepare(ctx);
+    }
+
+    pub fn draw(&mut self, ctx: &Context, view: &GameplaySnapshot<'_>) {
+        self.prepare(ctx);
+        let mut player = std::mem::take(&mut self.player);
+        self.draw_view(ctx, &mut player, ctx.screen_rect(), view);
+        self.player = player;
+    }
+
+    /// For a seek, reset and replay earlier snapshots in order. Only the
+    /// final snapshot goes to draw_view. Warmup never submits geometry.
+    pub fn advance(&self, state: &mut GameplayState, screen: Rect, view: &GameplaySnapshot<'_>) {
+        state.advance(&self.skin, screen, view);
+    }
+
+    /// Prepare shared textures once before drawing all views in the frame.
+    pub fn draw_view(
+        &self,
+        ctx: &Context,
+        state: &mut GameplayState,
+        screen: Rect,
+        view: &GameplaySnapshot<'_>,
+    ) {
+        if screen.is_positive() && screen.is_finite() {
+            self.advance(state, screen, view);
+            state.draw(self, ctx, screen, view);
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct GameplayState {
+    sliders: slider::Cache,
+    counters: hud::LegacyAnimation,
     trail: VecDeque<(f64, [f32; 2])>,
     last_time: Option<f64>,
     previous_first: Option<Object>,
@@ -34,25 +84,56 @@ pub struct Gameplay {
     cursor_expansion: f32,
 }
 
-impl Gameplay {
-    pub fn reset(&mut self) {
-        self.trail.clear();
-        self.last_time = None;
-        self.sliders = slider::Cache::default();
-        self.counters = hud::LegacyAnimation::default();
-        self.previous_first = None;
-        self.previous_note = None;
-        self.cursor_expansion = 1.0;
+impl GameplayState {
+    pub fn slider_metrics(&self) -> SliderMetrics {
+        self.sliders.last
     }
 
-    pub fn draw(&mut self, ctx: &Context, view: &View<'_>) {
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    fn advance(&mut self, skin: &Skin, screen: Rect, view: &GameplaySnapshot<'_>) {
         if self.last_time.is_some_and(|last| view.time_ms < last) {
             self.reset();
         }
+        if let Some(first) = view.objects.first() {
+            if let Some(previous) = &self.previous_first
+                && previous.start < first.start
+                && previous.end <= first.start
+            {
+                self.previous_note = Some(previous.clone());
+            }
+            if self
+                .previous_first
+                .as_ref()
+                .is_none_or(|previous| previous.start != first.start)
+            {
+                self.previous_first = Some(first.clone());
+            }
+        }
+        if view.settings.show_hud {
+            self.counters.advance(view);
+        }
+        if view.show_cursor {
+            let field_scale = (screen.width() / 640.).min(screen.height() / 480.).max(0.);
+            self.advance_cursor(skin, field_scale, view);
+        }
+        self.last_time = Some(view.time_ms);
+    }
 
-        self.skin.prepare(ctx);
-        let screen = ctx.screen_rect();
-        let painter = Painter::new(ctx.layer_painter(egui::LayerId::background()));
+    fn draw(
+        &mut self,
+        assets: &Gameplay,
+        ctx: &Context,
+        screen: Rect,
+        view: &GameplaySnapshot<'_>,
+    ) {
+        let skin = &assets.skin;
+        let painter = Painter::new(
+            ctx.layer_painter(egui::LayerId::background())
+                .with_clip_rect(screen),
+        );
         use ritsu_framework::render::Layer;
         painter.set_layer(Layer::Background);
         let field = field(screen);
@@ -60,19 +141,19 @@ impl Gameplay {
         let radius = view.radius * scale;
         // The swapchain clears to black. Avoid a second full-screen layer under opaque maps.
         let brightness = ((1.0 - view.settings.dim.clamp(0., 1.)) * 255.).round() as u8;
-        if !self.background.opaque {
+        if !assets.background.opaque || (brightness == 0 && screen != ctx.screen_rect()) {
             painter.rect_filled(
                 screen,
                 0,
-                if self.skin.active {
+                if skin.active || assets.background.opaque {
                     Color32::BLACK
                 } else {
                     Color32::from_rgb(5, 5, 9)
                 },
             );
         }
-        if (brightness > 0 || !self.background.opaque)
-            && let Some(bg) = self.background.texture(ctx)
+        if (brightness > 0 || !assets.background.opaque)
+            && let Some(bg) = assets.background.texture()
         {
             let size = bg.size_vec2();
             let factor = (screen.width() / size.x).max(screen.height() / size.y);
@@ -95,36 +176,21 @@ impl Gameplay {
         }
         // Follow points are behind objects (including the connection to the last
         // judged object, retained only for the lifetime of those points).
-        if let Some(first) = view.objects.first() {
-            if let Some(previous) = &self.previous_first
-                && previous.start < first.start
-                && previous.end <= first.start
-            {
-                self.previous_note = Some(previous.clone());
-            }
-            if self
-                .previous_first
-                .as_ref()
-                .is_none_or(|previous| previous.start != first.start)
-            {
-                self.previous_first = Some(first.clone());
-            }
-            if let Some(previous) = &self.previous_note {
-                follow_points(
-                    &painter,
-                    &self.skin,
-                    field,
-                    previous,
-                    first,
-                    view.time_ms,
-                    view.preempt_ms,
-                );
-            }
+        if let (Some(first), Some(previous)) = (view.objects.first(), &self.previous_note) {
+            follow_points(
+                &painter,
+                skin,
+                field,
+                previous,
+                first,
+                view.time_ms,
+                view.preempt_ms,
+            );
         }
         for pair in view.objects.windows(2) {
             follow_points(
                 &painter,
-                &self.skin,
+                skin,
                 field,
                 &pair[0],
                 &pair[1],
@@ -134,14 +200,14 @@ impl Gameplay {
         }
         for object in view.objects.iter().rev() {
             if matches!(object.kind, Kind::Spinner) {
-                spinner(&painter, &self.skin, field, object, view);
+                spinner(&painter, skin, field, object, view);
             }
         }
         for object in view.objects.iter().rev() {
             if !matches!(object.kind, Kind::Spinner) {
                 draw_object(
                     &painter,
-                    &self.skin,
+                    skin,
                     field,
                     object,
                     view,
@@ -165,11 +231,11 @@ impl Gameplay {
                     ((object.start - view.time_ms) / view.preempt_ms.max(1.0)).clamp(0., 1.) as f32;
                 let center = point(field, object.pos[0], object.pos[1]);
                 let colour = alpha(
-                    combo_colour(&self.skin, object, view.settings.beatmap_colours),
+                    combo_colour(skin, object, view.settings.beatmap_colours),
                     opacity,
                 );
-                let name = self.skin.variant("approachcircle", object.combo_index);
-                if !self.skin.draw(
+                let name = skin.variant("approachcircle", object.combo_index);
+                if !skin.draw(
                     &painter,
                     name,
                     center,
@@ -189,7 +255,7 @@ impl Gameplay {
             for &(position, result, when) in view.hits {
                 judgement(
                     &painter,
-                    &self.skin,
+                    skin,
                     point(field, position[0], position[1]),
                     radius,
                     scale,
@@ -202,44 +268,30 @@ impl Gameplay {
         if view.settings.show_hud {
             hud(
                 &painter,
-                &self.skin,
+                skin,
                 screen,
                 field,
                 view,
-                &mut self.counters,
+                &self.counters,
+                assets.hud_layout.as_ref(),
+                &assets.piece_skins,
             );
         }
 
-        if view.screen == Screen::Playing {
-            ctx.set_cursor_icon(egui::CursorIcon::None);
+        if view.show_cursor {
             painter.set_layer(Layer::Cursor);
-            self.draw_cursor(&painter, field, view);
+            self.draw_cursor(skin, &painter, field, view);
         }
-        self.last_time = Some(view.time_ms);
     }
 
-    fn draw_cursor(&mut self, painter: &Painter, field: Rect, view: &View<'_>) {
-        let scale = field.width() / 512.0 * view.settings.cursor_scale;
+    fn advance_cursor(&mut self, skin: &Skin, field_scale: f32, view: &GameplaySnapshot<'_>) {
+        let scale = field_scale * view.settings.cursor_scale;
         let cursor_scale = scale / 1.6;
-        let rotation = if self.skin.cursor_rotate {
-            (view.time_ms as f32 / 10_000.0) * TAU
-        } else {
-            0.0
-        };
-        let center = point(field, view.cursor[0], view.cursor[1]);
         // Sampling interpolated positions keeps the short trail continuous when the
         // frame rate is lower than the mouse report rate. Map time makes pause and
         // replay deterministic.
         if view.settings.trail {
-            let legacy_trail = self.skin.has("cursortrail");
-            let disjoint = legacy_trail && !self.skin.has("cursormiddle");
-            let fade_duration = if disjoint {
-                150.0
-            } else if legacy_trail {
-                500.0
-            } else {
-                130.0
-            };
+            let (legacy_trail, disjoint, fade_duration) = trail_style(skin);
             while self
                 .trail
                 .front()
@@ -256,20 +308,18 @@ impl Gameplay {
                     self.trail.push_back((view.time_ms, view.cursor));
                 }
             } else if let Some(&(last_time, last)) = self.trail.back() {
-                let from = point(field, last[0], last[1]);
-                let delta = center - from;
+                // Local interpolation keeps the sample count invariant under translation.
+                let delta = vec2(view.cursor[0] - last[0], view.cursor[1] - last[1]) * field_scale;
                 let interval = if legacy_trail {
-                    self.skin
-                        .sprite_size("cursortrail")
-                        .map_or(2.4 * scale, |size| {
-                            size.x * cursor_scale / 2.5 / view.settings.cursor_scale.max(1.0)
-                        })
+                    skin.sprite_size("cursortrail").map_or(2.4 * scale, |size| {
+                        size.x * cursor_scale / 2.5 / view.settings.cursor_scale.max(1.0)
+                    })
                 } else {
                     2.4 * scale
                 };
                 let steps = (delta.length() / interval.max(0.5)).ceil().clamp(0.0, 64.0) as usize;
                 if steps > 0 {
-                    for step in 1..=steps {
+                    for step in 1..steps {
                         let a = step as f32 / steps as f32;
                         let stamp = last_time + (view.time_ms - last_time) * a as f64;
                         self.trail.push_back((
@@ -280,6 +330,9 @@ impl Gameplay {
                             ],
                         ));
                     }
+                    // Store the exact endpoint. A rounded lerp can otherwise
+                    // add a spurious sample when redrawing a paused replay.
+                    self.trail.push_back((view.time_ms, view.cursor));
                 } else if !legacy_trail && view.time_ms - last_time > 8.0 {
                     self.trail.push_back((view.time_ms, view.cursor));
                 }
@@ -290,6 +343,41 @@ impl Gameplay {
             while self.trail.len() > 200 {
                 self.trail.pop_front();
             }
+        } else {
+            self.trail.clear();
+        }
+        let target = if view.pressed && skin.cursor_expand {
+            1.3
+        } else {
+            1.0
+        };
+        let elapsed = self
+            .last_time
+            .map_or(100.0, |previous| (view.time_ms - previous).max(0.0));
+        if self.cursor_expansion == 0.0 {
+            self.cursor_expansion = 1.0;
+        }
+        let step = (elapsed / 100.0).clamp(0.0, 1.0) as f32;
+        self.cursor_expansion += (target - self.cursor_expansion) * (1.0 - (1.0 - step).powi(2));
+    }
+
+    fn draw_cursor(
+        &self,
+        skin: &Skin,
+        painter: &Painter,
+        field: Rect,
+        view: &GameplaySnapshot<'_>,
+    ) {
+        let scale = field.width() / 512.0 * view.settings.cursor_scale;
+        let cursor_scale = scale / 1.6;
+        let rotation = if skin.cursor_rotate {
+            (view.time_ms as f32 / 10_000.0) * TAU
+        } else {
+            0.0
+        };
+        let center = point(field, view.cursor[0], view.cursor[1]);
+        if view.settings.trail {
+            let (legacy_trail, disjoint, fade_duration) = trail_style(skin);
             for &(stamp, xy) in &self.trail {
                 let opacity = (1.0 - ((view.time_ms - stamp) / fade_duration) as f32).clamp(0., 1.);
                 let opacity = if legacy_trail {
@@ -301,18 +389,18 @@ impl Gameplay {
                 if legacy_trail && !disjoint && xy.distance(center) < cursor_scale {
                     continue;
                 }
-                if self.skin.draw_rotated(
+                if skin.draw_rotated(
                     painter,
                     "cursortrail",
                     xy,
                     cursor_scale,
                     alpha(WHITE, if disjoint { opacity } else { opacity * 0.8 }),
-                    if self.skin.cursor_trail_rotate {
+                    if skin.cursor_trail_rotate {
                         rotation
                     } else {
                         0.0
                     },
-                    !disjoint || self.skin.cursor_centre,
+                    !disjoint || skin.cursor_centre,
                 ) {
                     continue;
                 }
@@ -327,39 +415,24 @@ impl Gameplay {
                     ],
                 );
             }
-        } else {
-            self.trail.clear();
         }
-        let target = if view.pressed && self.skin.cursor_expand {
-            1.3
-        } else {
-            1.0
-        };
-        let elapsed = self
-            .last_time
-            .map_or(100.0, |previous| (view.time_ms - previous).max(0.0));
-        if self.cursor_expansion == 0.0 {
-            self.cursor_expansion = 1.0;
-        }
-        let step = (elapsed / 100.0).clamp(0.0, 1.0) as f32;
-        self.cursor_expansion += (target - self.cursor_expansion) * (1.0 - (1.0 - step).powi(2));
-        if self.skin.draw_rotated(
+        if skin.draw_rotated(
             painter,
             "cursor",
             center,
             cursor_scale * self.cursor_expansion,
             WHITE,
             rotation,
-            self.skin.cursor_centre,
+            skin.cursor_centre,
         ) {
-            self.skin.draw_rotated(
+            skin.draw_rotated(
                 painter,
                 "cursormiddle",
                 center,
                 cursor_scale,
                 WHITE,
                 0.0,
-                self.skin.cursor_centre,
+                skin.cursor_centre,
             );
             return;
         }
@@ -395,16 +468,23 @@ impl Gameplay {
     }
 }
 
-fn combo_colour(skin: &Skin, object: &Object, beatmap_colours: bool) -> Color32 {
-    if beatmap_colours && let Some([r, g, b]) = object.map_colour {
-        return Color32::from_rgb(r, g, b);
-    }
-    let palette = if skin.combos.is_empty() {
-        &PALETTE[..]
+fn trail_style(skin: &Skin) -> (bool, bool, f64) {
+    let legacy = skin.has("cursortrail");
+    let disjoint = legacy && !skin.has("cursormiddle");
+    let fade = if disjoint {
+        150.
+    } else if legacy {
+        500.
     } else {
-        skin.combos.as_slice()
+        130.
     };
-    palette[object.combo_index % palette.len()]
+    (legacy, disjoint, fade)
+}
+
+fn combo_colour(skin: &Skin, object: &Object, beatmap_colours: bool) -> Color32 {
+    skin.combo_colour(object.map_colour, beatmap_colours, object.combo_index)
+        .0
+        .unwrap_or(PALETTE[object.combo_index % PALETTE.len()])
 }
 
 fn fade_time(preempt: f64) -> f64 {
@@ -488,7 +568,7 @@ fn draw_object(
     skin: &Skin,
     field: Rect,
     object: &Object,
-    view: &View<'_>,
+    view: &GameplaySnapshot<'_>,
     radius: f32,
     sliders: &mut slider::Cache,
 ) {
@@ -856,7 +936,13 @@ fn arc_between(painter: &Painter, center: Pos2, radius: f32, start: f32, end: f3
     painter.add(egui::Shape::line(points, stroke));
 }
 
-fn spinner(painter: &Painter, skin: &Skin, field: Rect, object: &Object, view: &View<'_>) {
+fn spinner(
+    painter: &Painter,
+    skin: &Skin,
+    field: Rect,
+    object: &Object,
+    view: &GameplaySnapshot<'_>,
+) {
     let elapsed = view.time_ms - object.start + view.preempt_ms;
     let opacity = (elapsed / fade_time(view.preempt_ms)).clamp(0., 1.) as f32;
     if opacity == 0.0 {
@@ -1159,3 +1245,4 @@ fn judgement(
 
 mod hud;
 use hud::hud;
+pub(crate) use hud::legacy_scale;

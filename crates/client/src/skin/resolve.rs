@@ -1,0 +1,611 @@
+//! CPU-only resolution. Providers are consulted once per family before GPU upload.
+//! Adapted from ppy's LegacySkin and Ritsu's SkinRetouchResolver (MIT).
+use super::*;
+use serde::Serialize;
+use serde_json::Value;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SkinOptions<'a> {
+    pub beatmap: Option<&'a Path>,
+    pub beatmap_graphics: bool,
+    pub beatmap_sounds: bool,
+    /// Explicit association chosen by the caller, never inferred from skin name.
+    pub retouches: Option<&'a Path>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Default)]
+pub enum Provider {
+    Beatmap,
+    Retouch,
+    Legacy,
+    #[default]
+    Builtin,
+    Draft,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Manifest {
+    pub provider: Provider,
+    pub origin: PathBuf,
+    pub prefix: String,
+    pub revision: String,
+    pub files: BTreeMap<String, u64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Asset {
+    pub provider: Provider,
+    pub file: Option<String>,
+    pub reason: &'static str,
+    pub pixels: Option<[usize; 2]>,
+    pub density: u32,
+    pub digest: Option<String>,
+}
+
+impl Asset {
+    fn new(provider: Provider, reason: &'static str) -> Self {
+        Self {
+            provider,
+            file: None,
+            reason,
+            pixels: None,
+            density: 1,
+            digest: None,
+        }
+    }
+    fn selected(provider: Provider, file: String, bytes: &[u8]) -> Self {
+        let mut asset = Self::new(
+            provider,
+            match provider {
+                Provider::Beatmap => "beatmap override enabled",
+                Provider::Retouch => "explicit C# replacement",
+                _ => "skin asset",
+            },
+        );
+        asset.file = Some(file);
+        asset.digest = Some(blake3::hash(bytes).to_string());
+        asset
+    }
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct SkinReport {
+    pub id: Option<String>,
+    pub family: String,
+    pub manifests: Vec<Manifest>,
+    pub assets: BTreeMap<String, Asset>,
+    pub diagnostics: Vec<String>,
+    pub palette: Provider,
+    pub animations: BTreeMap<String, usize>,
+}
+
+struct Layer {
+    kind: Provider,
+    files: SkinArchive,
+    edits: Value,
+    graphics: bool,
+    sounds: bool,
+}
+
+fn json(data: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(data.strip_prefix(&[239, 187, 191]).unwrap_or(data))
+        .map_err(|e| e.to_string())
+}
+
+impl Layer {
+    fn open(path: &Path, kind: Provider, report: &mut SkinReport) -> Result<Self, String> {
+        let mut files = SkinArchive::inventory(path, kind != Provider::Retouch)?;
+        report.diagnostics.append(&mut files.warnings);
+        let (revision, entries) = files.manifest();
+        report.manifests.push(Manifest {
+            provider: kind,
+            origin: path.to_owned(),
+            prefix: files.prefix().into(),
+            revision,
+            files: entries,
+        });
+        Ok(Self {
+            kind,
+            files,
+            edits: Value::Null,
+            graphics: true,
+            sounds: true,
+        })
+    }
+
+    fn image_files(&self, name: &str) -> Vec<String> {
+        if self.kind == Provider::Retouch {
+            return self.edits["Images"][name]
+                .as_str()
+                .map(|p| vec![p.to_owned()])
+                .unwrap_or_default();
+        }
+        let mut files = Vec::new();
+        if self.kind != Provider::Beatmap {
+            files.push(format!("{name}@2x.png"));
+        }
+        files.push(format!("{name}.png"));
+        files
+    }
+
+    fn read(&mut self, file: &str, folder: &str) -> Result<Option<(Asset, Vec<u8>)>, String> {
+        let file = safe_name(file).ok_or("Unsafe resource path")?;
+        if self.kind == Provider::Retouch && !file.starts_with(folder) {
+            return Err("Retouch outside media directory".into());
+        }
+        let Some(original) = self.files.original(&file).map(str::to_owned) else {
+            if self.kind == Provider::Retouch {
+                return Err(format!("Missing replacement {file}"));
+            }
+            return Ok(None);
+        };
+        let bytes = self.files.read(&original, MAX_ASSET)?;
+        Ok(Some((Asset::selected(self.kind, original, &bytes), bytes)))
+    }
+
+    fn image(&mut self, skin: &mut Skin, name: &str) -> Result<bool, String> {
+        for file in self.image_files(name) {
+            let (asset, image) = match self.read(&file, "images/") {
+                Ok(Some((mut asset, bytes))) => {
+                    asset.density = if file
+                        .to_lowercase()
+                        .rsplit_once('.')
+                        .is_some_and(|(stem, _)| stem.ends_with("@2x"))
+                    {
+                        2
+                    } else {
+                        1
+                    };
+                    match decode(&bytes) {
+                        Ok(image) => (asset, image),
+                        Err(error) => {
+                            skin.report.diagnostics.push(format!("{file}: {error}"));
+                            continue;
+                        }
+                    }
+                }
+                Ok(None) => continue,
+                Err(error) => {
+                    skin.report.diagnostics.push(error);
+                    continue;
+                }
+            };
+
+            skin.install(name, asset, image)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn sample(&mut self, skin: &mut Skin, key: &str) -> bool {
+        let mut found = false;
+        let mut files = Vec::new();
+        if self.kind == Provider::Retouch {
+            let samples = &self.edits["Samples"];
+            if let Some(path) = samples[key]
+                .as_str()
+                .or_else(|| samples[key.split_once('-')?.1].as_str())
+            {
+                files.push(path.to_owned());
+            }
+        } else {
+            for ext in ["wav", "ogg", "mp3"] {
+                files.push(format!("{key}.{ext}"));
+            }
+        }
+        for file in files {
+            let Some((_, ext)) = file.rsplit_once('.') else {
+                continue;
+            };
+            let ext = ext.to_ascii_lowercase();
+            if !matches!(ext.as_str(), "wav" | "ogg" | "mp3") {
+                continue;
+            }
+            match self.read(&file, "samples/") {
+                Ok(Some((asset, data))) => {
+                    let name = format!("{key}.{ext}");
+                    skin.report.assets.insert(name.clone(), asset);
+                    skin.sounds.insert(name, data);
+                    found = true;
+                }
+                Ok(None) => {}
+                Err(error) => skin.report.diagnostics.push(error),
+            }
+        }
+        found
+    }
+}
+
+fn decode(data: &[u8]) -> Result<image::RgbaImage, String> {
+    let mut reader = image::ImageReader::new(Cursor::new(data))
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(4096);
+    limits.max_image_height = Some(4096);
+    limits.max_alloc = Some(64 * 1024 * 1024);
+    reader.limits(limits);
+    reader
+        .decode()
+        .map(|image| image.into_rgba8())
+        .map_err(|e| e.to_string())
+}
+
+fn fixed_colour(value: &Value) -> Option<Color32> {
+    let text = value.as_str()?.trim().trim_start_matches('#');
+    if !matches!(text.len(), 6 | 8) || !text.is_ascii() {
+        return None;
+    }
+    let channel = |i| u8::from_str_radix(&text[i..i + 2], 16).ok();
+    Some(Color32::from_rgba_unmultiplied(
+        channel(0)?,
+        channel(2)?,
+        channel(4)?,
+        if text.len() == 8 { channel(6)? } else { 255 },
+    ))
+}
+
+impl Skin {
+    pub fn report(&self) -> &SkinReport {
+        &self.report
+    }
+
+    pub(crate) fn resident_bytes(&self) -> usize {
+        self.decoded_bytes + self.sounds.values().map(Vec::len).sum::<usize>()
+    }
+
+    fn install(
+        &mut self,
+        name: &str,
+        mut asset: Asset,
+        image: image::RgbaImage,
+    ) -> Result<(), String> {
+        let size = [image.width() as usize, image.height() as usize];
+        if size.contains(&0) || size.iter().any(|&v| v > 4096) || !matches!(asset.density, 1 | 2) {
+            return Err("Invalid skin image dimensions or density".into());
+        }
+        let replaced = self
+            .report
+            .assets
+            .get(name)
+            .and_then(|a| a.pixels)
+            .map_or(0, |[w, h]| w * h * 4);
+        if self.resident_bytes() - replaced + image.len() > MAX_DECODED {
+            return Err("Skin exceeds 96 MiB resident budget".into());
+        }
+        let logical_size = legacy_sprite_size(
+            name,
+            vec2(size[0] as f32, size[1] as f32) / (asset.density as f32),
+        );
+        self.decoded_bytes = self.decoded_bytes - replaced + image.len();
+        asset.pixels = Some(size);
+        self.report.assets.insert(name.into(), asset);
+        self.sprites.insert(
+            name.into(),
+            Sprite {
+                logical_size,
+                image: Some(ColorImage::from_rgba_unmultiplied(size, image.as_raw())),
+                texture: None,
+            },
+        );
+        self.uploaded = false;
+        Ok(())
+    }
+
+    pub fn replace_scorebar(
+        &mut self,
+        image: image::RgbaImage,
+        density: u32,
+    ) -> Result<(), String> {
+        let mut asset = Asset::new(Provider::Draft, "composited scorebar");
+        asset.density = density;
+        asset.digest = Some(blake3::hash(image.as_raw()).to_string());
+        self.install("scorebar-bg", asset, image)
+    }
+
+    pub fn combo_colour(
+        &self,
+        map: Option<[u8; 3]>,
+        enabled: bool,
+        index: usize,
+    ) -> (Option<Color32>, Provider) {
+        if enabled && let Some([r, g, b]) = map {
+            return (Some(Color32::from_rgb(r, g, b)), Provider::Beatmap);
+        }
+        if self.combos.is_empty() {
+            return (None, Provider::Builtin);
+        }
+        (
+            Some(self.combos[index % self.combos.len()]),
+            self.report.palette,
+        )
+    }
+
+    fn retouch(&mut self, path: &Path) -> Result<Layer, String> {
+        let root = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let mut layer = Layer::open(root, Provider::Retouch, &mut self.report)?;
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or("Missing retouches filename")?;
+        let data = layer
+            .files
+            .read_relative(name, 1024 * 1024)?
+            .ok_or("Missing retouches JSON")?;
+        let doc = json(&data)?;
+        if !doc.is_object() || doc.get("Version").is_some_and(|v| v.as_u64() != Some(1)) {
+            return Err("Unsupported retouches version or format".into());
+        }
+        if let Some(values) = doc["ComboColours"].as_array()
+            && !values.is_empty()
+        {
+            if let Some(colours) = values
+                .iter()
+                .take(8)
+                .map(fixed_colour)
+                .collect::<Option<Vec<_>>>()
+            {
+                self.combos = colours;
+                self.report.palette = Provider::Retouch;
+            } else {
+                self.report
+                    .diagnostics
+                    .push("Unsupported retouch palette".into());
+            }
+        }
+        for (key, slot) in [
+            ("SliderBorder", &mut self.slider_border),
+            ("SliderTrack", &mut self.slider_track),
+            ("SliderBall", &mut self.slider_ball_colour),
+        ] {
+            if let Some(colour) = fixed_colour(&doc[key]) {
+                *slot = Some(colour);
+                self.report
+                    .assets
+                    .insert(key.into(), Asset::new(Provider::Retouch, "fixed colour"));
+            }
+        }
+        self.hide_numbers = doc["ShowHitCircleNumbers"] == false;
+        layer.edits = doc;
+        Ok(layer)
+    }
+
+    pub fn load(path: &Path) -> Result<Self, String> {
+        Self::resolve(Some(path), SkinOptions::default())
+    }
+
+    pub fn resolve(path: Option<&Path>, options: SkinOptions<'_>) -> Result<Self, String> {
+        let mut skin = Self {
+            name: path
+                .and_then(|path| {
+                    if path.is_dir() {
+                        path.file_name()
+                    } else {
+                        path.file_stem()
+                    }
+                })
+                .and_then(|s| s.to_str())
+                .unwrap_or("Argon")
+                .into(),
+            active: path.is_some(),
+            cursor_expand: true,
+            cursor_centre: true,
+            cursor_rotate: true,
+            cursor_trail_rotate: true,
+            overlay_above_number: true,
+            number_prefix: "default".into(),
+            number_overlap: -2.,
+            score_prefix: "score".into(),
+            combo_prefix: "score".into(),
+            animation_fps: 60.,
+            ..Default::default()
+        };
+        skin.report.family = if path.is_some() { "Legacy" } else { "Argon" }.into();
+        let mut layers = Vec::new();
+        if let Some(path) = path {
+            let mut legacy = Layer::open(path, Provider::Legacy, &mut skin.report)?;
+            if let Some(data) = legacy.files.read_relative("skin.ini", 256 * 1024)? {
+                skin.parse_ini(&String::from_utf8_lossy(&data));
+                if !skin.combos.is_empty() {
+                    skin.report.palette = Provider::Legacy;
+                }
+            }
+            if let Some(data) = legacy.files.read_relative("skininfo.json", 1024 * 1024)? {
+                match json(&data) {
+                    Ok(doc) => {
+                        skin.report.id = doc["ID"].as_str().map(str::to_owned);
+                        if let Some(info) =
+                            doc["InstantiationInfo"].as_str().filter(|s| !s.is_empty())
+                        {
+                            let kind = info
+                                .split(',')
+                                .next()
+                                .unwrap_or("")
+                                .rsplit('.')
+                                .next()
+                                .unwrap_or("");
+                            if kind != "LegacySkin" {
+                                skin.report.family = kind.into();
+                                skin.report
+                                    .diagnostics
+                                    .push(format!("Using Legacy asset subset for {kind}"));
+                            }
+                        }
+                    }
+                    Err(e) => skin.report.diagnostics.push(format!("skininfo.json: {e}")),
+                }
+            }
+            layers.push(legacy);
+        }
+        if let Some(path) = options.retouches {
+            match skin.retouch(path) {
+                Ok(layer) => layers.insert(0, layer),
+                Err(e) => skin.report.diagnostics.push(format!("retouches: {e}")),
+            }
+        }
+        if (options.beatmap_graphics || options.beatmap_sounds)
+            && let Some(map) = options.beatmap
+        {
+            match Layer::open(map, Provider::Beatmap, &mut skin.report) {
+                Ok(mut layer) => {
+                    layer.graphics = options.beatmap_graphics;
+                    layer.sounds = options.beatmap_sounds;
+                    layers.insert(0, layer);
+                }
+                Err(e) => skin.report.diagnostics.push(format!("beatmap: {e}")),
+            }
+        }
+        for &base in GRAPHICS {
+            skin.resolve_graphic(base, &mut layers)?;
+        }
+        let prefixes = [
+            skin.number_prefix.clone(),
+            skin.score_prefix.clone(),
+            skin.combo_prefix.clone(),
+        ];
+        for prefix in prefixes {
+            for symbol in [
+                "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "dot", "percent", "x", "comma",
+            ] {
+                let key = format!("{prefix}-{symbol}");
+                if !skin.report.assets.contains_key(&key) {
+                    skin.resolve_graphic(&key, &mut layers)?;
+                }
+            }
+        }
+        let mut samples = vec![
+            "combobreak".into(),
+            "failsound".into(),
+            "spinnerbonus".into(),
+            "spinnerspin".into(),
+        ];
+        for bank in ["normal", "soft", "drum"] {
+            for sample in [
+                "hitnormal",
+                "hitclap",
+                "hitwhistle",
+                "hitfinish",
+                "slidertick",
+                "sliderslide",
+                "sliderwhistle",
+            ] {
+                samples.push(format!("{bank}-{sample}"));
+            }
+        }
+        for sample in samples {
+            if !layers
+                .iter_mut()
+                .any(|layer| layer.sounds && layer.sample(&mut skin, &sample))
+            {
+                skin.report
+                    .assets
+                    .insert(sample, Asset::new(Provider::Builtin, "no sample supplied"));
+            }
+        }
+        if skin.resident_bytes() > MAX_DECODED {
+            return Err("Skin exceeds 96 MiB resident budget".into());
+        }
+        if path.is_some()
+            && skin.sprites.is_empty()
+            && skin.sounds.is_empty()
+            && skin.combos.is_empty()
+            && layers.iter().all(|l| {
+                l.files.original("skin.ini").is_none()
+                    && l.files.original("skininfo.json").is_none()
+            })
+        {
+            return Err("No supported gameplay images or sounds were found in this skin.".into());
+        }
+        Ok(skin)
+    }
+
+    fn resolve_graphic(&mut self, base: &str, layers: &mut [Layer]) -> Result<(), String> {
+        let separator = match base {
+            "sliderb" => Some(""),
+            "sliderfollowcircle" | "sliderscorepoint" | "scorebar-colour" | "followpoint"
+            | "hit0" | "hit50" | "hit100" | "hit300" => Some("-"),
+            _ => None,
+        };
+        let variants = matches!(
+            base,
+            "hitcircle"
+                | "hitcircleoverlay"
+                | "approachcircle"
+                | "sliderstartcircle"
+                | "sliderstartcircleoverlay"
+                | "sliderendcircle"
+                | "sliderendcircleoverlay"
+        );
+        for layer in layers.iter_mut().filter(|l| l.graphics) {
+            if (base == "approachcircle" && layer.edits["ShowApproachCircles"] == false)
+                || (base == "followpoint" && layer.edits["ShowFollowPoints"] == false)
+            {
+                return self.install(
+                    base,
+                    Asset::new(Provider::Retouch, "hidden"),
+                    image::RgbaImage::new(1, 1),
+                );
+            }
+            if let Some(sep) = separator {
+                let mut count = 0;
+                while count < MAX_FILES && layer.image(self, &format!("{base}{sep}{count}"))? {
+                    count += 1;
+                }
+                if count > 0 {
+                    let mut first = self.report.assets[&format!("{base}{sep}0")].clone();
+                    first.reason = "first contiguous sequence";
+                    first.pixels = None; // Alias, not a second resident image.
+                    self.report.assets.insert(base.into(), first);
+                    self.animation_counts.insert(base.into(), count);
+                    self.report.animations.insert(base.into(), count);
+                    return Ok(());
+                }
+            }
+            let supplied = layer.image(self, base)?;
+            if variants {
+                let mut available = Vec::new();
+                for i in 1..=8 {
+                    let key = format!("{base}{i}");
+                    if layer.image(self, &key)? {
+                        available.push(key);
+                    }
+                }
+                if !available.is_empty() {
+                    let count = if self.combos.is_empty() {
+                        8
+                    } else {
+                        self.combos.len()
+                    };
+                    let slots = (0..count)
+                        .map(|i| {
+                            let key = format!("{base}{}", i + 1);
+                            if self.has(&key) {
+                                key
+                            } else {
+                                available[i % available.len()].clone()
+                            }
+                        })
+                        .collect();
+                    self.variants.insert(base.into(), slots);
+                    if !supplied {
+                        self.report
+                            .assets
+                            .insert(base.into(), Asset::new(layer.kind, "numbered variants"));
+                    }
+                    return Ok(());
+                }
+            }
+            if supplied {
+                return Ok(());
+            }
+        }
+        self.report.assets.insert(
+            base.into(),
+            Asset::new(Provider::Builtin, "no asset supplied; renderer fallback"),
+        );
+        Ok(())
+    }
+}
