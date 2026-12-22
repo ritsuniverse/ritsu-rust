@@ -1,6 +1,7 @@
 //! HUD layout is evaluated in the destination viewport. Measurements precede
 //! painting so artwork may occlude a component without changing its position.
 use super::*;
+use crate::hud_edit::{Edit, Geometry, Item};
 use crate::layout::{HudKind, HudKind::*, HudLayout, HudNode, HudZone, PieceSkins};
 use ritsu_contracts::GameplaySnapshot;
 use ritsu_framework::ui::{
@@ -87,15 +88,16 @@ struct Frame<'a> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn hud(
-    painter: &Painter,
-    skin: &Skin,
+pub(super) fn hud<'a>(
+    painter: &'a Painter,
+    skin: &'a Skin,
     screen: Rect,
     field: Rect,
-    view: &GameplaySnapshot<'_>,
-    animation: &LegacyAnimation,
-    layout: Option<&HudLayout>,
-    pieces: &PieceSkins,
+    view: &'a GameplaySnapshot<'a>,
+    animation: &'a LegacyAnimation,
+    layout: Option<&'a HudLayout>,
+    pieces: &'a PieceSkins,
+    mut items: Option<&mut Vec<Item>>,
 ) {
     if !screen.is_positive() {
         return;
@@ -109,192 +111,423 @@ pub(super) fn hud(
         animation,
         opacity: 1.,
     };
+    // Default and imported layers already arrive in paint order. Only native
+    // order overrides require buffering. A normal frame owns no editor strings.
+    let edits = layout
+        .map(|layout| &layout.edits)
+        .filter(|edits| !edits.is_empty());
+    let reorder = edits.is_some_and(|e| e.overrides_order());
+    let mut pending = Vec::new();
+    let mut order = 0;
+    let mut submit = |mut part: Part<'a>| {
+        part.geometry.initial.order = order;
+        order += 1;
+        if part.kind == Replay && !view.replay {
+            return;
+        }
+        let edit = edits.map_or(part.geometry.initial, |e| e.get(part.id, part.geometry));
+        if reorder {
+            pending.push((edit, part));
+        } else {
+            part.paint(&frame, edit, items.as_deref_mut());
+        }
+    };
     // HUDOverlay draws shared components, ruleset components, then the
     // playfield layer. A partial v1 document can override only the first.
     let nodes = layout.map_or(&[][..], |layout| layout.nodes.as_slice());
     let (back, front) = nodes.split_at(nodes.partition_point(|node| node.zone == HudZone::Shared));
-    frame.nodes(back, pieces);
-    let order = defaults(skin.active, view.settings.progress_above_skin);
-    let mut inherited = order
+    frame.nodes(back, pieces, &mut submit);
+    let mut inherited = defaults(skin.active, view.settings.progress_above_skin)
         .iter()
         .copied()
         .filter(|&kind| inherited(kind, layout))
         .peekable();
     if inherited.peek().is_some() {
         if skin.active {
-            let translation = layout.map_or([0, 0], |l| l.progress_offset);
-            frame.legacy_defaults(inherited, translation);
+            frame.legacy_defaults(inherited, layout, &mut submit);
         } else {
             let argon = argon::Layout::new(screen, field);
             for kind in inherited {
-                argon::draw(
-                    painter,
-                    view,
-                    kind,
-                    Region::new(argon.region(kind, screen)),
-                    argon.scale,
-                    1.,
-                );
+                let mut rect = argon.region(kind, screen);
+                if kind == Replay {
+                    rect = Region::new(rect)
+                        .anchor(Align2::CENTER_CENTER, vec2(152., 28.) * argon.scale)
+                        .rect;
+                }
+                submit(frame.inherited(kind, rect, argon.scale, Drawing::Argon));
             }
         }
     }
-    frame.nodes(front, pieces);
+    frame.nodes(front, pieces, &mut submit);
+    pending.sort_by_key(|(edit, _)| edit.order);
+    for (edit, part) in pending {
+        part.paint(&frame, edit, items.as_deref_mut());
+    }
 }
 
-impl Frame<'_> {
-    fn nodes(&self, nodes: &[HudNode], pieces: &PieceSkins) {
-        // A saved layer has an explicit paint order. Never sort it by kind or
-        // promote its progress circles because of the family's default setting.
+enum Drawing {
+    Argon,
+    Legacy,
+    Number(legacy::Number, Vec2),
+    Rank(&'static str, &'static str),
+    Keys,
+}
+
+struct Part<'a> {
+    id: &'a str,
+    kind: HudKind,
+    geometry: Geometry,
+    skin: &'a Skin,
+    scale: f32,
+    drawing: Drawing,
+}
+
+impl Part<'_> {
+    fn paint(&self, frame: &Frame<'_>, edit: Edit, items: Option<&mut Vec<Item>>) {
+        let geometry = self.geometry;
+        let rect = geometry.base;
+        if let Some(items) = items {
+            let (hit, secondary_hit) = self.hit_regions(frame);
+            items.push(Item {
+                id: self.id.to_owned(),
+                kind: self.kind,
+                geometry,
+                edit,
+                hit,
+                secondary_hit,
+            });
+        }
+        if !edit.visible || edit.opacity <= 0. || edit.scale.contains(&0.) {
+            return;
+        }
+        let opacity = edit.opacity.clamp(0., 1.);
+        let faded;
+        let painter = if opacity < 1. {
+            // egui handles text/panels. Native geometry and sprites take
+            // opacity separately, including the clipped health fill.
+            let mut layer = egui::Painter::clone(frame.painter);
+            layer.multiply_opacity(opacity);
+            faded = Painter::new(layer);
+            faded.set_layer(ritsu_framework::render::Layer::Hud);
+            &faded
+        } else {
+            frame.painter
+        };
+        let transformed;
+        let clipped;
+        let initial = geometry.initial;
+        let painter = if edit.position == initial.position
+            && edit.origin == initial.origin
+            && edit.anchor == initial.anchor
+            && edit.scale == [1., 1.]
+            && edit.rotation == 0.
+        {
+            painter
+        } else {
+            let (sin, cos) = edit.rotation.to_radians().sin_cos();
+            transformed = painter.transformed(
+                geometry.transform(edit, Pos2::ZERO),
+                vec2(cos, sin) * edit.scale[0],
+                vec2(-sin, cos) * edit.scale[1],
+            );
+            // The default Argon plates bleed beyond the screen. Once a
+            // counter is moved, its original local box must still crop it.
+            if matches!(self.drawing, Drawing::Argon)
+                && matches!(self.kind, Score | Accuracy | Combo)
+            {
+                clipped = transformed.with_clip_rect(rect);
+                &clipped
+            } else {
+                &transformed
+            }
+        };
+        let frame = Frame {
+            painter,
+            skin: self.skin,
+            opacity,
+            ..*frame
+        };
+        let s = self.scale;
+        match &self.drawing {
+            Drawing::Number(number, margin) => number.draw(&frame, rect.min + *margin),
+            Drawing::Legacy => legacy::draw(&frame, self.kind, rect, s),
+            Drawing::Argon => argon::draw(
+                painter,
+                frame.view,
+                self.kind,
+                Region::new(rect),
+                s,
+                opacity,
+            ),
+            Drawing::Keys if self.skin.active => legacy::keys(&frame, rect, s),
+            Drawing::Keys => keys(painter, rect, frame.view.keys, s),
+            Drawing::Rank(rank, name) => {
+                if self.skin.active
+                    && self
+                        .skin
+                        .draw(painter, name, rect.center(), s, alpha(WHITE, opacity))
+                {
+                    return;
+                }
+                let area = Region::new(rect);
+                Panel::new(alpha(BACKGROUND, 0.9))
+                    .sheared(6. * s)
+                    .paint(painter, area);
+                Text::new(27. * s, if *rank == "F" { RED } else { CYAN })
+                    .shadow()
+                    .paint(painter, area, Align2::CENTER_CENTER, *rank);
+            }
+        }
+    }
+
+    fn hit_regions(&self, frame: &Frame<'_>) -> (Rect, Option<Rect>) {
+        let rect = self.geometry.base;
+        let s = self.scale;
+        let hit = match (&self.drawing, self.kind) {
+            (Drawing::Number(_, margin), _) => rect.shrink2(*margin),
+            (Drawing::Legacy, Health) => {
+                let fill = self.skin.frame("scorebar-colour", frame.view.time_ms, "-");
+                if let Some(size) = self.skin.sprite_size(&fill) {
+                    let origin =
+                        legacy::legacy_fill_origin(rect.min, s, self.skin.has("scorebar-marker"));
+                    Rect::from_min_size(origin, size * s)
+                } else if !self.skin.has("scorebar-bg") {
+                    Rect::from_min_size(rect.min + vec2(12., 12.) * s, vec2(320., 8.) * s)
+                } else {
+                    rect
+                }
+            }
+            (Drawing::Argon, Timing) => {
+                let size = vec2(24. * s, rect.height());
+                return (
+                    Rect::from_min_size(rect.min, size),
+                    Some(Rect::from_min_size(
+                        rect.right_top() - vec2(size.x, 0.),
+                        size,
+                    )),
+                );
+            }
+            (Drawing::Argon, Judgments) => rect.shrink2(vec2(8., 16.) * s),
+            _ => rect,
+        };
+        (hit, None)
+    }
+}
+impl<'a> Frame<'a> {
+    fn inherited(&self, kind: HudKind, base: Rect, scale: f32, drawing: Drawing) -> Part<'a> {
+        let geometry = Geometry::new(base, self.screen, legacy_scale(self.screen));
+        Part {
+            id: kind.id(),
+            kind,
+            geometry,
+            skin: self.skin,
+            scale,
+            drawing,
+        }
+    }
+
+    fn legacy_defaults(
+        &self,
+        order: impl Iterator<Item = HudKind>,
+        layout: Option<&HudLayout>,
+        submit: &mut impl FnMut(Part<'a>),
+    ) {
+        let s = legacy_scale(self.screen);
+        let mut numbers = [(Score, 0.96), (Accuracy, 0.576), (Combo, 1.28)]
+            .map(|(kind, scale)| Some(legacy::Number::measure(self, kind, s * scale)));
+        let [score, accuracy, combo] = numbers.each_ref().map(|n| n.as_ref().unwrap().size());
+        let bounds = legacy::bounds(self.screen, s, score, accuracy, combo);
+        let health = Rect::from_min_size(self.screen.min, self.health_size() * s);
+        for kind in order {
+            let part = match kind {
+                Score | Accuracy | Combo => {
+                    let index = match kind {
+                        Score => 0,
+                        Accuracy => 1,
+                        _ => 2,
+                    };
+                    let number = numbers[index].take().expect("unique default HUD counter");
+                    self.inherited(kind, bounds[index], s, Drawing::Number(number, Vec2::ZERO))
+                }
+                Progress => {
+                    let mut part = self.inherited(kind, bounds[3], s, Drawing::Legacy);
+                    if let Some(layout) = layout {
+                        // Link in artwork space before applying this item's own
+                        // edits. Both the reference and base travel with the
+                        // group so a later anchor change won't break the link.
+                        let [x, y] = layout.progress_offset;
+                        let mut offset = vec2(x as f32, y as f32) * s;
+                        if layout.progress_linked {
+                            let parent = Geometry::new(health, self.screen, s);
+                            let edit = layout.edits.get(Health.id(), parent);
+                            let center = bounds[3].center();
+                            offset = parent.transform(edit, center + offset) - center;
+                            part.geometry.initial.rotation = edit.rotation;
+                            part.geometry.initial.scale = edit.scale;
+                            part.geometry.follows_health = true;
+                        }
+                        part.geometry.base = part.geometry.base.translate(offset);
+                        part.geometry.reference = part.geometry.reference.translate(offset);
+                    }
+                    part
+                }
+                Health => self.inherited(kind, health, s, Drawing::Legacy),
+                Timing => self.inherited(
+                    kind,
+                    Align2::CENTER_BOTTOM.anchor_size(
+                        self.screen.center_bottom(),
+                        vec2(self.view.windows[2] as f32 * 1.6, 24.) * s,
+                    ),
+                    s,
+                    Drawing::Legacy,
+                ),
+                Replay => {
+                    let bottom = Region::new(self.screen).pad(28. * s).rect.center_bottom();
+                    self.inherited(
+                        kind,
+                        Align2::CENTER_BOTTOM.anchor_size(bottom, vec2(152., 28.) * s),
+                        s,
+                        Drawing::Legacy,
+                    )
+                }
+                _ => continue,
+            };
+            submit(part);
+        }
+    }
+
+    fn health_size(&self) -> Vec2 {
+        self.skin.sprite_size("scorebar-bg").unwrap_or_else(|| {
+            let fill = self.skin.frame("scorebar-colour", self.view.time_ms, "-");
+            self.skin
+                .sprite_size(&fill)
+                .map_or(vec2(332., 20.), |size| {
+                    size + legacy::legacy_fill_origin(
+                        Pos2::ZERO,
+                        1.,
+                        self.skin.has("scorebar-marker"),
+                    )
+                    .to_vec2()
+                })
+        })
+    }
+
+    fn nodes(
+        &self,
+        nodes: &'a [HudNode],
+        pieces: &'a PieceSkins,
+        submit: &mut impl FnMut(Part<'a>),
+    ) {
         for node in nodes {
-            if !node.visible || node.kind == Unknown || node.opacity <= 0. || node.scale[0] == 0. {
+            if node.kind == Unknown || node.scale.contains(&0.) {
                 continue;
             }
             let skin = pieces.for_piece(node.piece).unwrap_or(self.skin);
-            let opacity = node.opacity.clamp(0., 1.);
-            if opacity == 1. {
-                Frame { skin, ..*self }.custom(node);
+            let frame = Self { skin, ..*self };
+            let (reference, unit) = if node.zone == HudZone::Playfield {
+                (self.field, self.field.width() / 512.)
             } else {
-                // egui handles text/panels. Native geometry and sprites take the
-                // same opacity separately, including the clipped health fill.
-                let mut layer = egui::Painter::clone(self.painter);
-                layer.multiply_opacity(opacity);
-                let faded = Painter::new(layer);
-                faded.set_layer(ritsu_framework::render::Layer::Hud);
-                Frame {
-                    painter: &faded,
-                    skin,
-                    opacity,
-                    ..*self
-                }
-                .custom(node);
-            }
-        }
-    }
-
-    fn legacy_defaults(&self, order: impl Iterator<Item = HudKind>, translation: [i32; 2]) {
-        let s = legacy_scale(self.screen);
-        let numbers = [(Score, 0.96), (Accuracy, 0.576), (Combo, 1.28)]
-            .map(|(kind, scale)| legacy::Number::measure(self, kind, s * scale));
-        let [score, accuracy, combo] = numbers.each_ref().map(legacy::Number::size);
-        let bounds = legacy::bounds(self.screen, s, score, accuracy, combo);
-        for kind in order {
-            let index = match kind {
-                Score => 0,
-                Accuracy => 1,
-                Combo => 2,
-                _ => {
-                    let rect = match kind {
-                        Progress => bounds[3]
-                            .translate(vec2(translation[0] as f32, translation[1] as f32) * s),
-                        Replay => Region::new(self.screen).pad(28. * s).rect,
-                        _ => self.screen,
-                    };
-                    legacy::draw(self, kind, rect, s);
-                    continue;
-                }
+                (self.screen, legacy_scale(self.screen))
             };
-            numbers[index].draw(self, bounds[index].min);
-        }
-    }
-
-    fn custom(&self, node: &HudNode) {
-        let (reference, unit) = if node.zone == HudZone::Playfield {
-            (self.field, self.field.width() / 512.)
-        } else {
-            (self.screen, legacy_scale(self.screen))
-        };
-        let zoom = node.scale[0].abs();
-        let kind = node.kind;
-        let s = unit * zoom;
-        let place = |size| {
-            place(
+            // Store the *unscaled* drawable. C# scale (including reflection)
+            // replaces the constructor default and rotates around its origin.
+            let (size, scale, drawing) = frame.measure(node.kind, unit);
+            let base = place(
                 reference,
                 unit,
                 node.anchor,
                 node.origin,
                 node.position,
                 size,
-            )
-        };
+            );
+            let initial = Edit {
+                position: node.position,
+                origin: node.origin,
+                anchor: node.anchor,
+                scale: node.scale,
+                rotation: node.rotation,
+                opacity: node.opacity,
+                visible: node.visible,
+                locked: node.locked,
+                order: 0,
+            };
+            let geometry = Geometry {
+                base,
+                reference,
+                unit,
+                initial,
+                follows_health: false,
+            };
+            submit(Part {
+                id: &node.id,
+                kind: node.kind,
+                geometry,
+                skin,
+                scale,
+                drawing,
+            });
+        }
+    }
+
+    fn measure(&self, kind: HudKind, s: f32) -> (Vec2, f32, Drawing) {
         match kind {
             Rank => {
-                let area = Region::new(place(Vec2::splat(52. * s)));
                 let rank = grade(
                     self.view.stats.accuracy(),
                     self.view.stats.misses,
                     self.view.failed,
                 );
-                if self.skin.active {
-                    let name = match rank {
-                        "SS" => "ranking-x-small",
-                        "S" => "ranking-s-small",
-                        "A" => "ranking-a-small",
-                        "B" => "ranking-b-small",
-                        "C" => "ranking-c-small",
-                        "D" => "ranking-d-small",
-                        _ => "ranking-f-small",
-                    };
-                    if let Some(size) = self.skin.sprite_size(name)
-                        && self.skin.draw(
-                            self.painter,
-                            name,
-                            place(size * s).center(),
-                            s,
-                            alpha(WHITE, self.opacity),
-                        )
-                    {
-                        return;
-                    }
-                }
-                Panel::new(alpha(BACKGROUND, 0.9))
-                    .sheared(6. * s)
-                    .paint(self.painter, area);
-                Text::new(27. * s, if rank == "F" { RED } else { CYAN })
-                    .shadow()
-                    .paint(self.painter, area, Align2::CENTER_CENTER, rank);
+                let name = match rank {
+                    "SS" => "ranking-x-small",
+                    "S" => "ranking-s-small",
+                    "A" => "ranking-a-small",
+                    "B" => "ranking-b-small",
+                    "C" => "ranking-c-small",
+                    "D" => "ranking-d-small",
+                    _ => "ranking-f-small",
+                };
+                let size = self.skin.sprite_size(name).unwrap_or(Vec2::splat(52.));
+                (size * s, s, Drawing::Rank(rank, name))
             }
-            Keys if self.skin.active => {
-                legacy::keys(self, place(vec2(46., 7.35 + 4. * 46. + 3. * 1.2) * s), s)
+            Keys => {
+                let size = if self.skin.active {
+                    vec2(46., 7.35 + 4. * 46. + 3. * 1.2)
+                } else {
+                    vec2(152., 36.)
+                };
+                (size * s, s, Drawing::Keys)
             }
-            Keys => keys(self.painter, place(vec2(152., 36.) * s), self.view.keys, s),
             _ if !self.skin.active || kind == Judgments => {
                 let layout = argon::Layout::new(self.screen, self.field);
-                let mut size = layout.region(kind, self.screen).size();
-                if kind == Replay {
-                    size = vec2(152., 28.) * layout.scale;
-                }
-                argon::draw(
-                    self.painter,
-                    self.view,
-                    kind,
-                    Region::new(place(size * zoom)),
-                    layout.scale * zoom,
-                    self.opacity,
-                );
+                let size = if kind == Replay {
+                    vec2(152., 28.) * layout.scale
+                } else {
+                    layout.region(kind, self.screen).size()
+                };
+                (size, layout.scale, Drawing::Argon)
             }
             Score | Accuracy | Combo => {
                 let number = legacy::Number::measure(self, kind, s);
-                // Saved scales replace constructor defaults. Include the
-                // drawable's margins when positioning its origin.
                 let margin = match kind {
                     Score => vec2(10., 0.),
                     Accuracy => vec2(17., 9.),
                     _ => Vec2::splat(10.),
                 } * s;
-                number.draw(self, place(number.size() + 2. * margin).min + margin);
+                (
+                    number.size() + 2. * margin,
+                    s,
+                    Drawing::Number(number, margin),
+                )
             }
             _ => {
                 let size = match kind {
-                    Health => self
-                        .skin
-                        .sprite_size("scorebar-bg")
-                        .unwrap_or(vec2(332., 20.)),
+                    Health => self.health_size(),
                     Progress => Vec2::splat(33.),
                     Timing => vec2(self.view.windows[2] as f32 * 1.6, 24.),
                     Replay => vec2(152., 28.),
-                    _ => return,
+                    _ => unreachable!(),
                 };
-                legacy::draw(self, kind, place(size * s), s);
+                (size * s, s, Drawing::Legacy)
             }
         }
     }

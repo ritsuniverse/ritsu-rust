@@ -133,7 +133,8 @@ fn unknown_types_and_bad_transforms_stay_in_order_without_execution() {
     assert!(!layout.nodes[2].visible);
     assert!(layout.nodes[3].visible);
     assert!(!layout.nodes[4].visible);
-    assert_eq!(layout.diagnostics.len(), 3);
+    assert_eq!(layout.nodes[3].rotation, 45.);
+    assert_eq!(layout.diagnostics.len(), 2);
 }
 
 #[test]

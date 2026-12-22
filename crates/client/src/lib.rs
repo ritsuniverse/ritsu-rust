@@ -16,6 +16,7 @@ fn load_texture(
 mod background;
 pub mod fragments;
 mod gameplay;
+pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
 pub use gameplay::{Gameplay, GameplayState, SliderMetrics};

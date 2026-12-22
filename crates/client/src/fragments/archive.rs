@@ -127,7 +127,7 @@ pub(super) fn export(editor: &Editor, destination: &Path, name: &str) -> Result<
     }
     let ini = files.key("skin.ini").ok_or("Missing skin.ini.")?.clone();
     rename(files.files.get_mut(&ini).expect("existing entry"), name)?;
-    if editor.groups.iter().any(|g| g.offset != [0, 0]) {
+    if editor.has_moves() {
         for layer in std::iter::once(&editor.primary).chain(&editor.secondary) {
             let mut png = Cursor::new(Vec::new());
             layer

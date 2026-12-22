@@ -16,7 +16,12 @@ use std::{collections::BTreeMap, path::Path};
 
 #[derive(Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
-struct Edits {
+struct SkinDraft {
+    #[serde(
+        default,
+        skip_serializing_if = "ritsu_client::hud_edit::Edits::is_empty"
+    )]
+    hud: ritsu_client::hud_edit::Edits,
     retouches: Option<PathBuf>,
     recipe: Option<String>,
     #[serde(default)]
@@ -28,7 +33,7 @@ struct Edits {
 struct Designs {
     layout: Option<PathBuf>,
     prefer_skin: bool,
-    skins: BTreeMap<String, Edits>,
+    skins: BTreeMap<String, SkinDraft>,
 }
 fn source_key(path: Option<&Path>) -> String {
     path.map_or_else(
@@ -58,6 +63,11 @@ impl Designs {
 
     fn sources(&self, key: &str) -> Sources {
         Sources {
+            edits: self
+                .skins
+                .get(key)
+                .map(|s| s.hud.clone())
+                .unwrap_or_default(),
             layout: self.layout.clone(),
             prefer_skin: self.prefer_skin,
             retouches: self.skins.get(key).and_then(|e| e.retouches.clone()),
@@ -98,8 +108,10 @@ fn compose(
     editor: Option<&Editor>,
 ) -> Result<Gameplay, String> {
     let mut game = Gameplay::from_sources(skin, sources, map)?;
-    if let Some(editor) = editor.filter(|e| moved(e)) {
-        game.apply_bar(editor)?;
+    if let Some(editor) = editor {
+        if moved(editor) {
+            game.apply_bar(editor)?;
+        }
         game.bind_progress(editor, sources.progress_group);
     }
     Ok(game)
@@ -209,6 +221,7 @@ impl Head {
         }
         self.tick = Some(target);
         let objects = self.game.render_objects(chart, self.game.input.ms);
+        self.state.set_editing(true);
         visuals.draw_view(
             ctx,
             &mut self.state,
@@ -294,6 +307,11 @@ impl Session {
             .as_deref()
             .and_then(|p| Editor::open(p).map_err(|e| editor_error = e).ok());
         let mut panel = Panel::default();
+        let mut settings = settings;
+        if !settings.show_hud {
+            panel.message = "HUD preview enabled. Your gameplay setting is unchanged.".into();
+            settings.show_hud = true;
+        }
         if let (Some(e), Some(recipe)) = (&mut editor, saved.recipe(&key)) {
             if let Err(msg) = e.restore(recipe) {
                 panel.message = format!("{msg} Save to replace the old recipe.");
@@ -346,7 +364,7 @@ impl Session {
 
     fn recipe(&self) -> Option<String> {
         match &self.editor {
-            Some(e) if moved(e) || self.sources.progress_group.is_some() => Some(e.recipe()),
+            Some(e) if e.is_modified() || self.sources.progress_group.is_some() => Some(e.recipe()),
             Some(_) => None,
             None => self.saved.recipe(&self.key).map(str::to_owned),
         }
@@ -377,6 +395,7 @@ impl Session {
     }
 
     fn save(&mut self, ui: &mut ritsu_client::Client) -> Result<(), String> {
+        self.sources.edits.validate()?;
         if Designs::read(&self.root)? != self.saved {
             return Err("Workshop changed on disk. Reopen before saving.".into());
         }
@@ -386,12 +405,13 @@ impl Session {
         let mut designs = self.saved.clone();
         designs.layout.clone_from(&self.sources.layout);
         designs.prefer_skin = self.sources.prefer_skin;
-        let edit = Edits {
+        let edit = SkinDraft {
+            hud: self.sources.edits.clone(),
             retouches: self.sources.retouches.clone(),
             recipe: self.recipe(),
             progress_group: self.sources.progress_group,
         };
-        if edit == Edits::default() {
+        if edit == SkinDraft::default() {
             designs.skins.remove(&self.key);
         } else {
             designs.skins.insert(self.key.clone(), edit);
@@ -444,6 +464,8 @@ impl Session {
         let (intent, regions) = self.panel.show(
             ctx,
             Project {
+                items: self.heads[0].state.hud_items(),
+                item_view: self.heads[0].rect,
                 title: &self.title,
                 skin: &self.skin_name,
                 until: self.timeline.chart.info.duration_ms,
@@ -456,6 +478,11 @@ impl Session {
                 can_drag: self.visuals.default_bar_visible() && self.timeline.settings.show_hud,
             },
         );
+        // A transform changes only the live layout. Keep the replay clock,
+        // textures and both sets of animation state alive during a drag.
+        if old.edits != self.sources.edits && !self.panel.original {
+            self.visuals.set_hud_edits(&self.sources.edits)?;
+        }
         match intent {
             Intent::Close => return Ok(true),
             Intent::Refresh => {
@@ -513,5 +540,5 @@ impl Session {
     }
 }
 fn moved(editor: &Editor) -> bool {
-    editor.groups().iter().any(|g| g.offset != [0, 0])
+    editor.has_moves()
 }

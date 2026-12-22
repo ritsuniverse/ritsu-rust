@@ -15,6 +15,8 @@ fn drag_preview_once_then_undo() {
     pixels.save(path.join("scorebar-bg.png")).unwrap();
     app.skin_source = Some(path);
     let mut session = Session::open(&mut app).unwrap();
+    session.panel.art_mode = true;
+    session.panel.canvas.snap = false;
     let ctx = Context::default();
     let run = |s: &mut Session, events, app: &mut App| {
         let raw = egui::RawInput {
@@ -66,6 +68,115 @@ fn drag_preview_once_then_undo() {
     .unwrap();
     assert!(session.save(&mut app.ui).is_err());
     assert!(!root.path().join("workshop-v1.json").exists());
+    assert!(!app.lib.has(app.selected));
+}
+
+#[test]
+fn hud_drag_group_undo_and_save_roundtrip() {
+    use ritsu_client::layout::HudKind;
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let mut s = Session::open(&mut app).unwrap();
+    s.panel.canvas.snap = false;
+    let ctx = Context::default();
+    let mut frame = |session: &mut Session, events: Vec<Event>, mods: egui::Modifiers| {
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280., 800.),
+            )),
+            events,
+            modifiers: mods,
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| {
+            assert!(!session
+                .update(ctx, &mut app.ui, &mut app.sounds_dirty)
+                .unwrap());
+        });
+    };
+    for _ in 0..3 {
+        frame(&mut s, vec![], Default::default());
+    }
+    let loads = ritsu_client::texture_loads();
+    let item = |s: &Session, kind| {
+        s.heads[0]
+            .state
+            .hud_items()
+            .iter()
+            .find(|i| i.kind == kind)
+            .unwrap()
+            .clone()
+    };
+    let first = item(&s, HudKind::Combo);
+    let start = first.hit_center();
+    let end = start + egui::vec2(75., -62.);
+    let click = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    frame(
+        &mut s,
+        vec![Event::PointerMoved(start), click(start, true)],
+        Default::default(),
+    );
+    frame(
+        &mut s,
+        vec![Event::PointerMoved(start.lerp(end, 0.5))],
+        Default::default(),
+    );
+    frame(&mut s, vec![Event::PointerMoved(end)], Default::default());
+    frame(&mut s, vec![click(end, false)], Default::default());
+    assert!(s.panel.canvas.is_selected(&first.id));
+    assert!(item(&s, HudKind::Combo).hit_center().distance(end) < 0.01);
+    let moved = s.sources.edits.clone();
+    assert!(!moved.is_empty());
+    let mut shortcut = |s: &mut Session, key: egui::Key, shift| {
+        let modifiers = egui::Modifiers {
+            command: true,
+            ctrl: true,
+            shift,
+            ..Default::default()
+        };
+        let press = |pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        };
+        frame(s, vec![press(true), press(false)], modifiers);
+    };
+    shortcut(&mut s, egui::Key::Z, false);
+    assert!(s.sources.edits.is_empty());
+    shortcut(&mut s, egui::Key::Y, false);
+    assert_eq!(s.sources.edits, moved);
+    let score = item(&s, HudKind::Score);
+    s.panel.canvas.select(&score.id, true);
+    shortcut(&mut s, egui::Key::G, false);
+    assert_eq!(s.sources.edits.members(&first.id).len(), 2);
+    shortcut(&mut s, egui::Key::G, true);
+    assert_eq!(s.sources.edits, moved);
+    shortcut(&mut s, egui::Key::Z, false);
+    assert_eq!(s.sources.edits.members(&first.id).len(), 2);
+    assert_eq!(loads, ritsu_client::texture_loads());
+    let mut edit = score.edit;
+    edit.rotation = 23.;
+    edit.scale = [1.25, 0.85];
+    edit.anchor = [0., 1.];
+    edit.origin = [0., 0.];
+    assert!(s.sources.edits.set(&score, edit));
+    s.save(&mut app.ui).unwrap();
+    let reopened = Session::open(&mut app).unwrap();
+    assert_eq!(reopened.sources.edits, s.sources.edits);
+    let saved = reopened.sources.edits.get(&score.id, score.geometry);
+    assert_eq!(saved.rotation, 23.);
+    assert_eq!(saved.anchor, edit.anchor);
+    assert_eq!(saved.origin, edit.origin);
+    assert_eq!(saved.scale, edit.scale);
+    assert_eq!(reopened.sources.edits.members(&score.id).len(), 2);
     assert!(!app.lib.has(app.selected));
 }
 

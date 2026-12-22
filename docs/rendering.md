@@ -55,3 +55,13 @@ Le module `desktop::workshop` avance les événements datés du replay et recons
 Les fragments transparents sont analysés sur CPU à l’ouverture de l’atelier. Les groupes sont formés par connexité à huit voisins et fusion des boîtes en contact. Le profil conserve la révision BLAKE3 et les déplacements. L’export relit et vérifie la source, recompose le décor dans ses dimensions d’origine et contrôle l’archive temporaire avant publication sans écrasement. Il ne capture jamais de score ni de données de jeu.
 
 Le rendu dépend encore du contexte egui pour les textures et le texte. Les chargements et les recherches temporelles sont synchrones. Les restaurations de périphérique, le décodage asynchrone révisé et une interface de textures indépendante du backend restent à construire.
+
+## Phase 3.3 · Calques et transformations
+
+Le HUD résout un identifiant par élément et son rectangle avant transformation. `hud_edit::Geometry` calcule le pivot dans le repère du composant. Le dessin applique le déplacement, les deux échelles signées puis la rotation autour du pivot. L’éditeur utilise la transformation inverse pour retrouver la zone cliquée. Le jeu ordinaire ne construit aucune liste de sélection. Seule une modification de l’ordre demande une liste à trier.
+
+`Painter::transformed` applique les axes et l’origine aux triangles. Les masques locaux sont découpés avant la projection, puis la découpe de la vue borne le résultat. Les formes egui transformées passent par la tessellation, y compris les glyphes. Les callbacks GPU personnalisés restent hors de ce mécanisme.
+
+Un glisser part de la géométrie initiale du geste. L’aperçu conserve ses textures et sa chronologie pendant l’édition des calques. L’historique commun conserve jusqu’à 50 états de propriétés et recettes sans pixels. Les groupes de calques utilisent les identifiants d’éléments. Les groupes de décor enregistrent les identifiants de parties et leurs translations dans une recette v2. Les recettes simples gardent la sérialisation v1. Le lien de la jauge suit une partie même si son groupe change.
+
+Le contrôle GPU reconstruit A au même endroit et exige une égalité pixel par pixel. Après synchronisation, la comparaison A/B à deux emplacements différents accepte au plus un pixel sur 5 000 au-delà de 4 niveaux par canal, avec un maximum de 16. L’état de jeu comparé doit rester identique.

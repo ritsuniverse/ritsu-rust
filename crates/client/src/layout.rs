@@ -78,9 +78,11 @@ pub struct HudNode {
 
 #[derive(Clone, Debug, Default)]
 pub struct HudLayout {
+    pub edits: crate::hud_edit::Edits,
     /// Native binding, expressed in unscaled Legacy coordinates. Only
     /// applied to inherited progress, never to imported component positions.
     pub(crate) progress_offset: [i32; 2],
+    pub(crate) progress_linked: bool,
     pub nodes: Vec<HudNode>,
     pub diagnostics: Vec<String>,
     pub pieces: Vec<HudPiece>,

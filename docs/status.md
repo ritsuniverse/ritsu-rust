@@ -113,7 +113,15 @@ Sur Black Rover [Extreme] et WhiteCat 2.1 new-lite, les contrôles GPU en fenêt
 
 Le test de déplacement du décor vérifie une seule annulation par glisser. Pour WhiteCat, deux groupes sont reconnus. Le losange est translaté de −125 et +8 unités, puis le test rouvre la recette et une nouvelle archive, compare les pixels SD et HD et vérifie l’empreinte de la source. Une entrée inconnue est conservée à l’export. La jauge de progression du HUD Legacy par défaut peut suivre ce déplacement dans le profil Rust. La copie Legacy ne contient pas cette relation. Le harnais C# local a importé la copie dans un profil isolé, contrôlé sa sélection et capturé Pulse jusqu’aux résultats (437 images). La parité visuelle et les autres clients restent à vérifier.
 
-Le lecteur C# couvre les remplacements d’images et de sons, certaines couleurs fixes et options de visibilité. Les transformations avec rotation, miroir ou échelles indépendantes sont signalées et simplifiées. Il reste à porter les dégradés, des familles complètes, le repli par image des pièces partielles et les animations de rang. Les touches affichent l’état instantané. Le catalogue des skins Realm, la découpe manuelle et l’édition générale des calques restent à faire. Les ateliers utilisent encore egui. Aucun gain de FPS n’est déduit de ces contrôles.
+Le lecteur C# couvre les remplacements d’images et de sons, certaines couleurs fixes et options de visibilité. En 3.2, le rendu simplifiait les rotations, les miroirs et les échelles indépendantes. Il reste à porter les dégradés, des familles complètes, le repli par image des pièces partielles et les animations de rang. Les touches affichent l’état instantané. En 3.2, le catalogue des skins Realm, la séparation manuelle et l’édition générale des calques restaient à faire. Les ateliers utilisent encore egui. Aucun gain de FPS n’est déduit de ces contrôles.
+
+### Phase 3.3 · Éditeur de HUD · 23 décembre 2026
+
+L’atelier reprend les catégories, l’aperçu central, les calques, l’inspecteur et les actions de pied de page de Ritsu C#. Le HUD accepte les transformations, les groupes, les guides d’alignement et le changement d’ordre. Le profil conserve les réglages par skin. Un test simule un glisser, l’annulation, le rétablissement, le regroupement et la réouverture des propriétés. Un autre vérifie la séparation des cinq éléments de gauche de WhiteCat, le regroupement et la copie SD/HD sans modifier la source. Le losange reste entier car ses variantes ne contiennent pas le même nombre de parties.
+
+Le test sur Black Rover [Extreme] avec WhiteCat et Argon produit 15 captures par API. Sur la RTX 3060 Laptop en fenêtre, Vulkan et DirectX 12 redonnent les mêmes pixels après reconstruction de la même vue. Entre les vues synchronisées à 462 × 260, 11 pixels dépassent 4 niveaux par canal, maximum 11 sur 255. Les différences les plus marquées se trouvent sur l’indicateur de timing. Aucun résultat de performance ne se déduit de ces contrôles.
+
+Les contrôles utilisent encore egui. Le sélecteur affiche les composants présents dans la disposition. Les nouveaux groupes et transformations du HUD restent dans Ritsu. La copie .osk intègre les déplacements du décor. Les autres catégories du Skin Workshop et l’Interface Workshop complet restent à porter. La parité visuelle avec le client C# reste à mesurer.
 
 ### Suite proposée
 

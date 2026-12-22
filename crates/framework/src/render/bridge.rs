@@ -4,6 +4,9 @@ use super::{Frame, Layer, Renderer, TextureId, Vertex, wgpu};
 use egui::{Color32, Pos2, Rect, Stroke, Vec2};
 use std::cell::{Cell, RefCell, RefMut};
 
+mod affine;
+use affine::Transform;
+
 use std::sync::Arc;
 type Override = Arc<dyn Renderer + Send + Sync>;
 fn renderer_id() -> egui::Id {
@@ -34,12 +37,18 @@ pub struct Painter {
     layer: WgpuLayer,
     backend: Option<Override>,
     frame: RefCell<Frame>,
+    transform: Option<Arc<Transform>>,
 }
 
 impl std::ops::Deref for Painter {
     type Target = egui::Painter;
     fn deref(&self) -> &Self::Target {
-        self.flush();
+        // Adjacent fallback shapes share one tessellation pass. Keep them on
+        // the private layer until a native batch would change their order,
+        // the clip changes, or the painter is dropped.
+        if self.transform.is_none() || !self.frame.borrow().indices.is_empty() {
+            self.flush();
+        }
         &self.layer.0
     }
 }
@@ -56,6 +65,7 @@ impl Painter {
             backend: layer.ctx().data(|d| d.get_temp::<Override>(renderer_id())),
             layer: WgpuLayer(layer, Cell::default()),
             frame: RefCell::new(wgpu::take_frame()),
+            transform: None,
         }
     }
 
@@ -72,24 +82,60 @@ impl Painter {
     }
 
     fn flush(&self) {
+        if let Some(transform) = &self.transform {
+            transform.queue_shapes(&self.layer.0);
+        }
         let mut frame = self.frame.borrow_mut();
         if !frame.indices.is_empty() {
             let clip = self.layer.0.clip_rect();
-            frame.clip = Some([clip.min.x, clip.min.y, clip.max.x, clip.max.y]);
-            let pending = std::mem::replace(&mut *frame, wgpu::take_frame());
+            let mut pending = std::mem::replace(&mut *frame, wgpu::take_frame());
             drop(frame);
-            match &self.backend {
-                Some(backend) => backend.submit(pending),
-                None => self.layer.submit(pending),
+            let output = if let Some(transform) = &self.transform {
+                transform.apply(&mut pending, clip);
+                if pending.indices.is_empty() {
+                    wgpu::recycle(pending);
+                    return;
+                }
+                transform.viewport
+            } else {
+                clip
+            };
+            pending.clip = Some([output.min.x, output.min.y, output.max.x, output.max.y]);
+            match (&self.backend, &self.transform) {
+                (Some(backend), _) => backend.submit(pending),
+                (None, Some(transform)) => wgpu::submit(
+                    &transform.destination(self.layer.0.ctx()),
+                    pending,
+                    self.layer.1.get(),
+                ),
+                (None, None) => self.layer.submit(pending),
             }
         }
     }
 
     pub fn with_clip_rect(&self, clip: Rect) -> Self {
         self.flush();
-        let child = Self::new(self.layer.0.with_clip_rect(clip));
+        let mut child = Self::new(self.layer.0.with_clip_rect(clip));
+        child.transform.clone_from(&self.transform);
         child.set_layer(self.layer.1.get());
         child
+    }
+
+    /// Map local points to origin + x_axis * x + y_axis * y. The parent clip
+    /// stays in parent coordinates. Further clips are in child coordinates.
+    /// Finish drawing (drop the child) before reusing its parent. Shapes sent
+    /// through egui are supported except custom GPU callbacks.
+    pub fn transformed(&self, origin: Pos2, x_axis: Vec2, y_axis: Vec2) -> Self {
+        self.flush();
+        let mut layer = self.layer.0.clone();
+        let transform =
+            Transform::redirect(&mut layer, self.transform.clone(), origin, x_axis, y_axis);
+        Self {
+            layer: WgpuLayer(layer, Cell::new(self.layer.1.get())),
+            backend: self.backend.clone(),
+            frame: RefCell::new(wgpu::take_frame()),
+            transform: Some(Arc::new(transform)),
+        }
     }
 
     pub fn image(&self, id: egui::TextureId, rect: Rect, uv: Rect, tint: Color32) {
@@ -283,6 +329,142 @@ mod tests {
             self.0.lock().unwrap().push(frame)
         }
     }
+    #[test]
+    fn affine_sprite_clips_in_local_space_and_keeps_viewport_scissor() {
+        let ctx = egui::Context::default();
+        let recorder = Arc::new(Recorder::default());
+        set_renderer(&ctx, Some(recorder.clone()));
+        let viewport = Rect::from_min_max(Pos2::new(80., 50.), Pos2::new(280., 250.));
+        let _ = ctx.run(Default::default(), |ctx| {
+            let p = Painter::new(
+                ctx.layer_painter(egui::LayerId::background())
+                    .with_clip_rect(viewport),
+            );
+            // Orthogonal axes, rotated and scaled 5x horizontally and 2.5x vertically.
+            let child = p.transformed(Pos2::new(150., 80.), Vec2::new(3., 4.), Vec2::new(-2., 1.5));
+            let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(20., 10.));
+            let fill = Rect::from_min_size(Pos2::ZERO, Vec2::new(5., 10.));
+            let uv = Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.));
+            child
+                .with_clip_rect(fill)
+                .image(egui::TextureId::User(3), bounds, uv, Color32::WHITE);
+            let nested = child.transformed(Pos2::new(1., 2.), -Vec2::X, Vec2::Y);
+            nested.image(egui::TextureId::User(4), bounds, uv, Color32::RED);
+        });
+        let frames = recorder.0.lock().unwrap();
+        assert_eq!(frames.len(), 2);
+        let frame = &frames[0];
+        assert_eq!(frame.clip, Some([80., 50., 280., 250.]));
+        assert_eq!(frame.batches[0].texture, TextureId::User(3));
+        assert!(frame.vertices.iter().any(|v| v.uv == [0.25, 1.]));
+        for v in &frame.vertices {
+            assert!(v.uv[0] <= 0.25);
+            let [u, v_coord] = v.uv;
+            let expected = Pos2::new(
+                150. + u * 60. - v_coord * 20.,
+                80. + u * 80. + v_coord * 15.,
+            );
+            assert!(expected.distance(v.pos.into()) < 0.0001);
+        }
+        let nested = &frames[1];
+        assert!(nested.vertices.iter().any(|v| v.pos == [149., 87.]));
+        for v in &nested.vertices {
+            let [u, w] = v.uv;
+            let expected = Pos2::new(149. - 60. * u - 20. * w, 87. - 80. * u + 15. * w);
+            assert!(expected.distance(v.pos.into()) < 0.0001);
+        }
+    }
+
+    #[test]
+    fn affine_text_and_curves_keep_tint_clip_and_order_between_native_callbacks() {
+        let ctx = egui::Context::default();
+        let viewport = Rect::from_min_max(Pos2::new(60., 40.), Pos2::new(300., 200.));
+        for _ in 0..2 {
+            let output = ctx.run(Default::default(), |ctx| {
+                let mut layer = ctx
+                    .layer_painter(egui::LayerId::background())
+                    .with_clip_rect(viewport);
+                layer.multiply_opacity(0.5);
+                let p = Painter::new(layer);
+                p.circle_filled(viewport.center(), 10., Color32::GREEN);
+                {
+                    let child =
+                        p.transformed(Pos2::new(200., 80.), Vec2::new(0., 2.), Vec2::new(-3., 0.));
+                    let clip = Rect::from_min_max(Pos2::new(0., 0.), Pos2::new(25., 20.));
+                    let clipped = child.with_clip_rect(clip);
+                    clipped.text(
+                        Pos2::ZERO,
+                        egui::Align2::LEFT_TOP,
+                        "Hello!",
+                        egui::FontId::default(),
+                        Color32::RED,
+                    );
+                    clipped.rect_filled(clip.expand(1.), 5., Color32::BLUE);
+                }
+                p.circle_filled(viewport.center(), 10., Color32::YELLOW);
+            });
+            let primitives = ctx.tessellate(output.shapes, output.pixels_per_point);
+            assert_eq!(primitives.len(), 3);
+            use egui::epaint::Primitive;
+            assert!(matches!(primitives[0].primitive, Primitive::Callback(_)));
+            assert!(matches!(primitives[2].primitive, Primitive::Callback(_)));
+            assert_eq!(primitives[1].clip_rect, viewport);
+            let Primitive::Mesh(mesh) = &primitives[1].primitive else {
+                panic!("missing local shapes")
+            };
+            assert!(mesh.vertices.iter().any(|v| v.color.r() > 0 && v.uv.y > 0.));
+            assert!(mesh.vertices.iter().any(|v| v.color.b() > 0));
+            let transformed_clip =
+                Rect::from_min_max(Pos2::new(140., 80.), Pos2::new(200., 130.)).expand(0.001);
+            for v in &mesh.vertices {
+                assert!(transformed_clip.contains(v.pos));
+                assert!(v.color.a() <= 128);
+            }
+        }
+    }
+
+    #[test]
+    fn adjacent_egui_shapes_batch_and_nested_painters_do_not_leak() {
+        let ctx = egui::Context::default();
+        let output = ctx.run(Default::default(), |ctx| {
+            let p = Painter::new(ctx.layer_painter(egui::LayerId::background()));
+            let square = Rect::from_min_size(Pos2::ZERO, Vec2::splat(10.));
+            {
+                let outer = p.transformed(Pos2::new(100., 100.), Vec2::Y, -Vec2::X);
+                outer.rect_filled(square, 0., Color32::GREEN);
+                outer.rect_filled(square.translate(Vec2::new(20., 0.)), 0., Color32::GREEN);
+                {
+                    let inner = outer.transformed(Pos2::new(40., 0.), Vec2::X, Vec2::Y);
+                    inner.rect_filled(square, 0., Color32::RED);
+                }
+                outer.rect_filled(square.translate(Vec2::new(60., 0.)), 0., Color32::BLUE);
+            }
+            p.transformed(Pos2::new(200., 100.), Vec2::X, Vec2::Y)
+                .rect_filled(square, 0., Color32::WHITE);
+            p.rect_filled(square, 0., Color32::YELLOW);
+        });
+        // The first two rectangles were queued together. The final raw egui
+        // rectangle remains on the host layer, outside the transform.
+        assert_eq!(output.shapes.len(), 5);
+        let expected = [
+            (Pos2::new(95., 115.), Color32::GREEN),
+            (Pos2::new(95., 145.), Color32::RED),
+            (Pos2::new(95., 165.), Color32::BLUE),
+            (Pos2::new(205., 105.), Color32::WHITE),
+        ];
+        for (entry, (center, color)) in output.shapes.iter().zip(expected) {
+            let egui::Shape::Vec(shapes) = &entry.shape else {
+                panic!("missing local group")
+            };
+            let [egui::Shape::Mesh(mesh)] = shapes.as_slice() else {
+                panic!("unbatched group")
+            };
+            assert!(mesh.calc_bounds().center().distance(center) < 0.01);
+            assert!(mesh.vertices.iter().any(|v| v.color == color));
+        }
+        assert!(matches!(output.shapes[4].shape, egui::Shape::Rect(_)));
+    }
+
     #[test]
     fn disk_uses_one_center_and_skips_invisible_shapes() {
         let ctx = egui::Context::default();

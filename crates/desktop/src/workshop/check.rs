@@ -31,6 +31,7 @@ pub(crate) fn run() -> Result<(), String> {
     let mut stage = 0;
     let mut warm = 0;
     let mut waiting = false;
+    let mut reference = None;
     let started = std::time::Instant::now();
     let names = [
         "original",
@@ -42,6 +43,12 @@ pub(crate) fn run() -> Result<(), String> {
         "edited",
         "linked",
         "full",
+        "hud-selected",
+        "transformed",
+        "regrouped",
+        "hud-group",
+        "argon",
+        "argon-transformed",
     ];
     ritsu_framework::run_with_options(settings::options(&app.settings), move |ctx, _| {
         let close = |r| {
@@ -84,6 +91,9 @@ pub(crate) fn run() -> Result<(), String> {
             {
                 return close(Err("Synchronized previews diverged".into()));
             }
+            if stage == 2 {
+                reference = Some(image.clone());
+            }
             if stage == 3 {
                 let [a, b] = workshop.heads.each_ref().map(|h| h.rect.unwrap());
                 let ratio = ctx.pixels_per_point();
@@ -99,20 +109,36 @@ pub(crate) fn run() -> Result<(), String> {
                 }
                 let mut changed = 0usize;
                 let mut max_delta = 0;
+                let mut above_noise = 0;
+                let previous = reference.take().unwrap();
+                if previous.size != image.size {
+                    return close(Err("Window resized during check".into()));
+                }
                 for y in 0..h {
                     for x in 0..w {
                         let left = image[(ox + x, oy + y)].to_array();
                         let right = image[(bx + x, by + y)].to_array();
+                        // The same viewport after resetting the simulation must match exactly.
+                        if previous[(ox + x, oy + y)].to_array() != left {
+                            return close(Err(format!("Rebuilt preview changed at {x},{y}")));
+                        }
                         if left != right {
                             changed += 1;
                         }
-                        for (a, b) in left.into_iter().zip(right) {
-                            max_delta = max_delta.max(a.abs_diff(b));
-                        }
+                        let delta = left
+                            .into_iter()
+                            .zip(right)
+                            .map(|(a, b)| a.abs_diff(b))
+                            .max()
+                            .unwrap();
+                        max_delta = max_delta.max(delta);
+                        above_noise += usize::from(delta > 4);
                     }
                 }
-                eprintln!("Matched playfields {w}x{h}: {changed} differing pixels, max channel difference {max_delta}");
-                if changed > w * h / 50 && max_delta > 4 {
+                eprintln!("Matched playfields {w}x{h}: {changed} differing pixels, {above_noise} above 4, max channel difference {max_delta}, identical same-position rebuild");
+                // Different screen positions can dither and blend differently,
+                // especially where the timing marks stack on top of one another.
+                if above_noise > w * h / 5000 || max_delta > 16 {
                     return close(Err("Synchronized images differ significantly".into()));
                 }
             }
@@ -125,12 +151,16 @@ pub(crate) fn run() -> Result<(), String> {
             match stage {
                 1 => workshop.panel.alternate = true,
                 2 => workshop.panel.pair = true,
-                3 => workshop.panel.time[1] = workshop.panel.time[0],
+                3 => {
+                    workshop.heads[0] = Head::default();
+                    workshop.panel.time[1] = workshop.panel.time[0];
+                }
                 4 | 5 => {
                     workshop.panel.pair = false;
                     workshop.panel.aspect = stage - 3;
                 }
                 6 => {
+                    workshop.panel.art_mode = true;
                     workshop.panel.aspect = 0;
                     workshop.panel.alternate = false;
                     if let Some(editor) = &mut workshop.editor {
@@ -150,6 +180,114 @@ pub(crate) fn run() -> Result<(), String> {
                     }
                 }
                 8 => workshop.panel.full = true,
+                9 | 10 => {
+                    use ritsu_client::layout::HudKind;
+                    workshop.panel.full = false;
+                    workshop.panel.art_mode = false;
+                    let items = workshop.heads[0].state.hud_items();
+                    let Some(score) = items.iter().find(|i| i.kind == HudKind::Score) else {
+                        return close(Err("No score to edit".into()));
+                    };
+                    workshop.panel.canvas.select(&score.id, false);
+                    if stage == 10 {
+                        for i in items {
+                            let (dx, dy, degrees) = match i.kind {
+                                HudKind::Score => (-114., 120., -15.),
+                                HudKind::Replay => (-95., -110., 18.),
+                                _ => continue,
+                            };
+                            let mut edit = i.edit;
+                            edit.position[0] += dx;
+                            edit.position[1] += dy;
+                            edit.rotation = degrees;
+                            edit.scale = [1.35, 1.2];
+                            workshop.sources.edits.set(i, edit);
+                        }
+                        if let Err(e) = workshop.visuals.set_hud_edits(&workshop.sources.edits) {
+                            return close(Err(e));
+                        }
+                    }
+                }
+                11 => {
+                    workshop.panel.art_mode = true;
+                    if let Some((editor, index)) = workshop.editor.as_mut().and_then(|editor| {
+                        let index = (0..editor.groups().len())
+                            .find(|&i| editor.ungroup_reason(i).is_none())?;
+                        Some((editor, index))
+                    }) {
+                        if let Err(e) = editor.ungroup(index) {
+                            return close(Err(e));
+                        }
+                        match editor.group(&[0, 1]) {
+                            Ok(group) => workshop.panel.select_group(group),
+                            Err(e) => return close(Err(e)),
+                        }
+                    }
+                }
+                12 => {
+                    workshop.panel.art_mode = false;
+                    let items = workshop.heads[0].state.hud_items();
+                    let ids: Vec<_> = items
+                        .iter()
+                        .filter(|i| {
+                            matches!(
+                                i.kind,
+                                ritsu_client::layout::HudKind::Accuracy
+                                    | ritsu_client::layout::HudKind::Score
+                            )
+                        })
+                        .map(|i| i.id.clone())
+                        .collect();
+                    if !workshop.sources.edits.group(items, &ids) {
+                        return close(Err("Unable to group HUD".into()));
+                    }
+                    workshop.panel.canvas.select_item(
+                        &ids[0],
+                        false,
+                        &workshop.sources.edits,
+                        items,
+                    );
+                    if let Err(e) = workshop.save(&mut app.ui) {
+                        return close(Err(e));
+                    }
+                    match saved_visuals(&workshop.root, workshop.skin.as_deref()) {
+                        Ok(visuals) => workshop.visuals = visuals,
+                        Err(e) => return close(Err(e)),
+                    }
+                }
+                13 => {
+                    workshop.skin = None;
+                    workshop.skin_name = "Built-in Argon".into();
+                    workshop.sources = Sources::default();
+                    workshop.editor = None;
+                    workshop.key = source_key(None);
+                    workshop.panel = Panel::default();
+                    workshop.panel.time = [workshop.timeline.chart.info.duration_ms * 0.35; 2];
+                    workshop.heads = Default::default();
+                    match workshop.build(true) {
+                        Ok(visuals) => workshop.visuals = visuals,
+                        Err(e) => return close(Err(e)),
+                    }
+                }
+                14 => {
+                    let items = workshop.heads[0].state.hud_items();
+                    let Some(score) = items
+                        .iter()
+                        .find(|i| i.kind == ritsu_client::layout::HudKind::Score)
+                    else {
+                        return close(Err("Argon HUD missing".into()));
+                    };
+                    let mut e = score.edit;
+                    e.position[0] += 160.;
+                    e.position[1] += 135.;
+                    e.rotation = 20.;
+                    e.scale = [1.3, 1.3];
+                    workshop.sources.edits.set(score, e);
+                    workshop.panel.canvas.select(&score.id, false);
+                    if let Err(e) = workshop.visuals.set_hud_edits(&workshop.sources.edits) {
+                        return close(Err(e));
+                    }
+                }
                 _ => {}
             }
         }

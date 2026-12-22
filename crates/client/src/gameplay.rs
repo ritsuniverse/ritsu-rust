@@ -66,6 +66,7 @@ impl Gameplay {
         screen: Rect,
         view: &GameplaySnapshot<'_>,
     ) {
+        state.hud_items.clear();
         if screen.is_positive() && screen.is_finite() {
             self.advance(state, screen, view);
             state.draw(self, ctx, screen, view);
@@ -77,6 +78,8 @@ impl Gameplay {
 pub struct GameplayState {
     sliders: slider::Cache,
     counters: hud::LegacyAnimation,
+    editing: bool,
+    hud_items: Vec<crate::hud_edit::Item>,
     trail: VecDeque<(f64, [f32; 2])>,
     last_time: Option<f64>,
     previous_first: Option<Object>,
@@ -90,7 +93,24 @@ impl GameplayState {
     }
 
     pub fn reset(&mut self) {
-        *self = Self::default();
+        self.hud_items.clear();
+        *self = Self {
+            editing: self.editing,
+            hud_items: std::mem::take(&mut self.hud_items),
+            ..Self::default()
+        };
+    }
+
+    /// Retain the last painted HUD geometry only for interactive previews.
+    pub fn set_editing(&mut self, editing: bool) {
+        self.editing = editing;
+        if !editing {
+            self.hud_items.clear();
+        }
+    }
+
+    pub fn hud_items(&self) -> &[crate::hud_edit::Item] {
+        &self.hud_items
     }
 
     fn advance(&mut self, skin: &Skin, screen: Rect, view: &GameplaySnapshot<'_>) {
@@ -275,6 +295,7 @@ impl GameplayState {
                 &self.counters,
                 assets.hud_layout.as_ref(),
                 &assets.piece_skins,
+                self.editing.then_some(&mut self.hud_items),
             );
         }
 

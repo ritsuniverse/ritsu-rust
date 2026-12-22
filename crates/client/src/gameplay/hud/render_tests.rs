@@ -70,6 +70,7 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
             let view = snapshot(&settings, &stats, &[], 600.);
             let mut counters = LegacyAnimation::default();
             counters.advance(&view);
+            let mut items = Vec::new();
             let _ = ctx.run(Default::default(), |ctx| {
                 skin.prepare(ctx);
                 let p = Painter::new(
@@ -85,10 +86,12 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
                     &counters,
                     layout,
                     &pieces,
+                    Some(&mut items),
                 );
             });
             let frames = std::mem::take(&mut *recorder.0.lock().unwrap());
             if layout.is_some_and(|l| l.nodes.is_empty()) {
+                assert!(items.is_empty());
                 assert!(frames.is_empty());
                 continue;
             }
@@ -97,6 +100,30 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
             } else {
                 Vec2::ZERO
             };
+            let hp = items.iter().find(|item| item.kind == Health).unwrap();
+            assert_eq!(hp.geometry.base.min, screen.min + offset);
+            if let Some(size) = skin.sprite_size("scorebar-colour") {
+                assert_eq!(hp.hit.size(), size * s);
+                assert!(hp.hit.width() < hp.geometry.base.width() / 2.);
+                if layout.is_none() {
+                    assert!(
+                        !hp.contains(
+                            items
+                                .iter()
+                                .find(|item| item.kind == Progress)
+                                .unwrap()
+                                .hit_center()
+                        )
+                    );
+                }
+            }
+            if layout.is_none() {
+                assert_eq!(hp.id, "hud.health");
+                assert_eq!(
+                    items.iter().map(|i| i.kind).collect::<Vec<_>>(),
+                    defaults(true, above)
+                );
+            }
             let mut layers = Vec::new();
             let mut fill_drawn = false;
             for frame in &frames {
@@ -129,4 +156,259 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
             assert_eq!(layers, [front, !front]);
         }
     }
+}
+
+// Use the gameplay entry point so reset, warm-up, and disabled HUD paths
+// exercise the same cache as the editor.
+#[test]
+fn argon_capture_is_opt_in_and_restores_hidden_components() {
+    let ctx = Context::default();
+    let mut game = Gameplay::default();
+    let mut state = GameplayState::default();
+    let screen = Rect::from_min_size(Pos2::new(31., 39.), vec2(1280., 720.));
+    let settings = Settings::default();
+    let stats = Stats::default();
+    let snapshot = snapshot(&settings, &stats, &[], 600.);
+    let draw = |game: &Gameplay, state: &mut GameplayState| {
+        let _ = ctx.run(Default::default(), |ctx| {
+            game.draw_view(ctx, state, screen, &snapshot)
+        });
+    };
+    draw(&game, &mut state);
+    assert!(state.hud_items().is_empty());
+    state.set_editing(true);
+    state.reset();
+    draw(&game, &mut state);
+    let items = state.hud_items().to_vec();
+    assert_eq!(
+        items.iter().map(|item| item.kind).collect::<Vec<_>>(),
+        ARGON
+    );
+    let timing = &items[0];
+    assert!(!timing.contains(screen.center()));
+    assert!(timing.contains(screen.left_center() + vec2(8., 0.)));
+    assert!(timing.contains(screen.right_center() - vec2(8., 0.)));
+    let combo = items.iter().find(|i| i.kind == Combo).unwrap();
+    let layout = game.hud_layout.get_or_insert_default();
+    let edit = Edit {
+        visible: false,
+        order: -1,
+        rotation: 30.,
+        scale: [0.8, 1.3],
+        ..combo.edit
+    };
+    assert!(layout.edits.set(combo, edit));
+    draw(&game, &mut state);
+    let hidden = &state.hud_items()[0];
+    assert_eq!(hidden.kind, Combo);
+    assert_eq!(hidden.edit, edit);
+    assert!(game.hud_layout.as_mut().unwrap().edits.reset(&hidden.id));
+    draw(&game, &mut state);
+    assert_eq!(state.hud_items(), items);
+    let mut no_hud = snapshot;
+    let settings = Settings {
+        show_hud: false,
+        ..Default::default()
+    };
+    no_hud.settings = &settings;
+    let _ = ctx.run(Default::default(), |ctx| {
+        game.draw_view(ctx, &mut state, screen, &no_hud)
+    });
+    assert!(state.hud_items().is_empty());
+    state.set_editing(false);
+    assert!(state.hud_items().is_empty());
+}
+
+#[test]
+fn detached_argon_counters_keep_their_local_clip() {
+    let ctx = Context::default();
+    let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.));
+    let settings = Settings::default();
+    let stats = Stats::default();
+    let view = snapshot(&settings, &stats, &[], 600.);
+    let skin = Skin::default();
+    let animation = LegacyAnimation::default();
+    let hud = argon::Layout::new(screen, field(screen));
+    for kind in [Score, Accuracy, Combo] {
+        let base = hud.region(kind, screen);
+        let mut items = Vec::new();
+        let output = ctx.run(Default::default(), |ctx| {
+            let p = Painter::new(
+                ctx.layer_painter(egui::LayerId::background())
+                    .with_clip_rect(screen),
+            );
+            let frame = Frame {
+                painter: &p,
+                skin: &skin,
+                screen,
+                field: field(screen),
+                view: &view,
+                animation: &animation,
+                opacity: 1.,
+            };
+            let part = frame.inherited(kind, base, hud.scale, Drawing::Argon);
+            let edit = Edit {
+                position: [0.; 2],
+                rotation: 20.,
+                scale: [1.3, 1.3],
+                ..part.geometry.initial
+            };
+            part.paint(&frame, edit, Some(&mut items));
+        });
+        let item = &items[0];
+        // Argon plates and glyphs are egui meshes at the end of the pass.
+        let mut count = 0;
+        for primitive in ctx.tessellate(output.shapes, output.pixels_per_point) {
+            let egui::epaint::Primitive::Mesh(mesh) = primitive.primitive else {
+                continue;
+            };
+            for v in mesh.vertices {
+                count += 1;
+                let local = item.geometry.inverse(item.edit, v.pos);
+                assert!(
+                    base.expand(0.002).contains(local),
+                    "{kind:?} {local:?} outside {base:?}"
+                );
+            }
+        }
+        assert!(count > 0);
+    }
+}
+
+#[test]
+fn imported_and_native_transforms_match_submitted_vertices() {
+    let dir = tempfile::tempdir().unwrap();
+    image::RgbaImage::from_pixel(120, 30, image::Rgba([255; 4]))
+        .save(dir.path().join("scorebar-bg.png"))
+        .unwrap();
+    let mut skin = Skin::load(dir.path()).unwrap();
+    let file = dir.path().join("layout.json");
+    std::fs::write(
+        &file,
+        r#"{"FormatVersion":2,"Layers":[{"Elements":[
+        {"Info":{"type":"osu.Game.Skinning.LegacyHealthDisplay, osu.Game",
+        "anchor":18,"origin":18,"scale":{"x":-1.25,"y":0.8},"rotation":35}}
+    ]}]}"#,
+    )
+    .unwrap();
+    let mut layout = HudLayout::load(Some(&file), None, false);
+    let ctx = Context::default();
+    let recorder = Arc::new(Recorder::default());
+    render::set_renderer(&ctx, Some(recorder.clone()));
+    let screen = Rect::from_min_size(Pos2::new(83., 59.), vec2(1920., 1080.));
+    let settings = Settings::default();
+    let stats = Stats::default();
+    let view = snapshot(&settings, &stats, &[], 600.);
+    let mut draw = |layout: &HudLayout| {
+        let mut items = Vec::new();
+        let _ = ctx.run(Default::default(), |ctx| {
+            skin.prepare(ctx);
+            let p = Painter::new(
+                ctx.layer_painter(egui::LayerId::background())
+                    .with_clip_rect(screen),
+            );
+            hud(
+                &p,
+                &skin,
+                screen,
+                field(screen),
+                &view,
+                &LegacyAnimation::default(),
+                Some(layout),
+                &PieceSkins::default(),
+                Some(&mut items),
+            );
+        });
+        assert_eq!(items.len(), 1);
+        let item = items.pop().unwrap();
+        let frames = std::mem::take(&mut *recorder.0.lock().unwrap());
+        let points: Vec<_> = frames
+            .iter()
+            .flat_map(|frame| frame.vertices.iter().map(|v| Pos2::from(v.pos)))
+            .collect();
+        let rect = item.geometry.base;
+        for corner in [
+            rect.left_top(),
+            rect.left_bottom(),
+            rect.right_top(),
+            rect.right_bottom(),
+        ] {
+            let expected = item.geometry.transform(item.edit, corner);
+            assert!(
+                points.iter().any(|&p| (p - expected).length() < 0.001),
+                "{expected:?} missing in {points:?}"
+            );
+        }
+        assert!(item.contains(item.hit_center()));
+        item
+    };
+    let imported = draw(&layout);
+    assert_eq!(imported.edit.scale, [-1.25, 0.8]);
+    assert_eq!(imported.edit.rotation, 35.);
+    let edit = Edit {
+        position: [45., 19.],
+        scale: [1.5, 2.],
+        rotation: -12.,
+        opacity: 0.6,
+        ..imported.edit
+    };
+    assert!(layout.edits.set(&imported, edit));
+    assert_eq!(draw(&layout).edit, edit);
+    assert!(layout.edits.reset(&imported.id));
+    assert_eq!(draw(&layout), imported);
+}
+
+#[test]
+fn legacy_link_transforms_the_progress_center_once_before_individual_edits() {
+    let ctx = Context::default();
+    let mut game = Gameplay::default();
+    game.skin.active = true;
+    let settings = Settings::default();
+    let stats = Stats::default();
+    let view = snapshot(&settings, &stats, &[], 600.);
+    let screen = Rect::from_min_size(Pos2::new(52., 30.), vec2(1280., 720.));
+    let s = legacy_scale(screen);
+    let mut state = GameplayState::default();
+    state.set_editing(true);
+    let mut draw = |game: &Gameplay| {
+        let _ = ctx.run(Default::default(), |ctx| {
+            game.draw_view(ctx, &mut state, screen, &view)
+        });
+        [Health, Progress].map(|kind| {
+            state
+                .hud_items()
+                .iter()
+                .find(|i| i.kind == kind)
+                .unwrap()
+                .clone()
+        })
+    };
+    let [hp, progress] = draw(&game);
+    let layout = game.hud_layout.get_or_insert_default();
+    layout.progress_linked = true;
+    layout.progress_offset = [-120, 8];
+    let mut edit = hp.edit;
+    edit.position[0] += 15.;
+    edit.rotation = 10.;
+    edit.scale = [0.7, 1.2];
+    assert!(layout.edits.set(&hp, edit));
+    let [_, linked] = draw(&game);
+    let target = hp
+        .geometry
+        .transform(edit, progress.hit_center() + vec2(-120., 8.) * s);
+    assert!(linked.geometry.follows_health);
+    assert!(linked.hit_center().distance(target) < 0.001);
+    assert_eq!(linked.edit.rotation, edit.rotation);
+    assert_eq!(linked.edit.scale, edit.scale);
+    let mut individual = linked.edit;
+    individual.position[0] += 10.;
+    assert!(
+        game.hud_layout
+            .as_mut()
+            .unwrap()
+            .edits
+            .set(&linked, individual)
+    );
+    let [_, moved] = draw(&game);
+    assert!(moved.hit_center().distance(target + vec2(10. * s, 0.)) < 0.001);
 }

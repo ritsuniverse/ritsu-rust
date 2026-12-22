@@ -137,7 +137,25 @@ fn local_whitecat_round_trip() {
     let recipe = e.recipe();
     assert!(e.undo());
     assert_eq!(before, e.preview(false));
+    assert!(e.can_ungroup(0));
+    assert!(!e.can_ungroup(1));
+    e.ungroup(0).unwrap();
+    assert_eq!(e.groups().len(), 6);
+    assert_eq!(e.group_for_part(1), Some(5));
+    assert_eq!(e.preview(false), before);
+    e.set_offset(5, [-125, 8]).unwrap();
+    let grouped = e.group(&[0, 5]).unwrap();
+    assert_eq!(e.group_for_part(1), Some(grouped));
+    assert_eq!(e.part_offset(1), Some([-125, 8]));
+    let grouped_recipe = e.recipe();
     let mut restored = Editor::open(path).unwrap();
+    restored.restore(&grouped_recipe).unwrap();
+    assert_eq!(restored.recipe(), grouped_recipe);
+    assert_eq!(restored.preview(false), e.preview(false));
+    restored.restore(&recipe).unwrap();
+    assert_eq!(restored.groups().len(), 2);
+    assert_eq!(restored.preview(false), e.preview(false));
+    let recipe = grouped_recipe;
     restored.restore(&recipe).unwrap();
     let temp = tempfile::tempdir().unwrap();
     let dest = temp.path().join("test.osk");
@@ -158,4 +176,136 @@ fn local_whitecat_round_trip() {
             .as_raw()
     );
     assert_eq!(e.revision, archive::Files::load(path).unwrap().revision());
+}
+
+#[test]
+fn regroup_moves_preserve_member_translations_ids_and_masks() {
+    let (temp, source) = fixture();
+    let mut editor = Editor::open(&source).unwrap();
+    assert!(editor.ungroup_reason(1).unwrap().contains("SD and HD"));
+    assert!(editor.ungroup(1).is_err());
+    assert!(editor.group(&[0, 0]).is_err());
+    assert!(editor.group(&[0, 2]).is_err());
+    assert!(!editor.is_modified());
+    let id = editor.groups()[1].id();
+    editor.set_offset(1, [-5, 1]).unwrap();
+    let original = editor.preview(true);
+    let translated = editor.preview(false);
+    let v1 = editor.recipe();
+    assert_eq!(editor.group(&[1, 0]), Ok(0));
+    assert_eq!(editor.groups().len(), 1);
+    assert_eq!(editor.groups()[0].offset, [0, 0]);
+    assert!(editor.has_moves());
+    assert_eq!(editor.groups()[0].bounds, [2, 2, 18, 6]);
+    assert_eq!(editor.groups()[0].original_bounds(), [2, 2, 23, 5]);
+    assert_eq!(editor.group_at([35, 11]), Some(0));
+    assert_eq!(editor.group_at([45, 9]), None);
+    assert_eq!(editor.group_for_part(id), Some(0));
+    assert_eq!(editor.part_offset(id), Some([-5, 1]));
+    assert_eq!(editor.preview(false), translated);
+    assert_eq!(editor.preview(true), original);
+    assert_eq!(editor.limits(0), [-2, -2, 12, 4]);
+    let copy = temp.path().join("grouped.osk");
+    editor.export(&copy, "Merged").unwrap();
+    assert_eq!(Editor::open(&copy).unwrap().preview(true), translated);
+    editor.set_offset(0, [3, 2]).unwrap();
+    assert_eq!(editor.part_offset(id), Some([-2, 3]));
+    let grouped = editor.recipe();
+    editor.restore(&grouped).unwrap();
+    assert!(editor.undo());
+    assert_eq!(editor.preview(false), translated);
+    assert!(editor.redo());
+    editor.ungroup(0).unwrap();
+    assert_eq!(editor.group_for_part(id), Some(1));
+    assert_eq!(editor.groups()[1].offset, [-2, 3]);
+    assert!(editor.undo());
+    assert_eq!(editor.recipe(), grouped);
+    assert!(editor.reset());
+    assert!(!editor.is_modified());
+    assert_eq!(editor.preview(false), original);
+    editor.restore(&grouped).unwrap();
+    assert_eq!(editor.recipe(), grouped);
+    editor.restore(&v1).unwrap();
+    assert_eq!(editor.recipe(), v1);
+    assert_eq!(editor.preview(false), translated);
+}
+
+#[test]
+fn split_nested_masks_and_reject_invalid_partitions() {
+    let (_temp, source) = fixture();
+    fs::remove_file(source.join("scorebar-bg.png")).unwrap();
+    let mut e = Editor::open(&source).unwrap();
+    let initial = e.preview(true);
+    assert_eq!(e.ungroup(1), Ok(1));
+    assert!(e.is_modified());
+    assert!(!e.has_moves());
+    assert_eq!(e.group_at([40, 4]), Some(1));
+    assert_eq!(e.group_at([45, 9]), Some(2));
+    assert_eq!(e.preview_group(1, false)[(5, 5)][3], 0);
+    assert_eq!(
+        e.preview_group(2, false)
+            .pixels()
+            .filter(|p| p[3] != 0)
+            .count(),
+        1
+    );
+    assert_eq!(e.preview(false), initial);
+    e.set_offset(2, [-5, 1]).unwrap();
+    assert_eq!(e.group_at([35, 11]), Some(2));
+    assert_eq!(e.group_at([45, 9]), None);
+    assert_eq!(e.preview(false)[(40, 4)], initial[(40, 4)]);
+    let good = e.recipe();
+    let mut bad: Recipe = serde_json::from_str(&good).unwrap();
+    assert_eq!(bad.version, 2);
+    for ids in [
+        vec![vec![0, 1, 1]],
+        vec![vec![0, 1]],
+        vec![vec![0, 1, 2], vec![]],
+        vec![vec![0, 1, 999]],
+    ] {
+        bad.groups = Some(ids);
+        assert!(e.restore(&serde_json::to_string(&bad).unwrap()).is_err());
+        assert_eq!(e.recipe(), good);
+    }
+    assert!(e.undo());
+    assert_eq!(e.preview(false), initial);
+    assert!(e.undo());
+    assert!(!e.is_modified());
+}
+
+#[test]
+fn matching_nested_sd_and_hd_islands_keep_native_pixels() {
+    let (temp, source) = fixture();
+    // Ring and centre are disjoint at both densities. The holes differ.
+    let mut sd = image::open(source.join("scorebar-bg.png"))
+        .unwrap()
+        .into_rgba8();
+    for x in 21..24 {
+        for y in 3..6 {
+            if (x, y) != (22, 4) {
+                sd.get_pixel_mut(x, y)[3] = 0;
+            }
+        }
+    }
+    sd.save(source.join("scorebar-bg.png")).unwrap();
+    let mut e = Editor::open(&source).unwrap();
+    let v1 = e.recipe();
+    assert_eq!(e.ungroup(1), Ok(1));
+    e.set_offset(2, [-5, 1]).unwrap();
+    let hd = e.preview(false);
+    assert_eq!(hd[(35, 11)][3], 1);
+    assert_eq!(hd[(45, 9)][3], 0);
+    let low = e.secondary.as_ref().unwrap().bake(e.groups()).unwrap();
+    assert_eq!(low[(17, 5)], sd[(22, 4)]);
+    assert_eq!(low[(22, 4)][3], 0);
+    let v2 = e.recipe();
+    e.restore(&v1).unwrap();
+    assert!(!e.is_modified());
+    e.restore(&v2).unwrap();
+    assert_eq!(e.recipe(), v2);
+    let dest = temp.path().join("split.osk");
+    e.export(&dest, "Split").unwrap();
+    let copy = Editor::open(&dest).unwrap();
+    assert_eq!(copy.primary.source, hd);
+    assert_eq!(copy.secondary.unwrap().source, low);
 }

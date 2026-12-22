@@ -120,10 +120,6 @@ impl HudLayout {
         if !valid {
             self.diagnostics
                 .push(format!("{id}: invalid transform, skipped"));
-        } else if rotation != 0. || scale[0] != scale[1] || scale[0] < 0. {
-            self.diagnostics.push(format!(
-                "{id}: rendering without rotation or reflection, using uniform horizontal scale"
-            ));
         }
         HudNode {
             id,
