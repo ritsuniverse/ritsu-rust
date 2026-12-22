@@ -477,6 +477,25 @@ impl Skin {
         opacity: f32,
         align: egui::Align2,
     ) -> bool {
+        self.draw_number_bounds(
+            painter, number, prefix, overlap, anchor, scale, opacity, align, false,
+        )
+        .is_some()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_number_bounds(
+        &self,
+        painter: &Painter,
+        number: &str,
+        prefix: &str,
+        overlap: f32,
+        anchor: Pos2,
+        scale: f32,
+        opacity: f32,
+        align: egui::Align2,
+        fixed_digits: bool,
+    ) -> Option<Rect> {
         let names: Vec<_> = number
             .chars()
             .map(|digit| {
@@ -492,18 +511,26 @@ impl Skin {
                 )
             })
             .collect();
-        let Some(sizes) = names
+        let mut sizes = names
             .iter()
             .map(|name| self.sprite_size(name))
-            .collect::<Option<Vec<_>>>()
-        else {
-            return false;
-        };
-        let overlap = overlap * scale;
-        let width = sizes.iter().map(|size| size.x * scale).sum::<f32>()
+            .collect::<Option<Vec<_>>>()?;
+        // LegacySpriteText fixes numeric advances to glyph 5, except punctuation.
+        if fixed_digits && let Some(reference) = self.sprite_size(&format!("{prefix}-5")) {
+            for (ch, size) in number.chars().zip(&mut sizes) {
+                if ch.is_ascii_digit() {
+                    size.x = reference.x;
+                }
+            }
+        }
+        let width = sizes.iter().map(|size| size.x).sum::<f32>()
             - overlap * (names.len().saturating_sub(1)) as f32;
-        let height = sizes.iter().map(|size| size.y * scale).fold(0., f32::max);
-        let bound = align.anchor_size(anchor, vec2(width, height));
+        let height = sizes.iter().map(|size| size.y).fold(0., f32::max);
+        if width <= 0. || height <= 0. {
+            return None;
+        }
+        let overlap = overlap * scale;
+        let bound = align.anchor_size(anchor, vec2(width, height) * scale);
         let mut x = bound.left();
         for (name, size) in names.iter().zip(sizes) {
             let w = size.x * scale;
@@ -516,7 +543,7 @@ impl Skin {
             );
             x += w - overlap;
         }
-        true
+        Some(bound)
     }
 }
 

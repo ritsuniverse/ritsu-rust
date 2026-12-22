@@ -5,6 +5,7 @@ pub mod render;
 pub mod scene;
 pub mod scene_egui;
 mod sounds;
+pub mod ui;
 
 pub use input::{GameplayInput, GameplayInputKind};
 
@@ -80,6 +81,7 @@ impl Default for Audio {
 /// Times in milliseconds. Input age ends at native dequeue, not scanout.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct FrameMetrics {
+    pub layers: [render::LayerMetrics; 5],
     pub draws: u64,
     pub triangles: u64,
     pub gpu_ms: Option<f64>,
@@ -470,6 +472,13 @@ struct Application<F> {
     frame_intervals: Vec<f64>,
 }
 
+impl<F> Drop for Application<F> {
+    fn drop(&mut self) {
+        // Release timestamp buffers before the platform tears down the GPU driver.
+        let _ = render_metrics(false);
+    }
+}
+
 impl<F> eframe::App for Application<F>
 where
     F: FnMut(&egui::Context, &Arc<Mutex<Audio>>),
@@ -564,7 +573,16 @@ pub fn run_shared(
         vsync: settings.vsync,
         viewport: egui::ViewportBuilder::default()
             .with_title("Ritsu")
-            .with_inner_size([1280.0, 800.0])
+            .with_inner_size(
+                if std::env::args_os()
+                    .nth(1)
+                    .is_some_and(|s| s == "--capture-replay")
+                {
+                    [1280., 720.]
+                } else {
+                    [1280., 800.]
+                },
+            )
             // On Windows an explicit size can override borderless fullscreen at creation.
             // Apply the native transition once the window exists.
             .with_min_inner_size([800.0, 600.0]),
@@ -599,8 +617,9 @@ pub fn run_shared(
                 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
                 // The automated desktop demo drives its existing synthetic
                 // egui events. It must not be affected by native devices.
-                if !std::env::args_os().any(|arg| arg == "--self-test")
-                    && let Ok(handle) = creation.window_handle()
+                if !std::env::args_os().any(|arg| {
+                    arg == "--self-test" || arg == "--benchmark-worker" || arg == "--capture-replay"
+                }) && let Ok(handle) = creation.window_handle()
                     && let RawWindowHandle::Win32(handle) = handle.as_raw()
                 {
                     audio.capture = input::Capture::start(handle.hwnd.get());

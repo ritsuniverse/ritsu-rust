@@ -10,6 +10,7 @@ use std::{
 
 #[derive(Default)]
 struct Stats {
+    layers: [[u64; 3]; 5],
     draws: u64,
     triangles: u64,
     gpu_sum: f64,
@@ -46,6 +47,11 @@ impl Stats {
         }
         self.spikes += u64::from(r.dt >= 8000);
         let m = r.metrics;
+        for (sum, l) in self.layers.iter_mut().zip(m.layers) {
+            sum[0] += l.draws;
+            sum[1] += l.triangles;
+            sum[2] += l.upload_bytes;
+        }
         self.draws += m.draws;
         self.triangles += m.triangles;
         if let Some(ms) = m.gpu_ms {
@@ -92,6 +98,10 @@ impl Stats {
     fn gpu_average(&self) -> Option<f64> {
         (self.gpu_samples > 0).then(|| self.gpu_sum / self.gpu_samples as f64)
     }
+    fn layers(&self) -> [[f64; 3]; 5] {
+        self.layers
+            .map(|l| l.map(|v| v as f64 / self.n.max(1) as f64))
+    }
     fn fps(&self) -> f64 {
         1e6 * self.n as f64 / self.total as f64
     }
@@ -102,13 +112,14 @@ impl Stats {
         "max_ms":self.percentile(1.),"max_fps":1000./self.percentile(0.05),"p95_fps":1000./self.percentile(0.95),
         "low_1_fps":self.low(100),"low_01_fps":self.low(1000),"spikes":self.spikes,
         "over_budget":(scene.fps>0).then_some(self.over as f64/n),"update_ms":self.update/n,"limiter_ms":self.wait/n,"simulation_ms":self.sim/n,
-        "draws_per_frame":self.draws as f64/n,"triangles_per_frame":self.triangles as f64/n,"gpu_samples":self.gpu_samples,"gpu_pass_ms":self.gpu_average(),"gpu_max_ms":(self.gpu_samples>0).then_some(self.gpu_max),
+        "layers":self.layers(),"draws_per_frame":self.draws as f64/n,"triangles_per_frame":self.triangles as f64/n,"gpu_samples":self.gpu_samples,"gpu_pass_ms":self.gpu_average(),"gpu_max_ms":(self.gpu_samples>0).then_some(self.gpu_max),
  "peak_input_to_ui_ms":self.input,"peak_queue_ms":self.queue,"events":self.events,"ticks":self.ticks})
     }
 }
 
 #[derive(Serialize)]
 struct Point {
+    layers: [[f64; 3]; 5],
     id: usize,
     second: u64,
     map_ms: f64,
@@ -233,6 +244,7 @@ impl Report {
         }
         let n = stats.n as f64;
         let point = Point {
+            layers: stats.layers(),
             id: self.group,
             second: self.second,
             map_ms: self.map_ms,
@@ -267,7 +279,7 @@ impl Report {
             .enumerate()
             .map(|(i, (scene, stats))| stats.summary(i, scene))
             .collect();
-        let data = serde_json::json!({"version":2,"started_unix_ms":self.epoch,"mode":self.mode,"state":state,
+        let data = serde_json::json!({"version":3,"layer_names":["Background","Gameplay","HUD","Cursor","Other"],"layer_fields":["draws","triangles","upload_bytes"],"started_unix_ms":self.epoch,"mode":self.mode,"state":state,
             "gpu_requested":self.gpu,"saved_frames":saved,"dropped":self.dropped,"groups":rows,"timeline":self.timeline});
         let json = serde_json::to_string(&data)?;
         fs::write(dir.join("summary.json"), &json)?;

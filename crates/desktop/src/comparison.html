@@ -1,0 +1,54 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ritsu · Vulkan et DirectX 12</title>
+<style>
+*{box-sizing:border-box}body{max-width:1180px;margin:4vw auto;padding:0 22px 40px;background:#13121c;color:#faf8ff;font:16px/1.5 system-ui}h1{font-size:clamp(23px,4vw,36px);margin:8px 0}b{color:#ff76ad}p,th,small{color:#c3bed0}h2{font-size:20px;margin-top:30px}
+section{padding:16px 22px;background:#23212f;border-radius:10px;overflow:auto}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}strong{font-size:32px;display:block}#note{border-left:4px solid #ffc886;padding:10px 18px;background:#302731}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #39364a;padding:10px}td:first-child,th:first-child{text-align:left}th{font-weight:500}select{font:inherit;background:#302f40;color:white;padding:6px;border-radius:6px}#title{overflow-wrap:anywhere}
+</style>
+<b>ritsu. &nbsp; / &nbsp; REPLAY BENCHMARK</b>
+<h1 id="title"></h1><p id="details"></p>
+<div id="cards"></div><p id="note"></p>
+<h2>Passages dans l’ordre d’exécution</h2>
+<section><table><thead><tr><th>Backend</th><th>FPS</th><th>1 % low</th><th>p50 ms</th><th>p99 ms</th><th>Prépa. CPU ms</th><th>GPU ms</th><th>Images</th><th>Durée s</th></tr></thead><tbody id="metrics"></tbody></table></section>
+<h2>État du GPU 0 pendant chaque processus</h2>
+<section><table><thead><tr><th>Backend</th><th>Max °C</th><th>VRAM MHz</th><th>États</th><th>Limitation thermique</th><th>Charge moy.</th><th>W moyens</th></tr></thead><tbody id="gpu"></tbody></table></section>
+<p>Relevés NVIDIA facultatifs toutes les secondes, chargement et échauffement inclus. Ils couvrent tout le GPU 0 et peuvent concerner une autre carte. Le temps GPU est échantillonné sur la passe graphique entière. La préparation CPU couvre la simulation du replay et la construction du dessin, hors soumission et présentation. Ces durées peuvent se chevaucher.</p>
+<h2>Géométrie native par image</h2>
+<section><select id="pick" aria-label="Passage"></select><table><thead><tr><th>Couche</th><th>Draws</th><th>Triangles</th><th>Transfert Kio</th></tr></thead><tbody id="layers"></tbody></table></section>
+<p>Les volumes incluent sommets et indices. Ils excluent les textures et le rendu egui. Chaque passage rejoue les mêmes entrées et vérifie les jugements et le score. Les images dessinées dépendent de la cadence. Mesure sans audio ni fond de map, plein écran, sans limiteur ni VSync.</p>
+<h2>Cadence et refroidissement du passage sélectionné</h2>
+<p>Les mesures les plus proches du milieu de chaque intervalle sont associées à la cadence. L’alignement NVIDIA est approximatif, à la seconde près.</p>
+<section style="max-height:420px;overflow:auto"><table><thead style="position:sticky;top:0;background:#23212f"><tr><th>Temps map (s)</th><th>FPS</th><th>p99 ms</th><th>GPU °C</th><th>VRAM MHz</th><th>GPU %</th><th>W</th><th>Limitation thermique</th></tr></thead><tbody id="timeline"></tbody></table></section>
+<script type="application/json" id="data">BENCH_DATA</script>
+<script>
+const $=id=>document.getElementById(id),data=JSON.parse($('data').textContent),runs=data.runs,first=runs[0],fmt=(v,n=0)=>Number.isFinite(v)?v.toFixed(n):'—'
+const mean=vs=>vs.reduce((a,b)=>a+b,0)/vs.length
+const row=(id,vs)=>{let tr=$(id).insertRow();for(let val of vs)tr.insertCell().textContent=val}
+$('title').textContent=first.title+'  ['+first.version+']'
+$('details').textContent=[data.recorded?'Replay local':'Entrées générées',first.adapter,first.width+' × '+first.height,first.skin,first.score+' pts',first.replay_frames+' entrées',first.warmup_ms/1000+' s de chauffe'].join('   ·   ')
+for(let api of ['Vulkan','Dx12']){
+let s=document.createElement('section'),g=runs.filter(r=>r.backend===api)
+let n=document.createElement('strong');n.style.color=api==='Dx12'?'#95e8c1':'#8fcaff';n.textContent=fmt(mean(g.map(r=>r.fps)))+' FPS'
+s.append(api==='Dx12'?'DirectX 12':'Vulkan',n,'1 % low moyen   ·   '+fmt(mean(g.map(r=>r.low_1_fps)))+' FPS');$('cards').append(s)}
+let hot=false,missing=false,clocks=new Set
+runs.forEach((r,i)=>{
+const name=(i+1)+' · '+r.backend,g=r.nvidia,values=k=>g.map(s=>s[k]).filter(Number.isFinite),m=values('memory'),a=g.filter(s=>s.thermal==='Active').length
+hot ||= a>0;missing ||= !g.length;m.forEach(v=>clocks.add(v))
+row('metrics',[name,fmt(r.fps),fmt(r.low_1_fps),fmt(r.p50_ms,3),fmt(r.p99_ms,3),fmt(r.cpu_prepare_ms,3),fmt(r.gpu_ms,3),r.frames,fmt(r.elapsed_ms/1000,1)])
+row('gpu',[name,fmt(Math.max(...values('temp'))),m.length?Math.min(...m)+' – '+Math.max(...m):'—',[...new Set(g.map(v=>v.pstate))].join(', ')||'—',g.length?a+' / '+g.length:'—',fmt(mean(values('gpu')),1),fmt(mean(values('watts')),1)])
+$('pick').add(new Option(name,i))
+})
+$('note').textContent=['Replay vérifié sur tous les passages.',hot?'Limitation thermique détectée.':'',clocks.size>1?'La fréquence mémoire a varié.':'',missing?'Relevés NVIDIA absents ou incomplets.':'',hot||missing||clocks.size>1?'Ces moyennes ne permettent pas d’isoler le coût des API.':'Comparer aussi les temps p99 et le 1 % low.'].join(' ')
+function show(){
+const r=runs[+$('pick').value]
+$('timeline').replaceChildren()
+let index=0
+for(const p of r.timeline){
+ const t=r.start_offset_s+(p.from_ms+p.until_ms)/2000
+ const distance=i=>Math.abs(r.nvidia[i].second-t)
+ while(index+1<r.nvidia.length && distance(index+1)<distance(index))index++
+ const g=r.nvidia.length && distance(index)<1.1?r.nvidia[index]:{}
+ row('timeline',[fmt(p.from_ms/1000,1)+' – '+fmt(p.until_ms/1000,1),fmt(p.fps),fmt(p.p99_ms,2),fmt(g.temp),fmt(g.memory),fmt(g.gpu),fmt(g.watts,1),g.thermal??'—'])
+}
+$('layers').replaceChildren();r.layers.forEach(([d,t,b],i)=>row('layers',[['Fond','Gameplay','HUD','Curseur','Autres'][i],fmt(d,1),fmt(t),fmt(b/1024,1)]))}
+$('pick').onchange=show;show()
+</script></html>

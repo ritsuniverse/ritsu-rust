@@ -14,6 +14,9 @@ pub(super) struct SettingsPanel {
     pub can_manage: bool,
     pub status: ProfileStatus,
     pub gpu: bool,
+    bench_repeat: bool,
+    bench_selected: bool,
+    bench_recorded: bool,
     category: Category,
     binding: Option<usize>,
     binding_error: Option<&'static str>,
@@ -177,7 +180,47 @@ impl SettingsPanel {
                             Category::Audio => audio(ui, draft),
                             Category::Display => display(ui, draft),
                             Category::Debug => {
-                                diagnostics(ui, &self.status, &mut self.gpu, &mut command)
+                                diagnostics(ui, &self.status, &mut self.gpu, &mut command);
+                                if cfg!(windows) {
+                                    part(ui, "Renderer benchmark", |ui| {
+                                        subpart(ui, "VULKAN / DIRECTX 12");
+                                        ui.label("The same replay runs in separate fullscreen windows, uncapped and silent. Esc cancels the comparison.");
+                                        if self.status.comparing {
+                                            if action(ui, "Cancel comparison", false).clicked() {
+                                                command = Action::Profile(ProfileAction::CancelComparison);
+                                            }
+                                        } else {
+                                            ui.add_enabled_ui(self.status.active.is_none() && !self.status.exporting, |ui| {
+                                                self.bench_selected &= self.status.map_available;
+                                                ui.add_enabled(self.status.map_available, egui::Checkbox::new(&mut self.bench_selected, "Use selected difficulty"));
+                                                if self.bench_selected {
+                                                    ui.add_enabled(self.status.replay_available, egui::Checkbox::new(&mut self.bench_recorded, "Use last local replay"));
+                                                    if !self.status.replay_available || !self.bench_recorded {
+                                                        ui.colored_label(SECONDARY, "Inputs will be generated from the map.");
+                                                    }
+                                                } else {
+                                                    ui.colored_label(SECONDARY, "First Light / Pulse · about 35 s for two runs");
+                                                }
+                                                ui.checkbox(&mut self.bench_repeat, "Repeat in reverse order (4 runs)");
+                                                ui.checkbox(&mut self.gpu, "Include NVIDIA samples (GPU 0)");
+                                                if action(ui, "Compare renderers", true).clicked() {
+                                                    command = Action::Profile(ProfileAction::Compare {
+                                                        selected: self.bench_selected,
+                                                        recorded: self.bench_recorded && self.status.replay_available,
+                                                        repeat: self.bench_repeat,
+                                                        gpu: self.gpu,
+                                                    });
+                                                }
+                                            });
+                                        }
+                                        if !self.status.comparison_message.is_empty() {
+                                            ui.label(&self.status.comparison_message);
+                                        }
+                                        if action(ui, "Open benchmark folder", false).clicked() {
+                                            command = Action::Profile(ProfileAction::OpenComparison);
+                                        }
+                                    });
+                                }
                             }
                             Category::Osu => part(ui, "Playfield", |ui| {
                                 ui.checkbox(&mut draft.snake_in, "Snaking in sliders");
@@ -271,7 +314,9 @@ fn diagnostics(ui: &mut Ui, status: &ProfileStatus, gpu: &mut bool, command: &mu
         subpart(ui, "LOCAL RECORDING");
         ui.label("Draw calls, triangles and GPU pass timings (where supported) are included.");
         ui.label("Start here, then choose Back to play. Ctrl + Shift + F11 stops a recording or starts a 30 s capture.");
-        if let Some(mode) = status.active {
+        if status.comparing {
+            ui.label("Renderer benchmark running");
+        } else if let Some(mode) = status.active {
             let elapsed = status.seconds;
             ui.label(format!(
                 "{mode:?}   ·   {:02}:{:02}:{:02}",
@@ -451,8 +496,18 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
                 .suffix("×"),
         );
     });
+    part(ui, "Beatmap", |ui| {
+        ui.checkbox(&mut settings.beatmap_colours, "Beatmap colours");
+    });
     part(ui, "HUD", |ui| {
         ui.checkbox(&mut settings.show_hud, "Show gameplay HUD");
+        ui.add_enabled(
+            settings.show_hud,
+            egui::Checkbox::new(
+                &mut settings.progress_above_skin,
+                "Show circular progress above legacy skin artwork",
+            ),
+        );
     });
 }
 

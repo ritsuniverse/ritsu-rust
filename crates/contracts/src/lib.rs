@@ -25,6 +25,14 @@ pub enum CaptureMode {
 
 #[derive(Debug, Clone, Copy)]
 pub enum ProfileAction {
+    Compare {
+        selected: bool,
+        recorded: bool,
+        repeat: bool,
+        gpu: bool,
+    },
+    OpenComparison,
+    CancelComparison,
     Start(CaptureMode, bool),
     Stop,
     Open,
@@ -32,6 +40,10 @@ pub enum ProfileAction {
 
 #[derive(Default)]
 pub struct ProfileStatus {
+    pub comparing: bool,
+    pub comparison_message: String,
+    pub replay_available: bool,
+    pub map_available: bool,
     pub active: Option<CaptureMode>,
     pub seconds: u64,
     pub exporting: bool,
@@ -75,6 +87,7 @@ pub struct Object {
     pub kind: Kind,
     pub number: usize,
     pub combo_index: usize,
+    pub map_colour: Option<[u8; 3]>,
 }
 #[derive(Default, Debug, Clone, PartialEq)]
 pub struct Stats {
@@ -131,6 +144,8 @@ pub struct Settings {
     pub key_debounce: bool,
     pub key_debounce_ms: u32,
     pub show_hud: bool,
+    pub progress_above_skin: bool,
+    pub beatmap_colours: bool,
     pub hit_animations: bool,
     pub playfield_border: bool,
     pub dim: f32,
@@ -187,6 +202,8 @@ impl Default for Settings {
             key_debounce: false,
             key_debounce_ms: 15,
             show_hud: true,
+            progress_above_skin: false,
+            beatmap_colours: true,
             hit_animations: true,
             playfield_border: false,
             dim: 0.78,
@@ -219,6 +236,7 @@ pub struct View<'a> {
     pub can_replay: bool,
     pub error: Option<&'a str>,
     pub time_ms: f64,
+    pub first_hit_ms: f64,
     pub preempt_ms: f64,
     pub radius: f32,
     pub cursor: [f32; 2],

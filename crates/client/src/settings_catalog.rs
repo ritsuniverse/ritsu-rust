@@ -204,7 +204,7 @@ impl Category {
             Self::Gameplay => (
                 "GAME",
                 "Gameplay",
-                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud",
+                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud circular progress above legacy skin artwork beatmap colours",
                 &[
                     (
                         "General",
@@ -230,7 +230,6 @@ impl Category {
                         "Beatmap",
                         &[
                             "Beatmap skins",
-                            "Beatmap colours",
                             "Beatmap hitsounds",
                             "Storyboard / video",
                             "Combo colour normalisation",
@@ -523,7 +522,7 @@ impl Category {
             Self::Debug => (
                 "SYSTEM",
                 "Debug",
-                "frame profiler capture start continuous recording stop open profiles folder spikes gpu nvidia power temperature clocks",
+                "compare renderers benchmark replay vulkan dx12 directx frame profiler capture start continuous recording stop open profiles folder spikes gpu nvidia power temperature clocks",
                 &[
                     ("Memory", &["Clear all caches", "GC mode"]),
                     (

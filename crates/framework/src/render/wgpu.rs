@@ -5,7 +5,7 @@ use eframe::egui_wgpu::{
     RenderState, ScreenDescriptor, wgpu,
 };
 
-use super::{Frame, TextureId};
+use super::{Frame, Layer, METRICS, TextureId};
 
 static DRAWN_BATCHES: AtomicU64 = AtomicU64::new(0);
 
@@ -18,56 +18,87 @@ struct MeshBuffers {
     uniform: wgpu::Buffer,
     uniform_group: wgpu::BindGroup,
     dithering: bool,
-    slots: Vec<Buffers>,
+    slots: Vec<wgpu::Buffer>,
+    last_uniform: Option<[u32; 4]>,
     next_slot: usize,
     frame: MeshCallbackFrame,
 }
 
-struct Buffers {
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
+// Keep each callback's vertices and indices together. Wgpu requires four-byte
+// alignment for writes, including the last odd group of three compact indices.
+struct Layout {
+    vertex_bytes: u64,
+    bytes: u64,
+    format: wgpu::IndexFormat,
+}
+impl Layout {
+    fn new(frame: &Frame) -> Self {
+        let vertex_bytes = std::mem::size_of_val(frame.vertices.as_slice()) as u64;
+        let format = if frame.vertices.len() <= usize::from(u16::MAX) + 1 {
+            wgpu::IndexFormat::Uint16
+        } else {
+            wgpu::IndexFormat::Uint32
+        };
+        let bytes =
+            (vertex_bytes + (frame.indices.len() * format.byte_size()) as u64).next_multiple_of(4);
+        Self {
+            vertex_bytes,
+            bytes,
+            format,
+        }
+    }
+
+    fn pack(&self, frame: &Frame, target: &mut [u8]) {
+        let (vertices, indices) = target.split_at_mut(self.vertex_bytes as usize);
+        vertices.copy_from_slice(bytemuck::cast_slice(&frame.vertices));
+        match self.format {
+            wgpu::IndexFormat::Uint32 => {
+                indices.copy_from_slice(bytemuck::cast_slice(&frame.indices))
+            }
+            wgpu::IndexFormat::Uint16 => {
+                for (dest, &index) in indices
+                    .as_chunks_mut::<2>()
+                    .0
+                    .iter_mut()
+                    .zip(&frame.indices)
+                {
+                    dest.copy_from_slice(&(index as u16).to_ne_bytes());
+                }
+                if frame.indices.len() % 2 == 1 {
+                    indices[frame.indices.len() * 2..].fill(0);
+                }
+            }
+        }
+    }
 }
 
-impl Buffers {
-    fn new(device: &wgpu::Device, vertex_bytes: u64, index_bytes: u64) -> Self {
-        Self {
-            vertices: create_buffer(
-                device,
-                "ritsu vertices",
-                vertex_bytes,
-                wgpu::BufferUsages::VERTEX,
-            ),
-            indices: create_buffer(
-                device,
-                "ritsu indices",
-                index_bytes,
-                wgpu::BufferUsages::INDEX,
-            ),
-        }
-    }
+thread_local! {
+    static POOL: std::cell::RefCell<Vec<Frame>> = const { std::cell::RefCell::new(Vec::new()) };
+}
 
-    fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame) {
-        let vertices = bytemuck::cast_slice(&frame.vertices);
-        let indices = bytemuck::cast_slice(&frame.indices);
-        if self.vertices.size() < vertices.len() as u64 {
-            self.vertices = create_buffer(
-                device,
-                "ritsu vertices",
-                vertices.len() as u64,
-                wgpu::BufferUsages::VERTEX,
-            );
-        }
-        if self.indices.size() < indices.len() as u64 {
-            self.indices = create_buffer(
-                device,
-                "ritsu indices",
-                indices.len() as u64,
-                wgpu::BufferUsages::INDEX,
-            );
-        }
-        queue.write_buffer(&self.vertices, 0, vertices);
-        queue.write_buffer(&self.indices, 0, indices);
+pub(super) fn take_frame() -> Frame {
+    POOL.with_borrow_mut(|pool| pool.pop().unwrap_or_default())
+}
+
+pub(super) fn recycle(mut frame: Frame) {
+    // Don't retain exceptional meshes or unbounded numbers of small callbacks.
+    if frame.vertices.capacity() == 0
+        || frame.vertices.capacity() > 16384
+        || frame.indices.capacity() > 65536
+        || frame.batches.capacity() > 1024
+    {
+        return;
     }
+    frame.clip = None;
+    frame.vertices.clear();
+    frame.indices.clear();
+    frame.batches.clear();
+    let _ = POOL.try_with(|pool| {
+        let mut pool = pool.borrow_mut();
+        if pool.len() < 32 {
+            pool.push(frame);
+        }
+    });
 }
 
 fn create_buffer(
@@ -186,18 +217,21 @@ pub(super) fn install(state: &RenderState) {
         uniform_group,
         dithering,
         slots: Vec::new(),
+        last_uniform: None,
         next_slot: 0,
         frame: MeshCallbackFrame::default(),
     });
 }
 
-pub(super) fn submit(painter: &egui::Painter, frame: Frame) {
+pub(super) fn submit(painter: &egui::Painter, frame: Frame, layer: Layer) {
     if frame.indices.is_empty() || frame.vertices.is_empty() || frame.batches.is_empty() {
         return;
     }
     painter.add(Callback::new_paint_callback(
         painter.ctx().screen_rect(),
         MeshCallback {
+            layout: Layout::new(&frame),
+            layer,
             frame,
             slot: AtomicUsize::new(usize::MAX),
         },
@@ -205,8 +239,16 @@ pub(super) fn submit(painter: &egui::Painter, frame: Frame) {
 }
 
 struct MeshCallback {
+    layout: Layout,
+    layer: Layer,
     frame: Frame,
     slot: AtomicUsize,
+}
+
+impl Drop for MeshCallback {
+    fn drop(&mut self) {
+        recycle(std::mem::take(&mut self.frame));
+    }
 }
 
 impl CallbackTrait for MeshCallback {
@@ -236,18 +278,37 @@ impl CallbackTrait for MeshCallback {
                 u32::from(buffers.dithering),
                 0,
             ];
-            queue.write_buffer(&buffers.uniform, 0, bytemuck::cast_slice(&uniform));
+            if buffers.last_uniform != Some(uniform) {
+                queue.write_buffer(&buffers.uniform, 0, bytemuck::cast_slice(&uniform));
+                buffers.last_uniform = Some(uniform);
+            }
         }
         let slot = buffers.next_slot;
         buffers.next_slot += 1;
-        if slot == buffers.slots.len() {
-            buffers.slots.push(Buffers::new(
+        let allocate = || {
+            create_buffer(
                 device,
-                std::mem::size_of_val(self.frame.vertices.as_slice()) as u64,
-                std::mem::size_of_val(self.frame.indices.as_slice()) as u64,
-            ));
+                "ritsu geometry",
+                self.layout.bytes,
+                wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX,
+            )
+        };
+        if slot == buffers.slots.len() {
+            buffers.slots.push(allocate());
+        } else if buffers.slots[slot].size() < self.layout.bytes {
+            buffers.slots[slot] = allocate();
         }
-        buffers.slots[slot].upload(device, queue, &self.frame);
+        let mut view = queue
+            .write_buffer_with(
+                &buffers.slots[slot],
+                0,
+                wgpu::BufferSize::new(self.layout.bytes).unwrap(),
+            )
+            .expect("Ritsu mesh staging buffer");
+        self.layout.pack(&self.frame, &mut view);
+        if egui_wgpu::profiling_gpu::enabled() {
+            METRICS.with_borrow_mut(|m| m[self.layer as usize].upload_bytes += self.layout.bytes);
+        }
         self.slot.store(slot, Ordering::Relaxed);
         Vec::new()
     }
@@ -287,9 +348,13 @@ impl CallbackTrait for MeshCallback {
         );
         pass.set_pipeline(&mesh.pipeline);
         pass.set_bind_group(0, &mesh.uniform_group, &[]);
-        pass.set_vertex_buffer(0, buffers.vertices.slice(..));
-        pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_vertex_buffer(0, buffers.slice(..self.layout.vertex_bytes));
+        pass.set_index_buffer(
+            buffers.slice(self.layout.vertex_bytes..self.layout.bytes),
+            self.layout.format,
+        );
         let mut draws = 0;
+        let mut triangles = 0;
         for batch in &self.frame.batches {
             if batch.indices.is_empty() {
                 continue;
@@ -302,12 +367,55 @@ impl CallbackTrait for MeshCallback {
             if let Some(texture) = context.texture(texture) {
                 pass.set_bind_group(1, texture, &[]);
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
-                egui_wgpu::profiling_gpu::draw(
-                    u64::from(batch.indices.end - batch.indices.start) / 3,
-                );
+                triangles += u64::from(batch.indices.end - batch.indices.start) / 3;
                 draws += 1;
             }
         }
+        if egui_wgpu::profiling_gpu::enabled() {
+            egui_wgpu::profiling_gpu::draws(draws, triangles);
+            METRICS.with_borrow_mut(|m| {
+                let layer = &mut m[self.layer as usize];
+                layer.draws += draws;
+                layer.triangles += triangles;
+            });
+        }
         DRAWN_BATCHES.fetch_add(draws, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::render::Vertex;
+
+    #[test]
+    fn upload_handles_odd_triangle_and_index_width_boundary() {
+        let v = Vertex {
+            pos: [3., 4.],
+            uv: [0., 0.],
+            color: [255; 4],
+        };
+        let mut frame = Frame {
+            vertices: vec![v; 65536],
+            indices: vec![0, 1, 65535],
+            ..Default::default()
+        };
+        let layout = Layout::new(&frame);
+        assert_eq!(layout.format, wgpu::IndexFormat::Uint16);
+        let mut data = vec![255; layout.bytes as usize];
+        layout.pack(&frame, &mut data);
+        let (vertices, indices) = data.split_at(layout.vertex_bytes as usize);
+        assert_eq!(vertices, bytemuck::cast_slice::<_, u8>(&frame.vertices));
+        assert_eq!(indices, bytemuck::cast_slice::<_, u8>(&[0u16, 1, 65535, 0]));
+        frame.vertices.push(v);
+        frame.indices[2] += 1;
+        let layout = Layout::new(&frame);
+        assert_eq!(layout.format, wgpu::IndexFormat::Uint32);
+        data.resize(layout.bytes as usize, 0);
+        layout.pack(&frame, &mut data);
+        assert_eq!(
+            &data[layout.vertex_bytes as usize..],
+            bytemuck::cast_slice::<_, u8>(&frame.indices)
+        );
     }
 }

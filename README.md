@@ -50,6 +50,22 @@ Choisir **Stop continuous recording** (ou **Stop and save**), puis **Open profil
 
 Les fichiers `summary.json`, `timeline.jsonl` et les segments CSV compressés servent à l’analyse. Les métadonnées incluent les noms des maps et des skins. Aucun contenu de touche, envoi réseau ou import dans osu!lazer. Les écritures et la compression sont déportées, les pertes éventuelles signalées. Un bilan intermédiaire est actualisé chaque minute. Les intervalles couvrent la boucle complète entre deux préparations d’image. Le temps CPU exclut le rendu GPU. Les mesures NVIDIA sont approximatives à la seconde et concernent tout le GPU. Les créations de textures comptent les chargements du client, hors atlas des polices et caches internes au pilote.
 
+### Comparer Vulkan et DirectX 12 sous Windows
+
+Dans **Settings → Debug → Renderer benchmark**, choisir la démo ou **Use selected difficulty**. Le second mode lit directement la difficulté sélectionnée, y compris dans le dossier lié. Les entrées sont générées depuis la map. Avec **Use last local replay**, le test utilise le dernier replay Ritsu v2 correspondant. Un replay incompatible ou incomplet interrompt la comparaison. Le skin enregistré est repris. Le test utilise ses propres options de jeu et un profil temporaire, sans écrire de score.
+
+**Compare renderers** lance deux fenêtres successives en plein écran. **Repeat in reverse order** donne Vulkan → DX12 → DX12 → Vulkan. Chaque passage chauffe deux secondes puis reprend au début, sans audio ni fond de map, sans plafond ni VSync. Échap dans la fenêtre de test annule la série. Garder la fenêtre au premier plan. La simulation vérifie les jugements, le score et le combo. Le nombre d’images dessinées varie avec la cadence.
+
+**Open benchmark folder** ouvre le dossier du dernier succès de la session. Le fichier `report.html` se consulte hors ligne. Les JSON et journaux sont conservés dans `%LOCALAPPDATA%\RitsuRust\local-001\profiles\benchmark\Compare-…` pour le profil par défaut. Les relevés facultatifs NVIDIA concernent le GPU 0 entier. Comparer les temps p99 et le 1 % low en tenant compte des fréquences, de la puissance et des limitations thermiques.
+
+```powershell
+./ritsu-desktop.exe --compare-renderers ./benchmarks --repeat --nvidia
+./ritsu-desktop.exe --compare-renderers ./benchmarks --map "map.osu" --skin "skin.osk"
+./ritsu-desktop.exe --compare-renderers ./benchmarks --replay "map.osu" "v2-….json"
+```
+
+Le rapport Continuous inclut aussi les dessins, triangles et octets de géométrie par couche du moteur Rust. Les textures et le texte egui sont exclus de ces volumes. Le temps GPU couvre la passe entière.
+
 ## Lier osu!lazer sous Windows
 
 Extraire tout le ZIP en gardant le sous-dossier `lazer` à côté de `ritsu-desktop.exe`. Depuis les sources, exécuter `./tools/package-windows.ps1` avec le SDK .NET prenant en charge net8.0 pour produire le paquet et installer le lecteur dans `target/release/lazer`. Le jeu local fonctionne aussi sans lecteur.
@@ -65,6 +81,10 @@ Dans la sélection de difficulté, ouvrir **Skin** puis **Choose skin folder** p
 Le lecteur prend en charge une partie du format legacy standard, notamment les images PNG et @2x, les couleurs de combo, les chiffres, les cercles, les sliders, le curseur et les jugements. Certaines animations ou options peuvent différer. Pour les quatre effets normal-hit*, la map a priorité sur le skin, puis le jeu utilise ses sons intégrés. Les réglages de l’atelier Ritsu et la base Realm ne sont pas importés.
 
 La barre de vie suit la difficulté HP de la map. Les pauses de la map interrompent la perte de vie. Un échec arrête la partie et conserve le meilleur score et le dernier replay terminé. Les anciens replays v2 peuvent encore se lire jusqu’au bout.
+
+Avec un skin legacy, la barre de vie utilise la taille logique de tout l’écran. Le score et la précision se placent en haut à droite, le combo en bas à gauche. Dans **Settings → Gameplay**, **Show circular progress above legacy skin artwork** laisse la jauge ronde visible. Par défaut cette option est désactivée pour donner la priorité au décor de la barre de vie comme dans Ritsu C#. **Beatmap colours** applique les couleurs de combo définies par la map. Désactiver pour revenir à la palette du skin. Le HUD intégré conserve sa propre disposition.
+
+Pour comparer les clients sur une partie entière, suivre le [guide des captures C# et Rust](tools/reference-capture/README.md). Le lecteur local propose côte à côte, superposition, différence et pas image par image.
 
 ## État du portage
 
@@ -100,6 +120,8 @@ Les deux moteurs reçoivent les mêmes événements. L’adaptateur C# sans fen�
 Depuis le dossier du jeu, lancer `./ritsu-desktop.exe --bench` pour la démo, ou `./ritsu-desktop.exe --bench "chemin du skin" "$env:APPDATA\osu" "titre difficulté"` dans PowerShell. Le dernier argument filtre une partie du titre et de la difficulté concaténés. Sans filtre, la difficulté de plus forte densité moyenne est choisie.
 
 Le test utilise un profil temporaire, une visée synthétique, une vie rétablie en continu et le son à zéro. Il mesure jusqu’à 20 secondes en plein écran à 1 000 FPS sans VSync. Échap arrête le test. La sortie d’erreur indique par seconde les FPS de la boucle, les intervalles médian et p99, l’attente moyenne du limiteur et le temps moyen du rappel CPU hors présentation. Le test ne mesure ni les images effectivement affichées par la dalle ni la latence physique.
+
+Pour contrôler visuellement un virage et un croisement, lancer `./ritsu-desktop.exe --self-test "chemin du skin" --curve`. Sans skin, utiliser `./ritsu-desktop.exe --self-test --curve`. Le test modifie seulement la copie temporaire de Pulse et écrit ses captures dans le dossier temporaire Windows.
 
 ## Crédits
 

@@ -309,7 +309,14 @@ impl Chart {
                 end,
                 kind,
                 number,
-                combo_index: combo.saturating_sub(1),
+                // OsuHitObject.UpdateComboInformation increments before the
+                // first non-spinner. Both the map palette and skin use this index.
+                combo_index: combo,
+                map_colour: (!map.custom_combo_colors.is_empty()).then(|| {
+                    let [r, g, b, _] =
+                        map.custom_combo_colors[combo % map.custom_combo_colors.len()].0;
+                    [r, g, b]
+                }),
             });
             checks.push(points);
             gains.push(ticks);

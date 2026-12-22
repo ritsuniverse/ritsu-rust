@@ -47,11 +47,21 @@ pub fn collect(enabled: bool) -> (u64, u64, Option<f64>) {
         )
     })
 }
+/// Whether the current viewport is gathering submission metrics.
+pub fn enabled() -> bool {
+    STATE.with_borrow(|s| s.enabled)
+}
+
 /// Record a native indexed draw issued by egui or an application callback.
 pub fn draw(n: u64) {
+    draws(1, n);
+}
+
+/// Account for all batches in a callback in one operation.
+pub fn draws(count: u64, n: u64) {
     STATE.with_borrow_mut(|s| {
         if s.enabled {
-            s.draws += 1;
+            s.draws += count;
             s.triangles += n;
         }
     });

@@ -80,7 +80,7 @@ impl Store {
         let hash = self.assets[index].samples.get(&name.to_lowercase())?;
         checked(&self.files, &hashed(&self.files, hash)?)
     }
-    fn resolve(&self, path: &Path) -> Result<PathBuf, String> {
+    pub(super) fn resolve(&self, path: &Path) -> Result<PathBuf, String> {
         checked(&self.files, path).ok_or_else(|| {
             "Missing lazer file. Refresh the linked library or check the storage folder.".into()
         })

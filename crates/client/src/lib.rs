@@ -91,6 +91,8 @@ impl Client {
 
         if self.settings.is_open() {
             self.settings.can_manage = matches!(view.screen, Screen::Select);
+            self.settings.status.replay_available = view.can_replay;
+            self.settings.status.map_available = view.maps.get(view.selected).is_some();
             if self.settings.skin != self.game.skin.name {
                 self.settings.skin.clone_from(&self.game.skin.name);
             }
@@ -860,6 +862,7 @@ mod tests {
                 end: 1000.0,
                 number: 1,
                 combo_index: 0,
+                map_colour: None,
                 kind: Kind::Circle,
             },
             Object {
@@ -868,6 +871,7 @@ mod tests {
                 end: 3000.0,
                 number: 2,
                 combo_index: 0,
+                map_colour: None,
                 kind: Kind::Slider {
                     path: vec![[200.0, 200.0], [300.0, 250.0]],
                     repeats: 2,
@@ -880,6 +884,7 @@ mod tests {
                 end: 5000.0,
                 number: 3,
                 combo_index: 0,
+                map_colour: None,
                 kind: Kind::Spinner,
             },
         ];
@@ -914,6 +919,7 @@ mod tests {
                     can_replay: true,
                     error: None,
                     time_ms,
+                    first_hit_ms: 2000.0,
                     preempt_ms: 1200.0,
                     radius: 34.0,
                     cursor: [256.0, 192.0],

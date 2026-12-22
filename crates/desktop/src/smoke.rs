@@ -4,9 +4,23 @@ use egui::{Pos2, ViewportCommand};
 
 pub fn run() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let curve = std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--self-test")
+        && std::env::args_os().skip(2).any(|s| s == "--curve");
+    if curve {
+        // Keep the original duration but force a tight turn and a self-intersection.
+        // Change only the disposable copy, before App::new computes content IDs.
+        let path = demo(dir.path())?.join("pulse.osu");
+        let chart = include_str!("../../../fixtures/pulse.osu").replace(
+            "L|396:192,2,280",
+            "B|258:272|258:272|344:223|290:64|242:114|242:114|100:264,1,560",
+        );
+        std::fs::write(path, chart).map_err(|e| e.to_string())?;
+    }
     let mut app = App::new(dir.path().to_owned(), None)?;
     app.synthetic = true;
-    if let Some(skin) = std::env::args_os().nth(2) {
+    if let Some(skin) = std::env::args_os().nth(2).filter(|s| s != "--curve") {
         app.command(Action::Skin(Some(skin.into())), &mut Audio::default())?;
     }
     let started = std::time::Instant::now();
@@ -162,9 +176,7 @@ pub fn run() -> Result<(), String> {
                 pressed = t >= o.start;
                 if pressed {
                     match o.kind {
-                        Kind::Slider { .. } => {
-                            pos[0] += 0.28 * (1000. - (t - o.start - 1000.).abs()) as f32
-                        }
+                        Kind::Slider { .. } => pos = slider_position(o, t.min(o.end)),
                         Kind::Spinner => {
                             let a = (t - o.start) as f32 * 0.025;
                             pos = [256. + 90. * a.cos(), 192. + 90. * a.sin()]
@@ -197,7 +209,7 @@ pub fn run() -> Result<(), String> {
                 shot();
                 stage = 3
             }
-            if stage == 1 && t > 6400. {
+            if stage == 1 && t > if curve { 6110. } else { 6400. } {
                 shot();
                 stage = 2
             }

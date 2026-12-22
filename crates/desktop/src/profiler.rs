@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 mod report;
-mod system;
+pub(super) mod system;
 
 #[derive(Default)]
 pub struct Profiler {
@@ -178,6 +178,7 @@ impl Profiler {
         status.seconds = elapsed.as_secs();
         let m = row.metrics;
         if let Some(mut last) = self.previous.replace(row) {
+            last.metrics.layers = m.layers;
             last.metrics.draws = m.draws;
             last.metrics.triangles = m.triangles;
             last.metrics.gpu_ms = m.gpu_ms;
@@ -209,10 +210,23 @@ impl Drop for Profiler {
 
 impl App {
     pub fn profile_command(&mut self, cmd: ProfileAction) {
+        if matches!(
+            cmd,
+            ProfileAction::Compare { .. }
+                | ProfileAction::OpenComparison
+                | ProfileAction::CancelComparison
+        ) {
+            self.comparison_command(cmd);
+            return;
+        }
+        if self.comparison.running() {
+            return;
+        }
         self.profiler
             .command(cmd, &self.lib.dir, self.ui.profiler_status());
     }
     pub fn profile_poll(&mut self, ctx: &Context) {
+        self.comparison_poll(ctx);
         self.profiler.poll(self.ui.profiler_status());
         if ctx.input(|i| {
             i.modifiers.ctrl
@@ -247,6 +261,7 @@ impl App {
         let mut metrics = metrics;
         (metrics.draws, metrics.triangles, metrics.gpu_ms) =
             ritsu_framework::render_metrics(self.profiler.start.is_some());
+        metrics.layers = ritsu_framework::render::layer_metrics();
         let loading = std::mem::take(&mut self.profiler.loading);
         if self.profiler.start.is_none() {
             return;

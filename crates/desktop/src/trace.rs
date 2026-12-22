@@ -2,7 +2,7 @@
 use super::*;
 use std::path::Path;
 
-fn generate(chart: &Chart, case: &str) -> Vec<Frame> {
+pub(super) fn generate(chart: &Chart, case: &str) -> Vec<Frame> {
     let mut frames = Vec::new();
     for (i, o) in chart.objects.iter().enumerate() {
         let mut at = |ms, pos, keys| {

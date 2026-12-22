@@ -1,16 +1,6 @@
 use egui::{Color32, Context, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 
-pub const BACKGROUND: Color32 = Color32::from_rgb(25, 24, 34);
-pub const SURFACE: Color32 = Color32::from_rgb(35, 33, 47);
-pub const RAISED: Color32 = Color32::from_rgb(42, 40, 56);
-pub const CONTROL: Color32 = Color32::from_rgb(58, 55, 80);
-pub const SECONDARY: Color32 = Color32::from_rgb(157, 153, 179);
-pub const PINK: Color32 = Color32::from_rgb(255, 102, 171);
-pub const TEXT: Color32 = Color32::from_rgb(246, 243, 249);
-pub const LIME: Color32 = Color32::from_rgb(172, 234, 117);
-pub const RED: Color32 = Color32::from_rgb(246, 113, 127);
-pub const CYAN: Color32 = Color32::from_rgb(122, 233, 201);
-pub const BLUE: Color32 = Color32::from_rgb(118, 191, 255);
+pub use ritsu_framework::ui::colors::*;
 
 pub fn configure(ctx: &Context) {
     let mut visuals = egui::Visuals::dark();

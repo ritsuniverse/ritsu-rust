@@ -96,6 +96,39 @@ impl Frame {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Layer {
+    Background,
+    Gameplay,
+    Hud,
+    Cursor,
+    #[default]
+    Other,
+}
+
+/// Native submissions only. Counts exclude egui meshes, textures and uniforms.
+/// These are workload counters, not measurements of GPU execution time.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LayerMetrics {
+    pub draws: u64,
+    pub triangles: u64,
+    pub upload_bytes: u64,
+}
+
+thread_local! {
+    static METRICS: std::cell::RefCell<[LayerMetrics; 5]> = Default::default();
+}
+
+/// Drain on the render thread alongside render_metrics(), in Layer discriminant order.
+pub fn layer_metrics() -> [LayerMetrics; 5] {
+    METRICS.take()
+}
+
+static ADAPTER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+pub fn adapter_name() -> &'static str {
+    ADAPTER.get().map_or("Unknown", String::as_str)
+}
+
 static ACTIVE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 pub fn active_backend() -> &'static str {
     ACTIVE.get().map_or("Unknown", String::as_str)
@@ -136,7 +169,9 @@ pub(crate) fn configure(
     }
 }
 pub(crate) fn install(state: &eframe::egui_wgpu::RenderState) {
-    let _ = ACTIVE.set(format!("{:?}", state.adapter.get_info().backend));
+    let info = state.adapter.get_info();
+    let _ = ADAPTER.set(info.name);
+    let _ = ACTIVE.set(format!("{:?}", info.backend));
     wgpu::install(state)
 }
 pub fn drawn_batches() -> u64 {

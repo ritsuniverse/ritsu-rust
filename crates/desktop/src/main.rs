@@ -1,4 +1,6 @@
 mod bank;
+mod benchmark;
+mod comparison;
 mod lazer;
 mod library;
 mod live;
@@ -14,6 +16,7 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    comparison: comparison::Comparison,
     monitor: monitor::Monitor,
     profiler: profiler::Profiler,
     settings: Settings,
@@ -73,6 +76,7 @@ impl App {
             Settings::default()
         });
         Ok(Self {
+            comparison: Default::default(),
             monitor: monitor::Monitor::default(),
             profiler: profiler::Profiler::new(settings.vsync),
             settings,
@@ -253,27 +257,31 @@ impl App {
             now,
         )
     }
+    fn advance_replay(&mut self, now: f64) {
+        let (index, _) = self.playback.as_mut().unwrap();
+        let c = self.chart.as_ref().unwrap();
+        while let Some(&f) = self.frames.get(*index) {
+            if f.ms > now {
+                break;
+            }
+            self.game.step(c, f);
+            *index += 1;
+        }
+        self.game.step(
+            c,
+            Frame {
+                ms: now,
+                ..self.game.input
+            },
+        );
+    }
     fn advance(&mut self, ctx: &Context, audio: &mut Audio) {
         let duration = self.chart.as_ref().unwrap().info.duration_ms;
         let raw = audio.drain_gameplay_input();
         let now = live::time(&self.settings, audio.position_ms(), duration).max(self.game.input.ms);
         self.game.sounds.clear();
-        if let Some((index, _)) = &mut self.playback {
-            let c = self.chart.as_ref().unwrap();
-            while let Some(&f) = self.frames.get(*index) {
-                if f.ms > now {
-                    break;
-                }
-                self.game.step(c, f);
-                *index += 1;
-            }
-            self.game.step(
-                c,
-                Frame {
-                    ms: now,
-                    ..self.game.input
-                },
-            );
+        if self.playback.is_some() {
+            self.advance_replay(now);
         } else if let Some(events) = raw {
             self.raw_events(events, ritsu_client::field(ctx.screen_rect()), now);
         } else {
@@ -364,29 +372,7 @@ impl App {
             }
         }
     }
-    fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
-        if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
-            self.error = result.err();
-        }
-        let mut command = Action::None;
-        if self.screen == Screen::Playing {
-            if audio.gameplay_input_focus_lost()
-                || ctx
-                    .input(|i| !i.focused || i.key_pressed(ritsu_client::pause_key(&self.settings)))
-            {
-                command = Action::Pause
-            } else if ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings))) {
-                command = Action::Retry
-            } else {
-                self.advance(ctx, audio)
-            }
-        } else if !self.ui.settings_open() && ctx.input(|i| i.key_pressed(Key::Escape)) {
-            command = match self.screen {
-                Screen::Paused => Action::Resume,
-                Screen::Results => Action::Back,
-                _ => Action::None,
-            };
-        }
+    fn draw(&mut self, ctx: &Context) -> Action {
         let now = self.game.input.ms;
         let mut objects = vec![];
         if let Some(chart) = &self.chart {
@@ -413,6 +399,11 @@ impl App {
                 && self.lib.has(self.selected),
             error: self.error.as_deref(),
             time_ms: now,
+            first_hit_ms: self
+                .chart
+                .as_ref()
+                .and_then(|c| c.objects.first())
+                .map_or(0., |o| o.start),
             preempt_ms: self.chart.as_ref().map_or(1200., |c| c.preempt),
             radius: self.chart.as_ref().map_or(32., |c| c.radius),
             cursor: self.game.input.pos,
@@ -432,7 +423,32 @@ impl App {
             hits: &self.game.hits,
             last_hit: self.game.last,
         };
-        let action = self.ui.show(ctx, &view);
+        self.ui.show(ctx, &view)
+    }
+    fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
+        if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
+            self.error = result.err();
+        }
+        let mut command = Action::None;
+        if self.screen == Screen::Playing {
+            if audio.gameplay_input_focus_lost()
+                || ctx
+                    .input(|i| !i.focused || i.key_pressed(ritsu_client::pause_key(&self.settings)))
+            {
+                command = Action::Pause
+            } else if ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings))) {
+                command = Action::Retry
+            } else {
+                self.advance(ctx, audio)
+            }
+        } else if !self.ui.settings_open() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+            command = match self.screen {
+                Screen::Paused => Action::Resume,
+                Screen::Results => Action::Back,
+                _ => Action::None,
+            };
+        }
+        let action = self.draw(ctx);
         if matches!(command, Action::None) {
             command = action
         }
@@ -444,6 +460,24 @@ impl App {
     }
 }
 fn main() -> Result<(), String> {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--capture-replay")
+    {
+        return benchmark::capture();
+    }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--compare-renderers")
+    {
+        return comparison::cli();
+    }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--benchmark-worker")
+    {
+        return benchmark::run();
+    }
     if std::env::args_os()
         .nth(1)
         .is_some_and(|s| s == "--self-test-live")

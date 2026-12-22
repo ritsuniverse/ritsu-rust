@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ritsu · Comparateur visuel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:2vw 3vw;background:#13121c;color:white;font:16px/1.5 system-ui,sans-serif;accent-color:#ff73aa}
+header,footer,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}header b{margin-right:auto;font-size:22px;letter-spacing:-.7px}b span{color:#ff73aa}
+button,select{font:inherit;background:#302d42;color:white;padding:8px 14px;border:none;border-radius:6px;cursor:pointer}
+button:hover,select:hover{background:#474363}button:disabled{opacity:.5}#play{background:#ff73aa;color:#211320;min-width:110px;font-weight:650}
+main{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#1f1d2c}video{display:block;width:100%;aspect-ratio:16/9;background:#000;min-width:0}
+main:not(.pair){grid-template-columns:1fr;width:min(100%,125vh);margin:auto}main:not(.pair) video{grid-area:1/1}
+main.cs #rust,main.rs #cs{visibility:hidden}.mix #rust{opacity:var(--weight,.5)}
+main.diff #rust{mix-blend-mode:difference}
+.legend{display:flex;justify-content:space-between;margin-bottom:8px;font-weight:600}.legend span:first-child{color:#83d6ff}.legend span:last-child{color:#ff95bc}
+.controls{margin:16px 0}#time{flex:1;min-width:160px}output{font-variant-numeric:tabular-nums}footer,small{color:#bab6cb}footer{margin-top:18px}label{display:flex;align-items:center;gap:8px}[hidden]{display:none}
+</style>
+<header><b><span>ritsu.</span> &nbsp; Comparateur visuel</b>
+<label>Affichage <select id="mode"><option value="pair">Côte à côte</option><option value="mix">Superposition</option><option value="diff">Différence</option><option value="cs">C# seul</option><option value="rs">Rust seul</option></select></label>
+<label id="blend" hidden>Opacité Rust<input type="range" id="weight" value="50"></label>
+</header>
+<div class="legend"><span>01 &nbsp; Ritsu C# · Autoplay</span><span>02 &nbsp; Ritsu Rust · Entrées générées</span></div>
+<main id="stage" class="pair"><video muted playsinline preload="auto" id="cs" src="CSharp.mp4"></video><video muted playsinline preload="auto" id="rust" src="Rust.mp4"></video></main>
+<div class="controls">
+<button id="play" disabled>Lecture</button><button id="prev" aria-label="Image précédente">−1</button><button id="next" aria-label="Image suivante">+1</button>
+<output id="position">Chargement…</output><input type="range" id="time" aria-label="Image" min="0" max="0" value="0">
+<select id="speed" aria-label="Vitesse"><option value=".25">× 0,25</option><option value=".5">× 0,5</option><option selected value="1">× 1</option></select>
+</div>
+<small>Les deux vidéos démarrent à zéro sur l’horloge de la map. Le curseur et les frappes sont simulés séparément. La capture C# peut répéter des images. L’écart visuel ne mesure pas la latence.</small>
+<footer>Espace pour lire ou mettre en pause · Flèches pour avancer ou reculer d’une image · 30 images/s</footer>
+<script>
+const $=id=>document.getElementById(id),a=$('cs'),b=$('rust'),videos=[a,b],range=$('time'),play=$('play')
+let end=0,playing=false,frame=0
+function display(i){
+ frame=Math.max(0,Math.min(end,i));range.value=frame
+ $('position').value=(frame/30).toFixed(3)+' s  /  '+(end/30).toFixed(2)+' s'
+}
+function stop(){playing=false;videos.forEach(v=>v.pause());play.textContent='Lecture'}
+function seek(i){
+ stop();display(i)
+ if(end)videos.forEach(v=>v.currentTime=(frame+.1)/30)
+}
+function tick(){
+ if(!playing)return
+ display(Math.floor(a.currentTime*30))
+ if(frame>=end||a.ended||b.ended){seek(end);return}
+ if(Math.abs(a.currentTime-b.currentTime)>.05&&!b.seeking)b.currentTime=a.currentTime
+ requestAnimationFrame(tick)
+}
+async function toggle(){
+ if(playing){seek(frame);return}
+ if(!end)return
+ if(frame>=end)seek(0)
+ playing=true;play.textContent='Pause'
+ try{await Promise.all(videos.map(v=>v.play()));tick()}catch{stop()}
+}
+for(const v of videos){
+ const ready=()=>{
+  if(videos.every(x=>Number.isFinite(x.duration))){
+   end=Math.round(Math.min(a.duration,b.duration)*30)-1;range.max=end;play.disabled=false;seek(0)
+  }
+ }
+ v.onloadedmetadata=ready
+ if(v.readyState>=1)ready()
+ v.onerror=()=>{$('position').value='Ouvrir avec CSharp.mp4 et Rust.mp4 dans le même dossier.'}
+}
+play.onclick=toggle
+range.oninput=()=>seek(+range.value)
+$('prev').onclick=()=>seek(frame-1)
+$('next').onclick=()=>seek(frame+1)
+$('mode').onchange=e=>{$('stage').className=e.target.value;$('blend').hidden=e.target.value!=='mix'}
+$('weight').oninput=e=>$('stage').style.setProperty('--weight',e.target.value/100)
+$('speed').onchange=e=>videos.forEach(v=>v.playbackRate=+e.target.value)
+document.onkeydown=e=>{
+ if(e.target.matches('select,input,button')&&e.key===' ')return
+ if(e.target.matches('select,input'))return
+ if(e.key===' '){e.preventDefault();toggle()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(frame+(e.key==='ArrowRight'?1:-1))}
+}
+</script></html>

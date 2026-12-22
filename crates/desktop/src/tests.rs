@@ -320,7 +320,7 @@ fn stacked_circles_combo_colours_and_local_background() {
     image::RgbImage::new(1, 1).save(&image).unwrap();
     std::fs::write(
         &path,
-        format!("{header}[HitObjects]\n100,100,1000,1,0\n100,100,1100,1,0\n100,100,1200,5,0\n"),
+        format!("{header}[Colours]\nCombo1 : 50,110,220\nCombo2 : 255,17,17\n\n[HitObjects]\n100,100,1000,1,0\n100,100,1100,1,0\n100,100,1200,5,0\n"),
     )
     .unwrap();
     let c = Chart::load(&path).unwrap();
@@ -332,8 +332,11 @@ fn stacked_circles_combo_colours_and_local_background() {
             .iter()
             .map(|o| (o.combo_index, o.number))
             .collect::<Vec<_>>(),
-        [(0, 1), (0, 2), (1, 1)]
+        [(1, 1), (1, 2), (2, 1)]
     );
+    // C# increments ComboIndexWithOffsets before picking the first colour.
+    assert_eq!(c.objects[0].map_colour, Some([255, 17, 17]));
+    assert_eq!(c.objects[2].map_colour, Some([50, 110, 220]));
 }
 
 #[test]

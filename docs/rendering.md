@@ -33,3 +33,13 @@ Les lots contigus de même texture fusionnent. Le tri global par texture est exc
 6. Valider le même replay en modes fenêtré et plein écran avec plusieurs DPI, une skin HD, une transparence, un changement de taille et une perte de focus. Comparer les images, les scores et les percentiles à cadence égale avant de rendre le choix disponible.
 
 DirectX 12 reste une préférence à l’intérieur de wgpu. L’ajout de Direct3D 11 demandera un choix d’hôte distinct.
+
+## Phase 3.1 · Composition et mesures
+
+Les pistes fixes et fractionnelles de `ritsu_framework::ui` répartissent une région en lignes et colonnes. Les marges utilisent des multiples de quatre points. Les panneaux, les textes et la palette sont communs au HUD et aux futures vues. Le HUD compose score, précision, vie, combo, jugements, progression et indicateurs de timing. Le client conserve la composition egui pour les panneaux et le texte. Les chiffres du skin passent par le moteur de sprites quand ils sont disponibles.
+
+Pour les sliders, la distance minimale à la ligne centrale donne une seule couverture par pixel, y compris aux croisements. Le corps legacy utilise 70 % d’opacité et Argon 98 %, avant le fondu de l’objet. Les couleurs RGB du skin pilotent le corps et la bordure. Le client réutilise la texture tant que le tracé est stable et recalcule sur CPU le rectangle modifié pendant le mouvement. Les textures sont plafonnées à 1 536 pixels de côté. Les longues courbes animées restent à profiler.
+
+Les commandes publiques conservent leurs indices u32. Le backend regroupe sommets et indices dans un transfert et compacte les indices sur 16 bits quand ils tiennent. Les mesures par couche couvrent les lots soumis par le moteur, hors images de textures et primitives egui. Activer la capture peut séparer des lots aux frontières de couches. Le chronométrage GPU échantillonne la passe globale.
+
+Le benchmark exécute un processus par passage et compare la trace produite à une simulation indépendante de la cadence. Même version du binaire, même carte graphique déclarée, même taille, même skin déclaré et mêmes entrées sont nécessaires. La charge du bureau, le mode de présentation choisi par le pilote, les limites de puissance et l’état thermique peuvent varier. Le rapport ne mesure ni le délai entrée-écran ni la consommation du processus seul.

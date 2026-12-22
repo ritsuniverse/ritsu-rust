@@ -1,8 +1,8 @@
 //! Temporary compositor for mixing Ritsu geometry with egui text and menus.
 //! Flush before falling through to egui or changing scissor, preserving alpha order.
-use super::{Frame, Renderer, TextureId, Vertex, wgpu};
+use super::{Frame, Layer, Renderer, TextureId, Vertex, wgpu};
 use egui::{Color32, Pos2, Rect, Stroke, Vec2};
-use std::cell::{RefCell, RefMut};
+use std::cell::{Cell, RefCell, RefMut};
 
 use std::sync::Arc;
 type Override = Arc<dyn Renderer + Send + Sync>;
@@ -22,11 +22,11 @@ pub fn set_renderer(ctx: &egui::Context, renderer: Option<Override>) {
     });
 }
 
-struct WgpuLayer(egui::Painter);
+struct WgpuLayer(egui::Painter, Cell<Layer>);
 
 impl Renderer for WgpuLayer {
     fn submit(&self, frame: Frame) {
-        wgpu::submit(&self.0, frame)
+        wgpu::submit(&self.0, frame, self.1.get())
     }
 }
 
@@ -46,6 +46,7 @@ impl std::ops::Deref for Painter {
 impl Drop for Painter {
     fn drop(&mut self) {
         self.flush();
+        wgpu::recycle(std::mem::take(self.frame.get_mut()));
     }
 }
 
@@ -53,9 +54,21 @@ impl Painter {
     pub fn new(layer: egui::Painter) -> Self {
         Self {
             backend: layer.ctx().data(|d| d.get_temp::<Override>(renderer_id())),
-            layer: WgpuLayer(layer),
-            frame: RefCell::default(),
+            layer: WgpuLayer(layer, Cell::default()),
+            frame: RefCell::new(wgpu::take_frame()),
         }
+    }
+
+    pub fn set_layer(&self, layer: Layer) {
+        if eframe::egui_wgpu::profiling_gpu::enabled() && layer != self.layer.1.get() {
+            self.flush();
+            self.layer.1.set(layer);
+        }
+    }
+
+    // Reading the clip doesn't add an egui shape or force a batch boundary.
+    pub fn clip_rect(&self) -> Rect {
+        self.layer.0.clip_rect()
     }
 
     fn flush(&self) {
@@ -63,17 +76,20 @@ impl Painter {
         if !frame.indices.is_empty() {
             let clip = self.layer.0.clip_rect();
             frame.clip = Some([clip.min.x, clip.min.y, clip.max.x, clip.max.y]);
-            let frame = std::mem::take(&mut *frame);
+            let pending = std::mem::replace(&mut *frame, wgpu::take_frame());
+            drop(frame);
             match &self.backend {
-                Some(backend) => backend.submit(frame),
-                None => self.layer.submit(frame),
+                Some(backend) => backend.submit(pending),
+                None => self.layer.submit(pending),
             }
         }
     }
 
     pub fn with_clip_rect(&self, clip: Rect) -> Self {
         self.flush();
-        Self::new(self.layer.0.with_clip_rect(clip))
+        let child = Self::new(self.layer.0.with_clip_rect(clip));
+        child.set_layer(self.layer.1.get());
+        child
     }
 
     pub fn image(&self, id: egui::TextureId, rect: Rect, uv: Rect, tint: Color32) {
@@ -89,6 +105,9 @@ impl Painter {
         angle: f32,
         pivot: Pos2,
     ) {
+        if tint == Color32::TRANSPARENT || (angle == 0. && !self.clip_rect().intersects(rect)) {
+            return;
+        }
         let texture = match id {
             egui::TextureId::Managed(i) => TextureId::Managed(i),
             egui::TextureId::User(i) => TextureId::User(i),
@@ -140,11 +159,18 @@ impl Painter {
         }
     }
     fn circle(&self, center: Pos2, inner: f32, outer: f32, c: Color32) {
-        if outer <= 0. {
+        let aa = 0.5 / self.layer.0.pixels_per_point();
+        if outer <= 0.
+            || c == Color32::TRANSPARENT
+            || !self.clip_rect().intersects(Rect::from_center_size(
+                center,
+                Vec2::splat(2. * (outer + aa)),
+            ))
+        {
             return;
         }
         let mut g = self.geometry();
-        let aa = 0.5 / self.layer.0.ctx().pixels_per_point();
+
         let clear = Color32::TRANSPARENT;
         let half = aa.min((outer - inner) * 0.5);
         let stops = [
@@ -208,19 +234,35 @@ impl Geometry<'_> {
             .last()
             .filter(|(_, c)| c.a() > 0)
             .map(|(r, _)| (r + 0.7 / scale, Color32::TRANSPARENT));
-        for (ring, &(r, c)) in stops.iter().chain(fringe.iter()).enumerate() {
+        let mut previous: Option<(u32, bool)> = None;
+        for &(r, c) in stops.iter().chain(fringe.iter()) {
             let base = self.vertex_count();
-            for &d in unit {
-                self.colored_vertex(center + d * (r * scale), c);
-            }
-            if ring > 0 {
-                for i in 0..n {
-                    let a = base + i;
-                    let b = base + (i + 1) % n;
-                    self.add_triangle(a - n, b - n, b);
-                    self.add_triangle(a - n, b, a);
+            // One vertex suffices for a zero-radius ring. Retain the same
+            // winding and omit the degenerate half of each fan segment.
+            let point = r == 0.;
+            if point {
+                self.colored_vertex(center, c);
+            } else {
+                for &d in unit {
+                    self.colored_vertex(center + d * (r * scale), c);
                 }
             }
+            if let Some((prev, was_point)) = previous {
+                for i in 0..n {
+                    let j = (i + 1) % n;
+                    if !was_point {
+                        self.add_triangle(prev + i, prev + j, if point { base } else { base + j });
+                    }
+                    if !point {
+                        self.add_triangle(
+                            if was_point { prev } else { prev + i },
+                            base + j,
+                            base + i,
+                        );
+                    }
+                }
+            }
+            previous = Some((base, point));
         }
     }
 }
@@ -241,6 +283,32 @@ mod tests {
             self.0.lock().unwrap().push(frame)
         }
     }
+    #[test]
+    fn disk_uses_one_center_and_skips_invisible_shapes() {
+        let ctx = egui::Context::default();
+        let recorder = Arc::new(Recorder::default());
+        set_renderer(&ctx, Some(recorder.clone()));
+        let _ = ctx.run(Default::default(), |ctx| {
+            let p = Painter::new(ctx.layer_painter(egui::LayerId::background()));
+            let clip = Rect::from_min_size(Pos2::ZERO, Vec2::splat(100.));
+            let child = p.with_clip_rect(clip);
+            child.circle_filled(clip.center(), 8., Color32::WHITE);
+            child.circle_filled(clip.center(), 8., Color32::TRANSPARENT);
+            child.circle_filled(Pos2::new(150., 150.), 8., Color32::WHITE);
+            child.image(
+                egui::TextureId::User(3),
+                clip.translate(Vec2::splat(150.)),
+                clip,
+                Color32::WHITE,
+            );
+        });
+        let frames = recorder.0.lock().unwrap();
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].vertices.len(), 1 + 24 * 2);
+        assert_eq!(frames[0].indices.len(), 24 * 9);
+        assert_eq!(&frames[0].indices[..3], &[0, 2, 1]);
+    }
+
     #[test]
     fn same_draws_can_target_a_non_wgpu_host() {
         let ctx = egui::Context::default();

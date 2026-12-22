@@ -94,3 +94,19 @@ Les sprites de skin, le fond de map, les cercles, les anneaux, la traînée, les
 Le contrat dans crates/framework/src/render.rs décrit des pixels logiques, UV, couleurs prémultipliées, indices absolus, lots ordonnés et rectangle de découpe. render::set_renderer accepte un autre consommateur de ces commandes. Le test avec enregistreur vérifie le changement de cible hors GPU. Un futur hôte Direct3D 11 devra encore créer le périphérique et la swapchain, fournir les textures par identifiant, compiler ses shaders et composer le reste de l’interface. Aucun pilote Direct3D 11 natif n’est livré.
 
 Sous Windows la préférence de backend est persistée et prise en compte au démarrage. La capture indique le backend effectif. Pour tester dans un profil temporaire, exécuter ritsu-desktop.exe --self-test-live puis --self-test-live --dx12 séparément en conservant le premier plan. Vérifier la ligne Renderer et le nombre de lots natifs. Le compteur de lots sert à confirmer le chemin de dessin. Ce test court plafonné à 120 FPS ne compare pas les performances.
+
+## Phase 3.1 · 22 décembre 2026
+
+Le comparateur Windows lance Vulkan et DirectX 12 dans des processus successifs. Les entrées générées ou enregistrées suivent la même chronologie. Chaque passage contrôle la trace, les jugements imbriqués, le score, le combo et la consommation des événements. Les rapports locaux indiquent les moyennes, les percentiles, les intervalles par seconde et les relevés NVIDIA facultatifs. Continuous ventile les lots natifs par couche. Les limites de mesure sont dans [rendering.md](rendering.md).
+
+Sur ce PC, validation de la séquence à quatre passages sur Pulse puis de deux passages sur Black Rover [Extreme] avec WhiteCat 2.1 new-lite. Les deux API ont produit le même score sur chaque série. La fréquence mémoire a changé en cours d’essai et le pilote a rapporté des limites thermiques. Ces essais précèdent les derniers ajustements visuels du HUD. Ils ne permettent aucun classement général des API ni de comparaison directe des watts avec Torii.
+
+Le HUD legacy dispose d’une disposition distincte d’Argon. Les arrière-plans de vie utilisent la surface complète, les chiffres reprennent les sprites disponibles et le joueur peut afficher la jauge par-dessus le décor. La couleur de combo de la map est configurable. Le tracé d’un slider traite ses intersections comme une seule surface. Des tests couvrent les aller-retours, les croisements, la transparence et les mises à jour partielles.
+
+La référence locale est une partie complète de Black Rover en C# sous Autoplay et une capture Rust à 30 images/s avec le même skin. Le harnais C# utilise un profil isolé. Le lecteur hors ligne permet l’inspection des deux vidéos. Les animations, la trajectoire de visée, les panneaux de replay et certaines couleurs restent à rapprocher. Le contrôle visuel est distinct du comparateur de jugements.
+
+### Suite proposée
+
+1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
+2. Mesurer la rastérisation et les transferts de textures des sliders animés. Comparer aussi les API à cadence plafonnée et à état thermique stable.
+3. Étendre les composants interactifs Rust à l’atelier HUD et à la sélection de musique. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.
