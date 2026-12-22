@@ -1,6 +1,7 @@
 use crate::theme::*;
 use egui::{Context, RichText, Ui};
 use ritsu_contracts::{Action, Performance, Settings};
+use ritsu_contracts::{CaptureMode, ProfileAction, ProfileStatus};
 use ritsu_framework::keyboard;
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,6 +11,7 @@ enum Category {
     Gameplay,
     Audio,
     Display,
+    Debug,
 }
 
 impl Category {
@@ -19,6 +21,7 @@ impl Category {
             Self::Gameplay => "Gameplay",
             Self::Audio => "Audio",
             Self::Display => "Display",
+            Self::Debug => "Debug",
         }
     }
 }
@@ -26,6 +29,8 @@ impl Category {
 #[derive(Default)]
 pub(super) struct SettingsPanel {
     draft: Option<Settings>,
+    pub status: ProfileStatus,
+    pub gpu: bool,
     category: Category,
     binding: Option<usize>,
     binding_error: Option<&'static str>,
@@ -128,6 +133,7 @@ impl SettingsPanel {
                             Category::Gameplay,
                             Category::Audio,
                             Category::Display,
+                            Category::Debug,
                         ] {
                             category_button(ui, &mut self.category, category);
                         }
@@ -148,12 +154,14 @@ impl SettingsPanel {
                     ui.add_space(16.0);
                     subpart(ui, "SYSTEM");
                     category_button(ui, &mut self.category, Category::Display);
+                    category_button(ui, &mut self.category, Category::Debug);
                 });
         }
         if self.category != Category::Controls {
             self.binding = None;
             self.binding_error = None;
         }
+        let mut command = Action::None;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.inner_margin(16))
             .show(ctx, |ui| {
@@ -169,6 +177,9 @@ impl SettingsPanel {
                         Category::Gameplay => gameplay(ui, draft),
                         Category::Audio => audio(ui, draft),
                         Category::Display => display(ui, draft),
+                        Category::Debug => {
+                            diagnostics(ui, &self.status, &mut self.gpu, &mut command)
+                        }
                     }
                 });
             });
@@ -179,8 +190,63 @@ impl SettingsPanel {
         if close {
             self.draft = None;
         }
-        Action::None
+        command
     }
+}
+
+fn diagnostics(ui: &mut Ui, status: &ProfileStatus, gpu: &mut bool, command: &mut Action) {
+    part(ui, "Frame profiler", |ui| {
+        subpart(ui, "LOCAL RECORDING");
+        ui.label("Start here, then choose Back to play. Ctrl + Shift + F11 stops a recording or starts a 30 s capture.");
+        if let Some(mode) = status.active {
+            let elapsed = status.seconds;
+            ui.label(format!(
+                "{mode:?}   ·   {:02}:{:02}:{:02}",
+                elapsed / 3600,
+                elapsed / 60 % 60,
+                elapsed % 60
+            ));
+            let stop = if mode == CaptureMode::Continuous {
+                ui.label("The report is saved every minute and on exit. Recording stops after 2 h or 2 GiB.");
+                "Stop continuous recording"
+            } else {
+                "Stop and save"
+            };
+            if action(ui, stop, true).clicked() {
+                *command = Action::Profile(ProfileAction::Stop);
+            }
+        } else if status.exporting {
+            ui.label("Saving report…");
+        } else {
+            if cfg!(windows) {
+                ui.checkbox(
+                    gpu,
+                    "Sample NVIDIA GPU clocks, load and temperature (nvidia-smi)",
+                );
+            }
+            ui.horizontal_wrapped(|ui| {
+                for (mode, label) in [
+                    (CaptureMode::Continuous, "Start continuous recording"),
+                    (CaptureMode::Timed, "Capture 30 s"),
+                    (CaptureMode::Spikes, "Spikes only"),
+                ] {
+                    if action(ui, label, mode == CaptureMode::Continuous).clicked() {
+                        *command = Action::Profile(ProfileAction::Start(mode, *gpu));
+                    }
+                }
+            });
+        }
+        ui.colored_label(SECONDARY,"Spikes only keeps frames of 8 ms or more and 10 ms of context on each side. All modes include per-second statistics.");
+        ui.add_space(12.);
+        subpart(ui, "REPORTS");
+        ui.label("Open report.html in a recording folder. Captures contain map and skin names, never individual keys.");
+        if !status.message.is_empty() {
+            ui.label(&status.message);
+        }
+        if cfg!(windows) && action(ui, "Open profiles folder", false).clicked() {
+            *command = Action::Profile(ProfileAction::Open);
+        }
+    });
 }
 
 fn category_button(ui: &mut Ui, current: &mut Category, category: Category) {
@@ -408,6 +474,72 @@ fn fps_label(fps: u32) -> String {
 mod tests {
     use super::*;
     #[test]
+    fn debug_buttons_control_continuous_capture_without_applying_settings() {
+        let ctx = Context::default();
+        let settings = Settings::default();
+        let mut panel = SettingsPanel {
+            category: Category::Debug,
+            gpu: true,
+            ..Default::default()
+        };
+        panel.open(&settings);
+        let click = |panel: &mut SettingsPanel, text: &str| {
+            let mut action = Action::None;
+            let mut render = |events| {
+                ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(1280., 800.),
+                        )),
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| action = panel.show(ctx, &settings),
+                )
+            };
+            let out = render(vec![]);
+            let pos = out
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == text => {
+                        Some(t.pos + t.galley.size() / 2.)
+                    }
+                    _ => None,
+                })
+                .expect("debug action");
+            for pressed in [true, false] {
+                render(vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Default::default(),
+                    },
+                ]);
+            }
+            action
+        };
+        assert!(matches!(
+            click(&mut panel, "Start continuous recording"),
+            Action::Profile(ProfileAction::Start(CaptureMode::Continuous, true))
+        ));
+        panel.status.active = Some(CaptureMode::Continuous);
+        assert!(matches!(
+            click(&mut panel, "Stop continuous recording"),
+            Action::Profile(ProfileAction::Stop)
+        ));
+        panel.status.active = None;
+        #[cfg(windows)]
+        assert!(matches!(
+            click(&mut panel, "Open profiles folder"),
+            Action::Profile(ProfileAction::Open)
+        ));
+        assert!(panel.is_open());
+    }
+    #[test]
     fn bindings_allow_non_letters_and_reject_duplicates() {
         assert_eq!(binding_key(82, 88), Ok(82));
         assert!(binding_key(88, 88).is_err());
@@ -512,6 +644,7 @@ mod tests {
                 Category::Gameplay,
                 Category::Audio,
                 Category::Display,
+                Category::Debug,
             ] {
                 panel.category = category;
                 let output = context.run(

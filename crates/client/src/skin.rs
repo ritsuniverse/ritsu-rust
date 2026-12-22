@@ -357,8 +357,12 @@ impl Skin {
     pub fn prepare(&mut self, ctx: &Context) {
         for (name, sprite) in &mut self.sprites {
             if let Some(image) = sprite.image.take() {
-                sprite.texture =
-                    Some(ctx.load_texture(format!("skin/{name}"), image, TextureOptions::LINEAR));
+                sprite.texture = Some(crate::load_texture(
+                    ctx,
+                    format!("skin/{name}"),
+                    image,
+                    TextureOptions::LINEAR,
+                ));
             }
         }
     }

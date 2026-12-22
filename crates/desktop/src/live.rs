@@ -113,6 +113,7 @@ pub fn raw(
 impl App {
     pub fn spawn_frame(&mut self, ctx: &Context, shared: &Arc<Mutex<Audio>>, slot: &Slot) {
         let begin = std::time::Instant::now();
+        self.profile_poll(ctx);
         let keys = self.settings.keys;
         let shortcut_bound = keys.contains(&122) && (keys.contains(&162) || keys.contains(&163));
         if self.screen != Screen::Playing || !shortcut_bound {
@@ -126,6 +127,7 @@ impl App {
             self.frames = live.frames;
         }
         self.frame(ctx, &mut audio);
+        let map_ms = self.game.input.ms;
         if self.screen == Screen::Playing && self.playback.is_none() && !self.synthetic {
             *slot.lock().unwrap() = Some(Live {
                 game: std::mem::take(&mut self.game),
@@ -140,5 +142,6 @@ impl App {
         drop(audio);
         self.monitor
             .present(ctx, self.settings.performance, begin, metrics);
+        self.profile_frame(ctx, begin, map_ms, metrics);
     }
 }

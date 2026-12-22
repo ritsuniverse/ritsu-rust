@@ -41,7 +41,12 @@ impl CoverLoader {
                 self.attempted = true;
                 if let Some(image) = result {
                     textures.get_or_insert_with(COVER, || {
-                        ctx.load_texture("song-select-cover", image, egui::TextureOptions::LINEAR)
+                        crate::load_texture(
+                            ctx,
+                            "song-select-cover",
+                            image,
+                            egui::TextureOptions::LINEAR,
+                        )
                     });
                 }
             }

@@ -3,6 +3,7 @@ mod lazer;
 mod library;
 mod live;
 mod monitor;
+mod profiler;
 mod settings;
 mod smoke;
 mod trace;
@@ -14,6 +15,7 @@ use std::path::PathBuf;
 
 struct App {
     monitor: monitor::Monitor,
+    profiler: profiler::Profiler,
     settings: Settings,
     bank: bank::Bank,
     synthetic: bool,
@@ -71,6 +73,7 @@ impl App {
         });
         Ok(Self {
             monitor: monitor::Monitor::default(),
+            profiler: profiler::Profiler::new(settings.vsync),
             settings,
             bank: bank::Bank::default(),
             link,
@@ -118,11 +121,15 @@ impl App {
     }
     fn command(&mut self, action: Action, audio: &mut Audio) -> Result<(), String> {
         if self.link.busy()
-            && !matches!(action, Action::Skin(_) | Action::Settings(_) | Action::None)
+            && !matches!(
+                action,
+                Action::Profile(_) | Action::Skin(_) | Action::Settings(_) | Action::None
+            )
         {
             return Ok(());
         }
         match action {
+            Action::Profile(cmd) => self.profile_command(cmd),
             Action::Settings(s) => {
                 let persist = || {
                     settings::validate(&s)?;

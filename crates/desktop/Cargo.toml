@@ -9,6 +9,10 @@ ritsu-client = {path="../client"}
 egui.workspace=true
 serde = {version="1", features=["derive"]}
 serde_json="1"
+flate2="1"
 walkdir="2"
 tempfile="3"
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = {version="0.61", features=["Win32_System_ProcessStatus","Win32_System_Threading","Win32_Foundation"]}

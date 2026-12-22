@@ -27,6 +27,20 @@ Dans **Display → Performance statistics**, choisir **Off** (par défaut), **FP
 
 **Advanced** ajoute le p99 et le maximum des durées d’image, le temps CPU de mise à jour et de simulation, la file d’entrées, l’attente du limiteur, les fréquences de simulation et d’entrées, le tampon audio estimé et la mémoire des échantillons. Chaque graphe garde cinq secondes de pics par tranches de 50 ms, avec sa propre échelle en ms à droite.
 
+### Enregistrer et analyser une partie
+
+Ouvrir **Settings → Debug → Frame profiler**. Les commandes de capture prennent effet immédiatement, indépendamment de **Apply**. Cocher éventuellement **Sample NVIDIA GPU** pour suivre le GPU 0 avec le programme local nvidia-smi sous Windows. Ce choix reste en mémoire pour la session. Si le pilote manque, le rapport reste utilisable sans ces données.
+
+- **Capture 30 s** enregistre les intervalles pendant trente secondes.
+- **Start continuous recording** suit toute la session, y compris les changements de map et de menu. C’est le mode conseillé pour un changement durable de cadence.
+- **Spikes only** garde le détail des intervalles d’au moins 8 ms avec 10 ms de contexte de chaque côté. Le bilan et la chronologie incluent toutes les images mesurées.
+
+Revenir au jeu avec **Back**. **Ctrl + Shift + F11** arrête la capture en cours ou lance une capture de 30 secondes. **Ctrl + F11** conserve son rôle d’affichage. Le mode continu et les pics s’arrêtent aussi à la fermeture normale, après deux heures ou au contrôle de taille des segments (2 Gio, vérifié chaque minute).
+
+Choisir **Stop continuous recording** (ou **Stop and save**), puis **Open profiles folder**. Ouvrir `report.html` dans le dossier le plus récent sous `%LOCALAPPDATA%\RitsuRust\local-001\profiles\frame`. Le rapport local fonctionne hors ligne. Il regroupe les mesures par écran, map, skin et configuration. Survoler le graphique pour lire les valeurs. La première chute durable signalée exige trois secondes consécutives dont le maximum de FPS est inférieur à 75 % du minimum des trois secondes précédentes.
+
+Les fichiers `summary.json`, `timeline.jsonl` et les segments CSV compressés servent à l’analyse. Les métadonnées incluent les noms des maps et des skins. Aucun contenu de touche, envoi réseau ou import dans osu!lazer. Les écritures et la compression sont déportées, les pertes éventuelles signalées. Un bilan intermédiaire est actualisé chaque minute. Les intervalles couvrent la boucle complète entre deux préparations d’image. Le temps CPU exclut le rendu GPU. Les mesures NVIDIA sont approximatives à la seconde et concernent tout le GPU. Les créations de textures comptent les chargements du client, hors atlas des polices et caches internes au pilote.
+
 ## Lier osu!lazer sous Windows
 
 Extraire tout le ZIP en gardant le sous-dossier `lazer` à côté de `ritsu-desktop.exe`. Depuis les sources, exécuter `./tools/package-windows.ps1` avec le SDK .NET prenant en charge net8.0 pour produire le paquet et installer le lecteur dans `target/release/lazer`. Le jeu local fonctionne aussi sans lecteur.

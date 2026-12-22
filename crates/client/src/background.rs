@@ -23,7 +23,12 @@ impl Background {
     }
     pub fn texture(&mut self, ctx: &Context) -> Option<&TextureHandle> {
         if let Some(img) = self.pending.take() {
-            self.texture = Some(ctx.load_texture("map-bg", img, TextureOptions::LINEAR))
+            self.texture = Some(crate::load_texture(
+                ctx,
+                "map-bg",
+                img,
+                TextureOptions::LINEAR,
+            ))
         }
         self.texture.as_ref()
     }

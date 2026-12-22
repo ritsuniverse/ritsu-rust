@@ -16,11 +16,34 @@ pub enum Screen {
     Paused,
     Results,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub enum CaptureMode {
+    Timed,
+    Continuous,
+    Spikes,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum ProfileAction {
+    Start(CaptureMode, bool),
+    Stop,
+    Open,
+}
+
+#[derive(Default)]
+pub struct ProfileStatus {
+    pub active: Option<CaptureMode>,
+    pub seconds: u64,
+    pub exporting: bool,
+    pub message: String,
+}
+
 #[derive(Debug, Default)]
 pub enum Action {
     #[default]
     None,
     Settings(Settings),
+    Profile(ProfileAction),
     Folder(PathBuf),
     LinkLazer(PathBuf),
     RefreshLazer,

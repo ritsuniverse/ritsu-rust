@@ -20,6 +20,9 @@ pub struct Monitor {
     override_mode: Option<Performance>,
 }
 impl Monitor {
+    pub fn mode(&self, preferred: Performance) -> Performance {
+        self.override_mode.unwrap_or(preferred)
+    }
     fn toggle(&mut self, preferred: Performance) {
         self.override_mode = if self.override_mode.is_some() {
             None
@@ -59,7 +62,7 @@ impl Monitor {
         begin: Instant,
         metrics: FrameMetrics,
     ) {
-        let mode = self.override_mode.unwrap_or(preferred);
+        let mode = self.mode(preferred);
         if mode == Performance::Off {
             if self.start.take().is_some() {
                 self.clear()

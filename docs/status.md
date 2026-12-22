@@ -63,6 +63,12 @@ Le test --bench sur RAISE MY SWORD [RAISE MY HOPE] avec WhiteCat en 1 920 × 1 0
 
 Sur un essai après ces changements, 909–935 FPS puis 415–440 FPS. Le passage coïncide avec une baisse de fréquence mémoire de 6 001 à 810 MHz et une occupation GPU passant de 31–34 % à 96–100 %. Le pilote NVIDIA signalait une limitation thermique pendant les deux phases. Ces mesures locales ne garantissent pas la cadence sur une autre machine ou en jeu manuel. Aucune modification du pilote.
 
+## Profileur local · 2026-12-22
+
+Settings → Debug propose les captures de 30 s, continues ou limitées aux pics. Un rapport HTML autonome et un résumé JSON sont générés en Rust. Les formules des percentiles et des 1 % et 0,1 % low suivent le client C#. Les intervalles mesurés sont ceux de la boucle Rust entre préparations, les pics ne sont donc pas des durées du thread Draw C#. Les métriques GC et allocations managées ne s’appliquent pas. Le format Rust est indépendant du script Python C#.
+
+La chronologie distingue une chute de cadence et un pic isolé. Elle suit notamment la mémoire résidente du processus sous Windows, le nombre et la taille estimée des textures egui, les créations de textures du client, les échantillons audio et, sur option, la température, la charge, les fréquences, la VRAM utilisée et la limitation thermique du GPU NVIDIA 0. Une corrélation seule ne permet pas de conclure à une fuite ou à une cause thermique.
+
 ## Prochaines vérifications
 
 1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.

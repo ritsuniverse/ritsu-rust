@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ritsu · Rapport de performance</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 4%;max-width:1480px;background:#13121c;color:#faf8ff;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+b{color:#ff71ad}h1{font-size:26px;margin:0}h2{font-size:19px;margin-top:26px}p,small,th{color:#c1bcd0}
+section,select,button{background:#242233;border:1px solid #39364e;color:inherit;border-radius:6px;padding:14px}select{font:inherit;width:100%;margin-bottom:14px}button{padding:7px 12px;cursor:pointer}
+canvas,input{width:100%;accent-color:#ff71ad}canvas{height:262px;display:block;cursor:crosshair}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+strong{font-size:22px;display:block}#inspect{min-height:74px;padding:10px 0}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:9px 12px;text-align:right;border-bottom:1px solid #39364e}td:first-child,th:first-child{text-align:left}th{font-weight:500}#scroll{overflow:auto}#legend span{margin-right:20px}#legend{margin-bottom:10px}
+</style>
+<h1><b>ritsu.</b> &nbsp; Rapport de performance</h1>
+<p id="info"></p><select id="group" aria-label="Écran et difficulté"></select>
+<div id="metrics"></div>
+<p id="drop"></p><section><div id="legend"></div>
+<canvas id="chart" aria-label="Chronologie des FPS et du GPU"></canvas>
+<input type="range" min="0" value="0" id="cursor" aria-label="Échantillon">
+<div id="inspect"></div>
+<button id="slow">Voir la seconde la plus lente</button>
+</section>
+<h2>Passages les plus lents</h2><section id="scroll"><table>
+<thead><tr><th>Temps map</th><th>Capture</th><th>FPS</th><th>p99 ms</th><th>CPU ms</th><th>Sim. ms</th><th>Limiteur ms</th><th>≥ 8 ms</th><th>GPU</th><th>Mémoire MHz</th><th>°C</th><th>Thermique</th></tr></thead><tbody id="rows"></tbody></table></section>
+<p>Chaque point couvre au plus une seconde de départ des images, ou une partie de seconde lors des changements d’écran. Les interruptions entre deux passages sont indiquées par une coupure. Le curseur donne les valeurs exactes de chaque série. Chaque courbe a sa propre échelle, de zéro au maximum indiqué.</p>
+<p>Les FPS mesurent la boucle du jeu. Le CPU couvre la préparation de l’image, sans la présentation. Le temps de simulation est cumulé sur le thread de jeu. Le délai des entrées s’arrête à la préparation de l’interface. Les pics concernent les intervalles entre deux images. Les menus ralentissent volontairement au repos.</p>
+<p>La mémoire des textures est estimée à partir des ressources egui. Le relevé NVIDIA facultatif concerne tout le GPU 0 et peut être décalé d’environ une seconde. Une limitation thermique simultanée est un indice, pas une preuve de causalité.</p>
+<script type="application/json" id="data">REPORT_DATA</script>
+<script>
+const $=id=>document.getElementById(id), d=JSON.parse($('data').textContent),select=$('group'),bar=$('cursor'),c=$('chart'),ctx=c.getContext('2d')
+const fmt=(x,n=0)=>Number.isFinite(x)?x.toFixed(n):'—', mb=x=>x==null?'—':fmt(x/1048576,1)
+const time=v=>Math.floor(v/60000)+'m '+fmt((v%60000)/1000,1)+'s'
+const gpu=p=>p.gpu?p.gpu.split(',').map(s=>s.trim()):[]
+const num=(p,i)=>parseFloat(gpu(p)[i])
+$('info').textContent=new Date(d.started_unix_ms).toLocaleString('fr')+'  ·  '+d.mode+'  ·  '+d.state+'  ·  '+d.saved_frames+' images détaillées  ·  '+d.dropped+' perdues  ·  '+(d.timeline.some(p=>p.gpu)?'NVIDIA 0':d.gpu_requested?'NVIDIA indisponible':'GPU non échantillonné')
+for(const g of d.groups){
+ const s=g.context
+ select.add(new Option([s.screen,s.map,s.skin,s.width+' × '+s.height,s.vsync?'VSync':s.fps?s.fps+' FPS':'Illimité','Dim '+s.dim_percent+'%',s.overlay,s.linking?'Indexation':''].filter(Boolean).join('  ·  '),g.id))
+}
+let points=[],series=[]
+function inspect(){
+ if(!points.length)return
+ const i=+bar.value,p=points[i],a=gpu(p)
+ $('inspect').textContent=['Capture '+p.second+' s','Map '+time(p.map_ms),fmt(p.fps)+' FPS','p99 '+fmt(p.p99,2)+' ms','CPU '+fmt(p.update,3)+' ms','RAM '+mb(p.working_set)+' MiB',p.loads+' créations cumulées',p.textures+' textures ('+mb(p.texture_bytes)+' MiB)','Audio '+mb(p.samples_bytes)+' MiB',...(a.length?['GPU '+a[3]+' % à '+a[1]+' MHz',a[0]+' °C','Mémoire '+a[2]+' MHz',a[5]+' MiB VRAM','Limitation thermique '+a[4]]:[])].join('   ·   ')
+ const w=c.clientWidth,h=c.clientHeight,k=devicePixelRatio||1
+ c.width=w*k;c.height=h*k;ctx.scale(k,k)
+ const X=j=>points.length===1?w/2:j*w/(points.length-1)
+ ctx.strokeStyle='#403c54'
+ for(let y=0;y<=4;y++){ctx.beginPath();ctx.moveTo(0,6+y*(h-12)/4);ctx.lineTo(w,6+y*(h-12)/4);ctx.stroke()}
+ for(const [name,col,get,max] of series){
+ ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath()
+ points.forEach((v,j)=>{const a=get(v),y=h-6-a/max*(h-12)
+ if(!Number.isFinite(a))return
+ if(!j||points[j-1].second+1<v.second||!Number.isFinite(get(points[j-1])))ctx.moveTo(X(j),y)
+ else ctx.lineTo(X(j),y)})
+ ctx.stroke();ctx.fillStyle=col;ctx.fillRect(X(i)-3,h-9-get(p)/max*(h-12),6,6)}
+ ctx.fillStyle='#fffa';ctx.fillRect(X(i),0,1,h)
+}
+function render(){
+ if(!d.groups.length){$('info').textContent+=' · Capture trop courte';return}
+ const g=d.groups[+select.value]
+ points=d.timeline.filter(p=>p.id===g.id)
+ $('metrics').replaceChildren()
+ for(const [label,val] of [['FPS moyens',fmt(g.avg_fps)],['1 % low',fmt(g.low_1_fps)],['0,1 % low',fmt(g.low_01_fps)],['p50 · ms',fmt(g.p50_ms,2)],['p95 · ms',fmt(g.p95_ms,2)],['p99 · ms',fmt(g.p99_ms,2)],['Max · ms',fmt(g.max_ms,2)],['Hors budget',g.over_budget==null?'—':fmt(g.over_budget*100,1)+' %'],['Pics ≥ 8 ms',g.spikes],['Entrée max · ms',fmt(g.peak_input_to_ui_ms,2)],['File max · ms',fmt(g.peak_queue_ms,2)],['Images',g.frames]]){
+ const el=document.createElement('section'),n=document.createElement('strong');el.textContent=label;n.textContent=val;el.append(n);$('metrics').append(el)}
+ bar.max=points.length-1;bar.value=0
+ const message=$('drop')
+ message.textContent='Aucune baisse durable de 25 % détectée sur deux fenêtres de 3 secondes.'
+ for(let i=3;i+2<points.length;i++){
+   const a=points.slice(i-3,i),b=points.slice(i,i+3)
+   if(b[2].second-a[0].second!==5||a.concat(b).some((v,j)=>v.second!==a[0].second+j))continue
+   const high=Math.min(...a.map(v=>v.fps)),low=Math.max(...b.map(v=>v.fps))
+   if(high>0 && low<high*.75){
+     const x=a[0],y=b[2]
+     message.textContent='Baisse durable vers '+time(b[0].map_ms)+' de la map (capture '+b[0].second+' s). Sur 3 s, '+fmt(high)+' FPS ou plus, puis '+fmt(low)+' FPS ou moins. '+(y.loads-x.loads)+' création(s) de texture sur la période.'
+     if(x.gpu&&y.gpu)message.textContent+=' Mémoire GPU de '+gpu(x)[2]+' à '+gpu(y)[2]+' MHz. Charge de '+gpu(x)[3]+' à '+gpu(y)[3]+' %.'
+     bar.value=i;break
+   }
+ }
+ $('legend').replaceChildren()
+ series=[['FPS','#ff76b3',p=>p.fps],['Mémoire MHz','#a9e77d',p=>num(p,2)],['GPU %','#84ceff',p=>num(p,3)],['Textures MiB','#ffcf75',p=>p.texture_bytes/1048576]]
+ for(const s of series){s[3]=points.reduce((m,p)=>Math.max(m,s[2](p)||0),0)}
+ series=series.filter(s=>s[3]>0)
+ for(const [name,color,get,max] of series){const el=document.createElement('span');el.style.color=color;el.textContent='━ '+name+' · '+fmt(max);$('legend').append(el)}
+ const slow=[...points].sort((a,b)=>a.fps-b.fps)
+ $('slow').onclick=()=>{bar.value=points.indexOf(slow[0]);inspect()}
+ $('rows').replaceChildren()
+ for(const p of slow.slice(0,12)){const tr=$('rows').insertRow(),a=gpu(p)
+ for(const val of [time(p.map_ms),p.second+' s',fmt(p.fps),fmt(p.p99,2),fmt(p.update,3),fmt(p.sim,3),fmt(p.wait,3),p.spikes,a[3],a[2],a[0],a[4]])tr.insertCell().textContent=val??'—'}
+ inspect()
+}
+select.value=(d.groups.filter(g=>g.context.screen==='Gameplay').sort((a,b)=>b.frames-a.frames)[0]?.id??0)
+select.onchange=render;bar.oninput=inspect;c.onpointermove=e=>{bar.value=Math.round(e.offsetX/c.clientWidth*bar.max);inspect()};window.onresize=inspect;render()
+</script></html>

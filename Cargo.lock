@@ -2529,6 +2529,7 @@ name = "ritsu-desktop"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "flate2",
  "image",
  "ritsu-client",
  "ritsu-core",
@@ -2537,6 +2538,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "walkdir",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -1,3 +1,18 @@
+// Track client texture creations independently of the current number of live handles.
+// Only called on the UI thread, not by the asynchronous cover decoder.
+thread_local! { static LOADS:std::cell::Cell<u64>=const {std::cell::Cell::new(0)}; }
+pub fn texture_loads() -> u64 {
+    LOADS.get()
+}
+fn load_texture(
+    ctx: &egui::Context,
+    name: impl Into<String>,
+    image: egui::ColorImage,
+    options: egui::TextureOptions,
+) -> egui::TextureHandle {
+    LOADS.set(LOADS.get() + 1);
+    ctx.load_texture(name, image, options)
+}
 mod background;
 mod gameplay;
 mod library;
@@ -50,6 +65,19 @@ impl Client {
         self.settings.open(current);
     }
 
+    pub fn profile_gpu(&self) -> bool {
+        self.settings.gpu
+    }
+    pub fn profiler_status(&mut self) -> &mut ritsu_contracts::ProfileStatus {
+        &mut self.settings.status
+    }
+    pub fn profile_context(&self) -> (&str, bool, bool) {
+        (
+            &self.game.skin.name,
+            self.settings_open(),
+            self.data_source.open,
+        )
+    }
     pub fn settings_open(&self) -> bool {
         self.settings.is_open()
     }
