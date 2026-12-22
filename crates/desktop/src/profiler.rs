@@ -22,6 +22,8 @@ pub struct Profiler {
     previous: Option<Row>,
     dropped: u64,
     startup_vsync: bool,
+    pub loading: bool,
+    last_directory: Option<PathBuf>,
     texture_sample: Option<(Instant, usize, usize)>,
 }
 
@@ -32,6 +34,7 @@ struct Scene {
     map: String,
     skin: String,
     fps: u32,
+    precise_limiter: bool,
     vsync: bool,
     fullscreen: bool,
     width: u32,
@@ -55,7 +58,37 @@ struct Row {
 }
 
 fn folder(dir: &Path) -> PathBuf {
-    dir.join("profiles/frame")
+    dir.join("profiles").join("frame")
+}
+// The Windows shell interprets forward slashes as switches. Use a native
+// absolute path (not a verbatim \\?\ path) and a single, unquoted argument.
+#[cfg(any(windows, test))]
+fn capture_directory(base: &Path, current: Option<&Path>) -> io::Result<PathBuf> {
+    std::fs::create_dir_all(base)?;
+    if let Some(path) = current.filter(|p| p.is_dir()) {
+        return std::path::absolute(path);
+    }
+    let mut newest = None;
+    for entry in std::fs::read_dir(base)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some((kind, stamp)) = name.to_str().and_then(|s| s.split_once('-')) else {
+            continue;
+        };
+        if !matches!(kind, "Timed" | "Continuous" | "Spikes") {
+            continue;
+        }
+        let Ok(stamp) = stamp.parse::<u128>() else {
+            continue;
+        };
+        if entry.file_type()?.is_dir()
+            && entry.path().join("report.html").is_file()
+            && newest.as_ref().is_none_or(|(t, _)| stamp > *t)
+        {
+            newest = Some((stamp, entry.path()));
+        }
+    }
+    std::path::absolute(newest.map_or_else(|| base.to_owned(), |(_, p)| p))
 }
 fn expired(mode: CaptureMode, elapsed: Duration) -> bool {
     elapsed.as_secs() >= if mode == CaptureMode::Timed { 30 } else { 7200 }
@@ -64,6 +97,8 @@ impl Profiler {
     pub fn new(startup_vsync: bool) -> Self {
         Self {
             startup_vsync,
+            loading: false,
+            last_directory: None,
             tx: None,
             worker: None,
             start: None,
@@ -86,8 +121,8 @@ impl Profiler {
             ProfileAction::Stop => self.stop(status),
             ProfileAction::Open => {
                 #[cfg(windows)]
-                if let Err(e) = std::fs::create_dir_all(&base)
-                    .and_then(|_| std::process::Command::new("explorer.exe").arg(base).spawn())
+                if let Err(e) = capture_directory(&base, self.last_directory.as_deref())
+                    .and_then(|path| std::process::Command::new("explorer.exe").arg(path).spawn())
                 {
                     status.message = e.to_string();
                 }
@@ -98,12 +133,14 @@ impl Profiler {
                     .duration_since(UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_millis();
+                let destination = base.join(format!("{mode:?}-{timestamp}"));
                 let (tx, rx) = sync_channel(8192);
                 match std::thread::Builder::new()
                     .name("frame-report".into())
                     .spawn(move || report::run(&base, mode, timestamp, gpu, rx))
                 {
                     Ok(worker) => {
+                        self.last_directory = Some(destination);
                         self.worker = Some(worker);
                         self.tx = Some(tx);
                         self.start = Some(start);
@@ -202,11 +239,14 @@ impl App {
         map_ms: f64,
         metrics: FrameMetrics,
     ) {
+        let loading = std::mem::take(&mut self.profiler.loading);
         if self.profiler.start.is_none() {
             return;
         }
         let (skin, settings, library) = self.ui.profile_context();
-        let screen = if settings {
+        let screen = if loading {
+            "Loading"
+        } else if settings {
             "Settings"
         } else if library {
             "Library"
@@ -231,6 +271,7 @@ impl App {
         } else {
             self.settings.fps
         };
+        let precise_limiter = fps == 1000 && self.settings.precise_limiter;
         let scene = self
             .profiler
             .previous
@@ -242,6 +283,7 @@ impl App {
                     && s.skin == skin
                     && s.overlay == overlay
                     && s.fps == fps
+                    && s.precise_limiter == precise_limiter
                     && s.fullscreen == fullscreen
                     && s.width == size.x.round() as u32
                     && s.height == size.y.round() as u32
@@ -258,6 +300,7 @@ impl App {
                         .unwrap_or_default(),
                     skin: skin.into(),
                     fps,
+                    precise_limiter,
                     vsync: self.profiler.startup_vsync,
                     fullscreen,
                     width: size.x.round() as u32,
@@ -316,6 +359,24 @@ impl App {
 mod tests {
     use super::*;
     use std::{fs, io::Read};
+    #[test]
+    fn folder_opens_current_or_latest_complete_capture() {
+        let d = tempfile::tempdir().unwrap();
+        let base = folder(&d.path().join("Ritsu été"));
+        let target = || capture_directory(&base, None).unwrap();
+        assert_eq!(target(), base);
+        #[cfg(windows)]
+        assert!(!target().to_string_lossy().contains('/'));
+        for name in ["Timed-15", "Continuous-101", "Spikes-50", "other-800"] {
+            let path = base.join(name);
+            fs::create_dir(&path).unwrap();
+            fs::write(path.join("report.html"), "test").unwrap();
+        }
+        let current = base.join("Continuous-201");
+        fs::create_dir(&current).unwrap();
+        assert_eq!(target(), base.join("Continuous-101"));
+        assert_eq!(capture_directory(&base, Some(&current)).unwrap(), current);
+    }
     #[test]
     fn shortcut_records_live_metrics_even_with_overlay_disabled() {
         let dir = tempfile::tempdir().unwrap();
@@ -381,6 +442,7 @@ mod tests {
                 skin: "Argon".into(),
                 selection: (0, 0),
                 fps: 1000,
+                precise_limiter: false,
                 vsync: false,
                 fullscreen: true,
                 width: 1920,

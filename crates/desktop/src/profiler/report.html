@@ -33,7 +33,7 @@ const num=(p,i)=>parseFloat(gpu(p)[i])
 $('info').textContent=new Date(d.started_unix_ms).toLocaleString('fr')+'  ·  '+d.mode+'  ·  '+d.state+'  ·  '+d.saved_frames+' images détaillées  ·  '+d.dropped+' perdues  ·  '+(d.timeline.some(p=>p.gpu)?'NVIDIA 0':d.gpu_requested?'NVIDIA indisponible':'GPU non échantillonné')
 for(const g of d.groups){
  const s=g.context
- select.add(new Option([s.screen,s.map,s.skin,s.width+' × '+s.height,s.vsync?'VSync':s.fps?s.fps+' FPS':'Illimité','Dim '+s.dim_percent+'%',s.overlay,s.linking?'Indexation':''].filter(Boolean).join('  ·  '),g.id))
+ select.add(new Option([s.screen,s.map,s.skin,s.width+' × '+s.height,s.vsync?'VSync':s.fps?s.fps+' FPS'+(s.precise_limiter?' précis':''):'Illimité','Dim '+s.dim_percent+'%',s.overlay,s.linking?'Indexation':''].filter(Boolean).join('  ·  '),g.id))
 }
 let points=[],series=[]
 function inspect(){

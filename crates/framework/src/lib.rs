@@ -34,6 +34,7 @@ pub struct Audio {
     music_volume: f32,
     effects_volume: f32,
     fps_limit: Option<u32>,
+    precise_limiter: bool,
     fullscreen_change: Option<bool>,
     samples: HashMap<PathBuf, SamplesBuffer>,
     sample_count: usize,
@@ -61,6 +62,7 @@ impl Default for Audio {
             music_volume: 0.7,
             effects_volume: 1.0,
             fps_limit: None,
+            precise_limiter: false,
             fullscreen_change: None,
             samples: HashMap::new(),
             sample_count: 0,
@@ -298,6 +300,9 @@ impl Audio {
         }
     }
 
+    pub fn set_precise_limiter(&mut self, enabled: bool) {
+        self.precise_limiter = enabled;
+    }
     pub fn set_fps_limit(&mut self, limit: Option<u32>) {
         self.fps_limit = limit.filter(|fps| *fps > 0).map(|fps| fps.clamp(1, 1000));
     }
@@ -429,14 +434,19 @@ struct FramePacer {
 }
 
 impl FramePacer {
-    fn wait(&mut self, limit: Option<u32>) {
+    fn spin_window(fps: u32, precise: bool) -> Duration {
+        // At 1000 FPS a short OS sleep can overshoot the whole 1 ms frame.
+        Duration::from_micros(if precise && fps == 1000 { 600 } else { 300 })
+    }
+    fn wait(&mut self, limit: Option<u32>, precise: bool) {
         let now = Instant::now();
         if let (Some(last), Some(fps)) = (self.previous, limit) {
             let period = Duration::from_secs_f64(1.0 / fps as f64);
             let deadline = last + period;
             let remaining = deadline.saturating_duration_since(now);
-            if remaining > Duration::from_micros(300) {
-                std::thread::sleep(remaining - Duration::from_micros(300));
+            let guard = Self::spin_window(fps, precise);
+            if remaining > guard {
+                std::thread::sleep(remaining - guard);
             }
             while Instant::now() < deadline {
                 std::hint::spin_loop();
@@ -463,14 +473,17 @@ where
     }
 
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
-        let limit = {
+        let (limit, precise) = {
             let mut audio = self.audio.lock().unwrap();
             audio.input_scale = context.pixels_per_point();
-            audio.fps_limit
+            (
+                audio.fps_limit,
+                audio.precise_limiter && audio.clock.get().tick.is_some(),
+            )
         };
         // Input capture and simulation continue while the render thread waits.
         let start = Instant::now();
-        self.pacer.wait(limit);
+        self.pacer.wait(limit, precise);
         let elapsed = start.elapsed();
         self.audio.lock().unwrap().counters.wait_ms = elapsed.as_secs_f64() * 1000.;
         (self.callback)(context, &self.audio);
@@ -639,10 +652,13 @@ mod tests {
     #[test]
     fn frame_pacer_enforces_limit_and_can_remove_it() {
         let mut pacer = FramePacer::default();
-        pacer.wait(Some(100));
+        pacer.wait(Some(100), false);
         let first = pacer.previous.unwrap();
-        pacer.wait(Some(100));
+        pacer.wait(Some(100), false);
         assert!(pacer.previous.unwrap().duration_since(first) >= Duration::from_millis(10));
-        pacer.wait(None);
+        pacer.wait(None, true);
+        assert_eq!(FramePacer::spin_window(1000, true).as_micros(), 600);
+        assert_eq!(FramePacer::spin_window(1000, false).as_micros(), 300);
+        assert_eq!(FramePacer::spin_window(900, true).as_micros(), 300);
     }
 }

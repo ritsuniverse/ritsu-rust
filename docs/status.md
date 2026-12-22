@@ -69,6 +69,12 @@ Settings → Debug propose les captures de 30 s, continues ou limitées aux pics
 
 La chronologie distingue une chute de cadence et un pic isolé. Elle suit notamment la mémoire résidente du processus sous Windows, le nombre et la taille estimée des textures egui, les créations de textures du client, les échantillons audio et, sur option, la température, la charge, les fréquences, la VRAM utilisée et la limitation thermique du GPU NVIDIA 0. Une corrélation seule ne permet pas de conclure à une fuite ou à une cause thermique.
 
+## Limiteur et captures · 2026-12-22
+
+En partie, le mode de précision à 1 000 FPS augmente la durée maximale d’attente active de 300 à 600 µs. Il est facultatif. Un essai isolé avec les durées de travail estimées à partir de la capture a donné 934–939 FPS avec la marge initiale et environ 993 avec la marge étendue. Un test en jeu reste nécessaire pour évaluer la régularité, la consommation et la température.
+
+Les nouvelles captures classent l’image de démarrage d’une partie en Loading. Les anciennes captures incluaient le chargement dans Gameplay, ce qui déformait le maximum et les 1 % low. L’ouverture des profils passe un chemin absolu avec séparateurs Windows à l’Explorateur.
+
 ## Prochaines vérifications
 
 1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.

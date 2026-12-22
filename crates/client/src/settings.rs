@@ -426,6 +426,13 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                         }
                     });
             });
+            if settings.fps == 1000 {
+                ui.checkbox(&mut settings.precise_limiter, "Precise 1000 FPS limiter");
+                ui.colored_label(
+                    SECONDARY,
+                    "Reduces wake-up delays in gameplay. Uses more CPU and may increase heat.",
+                );
+            }
         }
         ui.checkbox(&mut settings.vsync, "Vertical sync");
         ui.colored_label(SECONDARY, "Vertical sync requires restarting Ritsu.");

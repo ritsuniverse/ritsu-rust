@@ -36,5 +36,6 @@ pub fn apply(s: &Settings, audio: &mut Audio) {
     audio.set_gameplay_keys(s.keys);
     audio.set_volumes(s.music, s.effects);
     audio.set_fps_limit(options(s).fps_limit);
+    audio.set_precise_limiter(s.precise_limiter);
     audio.set_fullscreen(s.fullscreen);
 }

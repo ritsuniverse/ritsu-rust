@@ -91,6 +91,7 @@ impl App {
         })
     }
     fn start(&mut self, audio: &mut Audio, replay: bool) -> Result<(), String> {
+        self.profiler.loading = true;
         self.lib.select_linked(self.selected)?;
         if self.sounds_dirty {
             audio.set_skin_sounds(self.ui.skin_sounds());
