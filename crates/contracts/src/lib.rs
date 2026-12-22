@@ -110,6 +110,7 @@ impl Stats {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub renderer: RendererPreference,
     pub performance: Performance,
     #[serde(deserialize_with = "read_bindings")]
     pub keys: [u16; 2],
@@ -127,7 +128,28 @@ pub struct Settings {
     pub music: f32,
     pub effects: f32,
     pub mouse_buttons: bool,
+    pub key_debounce: bool,
+    pub key_debounce_ms: u32,
+    pub show_hud: bool,
+    pub hit_animations: bool,
+    pub playfield_border: bool,
     pub dim: f32,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum RendererPreference {
+    #[default]
+    Automatic,
+    Vulkan,
+    DirectX12,
+}
+impl RendererPreference {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Automatic => "Automatic",
+            Self::Vulkan => "Vulkan",
+            Self::DirectX12 => "DirectX 12",
+        }
+    }
 }
 fn read_bindings<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u16; 2], D::Error> {
     #[derive(serde::Deserialize)]
@@ -162,7 +184,13 @@ impl Default for Settings {
             music: 1.,
             effects: 1.,
             mouse_buttons: true,
+            key_debounce: false,
+            key_debounce_ms: 15,
+            show_hud: true,
+            hit_animations: true,
+            playfield_border: false,
             dim: 0.78,
+            renderer: RendererPreference::Automatic,
             performance: Performance::Off,
         }
     }

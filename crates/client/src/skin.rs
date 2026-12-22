@@ -1,7 +1,5 @@
-use egui::{
-    Color32, ColorImage, Context, Mesh, Painter, Pos2, Rect, TextureHandle, TextureOptions, Vec2,
-    vec2,
-};
+use egui::{Color32, ColorImage, Context, Pos2, Rect, TextureHandle, TextureOptions, Vec2, vec2};
+use ritsu_framework::render::Painter;
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{Cursor, Read};
@@ -431,39 +429,19 @@ impl Skin {
             return false;
         };
         let size = sprite.logical_size * scale;
-        if rotate == 0. {
-            let rect = if centered {
-                Rect::from_center_size(center, size)
-            } else {
-                Rect::from_min_size(center, size)
-            };
-            painter.image(
-                texture.id(),
-                rect,
-                Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
-                tint,
-            );
+        let rect = if centered {
+            Rect::from_center_size(center, size)
         } else {
-            let mut mesh = Mesh::with_texture(texture.id());
-            let (sin, cos) = rotate.sin_cos();
-            for (uv, local) in [
-                ([0., 0.], vec2(0., 0.)),
-                ([1., 0.], vec2(size.x, 0.)),
-                ([1., 1.], size),
-                ([0., 1.], vec2(0., size.y)),
-            ] {
-                let local = if centered { local - size * 0.5 } else { local };
-                mesh.vertices.push(egui::epaint::Vertex {
-                    pos: center
-                        + vec2(local.x * cos - local.y * sin, local.x * sin + local.y * cos),
-                    uv: Pos2::new(uv[0], uv[1]),
-                    color: tint,
-                });
-            }
-            mesh.add_triangle(0, 1, 2);
-            mesh.add_triangle(0, 2, 3);
-            painter.add(egui::Shape::mesh(mesh));
-        }
+            Rect::from_min_size(center, size)
+        };
+        painter.sprite(
+            texture.id(),
+            rect,
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+            tint,
+            rotate,
+            center,
+        );
         true
     }
 
@@ -768,7 +746,7 @@ mod tests {
         let ctx = Context::default();
         let out = ctx.run(egui::RawInput::default(), |ctx| {
             skin.prepare(ctx);
-            let painter = ctx.layer_painter(egui::LayerId::background());
+            let painter = Painter::new(ctx.layer_painter(egui::LayerId::background()));
             assert!(skin.draw(
                 &painter,
                 "hitcircle",

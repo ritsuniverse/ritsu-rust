@@ -1,8 +1,9 @@
 // Argon visual references: osu.Game.Rulesets.Osu/Skinning/Argon and
 // osu.Game/Skinning/ArgonSkin.cs (ppy Pty Ltd, MIT).
 use crate::{duration, skin::Skin, theme::*};
-use egui::{Align2, Color32, Context, FontId, Mesh, Painter, Pos2, Rect, Stroke, Vec2, vec2};
+use egui::{Align2, Color32, Context, FontId, Pos2, Rect, Stroke, Vec2, vec2};
 use ritsu_contracts::{Kind, Object, Screen, View};
+use ritsu_framework::render::Painter;
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
 
@@ -45,7 +46,7 @@ impl Gameplay {
 
         self.skin.prepare(ctx);
         let screen = ctx.screen_rect();
-        let painter = ctx.layer_painter(egui::LayerId::background());
+        let painter = Painter::new(ctx.layer_painter(egui::LayerId::background()));
         let field = field(screen);
         let scale = field.width() / 512.0;
         let radius = view.radius * scale;
@@ -67,6 +68,14 @@ impl Gameplay {
             );
         }
 
+        if view.settings.playfield_border {
+            painter.rect_stroke(
+                field,
+                0,
+                Stroke::new(scale.max(1.), alpha(WHITE, 0.5)),
+                egui::StrokeKind::Outside,
+            );
+        }
         // Follow points are behind objects (including the connection to the last
         // judged object, retained only for the lifetime of those points).
         if let Some(first) = view.objects.first() {
@@ -147,18 +156,22 @@ impl Gameplay {
             }
         }
 
-        for &(position, result, when) in view.hits {
-            judgement(
-                &painter,
-                &self.skin,
-                point(field, position[0], position[1]),
-                radius,
-                scale,
-                result,
-                view.time_ms - when,
-            );
+        if view.settings.hit_animations {
+            for &(position, result, when) in view.hits {
+                judgement(
+                    &painter,
+                    &self.skin,
+                    point(field, position[0], position[1]),
+                    radius,
+                    scale,
+                    result,
+                    view.time_ms - when,
+                );
+            }
         }
-        hud(&painter, &self.skin, screen, field, view);
+        if view.settings.show_hud {
+            hud(&painter, &self.skin, screen, field, view);
+        }
 
         if view.screen == Screen::Playing {
             ctx.set_cursor_icon(egui::CursorIcon::None);
@@ -375,30 +388,7 @@ fn radial_disk(painter: &Painter, center: Pos2, radius: f32, stops: &[(f32, Colo
     if radius <= 0.0 {
         return;
     }
-    let sides = (radius * 1.4) as usize;
-    let sides = sides.clamp(24, 96) as u32;
-    let mut mesh = Mesh::default();
-    let antialias = [(1.0 + 0.7 / radius, Color32::TRANSPARENT)];
-    let fringe = if stops.last().is_some_and(|(_, color)| color.a() > 0) {
-        &antialias[..]
-    } else {
-        &[]
-    };
-    for &(fraction, colour) in stops.iter().chain(fringe) {
-        for i in 0..sides {
-            let angle = TAU * i as f32 / sides as f32;
-            mesh.colored_vertex(center + Vec2::angled(angle) * radius * fraction, colour);
-        }
-    }
-    for ring in 0..((stops.len() + fringe.len()).saturating_sub(1) as u32) {
-        let base = ring * sides;
-        for i in 0..sides {
-            let next = (i + 1) % sides;
-            mesh.add_triangle(base + i, base + next, base + sides + next);
-            mesh.add_triangle(base + i, base + sides + next, base + sides + i);
-        }
-    }
-    painter.add(egui::Shape::mesh(mesh));
+    painter.geometry().rings(center, stops, radius, radius);
 }
 
 fn hit_circle(
@@ -499,9 +489,9 @@ fn slider_track(
         (track_radius + aa, alpha(Color32::BLACK, opacity * 0.25)),
         (radius, Color32::TRANSPARENT),
     ];
-    let mut mesh = Mesh::default();
+    let mut mesh = painter.geometry();
     let mut section = |point: Pos2, axis: Vec2, connect: bool| {
-        let first = mesh.vertices.len() as u32;
+        let first = mesh.vertex_count();
         for (i, (r, c)) in stops.iter().enumerate() {
             mesh.colored_vertex(point + axis * *r, *c);
             if connect && i > 0 {
@@ -535,7 +525,6 @@ fn slider_track(
             section(p, Vec2::angled(angle), i != 0);
         }
     }
-    painter.add(mesh);
 }
 
 fn draw_object(

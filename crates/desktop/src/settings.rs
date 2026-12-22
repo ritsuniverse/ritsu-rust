@@ -3,6 +3,7 @@ use ritsu_framework::RunOptions;
 pub fn validate(s: &Settings) -> Result<(), String> {
     if s.keys[0] == s.keys[1]
         || s.keys.iter().any(|k| !ritsu_framework::keyboard::valid(*k))
+        || !(1..=50).contains(&s.key_debounce_ms)
         || !(-300..=300).contains(&s.offset_ms)
         || !(0.25..=3.).contains(&s.sensitivity)
         || !(0.5..=2.).contains(&s.cursor_scale)
@@ -27,6 +28,7 @@ pub fn load(dir: &std::path::Path) -> Result<Settings, String> {
 }
 pub fn options(s: &Settings) -> RunOptions {
     RunOptions {
+        renderer: s.renderer,
         vsync: s.vsync,
         fullscreen: s.fullscreen,
         fps_limit: (!s.vsync && s.fps != 0).then_some(s.fps),

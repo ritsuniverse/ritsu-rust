@@ -118,7 +118,37 @@ pub trait CallbackTrait: Send + Sync {
         render_pass: &mut wgpu::RenderPass<'static>,
         callback_resources: &CallbackResources,
     );
+
+    /// Paint using the texture bindings of the egui renderer.
+    fn paint_with_mesh_context(
+        &self,
+        info: PaintCallbackInfo,
+        render_pass: &mut wgpu::RenderPass<'static>,
+        callback_resources: &CallbackResources,
+        _mesh_context: &MeshCallbackContext<'_>,
+    ) {
+        self.paint(info, render_pass, callback_resources);
+    }
 }
+
+/// Read-only access to the renderer's native textured mesh state during callback painting.
+pub struct MeshCallbackContext<'a> {
+    renderer: &'a Renderer,
+}
+
+impl MeshCallbackContext<'_> {
+    /// Look up the current bind group for an egui texture ID.
+    pub fn texture(&self, id: epaint::TextureId) -> Option<&wgpu::BindGroup> {
+        self.renderer
+            .textures
+            .get(&id)
+            .map(|texture| &texture.bind_group)
+    }
+}
+
+/// Increments once for each renderer buffer update, including frames without mesh callbacks.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub struct MeshCallbackFrame(pub u64);
 
 /// Information about the screen used for rendering.
 pub struct ScreenDescriptor {
@@ -195,6 +225,8 @@ pub struct Renderer {
     samplers: HashMap<epaint::textures::TextureOptions, wgpu::Sampler>,
 
     dithering: bool,
+    output_depth_format: Option<wgpu::TextureFormat>,
+    msaa_samples: u32,
 
     /// Storage for resources shared with all invocations of [`CallbackTrait`]'s methods.
     ///
@@ -403,8 +435,20 @@ impl Renderer {
             next_user_texture_id: 0,
             samplers: HashMap::default(),
             dithering,
+            output_depth_format,
+            msaa_samples,
             callback_resources: CallbackResources::default(),
         }
+    }
+
+    /// Texture layout shared by normal egui meshes and compatible custom pipelines.
+    pub fn mesh_texture_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.texture_bind_group_layout
+    }
+
+    /// Render pass depth format, sample count and dithering settings for compatible pipelines.
+    pub fn mesh_pipeline_settings(&self) -> (Option<wgpu::TextureFormat>, u32, bool) {
+        (self.output_depth_format, self.msaa_samples, self.dithering)
     }
 
     /// Executes the egui renderer onto an existing wgpu renderpass.
@@ -528,7 +572,12 @@ impl Renderer {
                             1.0,
                         );
 
-                        cbfn.0.paint(info, render_pass, &self.callback_resources);
+                        cbfn.0.paint_with_mesh_context(
+                            info,
+                            render_pass,
+                            &self.callback_resources,
+                            &MeshCallbackContext { renderer: self },
+                        );
                     }
                 }
             }
@@ -851,6 +900,12 @@ impl Renderer {
         screen_descriptor: &ScreenDescriptor,
     ) -> Vec<wgpu::CommandBuffer> {
         profiling::function_scope!();
+
+        if let Some(frame) = self.callback_resources.get_mut::<MeshCallbackFrame>() {
+            frame.0 = frame.0.wrapping_add(1);
+        } else {
+            self.callback_resources.insert(MeshCallbackFrame(1));
+        }
 
         let screen_size_in_points = screen_descriptor.screen_size_in_points();
 

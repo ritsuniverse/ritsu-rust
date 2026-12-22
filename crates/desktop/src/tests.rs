@@ -455,6 +455,50 @@ fn raw_events_across_a_long_frame_match_individual_render_updates() {
 }
 
 #[test]
+fn raw_debounce_preserves_accepted_timestamps_across_updates() {
+    use ritsu_framework::{GameplayInput, GameplayInputKind::Button};
+    let run = |batched: bool| {
+        let (_temp, mut app) = map();
+        let chart = Chart::load(&app.lib.files[0]).unwrap();
+        let obj = &chart.objects[0];
+        let start = obj.start;
+        let events: Vec<_> = [
+            (0., true),
+            (7., false),
+            (12., true),
+            (14., false),
+            (22., true),
+            (30., false),
+        ]
+        .into_iter()
+        .map(|(offset, pressed)| GameplayInput {
+            ms: start + offset + 55.,
+            pos: obj.pos,
+            kind: Button { mask: 1, pressed },
+        })
+        .collect();
+        app.chart = Some(chart);
+        app.settings.key_debounce = true;
+        app.settings.offset_ms = 55;
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(512., 384.));
+        if batched {
+            app.raw_events(events, rect, start + 35.);
+        } else {
+            for event in events {
+                app.raw_events(vec![event], rect, event.ms - 55.);
+            }
+            app.raw_events(vec![], rect, start + 35.);
+        }
+        let frames: Vec<_> = app.frames.iter().map(|f| (f.ms - start, f.keys)).collect();
+        assert_eq!(frames, [(0., 1), (7., 0), (22., 1), (30., 0)]);
+        assert_eq!(app.game.stats.n300, 1);
+        assert_eq!(app.game.input.keys, 0);
+        (app.game.stats, app.frames)
+    };
+    assert_eq!(run(true), run(false));
+}
+
+#[test]
 fn settings_persist_and_invalid_edits_preserve_previous_values() {
     let legacy: Settings =
         serde_json::from_str(r#"{"keys":["Z","C"],"fps":1000,"fullscreen":true}"#).unwrap();

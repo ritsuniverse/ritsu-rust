@@ -1,6 +1,7 @@
 mod clock;
 mod input;
 pub mod keyboard;
+pub mod render;
 pub mod scene;
 pub mod scene_egui;
 mod sounds;
@@ -416,6 +417,7 @@ fn gain(volume: f32) -> f32 {
 /// restarting the native renderer; fullscreen and FPS cap can change live.
 #[derive(Clone, Copy, Debug)]
 pub struct RunOptions {
+    pub renderer: ritsu_contracts::RendererPreference,
     pub vsync: bool,
     pub fullscreen: bool,
     pub fps_limit: Option<u32>,
@@ -424,6 +426,7 @@ pub struct RunOptions {
 impl Default for RunOptions {
     fn default() -> Self {
         Self {
+            renderer: Default::default(),
             vsync: true,
             fullscreen: false,
             fps_limit: None,
@@ -567,6 +570,7 @@ pub fn run_shared(
             .with_min_inner_size([800.0, 600.0]),
         ..Default::default()
     };
+    render::configure(&mut options.wgpu_options, settings.renderer);
     // Keep VSync while limiting how many completed frames can queue for presentation.
     options.wgpu_options.desired_maximum_frame_latency = Some(1);
     options.wgpu_options.present_mode = if settings.vsync {
@@ -581,6 +585,7 @@ pub fn run_shared(
         options,
         Box::new(move |creation| {
             if let Some(state) = &creation.wgpu_render_state {
+                render::install(state);
                 let info = state.adapter.get_info();
                 eprintln!("Renderer {} {:?}", info.name, info.backend);
             }

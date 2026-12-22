@@ -1,2 +1,3 @@
 egui-wgpu 0.31.1, The egui contributors, https://github.com/emilk/egui/tree/1669e52a7ccfc3489c1b0999b9ed48894a0b3887/crates/egui-wgpu
 Distributed under Apache-2.0. Ritsu modified lib.rs, renderer.rs, setup.rs and winit.rs and added profiling_gpu.rs for optional render pass profiling.
+The Ritsu native mesh renderer uses the shared texture bindings and render pass settings exposed by renderer.rs. crates/framework/src/render/mesh.wgsl is adapted from egui.wgsl under Apache-2.0.

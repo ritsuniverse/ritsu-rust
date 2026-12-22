@@ -29,6 +29,7 @@ pub struct Profiler {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 struct Scene {
+    backend: &'static str,
     screen: String,
     selection: (usize, u64),
     map: String,
@@ -300,6 +301,7 @@ impl App {
             .cloned()
             .unwrap_or_else(|| {
                 Arc::new(Scene {
+                    backend: ritsu_framework::render::active_backend(),
                     selection,
                     screen: screen.into(),
                     map: map
@@ -444,6 +446,7 @@ mod tests {
     fn sample() -> Row {
         Row {
             scene: Arc::new(Scene {
+                backend: ritsu_framework::render::active_backend(),
                 screen: "Gameplay".into(),
                 map: "</script> & é".into(),
                 skin: "Argon".into(),

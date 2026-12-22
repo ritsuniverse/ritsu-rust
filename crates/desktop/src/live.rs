@@ -11,6 +11,7 @@ pub struct Live {
     pub bank: bank::Bank,
     pub rect: egui::Rect,
     pub settings: Settings,
+    pub debounce: KeyDebounce,
 }
 
 pub type Slot = Arc<Mutex<Option<Live>>>;
@@ -40,6 +41,7 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
                                     &mut state.frames,
                                     &state.chart,
                                     &state.settings,
+                                    &mut state.debounce,
                                     events,
                                     state.rect,
                                     now,
@@ -80,11 +82,41 @@ pub fn record(game: &mut Game, frames: &mut Vec<Frame>, chart: &Chart, f: Frame)
         frames.push(f)
     }
 }
+/// Tracks the last accepted release for each keyboard hit action. Suppressed
+/// presses never set the hit bit and therefore never enter the replay.
+#[derive(Default)]
+pub struct KeyDebounce {
+    released: [Option<f64>; 2],
+}
+impl KeyDebounce {
+    pub fn button(&mut self, keys: &mut u8, mask: u8, pressed: bool, ms: f64, settings: &Settings) {
+        if settings.key_debounce && (mask == 1 || mask == 2) {
+            let index = usize::from(mask - 1);
+            if pressed {
+                if self.released[index]
+                    .is_some_and(|last| ms - last < settings.key_debounce_ms as f64)
+                {
+                    return;
+                }
+            } else if *keys & mask != 0 {
+                self.released[index] = Some(ms);
+            }
+        }
+        if pressed {
+            *keys |= mask;
+        } else {
+            *keys &= !mask;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)] // Shared by the simulation worker and the inline replay harness.
 pub fn raw(
     game: &mut Game,
     frames: &mut Vec<Frame>,
     chart: &Chart,
     settings: &Settings,
+    debounce: &mut KeyDebounce,
     events: Vec<GameplayInput>,
     rect: egui::Rect,
     now: f64,
@@ -95,11 +127,7 @@ pub fn raw(
         f.pos = convert(event.pos, rect, settings.sensitivity);
         if let GameplayInputKind::Button { mask, pressed } = event.kind {
             if settings.mouse_buttons || mask < 4 {
-                if pressed {
-                    f.keys |= mask
-                } else {
-                    f.keys &= !mask
-                }
+                debounce.button(&mut f.keys, mask, pressed, event.ms, settings);
             }
         }
         record(game, frames, chart, f);
@@ -125,6 +153,7 @@ impl App {
             self.chart = Some(live.chart);
             self.bank = live.bank;
             self.frames = live.frames;
+            self.debounce = live.debounce;
         }
         self.frame(ctx, &mut audio);
         let map_ms = self.game.input.ms;
@@ -136,6 +165,7 @@ impl App {
                 bank: std::mem::take(&mut self.bank),
                 rect: ritsu_client::field(ctx.screen_rect()),
                 settings: self.settings.clone(),
+                debounce: std::mem::take(&mut self.debounce),
             })
         }
         let metrics = audio.take_metrics();
@@ -143,5 +173,48 @@ impl App {
         self.monitor
             .present(ctx, self.settings.performance, begin, metrics);
         self.profile_frame(ctx, begin, map_ms, metrics);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debounce_uses_each_keys_last_accepted_release_and_leaves_mouse_unchanged() {
+        let settings = Settings {
+            key_debounce: true,
+            key_debounce_ms: 15,
+            ..Default::default()
+        };
+        let mut filter = KeyDebounce::default();
+        let mut keys = 0;
+        filter.button(&mut keys, 1, true, 100., &settings);
+        assert_eq!(keys, 1);
+        filter.button(&mut keys, 1, false, 110., &settings);
+        filter.button(&mut keys, 1, true, 124., &settings);
+        assert_eq!(keys, 0);
+        filter.button(&mut keys, 2, true, 124., &settings);
+        assert_eq!(keys, 2);
+        filter.button(&mut keys, 1, false, 124., &settings);
+        filter.button(&mut keys, 1, true, 125., &settings);
+        assert_eq!(keys, 3);
+        filter.button(&mut keys, 4, true, 126., &settings);
+        filter.button(&mut keys, 4, false, 127., &settings);
+        filter.button(&mut keys, 4, true, 128., &settings);
+        assert_eq!(keys, 7);
+    }
+
+    #[test]
+    fn default_settings_accept_rapid_taps() {
+        let settings = Settings::default();
+        let mut filter = KeyDebounce::default();
+        let mut keys = 0;
+        filter.button(&mut keys, 1, true, 100., &settings);
+        filter.button(&mut keys, 1, false, 101., &settings);
+        filter.button(&mut keys, 1, true, 102., &settings);
+        assert_eq!(keys, 1);
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old, settings);
     }
 }

@@ -23,7 +23,7 @@ strong{font-size:22px;display:block}#inspect{min-height:74px;padding:10px 0}tabl
 <thead><tr><th>Temps map</th><th>Capture</th><th>FPS</th><th>p99 ms</th><th>CPU ms</th><th>Sim. ms</th><th>Limiteur ms</th><th>≥ 8 ms</th><th>GPU</th><th>Mémoire MHz</th><th>°C</th><th>Thermique SW</th><th>GPU ms</th><th>Draws</th><th>Triangles</th><th>P-state</th><th>W</th><th>VRAM active %</th><th>Limites</th></tr></thead><tbody id="rows"></tbody></table></section>
 <p>Chaque point couvre au plus une seconde de départ des images, ou une partie de seconde lors des changements d’écran. Les interruptions entre deux passages sont indiquées par une coupure. Le curseur donne les valeurs exactes de chaque série. Chaque courbe a sa propre échelle, de zéro au maximum indiqué.</p>
 <p>Les FPS mesurent la boucle du jeu. Le CPU couvre la préparation de l’image, sans la présentation. Le temps de simulation est cumulé sur le thread de jeu. Le délai des entrées s’arrête à la préparation de l’interface. Les pics concernent les intervalles entre deux images. Les menus ralentissent volontairement au repos.</p>
-<p>La passe GPU est chronométrée par wgpu si disponible, au plus 100 fois/s, avec retour différé. Les draws et triangles couvrent les maillages egui par image. VRAM active mesure le temps d’accès mémoire, sans mesurer le débit en Go/s.</p>
+<p>La passe GPU est chronométrée par wgpu si disponible, au plus 100 fois/s, avec retour différé. Les draws et triangles couvrent les maillages Ritsu et egui par image. VRAM active mesure le temps d’accès mémoire, sans mesurer le débit en Go/s.</p>
 <p>La mémoire des textures est estimée à partir des ressources egui. Le relevé NVIDIA facultatif concerne tout le GPU 0 et peut être décalé d’environ une seconde. Une limitation thermique simultanée est un indice, pas une preuve de causalité.</p>
 <script type="application/json" id="data">REPORT_DATA</script>
 <script>
@@ -36,7 +36,7 @@ const num=(p,i)=>parseFloat(gpu(p)[i])
 $('info').textContent=new Date(d.started_unix_ms).toLocaleString('fr')+'  ·  '+d.mode+'  ·  '+d.state+'  ·  '+d.saved_frames+' images détaillées  ·  '+d.dropped+' perdues  ·  '+(d.timeline.some(p=>p.gpu)?'NVIDIA 0':d.gpu_requested?'NVIDIA indisponible':'Sans relevé NVIDIA')
 for(const g of d.groups){
  const s=g.context
- select.add(new Option(['#'+g.id,s.screen,s.map,s.skin,s.width+' × '+s.height,s.vsync?'VSync':s.fps?s.fps+' FPS'+(s.precise_limiter?' précis':''):'Illimité','Dim '+s.dim_percent+'%',s.overlay,s.linking?'Indexation':''].filter(Boolean).join('  ·  '),g.id))
+ select.add(new Option(['#'+g.id,s.screen,s.backend,s.map,s.skin,s.width+' × '+s.height,s.vsync?'VSync':s.fps?s.fps+' FPS'+(s.precise_limiter?' précis':''):'Illimité','Dim '+s.dim_percent+'%',s.overlay,s.linking?'Indexation':''].filter(Boolean).join('  ·  '),g.id))
 }
 let points=[],series=[]
 function inspect(){

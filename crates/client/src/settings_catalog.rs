@@ -167,15 +167,8 @@ impl Category {
             Self::Controls => (
                 "GAME",
                 "Input",
-                "controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity",
+                "controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity key debounce anti-chatter filter double-taps rapid trigger chatter threshold",
                 &[
-                    (
-                        "Key debounce (anti-chatter)",
-                        &[
-                            "Filter double-taps (rapid trigger / chatter)",
-                            "Threshold (ms)",
-                        ],
-                    ),
                     (
                         "Mouse",
                         &[
@@ -211,7 +204,7 @@ impl Category {
             Self::Gameplay => (
                 "GAME",
                 "Gameplay",
-                "universal offset audio offset background dim gameplay cursor size",
+                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud",
                 &[
                     (
                         "General",
@@ -246,7 +239,6 @@ impl Category {
                     (
                         "HUD",
                         &[
-                            "HUD overlay visibility mode",
                             "Show replay settings overlay",
                             "Always show key overlay",
                             "Always show gameplay leaderboard",
@@ -284,11 +276,8 @@ impl Category {
             Self::Osu => (
                 "GAME",
                 "osu!",
-                "snaking in sliders snaking out sliders cursor trail",
-                &[(
-                    "Playfield",
-                    &["Hit animations", "Cursor ripples", "Playfield border style"],
-                )],
+                "snaking in sliders snaking out sliders cursor trail hit animations playfield border style",
+                &[("Playfield", &["Cursor ripples"])],
             ),
             Self::Taiko => (
                 "GAME",
@@ -426,7 +415,7 @@ impl Category {
             Self::Display => (
                 "LOOK & SOUND",
                 "Graphics",
-                "display renderer wgpu screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2",
+                "display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2",
                 &[
                     (
                         "Layout",

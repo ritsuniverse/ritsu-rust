@@ -28,6 +28,7 @@ struct App {
     chart: Option<Chart>,
     game: Game,
     frames: Vec<Frame>,
+    debounce: live::KeyDebounce,
     playback: Option<(usize, u64)>,
     error: Option<String>,
 }
@@ -86,6 +87,7 @@ impl App {
             chart: None,
             game: Game::default(),
             frames: vec![],
+            debounce: live::KeyDebounce::default(),
             playback: None,
             error,
         })
@@ -115,6 +117,7 @@ impl App {
         self.game = Game::default();
         self.game.allow_failure_playback = replay;
         self.frames = frames;
+        self.debounce = live::KeyDebounce::default();
         self.playback = playback;
         self.screen = Screen::Playing;
         self.error = None;
@@ -146,6 +149,7 @@ impl App {
                 settings::apply(&s, audio);
                 self.monitor.reset_mode();
                 self.settings = s;
+                self.debounce = live::KeyDebounce::default();
                 self.error = None;
             }
             Action::LinkLazer(path) => {
@@ -199,6 +203,7 @@ impl App {
             Action::Pause => {
                 audio.pause();
                 self.screen = Screen::Paused;
+                self.debounce = live::KeyDebounce::default();
                 if self.playback.is_none() {
                     self.record(Frame {
                         ms: live::time(
@@ -242,6 +247,7 @@ impl App {
             &mut self.frames,
             self.chart.as_ref().unwrap(),
             &self.settings,
+            &mut self.debounce,
             events,
             rect,
             now,
@@ -321,11 +327,8 @@ impl App {
                         }
                         _ => continue,
                     };
-                    if pressed {
-                        f.keys |= mask
-                    } else {
-                        f.keys &= !mask
-                    }
+                    self.debounce
+                        .button(&mut f.keys, mask, pressed, now, &self.settings);
                     self.record(f)
                 }
                 if let Some(p) = i.pointer.hover_pos().filter(|_| {

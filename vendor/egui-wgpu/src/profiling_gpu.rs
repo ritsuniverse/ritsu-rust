@@ -47,7 +47,8 @@ pub fn collect(enabled: bool) -> (u64, u64, Option<f64>) {
         )
     })
 }
-pub(crate) fn draw(n: u64) {
+/// Record a native indexed draw issued by egui or an application callback.
+pub fn draw(n: u64) {
     STATE.with_borrow_mut(|s| {
         if s.enabled {
             s.draws += 1;

@@ -381,6 +381,10 @@ pub fn lazer(root: PathBuf) -> Result<(), String> {
 }
 /// Exercise real Windows capture, settings persistence and a blocked render loop.
 pub fn live_test() -> Result<(), String> {
+    let before = ritsu_framework::render::drawn_batches();
+    let focus_timeout = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let timed_out = focus_timeout.clone();
+    let mut waiting = None;
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let base = dir.path().to_path_buf();
     let mut app = App::new(base.clone(), None)?;
@@ -388,6 +392,11 @@ pub fn live_test() -> Result<(), String> {
     let mut frame = 0;
     let mut capture = 0;
     let preferences = Settings {
+        renderer: if std::env::args_os().any(|s| s == "--dx12") {
+            RendererPreference::DirectX12
+        } else {
+            RendererPreference::Automatic
+        },
         keys: [160, 32],
         fullscreen: true,
         performance: Performance::Basic,
@@ -443,6 +452,27 @@ pub fn live_test() -> Result<(), String> {
             });
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
         }
+        // Fullscreen transitions can briefly leave a different window in front.
+        // Wait for genuine focus without disabling the client's pause-on-blur.
+        if (16..=35).contains(&frame) && (!ctx.input(|i| i.focused) || app.screen == Screen::Paused)
+        {
+            let since = waiting.get_or_insert_with(|| {
+                ctx.send_viewport_cmd(ViewportCommand::Focus);
+                std::time::Instant::now()
+            });
+            if since.elapsed().as_secs() >= 8 {
+                timed_out.store(true, std::sync::atomic::Ordering::Relaxed);
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+                return;
+            }
+            if ctx.input(|i| i.focused) && app.screen == Screen::Paused {
+                app.command(Action::Resume, &mut shared.lock().unwrap())
+                    .unwrap();
+            }
+            frame -= 1;
+            ctx.request_repaint_after(std::time::Duration::from_millis(20));
+            return;
+        }
         if frame == 16 {
             assert!(capture > 0);
             app = App::new(base.clone(), None).unwrap();
@@ -473,6 +503,11 @@ pub fn live_test() -> Result<(), String> {
             assert_eq!(capture, 3);
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
+        if frame == 35 && app.screen == Screen::Paused {
+            frame -= 1;
+            ctx.request_repaint();
+            return;
+        }
         if frame == 35 {
             let time = || {
                 slot.lock()
@@ -490,6 +525,12 @@ pub fn live_test() -> Result<(), String> {
             assert!(elapsed > 60.);
         }
     })?;
+    if focus_timeout.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("Live test needs foreground focus for gameplay".into());
+    }
+    let batches = ritsu_framework::render::drawn_batches() - before;
+    eprintln!("Ritsu native GPU batches: {batches}");
+    assert!(batches > 0, "gameplay must submit native batches");
     let path = std::fs::read_dir(dir.path().join("profiles/frame"))
         .unwrap()
         .next()

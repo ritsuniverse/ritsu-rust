@@ -183,6 +183,8 @@ impl SettingsPanel {
                                 ui.checkbox(&mut draft.snake_in, "Snaking in sliders");
                                 ui.checkbox(&mut draft.snake_out, "Snaking out sliders");
                                 ui.checkbox(&mut draft.trail, "Cursor trail");
+                                ui.checkbox(&mut draft.hit_animations, "Hit animations");
+                                ui.checkbox(&mut draft.playfield_border, "Show playfield border");
                             }),
                             Category::Library => part(ui, "Data folders", |ui| {
                                 ui.add_enabled_ui(self.can_manage, |ui| {
@@ -411,6 +413,16 @@ fn controls(
                 .suffix("×"),
         );
     });
+    part(ui, "Key debounce (anti-chatter)", |ui| {
+        ui.checkbox(
+            &mut settings.key_debounce,
+            "Filter double-taps (rapid trigger / chatter)",
+        );
+        ui.add_enabled_ui(settings.key_debounce, |ui| {
+            ui.label("Threshold");
+            ui.add(egui::Slider::new(&mut settings.key_debounce_ms, 1..=50).suffix(" ms"));
+        });
+    });
 }
 
 fn gameplay(ui: &mut Ui, settings: &mut Settings) {
@@ -438,6 +450,9 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
                 .step_by(0.1)
                 .suffix("×"),
         );
+    });
+    part(ui, "HUD", |ui| {
+        ui.checkbox(&mut settings.show_hud, "Show gameplay HUD");
     });
 }
 
@@ -480,7 +495,30 @@ fn audio(ui: &mut Ui, settings: &mut Settings) {
 fn display(ui: &mut Ui, settings: &mut Settings) {
     part(ui, "Screen", |ui| {
         subpart(ui, "WINDOW");
-        ui.add_enabled(false, egui::Button::new("Renderer   ·   wgpu"));
+        use ritsu_contracts::RendererPreference::*;
+        ui.label(format!(
+            "Renderer   ·   wgpu / {}",
+            ritsu_framework::render::active_backend()
+        ));
+        egui::ComboBox::from_id_salt("render_backend")
+            .selected_text(settings.renderer.label())
+            .show_ui(ui, |ui| {
+                for api in [Automatic, Vulkan, DirectX12] {
+                    if (api == DirectX12 && !cfg!(windows))
+                        || (api == Vulkan && cfg!(target_os = "macos"))
+                    {
+                        continue;
+                    }
+                    ui.selectable_value(&mut settings.renderer, api, api.label());
+                }
+                if cfg!(windows) {
+                    ui.add_enabled(false, egui::Label::new("DirectX 11 (unavailable)"));
+                }
+            });
+        ui.colored_label(
+            SECONDARY,
+            "Applies after restart. Uses another available API if needed.",
+        );
         ui.checkbox(&mut settings.fullscreen, "Fullscreen");
     });
     part(ui, "Frame rate", |ui| {
