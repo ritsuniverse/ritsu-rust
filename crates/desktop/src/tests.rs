@@ -456,10 +456,14 @@ fn raw_events_across_a_long_frame_match_individual_render_updates() {
 
 #[test]
 fn settings_persist_and_invalid_edits_preserve_previous_values() {
+    let legacy: Settings =
+        serde_json::from_str(r#"{"keys":["Z","C"],"fps":1000,"fullscreen":true}"#).unwrap();
+    assert_eq!(legacy.keys, [90, 67]);
+    assert!(legacy.fullscreen);
     let (dir, mut app) = map();
     let mut audio = Audio::default();
     let mut settings = Settings {
-        keys: ['A', 'S'],
+        keys: [161, 269],
         offset_ms: 65,
         sensitivity: 1.75,
         fullscreen: true,
@@ -469,7 +473,7 @@ fn settings_persist_and_invalid_edits_preserve_previous_values() {
     app.command(Action::Settings(settings.clone()), &mut audio)
         .unwrap();
     let expected = settings.clone();
-    settings.keys = ['R', 'R'];
+    settings.keys = [82, 82];
     app.command(Action::Settings(settings), &mut audio).unwrap();
     assert!(app.error.is_some());
     assert_eq!(settings::load(dir.path()).unwrap(), expected);

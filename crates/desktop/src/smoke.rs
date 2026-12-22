@@ -23,7 +23,86 @@ pub fn run() -> Result<(), String> {
     let mut capture = 0;
     let mut retries = Vec::new();
     let mut stage = 0;
-    ritsu_framework::run(move |ctx, audio| {
+    let bench = std::env::args_os().nth(1).is_some_and(|s| s == "--bench");
+    if let Some(root) = std::env::args_os().nth(3).filter(|_| bench) {
+        app.lib = lazer::load(dir.path().into(), std::path::Path::new(&root))?;
+        let query = std::env::args().nth(4).unwrap_or_default().to_lowercase();
+        let (index, map) = app
+            .lib
+            .maps
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| {
+                format!("{} {}", m.title, m.version)
+                    .to_lowercase()
+                    .contains(&query)
+            })
+            .max_by_key(|(_, m)| (m.count as f64 * 1e6 / m.duration_ms.max(10000.)) as u64)
+            .ok_or("No matching difficulty")?;
+        eprintln!(
+            "Benchmark {} [{}] {} objects",
+            map.title, map.version, map.count
+        );
+        app.selected = index;
+    }
+    let mut mark = started;
+    let mut last = started;
+    let mut intervals = Vec::new();
+    let mut wait = 0.;
+    let mut cpu = 0.;
+    let options = if bench {
+        app.settings.music = 0.;
+        app.settings.effects = 0.;
+        app.settings.fps = 1000;
+        app.settings.fullscreen = true;
+        app.settings.vsync = false;
+        settings::options(&app.settings)
+    } else {
+        Default::default()
+    };
+    ritsu_framework::run_with_options(options, move |ctx, audio| {
+        let begin = std::time::Instant::now();
+        if bench {
+            if frame > 33
+                && (audio.position_ms() > 20000. || ctx.input(|i| i.key_pressed(Key::Escape)))
+            {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+                return;
+            }
+            if frame == 0 {
+                settings::apply(&app.settings, audio);
+            }
+            let now = std::time::Instant::now();
+            let metrics = audio.take_metrics();
+            if frame <= 33 {
+                mark = now;
+            } else {
+                intervals.push((now - last).as_secs_f64() * 1000.);
+                wait += metrics.wait_ms;
+                if (now - mark).as_secs_f64() >= 1. {
+                    intervals.sort_by(f64::total_cmp);
+                    let n = intervals.len();
+                    eprintln!(
+                        "FPS {:.0} p50 {:.3} p99 {:.3} limiter {:.3} CPU {:.3} ms {:?}",
+                        n as f64 / (now - mark).as_secs_f64(),
+                        intervals[n / 2],
+                        intervals[n * 99 / 100],
+                        wait / n as f64,
+                        cpu / n as f64,
+                        ctx.input(|i| (
+                            i.viewport().fullscreen,
+                            i.screen_rect().size(),
+                            i.viewport().monitor_size
+                        ))
+                    );
+                    mark = now;
+                    intervals.clear();
+                    wait = 0.;
+                    cpu = 0.;
+                }
+            }
+            last = now;
+        }
         assert!(started.elapsed().as_secs() < 70, "integration timeout");
         frame += 1;
         ctx.input(|i| {
@@ -45,19 +124,27 @@ pub fn run() -> Result<(), String> {
                 }
             }
         });
-        let shot = || ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+        let shot = || {
+            if !bench {
+                ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+            }
+        };
         match frame {
             6 => shot(),
             18 => app.command(Action::Play, audio).unwrap(),
             20 => app.command(Action::Pause, audio).unwrap(),
             22 => app.command(Action::Resume, audio).unwrap(),
-            23..=32 => {
+            23..=32 if !bench => {
                 let start = std::time::Instant::now();
                 app.command(Action::Retry, audio).unwrap();
                 retries.push(start.elapsed());
             }
-            33 => eprintln!("Ten warm retries {retries:?}"),
+            33 if !bench => eprintln!("Ten warm retries {retries:?}"),
             _ => {}
+        }
+        if bench {
+            app.game.health.failed = false;
+            app.game.health.value = 1.;
         }
         ctx.input_mut(|i| {
             i.focused = true;
@@ -116,8 +203,15 @@ pub fn run() -> Result<(), String> {
             }
         }
         app.frame(ctx, audio);
+        if bench && frame > 33 {
+            cpu += begin.elapsed().as_secs_f64() * 1000.;
+        }
         assert!(app.error.is_none(), "{:?}", app.error);
         if app.screen == Screen::Results {
+            if bench {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+                return;
+            }
             result_frames += 1;
             if result_frames == 4 {
                 shot()
@@ -293,7 +387,8 @@ pub fn live_test() -> Result<(), String> {
     let mut frame = 0;
     let mut capture = 0;
     let preferences = Settings {
-        keys: ['D', 'F'],
+        keys: [160, 32],
+        fullscreen: true,
         performance: Performance::Basic,
         music: 0.25,
         effects: 0.5,
@@ -334,6 +429,17 @@ pub fn live_test() -> Result<(), String> {
             app.ui.open_settings(&app.settings);
         }
         if frame == 7 {
+            #[cfg(windows)]
+            ctx.input(|i| {
+                assert_eq!(i.viewport().fullscreen, Some(true));
+                if let Some(size) = i.viewport().monitor_size {
+                    assert!(
+                        (size - i.screen_rect().size()).length() < 2.,
+                        "fullscreen surface mismatch"
+                    );
+                    eprintln!("Fullscreen surface matches monitor {size:?}");
+                }
+            });
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
         }
         if frame == 16 {

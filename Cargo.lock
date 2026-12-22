@@ -2548,6 +2548,7 @@ dependencies = [
  "raw-window-handle",
  "rodio",
  "windows-sys 0.61.2",
+ "winit",
 ]
 
 [[package]]

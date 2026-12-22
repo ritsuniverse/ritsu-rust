@@ -49,17 +49,21 @@ impl Gameplay {
         let field = field(screen);
         let scale = field.width() / 512.0;
         let radius = view.radius * scale;
-        painter.rect_filled(screen, 0, Color32::from_rgb(5, 5, 9));
-        if let Some(bg) = self.background.texture(ctx) {
+        // The swapchain clears to black. Avoid a second full-screen layer under opaque maps.
+        let brightness = ((1.0 - view.settings.dim.clamp(0., 1.)) * 255.).round() as u8;
+        if !self.background.opaque {
+            painter.rect_filled(screen, 0, Color32::from_rgb(5, 5, 9));
+        }
+        if (brightness > 0 || !self.background.opaque)
+            && let Some(bg) = self.background.texture(ctx)
+        {
             let size = bg.size_vec2();
             let factor = (screen.width() / size.x).max(screen.height() / size.y);
             painter.image(
                 bg.id(),
                 Rect::from_center_size(screen.center(), size * factor),
                 Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
-                Color32::from_gray(
-                    ((1.0 - view.settings.dim.clamp(0.0, 1.0)) * 255.0).round() as u8
-                ),
+                Color32::from_gray(brightness),
             );
         }
 
@@ -129,7 +133,7 @@ impl Gameplay {
                 let name = self.skin.variant("approachcircle", object.combo_index);
                 if !self.skin.draw(
                     &painter,
-                    &name,
+                    name,
                     center,
                     radius / 64.0 * (1.0 + 3.0 * approach),
                     colour,
@@ -604,14 +608,14 @@ fn draw_object(
                 let base = skin.variant("sliderendcircle", object.combo_index);
                 if skin.draw(
                     painter,
-                    &base,
+                    base,
                     endpoint,
                     radius / 64.0,
                     alpha(color, opacity),
                 ) {
                     skin.draw(
                         painter,
-                        &skin.variant("sliderendcircleoverlay", object.combo_index),
+                        skin.variant("sliderendcircleoverlay", object.combo_index),
                         endpoint,
                         radius / 64.0,
                         alpha(WHITE, opacity),
@@ -683,7 +687,7 @@ fn draw_object(
         }
     }
     let base = if matches!(object.kind, Kind::Slider { .. })
-        && skin.has(&skin.variant("sliderstartcircle", object.combo_index))
+        && skin.has(skin.variant("sliderstartcircle", object.combo_index))
     {
         "sliderstartcircle"
     } else {
@@ -692,16 +696,23 @@ fn draw_object(
     let primary = skin.variant(base, object.combo_index);
     if skin.draw(
         painter,
-        &primary,
+        primary,
         center,
         radius / 64.0,
         alpha(color, opacity),
     ) {
-        let overlay = skin.variant(&format!("{base}overlay"), object.combo_index);
+        let overlay = skin.variant(
+            if base == "hitcircle" {
+                "hitcircleoverlay"
+            } else {
+                "sliderstartcircleoverlay"
+            },
+            object.combo_index,
+        );
         if !skin.overlay_above_number {
             skin.draw(
                 painter,
-                &overlay,
+                overlay,
                 center,
                 radius / 64.0,
                 alpha(WHITE, opacity),
@@ -720,7 +731,7 @@ fn draw_object(
         if skin.overlay_above_number {
             skin.draw(
                 painter,
-                &overlay,
+                overlay,
                 center,
                 radius / 64.0,
                 alpha(WHITE, opacity),

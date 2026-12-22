@@ -418,6 +418,25 @@ fn empty_library(ui: &mut Ui, view: &View<'_>) {
     );
 }
 
+pub fn pause_key(s: &ritsu_contracts::Settings) -> Key {
+    if !s.keys.contains(&27) {
+        Key::Escape
+    } else if !s.keys.contains(&121) {
+        Key::F10
+    } else {
+        Key::F8
+    }
+}
+pub fn retry_key(s: &ritsu_contracts::Settings) -> Key {
+    if !s.keys.contains(&82) {
+        Key::R
+    } else if !s.keys.contains(&120) {
+        Key::F9
+    } else {
+        Key::F8
+    }
+}
+
 fn map_summary(
     ui: &mut Ui,
     map: &MapInfo,
@@ -468,8 +487,8 @@ fn map_summary(
     ui.label(
         RichText::new(format!(
             "Aim with the mouse  ·  Hit with {} / {}{}",
-            settings.keys[0],
-            settings.keys[1],
+            ritsu_framework::keyboard::label(settings.keys[0]),
+            ritsu_framework::keyboard::label(settings.keys[1]),
             if settings.mouse_buttons {
                 " or click"
             } else {
@@ -480,9 +499,11 @@ fn map_summary(
         .color(TEXT),
     );
     ui.label(
-        RichText::new(
-            "Hold and follow sliders  ·  Spin while holding  ·  Esc to pause  ·  R to retry",
-        )
+        RichText::new(format!(
+            "Hold and follow sliders  ·  Spin while holding  ·  {} to pause  ·  {} to retry",
+            pause_key(settings).name(),
+            retry_key(settings).name()
+        ))
         .color(SECONDARY),
     );
     ui.add_space(18.);

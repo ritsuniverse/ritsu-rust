@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 pub(super) struct Background {
     path: Option<PathBuf>,
     pending: Option<ColorImage>,
+    pub opaque: bool,
     texture: Option<TextureHandle>,
 }
 impl Background {
@@ -15,6 +16,10 @@ impl Background {
         self.path = path.map(Path::to_owned);
         self.texture = None;
         self.pending = path.and_then(decode);
+        self.opaque = self
+            .pending
+            .as_ref()
+            .is_some_and(|image| image.pixels.iter().all(|pixel| pixel.a() == 255));
     }
     pub fn texture(&mut self, ctx: &Context) -> Option<&TextureHandle> {
         if let Some(img) = self.pending.take() {

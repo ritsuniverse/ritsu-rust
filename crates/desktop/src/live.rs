@@ -113,7 +113,11 @@ pub fn raw(
 impl App {
     pub fn spawn_frame(&mut self, ctx: &Context, shared: &Arc<Mutex<Audio>>, slot: &Slot) {
         let begin = std::time::Instant::now();
-        self.monitor.shortcut(ctx, self.settings.performance);
+        let keys = self.settings.keys;
+        let shortcut_bound = keys.contains(&122) && (keys.contains(&162) || keys.contains(&163));
+        if self.screen != Screen::Playing || !shortcut_bound {
+            self.monitor.shortcut(ctx, self.settings.performance);
+        }
         let mut audio = shared.lock().unwrap();
         if let Some(live) = slot.lock().unwrap().take() {
             self.game = live.game;

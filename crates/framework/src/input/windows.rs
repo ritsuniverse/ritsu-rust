@@ -401,7 +401,7 @@ fn current_held(keys: [u16; 2]) -> u8 {
         .into_iter()
         .enumerate()
         .fold(0, |mask, (index, key)| {
-            if unsafe { GetAsyncKeyState(key as i32) } < 0 {
+            if unsafe { GetAsyncKeyState((key & 255) as i32) } < 0 {
                 mask | (1 << index)
             } else {
                 mask
@@ -437,7 +437,7 @@ fn poll_cursor(
         *last_position = Some(pos);
     }
     for (index, key) in [VK_LBUTTON, VK_RBUTTON].into_iter().enumerate() {
-        let pressed = unsafe { GetAsyncKeyState(key as i32) } < 0;
+        let pressed = unsafe { GetAsyncKeyState((key & 255) as i32) } < 0;
         if let Some(kind) = held.transition(4 << index, pressed) {
             events[index + 1] = Some(RawEvent {
                 at,
@@ -492,7 +492,12 @@ fn raw_events(
         {
             // The type and size are checked before reading the union.
             let keyboard = unsafe { input.data.keyboard };
-            let Some(index) = keys.iter().position(|key| *key == keyboard.VKey) else {
+            let code = crate::keyboard::normalize(
+                keyboard.VKey,
+                keyboard.MakeCode,
+                keyboard.Flags & RI_KEY_E0 as u16 != 0,
+            );
+            let Some(index) = keys.iter().position(|key| *key == code) else {
                 return result;
             };
             let mask = 1 << index;

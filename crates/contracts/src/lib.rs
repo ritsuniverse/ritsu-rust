@@ -88,7 +88,8 @@ impl Stats {
 #[serde(default)]
 pub struct Settings {
     pub performance: Performance,
-    pub keys: [char; 2],
+    #[serde(deserialize_with = "read_bindings")]
+    pub keys: [u16; 2],
     pub offset_ms: i32,
     pub sensitivity: f32,
     pub cursor_scale: f32,
@@ -100,10 +101,25 @@ pub struct Settings {
     pub mouse_buttons: bool,
     pub dim: f32,
 }
+fn read_bindings<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u16; 2], D::Error> {
+    #[derive(serde::Deserialize)]
+    #[serde(untagged)]
+    enum Bindings {
+        Codes([u16; 2]),
+        Legacy([char; 2]),
+    }
+    match <Bindings as serde::Deserialize>::deserialize(d)? {
+        Bindings::Codes(keys) => Ok(keys),
+        Bindings::Legacy(keys) if keys.iter().all(char::is_ascii_uppercase) => {
+            Ok(keys.map(|c| c as u16))
+        }
+        _ => Err(serde::de::Error::custom("Invalid legacy key binding")),
+    }
+}
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            keys: ['Z', 'X'],
+            keys: [90, 88],
             offset_ms: 0,
             sensitivity: 1.,
             cursor_scale: 1.,

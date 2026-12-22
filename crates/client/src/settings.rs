@@ -1,6 +1,7 @@
 use crate::theme::*;
 use egui::{Context, RichText, Ui};
 use ritsu_contracts::{Action, Performance, Settings};
+use ritsu_framework::keyboard;
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 enum Category {
@@ -45,24 +46,40 @@ impl SettingsPanel {
         let Some(draft) = self.draft.as_mut() else {
             return Action::None;
         };
-        let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
-        let mut close = escape && self.binding.is_none();
-        if let Some(index) = self.binding {
-            if escape {
-                self.binding = None;
-                self.binding_error = None;
-            } else if let Some(key) = ctx.input(|input| {
-                input.events.iter().find_map(|event| match event {
+        let escape = ctx.input(|input| {
+            input.events.iter().any(|e| {
+                matches!(
+                    e,
                     egui::Event::Key {
-                        key,
+                        key: egui::Key::Escape,
                         pressed: true,
                         repeat: false,
-                        modifiers,
                         ..
-                    } if !modifiers.ctrl && !modifiers.alt && !modifiers.mac_cmd => Some(*key),
-                    _ => None,
+                    }
+                )
+            })
+        });
+        let mut close = escape && self.binding.is_none();
+        if let Some(index) = self.binding {
+            if !ctx.input(|i| i.focused) {
+                self.binding = None;
+            } else if let Some(key) = keyboard::take().or_else(|| {
+                ctx.input(|i| {
+                    i.events.iter().find_map(|e| match e {
+                        egui::Event::Key {
+                            key,
+                            pressed: true,
+                            repeat: false,
+                            ..
+                        } => keyboard::fallback(*key),
+                        _ => None,
+                    })
                 })
             }) {
+                ctx.input_mut(|i| {
+                    i.events
+                        .retain(|e| !matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)))
+                });
                 match binding_key(key, draft.keys[1 - index]) {
                     Ok(key) => {
                         draft.keys[index] = key;
@@ -155,6 +172,7 @@ impl SettingsPanel {
                     }
                 });
             });
+        keyboard::arm(self.binding.is_some() && !apply && !close);
         if apply {
             return Action::Settings(self.draft.take().unwrap());
         }
@@ -194,22 +212,11 @@ fn subpart(ui: &mut Ui, title: &str) {
     ui.label(RichText::new(title).size(12.0).strong().color(SECONDARY));
 }
 
-fn binding_key(key: egui::Key, other: char) -> Result<char, &'static str> {
-    let name = key.name();
-    let Some(letter) = name
-        .chars()
-        .next()
-        .filter(|c| name.len() == 1 && c.is_ascii_uppercase())
-    else {
-        return Err("Choose a letter from A to Z.");
-    };
-    if letter == 'R' {
-        return Err("R is reserved for retry.");
-    }
-    if letter == other {
+fn binding_key(code: u16, other: u16) -> Result<u16, &'static str> {
+    if code == other {
         return Err("This key is already assigned to the other hit.");
     }
-    Ok(letter)
+    Ok(code)
 }
 
 fn controls(
@@ -228,7 +235,7 @@ fn controls(
                 let label = if selected {
                     "Press a key…".into()
                 } else {
-                    key.to_string()
+                    keyboard::label(*key)
                 };
                 if ui
                     .add_sized(
@@ -240,7 +247,7 @@ fn controls(
                         }))
                         .fill(if selected { PINK } else { CONTROL }),
                     )
-                    .on_hover_text("Click, then press a letter")
+                    .on_hover_text("Click, then press a key")
                     .clicked()
                 {
                     *binding = Some(index);
@@ -249,7 +256,10 @@ fn controls(
             });
         }
         if binding.is_some() {
-            ui.colored_label(SECONDARY, "A–Z · Esc to cancel");
+            if ui.button("Cancel binding").clicked() {
+                *binding = None;
+                *error = None;
+            }
             if let Some(message) = *error {
                 ui.colored_label(PINK, message);
             }
@@ -343,7 +353,9 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                 egui::ComboBox::from_id_salt("fps_limit")
                     .selected_text(fps_label(settings.fps))
                     .show_ui(ui, |ui| {
-                        for fps in [30, 60, 120, 144, 165, 240, 360, 480, 1000, 0] {
+                        for fps in [
+                            30, 60, 120, 144, 165, 240, 360, 480, 600, 720, 800, 900, 1000, 0,
+                        ] {
                             ui.selectable_value(&mut settings.fps, fps, fps_label(fps));
                         }
                     });
@@ -396,13 +408,24 @@ fn fps_label(fps: u32) -> String {
 mod tests {
     use super::*;
     #[test]
-    fn bindings_exclude_retry_and_duplicate_keys() {
-        assert!(binding_key(egui::Key::R, 'X').is_err());
-        assert!(binding_key(egui::Key::X, 'X').is_err());
-        assert!(binding_key(egui::Key::Space, 'X').is_err());
-        assert_eq!(binding_key(egui::Key::Z, 'X'), Ok('Z'));
+    fn bindings_allow_non_letters_and_reject_duplicates() {
+        assert_eq!(binding_key(82, 88), Ok(82));
+        assert!(binding_key(88, 88).is_err());
+        assert_eq!(binding_key(32, 88), Ok(32));
     }
-
+    #[test]
+    fn gameplay_shortcuts_remain_reachable() {
+        for keys in [[27, 82], [27, 121], [82, 120], [27, 119], [82, 119]] {
+            let s = Settings {
+                keys,
+                ..Default::default()
+            };
+            assert_ne!(crate::pause_key(&s), crate::retry_key(&s));
+            for key in [crate::pause_key(&s), crate::retry_key(&s)] {
+                assert!(!keys.contains(&keyboard::fallback(key).unwrap()));
+            }
+        }
+    }
     #[test]
     fn click_then_key_rebinds_without_opening_a_list() {
         let ctx = Context::default();
@@ -450,7 +473,7 @@ mod tests {
             );
         }
         assert_eq!(panel.binding, Some(0));
-        for key in [egui::Key::X, egui::Key::D] {
+        for key in [egui::Key::X, egui::Key::Space] {
             frame(
                 &mut panel,
                 vec![egui::Event::Key {
@@ -466,7 +489,7 @@ mod tests {
             }
         }
         assert_eq!(panel.binding, None);
-        assert_eq!(panel.draft.unwrap().keys, ['D', 'X']);
+        assert_eq!(panel.draft.unwrap().keys, [32, 88]);
     }
 
     #[test]

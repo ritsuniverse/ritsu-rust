@@ -75,6 +75,7 @@ pub(super) struct Skin {
     pub combo_overlap: f32,
     animation_fps: f64,
     sprites: HashMap<String, Sprite>,
+    variants: HashMap<String, Vec<String>>,
     animation_counts: HashMap<String, usize>,
     sounds: BTreeMap<String, Vec<u8>>,
     pub active: bool,
@@ -190,6 +191,31 @@ impl Skin {
                     );
                     break;
                 }
+            }
+        }
+        // Resolve fallback slots once per loaded skin, not once per visible object per frame.
+        for &base in GRAPHICS {
+            let available: Vec<_> = (1..=8)
+                .map(|i| format!("{base}{i}"))
+                .filter(|key| skin.has(key))
+                .collect();
+            if !available.is_empty() {
+                let count = if skin.combos.is_empty() {
+                    8
+                } else {
+                    skin.combos.len()
+                };
+                let slots = (0..count)
+                    .map(|i| {
+                        let name = format!("{base}{}", i + 1);
+                        if skin.has(&name) {
+                            name
+                        } else {
+                            available[i % available.len()].clone()
+                        }
+                    })
+                    .collect();
+                skin.variants.insert(base.into(), slots);
             }
         }
         for (base, separator) in [
@@ -350,29 +376,11 @@ impl Skin {
         self.sprites.contains_key(name)
     }
 
-    pub fn variant(&self, base: &str, index: usize) -> String {
-        let count = if self.combos.is_empty() {
-            8
-        } else {
-            self.combos.len()
-        };
-        let variant = format!("{base}{}", index % count + 1);
-        if self.has(&variant) {
-            variant
-        } else {
-            // Torii cycles through shipped variant slots when the colour's own slot is absent.
-            let available: Vec<_> = (1..=8)
-                .map(|slot| format!("{base}{slot}"))
-                .filter(|name| self.has(name))
-                .collect();
-            if available.is_empty() {
-                base.to_owned()
-            } else {
-                available[(index % count) % available.len()].clone()
-            }
-        }
+    pub fn variant<'a>(&'a self, base: &'a str, index: usize) -> &'a str {
+        self.variants
+            .get(base)
+            .map_or(base, |slots| slots[index % slots.len()].as_str())
     }
-
     pub fn frame(&self, base: &str, elapsed: f64, separator: &str) -> String {
         let count = self.animation_counts.get(base).copied().unwrap_or(0);
         if count == 0 {

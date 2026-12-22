@@ -55,6 +55,14 @@ Les touches se configurent au clic. Ctrl + F11 bascule le graphe en session. Les
 
 Le dessin legacy tient mieux compte des dimensions des textures, du rayon et du bord des sliders, du grossissement du curseur et de la traînée. Les effets additifs, certaines animations de la balle et du cercle de suivi, les éléments absents et les réglages de l’atelier peuvent encore différer du C#.
 
+## Clavier et cadence · 2026-12-22
+
+Le profil accepte toujours les anciennes lettres et écrit désormais des codes de touches. La capture utilise les messages de la fenêtre active pendant la réaffectation. Le jeu Windows normalise les codes Raw Input. Certaines touches système peuvent être interceptées. Le plein écran s’applique après création de la fenêtre, pour éviter une surface de 1 280 × 800 malgré un état plein écran positif.
+
+Le test --bench sur RAISE MY SWORD [RAISE MY HOPE] avec WhiteCat en 1 920 × 1 080 a reproduit la chute à environ 350 FPS. Passer la file de présentation de une à deux images n’a pas résolu le problème. Retour à une image. Le client évite désormais de remplir deux fois l’écran derrière un fond opaque, ignore sa texture à 100 % d’assombrissement et précalcule les variantes du skin.
+
+Sur un essai après ces changements, 909–935 FPS puis 415–440 FPS. Le passage coïncide avec une baisse de fréquence mémoire de 6 001 à 810 MHz et une occupation GPU passant de 31–34 % à 96–100 %. Le pilote NVIDIA signalait une limitation thermique pendant les deux phases. Ces mesures locales ne garantissent pas la cadence sur une autre machine ou en jeu manuel. Aucune modification du pilote.
+
 ## Prochaines vérifications
 
 1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.

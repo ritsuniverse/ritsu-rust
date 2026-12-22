@@ -1,5 +1,6 @@
 mod clock;
 mod input;
+pub mod keyboard;
 pub mod scene;
 pub mod scene_egui;
 mod sounds;
@@ -310,7 +311,7 @@ impl Audio {
     pub fn set_gameplay_keys(&mut self, keys: [u16; 2]) {
         if self.gameplay_keys == keys
             || keys[0] == keys[1]
-            || keys.iter().any(|key| !(8..=254).contains(key))
+            || keys.iter().any(|key| !keyboard::valid(*key))
         {
             return;
         }
@@ -457,6 +458,10 @@ impl<F> eframe::App for Application<F>
 where
     F: FnMut(&egui::Context, &Arc<Mutex<Audio>>),
 {
+    fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
+        [0., 0., 0., 1.]
+    }
+
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         let limit = {
             let mut audio = self.audio.lock().unwrap();
@@ -541,7 +546,8 @@ pub fn run_shared(
         viewport: egui::ViewportBuilder::default()
             .with_title("Ritsu")
             .with_inner_size([1280.0, 800.0])
-            .with_fullscreen(settings.fullscreen)
+            // On Windows an explicit size can override borderless fullscreen at creation.
+            // Apply the native transition once the window exists.
             .with_min_inner_size([800.0, 600.0]),
         ..Default::default()
     };
@@ -552,12 +558,21 @@ pub fn run_shared(
     } else {
         eframe::wgpu::PresentMode::AutoNoVsync
     };
+    #[cfg(windows)]
+    keyboard::install(&mut options);
     eframe::run_native(
         "Ritsu",
         options,
         Box::new(move |creation| {
+            if let Some(state) = &creation.wgpu_render_state {
+                let info = state.adapter.get_info();
+                eprintln!("Renderer {} {:?}", info.name, info.backend);
+            }
             let mut audio = Audio::default();
             audio.set_fps_limit(settings.fps_limit);
+            if settings.fullscreen {
+                audio.set_fullscreen(true);
+            }
             #[cfg(windows)]
             {
                 use raw_window_handle::{HasWindowHandle, RawWindowHandle};

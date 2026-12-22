@@ -299,19 +299,18 @@ impl App {
                             pressed,
                             repeat: false,
                             ..
-                        } => (
-                            if let Some(i) = self
-                                .settings
-                                .keys
-                                .iter()
-                                .position(|k| key.name() == k.to_string())
-                            {
-                                1 << i
-                            } else {
-                                continue;
-                            },
-                            pressed,
-                        ),
+                        } => {
+                            (
+                                if let Some(i) = self.settings.keys.iter().position(|k| {
+                                    ritsu_framework::keyboard::fallback(key) == Some(*k)
+                                }) {
+                                    1 << i
+                                } else {
+                                    continue;
+                                },
+                                pressed,
+                            )
+                        }
                         _ => continue,
                     };
                     if pressed {
@@ -361,10 +360,11 @@ impl App {
         let mut command = Action::None;
         if self.screen == Screen::Playing {
             if audio.gameplay_input_focus_lost()
-                || ctx.input(|i| !i.focused || i.key_pressed(Key::Escape))
+                || ctx
+                    .input(|i| !i.focused || i.key_pressed(ritsu_client::pause_key(&self.settings)))
             {
                 command = Action::Pause
-            } else if ctx.input(|i| i.key_pressed(Key::R)) {
+            } else if ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings))) {
                 command = Action::Retry
             } else {
                 self.advance(ctx, audio)
@@ -453,7 +453,7 @@ fn main() -> Result<(), String> {
     }
     if std::env::args_os()
         .nth(1)
-        .is_some_and(|arg| arg == "--self-test" || arg == "--self-test-fail")
+        .is_some_and(|arg| arg == "--bench" || arg == "--self-test" || arg == "--self-test-fail")
     {
         return smoke::run();
     }

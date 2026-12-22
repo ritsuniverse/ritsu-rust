@@ -2,7 +2,7 @@ use super::*;
 use ritsu_framework::RunOptions;
 pub fn validate(s: &Settings) -> Result<(), String> {
     if s.keys[0] == s.keys[1]
-        || s.keys.iter().any(|k| !k.is_ascii_uppercase() || *k == 'R')
+        || s.keys.iter().any(|k| !ritsu_framework::keyboard::valid(*k))
         || !(-300..=300).contains(&s.offset_ms)
         || !(0.25..=3.).contains(&s.sensitivity)
         || !(0.5..=2.).contains(&s.cursor_scale)
@@ -11,9 +11,7 @@ pub fn validate(s: &Settings) -> Result<(), String> {
             .iter()
             .any(|v| !(0.0..=1.0).contains(v))
     {
-        return Err(
-            "Invalid settings. Use two different keys (A-Z except R) and valid ranges.".into(),
-        );
+        return Err("Invalid settings. Use two different keys and valid ranges.".into());
     }
     Ok(())
 }
@@ -35,7 +33,7 @@ pub fn options(s: &Settings) -> RunOptions {
     }
 }
 pub fn apply(s: &Settings, audio: &mut Audio) {
-    audio.set_gameplay_keys(s.keys.map(|k| k as u16));
+    audio.set_gameplay_keys(s.keys);
     audio.set_volumes(s.music, s.effects);
     audio.set_fps_limit(options(s).fps_limit);
     audio.set_fullscreen(s.fullscreen);

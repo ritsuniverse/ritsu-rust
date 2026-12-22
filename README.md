@@ -12,16 +12,16 @@ Open folder lit des fichiers .osu standard extraits et leur audio local MP3, WAV
 
 ## Régler le jeu
 
-Ouvrir **Settings** dans Song select ou pendant la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. Échap ou **Back** annule les changements en cours.
+Ouvrir **Settings** dans Song select ou pendant la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. Hors capture, Échap ou **Back** annule les changements en cours.
 
-- **Controls** — cliquer sur la touche de **Hit 1** ou **Hit 2**, puis appuyer sur la lettre souhaitée. Échap interrompt la capture. Confirmer avec **Apply**. Ce panneau permet de choisir deux lettres distinctes (Z/X par défaut, R réservé au retry), les boutons de souris et la sensibilité. Le stylet passe par le curseur Windows. Pour une tablette en position absolue, commencer à 1×. En dessous de 1×, la sensibilité remonte vers les bords pour garder tout le terrain accessible.
+- **Controls** — cliquer sur la touche de **Hit 1** ou **Hit 2**, puis appuyer sur la touche souhaitée. **Cancel binding** interrompt la capture. Confirmer avec **Apply**. Utiliser deux touches distinctes (Z/X par défaut). Windows distingue notamment les modificateurs gauche/droite et le pavé numérique. Les touches interceptées par Windows ou le matériel et le repli sans Raw Input peuvent limiter la prise en charge. Si Échap ou R est affecté à la frappe, la pause passe à F10 ou le retry à F9, avec F8 en cas de conflit. La sélection indique les touches actives. Ce panneau règle aussi les boutons de souris et la sensibilité. Le stylet passe par le curseur Windows. Pour une tablette en position absolue, commencer à 1×. En dessous de 1×, la sensibilité remonte vers les bords pour garder tout le terrain accessible.
 - **Gameplay** règle la taille du curseur, l’assombrissement et le décalage entre −300 et +300 ms. Une valeur positive retarde les objets par rapport au son. Après un changement en pause, recommencer la map pour un essai à décalage constant.
 - **Audio** sépare musique et effets. Les samples de map ont priorité sur le skin. Les banques normal, soft et drum, les suffixes, les fichiers personnalisés et les volumes par objet sont pris en charge pour les frappes et les points de slider. Les boucles continues restent à compléter.
 - **Display** propose plein écran et limite de 30 à 1 000 FPS ou illimitée. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows.
 
 ### Mesurer les performances
 
-Dans **Display → Performance statistics**, choisir **Off** (par défaut), **FPS**, **Basic** ou **Advanced**. **Ctrl + F11** ouvre le graphe puis rétablit le choix précédent. Si Advanced est enregistré, le raccourci masque et réaffiche le graphe. Faire les mesures en partie, les menus au repos ralentissent volontairement.
+Dans **Display → Performance statistics**, choisir **Off** (par défaut), **FPS**, **Basic** ou **Advanced**. **Ctrl + F11** ouvre le graphe puis rétablit le choix précédent. Si Advanced est enregistré, le raccourci masque et réaffiche le graphe. Si Ctrl et F11 sont tous deux affectés aux frappes, ouvrir le graphe avant la partie. Faire les mesures en partie, les menus au repos ralentissent volontairement.
 
 **Basic** affiche les FPS, la durée moyenne d’une image et **Input to UI**, le délai maximal entre l’horodatage d’une entrée native et la préparation de l’interface côté CPU sur la dernière seconde. Un tiret indique qu’aucune entrée native n’a été mesurée. La présentation GPU et l’écran ne sont pas inclus.
 
@@ -71,6 +71,12 @@ Les deux moteurs reçoivent les mêmes événements. L’adaptateur C# sans fen�
 `./target/Ritsu-Windows/ritsu-desktop.exe --self-test-live` vérifie les paramètres et une interruption volontaire du rendu avec un profil temporaire. Garder la fenêtre au premier plan.
 
 [Suivi des vérifications](docs/status.md) · [Plan approuvé](docs/ritsu-rust-mvp.md) · [Plan général](docs/ritsu-rust.md)
+
+### Mesure reproductible sous Windows
+
+Depuis le dossier du jeu, lancer `./ritsu-desktop.exe --bench` pour la démo, ou `./ritsu-desktop.exe --bench "chemin du skin" "$env:APPDATA\osu" "titre difficulté"` dans PowerShell. Le dernier argument filtre une partie du titre et de la difficulté concaténés. Sans filtre, la difficulté de plus forte densité moyenne est choisie.
+
+Le test utilise un profil temporaire, une visée synthétique, une vie rétablie en continu et le son à zéro. Il mesure jusqu’à 20 secondes en plein écran à 1 000 FPS sans VSync. Échap arrête le test. La sortie d’erreur indique par seconde les FPS de la boucle, les intervalles médian et p99, l’attente moyenne du limiteur et le temps moyen du rappel CPU hors présentation. Le test ne mesure ni les images effectivement affichées par la dalle ni la latence physique.
 
 ## Crédits
 
