@@ -394,10 +394,12 @@ impl App {
     }
     fn draw(&mut self, ctx: &Context) -> Action {
         let now = self.game.input.ms;
-        let mut objects = vec![];
-        if let Some(chart) = &self.chart {
-            objects = self.game.render_objects(chart, now)
-        }
+        let objects = match (&self.chart, self.screen) {
+            (Some(chart), Screen::Playing | Screen::Paused) if !self.ui.settings_open() => {
+                self.game.render_objects(chart, now)
+            }
+            _ => Vec::new(),
+        };
         let view = View {
             cover: self
                 .lib
@@ -507,7 +509,7 @@ fn main() -> Result<(), String> {
     }
     if std::env::args_os()
         .nth(1)
-        .is_some_and(|s| s == "--benchmark-worker")
+        .is_some_and(|s| s == "--benchmark-worker" || s == "--pacing-worker")
     {
         return benchmark::run();
     }

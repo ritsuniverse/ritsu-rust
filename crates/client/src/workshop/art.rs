@@ -289,10 +289,7 @@ impl Panel {
             crate::load_texture(
                 ui.ctx(),
                 "scorebar-editor",
-                egui::ColorImage::from_rgba_unmultiplied(
-                    [rgba.width() as usize, rgba.height() as usize],
-                    rgba.as_raw(),
-                ),
+                crate::skin::sprite_image(&rgba),
                 egui::TextureOptions::LINEAR,
             )
         });
@@ -389,10 +386,7 @@ impl Panel {
                 crate::load_texture(
                     ui.ctx(),
                     "selected artwork",
-                    egui::ColorImage::from_rgba_unmultiplied(
-                        [rgba.width() as usize, rgba.height() as usize],
-                        rgba.as_raw(),
-                    ),
+                    crate::skin::sprite_image(&rgba),
                     egui::TextureOptions::LINEAR,
                 ),
             ));

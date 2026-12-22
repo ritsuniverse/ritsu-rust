@@ -68,7 +68,10 @@ pub(super) fn apply(
             ..
         } = &mut o.kind
         {
-            for p in path.iter_mut().chain(tick_positions) {
+            for p in std::sync::Arc::make_mut(path)
+                .iter_mut()
+                .chain(tick_positions)
+            {
                 offset(p)
             }
             for (_, p) in &mut checks[i] {

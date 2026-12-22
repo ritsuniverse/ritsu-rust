@@ -74,7 +74,8 @@ pub enum Action {
 pub enum Kind {
     Circle,
     Slider {
-        path: Vec<[f32; 2]>,
+        /// Immutable after stacking. Render snapshots share all sampled points.
+        path: std::sync::Arc<[[f32; 2]]>,
         repeats: u32,
         tick_positions: Vec<[f32; 2]>,
     },

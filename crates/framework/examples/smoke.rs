@@ -11,6 +11,7 @@ fn main() -> Result<(), String> {
         renderer: Default::default(),
         vsync: std::env::var_os("RITSU_NO_VSYNC").is_none(),
         fullscreen: false,
+        precise_without_audio: false,
         fps_limit: std::env::var("RITSU_FPS_LIMIT")
             .ok()
             .and_then(|value| value.parse().ok()),

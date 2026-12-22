@@ -110,6 +110,7 @@ struct Samples {
     start_offset_s: f64,
     layers: [[u64; 3]; 5],
     intervals: Vec<f64>,
+    waits: Vec<f64>,
     draws: u64,
     triangles: u64,
     prepare_ms: f64,
@@ -124,6 +125,10 @@ impl Samples {
         if n < 100 {
             return Err("Too few frames to measure 1% lows".into());
         }
+        let pacing = !self.waits.is_empty();
+        if pacing && self.waits.len() != n {
+            return Err("Incomplete limiter timings".into());
+        }
         // Summarise after capture, while intervals are still chronological.
         let mut timeline = Vec::new();
         let mut first = 0;
@@ -134,10 +139,26 @@ impl Samples {
             if elapsed_ms - from >= 1000. || end == n {
                 let part = &mut self.intervals[first..end];
                 let count = part.len();
+                let timing = pacing.then(|| {
+                    let waits = &self.waits[first..end];
+                    let wait_ms = waits.iter().sum::<f64>() / count as f64;
+                    let period = 1000. / replay.app.settings.fps as f64;
+                    let over_budget = part
+                        .iter()
+                        .zip(waits)
+                        .filter(|(interval, wait)| **interval - **wait >= period)
+                        .count();
+                    serde_json::json!({
+                        "wait_ms": wait_ms,
+                        "outside_wait_ms": (elapsed_ms - from) / count as f64 - wait_ms,
+                        "over_budget_frames": over_budget,
+                        "frames": count
+                    })
+                });
                 let rank = (99 * count).div_ceil(100) - 1;
                 let p99 = *part.select_nth_unstable_by(rank, f64::total_cmp).1;
                 timeline.push(serde_json::json!({"from_ms":from, "until_ms":elapsed_ms,
-                    "fps":1000. * count as f64 / (elapsed_ms - from), "p99_ms":p99}));
+                    "fps":1000. * count as f64 / (elapsed_ms - from), "p99_ms":p99, "pacing":timing}));
                 from = elapsed_ms;
                 first = end;
             }
@@ -167,6 +188,8 @@ impl Samples {
             "start_offset_s":self.start_offset_s, "timeline":timeline,
             "warmup_ms": WARMUP_MS, "elapsed_ms": elapsed, "frames": n,
             "fps": 1000. * n as f64 / elapsed,
+            "fps_limit": replay.app.settings.fps, "precise_limiter":replay.app.settings.precise_limiter, "fullscreen": replay.app.settings.fullscreen,
+            "p01_ms": self.intervals[n.div_ceil(100) - 1],
             "p50_ms": self.intervals[n.div_ceil(2) - 1],
             "p99_ms": self.intervals[(99 * n).div_ceil(100) - 1],
             "low_1_fps": 1000. * slow.len() as f64 / slow.iter().sum::<f64>(),
@@ -188,6 +211,24 @@ pub fn run() -> Result<(), String> {
         _ => return Err("Expected vulkan or dx12".into()),
     };
     let output = PathBuf::from(args.next().ok_or("Missing output file")?);
+    let cap = if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--pacing-worker")
+    {
+        Some(
+            args.next()
+                .and_then(|v| v.to_str()?.parse::<u32>().ok())
+                .filter(|fps| (30..=1000).contains(fps))
+                .ok_or("Expected 30..1000 FPS")?,
+        )
+    } else {
+        None
+    };
+    let mut args = args.peekable();
+    let precise = cap.is_some() && args.next_if(|v| v == "--precise").is_some();
+    if precise && cap != Some(1000) {
+        return Err("--precise requires a 1000 FPS cap".into());
+    }
     if output.exists() {
         return Err("Benchmark output already exists".into());
     }
@@ -197,13 +238,22 @@ pub fn run() -> Result<(), String> {
         replay.app.ui.set_skin(Some(Path::new(&path)))?;
     }
     replay.app.settings.renderer = renderer;
+    // Keep the normal renderer comparison uncapped and fullscreen. The pacing
+    // worker exercises the windowed limiter without an audio clock.
+    if let Some(cap) = cap {
+        replay.app.settings.fps = cap;
+        replay.app.settings.precise_limiter = precise;
+        replay.app.settings.fullscreen = false;
+    }
     let mut warmup = None;
     let mut start = None;
     let mut last = None;
     let mut size = [0; 2];
     let mut samples = Samples::default();
     let (tx, rx) = std::sync::mpsc::channel();
-    ritsu_framework::run_with_options(settings::options(&replay.app.settings), move |ctx, _| {
+    let mut options = settings::options(&replay.app.settings);
+    options.precise_without_audio = precise;
+    ritsu_framework::run_with_options(options, move |ctx, audio| {
         let now = Instant::now();
         let finish = |result| {
             let _ = tx.send(result);
@@ -237,6 +287,9 @@ pub fn run() -> Result<(), String> {
                 return finish(Err("Window size changed during measurement".into()));
             }
             if let Some(previous) = last.replace(now) {
+                if cap.is_some() {
+                    samples.waits.push(audio.take_metrics().wait_ms);
+                }
                 samples
                     .intervals
                     .push((now - previous).as_secs_f64() * 1000.);
@@ -428,7 +481,18 @@ mod tests {
         assert_eq!(report["judgements"], 16);
         assert_eq!(report["timeline"][0]["until_ms"], 218.);
         assert_eq!(report["p99_ms"], 1.);
+        assert_eq!(report["p01_ms"], 1.);
+        assert_eq!(report["fps_limit"], 0);
+        assert_eq!(report["fullscreen"], true);
         assert_eq!(report["low_1_fps"], 100.);
+        assert!(report["timeline"][0]["pacing"].is_null());
+        replay.app.settings.fps = 1000;
+        samples.waits = vec![0.25; 200];
+        let timed = samples.report(&replay, [1280, 720]).unwrap();
+        let timing = &timed["timeline"][0]["pacing"];
+        assert_eq!(timing["wait_ms"], 0.25);
+        assert_eq!(timing["over_budget_frames"], 2);
+        assert_eq!(timing["frames"], 200);
         assert!(report["gpu_ms"].is_null());
         replay.app.game.stats.score += 1;
         assert!(replay.verify().is_err());

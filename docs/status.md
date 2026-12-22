@@ -123,6 +123,14 @@ Le test sur Black Rover [Extreme] avec WhiteCat et Argon produit 15 captures par
 
 Les contrôles utilisent encore egui. Le sélecteur affiche les composants présents dans la disposition. Les nouveaux groupes et transformations du HUD restent dans Ritsu. La copie .osk intègre les déplacements du décor. Les autres catégories du Skin Workshop et l’Interface Workshop complet restent à porter. La parité visuelle avec le client C# reste à mesurer.
 
+### Cadence, halos et tracés partagés · 23 décembre 2026
+
+Le limiteur reprend le principe de compensation du temps de sommeil de Ritsu C# et borne le rattrapage. Un test déterministe injecte 75 µs de retard pendant 10 000 intervalles de 1 ms. Les retards ne s’accumulent plus dans ce cas. Le mode silencieux `--pacing-worker` ajoute au replay les mesures de temps passé dans et hors du limiteur.
+
+Sur Turns et WhiteCat 2.1 old-blue en Vulkan fenêtré 1280 × 800, la cible de 240 a donné 236,6 FPS avant puis 240,0 après. Sous cible 1 000, un premier passage standard a donné 962 puis 993. D’autres passages ont varié fortement, dont un à 632 FPS avec une baisse prolongée. Avec le détail d’attente actif, un passage standard a donné 964 FPS (p99 de 1,97 ms) et un passage précis 997 (p99 de 1,22 ms). Ces essais courts à charge et température variables ne garantissent pas la cadence. La cause des fortes baisses reste à isoler. Ces relevés précèdent le partage des points de sliders.
+
+La préparation des textures de skins applique désormais la prémultiplication dans l’espace de mélange des surfaces testées. La vérification couvre les 256 valeurs d’alpha sur quatre fonds. Une comparaison visuelle de deux enregistrements du même replay montre des halos plus discrets. La parité exacte avec les captures C# reste à mesurer.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.

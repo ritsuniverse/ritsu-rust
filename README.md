@@ -22,7 +22,7 @@ Le panneau suit les groupes You, Game, Look & sound et System. La recherche filt
 - **Input → Key debounce** permet de filtrer les nouveaux appuis trop proches du dernier relâchement de la même touche (1 à 50 ms, désactivé par défaut). Le filtre peut aussi écarter des frappes rapides légitimes. Les clics souris et la lecture des replays existants restent indépendants.
 - **Gameplay → HUD** affiche ou masque les indicateurs de jeu. Dans **osu!**, choisir les animations de jugement et la bordure du terrain.
 - **Graphics → Renderer** propose Automatic et, sous Windows, Vulkan ou DirectX 12 via wgpu. Appliquer et redémarrer. Le libellé affiche le backend actif. Le choix reste une préférence en cas d’absence d’adaptateur compatible. DirectX 11 est indisponible.
-- **Graphics** propose plein écran et limite de 30 à 1 000 FPS ou illimitée. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows. À 1 000 FPS sans VSync, **Precise 1000 FPS limiter** réserve jusqu’à 600 µs à la fin de chaque image en partie pour une attente active au lieu de 300 µs. Désactivé par défaut, il peut améliorer la régularité au prix de davantage de temps CPU et de chaleur. Le mode illimité reste inchangé.
+- **Graphics** propose plein écran et limite de 30 à 1 000 FPS ou illimitée. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows. Le limiteur vise une période moyenne. Il compense les petits retards sur les images suivantes, avec une réduction maximale de 12,5 % de la période par intervalle. Il abandonne le rattrapage si un intervalle atteint deux périodes. Un intervalle isolé peut donc être plus court que la période visée. À 1 000 FPS sans VSync, **Precise 1000 FPS limiter** réserve jusqu’à 600 µs à la fin de chaque image en partie pour une attente active au lieu de 300 µs. Désactivé par défaut, il peut améliorer la régularité au prix de davantage de temps CPU et de chaleur. Le mode illimité reste inchangé.
 
 ### Mesurer les performances
 
@@ -78,6 +78,8 @@ Le lecteur .NET autonome utilise Realm en lecture seule et transmet les métadon
 
 Dans la sélection de difficulté, ouvrir **Skin** puis **Choose skin folder** pour un dossier extrait ou **Choose .osk archive** pour un fichier .osk ou .zip. Le client lit directement la source sans l’extraire sur disque. Le chemin est mémorisé dans `skin.txt` dans le profil Rust. Garder la source à cet emplacement. **Use built-in Argon** rétablit le rendu intégré. Si le skin devient indisponible au démarrage, le client le signale et revient au rendu intégré.
 
+Les PNG de skin gardent leur canal alpha. Les couleurs des sprites et des miniatures du décor sont prémultipliées dans l’espace de mélange de la fenêtre. Aucun seuil ne supprime le bord des halos.
+
 Le lecteur prend en charge une partie du format legacy standard, notamment les images PNG et @2x, les couleurs de combo, les chiffres, les cercles, les sliders, le curseur et les jugements. Certaines animations ou options peuvent différer. Pour les quatre effets normal-hit*, la map a priorité sur le skin, puis le jeu utilise ses sons intégrés. Certaines retouches C# peuvent être ouvertes explicitement dans l’atelier. La base Realm des skins reste hors du lecteur.
 
 La barre de vie suit la difficulté HP de la map. Les pauses de la map interrompent la perte de vie. Un échec arrête la partie et conserve le meilleur score et le dernier replay terminé. Les anciens replays v2 peuvent encore se lire jusqu’au bout.
@@ -85,6 +87,17 @@ La barre de vie suit la difficulté HP de la map. Les pauses de la map interromp
 Avec un skin legacy, la barre de vie utilise la taille logique de tout l’écran. Le score et la précision se placent en haut à droite, le combo en bas à gauche. Dans **Settings → Gameplay**, **Show circular progress above legacy skin artwork** laisse la jauge ronde visible. Par défaut cette option est désactivée pour donner la priorité au décor de la barre de vie comme dans Ritsu C#. **Beatmap colours** applique les couleurs de combo définies par la map. Désactiver pour revenir à la palette du skin. Le HUD intégré conserve sa propre disposition.
 
 Pour comparer les clients sur une partie entière, suivre le [guide des captures C# et Rust](tools/reference-capture/README.md). Le lecteur local propose côte à côte, superposition, différence et pas image par image.
+
+### Tester le limiteur avec un replay
+
+Depuis la racine du dépôt, ces commandes produisent un fichier JSON par passage en fenêtre, sans audio ni VSync. Employer un nouveau nom de fichier à chaque exécution. La comparaison de moteurs accessible dans les paramètres conserve son fonctionnement illimité en plein écran.
+
+```powershell
+./target/release/ritsu-desktop.exe --pacing-worker vulkan target/standard.json 1000 fixtures/turns.osu
+./target/release/ritsu-desktop.exe --pacing-worker vulkan target/precise.json 1000 --precise fixtures/turns.osu
+```
+
+Accepte `dx12` ou `vulkan`, une cible de 30 à 1 000, `--precise` uniquement à 1 000, puis une map et éventuellement son replay v2. La variable `RITSU_BENCH_SKIN` choisit un skin local. Comparer les mêmes dimensions et les mêmes `replay_id` avec `verified` actif. Examiner les intervalles p01, médian et p99 en plus de la cadence moyenne. Dans chaque seconde du rapport, `pacing.wait_ms` mesure la durée moyenne dans le limiteur, sommeil et réveil tardif compris. `outside_wait_ms` regroupe le reste de l’intervalle, dont la présentation et les délais de planification. `over_budget_frames` compte les intervalles dont cette partie atteint déjà la période cible. Le test mesure les passages du rendu côté application, sans mesure du rafraîchissement physique de l’écran.
 
 ### Atelier de gameplay
 

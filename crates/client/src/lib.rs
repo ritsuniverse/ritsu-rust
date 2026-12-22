@@ -897,7 +897,7 @@ mod tests {
                 combo_index: 0,
                 map_colour: None,
                 kind: Kind::Slider {
-                    path: vec![[200.0, 200.0], [300.0, 250.0]],
+                    path: [[200.0, 200.0], [300.0, 250.0]].into(),
                     repeats: 2,
                     tick_positions: vec![[250.0, 225.0]],
                 },

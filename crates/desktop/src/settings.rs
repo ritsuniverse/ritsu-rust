@@ -31,6 +31,7 @@ pub fn options(s: &Settings) -> RunOptions {
         renderer: s.renderer,
         vsync: s.vsync,
         fullscreen: s.fullscreen,
+        precise_without_audio: false,
         fps_limit: (!s.vsync && s.fps != 0).then_some(s.fps),
     }
 }

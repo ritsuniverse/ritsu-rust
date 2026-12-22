@@ -423,6 +423,8 @@ pub struct RunOptions {
     pub vsync: bool,
     pub fullscreen: bool,
     pub fps_limit: Option<u32>,
+    /// Use the gameplay sleep margin for a silent render-only run.
+    pub precise_without_audio: bool,
 }
 
 impl Default for RunOptions {
@@ -432,6 +434,7 @@ impl Default for RunOptions {
             vsync: true,
             fullscreen: false,
             fps_limit: None,
+            precise_without_audio: false,
         }
     }
 }
@@ -439,19 +442,48 @@ impl Default for RunOptions {
 #[derive(Default)]
 struct FramePacer {
     previous: Option<Instant>,
+    limit: Option<u32>,
+    // Residual lateness against the scheduled timeline, not a queue of frames.
+    late: Duration,
 }
 
 impl FramePacer {
     fn spin_window(fps: u32, precise: bool) -> Duration {
-        // At 1000 FPS a short OS sleep can overshoot the whole 1 ms frame.
         Duration::from_micros(if precise && fps == 1000 { 600 } else { 300 })
     }
+
+    fn deadline(&self, fps: u32, period: Duration) -> Option<Instant> {
+        // Never start early against the original timeline. Reclaim at most
+        // 1/8 of one period per frame, even after a scheduler hiccup.
+        let previous = self.previous.filter(|_| self.limit == Some(fps))?;
+        Some(previous + (period - self.late.min(period / 8)))
+    }
+
+    fn observe(&mut self, now: Instant, fps: u32, period: Duration) {
+        self.late = match self.previous.filter(|_| self.limit == Some(fps)) {
+            Some(previous) => {
+                let elapsed = now.saturating_duration_since(previous);
+                if elapsed >= period + period {
+                    // A missed frame, pause or window drag is not recoverable.
+                    Duration::ZERO
+                } else {
+                    (self.late + elapsed).saturating_sub(period).min(period / 2)
+                }
+            }
+            None => Duration::ZERO,
+        };
+        self.previous = Some(now);
+        self.limit = Some(fps);
+    }
+
     fn wait(&mut self, limit: Option<u32>, precise: bool) {
-        let now = Instant::now();
-        if let (Some(last), Some(fps)) = (self.previous, limit) {
-            let period = Duration::from_secs_f64(1.0 / fps as f64);
-            let deadline = last + period;
-            let remaining = deadline.saturating_duration_since(now);
+        let Some(fps) = limit.filter(|fps| *fps > 0) else {
+            *self = Self::default();
+            return;
+        };
+        let period = Duration::from_secs_f64(1.0 / fps as f64);
+        if let Some(deadline) = self.deadline(fps, period) {
+            let remaining = deadline.saturating_duration_since(Instant::now());
             let guard = Self::spin_window(fps, precise);
             if remaining > guard {
                 std::thread::sleep(remaining - guard);
@@ -460,13 +492,14 @@ impl FramePacer {
                 std::hint::spin_loop();
             }
         }
-        self.previous = Some(Instant::now());
+        self.observe(Instant::now(), fps, period);
     }
 }
 struct Application<F> {
     callback: F,
     audio: Arc<Mutex<Audio>>,
     pacer: FramePacer,
+    precise_without_audio: bool,
     smoke_frames: Option<u32>,
     last_frame: Option<Instant>,
     frame_intervals: Vec<f64>,
@@ -493,7 +526,8 @@ where
             audio.input_scale = context.pixels_per_point();
             (
                 audio.fps_limit,
-                audio.precise_limiter && audio.clock.get().tick.is_some(),
+                self.precise_without_audio
+                    || (audio.precise_limiter && audio.clock.get().tick.is_some()),
             )
         };
         // Input capture and simulation continue while the render thread waits.
@@ -618,7 +652,10 @@ pub fn run_shared(
                 // The automated desktop demo drives its existing synthetic
                 // egui events. It must not be affected by native devices.
                 if !std::env::args_os().any(|arg| {
-                    arg == "--self-test" || arg == "--benchmark-worker" || arg == "--capture-replay"
+                    arg == "--self-test"
+                        || arg == "--benchmark-worker"
+                        || arg == "--pacing-worker"
+                        || arg == "--capture-replay"
                 }) && let Ok(handle) = creation.window_handle()
                     && let RawWindowHandle::Win32(handle) = handle.as_raw()
                 {
@@ -629,6 +666,7 @@ pub fn run_shared(
                 callback: app,
                 audio: Arc::new(Mutex::new(audio)),
                 pacer: FramePacer::default(),
+                precise_without_audio: settings.precise_without_audio,
                 smoke_frames,
                 last_frame: None,
                 frame_intervals: Vec::new(),
@@ -675,6 +713,45 @@ mod tests {
         assert_eq!(audio.effects_volume, 1.0);
         audio.set_gameplay_keys([90, 90]);
         assert_eq!(audio.gameplay_keys, [90, 88]);
+    }
+
+    #[test]
+    fn small_wake_errors_do_not_accumulate() {
+        let mut pacer = FramePacer::default();
+        let p = Duration::from_millis(1);
+        let start = Instant::now();
+        pacer.observe(start, 1000, p);
+        for n in 1..=10_000 {
+            let target = pacer.deadline(1000, p).unwrap();
+            assert_eq!(target, start + p * n);
+            pacer.observe(target + Duration::from_micros(75), 1000, p);
+        }
+        assert_eq!(pacer.late, Duration::from_micros(75));
+    }
+
+    #[test]
+    fn pacing_bounds_recovery_and_resets_after_stalls_and_limit_changes() {
+        let mut pacer = FramePacer::default();
+        let p = Duration::from_millis(1);
+        let start = Instant::now();
+        pacer.observe(start, 1000, p);
+        let late = start + Duration::from_micros(1700);
+        pacer.observe(late, 1000, p);
+        assert_eq!(pacer.late, p / 2);
+        assert_eq!(
+            pacer.deadline(1000, p),
+            Some(late + Duration::from_micros(875))
+        );
+        assert!(
+            pacer
+                .deadline(240, Duration::from_secs_f64(1. / 240.))
+                .is_none()
+        );
+        let stalled = late + Duration::from_millis(10);
+        pacer.observe(stalled, 1000, p);
+        assert_eq!(pacer.deadline(1000, p), Some(stalled + p));
+        pacer.wait(None, false);
+        assert!(pacer.deadline(1000, p).is_none());
     }
 
     #[test]

@@ -56,6 +56,18 @@ Les fragments transparents sont analysés sur CPU à l’ouverture de l’atelie
 
 Le rendu dépend encore du contexte egui pour les textures et le texte. Les chargements et les recherches temporelles sont synchrones. Les restaurations de périphérique, le décodage asynchrone révisé et une interface de textures indépendante du backend restent à construire.
 
+## Travail réutilisé entre deux images
+
+En jeu, chaque image passe par la préparation des objets visibles puis par le dessin de la vue. La sélection musicale, les résultats et le panneau de paramètres ignorent désormais cette préparation. Les objets affichés partagent avec la carte les points du tracé après empilement via `Arc`. Chaque instantané conserve ses propres ticks visibles.
+
+Les textures du skin et du fond restent chargées. Le corps d’un slider garde sa texture sur les images consécutives. Seuls les pixels de la zone modifiée sont recalculés pendant le déploiement ou la rétraction. Une variation d’opacité seule ne reconstruit pas ce corps. Le rendu reprojette encore les points du terrain, prépare les chiffres du HUD et transmet la géométrie des lots. Les buffers sont réemployés. Aucun cache de l’image composite entière n’est activé.
+
+## Cadence et transparence des sprites
+
+La période du limiteur est calculée à partir de la cible. Après chaque réveil, le retard cumulé vaut le retard précédent plus la durée observée moins la période, borné entre zéro et une demi-période. Au tour suivant, la correction est limitée à un huitième de période. Un intervalle d’au moins deux périodes, un changement de fréquence ou un passage en illimité réinitialise ce retard. La boucle ne fabrique aucune image supplémentaire et conserve les horloges de simulation et d’entrée.
+
+Sur les surfaces Windows testées, le shader restitue les valeurs sRGB et le mélange combine la source prémultipliée avec le fond pondéré par un moins l’alpha. Pour les PNG de skin, la conversion au chargement calcule chaque composante par `(canal × alpha + 127) / 255` en entiers. La conversion générique de couleur d’egui prémultiplie en lumière linéaire avant réencodage, ce qui éclaircissait les faibles opacités sur cette cible. Les aperçus du décor utilisent le même chemin que les sprites. Les PNG sources, le calcul des groupes et l’export ne changent pas. Une future cible à mélange linéaire devra reprendre ce choix.
+
 ## Phase 3.3 · Calques et transformations
 
 Le HUD résout un identifiant par élément et son rectangle avant transformation. `hud_edit::Geometry` calcule le pivot dans le repère du composant. Le dessin applique le déplacement, les deux échelles signées puis la rotation autour du pivot. L’éditeur utilise la transformation inverse pour retrouver la zone cliquée. Le jeu ordinaire ne construit aucune liste de sélection. Seule une modification de l’ordre demande une liste à trier.

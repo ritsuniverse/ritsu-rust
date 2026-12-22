@@ -100,6 +100,29 @@ pub(super) struct Skin {
     decoded_bytes: usize,
 }
 
+// Our native and egui paths blend premultiplied colours on a gamma-space
+// target. Match Legacy SrcAlpha by premultiplying in that same space.
+// Color32::from_rgba_unmultiplied instead premultiplies in linear light,
+// making nearly transparent highlights contribute more RGB than their alpha.
+fn legacy_rgba(r: u8, g: u8, b: u8, a: u8) -> Color32 {
+    let premul = |c: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
+    Color32::from_rgba_premultiplied(premul(r), premul(g), premul(b), a)
+}
+
+pub(crate) fn sprite_image(image: &image::RgbaImage) -> ColorImage {
+    let pixels = image
+        .pixels()
+        .map(|pixel| {
+            let [r, g, b, a] = pixel.0;
+            legacy_rgba(r, g, b, a)
+        })
+        .collect();
+    ColorImage {
+        size: [image.width() as usize, image.height() as usize],
+        pixels,
+    }
+}
+
 struct Sprite {
     logical_size: Vec2,
     image: Option<ColorImage>,
@@ -475,6 +498,28 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    #[test]
+    fn legacy_glow_preserves_faint_contributions_and_never_adds_light() {
+        let raw = image::RgbaImage::from_fn(256, 1, |x, _| image::Rgba([120, 194, 251, x as u8]));
+        let decoded = sprite_image(&raw);
+        assert_eq!(decoded.pixels[0], Color32::TRANSPARENT);
+        assert_eq!(decoded.pixels[2].to_array(), [1, 2, 2, 2]);
+        assert_eq!(decoded.pixels[255].to_array(), [120, 194, 251, 255]);
+        for (i, pixel) in decoded.pixels.iter().enumerate() {
+            assert_eq!(pixel.a(), i as u8);
+            for (colour, src) in pixel.to_array()[..3].iter().zip([120., 194., 251.]) {
+                assert!(*colour <= pixel.a());
+                for background in [0., 36., 160., 255.] {
+                    let alpha = i as f32 / 255.;
+                    let result = f32::from(*colour) + background * (1. - alpha);
+                    let reference = src * alpha + background * (1. - alpha);
+                    assert!((result - reference).abs() <= 0.501);
+                }
+            }
+        }
+        assert_eq!(raw.get_pixel(2, 0).0, [120, 194, 251, 2]);
+    }
 
     fn temp_path(suffix: &str) -> PathBuf {
         std::env::temp_dir().join(format!(

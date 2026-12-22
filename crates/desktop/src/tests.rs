@@ -49,6 +49,43 @@ fn hit_windows_and_new_presses() {
     }
 }
 #[test]
+fn slider_snapshots_share_the_stacked_path_and_keep_independent_ticks() {
+    let (_dir, app) = map();
+    let chart = Chart::load(&app.lib.files[0]).unwrap();
+    let slider = chart
+        .objects
+        .iter()
+        .find(|o| matches!(o.kind, Kind::Slider { .. }))
+        .unwrap();
+    let Kind::Slider {
+        path,
+        tick_positions,
+        ..
+    } = &slider.kind
+    else {
+        unreachable!()
+    };
+    let game = Game::default();
+    let mut objects = game.render_objects(&chart, slider.start);
+    let shown = objects
+        .iter_mut()
+        .find(|o| o.start == slider.start)
+        .unwrap();
+    let Kind::Slider {
+        path: render_path,
+        tick_positions: visible,
+        ..
+    } = &mut shown.kind
+    else {
+        unreachable!()
+    };
+    assert!(std::sync::Arc::ptr_eq(path, render_path));
+    assert!(!visible.is_empty());
+    visible.clear();
+    assert!(!tick_positions.is_empty());
+}
+
+#[test]
 fn replay_roundtrip_across_cadences() {
     let (dir, mut app) = map();
     let c = Chart::load(&app.lib.files[0]).unwrap();

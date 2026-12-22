@@ -79,7 +79,7 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
             combo_index: 0,
             map_colour: None,
             kind: Kind::Slider {
-                path: vec![[160., 125.], [320., 125.], [400., 220.]],
+                path: [[160., 125.], [320., 125.], [400., 220.]].into(),
                 repeats: 1,
                 tick_positions: vec![],
             },

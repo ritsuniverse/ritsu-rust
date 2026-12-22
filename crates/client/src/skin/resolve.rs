@@ -237,7 +237,7 @@ fn fixed_colour(value: &Value) -> Option<Color32> {
         return None;
     }
     let channel = |i| u8::from_str_radix(&text[i..i + 2], 16).ok();
-    Some(Color32::from_rgba_unmultiplied(
+    Some(legacy_rgba(
         channel(0)?,
         channel(2)?,
         channel(4)?,
@@ -284,7 +284,7 @@ impl Skin {
             name.into(),
             Sprite {
                 logical_size,
-                image: Some(ColorImage::from_rgba_unmultiplied(size, image.as_raw())),
+                image: Some(sprite_image(&image)),
                 texture: None,
             },
         );
