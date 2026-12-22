@@ -90,7 +90,18 @@ impl Client {
         }
 
         if self.settings.is_open() {
-            return self.settings.show(ctx, view.settings);
+            self.settings.can_manage = matches!(view.screen, Screen::Select);
+            if self.settings.skin != self.game.skin.name {
+                self.settings.skin.clone_from(&self.game.skin.name);
+            }
+            let mut action = self.settings.show(ctx, view.settings);
+            if std::mem::take(&mut self.settings.manage) {
+                self.data_source.open();
+            }
+            if self.data_source.open {
+                self.data_source.show(ctx, view, &mut action);
+            }
+            return action;
         }
         let mut action = Action::None;
         match view.screen {
@@ -912,6 +923,8 @@ mod tests {
                     windows: [49.5, 99.5, 149.5],
                     hits: &[([150.0, 170.0], 300, 2100.0), ([190.0, 200.0], 100, 4400.0)],
                     spinner_progress,
+                    spinner_angle: 0.,
+                    spinner_rpm: 0.,
                     health: 0.6,
                     failed: false,
                     pressed,

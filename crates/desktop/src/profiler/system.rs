@@ -38,7 +38,7 @@ impl Gpu {
                 return gpu;
             };
             let Ok(mut child)=Command::new(PathBuf::from(root).join("System32/nvidia-smi.exe"))
-            .args(["--id=0","--query-gpu=temperature.gpu,clocks.gr,clocks.mem,utilization.gpu,clocks_event_reasons.sw_thermal_slowdown,memory.used","--format=csv,noheader,nounits","--loop-ms=1000"])
+            .args(["--id=0","--query-gpu=temperature.gpu,clocks.gr,clocks.mem,utilization.gpu,clocks_event_reasons.sw_thermal_slowdown,memory.used,pstate,power.draw,power.limit,enforced.power.limit,utilization.memory,clocks_event_reasons.sw_power_cap,clocks_event_reasons.hw_slowdown,clocks_event_reasons.hw_thermal_slowdown,clocks_event_reasons.hw_power_brake_slowdown,clocks_event_reasons.gpu_idle,clocks_event_reasons.applications_clocks_setting,clocks_event_reasons.sync_boost","--format=csv,noheader,nounits","--loop-ms=1000"])
             .creation_flags(0x08000000).stdin(Stdio::null()).stderr(Stdio::null()).stdout(Stdio::piped()).spawn() else{return gpu};
             let pipe = child.stdout.take().unwrap();
             gpu.child = Some(child);
@@ -47,7 +47,7 @@ impl Gpu {
                 .name("gpu-samples".into())
                 .spawn(move || {
                     for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-                        if line.split(',').count() == 6 {
+                        if line.split(',').count() == 18 {
                             *latest.lock().unwrap() = Some((Instant::now(), line));
                         }
                     }

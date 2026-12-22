@@ -376,6 +376,8 @@ struct State {
     tail_sound: bool,
     tracking: bool,
     spins: Spins,
+    angle: f32,
+    rpm: f32,
     bonus: u32,
 }
 pub type AuditRow = (usize, usize, f64, u32, f64, u64);
@@ -392,6 +394,8 @@ pub struct Game {
     pub last: Option<([f32; 2], u32, f64)>,
     pub hits: Vec<([f32; 2], u32, f64)>,
     pub spinner_progress: f32,
+    pub spinner_angle: f32,
+    pub spinner_rpm: f32,
     pub tracking: bool,
     pub sounds: Vec<(usize, usize)>,
     first: usize,
@@ -554,10 +558,14 @@ impl Game {
                     continue;
                 }
                 let (required, cap) = spins(c.od, o.end - o.start);
+                let dt = (f.ms - self.input.ms).max(0.) as f32;
+                let mut delta_angle = 0.;
                 if f.keys != 0 && f.ms < o.end && self.input.ms >= o.start {
                     let angle = |p: [f32; 2]| (p[1] - 192.).atan2(p[0] - 256.);
                     let d = angle(f.pos) - angle(self.input.pos);
-                    s.spins.advance(d.sin().atan2(d.cos()).to_degrees());
+                    delta_angle = d.sin().atan2(d.cos());
+                    s.angle += delta_angle;
+                    s.spins.advance(delta_angle.to_degrees());
                     let bonus = s.spins.bonus(required, cap);
                     if bonus > s.bonus {
                         self.health
@@ -569,6 +577,10 @@ impl Game {
                 }
                 let p = s.spins.progress(required);
                 self.spinner_progress = p;
+                s.rpm = s.rpm * (-dt / 125.).exp()
+                    + delta_angle.abs() * 60000. / (125. * std::f32::consts::TAU);
+                self.spinner_angle = s.angle;
+                self.spinner_rpm = s.rpm;
                 if f.ms >= o.end {
                     s.done = true;
                     result = Some(if p >= 1. {

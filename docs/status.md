@@ -80,3 +80,9 @@ Les nouvelles captures classent l’image de démarrage d’une partie en Loadin
 1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.
 2. Comparer la vie sur des maps avec objets superposés et spinners. Compléter les boucles audio des sliders, les options de skin manquantes et les storyboards. L'empilement reproduit la variante moderne à partir du format v6.
 3. Vérifier tablette, décalages par périphérique, grandes bibliothèques et replays inter-clients séparément. Nathan garde la validation du rendu et de la compatibilité externe.
+
+## Mesures GPU et panneau de réglages du 22 décembre 2026
+
+Le paquet Windows inclut les mentions et la licence Apache de la copie instrumentée de egui-wgpu 0.31.1 (vendor/egui-wgpu). Les compteurs couvrent les maillages egui. Les horodatages couvrent la passe de rendu, hors présentation et transferts. Le relevé nvidia-smi facultatif ajoute état, puissance, limites et motifs de ralentissement. Le pilote du portable fournit la limite effective et laisse la limite nominale indisponible.
+
+La navigation reprend la maquette de décembre et conserve egui. Les options non portées sont inactives. Les deux styles de spinner sont séparés, avec rotation et compteur de vitesse approximatif. Le tracé des sliders sépare bord et corps et suit les options de progression. Contrôler encore les virages serrés et intersections, les animations, les skins incomplets et les différences avec le client C#.

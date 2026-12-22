@@ -175,7 +175,11 @@ impl Profiler {
         let elapsed = begin.saturating_duration_since(start);
         row.at = elapsed.as_micros() as u64;
         status.seconds = elapsed.as_secs();
+        let m = row.metrics;
         if let Some(mut last) = self.previous.replace(row) {
+            last.metrics.draws = m.draws;
+            last.metrics.triangles = m.triangles;
+            last.metrics.gpu_ms = m.gpu_ms;
             last.dt = elapsed.as_micros() as u64 - last.at;
             // Pacing before this callback belongs to the interval that just ended.
             last.metrics.wait_ms = wait;
@@ -239,6 +243,9 @@ impl App {
         map_ms: f64,
         metrics: FrameMetrics,
     ) {
+        let mut metrics = metrics;
+        (metrics.draws, metrics.triangles, metrics.gpu_ms) =
+            ritsu_framework::render_metrics(self.profiler.start.is_some());
         let loading = std::mem::take(&mut self.profiler.loading);
         if self.profiler.start.is_none() {
             return;
@@ -473,6 +480,9 @@ mod tests {
         let start = rec.start.unwrap();
         for &t in times {
             let mut row = sample();
+            row.metrics.draws = 7;
+            row.metrics.triangles = 321;
+            row.metrics.gpu_ms = (t == 1000).then_some(0.25);
             if t >= 60_000_000 {
                 Arc::make_mut(&mut row.scene).screen = "Results".into();
             }
@@ -510,6 +520,11 @@ mod tests {
         let (_d, path, s) = capture(CaptureMode::Continuous, &[0, 1000, 60_000_000, 60_001_000]);
         assert_eq!(s["groups"].as_array().unwrap().len(), 2);
         assert_eq!(s["saved_frames"], 3);
+        assert_eq!(s["groups"][0]["gpu_samples"], 1);
+        assert_eq!(s["groups"][0]["gpu_pass_ms"], 0.25);
+        assert_eq!(s["groups"][0]["triangles_per_frame"], 321.);
+        assert_eq!(s["groups"][0]["draws_per_frame"], 7.);
+        assert!(s["groups"][1]["gpu_pass_ms"].is_null());
         assert_eq!(
             fs::read_dir(path)
                 .unwrap()

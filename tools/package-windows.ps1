@@ -8,7 +8,7 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot publish the Realm reader' }
 
     $package = New-Item -ItemType Directory -Force target/Ritsu-Windows
-    Copy-Item target/release/ritsu-desktop.exe,README.md,Cargo.lock,docs/LICENCE-ppy.txt -Destination $package -Force
+    Copy-Item target/release/ritsu-desktop.exe,README.md,Cargo.lock,docs/LICENCE-ppy.txt,vendor/egui-wgpu/LICENSE.APACHE,vendor/egui-wgpu/NOTICE -Destination $package -Force
     Copy-Item target/release/lazer -Destination $package -Recurse -Force
     Compress-Archive -Path $package.FullName -DestinationPath target/Ritsu-Windows.zip -Force
 } finally {

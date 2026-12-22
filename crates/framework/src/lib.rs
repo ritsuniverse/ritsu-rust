@@ -79,6 +79,9 @@ impl Default for Audio {
 /// Times in milliseconds. Input age ends at native dequeue, not scanout.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct FrameMetrics {
+    pub draws: u64,
+    pub triangles: u64,
+    pub gpu_ms: Option<f64>,
     pub queue_max: Option<f64>,
     pub oldest_input: Option<Instant>,
     pub input_to_ui: Option<f64>,
@@ -611,6 +614,7 @@ pub fn run_shared(
     .map_err(|error| error.to_string())
 }
 
+pub use eframe::egui_wgpu::profiling_gpu::collect as render_metrics;
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -179,101 +179,105 @@ impl Gameplay {
         // Sampling interpolated positions keeps the short trail continuous when the
         // frame rate is lower than the mouse report rate. Map time makes pause and
         // replay deterministic.
-        let legacy_trail = self.skin.has("cursortrail");
-        let disjoint = legacy_trail && !self.skin.has("cursormiddle");
-        let fade_duration = if disjoint {
-            150.0
-        } else if legacy_trail {
-            500.0
-        } else {
-            130.0
-        };
-        while self
-            .trail
-            .front()
-            .is_some_and(|(t, _)| view.time_ms - *t > fade_duration)
-        {
-            self.trail.pop_front();
-        }
-        if disjoint {
-            if self
+        if view.settings.trail {
+            let legacy_trail = self.skin.has("cursortrail");
+            let disjoint = legacy_trail && !self.skin.has("cursormiddle");
+            let fade_duration = if disjoint {
+                150.0
+            } else if legacy_trail {
+                500.0
+            } else {
+                130.0
+            };
+            while self
                 .trail
-                .back()
-                .is_none_or(|(last, _)| view.time_ms - *last >= 1000.0 / 60.0)
+                .front()
+                .is_some_and(|(t, _)| view.time_ms - *t > fade_duration)
             {
+                self.trail.pop_front();
+            }
+            if disjoint {
+                if self
+                    .trail
+                    .back()
+                    .is_none_or(|(last, _)| view.time_ms - *last >= 1000.0 / 60.0)
+                {
+                    self.trail.push_back((view.time_ms, view.cursor));
+                }
+            } else if let Some(&(last_time, last)) = self.trail.back() {
+                let from = point(field, last[0], last[1]);
+                let delta = center - from;
+                let interval = if legacy_trail {
+                    self.skin
+                        .sprite_size("cursortrail")
+                        .map_or(2.4 * scale, |size| {
+                            size.x * cursor_scale / 2.5 / view.settings.cursor_scale.max(1.0)
+                        })
+                } else {
+                    2.4 * scale
+                };
+                let steps = (delta.length() / interval.max(0.5)).ceil().clamp(0.0, 64.0) as usize;
+                if steps > 0 {
+                    for step in 1..=steps {
+                        let a = step as f32 / steps as f32;
+                        let stamp = last_time + (view.time_ms - last_time) * a as f64;
+                        self.trail.push_back((
+                            stamp,
+                            [
+                                last[0] + (view.cursor[0] - last[0]) * a,
+                                last[1] + (view.cursor[1] - last[1]) * a,
+                            ],
+                        ));
+                    }
+                } else if !legacy_trail && view.time_ms - last_time > 8.0 {
+                    self.trail.push_back((view.time_ms, view.cursor));
+                }
+            } else {
                 self.trail.push_back((view.time_ms, view.cursor));
             }
-        } else if let Some(&(last_time, last)) = self.trail.back() {
-            let from = point(field, last[0], last[1]);
-            let delta = center - from;
-            let interval = if legacy_trail {
-                self.skin
-                    .sprite_size("cursortrail")
-                    .map_or(2.4 * scale, |size| {
-                        size.x * cursor_scale / 2.5 / view.settings.cursor_scale.max(1.0)
-                    })
-            } else {
-                2.4 * scale
-            };
-            let steps = (delta.length() / interval.max(0.5)).ceil().clamp(0.0, 64.0) as usize;
-            if steps > 0 {
-                for step in 1..=steps {
-                    let a = step as f32 / steps as f32;
-                    let stamp = last_time + (view.time_ms - last_time) * a as f64;
-                    self.trail.push_back((
-                        stamp,
-                        [
-                            last[0] + (view.cursor[0] - last[0]) * a,
-                            last[1] + (view.cursor[1] - last[1]) * a,
-                        ],
-                    ));
+
+            while self.trail.len() > 200 {
+                self.trail.pop_front();
+            }
+            for &(stamp, xy) in &self.trail {
+                let opacity = (1.0 - ((view.time_ms - stamp) / fade_duration) as f32).clamp(0., 1.);
+                let opacity = if legacy_trail {
+                    opacity
+                } else {
+                    opacity.powi(4)
+                };
+                let xy = point(field, xy[0], xy[1]);
+                if legacy_trail && !disjoint && xy.distance(center) < cursor_scale {
+                    continue;
                 }
-            } else if !legacy_trail && view.time_ms - last_time > 8.0 {
-                self.trail.push_back((view.time_ms, view.cursor));
+                if self.skin.draw_rotated(
+                    painter,
+                    "cursortrail",
+                    xy,
+                    cursor_scale,
+                    alpha(WHITE, if disjoint { opacity } else { opacity * 0.8 }),
+                    if self.skin.cursor_trail_rotate {
+                        rotation
+                    } else {
+                        0.0
+                    },
+                    !disjoint || self.skin.cursor_centre,
+                ) {
+                    continue;
+                }
+                radial_disk(
+                    painter,
+                    xy,
+                    7.5 * scale,
+                    &[
+                        (0.0, alpha(CURSOR, opacity * 0.35)),
+                        (0.35, alpha(CURSOR, opacity * 0.20)),
+                        (1.0, Color32::TRANSPARENT),
+                    ],
+                );
             }
         } else {
-            self.trail.push_back((view.time_ms, view.cursor));
-        }
-
-        while self.trail.len() > 200 {
-            self.trail.pop_front();
-        }
-        for &(stamp, xy) in &self.trail {
-            let opacity = (1.0 - ((view.time_ms - stamp) / fade_duration) as f32).clamp(0., 1.);
-            let opacity = if legacy_trail {
-                opacity
-            } else {
-                opacity.powi(4)
-            };
-            let xy = point(field, xy[0], xy[1]);
-            if legacy_trail && !disjoint && xy.distance(center) < cursor_scale {
-                continue;
-            }
-            if self.skin.draw_rotated(
-                painter,
-                "cursortrail",
-                xy,
-                cursor_scale,
-                alpha(WHITE, if disjoint { opacity } else { opacity * 0.8 }),
-                if self.skin.cursor_trail_rotate {
-                    rotation
-                } else {
-                    0.0
-                },
-                !disjoint || self.skin.cursor_centre,
-            ) {
-                continue;
-            }
-            radial_disk(
-                painter,
-                xy,
-                7.5 * scale,
-                &[
-                    (0.0, alpha(CURSOR, opacity * 0.35)),
-                    (0.35, alpha(CURSOR, opacity * 0.20)),
-                    (1.0, Color32::TRANSPARENT),
-                ],
-            );
+            self.trail.clear();
         }
         let target = if view.pressed && self.skin.cursor_expand {
             1.3
@@ -403,7 +407,7 @@ fn hit_circle(
     radius: f32,
     colour: Color32,
     opacity: f32,
-    number: usize,
+    number: Option<usize>,
 ) {
     // Relative radii reproduce the ArgonMainCirclePiece border and gradient widths.
     let pale = shade(colour, 0.61);
@@ -425,6 +429,7 @@ fn hit_circle(
             (1., alpha(WHITE, opacity)),
         ],
     );
+    let Some(number) = number else { return };
     text(
         painter,
         center - vec2(0., radius * 0.035),
@@ -476,37 +481,61 @@ fn slider_track(
     } else {
         track_radius - radius * 0.172
     };
-    if skin.active {
-        let shadow = alpha(Color32::BLACK, opacity * 0.25);
-        painter.add(egui::Shape::line(
-            points.to_vec(),
-            Stroke::new(radius * 2.0, shadow),
-        ));
-        painter.circle_filled(points[0], radius, shadow);
-        painter.circle_filled(end, radius, shadow);
-    }
-    let layers = [
-        (track_radius, border),
-        (
-            body_radius,
-            if skin.active { shade(body, 0.7) } else { body },
-        ),
-        // A slightly lit inner edge gives the built-in track readable depth.
-        (
-            body_radius * 0.81,
-            if skin.active {
-                shade(body, 0.9)
-            } else {
-                shade(body, 1.24)
-            },
-        ),
+    // Each cross section runs from the centre to both edges. A border underneath
+    // the whole fill would shine through a dark skin while the slider fades in.
+    let inner = if skin.active {
+        shade(body, 0.9)
+    } else {
+        shade(body, 1.24)
+    };
+    let edge = if skin.active { shade(body, 0.7) } else { body };
+    let aa = 0.65_f32.min((track_radius - body_radius) * 0.4);
+    let stops = [
+        (0., alpha(inner, opacity)),
+        (body_radius * 0.81, alpha(inner, opacity)),
+        (body_radius - aa, alpha(edge, opacity)),
+        (body_radius + aa, alpha(border, opacity)),
+        (track_radius - aa, alpha(border, opacity)),
+        (track_radius + aa, alpha(Color32::BLACK, opacity * 0.25)),
+        (radius, Color32::TRANSPARENT),
     ];
-    for &(r, colour) in &layers {
-        let c = alpha(colour, opacity);
-        painter.add(egui::Shape::line(points.to_vec(), Stroke::new(r * 2.0, c)));
-        painter.circle_filled(points[0], r, c);
-        painter.circle_filled(end, r, c);
+    let mut mesh = Mesh::default();
+    let mut section = |point: Pos2, axis: Vec2, connect: bool| {
+        let first = mesh.vertices.len() as u32;
+        for (i, (r, c)) in stops.iter().enumerate() {
+            mesh.colored_vertex(point + axis * *r, *c);
+            if connect && i > 0 {
+                let b = first + i as u32;
+                let a = b - stops.len() as u32;
+                mesh.add_triangle(a - 1, a, b);
+                mesh.add_triangle(a - 1, b, b - 1);
+            }
+        }
+    };
+    let normal = |v: Vec2| vec2(-v.y, v.x).normalized();
+    for sign in [-1., 1.] {
+        for (i, &p) in points.iter().enumerate() {
+            let a = normal(p - points[i.saturating_sub(1)]);
+            let b = normal(points[(i + 1).min(points.len() - 1)] - p);
+            let axis = (a + b).normalized();
+            section(
+                p,
+                axis * sign / axis.dot(a).max(axis.dot(b)).max(0.75),
+                i > 0,
+            );
+        }
     }
+    let sides = (radius * 0.5).clamp(12., 48.) as usize;
+    for (p, dir) in [
+        (points[0], points[0] - points[1]),
+        (end, end - points[points.len() - 2]),
+    ] {
+        for i in 0..=sides {
+            let angle = dir.angle() + TAU * (i as f32 / sides as f32 - 0.5) * 0.5;
+            section(p, Vec2::angled(angle), i != 0);
+        }
+    }
+    painter.add(mesh);
 }
 
 fn draw_object(
@@ -532,12 +561,11 @@ fn draw_object(
         tick_positions,
     } = &object.kind
     {
-        let points: Vec<_> = path
+        let mut points: Vec<_> = path
             .iter()
             .map(|pos| point(field, pos[0], pos[1]))
             .collect();
         if points.len() >= 2 {
-            slider_track(painter, skin, &points, radius, color, opacity);
             let last = points.len() - 1;
             let traversal = if time >= object.start && object.end > object.start {
                 ((time - object.start) / (object.end - object.start) * *repeats as f64)
@@ -545,9 +573,10 @@ fn draw_object(
             } else {
                 0.0
             };
-            let span = traversal.floor() as u32;
+            // At the exact tail stay on the final span so a retracted track never flashes back.
+            let span = (traversal.floor() as u32).min(repeats.saturating_sub(1));
             let forward = span.is_multiple_of(2);
-            let phase = traversal.fract();
+            let phase = traversal - f64::from(span);
             let phase = if forward { phase } else { 1.0 - phase };
             let index = phase * last as f64;
             let left = index.floor() as usize;
@@ -556,7 +585,42 @@ fn draw_object(
             let direction = (points[right.max(1)] - points[left.min(last - 1)]).normalized()
                 * if forward { 1.0 } else { -1.0 };
 
+            let reveal = if view.settings.snake_in {
+                (3. * elapsed / view.preempt_ms.max(1.)).clamp(0., 1.)
+            } else {
+                1.
+            };
+            let retract = view.settings.snake_out && span + 1 >= *repeats && time >= object.start;
+            if reveal < 1. || (retract && !forward) {
+                let at = if reveal < 1. {
+                    reveal * last as f64
+                } else {
+                    index
+                };
+                let i = at.floor() as usize;
+                let tip = points[i].lerp(points[(i + 1).min(last)], at.fract() as f32);
+                points.truncate(i + 1);
+                points.push(tip);
+            } else if retract {
+                points.drain(..left);
+                points[0] = ball;
+            }
+            points.dedup();
+            if points.len() > 1 {
+                slider_track(painter, skin, &points, radius, color, opacity);
+            }
+            let last = points.len() - 1;
             for tick in tick_positions {
+                if reveal < 1. || retract {
+                    let pos = point(field, tick[0], tick[1]);
+                    if !points.windows(2).any(|line| {
+                        let d = line[1] - line[0];
+                        let t = ((pos - line[0]).dot(d) / d.length_sq()).clamp(0., 1.);
+                        (line[0] + d * t).distance_sq(pos) < 1.
+                    }) {
+                        continue;
+                    }
+                }
                 let name = skin.frame("sliderscorepoint", time - object.start, "-");
                 if skin.draw(
                     painter,
@@ -575,7 +639,8 @@ fn draw_object(
             }
 
             // Only the endpoint at the upcoming reversal displays a reverse arrow.
-            if span + 1 < *repeats {
+            if reveal < 1. || last == 0 { /* The endpoint has not appeared yet. */
+            } else if span + 1 < *repeats {
                 let (endpoint, direction) = if forward {
                     (points[last], (points[last - 1] - points[last]).normalized())
                 } else {
@@ -718,7 +783,9 @@ fn draw_object(
                 alpha(WHITE, opacity),
             );
         }
-        if !skin.digits(painter, object.number, center, radius / 64.0 * 0.8, opacity) {
+        if view.settings.numbers
+            && !skin.digits(painter, object.number, center, radius / 64.0 * 0.8, opacity)
+        {
             text(
                 painter,
                 center,
@@ -738,7 +805,14 @@ fn draw_object(
             );
         }
     } else {
-        hit_circle(painter, center, radius, color, opacity, object.number);
+        hit_circle(
+            painter,
+            center,
+            radius,
+            color,
+            opacity,
+            view.settings.numbers.then_some(object.number),
+        );
     }
 }
 
@@ -844,64 +918,118 @@ fn spinner(painter: &Painter, skin: &Skin, field: Rect, object: &Object, view: &
     };
     let complete = progress >= 1.;
     let theme = if complete { CYAN } else { CURSOR };
-    if skin.has("spinner-circle") || skin.has("spinner-top") {
-        for name in [
-            "spinner-background",
-            "spinner-bottom",
-            "spinner-circle",
-            "spinner-middle",
-            "spinner-middle2",
-            "spinner-top",
-        ] {
-            skin.draw(painter, name, center, scale * 0.8, alpha(WHITE, opacity));
+    if [
+        "spinner-circle",
+        "spinner-top",
+        "spinner-background",
+        "spinner-bottom",
+        "spinner-middle",
+        "spinner-middle2",
+    ]
+    .iter()
+    .any(|name| skin.has(name))
+    {
+        let unit = scale * 0.625;
+        let tint = alpha(WHITE, opacity);
+        let rotation = if view.time_ms >= object.start {
+            view.spinner_angle
+        } else {
+            0.
+        };
+        if skin.has("spinner-top") && !skin.has("spinner-background") {
+            let unit = unit * (1. - 0.2 * (1. - progress).powi(2));
+            let top = if skin.has("spinner-middle2") {
+                rotation * 0.5
+            } else {
+                rotation
+            };
+            skin.draw(
+                painter,
+                "spinner-glow",
+                center,
+                unit,
+                alpha(WHITE, opacity * progress),
+            );
+            for (name, angle) in [
+                ("spinner-bottom", top / 3.),
+                ("spinner-top", top),
+                ("spinner-middle2", rotation),
+                ("spinner-middle", 0.),
+            ] {
+                skin.draw_rotated(painter, name, center, unit, tint, angle, true);
+            }
+        } else {
+            skin.draw(painter, "spinner-background", center, unit, tint);
+            skin.draw_rotated(
+                painter,
+                "spinner-circle",
+                center,
+                unit,
+                tint,
+                rotation,
+                true,
+            );
+            let origin = center - vec2(320., 248.) * scale;
+            let clip = Rect::from_min_max(
+                origin + vec2(0., (1. - progress) * 692. * unit),
+                origin + vec2(640., 480.) * scale,
+            );
+            skin.draw_rotated(
+                &painter.with_clip_rect(clip),
+                "spinner-metre",
+                origin,
+                unit,
+                tint,
+                0.,
+                false,
+            );
         }
-        let timer = ((object.end - view.time_ms) / (object.end - object.start).max(1.0))
-            .clamp(0.0, 1.0) as f32;
+        let timer = ((object.end - view.time_ms) / (object.end - object.start).max(1.))
+            .clamp(0., 1.) as f32;
         skin.draw(
             painter,
             "spinner-approachcircle",
             center,
-            scale * 0.8 * timer,
-            alpha(WHITE, opacity),
-        );
-        arc(
-            painter,
-            center,
-            radius,
-            progress,
-            Stroke::new(4.0 * scale, alpha(theme, opacity)),
+            unit * (0.1 + 1.76 * timer),
+            tint,
         );
         if complete {
-            if !skin.draw(
+            skin.draw(
                 painter,
                 "spinner-clear",
-                center,
-                scale * 0.8,
-                alpha(WHITE, opacity),
-            ) {
-                text(
-                    painter,
-                    center,
-                    Align2::CENTER_CENTER,
-                    "CLEAR",
-                    14.0 * scale,
-                    alpha(WHITE, opacity),
-                );
-            }
-        } else if !skin.draw(
-            painter,
-            "spinner-spin",
-            center,
-            scale * 0.8,
-            alpha(WHITE, opacity),
-        ) {
-            text(
+                center - vec2(0., 104.) * scale,
+                unit,
+                tint,
+            );
+        } else if progress < 0.25 {
+            skin.draw(
                 painter,
-                center,
-                Align2::CENTER_CENTER,
-                "SPIN",
-                14.0 * scale,
-                alpha(WHITE, opacity),
+                "spinner-spin",
+                center + vec2(0., 116.) * scale,
+                unit,
+                tint,
+            );
+        }
+        if view.time_ms >= object.start
+            && skin.draw_rotated(
+                painter,
+                "spinner-rpm",
+                center + vec2(-87., 197.) * scale,
+                unit,
+                tint,
+                0.,
+                false,
+            )
+        {
+            skin.draw_number(
+                painter,
+                &format!("{:.0}", view.spinner_rpm),
+                &skin.score_prefix,
+                skin.score_overlap,
+                center + vec2(80., 200.) * scale,
+                unit * 0.9,
+                opacity,
+                Align2::RIGHT_TOP,
             );
         }
         return;

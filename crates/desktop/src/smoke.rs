@@ -382,7 +382,8 @@ pub fn lazer(root: PathBuf) -> Result<(), String> {
 /// Exercise real Windows capture, settings persistence and a blocked render loop.
 pub fn live_test() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let mut app = App::new(dir.path().into(), None)?;
+    let base = dir.path().to_path_buf();
+    let mut app = App::new(base.clone(), None)?;
     let slot = live::Slot::default();
     let mut frame = 0;
     let mut capture = 0;
@@ -424,7 +425,7 @@ pub fn live_test() -> Result<(), String> {
                 &mut shared.lock().unwrap(),
             )
             .unwrap();
-            app = App::new(dir.path().into(), None).unwrap();
+            app = App::new(base.clone(), None).unwrap();
             assert_eq!(app.settings, preferences);
             app.ui.open_settings(&app.settings);
         }
@@ -444,7 +445,8 @@ pub fn live_test() -> Result<(), String> {
         }
         if frame == 16 {
             assert!(capture > 0);
-            app = App::new(dir.path().into(), None).unwrap();
+            app = App::new(base.clone(), None).unwrap();
+            app.profile_command(ProfileAction::Start(CaptureMode::Continuous, false));
             app.command(Action::Play, &mut shared.lock().unwrap())
                 .unwrap();
         }
@@ -463,6 +465,9 @@ pub fn live_test() -> Result<(), String> {
         app.spawn_frame(ctx, shared, &slot);
         if frame == 130 || frame == 144 {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+        }
+        if frame == 135 {
+            app.profile_command(ProfileAction::Stop);
         }
         if frame == 152 {
             assert_eq!(capture, 3);
@@ -484,5 +489,25 @@ pub fn live_test() -> Result<(), String> {
             eprintln!("Simulation advanced {elapsed}ms while the render thread slept 150ms");
             assert!(elapsed > 60.);
         }
-    })
+    })?;
+    let path = std::fs::read_dir(dir.path().join("profiles/frame"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let report: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(path.join("summary.json")).unwrap()).unwrap();
+    let groups = report["groups"].as_array().unwrap();
+    assert!(groups
+        .iter()
+        .any(|g| g["draws_per_frame"].as_f64().unwrap() > 0.
+            && g["triangles_per_frame"].as_f64().unwrap() > 0.));
+    for g in groups {
+        eprintln!(
+            "GPU {:?} ms / {} samples, {} draws, {} triangles",
+            g["gpu_pass_ms"], g["gpu_samples"], g["draws_per_frame"], g["triangles_per_frame"]
+        );
+    }
+    Ok(())
 }

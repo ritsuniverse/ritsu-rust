@@ -1,6 +1,10 @@
 [workspace]
+exclude = ["vendor/egui-wgpu"]
 members = ["crates/*"]
 resolver = "2"
 [workspace.dependencies]
 egui = "0.31.1"
 ritsu-contracts = { path = "crates/contracts" }
+
+[patch.crates-io]
+egui-wgpu = { path = "vendor/egui-wgpu" }

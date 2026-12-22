@@ -4,31 +4,14 @@ use ritsu_contracts::{Action, Performance, Settings};
 use ritsu_contracts::{CaptureMode, ProfileAction, ProfileStatus};
 use ritsu_framework::keyboard;
 
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
-enum Category {
-    #[default]
-    Controls,
-    Gameplay,
-    Audio,
-    Display,
-    Debug,
-}
-
-impl Category {
-    fn title(self) -> &'static str {
-        match self {
-            Self::Controls => "Controls",
-            Self::Gameplay => "Gameplay",
-            Self::Audio => "Audio",
-            Self::Display => "Display",
-            Self::Debug => "Debug",
-        }
-    }
-}
-
+include!("settings_catalog.rs");
 #[derive(Default)]
 pub(super) struct SettingsPanel {
     draft: Option<Settings>,
+    search: String,
+    pub skin: String,
+    pub manage: bool,
+    pub can_manage: bool,
     pub status: ProfileStatus,
     pub gpu: bool,
     category: Category,
@@ -38,6 +21,7 @@ pub(super) struct SettingsPanel {
 
 impl SettingsPanel {
     pub fn open(&mut self, current: &Settings) {
+        self.search.clear();
         self.draft = Some(current.clone());
         self.binding = None;
         self.binding_error = None;
@@ -103,6 +87,12 @@ impl SettingsPanel {
                     ui.label(RichText::new("ritsu.").size(30.0).strong().color(PINK));
                     ui.separator();
                     ui.label(RichText::new("Settings").size(24.0).strong());
+                    ui.add_enabled(
+                        self.binding.is_none(),
+                        egui::TextEdit::singleline(&mut self.search)
+                            .hint_text("Search settings")
+                            .desired_width(ui.available_width().min(360.)),
+                    );
                 });
             });
         egui::TopBottomPanel::bottom("settings_actions")
@@ -122,39 +112,42 @@ impl SettingsPanel {
                 });
             });
 
-        let narrow = ctx.screen_rect().width() < 660.0;
-        if narrow {
-            egui::TopBottomPanel::top("settings_tabs")
-                .frame(egui::Frame::NONE.fill(SURFACE).inner_margin(12))
-                .show(ctx, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        for category in [
-                            Category::Controls,
-                            Category::Gameplay,
-                            Category::Audio,
-                            Category::Display,
-                            Category::Debug,
-                        ] {
-                            category_button(ui, &mut self.category, category);
-                        }
-                    });
-                });
+        let query = self.search.trim().to_lowercase();
+        let matches = |c: &Category| c.matches(&query);
+        let first = Category::ALL.iter().copied().find(matches);
+        if !matches(&self.category)
+            && let Some(next) = first
+        {
+            self.category = next;
+        }
+        let selected = self.category.title();
+        let mut nav = |ui: &mut Ui| {
+            let mut last = "";
+            for c in Category::ALL.iter().copied().filter(matches) {
+                let group = c.info().0;
+                if group != last {
+                    ui.add_space(10.);
+                    subpart(ui, group);
+                    last = group;
+                }
+                category_button(ui, &mut self.category, c);
+            }
+        };
+        if ctx.screen_rect().width() < 660. {
+            egui::TopBottomPanel::top("settings_tabs").show(ctx, |ui| {
+                egui::ComboBox::from_id_salt("setting pages")
+                    .selected_text(selected)
+                    .show_ui(ui, &mut nav);
+            });
         } else {
             egui::SidePanel::left("settings_nav")
-                .exact_width(206.0)
+                .exact_width(206.)
                 .resizable(false)
-                .frame(egui::Frame::NONE.fill(SURFACE).inner_margin(18))
+                .frame(egui::Frame::NONE.fill(SURFACE).inner_margin(16))
                 .show(ctx, |ui| {
-                    subpart(ui, "GAME");
-                    category_button(ui, &mut self.category, Category::Controls);
-                    category_button(ui, &mut self.category, Category::Gameplay);
-                    ui.add_space(16.0);
-                    subpart(ui, "LOOK & SOUND");
-                    category_button(ui, &mut self.category, Category::Audio);
-                    ui.add_space(16.0);
-                    subpart(ui, "SYSTEM");
-                    category_button(ui, &mut self.category, Category::Display);
-                    category_button(ui, &mut self.category, Category::Debug);
+                    egui::ScrollArea::vertical()
+                        .id_salt("sections")
+                        .show(ui, &mut nav);
                 });
         }
         if self.category != Category::Controls {
@@ -166,22 +159,99 @@ impl SettingsPanel {
             .frame(egui::Frame::NONE.inner_margin(16))
             .show(ctx, |ui| {
                 backdrop(ui.painter(), ui.max_rect().expand(16.0));
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    ui.set_max_width(720.0);
-                    ui.label(RichText::new(self.category.title()).size(30.0).strong());
-                    ui.add_space(12.0);
-                    match self.category {
-                        Category::Controls => {
-                            controls(ui, draft, &mut self.binding, &mut self.binding_error)
+                egui::ScrollArea::vertical()
+                    .id_salt(("settings", self.category, &query))
+                    .show(ui, |ui| {
+                        if first.is_none() {
+                            ui.label("No matching settings");
+                            return;
                         }
-                        Category::Gameplay => gameplay(ui, draft),
-                        Category::Audio => audio(ui, draft),
-                        Category::Display => display(ui, draft),
-                        Category::Debug => {
-                            diagnostics(ui, &self.status, &mut self.gpu, &mut command)
+                        ui.set_max_width(720.0);
+                        ui.label(RichText::new(self.category.title()).size(30.0).strong());
+                        ui.add_space(12.0);
+                        match self.category {
+                            Category::Controls => {
+                                controls(ui, draft, &mut self.binding, &mut self.binding_error)
+                            }
+                            Category::Gameplay => gameplay(ui, draft),
+                            Category::Audio => audio(ui, draft),
+                            Category::Display => display(ui, draft),
+                            Category::Debug => {
+                                diagnostics(ui, &self.status, &mut self.gpu, &mut command)
+                            }
+                            Category::Osu => part(ui, "Playfield", |ui| {
+                                ui.checkbox(&mut draft.snake_in, "Snaking in sliders");
+                                ui.checkbox(&mut draft.snake_out, "Snaking out sliders");
+                                ui.checkbox(&mut draft.trail, "Cursor trail");
+                            }),
+                            Category::Library => part(ui, "Data folders", |ui| {
+                                ui.add_enabled_ui(self.can_manage, |ui| {
+                                    if ui.button("Manage Ritsu data source").clicked() {
+                                        self.manage = true;
+                                    }
+                                });
+                                if !self.can_manage {
+                                    ui.label("Available from song select");
+                                }
+                            }),
+                            Category::Appearance => part(ui, "Current skin", |ui| {
+                                ui.colored_label(
+                                    PINK,
+                                    if self.skin.is_empty() {
+                                        "Built-in Argon"
+                                    } else {
+                                        &self.skin
+                                    },
+                                );
+                                ui.checkbox(&mut draft.numbers, "Show hit circle numbers");
+                                ui.label("Skin changes take effect immediately.");
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button("Choose .osk archive").clicked()
+                                        && let Some(path) = rfd::FileDialog::new()
+                                            .add_filter("osu! skin", &["osk", "zip"])
+                                            .pick_file()
+                                    {
+                                        command = Action::Skin(Some(path));
+                                    }
+                                    if ui.button("Choose skin folder").clicked()
+                                        && let Some(path) = rfd::FileDialog::new().pick_folder()
+                                    {
+                                        command = Action::Skin(Some(path));
+                                    }
+                                    if !self.skin.is_empty()
+                                        && ui.button("Use built-in Argon").clicked()
+                                    {
+                                        command = Action::Skin(None);
+                                    }
+                                });
+                            }),
+                            _ => {}
                         }
-                    }
-                });
+                        let mut header = false;
+                        for &(title, rows) in self.category.info().3 {
+                            let all = query.is_empty()
+                                || self.category.title().to_lowercase().contains(&query)
+                                || title.to_lowercase().contains(&query);
+                            let mut rows = rows
+                                .iter()
+                                .filter(|r| all || r.to_lowercase().contains(&query))
+                                .peekable();
+                            if rows.peek().is_none() {
+                                continue;
+                            }
+                            if !header {
+                                subpart(ui, "UNAVAILABLE IN RITSU RUST");
+                                ui.add_space(8.);
+                                header = true;
+                            }
+                            part(ui, title, |ui| {
+                                for &row in rows {
+                                    ui.add_enabled(false, egui::Label::new(row).wrap());
+                                    ui.add_space(4.);
+                                }
+                            });
+                        }
+                    });
             });
         keyboard::arm(self.binding.is_some() && !apply && !close);
         if apply {
@@ -197,6 +267,7 @@ impl SettingsPanel {
 fn diagnostics(ui: &mut Ui, status: &ProfileStatus, gpu: &mut bool, command: &mut Action) {
     part(ui, "Frame profiler", |ui| {
         subpart(ui, "LOCAL RECORDING");
+        ui.label("Draw calls, triangles and GPU pass timings (where supported) are included.");
         ui.label("Start here, then choose Back to play. Ctrl + Shift + F11 stops a recording or starts a 30 s capture.");
         if let Some(mode) = status.active {
             let elapsed = status.seconds;
@@ -221,7 +292,7 @@ fn diagnostics(ui: &mut Ui, status: &ProfileStatus, gpu: &mut bool, command: &mu
             if cfg!(windows) {
                 ui.checkbox(
                     gpu,
-                    "Sample NVIDIA GPU clocks, load and temperature (nvidia-smi)",
+                    "Sample NVIDIA clocks, power, load, temperature and limits",
                 );
             }
             ui.horizontal_wrapped(|ui| {
@@ -409,6 +480,7 @@ fn audio(ui: &mut Ui, settings: &mut Settings) {
 fn display(ui: &mut Ui, settings: &mut Settings) {
     part(ui, "Screen", |ui| {
         subpart(ui, "WINDOW");
+        ui.add_enabled(false, egui::Button::new("Renderer   ·   wgpu"));
         ui.checkbox(&mut settings.fullscreen, "Fullscreen");
     });
     part(ui, "Frame rate", |ui| {
@@ -640,19 +712,22 @@ mod tests {
     }
 
     #[test]
+    fn search_finds_live_and_unavailable_settings() {
+        assert!(Category::Display.matches("precise"));
+        assert!(Category::Debug.matches("continuous"));
+        assert!(Category::Osu.matches("snaking"));
+        assert!(Category::Profiles.matches("local maps"));
+        assert!(Category::Appearance.matches("workshop"));
+        assert!(!Category::Audio.matches("snaking"));
+    }
+    #[test]
     fn settings_render_at_supported_sizes_and_escape_discards_draft() {
         for size in [egui::vec2(1280.0, 720.0), egui::vec2(420.0, 720.0)] {
             let context = Context::default();
             let current = Settings::default();
             let mut panel = SettingsPanel::default();
             panel.open(&current);
-            for category in [
-                Category::Controls,
-                Category::Gameplay,
-                Category::Audio,
-                Category::Display,
-                Category::Debug,
-            ] {
+            for &category in Category::ALL {
                 panel.category = category;
                 let output = context.run(
                     egui::RawInput {

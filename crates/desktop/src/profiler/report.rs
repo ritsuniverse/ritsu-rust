@@ -10,6 +10,11 @@ use std::{
 
 #[derive(Default)]
 struct Stats {
+    draws: u64,
+    triangles: u64,
+    gpu_sum: f64,
+    gpu_max: f64,
+    gpu_samples: u64,
     hist: BTreeMap<u64, u64>,
     textures: usize,
     texture_bytes: usize,
@@ -41,6 +46,13 @@ impl Stats {
         }
         self.spikes += u64::from(r.dt >= 8000);
         let m = r.metrics;
+        self.draws += m.draws;
+        self.triangles += m.triangles;
+        if let Some(ms) = m.gpu_ms {
+            self.gpu_sum += ms;
+            self.gpu_max = self.gpu_max.max(ms);
+            self.gpu_samples += 1;
+        }
         self.update += r.update;
         self.wait += m.wait_ms;
         self.sim += m.worker_ms;
@@ -77,6 +89,9 @@ impl Stats {
         }
         1e6 * n as f64 / time as f64
     }
+    fn gpu_average(&self) -> Option<f64> {
+        (self.gpu_samples > 0).then(|| self.gpu_sum / self.gpu_samples as f64)
+    }
     fn fps(&self) -> f64 {
         1e6 * self.n as f64 / self.total as f64
     }
@@ -87,7 +102,8 @@ impl Stats {
         "max_ms":self.percentile(1.),"max_fps":1000./self.percentile(0.05),"p95_fps":1000./self.percentile(0.95),
         "low_1_fps":self.low(100),"low_01_fps":self.low(1000),"spikes":self.spikes,
         "over_budget":(scene.fps>0).then_some(self.over as f64/n),"update_ms":self.update/n,"limiter_ms":self.wait/n,"simulation_ms":self.sim/n,
-        "peak_input_to_ui_ms":self.input,"peak_queue_ms":self.queue,"events":self.events,"ticks":self.ticks})
+        "draws_per_frame":self.draws as f64/n,"triangles_per_frame":self.triangles as f64/n,"gpu_samples":self.gpu_samples,"gpu_pass_ms":self.gpu_average(),"gpu_max_ms":(self.gpu_samples>0).then_some(self.gpu_max),
+ "peak_input_to_ui_ms":self.input,"peak_queue_ms":self.queue,"events":self.events,"ticks":self.ticks})
     }
 }
 
@@ -107,6 +123,11 @@ struct Point {
     texture_bytes: usize,
     loads: u64,
     samples_bytes: usize,
+    draws: f64,
+    triangles: f64,
+    gpu_ms: Option<f64>,
+    gpu_samples: u64,
+    gpu_max_ms: Option<f64>,
     gpu: Option<String>,
 }
 type Segment = GzEncoder<BufWriter<File>>;
@@ -129,14 +150,14 @@ impl Trace<'_> {
                     .join(format!("segment-{index:04}-{:010}.csv.gz", self.saved)),
             )?;
             let mut writer = GzEncoder::new(BufWriter::new(file), Compression::fast());
-            writeln!(writer,"start_us,context,map_ms,frame_us,update_ms,limiter_ms,simulation_ms,ticks,events,queue_peak_ms,input_to_ui_ms,native,audio_buffer_ms,samples_bytes,dropped,texture_loads_total")?;
+            writeln!(writer,"start_us,context,map_ms,frame_us,update_ms,limiter_ms,simulation_ms,ticks,events,queue_peak_ms,input_to_ui_ms,native,audio_buffer_ms,samples_bytes,dropped,texture_loads_total,draw_calls,triangles,gpu_pass_async_ms")?;
             self.segment = Some((index, writer));
         }
         let m = r.metrics;
         let opt = |v: Option<f64>| v.map(|v| format!("{v:.4}")).unwrap_or_default();
         writeln!(
             self.segment.as_mut().unwrap().1,
-            "{},{id},{:.2},{},{:.4},{:.4},{:.4},{},{},{},{},{},{:.3},{},{},{}",
+            "{},{id},{:.2},{},{:.4},{:.4},{:.4},{},{},{},{},{},{:.3},{},{},{},{},{},{}",
             r.at,
             r.map_ms,
             r.dt,
@@ -151,7 +172,10 @@ impl Trace<'_> {
             m.buffer_ms,
             m.samples_bytes,
             r.dropped,
-            r.loads
+            r.loads,
+            m.draws,
+            m.triangles,
+            opt(m.gpu_ms)
         )?;
         self.saved += 1;
         Ok(())
@@ -223,6 +247,11 @@ impl Report {
             loads: stats.loads,
             texture_bytes: stats.texture_bytes,
             samples_bytes: stats.samples_bytes,
+            draws: stats.draws as f64 / n,
+            triangles: stats.triangles as f64 / n,
+            gpu_ms: stats.gpu_average(),
+            gpu_samples: stats.gpu_samples,
+            gpu_max_ms: (stats.gpu_samples > 0).then_some(stats.gpu_max),
             gpu: gpu.sample(),
         };
         serde_json::to_writer(&mut *stream, &point)?;
@@ -238,7 +267,7 @@ impl Report {
             .enumerate()
             .map(|(i, (scene, stats))| stats.summary(i, scene))
             .collect();
-        let data = serde_json::json!({"version":1,"started_unix_ms":self.epoch,"mode":self.mode,"state":state,
+        let data = serde_json::json!({"version":2,"started_unix_ms":self.epoch,"mode":self.mode,"state":state,
             "gpu_requested":self.gpu,"saved_frames":saved,"dropped":self.dropped,"groups":rows,"timeline":self.timeline});
         let json = serde_json::to_string(&data)?;
         fs::write(dir.join("summary.json"), &json)?;

@@ -424,6 +424,8 @@ impl App {
             tracking: self.game.tracking,
             pressed: self.game.input.keys != 0,
             spinner_progress: self.game.spinner_progress,
+            spinner_angle: self.game.spinner_angle,
+            spinner_rpm: self.game.spinner_rpm,
             hits: &self.game.hits,
             last_hit: self.game.last,
         };
