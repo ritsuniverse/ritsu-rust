@@ -87,6 +87,7 @@ impl Stats {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub performance: Performance,
     pub keys: [char; 2],
     pub offset_ms: i32,
     pub sensitivity: f32,
@@ -113,10 +114,21 @@ impl Default for Settings {
             effects: 1.,
             mouse_buttons: true,
             dim: 0.78,
+            performance: Performance::Off,
         }
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Performance {
+    #[default]
+    Off,
+    Fps,
+    Basic,
+    Advanced,
+}
+
 pub struct View<'a> {
+    pub cover: Option<&'a std::path::Path>,
     pub settings: &'a Settings,
     pub screen: Screen,
     pub maps: &'a [MapInfo],

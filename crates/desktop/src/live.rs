@@ -27,6 +27,7 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
                     let mut guard = slot.lock().unwrap();
                     if let Some(state) = guard.as_mut() {
                         if !state.game.health.failed {
+                            let started = std::time::Instant::now();
                             if let Some(events) = audio.drain_gameplay_input() {
                                 let now = time(
                                     &state.settings,
@@ -44,6 +45,7 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
                                     now,
                                 );
                                 state.bank.play(&mut audio, &mut state.game);
+                                audio.record_worker(started.elapsed());
                             }
                         }
                         true
@@ -110,6 +112,8 @@ pub fn raw(
 
 impl App {
     pub fn spawn_frame(&mut self, ctx: &Context, shared: &Arc<Mutex<Audio>>, slot: &Slot) {
+        let begin = std::time::Instant::now();
+        self.monitor.shortcut(ctx, self.settings.performance);
         let mut audio = shared.lock().unwrap();
         if let Some(live) = slot.lock().unwrap().take() {
             self.game = live.game;
@@ -128,5 +132,9 @@ impl App {
                 settings: self.settings.clone(),
             })
         }
+        let metrics = audio.take_metrics();
+        drop(audio);
+        self.monitor
+            .present(ctx, self.settings.performance, begin, metrics);
     }
 }

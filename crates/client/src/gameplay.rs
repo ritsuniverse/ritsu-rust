@@ -26,6 +26,7 @@ pub struct Gameplay {
     last_time: Option<f64>,
     previous_first: Option<Object>,
     previous_note: Option<Object>,
+    cursor_expansion: f32,
 }
 
 impl Gameplay {
@@ -34,6 +35,7 @@ impl Gameplay {
         self.last_time = None;
         self.previous_first = None;
         self.previous_note = None;
+        self.cursor_expansion = 1.0;
     }
 
     pub fn draw(&mut self, ctx: &Context, view: &View<'_>) {
@@ -163,6 +165,12 @@ impl Gameplay {
 
     fn draw_cursor(&mut self, painter: &Painter, field: Rect, view: &View<'_>) {
         let scale = field.width() / 512.0 * view.settings.cursor_scale;
+        let cursor_scale = scale / 1.6;
+        let rotation = if self.skin.cursor_rotate {
+            (view.time_ms as f32 / 10_000.0) * TAU
+        } else {
+            0.0
+        };
         let center = point(field, view.cursor[0], view.cursor[1]);
         // Sampling interpolated positions keeps the short trail continuous when the
         // frame rate is lower than the mouse report rate. Map time makes pause and
@@ -197,7 +205,9 @@ impl Gameplay {
             let interval = if legacy_trail {
                 self.skin
                     .sprite_size("cursortrail")
-                    .map_or(2.4 * scale, |size| size.x * scale * 0.625 / 2.5)
+                    .map_or(2.4 * scale, |size| {
+                        size.x * cursor_scale / 2.5 / view.settings.cursor_scale.max(1.0)
+                    })
             } else {
                 2.4 * scale
             };
@@ -214,7 +224,7 @@ impl Gameplay {
                         ],
                     ));
                 }
-            } else if view.time_ms - last_time > 8.0 {
+            } else if !legacy_trail && view.time_ms - last_time > 8.0 {
                 self.trail.push_back((view.time_ms, view.cursor));
             }
         } else {
@@ -232,13 +242,20 @@ impl Gameplay {
                 opacity.powi(4)
             };
             let xy = point(field, xy[0], xy[1]);
+            if legacy_trail && !disjoint && xy.distance(center) < cursor_scale {
+                continue;
+            }
             if self.skin.draw_rotated(
                 painter,
                 "cursortrail",
                 xy,
-                scale * 0.625,
+                cursor_scale,
                 alpha(WHITE, if disjoint { opacity } else { opacity * 0.8 }),
-                0.0,
+                if self.skin.cursor_trail_rotate {
+                    rotation
+                } else {
+                    0.0
+                },
                 !disjoint || self.skin.cursor_centre,
             ) {
                 continue;
@@ -254,22 +271,24 @@ impl Gameplay {
                 ],
             );
         }
-        let cursor_scale = scale * 0.625;
-        let expansion = if view.pressed && self.skin.cursor_expand {
+        let target = if view.pressed && self.skin.cursor_expand {
             1.3
         } else {
             1.0
         };
-        let rotation = if self.skin.cursor_rotate {
-            (view.time_ms as f32 / 10_000.0) * TAU
-        } else {
-            0.0
-        };
+        let elapsed = self
+            .last_time
+            .map_or(100.0, |previous| (view.time_ms - previous).max(0.0));
+        if self.cursor_expansion == 0.0 {
+            self.cursor_expansion = 1.0;
+        }
+        let step = (elapsed / 100.0).clamp(0.0, 1.0) as f32;
+        self.cursor_expansion += (target - self.cursor_expansion) * (1.0 - (1.0 - step).powi(2));
         if self.skin.draw_rotated(
             painter,
             "cursor",
             center,
-            cursor_scale * expansion,
+            cursor_scale * self.cursor_expansion,
             WHITE,
             rotation,
             self.skin.cursor_centre,
@@ -435,27 +454,50 @@ fn slider_track(
     // On Argon the border is the combo colour and the interior a very dark shade
     // of that colour. Draw both round-cap layers before the score points.
     let end = points[points.len() - 1];
-    let track_radius = radius * 0.862;
+    let track_radius = if skin.active {
+        radius * 59.0 / 64.0
+    } else {
+        radius * 0.862
+    };
     let (border, body) = if skin.active {
         (
             skin.slider_border.unwrap_or(WHITE),
-            skin.slider_track.unwrap_or(shade(colour, 0.50)),
+            skin.slider_track.unwrap_or(colour),
         )
     } else {
         (colour, shade(colour, 0.20))
     };
-    let body_radius = track_radius - radius * 0.172;
+    let body_radius = if skin.active {
+        radius * (1.0 - 0.1875)
+    } else {
+        track_radius - radius * 0.172
+    };
+    if skin.active {
+        let shadow = alpha(Color32::BLACK, opacity * 0.25);
+        painter.add(egui::Shape::line(
+            points.to_vec(),
+            Stroke::new(radius * 2.0, shadow),
+        ));
+        painter.circle_filled(points[0], radius, shadow);
+        painter.circle_filled(end, radius, shadow);
+    }
     let layers = [
         (track_radius, border),
-        (body_radius, body),
+        (
+            body_radius,
+            if skin.active { shade(body, 0.7) } else { body },
+        ),
         // A slightly lit inner edge gives the built-in track readable depth.
         (
             body_radius * 0.81,
-            if skin.active { body } else { shade(body, 1.24) },
+            if skin.active {
+                shade(body, 0.9)
+            } else {
+                shade(body, 1.24)
+            },
         ),
     ];
-    let layer_count = if skin.active { 2 } else { 3 };
-    for &(r, colour) in &layers[..layer_count] {
+    for &(r, colour) in &layers {
         let c = alpha(colour, opacity);
         painter.add(egui::Shape::line(points.to_vec(), Stroke::new(r * 2.0, c)));
         painter.circle_filled(points[0], r, c);
@@ -583,9 +625,8 @@ fn draw_object(
                 }
             }
             if time >= object.start {
-                if view.tracking
-                    && !skin.draw(painter, "sliderfollowcircle", ball, radius / 64.0, WHITE)
-                {
+                let follow_name = skin.frame("sliderfollowcircle", time - object.start, "-");
+                if view.tracking && !skin.draw(painter, &follow_name, ball, radius / 64.0, WHITE) {
                     radial_disk(
                         painter,
                         ball,
@@ -641,7 +682,9 @@ fn draw_object(
             }
         }
     }
-    let base = if matches!(object.kind, Kind::Slider { .. }) && skin.has("sliderstartcircle") {
+    let base = if matches!(object.kind, Kind::Slider { .. })
+        && skin.has(&skin.variant("sliderstartcircle", object.combo_index))
+    {
         "sliderstartcircle"
     } else {
         "hitcircle"

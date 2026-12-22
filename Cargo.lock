@@ -2503,6 +2503,7 @@ dependencies = [
  "image",
  "rfd",
  "ritsu-contracts",
+ "ritsu-framework",
  "zip",
 ]
 

@@ -47,6 +47,14 @@ Douze comparaisons réussies. Warmup ne contient aucun slider. Cette vérificati
 - Avec le jeu au premier plan, le test live a constaté 150 ms de progression pendant 150 ms d’arrêt forcé du rendu. Un essai framework à 120 FPS sans synchronisation verticale a donné un intervalle p99 de 9,23 ms sur 120 images. Aucune mesure physique du délai entre l’entrée et la sortie audio ou vidéo.
 - La fenêtre de réglages est accessible en sélection et en pause. Le stylet via curseur OS reste à vérifier sur matériel. La fin de slider peut être validée 36 ms en avance, le son attend maintenant la fin réelle.
 
+## Phase 2 · 2026-12-22
+
+Le framework décrit la scène avec Drawable, Container, Sprite et SpriteText, ancres, dimensions relatives, animations et cache de textures. Le premier adaptateur utilise encore egui sur wgpu. L’en-tête de sélection, les informations de difficulté, le record et les statistiques utilisent cette couche. Le fond de sélection est décodé en tâche de fond avec une seule texture conservée. Les listes, la saisie, les options et le dessin du terrain utilisent encore egui directement.
+
+Les touches se configurent au clic. Ctrl + F11 bascule le graphe en session. Les mesures CPU et Raw Input sont décrites dans le README. Le test live introduit volontairement un blocage de 150 ms.
+
+Le dessin legacy tient mieux compte des dimensions des textures, du rayon et du bord des sliders, du grossissement du curseur et de la traînée. Les effets additifs, certaines animations de la balle et du cercle de suivi, les éléments absents et les réglages de l’atelier peuvent encore différer du C#.
+
 ## Prochaines vérifications
 
 1. Enregistrer et comparer les traces d'entrées des deux clients sur des maps denses avec sliders courts et objets simultanés. Mesurer la latence physique à différentes cadences de rendu. Le repli egui reste horodaté à l’image.

@@ -14,10 +14,18 @@ Open folder lit des fichiers .osu standard extraits et leur audio local MP3, WAV
 
 Ouvrir **Settings** dans Song select ou pendant la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. Échap ou **Back** annule les changements en cours.
 
-- **Controls** permet de choisir deux lettres distinctes (Z/X par défaut, R réservé au retry), les boutons de souris et la sensibilité. Le stylet passe par le curseur Windows. Pour une tablette en position absolue, commencer à 1×. En dessous de 1×, la sensibilité remonte vers les bords pour garder tout le terrain accessible.
+- **Controls** — cliquer sur la touche de **Hit 1** ou **Hit 2**, puis appuyer sur la lettre souhaitée. Échap interrompt la capture. Confirmer avec **Apply**. Ce panneau permet de choisir deux lettres distinctes (Z/X par défaut, R réservé au retry), les boutons de souris et la sensibilité. Le stylet passe par le curseur Windows. Pour une tablette en position absolue, commencer à 1×. En dessous de 1×, la sensibilité remonte vers les bords pour garder tout le terrain accessible.
 - **Gameplay** règle la taille du curseur, l’assombrissement et le décalage entre −300 et +300 ms. Une valeur positive retarde les objets par rapport au son. Après un changement en pause, recommencer la map pour un essai à décalage constant.
 - **Audio** sépare musique et effets. Les samples de map ont priorité sur le skin. Les banques normal, soft et drum, les suffixes, les fichiers personnalisés et les volumes par objet sont pris en charge pour les frappes et les points de slider. Les boucles continues restent à compléter.
 - **Display** propose plein écran et limite de 30 à 1 000 FPS ou illimitée. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows.
+
+### Mesurer les performances
+
+Dans **Display → Performance statistics**, choisir **Off** (par défaut), **FPS**, **Basic** ou **Advanced**. **Ctrl + F11** ouvre le graphe puis rétablit le choix précédent. Si Advanced est enregistré, le raccourci masque et réaffiche le graphe. Faire les mesures en partie, les menus au repos ralentissent volontairement.
+
+**Basic** affiche les FPS, la durée moyenne d’une image et **Input to UI**, le délai maximal entre l’horodatage d’une entrée native et la préparation de l’interface côté CPU sur la dernière seconde. Un tiret indique qu’aucune entrée native n’a été mesurée. La présentation GPU et l’écran ne sont pas inclus.
+
+**Advanced** ajoute le p99 et le maximum des durées d’image, le temps CPU de mise à jour et de simulation, la file d’entrées, l’attente du limiteur, les fréquences de simulation et d’entrées, le tampon audio estimé et la mémoire des échantillons. Chaque graphe garde cinq secondes de pics par tranches de 50 ms, avec sa propre échelle en ms à droite.
 
 ## Lier osu!lazer sous Windows
 

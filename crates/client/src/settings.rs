@@ -1,6 +1,6 @@
 use crate::theme::*;
 use egui::{Context, RichText, Ui};
-use ritsu_contracts::{Action, Settings};
+use ritsu_contracts::{Action, Performance, Settings};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 enum Category {
@@ -26,11 +26,15 @@ impl Category {
 pub(super) struct SettingsPanel {
     draft: Option<Settings>,
     category: Category,
+    binding: Option<usize>,
+    binding_error: Option<&'static str>,
 }
 
 impl SettingsPanel {
     pub fn open(&mut self, current: &Settings) {
         self.draft = Some(current.clone());
+        self.binding = None;
+        self.binding_error = None;
     }
 
     pub fn is_open(&self) -> bool {
@@ -41,7 +45,34 @@ impl SettingsPanel {
         let Some(draft) = self.draft.as_mut() else {
             return Action::None;
         };
-        let mut close = ctx.input(|input| input.key_pressed(egui::Key::Escape));
+        let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
+        let mut close = escape && self.binding.is_none();
+        if let Some(index) = self.binding {
+            if escape {
+                self.binding = None;
+                self.binding_error = None;
+            } else if let Some(key) = ctx.input(|input| {
+                input.events.iter().find_map(|event| match event {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        repeat: false,
+                        modifiers,
+                        ..
+                    } if !modifiers.ctrl && !modifiers.alt && !modifiers.mac_cmd => Some(*key),
+                    _ => None,
+                })
+            }) {
+                match binding_key(key, draft.keys[1 - index]) {
+                    Ok(key) => {
+                        draft.keys[index] = key;
+                        self.binding = None;
+                        self.binding_error = None;
+                    }
+                    Err(error) => self.binding_error = Some(error),
+                }
+            }
+        }
         let mut apply = false;
         egui::TopBottomPanel::top("settings_title")
             .frame(egui::Frame::NONE.fill(RAISED).inner_margin(16))
@@ -59,6 +90,8 @@ impl SettingsPanel {
                     close |= action(ui, "Back", false).clicked();
                     if action(ui, "Reset defaults", false).clicked() {
                         *draft = Settings::default();
+                        self.binding = None;
+                        self.binding_error = None;
                     }
                     apply = action(ui, "Apply", true).clicked();
                     if draft != current {
@@ -100,6 +133,10 @@ impl SettingsPanel {
                     category_button(ui, &mut self.category, Category::Display);
                 });
         }
+        if self.category != Category::Controls {
+            self.binding = None;
+            self.binding_error = None;
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.inner_margin(16))
             .show(ctx, |ui| {
@@ -109,7 +146,9 @@ impl SettingsPanel {
                     ui.label(RichText::new(self.category.title()).size(30.0).strong());
                     ui.add_space(12.0);
                     match self.category {
-                        Category::Controls => controls(ui, draft),
+                        Category::Controls => {
+                            controls(ui, draft, &mut self.binding, &mut self.binding_error)
+                        }
                         Category::Gameplay => gameplay(ui, draft),
                         Category::Audio => audio(ui, draft),
                         Category::Display => display(ui, draft),
@@ -155,25 +194,65 @@ fn subpart(ui: &mut Ui, title: &str) {
     ui.label(RichText::new(title).size(12.0).strong().color(SECONDARY));
 }
 
-fn key_choices(other: char) -> impl Iterator<Item = char> {
-    ('A'..='Z').filter(move |key| *key != 'R' && *key != other)
+fn binding_key(key: egui::Key, other: char) -> Result<char, &'static str> {
+    let name = key.name();
+    let Some(letter) = name
+        .chars()
+        .next()
+        .filter(|c| name.len() == 1 && c.is_ascii_uppercase())
+    else {
+        return Err("Choose a letter from A to Z.");
+    };
+    if letter == 'R' {
+        return Err("R is reserved for retry.");
+    }
+    if letter == other {
+        return Err("This key is already assigned to the other hit.");
+    }
+    Ok(letter)
 }
 
-fn controls(ui: &mut Ui, settings: &mut Settings) {
+fn controls(
+    ui: &mut Ui,
+    settings: &mut Settings,
+    binding: &mut Option<usize>,
+    error: &mut Option<&'static str>,
+) {
     part(ui, "Hit bindings", |ui| {
         subpart(ui, "KEYBOARD");
-        for index in 0..2 {
+        ui.label(RichText::new("Click a binding, then press a key.").color(SECONDARY));
+        for (index, key) in settings.keys.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(format!("Hit {}", index + 1));
-                let other = settings.keys[1 - index];
-                egui::ComboBox::from_id_salt(("hit_key", index))
-                    .selected_text(settings.keys[index].to_string())
-                    .show_ui(ui, |ui| {
-                        for key in key_choices(other) {
-                            ui.selectable_value(&mut settings.keys[index], key, key.to_string());
-                        }
-                    });
+                let selected = *binding == Some(index);
+                let label = if selected {
+                    "Press a key…".into()
+                } else {
+                    key.to_string()
+                };
+                if ui
+                    .add_sized(
+                        [128., 32.],
+                        egui::Button::new(RichText::new(label).strong().color(if selected {
+                            BACKGROUND
+                        } else {
+                            TEXT
+                        }))
+                        .fill(if selected { PINK } else { CONTROL }),
+                    )
+                    .on_hover_text("Click, then press a letter")
+                    .clicked()
+                {
+                    *binding = Some(index);
+                    *error = None;
+                }
             });
+        }
+        if binding.is_some() {
+            ui.colored_label(SECONDARY, "A–Z · Esc to cancel");
+            if let Some(message) = *error {
+                ui.colored_label(PINK, message);
+            }
         }
         ui.add_space(10.0);
         subpart(ui, "MOUSE");
@@ -272,7 +351,37 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
         }
         ui.checkbox(&mut settings.vsync, "Vertical sync");
         ui.colored_label(SECONDARY, "Vertical sync requires restarting Ritsu.");
+        ui.add_space(12.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Performance statistics");
+            egui::ComboBox::from_id_salt("performance_stats")
+                .selected_text(performance_label(settings.performance))
+                .show_ui(ui, |ui| {
+                    for mode in [
+                        Performance::Off,
+                        Performance::Fps,
+                        Performance::Basic,
+                        Performance::Advanced,
+                    ] {
+                        ui.selectable_value(
+                            &mut settings.performance,
+                            mode,
+                            performance_label(mode),
+                        );
+                    }
+                });
+        });
+        ui.colored_label(SECONDARY, "Ctrl+F11 changes the statistics display.");
     });
+}
+
+fn performance_label(mode: Performance) -> &'static str {
+    match mode {
+        Performance::Off => "Off",
+        Performance::Fps => "FPS",
+        Performance::Basic => "Basic",
+        Performance::Advanced => "Advanced",
+    }
 }
 
 fn fps_label(fps: u32) -> String {
@@ -288,10 +397,76 @@ mod tests {
     use super::*;
     #[test]
     fn bindings_exclude_retry_and_duplicate_keys() {
-        let choices: Vec<_> = key_choices('X').collect();
-        assert_eq!(choices.len(), 24);
-        assert!(!choices.contains(&'R'));
-        assert!(!choices.contains(&'X'));
+        assert!(binding_key(egui::Key::R, 'X').is_err());
+        assert!(binding_key(egui::Key::X, 'X').is_err());
+        assert!(binding_key(egui::Key::Space, 'X').is_err());
+        assert_eq!(binding_key(egui::Key::Z, 'X'), Ok('Z'));
+    }
+
+    #[test]
+    fn click_then_key_rebinds_without_opening_a_list() {
+        let ctx = Context::default();
+        let settings = Settings::default();
+        let mut panel = SettingsPanel::default();
+        panel.open(&settings);
+        let frame = |panel: &mut SettingsPanel, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1280., 800.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    panel.show(ctx, &settings);
+                },
+            )
+        };
+        let output = frame(&mut panel, vec![]);
+        let pos = output
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == "Z" => {
+                    Some(t.pos + t.galley.size() / 2.)
+                }
+                _ => None,
+            })
+            .expect("Hit 1 keycap");
+        for pressed in [true, false] {
+            frame(
+                &mut panel,
+                vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+        assert_eq!(panel.binding, Some(0));
+        for key in [egui::Key::X, egui::Key::D] {
+            frame(
+                &mut panel,
+                vec![egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            );
+            if key == egui::Key::X {
+                assert!(panel.binding_error.is_some());
+            }
+        }
+        assert_eq!(panel.binding, None);
+        assert_eq!(panel.draft.unwrap().keys, ['D', 'X']);
     }
 
     #[test]

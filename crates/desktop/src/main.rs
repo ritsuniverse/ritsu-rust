@@ -2,6 +2,7 @@ mod bank;
 mod lazer;
 mod library;
 mod live;
+mod monitor;
 mod settings;
 mod smoke;
 mod trace;
@@ -12,6 +13,7 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    monitor: monitor::Monitor,
     settings: Settings,
     bank: bank::Bank,
     synthetic: bool,
@@ -68,6 +70,7 @@ impl App {
             Settings::default()
         });
         Ok(Self {
+            monitor: monitor::Monitor::default(),
             settings,
             bank: bank::Bank::default(),
             link,
@@ -133,6 +136,7 @@ impl App {
                     return Ok(());
                 }
                 settings::apply(&s, audio);
+                self.monitor.reset_mode();
                 self.settings = s;
                 self.error = None;
             }
@@ -378,6 +382,11 @@ impl App {
             objects = self.game.render_objects(chart, now)
         }
         let view = View {
+            cover: self
+                .lib
+                .covers
+                .get(self.selected)
+                .and_then(|path| path.as_deref()),
             settings: &self.settings,
             screen: self.screen,
             maps: &self.lib.maps,

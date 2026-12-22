@@ -65,6 +65,7 @@ pub(super) struct Skin {
     pub cursor_expand: bool,
     pub cursor_centre: bool,
     pub cursor_rotate: bool,
+    pub cursor_trail_rotate: bool,
     pub overlay_above_number: bool,
     pub number_prefix: String,
     pub number_overlap: f32,
@@ -97,6 +98,7 @@ impl Skin {
             cursor_expand: true,
             cursor_centre: true,
             cursor_rotate: true,
+            cursor_trail_rotate: true,
             overlay_above_number: true,
             number_prefix: "default".into(),
             number_overlap: -2.0,
@@ -135,6 +137,7 @@ impl Skin {
                 "sliderscorepoint",
                 "followpoint",
                 "scorebar-colour",
+                "sliderfollowcircle",
             ] {
                 names.push(format!("{base}-{i}"));
             }
@@ -177,7 +180,10 @@ impl Skin {
                     skin.sprites.insert(
                         name.clone(),
                         Sprite {
-                            logical_size: vec2(size[0] as f32, size[1] as f32) / density,
+                            logical_size: legacy_sprite_size(
+                                &name,
+                                vec2(size[0] as f32, size[1] as f32) / density,
+                            ),
                             image: Some(ColorImage::from_rgba_unmultiplied(size, image.as_raw())),
                             texture: None,
                         },
@@ -188,6 +194,7 @@ impl Skin {
         }
         for (base, separator) in [
             ("sliderb", ""),
+            ("sliderfollowcircle", "-"),
             ("sliderscorepoint", "-"),
             ("scorebar-colour", "-"),
             ("followpoint", "-"),
@@ -256,6 +263,7 @@ impl Skin {
                 ("general", "cursorexpand") => self.cursor_expand = value != "0",
                 ("general", "cursorcentre") => self.cursor_centre = value != "0",
                 ("general", "cursorrotate") => self.cursor_rotate = value != "0",
+                ("general", "cursortrailrotate") => self.cursor_trail_rotate = value != "0",
                 ("general", "hitcircleoverlayabovenumber") => {
                     self.overlay_above_number = value != "0"
                 }
@@ -352,7 +360,16 @@ impl Skin {
         if self.has(&variant) {
             variant
         } else {
-            base.to_owned()
+            // Torii cycles through shipped variant slots when the colour's own slot is absent.
+            let available: Vec<_> = (1..=8)
+                .map(|slot| format!("{base}{slot}"))
+                .filter(|name| self.has(name))
+                .collect();
+            if available.is_empty() {
+                base.to_owned()
+            } else {
+                available[(index % count) % available.len()].clone()
+            }
         }
     }
 
@@ -508,6 +525,30 @@ impl Skin {
         }
         true
     }
+}
+
+fn legacy_sprite_size(name: &str, size: Vec2) -> Vec2 {
+    let maximum = if name.starts_with("sliderb") || name.starts_with("sliderfollowcircle") {
+        vec2(384., 384.)
+    } else if name.starts_with("sliderscorepoint") {
+        vec2(128., 128.)
+    } else if name.starts_with("followpoint") {
+        vec2(128., 64.)
+    } else if [
+        "hitcircle",
+        "approachcircle",
+        "sliderstartcircle",
+        "sliderendcircle",
+        "reversearrow",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
+    {
+        vec2(256., 256.)
+    } else {
+        return size;
+    };
+    size * (maximum.x / size.x).min(maximum.y / size.y).min(1.0)
 }
 
 fn rgb(value: &str) -> Option<Color32> {
@@ -774,6 +815,22 @@ mod tests {
         assert!(skin.has("scorebar-marker"));
         assert_eq!(fs::read(&path).unwrap(), original);
         fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn legacy_assets_keep_proportions_with_reference_size_limits() {
+        assert_eq!(
+            legacy_sprite_size("hitcircle", vec2(512., 256.)),
+            vec2(256., 128.)
+        );
+        assert_eq!(
+            legacy_sprite_size("sliderfollowcircle-3", vec2(400., 400.)),
+            vec2(384., 384.)
+        );
+        assert_eq!(
+            legacy_sprite_size("cursor", vec2(150., 150.)),
+            vec2(150., 150.)
+        );
     }
 
     #[test]

@@ -119,6 +119,10 @@ impl Library {
     pub fn select_linked(&mut self, i: usize) -> Result<(), String> {
         if let Some(store) = &self.linked {
             let path = self.files.get(i).ok_or("Select a difficulty")?;
+            self.covers[i] = store.assets[i]
+                .background
+                .as_deref()
+                .and_then(|p| checked(&store.files, p));
             if self.ids[i].is_empty() {
                 let file = store.resolve(path)?;
                 let id = Chart::content_id(&file)?;
@@ -189,6 +193,7 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
             duration_ms: row.duration_ms,
             best: 0,
         });
+        library.covers.push(None);
         library.files.push(map);
         library.ids.push(String::new());
     }

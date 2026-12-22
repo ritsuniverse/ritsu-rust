@@ -80,6 +80,7 @@ pub struct Record {
 pub struct Library {
     pub linked: Option<super::lazer::Store>,
     pub maps: Vec<MapInfo>,
+    pub covers: Vec<Option<PathBuf>>,
     pub files: Vec<PathBuf>,
     pub ids: Vec<String>,
     pub dir: PathBuf,
@@ -89,6 +90,7 @@ impl Library {
         Self {
             linked: None,
             maps: vec![],
+            covers: vec![],
             files: vec![],
             ids: vec![],
             dir,
@@ -123,6 +125,7 @@ impl Library {
                     }
                     next.files.push(p.to_owned());
                     next.ids.push(c.id);
+                    next.covers.push(c.background);
                     next.maps.push(c.info)
                 }
                 Err(e) => {

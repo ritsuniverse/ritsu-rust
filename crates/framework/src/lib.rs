@@ -1,5 +1,7 @@
 mod clock;
 mod input;
+pub mod scene;
+pub mod scene_egui;
 mod sounds;
 
 pub use input::{GameplayInput, GameplayInputKind};
@@ -18,6 +20,7 @@ use rodio::{
 /// Music and effects share one output device. All sounds are decoded and
 /// cached before playback so the audio thread never reads the beatmap file.
 pub struct Audio {
+    counters: FrameMetrics,
     device: Option<MixerDeviceSink>,
     music: Option<Player>,
     cached_music: Option<(PathBuf, SamplesBuffer)>,
@@ -45,6 +48,7 @@ impl Default for Audio {
     fn default() -> Self {
         Self {
             device: None,
+            counters: FrameMetrics::default(),
             music: None,
             cached_music: None,
             hits_dir: None,
@@ -69,7 +73,34 @@ impl Default for Audio {
     }
 }
 
+/// Times in milliseconds. Input age ends at native dequeue, not scanout.
+#[derive(Default, Clone, Copy, Debug)]
+pub struct FrameMetrics {
+    pub queue_max: Option<f64>,
+    pub oldest_input: Option<Instant>,
+    pub input_to_ui: Option<f64>,
+    pub events: usize,
+    pub native: bool,
+    pub worker_ms: f64,
+    pub ticks: usize,
+    pub wait_ms: f64,
+    pub buffer_ms: f64,
+    pub samples_bytes: usize,
+}
 impl Audio {
+    pub fn record_worker(&mut self, time: Duration) {
+        self.counters.ticks += 1;
+        self.counters.worker_ms += time.as_secs_f64() * 1000.;
+    }
+    pub fn take_metrics(&mut self) -> FrameMetrics {
+        let mut m = std::mem::take(&mut self.counters);
+        m.input_to_ui = m
+            .oldest_input
+            .map(|time| time.elapsed().as_secs_f64() * 1000.);
+        m.buffer_ms = self.buffer_ms;
+        m.samples_bytes = self.sample_count * std::mem::size_of::<f32>();
+        m
+    }
     pub fn play(&mut self, path: &Path) -> Result<(), String> {
         if self
             .cached_music
@@ -229,6 +260,14 @@ impl Audio {
         {
             if self.input_enabled {
                 let events = self.capture.as_mut()?.drain()?;
+                self.counters.native = true;
+                self.counters.events += events.len();
+                if let Some(first) = events.first() {
+                    self.counters.oldest_input.get_or_insert(first.at);
+                    let age = first.at.elapsed().as_secs_f64() * 1000.;
+                    self.counters.queue_max =
+                        Some(self.counters.queue_max.unwrap_or_default().max(age));
+                }
                 let ms = self.position_ms();
                 return Some(
                     self.input_mapping
@@ -425,7 +464,10 @@ where
             audio.fps_limit
         };
         // Input capture and simulation continue while the render thread waits.
+        let start = Instant::now();
         self.pacer.wait(limit);
+        let elapsed = start.elapsed();
+        self.audio.lock().unwrap().counters.wait_ms = elapsed.as_secs_f64() * 1000.;
         (self.callback)(context, &self.audio);
         let (playing, fullscreen) = {
             let mut audio = self.audio.lock().unwrap();

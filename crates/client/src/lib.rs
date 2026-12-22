@@ -1,6 +1,8 @@
 mod background;
 mod gameplay;
 mod library;
+pub mod performance;
+mod scene;
 mod settings;
 mod skin;
 mod theme;
@@ -19,9 +21,14 @@ pub struct Client {
     themed: bool,
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
+    heading: scene::LibraryHeading,
 }
 
 impl Client {
+    pub fn scene_stats(&self) -> ritsu_framework::scene::RenderStats {
+        self.heading.stats()
+    }
+
     pub fn set_skin(&mut self, path: Option<&std::path::Path>) -> Result<(), String> {
         let skin = match path {
             Some(path) => skin::Skin::load(path)?,
@@ -48,6 +55,7 @@ impl Client {
     }
 
     pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
+        self.heading.reset_stats();
         if !self.themed {
             configure(ctx);
             self.themed = true;
@@ -77,6 +85,7 @@ impl Client {
     }
 
     fn selection(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        self.heading.update_cover(ctx, view.cover);
         let map = view.maps.get(view.selected);
         let revision_changed =
             self.search_index
@@ -88,8 +97,7 @@ impl Client {
             .frame(egui::Frame::NONE.fill(RAISED).inner_margin(16))
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("ritsu.").size(30.0).strong().color(PINK));
-                    ui.label(RichText::new("Song select").size(20.0).strong());
+                    self.heading.show(ui);
                     ui.separator();
                     ui.label(RichText::new("Local profile  ·  Offline").color(SECONDARY));
                     ui.separator();
@@ -211,7 +219,7 @@ impl Client {
                     ui.columns(2, |columns| {
                         columns[0].set_min_height(columns[0].available_height());
                         if let Some(map) = map {
-                            map_summary(&mut columns[0], map, view.settings);
+                            map_summary(&mut columns[0], map, view.settings, &mut self.heading);
                         } else {
                             empty_library(&mut columns[0], view);
                         }
@@ -410,20 +418,29 @@ fn empty_library(ui: &mut Ui, view: &View<'_>) {
     );
 }
 
-fn map_summary(ui: &mut Ui, map: &MapInfo, settings: &ritsu_contracts::Settings) {
-    let (header, _) = ui.allocate_exact_size(vec2(ui.available_width(), 160.0), Sense::hover());
+fn map_summary(
+    ui: &mut Ui,
+    map: &MapInfo,
+    settings: &ritsu_contracts::Settings,
+    scene: &mut scene::LibraryHeading,
+) {
+    let (header, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), 160.0), Sense::hover());
     sheared(ui.painter(), header, RAISED, 19.0);
+    scene.draw_cover(ui, header.shrink2(vec2(21.0, 5.0)));
     let mut bounds = header.shrink(24.0);
     bounds.set_right(bounds.right() - 12.0);
-    ui.scope_builder(egui::UiBuilder::new().max_rect(bounds), |ui| {
-        ui.label(RichText::new(&map.title).size(28.0).strong());
-        ui.label(RichText::new(&map.artist).size(18.0).color(SECONDARY));
-        ui.label(
-            RichText::new(format!("{}  ·  mapped by {}", map.version, map.creator))
-                .size(15.0)
-                .color(PINK),
-        );
-    });
+    let details = format!("{}  ·  mapped by {}", map.version, map.creator);
+    scene.text_rows(
+        ui,
+        bounds,
+        &[
+            (map.title.clone(), 28.0, TEXT),
+            (map.artist.clone(), 18.0, SECONDARY),
+            (details.clone(), 15.0, PINK),
+        ],
+    );
+    response.on_hover_text(format!("{}\n{}\n{details}", map.title, map.artist));
     ui.add_space(10.0);
     egui::Frame::NONE
         .fill(SURFACE)
@@ -469,16 +486,22 @@ fn map_summary(ui: &mut Ui, map: &MapInfo, settings: &ritsu_contracts::Settings)
         .color(SECONDARY),
     );
     ui.add_space(18.);
-    ui.label(RichText::new("LOCAL BEST").size(13.0).color(SECONDARY));
-    ui.label(
-        RichText::new(if map.best > 0 {
-            format!("{:08}", map.best)
-        } else {
-            "No recorded score".into()
-        })
-        .size(32.0)
-        .strong(),
+    let score = if map.best > 0 {
+        format!("{:08}", map.best)
+    } else {
+        "No recorded score".into()
+    };
+    let (record, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), 61.0), Sense::hover());
+    scene.text_rows(
+        ui,
+        record,
+        &[
+            ("LOCAL BEST".into(), 13.0, SECONDARY),
+            (score.clone(), 32.0, TEXT),
+        ],
     );
+    response.on_hover_text(score);
 }
 
 fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool {
@@ -822,6 +845,7 @@ mod tests {
                     maps: std::slice::from_ref(&map),
                     selected: 0,
                     library_revision: 1,
+                    cover: None,
                     lazer_detected: &[],
                     lazer_linked: None,
                     lazer_busy: false,

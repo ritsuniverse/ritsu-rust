@@ -24,7 +24,7 @@ impl Background {
     }
 }
 
-fn decode(path: &Path) -> Option<ColorImage> {
+pub(super) fn decode(path: &Path) -> Option<ColorImage> {
     if path.metadata().ok()?.len() > 32 * 1024 * 1024 {
         return None;
     }

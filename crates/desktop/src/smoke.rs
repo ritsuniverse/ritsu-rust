@@ -211,14 +211,13 @@ pub fn lazer(root: PathBuf) -> Result<(), String> {
         frames += 1;
         let shot = || ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
         match stage {
-            0 if frames == 5 => {
+            0 if frames == 25 => {
                 count = app.lib.maps.len();
                 assert!(count > 0 && app.lib.linked.is_some());
                 eprintln!("Linked {count} difficulties in {:?}", started.elapsed());
-                shot();
                 stage = 1
             }
-            1 if screenshots == 1 => {
+            1 => {
                 let mut valid = 0;
                 let mut backgrounds = 0;
                 let mut first = None;
@@ -240,6 +239,14 @@ pub fn lazer(root: PathBuf) -> Result<(), String> {
                 eprintln!("Parsed {valid}/{count}, backgrounds {backgrounds}");
                 app.command(Action::Select(first.unwrap_or(0)), audio)
                     .unwrap();
+                frames = 0;
+                stage = 6;
+            }
+            6 if frames >= 40 => {
+                shot();
+                stage = 7;
+            }
+            7 if screenshots == 1 => {
                 app.command(Action::Play, audio).unwrap();
                 stage = 2;
             }
@@ -271,7 +278,7 @@ pub fn lazer(root: PathBuf) -> Result<(), String> {
                     .root
                     .is_none());
                 eprintln!("Refresh, restart and disconnect passed");
-                stage = 6;
+                stage = 8;
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             _ => {}
@@ -284,9 +291,10 @@ pub fn live_test() -> Result<(), String> {
     let mut app = App::new(dir.path().into(), None)?;
     let slot = live::Slot::default();
     let mut frame = 0;
-    let mut capture = false;
+    let mut capture = 0;
     let preferences = Settings {
         keys: ['D', 'F'],
+        performance: Performance::Basic,
         music: 0.25,
         effects: 0.5,
         fps: 120,
@@ -300,7 +308,7 @@ pub fn live_test() -> Result<(), String> {
                 if let Event::Screenshot { image, .. } = e {
                     let bytes: Vec<_> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
                     let output = std::env::temp_dir()
-                        .join(format!("ritsu-{}-settings.png", std::process::id()));
+                        .join(format!("ritsu-{}-panel{capture}.png", std::process::id()));
                     image::save_buffer(
                         &output,
                         &bytes,
@@ -310,7 +318,7 @@ pub fn live_test() -> Result<(), String> {
                     )
                     .unwrap();
                     eprintln!("Screenshot {}", output.display());
-                    capture = true;
+                    capture += 1;
                 }
             }
         });
@@ -329,12 +337,31 @@ pub fn live_test() -> Result<(), String> {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
         }
         if frame == 16 {
-            assert!(capture);
+            assert!(capture > 0);
             app = App::new(dir.path().into(), None).unwrap();
             app.command(Action::Play, &mut shared.lock().unwrap())
                 .unwrap();
         }
+        if frame == 24 || frame == 142 {
+            ctx.input_mut(|i| {
+                i.modifiers.ctrl = true;
+                i.events.push(Event::Key {
+                    key: Key::F11,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: i.modifiers,
+                });
+            });
+        }
         app.spawn_frame(ctx, shared, &slot);
+        if frame == 130 || frame == 144 {
+            ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+        }
+        if frame == 152 {
+            assert_eq!(capture, 3);
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+        }
         if frame == 35 {
             let time = || {
                 slot.lock()
@@ -350,7 +377,6 @@ pub fn live_test() -> Result<(), String> {
             let elapsed = time() - before;
             eprintln!("Simulation advanced {elapsed}ms while the render thread slept 150ms");
             assert!(elapsed > 60.);
-            ctx.send_viewport_cmd(ViewportCommand::Close);
         }
     })
 }
