@@ -139,6 +139,13 @@ Le rapport Continuous inclut aussi les dessins, triangles et octets de géométr
 
 Extraire tout le ZIP en gardant le sous-dossier `lazer` à côté de `ritsu-desktop.exe`. Depuis les sources, exécuter `./tools/package-windows.ps1` avec le SDK .NET prenant en charge net8.0 pour produire le paquet et installer le lecteur dans `target/release/lazer`. Le jeu local fonctionne aussi sans lecteur.
 
+### Rangement des builds Windows
+
+- `builds/Ritsu-Windows/` contient le paquet standard, son exécutable, son lecteur et le ZIP. Pour une version séparée, utiliser par exemple `./tools/package-windows.ps1 -SideBySide -Version 3.5-B`. Le résultat se trouve dans `builds/Ritsu-Windows-3.5-B/`.
+- La publication numérotée conserve la version produite et la plus récente des autres versions gérées. Une nouvelle publication du même nom remplace le paquet intact. Le script épargne les dossiers sans empreinte `.ritsu-build`, modifiés, liés ou en cours d’utilisation. Ne pas enregistrer de documents dans un paquet. Vérifier la rotation avec `./tools/test-windows-builds.ps1`.
+- `references/` conserve les captures et comparaisons locales utiles. Choisir un nouveau sous-dossier à chaque capture de référence. Ces fichiers restent hors Git et hors du nettoyage.
+- `target/` est réservé aux compilations et aux sorties temporaires. Après suppression, la prochaine compilation reconstruit les caches. Les profils résident sous `%LOCALAPPDATA%/RitsuRust`.
+
 Dans **Settings → Library**, choisir **Manage Ritsu data source**, sélectionner le dossier proposé ou indiquer la racine contenant `client.realm` et `files`, puis confirmer avec **Link read-only**. Le jeu détecte `%APPDATA%/osu` et consulte le chemin FullPath de storage.ini. **Manage** permet de relire la liste après un import ou de se déconnecter et retrouver sa bibliothèque locale. Un dossier extrait passé en argument au lancement prend temporairement la priorité.
 
 Le lecteur .NET autonome utilise Realm en lecture seule et transmet les métadonnées au client Rust en arrière-plan. Les difficultés standard visibles disposant de leur fichier et de leur audio sont prises en compte. Les fichiers restent dans l’installation partagée. Ritsu Rust n’importe ni comptes, ni scores, ni replays de cette installation. Le profil Rust conserve le chemin dans `lazer.txt` et réutilise ses propres scores pour les fichiers .osu identiques. Une modification côté lazer peut rendre une difficulté indisponible. Actualiser la liste dans ce cas.
@@ -236,7 +243,7 @@ cargo run --release --locked -p ritsu-desktop -- --self-test
 
 Ajouter un chemin de skin après `--self-test` pour vérifier son chargement. Utiliser `--self-test-fail` à la place pour laisser passer les notes et vérifier le redémarrage. Le test standard ouvre une fenêtre avec son, utilise un profil temporaire, injecte des entrées, vérifie les dix redémarrages et compare les jugements de Pulse avec la relecture. Il écrit des captures PNG du jeu dans le dossier temporaire du système. Aucun accès aux scores de l’installation classique.
 
-Pour vérifier la liaison avec un profil temporaire, exécuter `./target/Ritsu-Windows/ritsu-desktop.exe --self-test-lazer "$env:APPDATA/osu"` après la création du paquet. Ce test analyse toutes les difficultés standard référencées, lance un morceau, puis vérifie la mise à jour, la réouverture et la déconnexion.
+Pour vérifier la liaison avec un profil temporaire, exécuter `./builds/Ritsu-Windows/ritsu-desktop.exe --self-test-lazer "$env:APPDATA/osu"` après la création du paquet. Ce test analyse toutes les difficultés standard référencées, lance un morceau, puis vérifie la mise à jour, la réouverture et la déconnexion.
 
 ### Comparaison objet par objet
 
@@ -244,7 +251,7 @@ Depuis le dépôt, avec les DLL de référence compilées (voir docs/status.md),
 
 Les deux moteurs reçoivent les mêmes événements. L’adaptateur C# sans fenêtre s’appuie sur les DLL Ritsu pour les trajectoires, fenêtres de frappe, rotations, score et santé. Il simule lui-même le routage des touches et le suivi. Un écart donne l’objet, son sous-index (0 pour une tête, un cercle ou un spinner), le jugement, le temps, la vie et le score. Le script échoue si une différence est détectée. Les limites de cet essai sont détaillées dans le suivi.
 
-`./target/Ritsu-Windows/ritsu-desktop.exe --self-test-live` vérifie les paramètres et une interruption volontaire du rendu avec un profil temporaire. Garder la fenêtre au premier plan.
+`./builds/Ritsu-Windows/ritsu-desktop.exe --self-test-live` vérifie les paramètres et une interruption volontaire du rendu avec un profil temporaire. Garder la fenêtre au premier plan.
 
 [Suivi des vérifications](docs/status.md) · [Plan approuvé](docs/ritsu-rust-mvp.md) · [Plan général](docs/ritsu-rust.md)
 

@@ -1,4 +1,6 @@
 /target/
+/builds/
+/references/
 *.pdb
 *.log
 tools/reference/bin/
