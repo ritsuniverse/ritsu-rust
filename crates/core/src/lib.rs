@@ -145,15 +145,50 @@ impl Chart {
         file: &Path,
         media: Option<(PathBuf, Option<PathBuf>)>,
     ) -> Result<Self, String> {
-        Self::parse(file, &Self::read(file)?, media)
+        Self::load_with_mods(file, media, 0)
     }
+
+    /// Practice uses the source chart's identity. Only difficulty and geometry change.
+    pub fn load_with_mods(
+        file: &Path,
+        media: Option<(PathBuf, Option<PathBuf>)>,
+        mods: u32,
+    ) -> Result<Self, String> {
+        Self::parse_with_mods(file, &Self::read(file)?, media, mods)
+    }
+
+    #[cfg(test)]
     fn parse(
         file: &Path,
         bytes: &[u8],
         media: Option<(PathBuf, Option<PathBuf>)>,
     ) -> Result<Self, String> {
+        Self::parse_with_mods(file, bytes, media, 0)
+    }
+
+    fn parse_with_mods(
+        file: &Path,
+        bytes: &[u8],
+        media: Option<(PathBuf, Option<PathBuf>)>,
+        mods: u32,
+    ) -> Result<Self, String> {
+        const EASY: u32 = 2;
+        const HARD_ROCK: u32 = 16;
+        let (stat_factor, size_factor) = match mods {
+            0 => (1., 1.),
+            EASY => (0.5, 0.5),
+            HARD_ROCK => (1.4, 1.3),
+            _ => return Err("Choose Easy, Hard Rock or no practice mod".into()),
+        };
         let id = blake3::hash(bytes).to_hex().to_string();
-        let map = Beatmap::from_bytes(bytes).map_err(|e| e.to_string())?;
+        let mut map = Beatmap::from_bytes(bytes).map_err(|e| e.to_string())?;
+        map.circle_size *= size_factor;
+        map.approach_rate *= stat_factor;
+        map.overall_difficulty *= stat_factor;
+        map.hp_drain_rate *= stat_factor;
+        // Transform absolute positions once. Slider drawing and judgement share
+        // the same sampler, and stacking offsets follow the reflection.
+        let position = |x: f32, y: f32| [x, if mods == HARD_ROCK { 384. - y } else { y }];
         if map.mode != GameMode::Osu || map.hit_objects.is_empty() || map.hit_objects.len() > 50000
         {
             return Err("Expected a standard difficulty (1–50,000 objects)".into());
@@ -224,7 +259,7 @@ impl Chart {
             after_spinner = is_spinner;
             let mut sounds = vec![samples(&h.samples)];
             let (pos, kind) = match h.kind {
-                HitObjectKind::Circle(c) => ([c.pos.x, c.pos.y], Kind::Circle),
+                HitObjectKind::Circle(c) => (position(c.pos.x, c.pos.y), Kind::Circle),
                 HitObjectKind::Spinner(_) => ([256., 192.], Kind::Spinner),
                 HitObjectKind::Slider(mut s) => {
                     let spans = s.span_count();
@@ -261,7 +296,7 @@ impl Chart {
                     }
                     let at = |p| {
                         let v = curve.position_at(p);
-                        [v.x + s.pos.x, v.y + s.pos.y]
+                        position(v.x + s.pos.x, v.y + s.pos.y)
                     };
                     let n = ((len / 3.).ceil() as usize).clamp(2, 2048);
                     budget = budget.checked_sub(n).ok_or("Too many slider samples")?;
@@ -315,7 +350,7 @@ impl Chart {
                         }
                     }
                     (
-                        [s.pos.x, s.pos.y],
+                        position(s.pos.x, s.pos.y),
                         Kind::Slider {
                             path,
                             repeats: spans as u32,
@@ -356,6 +391,8 @@ impl Chart {
             )
         }
         let info = MapInfo {
+            difficulty: None,
+            favorite: false,
             title: map.title,
             artist: map.artist,
             creator: map.creator,
@@ -773,5 +810,70 @@ impl Game {
         }
         self.active.advance(&self.states);
         self.input = f;
+    }
+}
+
+#[cfg(test)]
+mod practice_tests {
+    use super::*;
+
+    fn turns(mods: u32) -> Result<Chart, String> {
+        Chart::load_with_mods(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/turns.osu"),
+            Some((PathBuf::new(), None)),
+            mods,
+        )
+    }
+
+    #[test]
+    fn practice_stats_are_exclusive_and_keep_source_identity() {
+        let nm = turns(0).unwrap();
+        let ez = turns(2).unwrap();
+        let hr = turns(16).unwrap();
+        assert!(turns(2 | 16).is_err());
+        assert!(turns(64).is_err());
+        assert_eq!(nm.id, ez.id);
+        assert_eq!(nm.id, hr.id);
+        assert!(ez.radius > nm.radius && nm.radius > hr.radius);
+        assert!(ez.preempt > nm.preempt && nm.preempt > hr.preempt);
+        assert_eq!((ez.windows()[0], hr.windows()[0]), (64.5, 37.5));
+        assert_eq!(ez.objects[4].pos, [256., 96.]);
+        assert_eq!(hr.objects[4].pos, [256., 288.]);
+    }
+
+    #[test]
+    fn hard_rock_reflects_curves_ticks_and_judgements_before_stacking() {
+        let nm = turns(0).unwrap();
+        let hr = turns(16).unwrap();
+        let geometry = |chart: &Chart| {
+            let Kind::Slider {
+                path,
+                tick_positions,
+                ..
+            } = &chart.objects[0].kind
+            else {
+                panic!("expected slider");
+            };
+            assert!(!tick_positions.is_empty());
+            path.iter()
+                .chain(tick_positions)
+                .copied()
+                .collect::<Vec<_>>()
+        };
+        for ([x, y], flipped) in geometry(&nm).into_iter().zip(geometry(&hr)) {
+            assert_eq!(flipped, [x, 384. - y]);
+        }
+        for (&(time, [x, y]), &event) in nm.checks[0].iter().zip(&hr.checks[0]) {
+            assert_eq!(event, (time, [x, 384. - y]));
+        }
+        let chart = Chart::parse_with_mods(
+            Path::new("stack.osu"),
+            b"osu file format v14\n[HitObjects]\n64,80,1000,1,0\n64,80,1100,1,0\n",
+            Some((PathBuf::new(), None)),
+            16,
+        )
+        .unwrap();
+        let shift = chart.radius / 10.;
+        assert_eq!(chart.objects[0].pos, [64. - shift, 304. - shift]);
     }
 }

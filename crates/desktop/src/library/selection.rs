@@ -47,7 +47,7 @@ impl Library {
         })
     }
 
-    fn source(&self, index: usize) -> Result<PathBuf, String> {
+    pub(crate) fn source(&self, index: usize) -> Result<PathBuf, String> {
         let path = self.files.get(index).ok_or("Select a difficulty")?;
         if let Some(store) = &self.linked {
             return store.resolve(path);
@@ -60,9 +60,13 @@ impl Library {
     }
 
     pub fn load_chart(&self, index: usize) -> Result<Chart, String> {
+        self.load_chart_with_mods(index, 0)
+    }
+
+    pub fn load_chart_with_mods(&self, index: usize, mods: u32) -> Result<Chart, String> {
         let file = self.source(index)?;
         let media = self.linked.as_ref().map(|s| s.media(index)).transpose()?;
-        Chart::load_with_media(&file, media)
+        Chart::load_with_mods(&file, media, mods)
     }
 
     pub fn prepare_hits(&self, index: usize, audio: &mut Audio) -> Result<(), String> {

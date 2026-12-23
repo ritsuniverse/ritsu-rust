@@ -21,6 +21,7 @@ struct Assets {
 }
 
 struct Job {
+    mods: u32,
     library: Library,
     sounds: Sounds,
     prior: Option<Arc<Assets>>,
@@ -67,7 +68,7 @@ impl Job {
             chart_time = start.elapsed();
             old
         } else {
-            let chart = Arc::new(lib.load_chart(0)?);
+            let chart = Arc::new(lib.load_chart_with_mods(0, self.mods)?);
             if !lib.ids[0].is_empty() && chart.id != lib.ids[0] {
                 return Err("Map changed. Reopen its folder.".into());
             }
@@ -147,6 +148,14 @@ pub(super) struct Loader {
 }
 
 impl Loader {
+    /// Only expose the PCM validated by the debounced preparation job for this row.
+    pub(super) fn preview(&self, revision: u64, selected: usize) -> Option<&PreparedAudio> {
+        if self.pending() || self.key != Some((revision, selected)) {
+            return None;
+        }
+        Some(&self.cache.as_ref()?.audio)
+    }
+
     pub fn pending(&self) -> bool {
         self.request.is_some()
     }
@@ -203,6 +212,7 @@ impl App {
 
     fn job(&self, launch: Option<bool>) -> Result<Job, String> {
         Ok(Job {
+            mods: self.mods,
             library: self.lib.selection(self.selected)?,
             sounds: self.loader.sounds.clone(),
             prior: if std::env::var_os("RITSU_DISABLE_MEDIA_CACHE").is_some() {
@@ -221,6 +231,9 @@ impl App {
         self.lib.ids[i].clone_from(&chart.id);
         self.lib.maps[i].duration_ms = chart.info.duration_ms;
         self.lib.maps[i].count = chart.objects.len();
+        if ready.best > self.lib.maps[i].best {
+            self.filter_revision = self.filter_revision.wrapping_add(1);
+        }
         self.lib.maps[i].best = self.lib.maps[i].best.max(ready.best);
         self.lib.covers[i].clone_from(&chart.background);
         self.profiler.event(
@@ -250,6 +263,7 @@ impl App {
             return Ok(());
         }
         self.selection_changed();
+        self.preview.stop();
         self.profiler.loading = true;
         self.error = None;
         self.loader.request = Some((replay, Instant::now()));
@@ -412,6 +426,19 @@ mod tests {
         (dir, app)
     }
 
+    #[test]
+    fn practice_mod_change_drops_preload_and_blocks_replay() {
+        let (_dir, mut app) = setup();
+        let mut audio = Audio::default();
+        let ready = app.job(None).unwrap().run().unwrap();
+        app.accept(ready);
+        assert!(app.loader.cache.is_some());
+        app.command(crate::Action::Mods(16), &mut audio).unwrap();
+        assert!(app.loader.cache.is_none());
+        assert!(app.command(crate::Action::Replay, &mut audio).is_err());
+        app.command(crate::Action::Mods(0), &mut audio).unwrap();
+        assert_eq!(app.mods, 0);
+    }
     #[test]
     fn fresh_game_on_reuse_and_reject_changed_files() {
         let (_dir, mut app) = setup();

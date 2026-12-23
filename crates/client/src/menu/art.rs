@@ -114,7 +114,41 @@ pub fn symbol(p: &Painter, c: Pos2, s: f32, action: super::Action, logo: &Textur
                 0.93 * s,
             );
         }
-        Workshop => {
+        Back => {
+            p.circle_stroke(c, 12. * s, pen);
+            p.add(Shape::line(vec![pt(2., -5.), pt(-3., 0.), pt(2., 5.)], pen));
+        }
+        Solo => {
+            p.circle_stroke(pt(0., -5.), 5. * s, pen);
+            path(vec![
+                pt(-10., 10.),
+                pt(-9., 6.),
+                pt(-6., 3.),
+                pt(6., 3.),
+                pt(9., 6.),
+                pt(10., 10.),
+            ]);
+        }
+        Interface => {
+            for (x, y) in [(-11., -8.), (-3., -2.)] {
+                path(vec![
+                    pt(x, y),
+                    pt(x + 14., y),
+                    pt(x + 14., y + 10.),
+                    pt(x, y + 10.),
+                ]);
+            }
+            for x in [-13., 13.] {
+                for y in [-10., 10.] {
+                    p.rect_filled(
+                        Rect::from_center_size(pt(x, y), Vec2::splat(3.5 * s)),
+                        0.,
+                        Color32::WHITE,
+                    );
+                }
+            }
+        }
+        Workshop | Skin => {
             path(vec![
                 pt(6., -1.),
                 pt(4., 2.),

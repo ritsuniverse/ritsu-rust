@@ -1,6 +1,9 @@
+mod audition;
 mod bank;
 mod benchmark;
 mod comparison;
+mod difficulty;
+mod favorites;
 mod intro;
 mod lazer;
 mod library;
@@ -19,6 +22,12 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    ratings: difficulty::Ratings,
+    preview: audition::Preview,
+    favorites: favorites::Favorites,
+    mods: u32,
+    filter_revision: u32,
+    ratings_dirty: Option<std::time::Instant>,
     workshop: Option<workshop::Session>,
     skin_source: Option<PathBuf>,
     comparison: comparison::Comparison,
@@ -107,6 +116,12 @@ impl App {
             screen: Screen::Select,
             chart: None,
             loader: Default::default(),
+            ratings: Default::default(),
+            preview: Default::default(),
+            favorites: Default::default(),
+            mods: 0,
+            filter_revision: 0,
+            ratings_dirty: None,
             game: Game::default(),
             frames: vec![],
             debounce: live::KeyDebounce::default(),
@@ -136,6 +151,18 @@ impl App {
             self.loader.invalidate();
         }
         match action {
+            Action::Favorite(i) => {
+                self.favorites.toggle(&mut self.lib, i)?;
+                self.filter_revision = self.filter_revision.wrapping_add(1);
+            }
+            Action::Mods(bits) => {
+                self.loader.invalidate();
+                self.mods = bits;
+                self.filter_revision = self.filter_revision.wrapping_add(1);
+            }
+            Action::Replay if self.mods != 0 => {
+                return Err("Turn off practice mods to watch a replay".into())
+            }
             Action::Profile(cmd) => self.profile_command(cmd),
             Action::Settings(s) => {
                 let persist = || {
@@ -377,12 +404,16 @@ impl App {
                 if score != self.game.stats.score {
                     self.error = Some("Replay score mismatch".into())
                 }
+            } else if self.mods != 0 {
+                self.frames.clear();
             } else if let Err(e) = self.lib.save(
                 self.selected,
                 self.game.stats.score,
                 std::mem::take(&mut self.frames),
             ) {
                 self.error = Some(e)
+            } else {
+                self.filter_revision = self.filter_revision.wrapping_add(1);
             }
         }
     }
@@ -407,12 +438,13 @@ impl App {
             lazer_linked: self.link.root.as_deref(),
             lazer_detected: &self.link.detected,
             lazer_busy: self.link.busy(),
-            library_revision: self.link.revision,
+            library_revision: self.link.revision | (u64::from(self.filter_revision) << 32),
             selected: self.selected,
             stats: &self.game.stats,
             replay: self.playback.is_some(),
             can_replay: (self.screen == Screen::Select
                 || (self.screen == Screen::Results && !self.game.health.failed))
+                && self.mods == 0
                 && self.lib.has(self.selected),
             error: self.error.as_deref(),
             time_ms: now,
@@ -448,6 +480,48 @@ impl App {
             self.loader.invalidate();
             self.error = result.err();
         }
+        if self.screen == Screen::Select {
+            self.favorites.sync(&mut self.lib, self.link.revision);
+            if !self.link.busy()
+                && self.workshop.is_none()
+                && !self.synthetic
+                && self.ui.in_selection()
+                && self
+                    .ratings
+                    .tick(&mut self.lib, self.link.revision, self.mods, self.selected)
+            {
+                self.ratings_dirty
+                    .get_or_insert_with(std::time::Instant::now);
+            }
+            // Paint badges as they arrive, but batch sorting and grouping for large libraries.
+            if self
+                .ratings_dirty
+                .is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(250))
+            {
+                self.filter_revision = self.filter_revision.wrapping_add(1);
+                self.ratings_dirty = None;
+            }
+        }
+        let enabled = !self.synthetic
+            && self.screen == Screen::Select
+            && self.ui.preview_enabled()
+            && self.workshop.is_none()
+            && !self.link.busy()
+            && ctx.input(|i| i.focused);
+        let offset = self
+            .lib
+            .maps
+            .get(self.selected)
+            .and_then(|m| m.difficulty)
+            .map_or(-1., |d| d.preview_ms);
+        self.preview.tick(
+            audio,
+            &self.loader,
+            self.link.revision,
+            self.selected,
+            enabled,
+            offset,
+        );
         if let Some(session) = &mut self.workshop {
             if session.frame(
                 ctx,
@@ -478,6 +552,7 @@ impl App {
                 if matches!(
                     action,
                     Action::Select(_)
+                        | Action::Mods(_)
                         | Action::Back
                         | Action::Folder(_)
                         | Action::RefreshLazer
@@ -486,6 +561,7 @@ impl App {
                         | Action::Skin(_)
                         | Action::Workshop
                 ) || self.ui.settings_open()
+                    || (self.screen == Screen::Select && !self.ui.in_selection())
                 {
                     self.loader.invalidate();
                     if let Err(e) = self.command(action, audio) {
@@ -532,7 +608,15 @@ impl App {
         self.error = Some(e);
     }
 }
+mod select_check;
 fn main() -> Result<(), String> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-select") {
+        return select_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
     if std::env::args_os()
         .nth(1)
         .is_some_and(|s| s == "--self-test-workshop")

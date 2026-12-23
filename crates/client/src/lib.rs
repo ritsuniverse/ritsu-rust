@@ -52,6 +52,7 @@ pub use gameplay::{Gameplay, GameplayState, SliderMetrics};
 pub use skin::{
     Component, ComponentData, ComponentEdits, Provider, SkinArchive, SkinOptions, SkinReport,
 };
+mod carousel;
 pub mod controls;
 mod library;
 mod menu;
@@ -59,6 +60,7 @@ pub mod performance;
 mod scene;
 mod settings;
 mod skin;
+mod song_select;
 mod theme;
 mod topbar;
 pub use theme::field;
@@ -74,7 +76,7 @@ pub struct Client {
     search: String,
     search_index: library::SearchIndex,
     data_source: library::DataSourceDialog,
-    scroll_target: Option<usize>,
+    song: song_select::State,
     themed: bool,
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
@@ -109,7 +111,7 @@ impl Client {
         } else {
             Destination::Select
         };
-        let blocked = self.data_source.open || self.menu.confirming_exit();
+        let blocked = self.song.modal() || self.data_source.open || self.menu.confirming_exit();
         let popup = topbar::is_open(ctx);
         let mut next = topbar::show(ctx, current, title, !blocked);
         if self.home {
@@ -134,10 +136,6 @@ impl Client {
                 );
             }
         } else {
-            egui::TopBottomPanel::top("topbar_space")
-                .exact_height(topbar::height(ctx))
-                .frame(egui::Frame::NONE.fill(BACKGROUND))
-                .show(ctx, |_| {});
             if !blocked
                 && !popup
                 && !topbar::is_open(ctx)
@@ -267,320 +265,7 @@ impl Client {
         }
         action
     }
-
-    fn selection(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
-        self.heading
-            .update_cover(ctx, view.cover, view.library_revision);
-        let map = view.maps.get(view.selected);
-        let revision_changed =
-            self.search_index
-                .update(view.maps, view.library_revision, &self.search);
-        if revision_changed {
-            self.scroll_target = Some(self.search_index.position(view.selected).unwrap_or(0));
-        }
-        egui::TopBottomPanel::top("library_header")
-            .frame(egui::Frame::NONE.fill(RAISED).inner_margin(16))
-            .show(ctx, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    self.heading.show(ui);
-                    ui.separator();
-                    ui.label(RichText::new("Local profile  ·  Offline").color(SECONDARY));
-                    ui.separator();
-                    let source_label = if view.lazer_linked.is_some() {
-                        "osu!lazer linked  ·  Manage"
-                    } else {
-                        "Link osu!lazer"
-                    };
-                    if ui
-                        .button(
-                            RichText::new(source_label).color(if view.lazer_linked.is_some() {
-                                LIME
-                            } else {
-                                TEXT
-                            }),
-                        )
-                        .on_hover_text("Link or manage an osu!lazer data folder")
-                        .clicked()
-                    {
-                        self.data_source.open();
-                    }
-                    if ui.button("Settings").clicked() {
-                        self.open_settings(view.settings);
-                    }
-                    if ui
-                        .add_enabled(
-                            !view.lazer_busy && map.is_some(),
-                            egui::Button::new("Workshop"),
-                        )
-                        .clicked()
-                    {
-                        *action = Action::Workshop;
-                    }
-                    if view.lazer_busy {
-                        ui.spinner();
-                        ui.label(RichText::new("Reading library…").color(SECONDARY));
-                    }
-                });
-            });
-        egui::TopBottomPanel::bottom("library_actions")
-            .frame(egui::Frame::NONE.fill(RAISED).inner_margin(14))
-            .show(ctx, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    if view.lazer_linked.is_none()
-                        && !view.lazer_busy
-                        && action_button(ui, "Open folder", false)
-                        && let Some(path) = rfd::FileDialog::new()
-                            .set_title("Choose a local beatmap folder")
-                            .pick_folder()
-                    {
-                        *action = Action::Folder(path);
-                    }
-                    let skin_name = if self.game.skin.active {
-                        self.game.skin.name.as_str()
-                    } else {
-                        "Argon"
-                    };
-                    let display_name = skin_name.replace('\u{300a}', "«").replace('\u{300b}', "»");
-                    let normalized_name = display_name
-                        .split_whitespace()
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    let compact_name = if normalized_name.chars().count() > 30 {
-                        format!("{}…", normalized_name.chars().take(29).collect::<String>())
-                    } else {
-                        normalized_name
-                    };
-                    ui.menu_button(
-                        RichText::new(format!("Skin  ·  {compact_name}")).color(TEXT),
-                        |ui| {
-                            ui.label(RichText::new(&display_name).color(SECONDARY));
-                            ui.separator();
-                            if ui.button("Choose .osk archive").clicked() {
-                                ui.close_menu();
-                                if let Some(path) = rfd::FileDialog::new()
-                                    .set_title("Choose an osu! skin")
-                                    .add_filter("osu! skin", &["osk", "zip"])
-                                    .pick_file()
-                                {
-                                    *action = Action::Skin(Some(path));
-                                }
-                            }
-                            if ui.button("Choose skin folder").clicked() {
-                                ui.close_menu();
-                                if let Some(path) = rfd::FileDialog::new()
-                                    .set_title("Choose an extracted osu! skin folder")
-                                    .pick_folder()
-                                {
-                                    *action = Action::Skin(Some(path));
-                                }
-                            }
-                            if self.game.skin.active && ui.button("Use built-in Argon").clicked() {
-                                ui.close_menu();
-                                *action = Action::Skin(None);
-                            }
-                        },
-                    )
-                    .response
-                    .on_hover_text(&display_name);
-                    if !view.lazer_busy
-                        && view.can_replay
-                        && action_button(ui, "Watch replay", false)
-                    {
-                        *action = Action::Replay;
-                    }
-                    if !view.lazer_busy
-                        && map.is_some()
-                        && self.search_index.position(view.selected).is_some()
-                        && action_button(ui, "Play  ·  Enter", true)
-                    {
-                        *action = Action::Play;
-                    }
-                });
-            });
-        if let Some(error) = view.error {
-            egui::TopBottomPanel::bottom("library_error")
-                .frame(egui::Frame::NONE.fill(SURFACE).inner_margin(12))
-                .show(ctx, |ui| {
-                    ui.colored_label(RED, error);
-                });
-        }
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.inner_margin(14))
-            .show(ctx, |ui| {
-                backdrop(ui.painter(), ui.max_rect().expand(14.0));
-                let wide = ui.available_width() >= 700.0;
-                if wide {
-                    ui.columns(2, |columns| {
-                        columns[0].set_min_height(columns[0].available_height());
-                        if let Some(map) = map {
-                            map_summary(&mut columns[0], map, view.settings, &mut self.heading);
-                        } else {
-                            empty_library(&mut columns[0], view);
-                        }
-                        self.map_list(&mut columns[1], view, action);
-                    });
-                } else {
-                    if let Some(map) = map {
-                        ui.label(RichText::new(&map.title).size(24.0).strong());
-                        ui.label(
-                            RichText::new(format!("{}  ·  {}", map.artist, map.version))
-                                .color(SECONDARY),
-                        );
-                    } else {
-                        empty_library(ui, view);
-                    }
-                    self.map_list(ui, view, action);
-                }
-            });
-
-        if self.settings.is_open() {
-            *action = Action::None;
-            return;
-        }
-        if self.data_source.open {
-            self.data_source.show(ctx, view, action);
-            return;
-        }
-        if !topbar::is_open(ctx)
-            && !view.lazer_busy
-            && matches!(action, Action::None)
-            && !ctx.wants_keyboard_input()
-        {
-            if ctx.input(|i| i.key_pressed(Key::Enter))
-                && map.is_some()
-                && self.search_index.position(view.selected).is_some()
-            {
-                *action = Action::Play;
-            }
-            let direction = ctx.input(|i| {
-                if i.key_pressed(Key::ArrowDown) {
-                    1
-                } else if i.key_pressed(Key::ArrowUp) {
-                    -1
-                } else {
-                    0
-                }
-            });
-            if direction != 0 && !self.search_index.matches.is_empty() {
-                let current = self.search_index.position(view.selected);
-                let next = current.map_or(0, |i| {
-                    (i as isize + direction).clamp(0, self.search_index.matches.len() as isize - 1)
-                        as usize
-                });
-                self.scroll_target = Some(next);
-                *action = Action::Select(self.search_index.matches[next]);
-            }
-        }
-    }
-
-    fn map_list(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action) {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Beatmaps").size(21.0).strong());
-            ui.label(RichText::new(format!("{} difficulties", view.maps.len())).color(SECONDARY));
-        });
-        ui.add(
-            egui::TextEdit::singleline(&mut self.search)
-                .hint_text("Search title, artist, difficulty")
-                .desired_width(f32::INFINITY),
-        );
-        let changed = self
-            .search_index
-            .update(view.maps, view.library_revision, &self.search);
-        if changed {
-            self.scroll_target = Some(0);
-            if !view.lazer_busy
-                && !self.data_source.open
-                && matches!(action, Action::None)
-                && self.search_index.position(view.selected).is_none()
-                && let Some(&first) = self.search_index.matches.first()
-            {
-                *action = Action::Select(first);
-            }
-        }
-        let indices = &self.search_index.matches;
-        ui.add_space(6.0);
-        if indices.is_empty() && !view.maps.is_empty() {
-            ui.colored_label(SECONDARY, "No beatmaps match your search.");
-        }
-        let mut scroll = egui::ScrollArea::vertical()
-            .id_salt("beatmaps")
-            .auto_shrink([false, false]);
-        if let Some(target) = self.scroll_target.take() {
-            let stride = 60.0 + ui.spacing().item_spacing.y;
-            let viewport_height = ui.available_height();
-            let offset = (target as f32 * stride - viewport_height * 0.5).max(0.0);
-            scroll = scroll.vertical_scroll_offset(offset);
-        }
-        scroll.show_rows(ui, 60.0, indices.len(), |ui, visible| {
-            for row in visible {
-                let index = indices[row];
-                let map = &view.maps[index];
-                let selected = index == view.selected;
-                let (rect, response) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::click());
-                let painter = ui.painter_at(rect);
-                let fill = if selected {
-                    CONTROL
-                } else if response.hovered() {
-                    RAISED
-                } else {
-                    SURFACE
-                };
-                painter.rect_filled(rect, 5, fill);
-                if selected {
-                    painter.rect_stroke(
-                        rect,
-                        5,
-                        Stroke::new(1.5_f32, PINK),
-                        egui::StrokeKind::Inside,
-                    );
-                }
-                painter.rect_filled(
-                    Rect::from_min_size(rect.min + vec2(8.0, 9.0), vec2(38.0, 42.0)),
-                    4,
-                    RAISED,
-                );
-                painter.circle_stroke(
-                    rect.min + vec2(27.0, 30.0),
-                    11.0,
-                    Stroke::new(2.0_f32, PINK),
-                );
-                text(
-                    &painter,
-                    rect.min + vec2(56.0, 10.0),
-                    Align2::LEFT_TOP,
-                    &map.title,
-                    17.0,
-                    TEXT,
-                );
-                text(
-                    &painter,
-                    rect.min + vec2(56.0, 33.0),
-                    Align2::LEFT_TOP,
-                    format!(
-                        "{} · {} · {}",
-                        map.artist,
-                        map.version,
-                        duration(map.duration_ms)
-                    ),
-                    13.0,
-                    SECONDARY,
-                );
-                if !view.lazer_busy && !self.data_source.open && response.double_clicked() {
-                    // The preceding click already selected the row.
-                    *action = if selected {
-                        Action::Play
-                    } else {
-                        Action::Select(index)
-                    };
-                } else if !view.lazer_busy && !self.data_source.open && response.clicked() {
-                    *action = Action::Select(index);
-                }
-            }
-        });
-    }
 }
-
 fn action_button(ui: &mut Ui, title: &str, primary: bool) -> bool {
     theme::action(ui, title, primary).clicked()
 }
@@ -633,94 +318,6 @@ pub fn retry_key(s: &ritsu_contracts::Settings) -> Key {
     } else {
         Key::F8
     }
-}
-
-fn map_summary(
-    ui: &mut Ui,
-    map: &MapInfo,
-    settings: &ritsu_contracts::Settings,
-    scene: &mut scene::LibraryHeading,
-) {
-    let (header, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), 160.0), Sense::hover());
-    sheared(ui.painter(), header, RAISED, 19.0);
-    scene.draw_cover(ui, header.shrink2(vec2(21.0, 5.0)));
-    let mut bounds = header.shrink(24.0);
-    bounds.set_right(bounds.right() - 12.0);
-    let details = format!("{}  ·  mapped by {}", map.version, map.creator);
-    scene.text_rows(
-        ui,
-        bounds,
-        &[
-            (map.title.clone(), 28.0, TEXT),
-            (map.artist.clone(), 18.0, SECONDARY),
-            (details.clone(), 15.0, PINK),
-        ],
-    );
-    response.on_hover_text(format!("{}\n{}\n{details}", map.title, map.artist));
-    ui.add_space(10.0);
-    egui::Frame::NONE
-        .fill(SURFACE)
-        .corner_radius(5)
-        .inner_margin(18)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label(
-                RichText::new("osu!standard  ·  NM")
-                    .size(16.0)
-                    .strong()
-                    .color(PINK),
-            );
-            ui.horizontal(|ui| {
-                ui.label(if map.count == 1 {
-                    "1 object".to_owned()
-                } else {
-                    format!("{} objects", map.count)
-                });
-                ui.separator();
-                ui.label(duration(map.duration_ms));
-            });
-        });
-    ui.add_space(16.0);
-    ui.label(
-        RichText::new(format!(
-            "Aim with the mouse  ·  Hit with {} / {}{}",
-            ritsu_framework::keyboard::label(settings.keys[0]),
-            ritsu_framework::keyboard::label(settings.keys[1]),
-            if settings.mouse_buttons {
-                " or click"
-            } else {
-                ""
-            },
-        ))
-        .size(15.)
-        .color(TEXT),
-    );
-    ui.label(
-        RichText::new(format!(
-            "Hold and follow sliders  ·  Spin while holding  ·  {} to pause  ·  {} to retry",
-            pause_key(settings).name(),
-            retry_key(settings).name()
-        ))
-        .color(SECONDARY),
-    );
-    ui.add_space(18.);
-    let score = if map.best > 0 {
-        format!("{:08}", map.best)
-    } else {
-        "No recorded score".into()
-    };
-    let (record, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), 61.0), Sense::hover());
-    scene.text_rows(
-        ui,
-        record,
-        &[
-            ("LOCAL BEST".into(), 13.0, SECONDARY),
-            (score.clone(), 32.0, TEXT),
-        ],
-    );
-    response.on_hover_text(score);
 }
 
 fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool {
@@ -1004,6 +601,8 @@ mod tests {
     #[test]
     fn screens_render_fixture_in_wide_and_narrow_windows() {
         let map = MapInfo {
+            difficulty: None,
+            favorite: false,
             title: "Test map".into(),
             artist: "Ritsu".into(),
             version: "Mixed".into(),

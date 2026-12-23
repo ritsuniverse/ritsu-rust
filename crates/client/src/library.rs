@@ -1,56 +1,13 @@
 use crate::{action_button, theme::*};
 use egui::{Context, RichText, Ui};
-use ritsu_contracts::{Action, MapInfo, View};
+#[cfg(test)]
+use ritsu_contracts::MapInfo;
+use ritsu_contracts::{Action, View};
 use std::path::PathBuf;
 
-/// Search results are indexed by library revision (including same-length replacements).
-/// Lowercase metadata is built once per library and queried only when the filter changes.
-#[derive(Default)]
-pub(super) struct SearchIndex {
-    revision: Option<u64>,
-    query: String,
-    metadata: Vec<String>,
-    pub matches: Vec<usize>,
-}
-
-impl SearchIndex {
-    pub fn update(&mut self, maps: &[MapInfo], revision: u64, query: &str) -> bool {
-        let rebuild = self.revision != Some(revision) || self.metadata.len() != maps.len();
-        if rebuild {
-            self.metadata = maps
-                .iter()
-                .map(|map| {
-                    // NUL separators retain the prior per-field substring behavior.
-                    format!(
-                        "{}\0{}\0{}\0{}",
-                        map.title, map.artist, map.version, map.creator
-                    )
-                    .to_lowercase()
-                })
-                .collect();
-            self.revision = Some(revision);
-        }
-
-        let query = query.to_lowercase();
-        if rebuild || query != self.query {
-            self.query = query;
-            self.matches.clear();
-            self.matches.extend(
-                self.metadata
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, key)| self.query.is_empty() || key.contains(&self.query))
-                    .map(|(index, _)| index),
-            );
-            return true;
-        }
-        false
-    }
-
-    pub fn position(&self, index: usize) -> Option<usize> {
-        self.matches.binary_search(&index).ok()
-    }
-}
+mod header;
+mod search;
+pub(super) use search::SearchIndex;
 
 #[derive(Default)]
 pub(super) struct DataSourceDialog {
@@ -210,6 +167,8 @@ mod tests {
             duration_ms: 1000.0,
             count: 20,
             best: 0,
+            difficulty: None,
+            favorite: false,
         }
     }
 
@@ -228,5 +187,77 @@ mod tests {
         assert_eq!(index.matches, [0, 1]);
         assert!(index.update(&replacement, 2, "no matches"));
         assert!(index.matches.is_empty());
+    }
+
+    #[test]
+    fn star_limits_are_inclusive_and_missing_metadata_is_not_zero() {
+        let mut maps = [map("A", "X"), map("B", "X"), map("C", "X")];
+        let rated = |stars| {
+            Some(ritsu_contracts::Difficulty {
+                stars,
+                ..Default::default()
+            })
+        };
+        maps[1].difficulty = rated(4.5);
+        maps[2].difficulty = rated(12.);
+        let mut index = SearchIndex::default();
+        assert!(index.update(&maps, 1, ""));
+        assert_eq!(index.matches, [0, 1, 2]);
+        index.filters.stars = [0, 45];
+        assert!(index.update(&maps, 1, ""));
+        assert_eq!(index.matches, [1]);
+        maps[0].difficulty = rated(2.);
+        index.filters.stars = [20, 45];
+        index.update(&maps, 2, "");
+        assert_eq!(index.matches, [0, 1]);
+        index.filters.stars = [45, 45];
+        index.update(&maps, 2, "");
+        assert_eq!(index.matches, [1]);
+        index.filters.stars = [45, 100];
+        index.update(&maps, 2, "");
+        assert_eq!(index.matches, [1, 2]);
+        index.update(&maps, 2, "stars>4.5");
+        assert_eq!(index.matches, [2]);
+    }
+
+    #[test]
+    fn structured_search_combines_filters_across_fields() {
+        let mut maps = [map("Jump Pack 3", "VA"), map("Other", "VA")];
+        maps[0].duration_ms = 90000.;
+        maps[0].best = 100;
+        maps[0].favorite = true;
+        maps[0].difficulty = Some(ritsu_contracts::Difficulty {
+            ar: 9.,
+            bpm: 180.,
+            ..Default::default()
+        });
+        let mut index = SearchIndex::default();
+        index.update(&maps,1,r#"title="jump pack" VA diff:hard mapper!=other length>=1:30 length<2m ar=9 bpm>160 played=yes favorite=true"#);
+        assert_eq!(index.matches, [0]);
+        index.update(&maps, 1, "played=no");
+        assert_eq!(index.matches, [1]);
+        index.filters.collection = search::Collection::Favorites;
+        index.update(&maps, 1, "played=no");
+        assert!(index.matches.is_empty());
+    }
+
+    #[test]
+    fn grouped_ranges_and_reverse_positions_follow_sorted_results() {
+        let mut maps = [map("Z", "B"), map("Y", "A"), map("X", "A")];
+        maps[1].best = 10;
+        let mut index = SearchIndex::default();
+        index.update(&maps, 1, "");
+        assert_eq!(index.matches, [2, 1, 0]);
+        let generation = index.generation();
+        index.filters.sort = search::Sort::Score;
+        index.filters.group = search::Group::Artist;
+        index.update(&maps, 1, "");
+        assert_ne!(index.generation(), generation);
+        assert_eq!(index.groups(), &[("A".into(), 0..2), ("B".into(), 2..3)]);
+        assert_eq!(index.matches, [1, 2, 0]);
+        assert_eq!(index.position(1), Some(0));
+        index.update(&maps, 1, "x");
+        assert_eq!(index.position(1), None);
+        assert_eq!(index.position(2), Some(0));
     }
 }

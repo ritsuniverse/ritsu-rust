@@ -264,6 +264,42 @@ fn whitecat_saved_edit_is_per_skin_and_roundtrips_when_available() {
 }
 
 #[test]
+fn song_select_shortcuts_obey_modal_and_selection() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let ctx = Context::default();
+    let mut frame = |key: egui::Key| {
+        let mut action = Action::None;
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280., 720.),
+                )),
+                events: [true, false]
+                    .into_iter()
+                    .map(|pressed| egui::Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                        modifiers: Default::default(),
+                    })
+                    .collect(),
+                ..Default::default()
+            },
+            |ctx| action = app.draw(ctx),
+        );
+        action
+    };
+    assert!(matches!(frame(egui::Key::F2), Action::Select(1 | 2)));
+    assert!(matches!(frame(egui::Key::F1), Action::None));
+    assert!(matches!(frame(egui::Key::Enter), Action::None));
+    assert!(matches!(frame(egui::Key::Escape), Action::None));
+    assert!(matches!(frame(egui::Key::Enter), Action::Play));
+    assert!(matches!(frame(egui::Key::F4), Action::Workshop));
+}
+#[test]
 fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
     use ritsu_client::workshop::Category;
     let root = tempfile::tempdir().unwrap();
@@ -299,7 +335,9 @@ fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
         action
     };
     assert!(matches!(menu(&mut app, Key::P), Action::None));
+    assert!(matches!(menu(&mut app, Key::P), Action::None));
     assert!(matches!(menu(&mut app, Key::Escape), Action::None));
+    assert!(matches!(menu(&mut app, Key::W), Action::None));
     assert!(matches!(menu(&mut app, Key::W), Action::Workshop));
     let path = root.path().join("Donor");
     make_skin(&path);

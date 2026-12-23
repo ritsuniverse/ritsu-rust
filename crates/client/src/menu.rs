@@ -17,6 +17,8 @@ pub(crate) enum Choice {
 pub(crate) struct Menu {
     artwork: Option<art::Artwork>,
     collapsed: bool,
+    page: Page,
+    transition: Option<(Page, f64)>,
     exit: bool,
     hovered: Option<Action>,
 }
@@ -25,12 +27,25 @@ pub(crate) struct Menu {
 enum Action {
     Settings,
     Play,
+    Back,
+    Solo,
+    Skin,
+    Interface,
     Edit,
     Workshop,
     Exit,
 }
 use Action::*;
 
+#[derive(Copy, Clone, Default, PartialEq, Eq, Debug)]
+enum Page {
+    #[default]
+    Main,
+    Play,
+    Workshop,
+}
+
+const BACK: (Action, &str, Color32) = (Back, "back", Color32::from_rgb(51, 58, 94));
 const BUTTONS: [(Action, &str, Color32); 5] = [
     (Settings, "settings", Color32::from_gray(85)),
     (Play, "play", Color32::from_rgb(102, 68, 204)),
@@ -39,7 +54,61 @@ const BUTTONS: [(Action, &str, Color32); 5] = [
     (Exit, "exit", Color32::from_rgb(238, 51, 153)),
 ];
 
+impl Page {
+    fn buttons(self) -> &'static [(Action, &'static str, Color32)] {
+        // Ritsu offline omits multi, playlists and daily challenges.
+        const SOLO: &[(Action, &str, Color32)] =
+            &[BACK, (Solo, "solo", Color32::from_rgb(102, 68, 204))];
+        const WORKSHOPS: &[(Action, &str, Color32)] = &[
+            BACK,
+            (Skin, "skin workshop", Color32::from_rgb(165, 204, 0)),
+            (
+                Interface,
+                "interface workshop",
+                Color32::from_rgb(140, 180, 0),
+            ),
+        ];
+        match self {
+            Self::Main => &BUTTONS,
+            Self::Play => SOLO,
+            Self::Workshop => WORKSHOPS,
+        }
+    }
+
+    fn primary(self) -> Action {
+        match self {
+            Self::Main => Play,
+            Self::Play => Solo,
+            Self::Workshop => Skin,
+        }
+    }
+}
+
 impl Menu {
+    /// The caller supplies the full square, including the part beyond the footer.
+    pub(super) fn select_logo(&mut self, ui: &mut Ui, rect: Rect, enabled: bool) -> bool {
+        let ctx = ui.ctx();
+        let art = self.artwork.get_or_insert_with(|| art::Artwork::load(ctx));
+        let id = ui.id().with("select-logo");
+        let side = rect.size().min_elem();
+        let response = ui.interact(rect, id, Sense::click());
+        let over = enabled
+            && response
+                .hover_pos()
+                .is_some_and(|p| p.distance(rect.center()) <= side * 0.488);
+        let zoom = ctx.animate_bool_with_time(id, over, 0.2);
+        art::sprite(
+            ui.painter(),
+            &art.circle,
+            rect.center(),
+            side * (1. + 0.1 * zoom),
+        );
+        if over {
+            ctx.set_cursor_icon(CursorIcon::PointingHand);
+        }
+        over && response.clicked()
+    }
+
     pub(crate) fn confirming_exit(&self) -> bool {
         self.exit
     }
@@ -62,29 +131,51 @@ impl Menu {
         } else {
             shortcut(ctx)
         };
-        self.activate(click, key)
+        let previous = self.page;
+        let choice = self.activate(click, key);
+        if previous != self.page {
+            self.transition = (choice == Choice::None).then(|| (previous, ctx.input(|i| i.time)));
+            self.hovered = None;
+            ctx.request_repaint();
+        }
+        choice
     }
 
     fn activate(&mut self, click: Option<Action>, key: Option<Key>) -> Choice {
-        if key == Some(Key::Escape) {
-            self.exit = self.collapsed;
-            self.collapsed = true;
+        if key == Some(Key::Escape) || click == Some(Back) {
+            if self.page != Page::Main {
+                self.page = Page::Main;
+            } else {
+                self.exit = self.collapsed;
+                self.collapsed = true;
+            }
         } else if self.collapsed {
             if click.is_some() || key.is_some() {
                 self.collapsed = false;
             }
         } else {
-            let action = click.or(match key {
-                Some(Key::O | Key::S) => Some(Settings),
-                Some(Key::P | Key::Enter | Key::Space) => Some(Play),
-                Some(Key::W) => Some(Workshop),
-                Some(Key::Q) => Some(Exit),
+            let action = click.or_else(|| match (self.page, key?) {
+                (_, Key::Enter | Key::Space) => Some(self.page.primary()),
+                (Page::Main, Key::O | Key::S) => Some(Settings),
+                (Page::Main, Key::P | Key::M | Key::L) => Some(Play),
+                (Page::Main, Key::W) => Some(Workshop),
+                (Page::Main, Key::Q) => Some(Exit),
+                (Page::Play, Key::P) => Some(Solo),
+                (Page::Workshop, Key::W | Key::S) => Some(Skin),
                 _ => None,
             });
             match action {
                 Some(Settings) => return Choice::Settings,
-                Some(Play) => return Choice::Play,
-                Some(Workshop) => return Choice::Workshop,
+                Some(Play) => self.page = Page::Play,
+                Some(Workshop) => self.page = Page::Workshop,
+                Some(Solo | Skin) => {
+                    self.page = Page::Main;
+                    return if action == Some(Solo) {
+                        Choice::Play
+                    } else {
+                        Choice::Workshop
+                    };
+                }
                 Some(Exit) => self.exit = true,
                 _ => {}
             }
@@ -108,7 +199,7 @@ impl Menu {
         let response = ui.interact(screen, ui.id().with("menu-input"), Sense::CLICK);
         let pointer = response.hover_pos().filter(|_| active);
         let on_logo = pointer.is_some_and(|pos| pos.distance(center) <= side * 0.488);
-        let mut target = on_logo.then_some(Play);
+        let mut target = on_logo.then_some(self.page.primary());
         let mut hovered = None;
         if open > 0. {
             let bar = Rect::from_center_size(
@@ -116,72 +207,104 @@ impl Menu {
                 vec2(screen.width(), 89. * scale),
             );
             p.rect_filled(bar, 0, Color32::from_gray(50).gamma_multiply(open));
-            let mut end = 93.;
-            for (action, label, color) in BUTTONS {
-                let highlight = ctx.animate_bool_with_time(
-                    ui.id().with(label),
-                    self.hovered == Some(action),
-                    0.18,
-                );
-                let width = 124.5 + 48. * highlight;
-                let x = if action == Settings {
-                    -93. - width * 0.5
-                } else {
-                    let x = end + width * 0.5;
-                    end += width;
-                    x
-                };
-                let mid = center + vec2(x * scale * open, 0.);
-                let rect = Rect::from_center_size(mid, vec2(width * open + 18.5, 89.) * scale);
-                let mut panel = p.clone();
-                panel.set_opacity(open);
-                for i in [5., 3., 1.] {
-                    theme::sheared(
-                        &panel,
-                        rect.expand(i * scale),
-                        Color32::from_black_alpha(20),
-                        18. * scale,
-                    );
-                }
-                theme::sheared(&panel, rect, color, 18. * scale);
-                if highlight > 0. {
-                    theme::sheared(
-                        &panel,
-                        rect,
-                        Color32::from_white_alpha((25. * highlight) as u8),
-                        18. * scale,
-                    );
-                }
-                if open > 0.55 {
-                    panel.set_opacity(((open - 0.55) / 0.38).min(1.));
-                    art::symbol(
-                        &panel,
-                        mid - vec2(0., 2. * scale),
-                        scale * (1. + 0.2 * highlight),
-                        action,
-                        &art.logo,
-                    );
-                    theme::text(
-                        &panel,
-                        mid + vec2(0., 32.) * scale,
-                        Align2::CENTER_CENTER,
-                        label,
-                        12.5 * scale,
-                        Color32::WHITE,
-                    );
-                }
-                if !self.collapsed
-                    && !on_logo
-                    && open > 0.8
-                    && pointer.is_some_and(|pos| inside(rect, pos, scale))
-                {
-                    if action == Edit {
-                        response.clone().on_hover_text_at_pointer(
-                            "The beatmap editor is not available in this client.",
-                        );
+            // MainMenuButton expands in 500 ms. Moving deeper blows the
+            // previous row outwards, Back contracts it towards the logo.
+            let mut layers = [(self.page, 1., 1., true), (self.page, 0., 0., false)];
+            if let Some((previous, start)) = self.transition {
+                let elapsed = (ctx.input(|i| i.time) - start) as f32;
+                if elapsed < 0.5 {
+                    let expand = |duration| 1. - 2_f32.powf(-10. * elapsed / duration);
+                    layers[0] = (self.page, expand(0.5), (elapsed * 12.).min(1.), true);
+                    layers[1] = if previous == Page::Main {
+                        (previous, 1. + expand(0.2), 1. - elapsed / 0.15, false)
                     } else {
-                        hovered = Some(action);
-                        target = hovered;
+                        (previous, 1. - expand(0.5), 1. - elapsed / 0.5, false)
+                    };
+                    ctx.request_repaint();
+                } else {
+                    self.transition = None;
+                }
+            }
+            for (page, stretch, opacity, current) in layers {
+                if opacity <= 0. {
+                    continue;
+                }
+                let mut end = 93.;
+                for &(action, label, color) in page.buttons() {
+                    let highlight = ctx.animate_bool_with_time(
+                        ui.id().with(label),
+                        self.hovered == Some(action),
+                        0.18,
+                    );
+                    let width = (124.5 + 48. * highlight) * stretch;
+                    let x = if matches!(action, Settings | Back) {
+                        -93. - width * 0.5
+                    } else {
+                        let x = end + width * 0.5;
+                        end += width;
+                        x
+                    };
+                    let mid = center + vec2(x * scale * open, 0.);
+                    let rect = Rect::from_center_size(mid, vec2(width * open + 18.5, 89.) * scale);
+                    let mut panel = p.clone();
+                    panel.set_opacity(open * opacity);
+                    for i in [5., 3., 1.] {
+                        theme::sheared(
+                            &panel,
+                            rect.expand(i * scale),
+                            Color32::from_black_alpha(20),
+                            18. * scale,
+                        );
+                    }
+                    theme::sheared(&panel, rect, color, 18. * scale);
+                    if highlight > 0. {
+                        theme::sheared(
+                            &panel,
+                            rect,
+                            Color32::from_white_alpha((25. * highlight) as u8),
+                            18. * scale,
+                        );
+                    }
+                    if open * stretch > 0.5 {
+                        panel.set_opacity(opacity * ((open * stretch - 0.5) / 0.3).min(1.));
+                        art::symbol(
+                            &panel,
+                            mid - vec2(0., 2. * scale),
+                            scale * (1. + 0.2 * highlight),
+                            action,
+                            &art.logo,
+                        );
+                        theme::text(
+                            &panel,
+                            mid + vec2(0., 32.) * scale,
+                            Align2::CENTER_CENTER,
+                            label,
+                            if action == Interface {
+                                11. * scale
+                            } else {
+                                12.5 * scale
+                            },
+                            Color32::WHITE,
+                        );
+                    }
+                    if current
+                        && !self.collapsed
+                        && !on_logo
+                        && open * stretch > 0.8
+                        && pointer.is_some_and(|pos| inside(rect, pos, scale))
+                    {
+                        if matches!(action, Edit | Interface) {
+                            response
+                                .clone()
+                                .on_hover_text_at_pointer(if action == Edit {
+                                    "The beatmap editor is not available in this client."
+                                } else {
+                                    "Interface Workshop is not available in this client."
+                                });
+                        } else {
+                            hovered = Some(action);
+                            target = hovered;
+                        }
                     }
                 }
             }
@@ -224,6 +347,8 @@ fn shortcut(ctx: &Context) -> Option<Key> {
                         | Key::O
                         | Key::S
                         | Key::P
+                        | Key::M
+                        | Key::L
                         | Key::W
                         | Key::Q
                 ) =>
@@ -280,13 +405,15 @@ mod tests {
         let mut menu = Menu::default();
         let mut frame = |key, modifiers, enabled| {
             let input = egui::RawInput {
-                events: vec![egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers,
-                }],
+                events: [true, false]
+                    .map(|pressed| egui::Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                        modifiers,
+                    })
+                    .to_vec(),
                 ..Default::default()
             };
             let mut choice = Choice::None;
@@ -298,6 +425,11 @@ mod tests {
             Choice::None
         );
         assert_eq!(frame(Key::W, egui::Modifiers::CTRL, true), Choice::None);
+        assert_eq!(frame(Key::P, egui::Modifiers::NONE, true), Choice::None);
+        assert_eq!(
+            frame(Key::Escape, egui::Modifiers::NONE, false),
+            Choice::None
+        );
         assert_eq!(frame(Key::P, egui::Modifiers::NONE, true), Choice::Play);
     }
 
@@ -307,7 +439,10 @@ mod tests {
         assert_eq!(menu.activate(None, Some(Key::Escape)), Choice::None);
         assert!(menu.collapsed && !menu.confirming_exit());
         assert_eq!(menu.activate(Some(Play), None), Choice::None);
-        assert_eq!(menu.activate(Some(Play), None), Choice::Play);
+        assert_eq!(menu.activate(Some(Play), None), Choice::None);
+        assert_eq!(menu.page, Page::Play);
+        assert_eq!(menu.activate(Some(Solo), None), Choice::Play);
+        assert_eq!(menu.page, Page::Main);
         menu.activate(None, Some(Key::Escape));
         menu.activate(None, Some(Key::Escape));
         assert!(menu.confirming_exit());
@@ -317,11 +452,71 @@ mod tests {
     fn disabled_editor_and_local_destinations() {
         let mut menu = Menu::default();
         assert_eq!(menu.activate(Some(Edit), None), Choice::None);
-        assert_eq!(menu.activate(None, Some(Key::W)), Choice::Workshop);
+        assert_eq!(menu.activate(None, Some(Key::W)), Choice::None);
+        assert_eq!(menu.activate(Some(Interface), None), Choice::None);
+        assert_eq!(menu.page, Page::Workshop);
+        assert_eq!(menu.activate(None, Some(Key::S)), Choice::Workshop);
         assert_eq!(menu.activate(None, Some(Key::S)), Choice::Settings);
-        assert_eq!(menu.activate(None, Some(Key::P)), Choice::Play);
+        assert_eq!(menu.activate(None, Some(Key::P)), Choice::None);
+        assert_eq!(menu.activate(None, Some(Key::Enter)), Choice::Play);
         assert_eq!(menu.activate(None, Some(Key::Q)), Choice::None);
         assert!(menu.confirming_exit());
+    }
+
+    #[test]
+    fn submenu_back_does_not_collapse_or_exit() {
+        let mut menu = Menu::default();
+        for entry in [Play, Workshop] {
+            menu.activate(Some(entry), None);
+            menu.activate(None, Some(Key::Escape));
+            assert_eq!(menu.page, Page::Main);
+            assert!(!menu.collapsed && !menu.exit);
+            menu.activate(Some(entry), None);
+            menu.activate(Some(Back), None);
+            assert_eq!(menu.page, Page::Main);
+            assert!(!menu.collapsed && !menu.exit);
+        }
+    }
+
+    #[test]
+    fn select_logo_ignores_disabled_clicks_and_transparent_corners() {
+        let ctx = Context::default();
+        let mut menu = Menu::default();
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.));
+        let logo = Rect::from_center_size(egui::pos2(1213., 689.), vec2(180., 180.));
+        let mut frame = |pos, pressed, enabled| {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+                ..Default::default()
+            };
+            let mut selected = false;
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        selected = menu.select_logo(ui, logo, enabled);
+                    });
+            });
+            selected
+        };
+        frame(logo.center(), false, true);
+        for (pos, enabled, expected) in [
+            (logo.left_top() + vec2(3., 3.), true, false),
+            (logo.center(), false, false),
+            (logo.center(), true, true),
+        ] {
+            assert!(!frame(pos, true, enabled));
+            assert_eq!(frame(pos, false, enabled), expected);
+        }
     }
 
     #[test]

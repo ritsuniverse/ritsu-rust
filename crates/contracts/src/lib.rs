@@ -1,6 +1,21 @@
 use std::path::PathBuf;
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Difficulty {
+    pub stars: f64,
+    pub cs: f64,
+    pub ar: f64,
+    pub od: f64,
+    pub hp: f64,
+    pub bpm: f64,
+    pub circles: usize,
+    pub sliders: usize,
+    pub spinners: usize,
+    pub preview_ms: f64,
+}
 #[derive(Clone, Debug)]
 pub struct MapInfo {
+    pub difficulty: Option<Difficulty>,
+    pub favorite: bool,
     pub title: String,
     pub artist: String,
     pub version: String,
@@ -63,6 +78,8 @@ pub enum Action {
     Skin(Option<PathBuf>),
     Workshop,
     Select(usize),
+    Mods(u32),
+    Favorite(usize),
     Play,
     Retry,
     Resume,

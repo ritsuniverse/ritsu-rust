@@ -1,6 +1,7 @@
 mod clock;
 mod input;
 pub mod keyboard;
+pub mod preview;
 pub mod render;
 pub mod scene;
 pub mod scene_egui;
@@ -50,6 +51,7 @@ pub struct Audio {
     counters: FrameMetrics,
     device: Option<MixerDeviceSink>,
     music: Option<Player>,
+    preview: std::sync::Weak<Player>,
     prepared_music: Option<SamplesBuffer>,
     hits_dir: Option<PathBuf>,
     skin_sounds: [SamplesBuffer; 4],
@@ -86,6 +88,7 @@ impl Default for Audio {
             device: None,
             counters: FrameMetrics::default(),
             music: None,
+            preview: std::sync::Weak::new(),
             prepared_music: None,
             hits_dir: None,
             skin_sounds: std::array::from_fn(sounds::stock),
@@ -371,6 +374,9 @@ impl Audio {
         self.music_volume = gain(music);
         self.effects_volume = gain(effects);
         if let Some(player) = &self.music {
+            player.set_volume(self.music_volume);
+        }
+        if let Some(player) = self.preview.upgrade() {
             player.set_volume(self.music_volume);
         }
     }

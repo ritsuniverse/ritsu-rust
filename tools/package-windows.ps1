@@ -1,6 +1,6 @@
 # Windows x64 package. Run from PowerShell with Rust MSVC and the .NET SDK.
 param([switch]$SideBySide)
-$name = if ($SideBySide) { 'Ritsu-Windows-3.4' } else { 'Ritsu-Windows' }
+$name = if ($SideBySide) { 'Ritsu-Windows-3.4.1' } else { 'Ritsu-Windows' }
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {

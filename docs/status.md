@@ -174,7 +174,7 @@ Les vérifications couvrent fmt, Clippy strict, 155 tests unitaires, un doctest,
 
 ### Phase 3.4 · Accueil, barre supérieure et Skin Workshop
 
-L’accueil reprend le logo et le fond animé Silk du client C# de Ritsu. Il ouvre directement la sélection musicale, les paramètres et l’atelier. L’éditeur de beatmaps est désactivé. La barre commune à l’accueil, à la sélection et à l’atelier affiche l’heure, le temps de session et la piste sélectionnée. Le profil reste local. La cloche affiche un état vide.
+L’accueil reprend le logo et le fond animé Silk du client C# de Ritsu. Il donne accès à la sélection musicale, aux paramètres et à l’atelier. L’éditeur de beatmaps est désactivé. La barre commune à l’accueil, à la sélection et à l’atelier affiche l’heure, le temps de session et la piste sélectionnée. Le profil reste local. La cloche affiche un état vide.
 
 Le client partage le dessin des onglets, des titres, des lignes de fichiers, des vignettes, du sélecteur et des modules du pied de page. Les contrôles utilisent encore egui. L’atelier propose sept catégories, une bibliothèque de composants avec filtrage, la copie par calque, l’import PNG et une grille de quinze sons. Voir [le mode d’emploi](../README.md#skin-workshop-et-bibliothèque). Le fichier du profil conserve les copies avec chaque skin. Les transformations du décor restent enregistrées si une copie de scorebar-bg les masque.
 
@@ -182,8 +182,16 @@ Le client partage le dessin des onglets, des titres, des lignes de fichiers, des
 
 **Vérifications.** Tests du trajet depuis l’accueil, d’une copie depuis une vignette, du changement de skin avec brouillon, de la réouverture après retrait du donneur, des fenêtres étroites et de la liaison des touches. Captures du menu et de l’atelier à 1 280 × 720 et 800 × 600, en profil temporaire. Sur Pulse et WhiteCat, les deux aperçus synchronisés ont les mêmes jugements et la reconstruction à la même position est identique. Ce test contrôle la cohérence interne de Rust. Les repères C# ont été comparés visuellement. Les captures restent locales.
 
+### Phase 3.4.1 · Sous-menus et sélection musicale
+
+Les sous-menus Play et Workshop, la sélection musicale et la recherche locale sont disponibles. Voir [les commandes](../README.md#sélection-musicale). Le carrousel dessine les lignes visibles et regroupe les difficultés par artiste, titre et mapper. Des sets distincts peuvent partager ces champs. Les cartes utilisent des dégradés. Les badges LOCAL et LAZER indiquent la provenance. Les classements en ligne, les conversions, les collections nommées et l’Interface Workshop restent indisponibles.
+
+Les étoiles sont des estimations locales de rosu-pp 4.0.1. Le calcul asynchrone priorise la sélection et garde un cache en mémoire par contenu et mods. L’index actualise les tris par lots. La préécoute utilise le cache audio du chargement, limité à 320 Mio par sélection. Elle part de PreviewTime ou de 40 % de la piste. La lecture a été testée en mémoire. Les écrans utilisent encore egui.
+
+Contrôle sous Vulkan, profil temporaire et dossier lazer en lecture seule. La sélection retrouve Jump Pack 3, A Match Into Water, avec le fond de la référence et 196 BPM. Rust estime 6,77 étoiles contre 6,90 sur la capture C#. Le fichier local comporte 487 cercles, 227 sliders et un spinner. La bibliothèque de test renvoie 359 difficultés standard. La référence affiche 486 résultats. L’équivalence des catalogues et des calculs de difficulté reste à vérifier.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
 2. Distinguer les mises à jour de textures des sliders, du HUD et des polices. Comparer les API à cadence plafonnée et à état thermique stable.
-3. Poursuivre les sous-menus, la sélection de musique et la recherche avec filtrage des étoiles, puis les transitions, la pause, l’échec et les résultats. Relier chaque écran aux données et aux actions du client. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.
+3. Reprendre le panneau de lancement et ses réglages visuels, audio et d’entrée en 3.4.2 puis sa variante replay en 3.4.3. Vérifier la suspension du départ pendant les réglages, les transitions, la pause, l’échec et les résultats. Relier chaque écran aux données et aux actions du client. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.

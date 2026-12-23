@@ -182,7 +182,7 @@ impl LibraryHeading {
         });
         container.add(Sprite {
             layout: Layout::FILL,
-            color: Color(14, 12, 20, 198),
+            color: Color(14, 12, 20, 76),
             texture: None,
         });
         container.render(
@@ -199,45 +199,6 @@ impl LibraryHeading {
 
     pub fn reset_stats(&mut self) {
         self.stats = RenderStats::default();
-    }
-
-    pub fn text_rows(
-        &mut self,
-        ui: &mut egui::Ui,
-        bounds: egui::Rect,
-        rows: &[(String, f32, egui::Color32)],
-    ) {
-        let painter = ui.painter().with_clip_rect(bounds);
-        let mut renderer = EguiRenderer::new(&painter, &self.textures);
-        let mut container = Container::default();
-        let mut top = 0.0;
-        for (value, size, color) in rows {
-            let height = *size + 8.0;
-            container.add(SpriteText {
-                layout: Layout {
-                    offset: [0.0, top],
-                    relative_size: [1.0, 0.0],
-                    ..Layout::fixed(0.0, height)
-                },
-                value: value.clone(),
-                font_size: *size,
-                color: Color(color.r(), color.g(), color.b(), color.a()),
-                align: Anchor::CENTER_LEFT,
-            });
-            top += height;
-        }
-        container.render(
-            &mut renderer,
-            Rect::new(bounds.min.x, bounds.min.y, bounds.width(), bounds.height()),
-            ui.input(|input| input.time),
-            1.0,
-        );
-        let stats = renderer.stats();
-        self.stats.draw_calls += stats.draw_calls;
-        self.stats.texts += stats.texts;
-        self.stats.sprites += stats.sprites;
-        self.stats.missing_textures += stats.missing_textures;
-        self.stats.animating |= stats.animating;
     }
 
     pub fn stats(&self) -> RenderStats {
