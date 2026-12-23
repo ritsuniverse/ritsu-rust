@@ -2,6 +2,18 @@
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
+## Interfaces 3.5
+
+Depuis Song Select, ouvrir **Settings → Appearance → Interface Workshop**. Choisir Lazer ou Stable dans la liste. L’aperçu sous le panneau suit le brouillon. Apply enregistre le choix pour ce profil. Back ou Échap annule. Le menu principal conserve sa propre présentation.
+
+Entrer un nom puis cliquer sur **Create copy** pour éditer l’un des deux modèles protégés. Dans la miniature, cliquer ou glisser un élément. Utiliser aussi la liste sous la miniature pour retrouver un élément masqué. Régler la position, la taille et la visibilité. Le glisser peut suivre une grille de 8 unités sur la base de 1366 × 768. Les réglages numériques permettent de sortir de la grille. Le bouton Reset du panneau réactive Lazer et conserve les copies. L’historique Undo/Redo appartient au brouillon.
+
+Les neuf éléments sont la recherche, la liste, les informations de la map, le classement, les mods, le pied de page, le retour, la barre haute et le bouton de jeu. Les raccourcis restent disponibles lorsque leurs contrôles sont cachés. Échap permet de revenir au menu. La barre haute reste contrainte à l’écran pour préserver ses commandes. Les autres éléments peuvent se chevaucher ou sortir du cadre. Reset component restaure l’élément sélectionné.
+
+Le modèle Stable utilise par défaut `menu-button-background` du skin. Sur une copie de chaque modèle, cette priorité est réglable. Les images absentes utilisent le dessin natif. La présentation Stable reste provisoire, notamment la recherche à droite et les boutons du bas. L’éditeur concerne la sélection musicale. Il ne modifie ni le HUD ni le dossier du skin.
+
+Pour reproduire le contrôle Windows avec un profil temporaire, exécuter `ritsu-desktop.exe --self-test-select <dossier-lazer> <nouveau-dossier-captures> --interfaces [chemin-skin]`. Le test ouvre le menu et la sélection, change le modèle, crée une copie temporaire, ouvre l’éditeur puis revient à Lazer. Il vérifie la sélection et l’état de préécoute, sans mesurer la continuité sonore.
+
 ## Réglages 3.4.5
 
 Ouvrir les paramètres avec Ctrl+O par défaut. Les raccourcis indiqués dans ce guide sont les valeurs initiales. Appliquer pour enregistrer dans le profil actif. Échap annule la capture d’un raccourci. Les réglages modifiés proposent un retour individuel aux valeurs par défaut.

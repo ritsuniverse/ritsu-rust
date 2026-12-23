@@ -163,6 +163,8 @@ pub(crate) struct Carousel {
     generation: Option<(u64, u64)>,
     layout: Layout,
     offset: f32,
+    scale: f32,
+    pending_reveal: bool,
     destination: Option<f32>,
 }
 
@@ -174,10 +176,8 @@ impl Carousel {
         index: &SearchIndex,
         reveal: bool,
         keys: bool,
+        skin: &mut crate::skin::Skin,
     ) -> Action {
-        if !ui.max_rect().is_positive() {
-            return Action::None;
-        }
         let version = (view.library_revision, index.generation());
         let changed = self.generation != Some(version);
         if changed {
@@ -185,7 +185,27 @@ impl Carousel {
             self.layout = Layout::build(view.maps, &index.matches, index.groups());
         }
         let layout = &self.layout;
+        let selected = layout.selection(view.selected);
+        let keyboard = |ui: &Ui| {
+            use crate::shortcuts::Command::*;
+            if !keys {
+                return Action::None;
+            }
+            [
+                Prev, Next, PrevSet, NextSet, First, Last, PrevPage, NextPage, Start,
+            ]
+            .into_iter()
+            .find(|cmd| cmd.pressed(ui.ctx()))
+            .map_or(Action::None, |cmd| {
+                layout.navigate(selected, cmd.original_key())
+            })
+        };
         let bounds = ui.max_rect();
+        if !bounds.is_positive() || !ui.is_visible() {
+            self.pending_reveal |= reveal;
+            return keyboard(ui);
+        }
+        let reveal = std::mem::take(&mut self.pending_reveal) || reveal;
         let scale = (bounds.width() / 605.)
             .min(bounds.height() / 510.)
             .max(0.55);
@@ -207,12 +227,24 @@ impl Carousel {
             );
             return Action::None;
         }
-        let selected = layout.selection(view.selected);
+        let interface = &view.settings.interface;
+        // Lazer keeps native panels by default. A copy can opt into the
+        // same artwork as Stable without changing its layout or list state.
+        let background = skin
+            .selection(interface.skin_priority())
+            .image(ui.ctx(), crate::select_skin::Part::Panel);
         let open = selected.map(|(i, _)| i);
         let height = layout.height + open.map_or(0., |i| layout.sets[i].maps.len() as f32 * DIFF);
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt("songs")
             .auto_shrink([false, false]);
+        if self.scale > 0. && self.scale != scale {
+            let ratio = scale / self.scale;
+            self.offset *= ratio;
+            self.destination = self.destination.map(|target| target * ratio);
+            scroll = scroll.vertical_scroll_offset(self.offset);
+        }
+        self.scale = scale;
         if reveal {
             let center = selected.map_or(0., |(i, pos)| {
                 let set = &layout.sets[i];
@@ -272,7 +304,7 @@ impl Carousel {
                 );
                 rect.min.x += row.inset(selected, rect, bounds, scale);
                 let Some(id) = row.map_id() else {
-                    row.paint(ui, view, rect, scale, 0.);
+                    row.paint(ui, view, rect, scale, 0., None);
                     return;
                 };
                 let response = ui.interact(rect, key, egui::Sense::click());
@@ -285,7 +317,7 @@ impl Carousel {
                     if hovered { 0.1 } else { 1. },
                     out_quint,
                 );
-                row.paint(ui, view, rect, scale, hover);
+                row.paint(ui, view, rect, scale, hover, background.as_ref());
                 let current = id == view.selected;
                 let activate = || {
                     if current {
@@ -343,20 +375,8 @@ impl Carousel {
             }
         });
         self.offset = output.state.offset.y;
-        if keys
-            && !menu
-            && matches!(action, Action::None)
-            && let Some(key) = {
-                use crate::shortcuts::Command::*;
-                [
-                    Prev, Next, PrevSet, NextSet, First, Last, PrevPage, NextPage, Start,
-                ]
-                .into_iter()
-                .find(|c| c.pressed(ui.ctx()))
-                .map(|cmd| cmd.original_key())
-            }
-        {
-            action = layout.navigate(selected, key);
+        if !menu && matches!(action, Action::None) {
+            return keyboard(ui);
         }
         action
     }

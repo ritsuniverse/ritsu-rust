@@ -253,9 +253,9 @@ impl Category {
             Self::Appearance => (
                 "LOOK & SOUND",
                 "Appearance",
-                "current skin show hit circle numbers choose archive folder osk skin workshop",
+                "current skin show hit circle numbers choose archive folder osk skin workshop interface set lazer stable song select layout placement position visibility scale priority copy duplicate modèle copie atelier",
                 &[
-                    ("Workshops", &["Interface Workshop", "Skin layout editor"]),
+                    ("Workshops", &["Skin layout editor"]),
                     (
                         "Skin",
                         &[
@@ -269,7 +269,6 @@ impl Category {
                     (
                         "Appearance",
                         &[
-                            "Interface set",
                             "Skin interfaces override the current interface when they exist",
                             "Interface style",
                             "UI theme",

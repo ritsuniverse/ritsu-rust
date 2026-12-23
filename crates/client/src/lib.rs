@@ -67,6 +67,7 @@ mod scene;
 mod settings;
 pub use settings::shortcuts;
 mod skin;
+pub use skin::select as select_skin;
 mod song_select;
 mod status;
 mod theme;
@@ -272,7 +273,22 @@ impl Client {
 
         if self.settings_open() {
             underlay(ctx, || {
-                self.screen(ctx, view);
+                // The draft is shared for the duration of this draw only.
+                // Drop it before editing so Arc::make_mut can reuse the allocation.
+                if view.screen == Screen::Select
+                    && !self.home
+                    && let Some(draft) = self.settings.preview()
+                {
+                    self.screen(
+                        ctx,
+                        &View {
+                            settings: &draft,
+                            ..*view
+                        },
+                    );
+                } else {
+                    self.screen(ctx, view);
+                }
             });
             return self.settings_layer(ctx, view, view.screen == Screen::Select);
         }

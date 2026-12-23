@@ -1,3 +1,5 @@
+pub mod interface;
+
 use std::path::PathBuf;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Difficulty {
@@ -182,6 +184,7 @@ pub struct AudioOutput {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub interface: interface::InterfaceSettings,
     pub audio_output: Option<AudioOutput>,
     pub audio_buffer: u32,
     pub renderer: RendererPreference,
@@ -315,6 +318,7 @@ impl TabletSettings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            interface: interface::InterfaceSettings::default(),
             keys: [90, 88],
             shortcuts: Default::default(),
             offset_ms: 0,

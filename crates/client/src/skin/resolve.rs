@@ -538,7 +538,17 @@ impl Skin {
         if skin.resident_bytes() > MAX_DECODED {
             return Err("Skin exceeds 96 MiB resident budget".into());
         }
+        // Reuse the read-only inventory. Decode selection assets only when a
+        // Stable component asks for them, never as part of gameplay warmup.
+        if let Some(layer) = layers.iter_mut().find(|l| l.kind == Provider::Legacy)
+            && select::Part::available(&layer.files)
+        {
+            skin.selection = Some(Box::new(select::Cache::new(std::mem::take(
+                &mut layer.files,
+            ))));
+        }
         if path.is_some()
+            && skin.selection.is_none()
             && skin.sprites.is_empty()
             && skin.sounds.is_empty()
             && skin.combos.is_empty()
@@ -547,7 +557,7 @@ impl Skin {
                     && l.files.original("skininfo.json").is_none()
             })
         {
-            return Err("No supported gameplay images or sounds were found in this skin.".into());
+            return Err("No supported images or sounds were found in this skin.".into());
         }
         Ok(skin)
     }

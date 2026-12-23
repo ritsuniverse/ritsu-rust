@@ -1,5 +1,6 @@
 //! Shared local toolbar, based on the Ritsu / ppy toolbar (MIT).
 mod icons;
+use ritsu_contracts::interface::{Placement, Slot};
 
 use crate::theme::{BACKGROUND, CONTROL, PINK, SECONDARY, TEXT};
 use egui::{Align2, Area, Color32, Context, FontId, Id, Key, Modifiers, Order, Rect, Sense, vec2};
@@ -72,6 +73,7 @@ fn wall_time() -> u64 {
 struct Preferences {
     clock_24h: bool,
     hide: bool,
+    placement: Placement,
     profile: String,
 }
 fn preferences_id() -> egui::Id {
@@ -84,6 +86,7 @@ pub(super) fn preferences(ctx: &Context, s: &ritsu_contracts::Settings, name: &s
             Preferences {
                 clock_24h: s.clock_24h,
                 hide: s.hide_toolbar,
+                placement: s.interface.placement(Slot::TopBar),
                 profile: name.to_owned(),
             },
         )
@@ -138,6 +141,24 @@ pub(crate) fn height(ctx: &Context) -> f32 {
     38. * (rect.height() / 720.).min(rect.width() / 580.)
 }
 
+pub(super) fn selection_height(ctx: &Context, p: Placement) -> f32 {
+    if !p.visible {
+        return 0.;
+    }
+    (height(ctx) * p.scale).min(ctx.screen_rect().width() * 38. / 580.)
+}
+
+pub(super) fn bar_rect(screen: Rect, h: f32, p: Placement) -> Rect {
+    let unit = (screen.width() / 1366.).min(screen.height() / 768.);
+    let offset = vec2(p.offset[0], p.offset[1]) * unit;
+    let width = (screen.width() - offset.x.abs())
+        .max(580. * h / 38.)
+        .min(screen.width());
+    let x = offset.x.clamp(0., (screen.width() - width).max(0.));
+    let y = offset.y.clamp(0., (screen.height() - h).max(0.));
+    Rect::from_min_size(screen.min + vec2(x, y), vec2(width, h))
+}
+
 fn shortcut(ctx: &Context) -> Option<Button> {
     if ctx.wants_keyboard_input() {
         return None;
@@ -169,10 +190,25 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
     {
         state.popup = None;
     }
-    let h = height(ctx);
-    let s = h / 38.;
     let screen = ctx.screen_rect();
     let prefs = ctx.data(|d| d.get_temp::<Preferences>(preferences_id()));
+    let placement = if current == Destination::Select {
+        prefs.as_ref().map(|p| p.placement).unwrap_or_default()
+    } else {
+        Placement::default()
+    };
+    let h = selection_height(ctx, placement);
+    if h == 0. {
+        state.popup = None;
+        ctx.data_mut(|d| d.insert_temp(state_id(), state));
+        return if pressed == Some(Settings) {
+            Destination::Settings
+        } else {
+            Destination::None
+        };
+    }
+    let s = h / 38.;
+    let resting = bar_rect(screen, h, placement);
     let hidden = enabled
         && current != Destination::Workshop
         && prefs.as_ref().is_some_and(|p| p.hide)
@@ -181,12 +217,12 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
         && !ctx.input(|i| {
             i.pointer
                 .hover_pos()
-                .is_some_and(|p| p.y < screen.top() + h)
+                .is_some_and(|p| p.y < resting.bottom())
         });
     let slide = ctx.animate_bool_with_time(Id::new("hide-toolbar"), hidden, 0.2);
-    let bounds = Rect::from_min_size(screen.min - vec2(0., slide * h), vec2(screen.width(), h));
+    let bounds = resting.translate(vec2(0., -slide * (resting.bottom() - screen.top())));
     let clock_width = [124., 98., 82., 40.][state.clock.mode];
-    let mut anchor = screen.right();
+    let mut anchor = bounds.right();
     Area::new(Id::new("ritsu-topbar"))
         .order(Order::Foreground)
         .fixed_pos(bounds.min)

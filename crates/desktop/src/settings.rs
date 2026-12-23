@@ -23,6 +23,9 @@ pub(super) fn pause_requested(
 }
 
 pub fn validate(s: &Settings) -> Result<(), String> {
+    if !s.interface.valid() {
+        return Err("Invalid interface set or placement.".into());
+    }
     ritsu_client::shortcuts::validate(s)?;
     if !ritsu_framework::output::BUFFER_SIZES.contains(&s.audio_buffer)
         || s.audio_output.as_ref().is_some_and(|d| d.id.is_empty())
@@ -95,6 +98,35 @@ fn legacy_profile_and_new_controls_round_trip() {
     restored.playfield_x = 0;
     restored.audio_buffer = 123;
     assert!(validate(&restored).is_err());
+}
+
+#[test]
+fn interface_is_profile_local_and_validated_before_apply() {
+    use ritsu_contracts::interface::{Placement, Preset, Slot};
+    let mut s: Settings = serde_json::from_str("{}").unwrap();
+    assert_eq!(s.interface.preset(), Preset::Lazer);
+    assert!(s.interface.select("Stable"));
+    assert!(s.interface.create("Tournament"));
+    let placement = Placement {
+        offset: [-4., 12.],
+        scale: 0.9,
+        visible: false,
+    };
+    assert!(s.interface.set_placement(Slot::Info, placement));
+    let bytes = serde_json::to_vec(&s).unwrap();
+    let mut restored: Settings = serde_json::from_slice(&bytes).unwrap();
+    validate(&restored).unwrap();
+    assert_eq!(restored.interface.placement(Slot::Info), placement);
+    assert!(restored.interface.select("Stable"));
+    assert_eq!(
+        restored.interface.placement(Slot::Info),
+        Placement::default()
+    );
+    let mut bad = serde_json::to_value(&s).unwrap();
+    bad["interface"]["version"] = 999.into();
+    if let Ok(invalid) = serde_json::from_value::<Settings>(bad) {
+        assert!(validate(&invalid).is_err());
+    }
 }
 
 pub fn options(s: &Settings) -> RunOptions {

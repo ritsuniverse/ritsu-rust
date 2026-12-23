@@ -110,7 +110,15 @@ impl Row<'_> {
         };
         ((offset + 124. * d * d) * s).min(rect.width() * 0.27)
     }
-    pub fn paint(self, ui: &Ui, view: &View<'_>, mut r: Rect, s: f32, hover: f32) {
+    pub fn paint(
+        self,
+        ui: &Ui,
+        view: &View<'_>,
+        mut r: Rect,
+        s: f32,
+        hover: f32,
+        background: Option<&crate::select_skin::Image>,
+    ) {
         r.max.x += 14. * s;
         let p = ui.painter();
         let radius = (13. * s).round() as u8;
@@ -125,6 +133,19 @@ impl Row<'_> {
         let map = &view.maps[id];
         let stars = rating(map);
         let tint = star_color(stars);
+        if let Some(image) = background {
+            // Keep the entire sprite proportional, including transparent padding.
+            // A tall panel must not paint over the preceding difficulty's text.
+            let size = image.size * s.min(r.height() / image.size.y);
+            let rect = Rect::from_center_size(r.left_center() + vec2(size.x * 0.5, 0.), size);
+            let tint = mix(tint, TEXT, if current { 0.7 } else { 0.25 + 0.25 * hover });
+            p.image(
+                image.texture.id(),
+                rect,
+                Rect::from_min_max(Pos2::ZERO, egui::pos2(1., 1.)),
+                tint,
+            );
+        }
         let bright = if stars >= 6.5 {
             Color32::from_rgb(255, 215, 112)
         } else {
@@ -138,21 +159,23 @@ impl Row<'_> {
         let body = p.with_clip_rect(clip);
         match self {
             Self::Set(_, ids) => {
-                let bg = mix(Color32::from_rgb(18, 20, 30), tint, 0.07 + 0.07 * hover);
-                p.rect_filled(
-                    r,
-                    radius,
-                    bg.gamma_multiply(if current { 0.72 } else { 0.91 }),
-                );
-                shade(
-                    p,
-                    r,
-                    mix(tint, TEXT, 0.06).gamma_multiply(if current {
-                        0.47
-                    } else {
-                        0.24 + hover * 0.2
-                    }),
-                );
+                if background.is_none() {
+                    let bg = mix(Color32::from_rgb(18, 20, 30), tint, 0.07 + 0.07 * hover);
+                    p.rect_filled(
+                        r,
+                        radius,
+                        bg.gamma_multiply(if current { 0.72 } else { 0.91 }),
+                    );
+                    shade(
+                        p,
+                        r,
+                        mix(tint, TEXT, 0.06).gamma_multiply(if current {
+                            0.47
+                        } else {
+                            0.24 + hover * 0.2
+                        }),
+                    );
+                }
                 let x = if current { 29. } else { 14. };
                 if current {
                     theme::text(p, at(12., 30.), Align2::CENTER_CENTER, "›", 19. * s, TEXT);
@@ -181,19 +204,21 @@ impl Row<'_> {
                 }
             }
             Self::Difficulty(_) => {
-                p.rect_filled(r, radius, tint);
-                let mut inside = r;
-                inside.min.x += 12. * s;
-                p.rect_filled(inside, radius, mix(BACKGROUND, tint, 0.19 + 0.09 * hover));
-                shade(
-                    p,
-                    inside,
-                    if current {
-                        tint.gamma_multiply(0.52)
-                    } else {
-                        BACKGROUND.gamma_multiply(0.5)
-                    },
-                );
+                if background.is_none() {
+                    p.rect_filled(r, radius, tint);
+                    let mut inside = r;
+                    inside.min.x += 12. * s;
+                    p.rect_filled(inside, radius, mix(BACKGROUND, tint, 0.19 + 0.09 * hover));
+                    shade(
+                        p,
+                        inside,
+                        if current {
+                            tint.gamma_multiply(0.52)
+                        } else {
+                            BACKGROUND.gamma_multiply(0.5)
+                        },
+                    );
+                }
                 p.circle_stroke(at(6., 20.), 3.5 * s, Stroke::new(s, BACKGROUND));
                 p.circle_filled(at(6., 20.), 2. * s, BACKGROUND);
                 let w = line(&body, at(20., 11.), &map.version, 13. * s, TEXT);

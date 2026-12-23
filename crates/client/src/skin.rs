@@ -4,6 +4,7 @@ mod archive;
 mod components;
 pub use components::{Component, ComponentData, ComponentEdits};
 mod resolve;
+pub mod select;
 pub use archive::SkinArchive;
 pub(crate) use archive::safe_name;
 pub use resolve::{Provider, SkinOptions, SkinReport};
@@ -101,6 +102,7 @@ pub(super) struct Skin {
     pub(crate) sounds: BTreeMap<String, Vec<u8>>,
     pub active: bool,
     report: SkinReport,
+    selection: Option<Box<select::Cache>>,
     hide_numbers: bool,
     pending: std::collections::VecDeque<String>,
     decoded_bytes: usize,

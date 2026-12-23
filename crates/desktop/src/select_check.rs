@@ -43,10 +43,26 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         return Err("Choose a capture folder outside the lazer installation".into());
     }
     std::fs::create_dir(&out).map_err(|e| e.to_string())?;
+    let interfaces = std::env::args_os()
+        .nth(4)
+        .is_some_and(|s| s == "--interfaces");
+    if let Some(skin) = std::env::args_os().nth(5).filter(|_| interfaces) {
+        app.ui.set_skin(Some(Path::new(&skin)))?;
+    }
     let settings_check = std::env::args_os()
         .nth(4)
         .is_some_and(|s| s == "--settings");
-    let names: &[&str] = if settings_check {
+    let names: &[&str] = if interfaces {
+        &[
+            "menu.png",
+            "play.png",
+            "lazer.png",
+            "stable.png",
+            "workshop.png",
+            "copy.png",
+            "restored.png",
+        ]
+    } else if settings_check {
         &[
             "menu.png",
             "play.png",
@@ -118,7 +134,57 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             }
             since = Instant::now();
             waiting = false;
-            if stage > 2 {
+            if interfaces && stage > 2 {
+                use ritsu_contracts::interface::{Placement, Slot};
+                match stage {
+                    3 => {
+                        if !app.settings.interface.select("Stable") {
+                            return close(Err("Missing Stable".into()));
+                        }
+                    }
+                    4 => {
+                        let sets = &mut app.settings.interface;
+                        if !(sets.create("Capture")
+                            && sets.set_placement(
+                                Slot::Ranking,
+                                Placement {
+                                    visible: false,
+                                    ..Default::default()
+                                },
+                            )
+                            && sets.set_placement(
+                                Slot::Info,
+                                Placement {
+                                    offset: [16., 32.],
+                                    scale: 0.9,
+                                    visible: true,
+                                },
+                            ))
+                        {
+                            return close(Err("Failed to edit copy".into()));
+                        }
+                        app.ui.open_settings(&app.settings);
+                        if !app.ui.select_settings_category("Appearance") {
+                            return close(Err("Missing workshop".into()));
+                        }
+                    }
+                    5 => ctx.input_mut(|input| {
+                        input.events.push(Event::Key {
+                            key: Key::Escape,
+                            physical_key: None,
+                            pressed: true,
+                            repeat: false,
+                            modifiers: egui::Modifiers::NONE,
+                        })
+                    }),
+                    6 => {
+                        if !app.settings.interface.select("Lazer") {
+                            return close(Err("Missing Lazer".into()));
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+            } else if stage > 2 {
                 if stage == names.len() - 1 {
                     ctx.input_mut(|input| {
                         input.events.push(Event::Key {
@@ -170,7 +236,20 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             app.filter_revision += 1;
         }
         let cmd = app.draw(ctx);
-        if stage >= 3
+        if interfaces
+            && stage >= 3
+            && (!matches!(cmd, super::Action::None)
+                || app.selected != fallback.unwrap()
+                || app.ui.settings_open() != (stage == 4)
+                || !app.ui.preview_enabled()
+                || (stage != 4 && !app.ui.in_selection()))
+        {
+            return close(Err(format!(
+                "Interface switch changed map, preview or navigation at stage {stage}"
+            )));
+        }
+        if !interfaces
+            && stage >= 3
             && (!matches!(cmd, super::Action::None)
                 || app.selected != fallback.unwrap()
                 || app.ui.settings_open() != (stage < names.len() - 1)

@@ -214,8 +214,12 @@ Test GPU avec `--self-test-select <dossier-lazer> <nouveau-dossier> --settings`.
 
 [Guide des réglages](../README.md) et [écarts avec le client C#](settings-parity.md). Le profil conserve les commandes, la sortie et le tampon audio, la configuration Windows Ink et la géométrie du terrain. Les réglages du terrain utilisent le même repère pour le dessin, les entrées natives et la lecture. Le stylet reste à valider sur matériel.
 
+### Phase 3.5 · Modèles de sélection et Interface Workshop
+
+Un état de sélection commun alimente les deux dispositions. Les copies versionnées restent dans settings.json du profil. Les positions des neuf composants servent au rendu et à la miniature. Voir [le guide](../README.md) et les tests de bascule dans song_select/tests.rs. Le cache de sélection est lié au skin. La liste lit son image de panneau. Le résolveur expose les autres ressources (statuts, boutons, décors) pour les présentations à venir. Aucun pack Classic intégré. La validation automatique vérifie l’état de préécoute, sans écoute physique.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
 2. Distinguer les mises à jour de textures des sliders, du HUD et des polices. Comparer les API à cadence plafonnée et à état thermique stable.
-3. Préparer les présentations Lazer et Stable avec un état commun de sélection et des ressources de skin par composant.
+3. Affiner les présentations Lazer et Stable, raccorder les autres composants aux ressources du skin et comparer les transitions et les sons au C#. Les écrans de lancement et de résultats gardent leur présentation actuelle.

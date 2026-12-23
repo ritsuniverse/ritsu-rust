@@ -48,7 +48,9 @@ impl SearchIndex {
         if find.clicked() {
             query.clear();
         }
-        if find.clicked() || crate::shortcuts::consume(ui.ctx(), crate::shortcuts::Command::Search)
+        if find.clicked()
+            || ui.is_enabled()
+                && crate::shortcuts::consume(ui.ctx(), crate::shortcuts::Command::Search)
         {
             ui.memory_mut(|m| m.request_focus(id));
         }

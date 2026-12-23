@@ -1,5 +1,10 @@
 use super::*;
+mod geometry;
+#[cfg(test)]
+mod tests;
 use controls::{FooterModule, Icon, caption, plate};
+pub(crate) use geometry::frames;
+use ritsu_contracts::interface::{Preset, Slot};
 #[derive(Default)]
 pub(super) struct State {
     carousel: carousel::Carousel,
@@ -44,94 +49,123 @@ impl Client {
                 if blocked {
                     ui.disable();
                 }
-                let narrow = r.width() < r.height() * 1.14;
-                let s = (r.width() / if narrow { 630. } else { 1280. })
-                    .min(r.height() / if narrow { 900. } else { 720. });
-                let y = r.top() + topbar::height(ctx) + 2. * s;
-                let start = y + if narrow { 252. * s } else { 0. };
-                let x = r.right() - 605. * s;
-                let mut header = region(
-                    ui,
-                    "filters",
-                    Rect::from_min_size(egui::pos2(x, start), vec2(605., 115.) * s),
-                );
-                let changed = self.search_index.header(
-                    &mut header,
-                    &mut self.search,
-                    view.maps,
-                    view.library_revision,
-                );
+                let settings = &view.settings.interface;
+                let stable = settings.preset() == Preset::Stable;
+                let visible = |slot| settings.placement(slot).visible;
+                let top = topbar::selection_height(ctx, settings.placement(Slot::TopBar));
+                let [
+                    (_, search),
+                    (_, list),
+                    (_, info),
+                    (_, ranking),
+                    (_, mods),
+                    (_, footer),
+                    (_, back),
+                    (_, play),
+                ] = frames(r, top, settings);
+                let changed = if visible(Slot::Search) {
+                    let mut header = region(ui, "filters", search);
+                    self.search_index.header(
+                        &mut header,
+                        &mut self.search,
+                        view.maps,
+                        view.library_revision,
+                    )
+                } else {
+                    self.search_index
+                        .update(view.maps, view.library_revision, &self.search)
+                };
                 let keys = !blocked && !ctx.wants_keyboard_input() && !view.lazer_busy;
                 let ready = self.search_index.position(view.selected).is_some() && !view.lazer_busy;
                 let reveal = changed || self.song.last != Some(view.selected);
                 self.song.last = Some(view.selected);
                 self.song.empty = self.search_index.matches.is_empty();
-                let list =
-                    Rect::from_min_max(egui::pos2(x, start + 115. * s), r.max - vec2(0., 56. * s));
+                // A zero-size list still handles navigation through the same index.
+                let list = if visible(Slot::List) {
+                    list
+                } else {
+                    Rect::from_min_size(list.min, egui::Vec2::ZERO)
+                };
                 let mut child = region(ui, "songs", list);
                 if view.lazer_busy {
                     child.disable();
                 }
-                *action =
-                    self.song
-                        .carousel
-                        .show(&mut child, view, &self.search_index, reveal, keys);
-                let panel = Rect::from_min_size(
-                    egui::pos2(r.left(), y),
-                    vec2(
-                        625. * s,
-                        if narrow {
-                            249. * s
-                        } else {
-                            r.bottom() - y - 60. * s
-                        },
-                    ),
+                *action = self.song.carousel.show(
+                    &mut child,
+                    view,
+                    &self.search_index,
+                    reveal,
+                    keys,
+                    &mut self.game.skin,
                 );
-                let mut left = region(ui, "song", panel);
+                let s = info.width() / if stable { 640. } else { 625. };
                 if view.maps.is_empty() || view.lazer_busy {
-                    empty_library(&mut left, view);
+                    if visible(Slot::Info) {
+                        empty_library(&mut region(ui, "song", info), view);
+                    }
                 } else if ready {
-                    self.metadata(&mut left, view, action, s, narrow);
+                    if visible(Slot::Info) {
+                        self.metadata(&mut region(ui, "song", info), view, action, s, stable);
+                    }
+                    if visible(Slot::Ranking) {
+                        self.ranking(&mut region(ui, "ranking", ranking), view, action);
+                    }
                 } else if let Some(first) = self.search_index.matches.first() {
                     if !blocked && matches!(action, Action::None) {
                         *action = Action::Select(*first);
                     }
-                } else {
+                } else if visible(Slot::Info) {
                     text(
-                        left.painter(),
-                        panel.center(),
+                        &ui.painter().with_clip_rect(info.intersect(ui.clip_rect())),
+                        info.center(),
                         Align2::CENTER_CENTER,
                         "No matching beatmaps",
                         20. * s,
                         TEXT,
                     );
                 }
-                let f = if narrow { s * 0.59 } else { s };
-                let bottom = r.bottom() - 56. * f;
-                ui.painter().rect_filled(
-                    Rect::from_min_max(egui::pos2(r.left(), bottom + 10. * f), r.max),
-                    0.,
-                    Color32::from_black_alpha(94),
-                );
-                let bar = |x, w| {
-                    Rect::from_min_size(egui::pos2(r.left() + x * f, bottom), vec2(w, 56.) * f)
-                };
-                let back = bar(14., 218.).shrink2(vec2(0., 6. * f));
-                plate(ui.painter(), back, PINK, PINK);
-                text(
-                    ui.painter(),
-                    back.center(),
-                    Align2::CENTER_CENTER,
-                    "‹    Back",
-                    15. * f,
-                    TEXT,
-                );
-                if ui
-                    .interact(back, ui.id().with("back"), Sense::click())
-                    .clicked()
-                {
-                    self.home = true;
+                let f = footer.height() / if stable { 76. } else { 56. };
+                if visible(Slot::Footer) {
+                    ui.painter().rect_filled(
+                        footer.with_min_y(footer.top() + if stable { 0. } else { 10. * f }),
+                        0.,
+                        Color32::from_black_alpha(94),
+                    );
                 }
+                if visible(Slot::Back) {
+                    plate(ui.painter(), back, PINK, PINK);
+                    text(
+                        ui.painter(),
+                        back.center(),
+                        Align2::CENTER_CENTER,
+                        "‹    Back",
+                        15. * back.height() / 44.,
+                        TEXT,
+                    );
+                    if !blocked
+                        && ui
+                            .interact(back, ui.id().with("back"), Sense::click())
+                            .clicked()
+                    {
+                        self.home = true;
+                    }
+                }
+                let first = if !stable {
+                    378.
+                } else if r.width() < r.height() * 1.14 {
+                    296.
+                } else {
+                    186.
+                };
+                let bar = |index: usize| {
+                    Rect::from_min_size(
+                        egui::pos2(
+                            footer.left() + (first + 110. * (index - 1) as f32) * f,
+                            footer.center().y - 28. * f,
+                        ),
+                        vec2(108., 56.) * f,
+                    )
+                };
                 let modules = [
                     (
                         Icon::Compare,
@@ -172,9 +206,12 @@ impl Client {
                         active: i == 0 && self.song.mods != 0,
                         enabled,
                     };
-                    if enabled && keys && shortcut.pressed(ctx)
-                        || module.show(ui, bar(268. + 110. * i as f32, 108.))
-                    {
+                    let clicked = if i == 0 {
+                        visible(Slot::Mods) && module.show(ui, mods)
+                    } else {
+                        visible(Slot::Footer) && module.show(ui, bar(i))
+                    };
+                    if !blocked && (clicked || enabled && keys && shortcut.pressed(ctx)) {
                         match i {
                             0 => self.song.mods_open = true,
                             1 => {
@@ -216,8 +253,7 @@ impl Client {
                         }
                     }
                 }
-                let logo = Rect::from_center_size(r.max - vec2(67., 31.) * f, vec2(180., 180.) * f);
-                if self.menu.select_logo(ui, logo, ready && !blocked) {
+                if visible(Slot::Play) && self.menu.select_logo(ui, play, ready && !blocked) {
                     *action = Action::Play;
                 }
                 if let Some(e) = view.error {
@@ -348,20 +384,27 @@ impl Client {
         view: &View<'_>,
         action: &mut Action,
         s: f32,
-        narrow: bool,
+        stable: bool,
     ) {
         let map: &MapInfo = &view.maps[view.selected];
         let panel = ui.max_rect();
         let r = |x, y, w, h| Rect::from_min_size(panel.min + vec2(x, y) * s, vec2(w, h) * s);
         let p = ui.painter().clone();
         let dark = Color32::from_rgba_unmultiplied(25, 31, 37, 194);
-        plate(&p, r(-50., -42., 680., 220.), dark, dark);
         plate(
             &p,
-            r(-15., 104., 612., 73.),
-            Color32::from_black_alpha(70),
-            Color32::from_black_alpha(70),
+            r(-50., -42., 716., if stable { 142. } else { 220. }),
+            dark,
+            dark,
         );
+        if !stable {
+            plate(
+                &p,
+                r(-15., 104., 612., 73.),
+                Color32::from_black_alpha(70),
+                Color32::from_black_alpha(70),
+            );
+        }
         let width =
             crate::status::badge(&p, r(14., 14., 0., 0.).min, map.catalogue.status, s * 1.14);
         if width > 0. {
@@ -371,12 +414,37 @@ impl Client {
                 Sense::hover(),
             )
             .on_hover_text(crate::status::description(&map.catalogue));
-            caption(ui, r(14., 23., 563., 32.), &map.title, 24. * s, TEXT);
-        } else {
-            caption(ui, r(14., 10., 563., 36.), &map.title, 29. * s, TEXT);
         }
+        let d = map.difficulty;
+        if stable {
+            caption(
+                ui,
+                r(24. + width, 2., 609. - width, 22.),
+                &format!("{}  ·  {}", map.artist, map.title),
+                18. * s,
+                TEXT,
+            );
+            let stars = d.map_or_else(|| "…".into(), |v| format!("★ {:.2}", v.stars));
+            caption(
+                ui,
+                r(14., 25., 608., 22.),
+                &format!("{stars}   {} mapped by {}", map.version, map.creator),
+                15. * s,
+                LIME,
+            );
+            let stats=d.map_or_else(||format!("{} objects",map.count),|v| format!(
+                "{} circles   {} sliders   {} spinners    CS {:.1}   AR {:.1}   OD {:.1}   HP {:.1}",
+                v.circles,v.sliders,v.spinners,v.cs,v.ar,v.od,v.hp));
+            caption(ui, r(14., 48., 608., 22.), &stats, 14. * s, TEXT);
+        } else {
+            if width > 0. {
+                caption(ui, r(14., 23., 563., 32.), &map.title, 24. * s, TEXT);
+            } else {
+                caption(ui, r(14., 10., 563., 36.), &map.title, 29. * s, TEXT);
+            }
 
-        caption(ui, r(14., 53., 563., 18.), &map.artist, 16. * s, TEXT);
+            caption(ui, r(14., 53., 563., 18.), &map.artist, 16. * s, TEXT);
+        }
         for (i, label) in [
             if self.song.muted { "Listen" } else { "Mute" },
             if map.favorite { "♥" } else { "♡" },
@@ -403,7 +471,6 @@ impl Client {
                 }
             }
         }
-        let d = map.difficulty;
         let bpm = d.map_or_else(|| "…".into(), |v| format!("{:.0}", v.bpm));
         caption(
             ui,
@@ -412,6 +479,9 @@ impl Client {
             14. * s,
             TEXT,
         );
+        if stable {
+            return;
+        }
         let badge = r(14., 109., 54., 18.);
         p.rect_filled(
             badge,
@@ -479,21 +549,26 @@ impl Client {
                 TEXT,
             );
         }
-        for (x, label, details) in [(5., "Details", true), (70., "Ranking", false)] {
-            if controls::tab_at(
-                ui,
-                r(x, 182., 64., 28.),
-                label,
-                self.song.details == details,
-            )
-            .clicked()
+    }
+
+    fn ranking(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action) {
+        let map = &view.maps[view.selected];
+        let panel = ui.max_rect();
+        let narrow = panel.height() < panel.width() * 0.32;
+        let s = panel.width() / 625.;
+        let r = |x, y, w, h| Rect::from_min_size(panel.min + vec2(x, y) * s, vec2(w, h) * s);
+        let p = ui.painter().clone();
+        let dark = Color32::from_rgba_unmultiplied(25, 31, 37, 194);
+        for (x, label, details) in [(5., "Details", true), (94., "Ranking", false)] {
+            if controls::tab_at(ui, r(x, 0., 88., 28.), label, self.song.details == details)
+                .clicked()
             {
                 self.song.details = details;
             }
         }
         caption(
             ui,
-            r(186., 182., 365., 28.),
+            r(186., 0., 365., 28.),
             if self.song.mods != 0 {
                 "Practice · scores and replays off"
             } else {
@@ -515,9 +590,9 @@ impl Client {
             "No records yet!".into()
         };
         let area = if narrow {
-            r(6., 212., 430., 30.)
+            r(6., 30., 430., 30.)
         } else {
-            r(6., 238., 565., 45.)
+            r(6., 56., 565., 45.)
         };
         if narrow || map.best > 0 || self.song.details {
             plate(&p, area, dark, dark);
@@ -525,7 +600,7 @@ impl Client {
         } else {
             text(
                 &p,
-                r(0., 211., 565., panel.height() / s - 211.).center(),
+                r(0., 29., 565., panel.height() / s - 29.).center(),
                 Align2::CENTER_CENTER,
                 message,
                 16. * s,
@@ -534,9 +609,9 @@ impl Client {
         }
         if view.can_replay {
             let rect = if narrow {
-                r(438., 212., 134., 30.)
+                r(438., 30., 134., 30.)
             } else {
-                r(436., 290., 135., 32.)
+                r(436., 108., 135., 32.)
             };
             if controls::tab_at(ui, rect, "Watch replay", true).clicked() {
                 *action = Action::Replay;

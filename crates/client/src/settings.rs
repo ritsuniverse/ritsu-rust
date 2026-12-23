@@ -6,12 +6,15 @@ use ritsu_framework::keyboard;
 
 include!("settings_catalog.rs");
 mod devices;
+mod interface;
+use std::sync::Arc;
 mod overlay;
 pub mod shortcuts;
 mod tablet;
 #[derive(Default)]
 pub(super) struct SettingsPanel {
-    draft: Option<Settings>,
+    draft: Option<Arc<Settings>>,
+    editor: interface::Editor,
     motion: overlay::Motion,
     pub(super) local: crate::preferences::Local,
     search: String,
@@ -32,7 +35,8 @@ impl SettingsPanel {
     pub fn open(&mut self, current: &Settings) {
         self.motion = overlay::Motion::default();
         self.search.clear();
-        self.draft = Some(current.clone());
+        self.draft = Some(Arc::new(current.clone()));
+        self.editor = Default::default();
         self.binding = None;
         self.binding_error = None;
     }
@@ -51,12 +55,15 @@ impl SettingsPanel {
         }
     }
 
+    pub(super) fn preview(&self) -> Option<Arc<Settings>> {
+        self.draft.clone()
+    }
     pub fn is_open(&self) -> bool {
         self.draft.is_some()
     }
 
     pub fn show(&mut self, ctx: &Context, current: &Settings) -> Action {
-        let Some(draft) = self.draft.as_mut() else {
+        let Some(draft) = self.draft.as_mut().map(Arc::make_mut) else {
             return Action::None;
         };
         let escape = ctx.input(|input| {
@@ -150,7 +157,13 @@ impl SettingsPanel {
                 }
                 shell.footer(ui, footer, draft != current);
                 if shell.reset {
-                    *draft = Settings::default();
+                    let mut interface = std::mem::take(&mut draft.interface);
+                    interface.select("Lazer");
+                    *draft = Settings {
+                        interface,
+                        ..Default::default()
+                    };
+                    self.editor = Default::default();
                     self.binding = None;
                     self.binding_error = None;
                 }
@@ -237,7 +250,9 @@ impl SettingsPanel {
                                     ui.label("Available from song select");
                                 }
                             }),
-                            Category::Appearance => part(ui, "Current skin", |ui| {
+                            Category::Appearance => {
+                                self.editor.show(ui,&mut draft.interface);
+                                part(ui, "Current skin", |ui| {
                                 ui.colored_label(
                                     PINK,
                                     if self.skin.is_empty() {
@@ -274,7 +289,7 @@ impl SettingsPanel {
                                         command = Action::Skin(None);
                                     }
                                 });
-                            }),
+                            });}
                             _ => {}
                         }
                     }
@@ -324,7 +339,7 @@ impl SettingsPanel {
                 }
             });
             if shell.apply {
-                return Action::Settings(self.draft.take().unwrap());
+                return Action::Settings(Arc::unwrap_or_clone(self.draft.take().unwrap()));
             }
             self.draft = None;
         }
@@ -1407,6 +1422,68 @@ mod tests {
         assert!(!Category::Audio.matches("snaking"));
     }
     #[test]
+    fn interface_apply_and_reset_preserve_named_copies() {
+        let ctx = Context::default();
+        let current = Settings::default();
+        let mut panel = SettingsPanel::default();
+        panel.open(&current);
+        assert!(panel.select_category("Appearance"));
+        let layout = &mut Arc::make_mut(panel.draft.as_mut().unwrap()).interface;
+        assert!(layout.select("Stable") && layout.create("Local"));
+        assert_eq!(current.interface.name(), "Lazer");
+        let mut time = 0.;
+        let mut frame = |panel: &mut SettingsPanel, events| {
+            time += 0.02;
+            let mut action = Action::None;
+            let _ = ctx.run(
+                egui::RawInput {
+                    time: Some(time),
+                    events,
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1280., 720.),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| action = panel.show(ctx, &current),
+            );
+            action
+        };
+        for _ in 0..28 {
+            frame(&mut panel, vec![]);
+        }
+        let mut click = |panel: &mut SettingsPanel, i: usize| {
+            let pos = ctx
+                .read_response(egui::Id::new(("settings-action", i)))
+                .unwrap()
+                .rect
+                .center();
+            let events = |pressed| {
+                vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Default::default(),
+                    },
+                ]
+            };
+            frame(panel, events(true));
+            frame(panel, events(false))
+        };
+        assert!(matches!(click(&mut panel, 1), Action::None));
+        let layout = &mut Arc::make_mut(panel.draft.as_mut().unwrap()).interface;
+        assert_eq!(layout.name(), "Lazer");
+        assert!(layout.select("Local"));
+        let Action::Settings(saved) = click(&mut panel, 2) else {
+            panic!("Apply should commit the draft")
+        };
+        assert_eq!(saved.interface.name(), "Local");
+        assert!(!panel.is_open());
+    }
+
+    #[test]
     fn search_receives_typing_and_click_outside_closes_the_drawer() {
         let ctx = Context::default();
         let settings = Settings::default();
@@ -1475,9 +1552,9 @@ mod tests {
                     |ctx| assert!(matches!(panel.show(ctx, &current), Action::None)),
                 );
                 assert!(!output.shapes.is_empty());
-                assert_eq!(panel.draft.as_ref(), Some(&current), "{category:?}");
+                assert_eq!(panel.draft.as_deref(), Some(&current), "{category:?}");
             }
-            panel.draft.as_mut().unwrap().mouse_buttons = !current.mouse_buttons;
+            Arc::make_mut(panel.draft.as_mut().unwrap()).mouse_buttons = !current.mouse_buttons;
             let _ = context.run(
                 egui::RawInput {
                     events: vec![egui::Event::Key {
