@@ -161,6 +161,7 @@ pub struct Panel {
     pub browse_skin: Option<PathBuf>,
     pub refresh_skins: bool,
     pub audition: Option<ritsu_framework::Audition>,
+    pub settings_requested: bool,
     pub(crate) navigate: Option<Destination>,
     pending_switch: Option<PathBuf>,
     gallery: gallery::Gallery,
@@ -274,7 +275,9 @@ impl Panel {
                 if actions.library {
                     self.library = !self.library;
                 }
-                if !matches!(next, Destination::None | Destination::Workshop) {
+                if next == Destination::Settings {
+                    self.settings_requested = true;
+                } else if !matches!(next, Destination::None | Destination::Workshop) {
                     self.navigate = Some(next);
                     close = true;
                 }

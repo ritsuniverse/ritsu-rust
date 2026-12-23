@@ -6,6 +6,70 @@ fn map() -> (tempfile::TempDir, App) {
     (dir, app)
 }
 #[test]
+fn settings_capture_shortcuts_and_preserve_pending_launch_and_pause() {
+    let (_dir, mut app) = map();
+    let ctx = Context::default();
+    let mut audio = Audio::default();
+    let frame = |app: &mut App, audio: &mut Audio, key: Key, ctrl: bool| {
+        let modifiers = if ctrl {
+            egui::Modifiers::CTRL
+        } else {
+            egui::Modifiers::NONE
+        };
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280., 720.),
+            )),
+            modifiers,
+            focused: true,
+            events: vec![
+                Event::Key {
+                    key,
+                    physical_key: Some(key),
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                },
+                Event::Key {
+                    key,
+                    physical_key: Some(key),
+                    pressed: false,
+                    repeat: false,
+                    modifiers,
+                },
+            ],
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| app.frame(ctx, audio));
+    };
+    frame(&mut app, &mut audio, Key::O, true);
+    assert!(app.ui.settings_open());
+    for key in [Key::F2, Key::Enter, Key::ArrowDown] {
+        frame(&mut app, &mut audio, key, false);
+        assert_eq!(app.selected, 0);
+        assert!(!app.loader.pending());
+    }
+    frame(&mut app, &mut audio, Key::Escape, false);
+    assert!(app.ui.in_selection());
+    app.command(Action::Play, &mut audio).unwrap();
+    app.ui.open_settings(&app.settings);
+    frame(&mut app, &mut audio, Key::Escape, false);
+    assert!(app.loader.pending() && app.launch.is_some() && !app.ui.settings_open());
+    app.command(Action::Back, &mut audio).unwrap();
+    app.chart = Some(Chart::load(&app.lib.files[0]).unwrap().into());
+    app.game = Game::prepared(app.chart.as_ref().unwrap());
+    app.screen = Screen::Paused;
+    frame(&mut app, &mut audio, Key::O, true);
+    assert!(app.ui.settings_open());
+    for key in [Key::R, Key::Enter, Key::Escape] {
+        frame(&mut app, &mut audio, key, false);
+        assert!(app.screen == Screen::Paused && !app.loader.pending() && app.resuming.is_none());
+    }
+    assert!(!app.ui.settings_open());
+}
+
+#[test]
 fn hit_windows_and_new_presses() {
     let (_dir, app) = map();
     let c = Chart::load(&app.lib.files[0]).unwrap();

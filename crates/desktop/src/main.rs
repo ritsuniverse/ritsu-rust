@@ -13,6 +13,7 @@ mod live;
 mod loading;
 mod monitor;
 mod playback;
+mod preferences;
 mod profiler;
 mod settings;
 mod smoke;
@@ -25,6 +26,7 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    transfer: Option<std::thread::JoinHandle<Result<String, String>>>,
     launch: Option<launch_flow::Launch>,
     failure: Option<std::time::Instant>,
     retries: u32,
@@ -57,6 +59,7 @@ struct App {
     debounce: live::KeyDebounce,
     playback: Option<(usize, u64)>,
     replay_speed: f64,
+    pause_held_since: Option<std::time::Instant>,
     replay_options: Option<Settings>,
     normal_speed: Option<f64>,
     error: Option<String>,
@@ -111,6 +114,7 @@ impl App {
             Settings::default()
         });
         Ok(Self {
+            transfer: None,
             workshop: None,
             skin_source,
             comparison: Default::default(),
@@ -143,6 +147,7 @@ impl App {
             debounce: live::KeyDebounce::default(),
             playback: None,
             replay_speed: 1.,
+            pause_held_since: None,
             replay_options: None,
             normal_speed: None,
             error,
@@ -152,7 +157,11 @@ impl App {
         if self.link.busy()
             && !matches!(
                 action,
-                Action::Profile(_) | Action::Skin(_) | Action::Settings(_) | Action::None
+                Action::Profile(_)
+                    | Action::Skin(_)
+                    | Action::Settings(_)
+                    | Action::Local(_)
+                    | Action::None
             )
         {
             return Ok(());
@@ -169,6 +178,12 @@ impl App {
         {
             self.loader.invalidate();
         }
+        if matches!(
+            action,
+            Action::Pause | Action::Back | Action::Retry | Action::Play | Action::Replay
+        ) {
+            self.pause_held_since = None;
+        }
         match action {
             Action::Favorite(i) => {
                 self.favorites.toggle(&mut self.lib, i)?;
@@ -181,6 +196,10 @@ impl App {
             }
             Action::Replay if self.mods != 0 => {
                 return Err("Turn off practice mods to watch a replay".into())
+            }
+            Action::Local(cmd) => {
+                let status = self.local_action(cmd, audio).unwrap_or_else(|e| e);
+                self.ui.settings_message(status);
             }
             Action::Profile(cmd) => self.profile_command(cmd),
             Action::Settings(s) => {
@@ -482,9 +501,12 @@ impl App {
         }
     }
     fn draw(&mut self, ctx: &Context) -> Action {
+        self.draw_layer(ctx, false)
+    }
+    fn draw_layer(&mut self, ctx: &Context, overlay_only: bool) -> Action {
         let now = self.loader.display.unwrap_or(self.game.input.ms);
         let objects = match (&self.chart, self.screen) {
-            (Some(chart), Screen::Playing | Screen::Paused) if !self.ui.settings_open() => {
+            (Some(chart), Screen::Playing | Screen::Paused) => {
                 if self.game.health.failed && self.playback.is_none() && self.failure.is_none() {
                     &[]
                 } else {
@@ -552,6 +574,13 @@ impl App {
                 .as_ref()
                 .map_or([49.5, 99.5, 149.5], |c| c.windows()),
             health: self.game.health.value as f32,
+            break_progress: if self.settings.lighten_breaks {
+                self.chart
+                    .as_ref()
+                    .map_or(0., |c| c.drain.break_progress(now))
+            } else {
+                0.
+            },
             failed: self.game.health.failed && self.playback.is_none(),
             tracking: self.game.tracking,
             pressed: self.game.input.keys != 0,
@@ -562,9 +591,24 @@ impl App {
             hits: &self.game.hits,
             last_hit: self.game.last,
         };
-        self.ui.show(ctx, &view)
+        if overlay_only {
+            self.ui.settings_layer(ctx, &view, false)
+        } else {
+            self.ui.show(ctx, &view)
+        }
     }
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
+        if self.transfer.as_ref().is_some_and(|job| job.is_finished()) {
+            let result = self
+                .transfer
+                .take()
+                .unwrap()
+                .join()
+                .unwrap_or_else(|_| Err("Transfer interrupted".into()));
+            self.ui.settings_message(result.unwrap_or_else(|e| e));
+            self.ratings = Default::default();
+            self.filter_revision = self.filter_revision.wrapping_add(1);
+        }
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
             self.loader.invalidate();
             self.error = result.err();
@@ -612,6 +656,22 @@ impl App {
             offset,
         );
         if let Some(session) = &mut self.workshop {
+            if self.ui.settings_open() {
+                ritsu_client::underlay(ctx, || {
+                    session.frame(
+                        ctx,
+                        &mut self.ui,
+                        &mut self.sounds_dirty,
+                        &mut self.skin_source,
+                    )
+                });
+                let action = self.draw_layer(ctx, true);
+                if let Err(e) = self.command(action, audio) {
+                    self.error = Some(e);
+                }
+                return;
+            }
+            self.ui.settings_transition(ctx);
             if session.frame(
                 ctx,
                 &mut self.ui,
@@ -620,6 +680,8 @@ impl App {
             ) {
                 self.ui.leave_workshop(&session.panel, &self.settings);
                 self.workshop = None;
+            } else if std::mem::take(&mut session.panel.settings_requested) {
+                self.ui.open_settings(&self.settings);
             } else if let Some(sample) = session.panel.audition.take() {
                 if let Err(error) = audio.audition(sample) {
                     session.panel.message = error;
@@ -699,6 +761,13 @@ impl App {
                 audio.fail_sweep(t);
             }
         }
+        if self.screen == Screen::Paused
+            && self.playback.is_none()
+            && !self.ui.settings_open()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::O))
+        {
+            self.ui.open_settings(&self.settings);
+        }
         let mut command = Action::None;
         if self.playback.is_some() && matches!(self.screen, Screen::Playing | Screen::Paused) {
             let shift = ctx.input(|i| i.focused && i.modifiers.shift);
@@ -723,8 +792,7 @@ impl App {
             }
         } else if self.screen == Screen::Playing {
             if audio.gameplay_input_focus_lost()
-                || ctx
-                    .input(|i| !i.focused || i.key_pressed(ritsu_client::pause_key(&self.settings)))
+                || settings::pause_requested(ctx, &self.settings, &mut self.pause_held_since)
             {
                 command = Action::Pause
             } else if ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings))) {
@@ -739,9 +807,9 @@ impl App {
             command = Action::Retry;
         } else if !self.ui.settings_open()
             && ctx.input(|i| {
-                i.key_pressed(Key::Escape)
+                settings::just_pressed(i, Key::Escape)
                     || (self.screen == Screen::Paused
-                        && i.key_pressed(ritsu_client::pause_key(&self.settings)))
+                        && settings::just_pressed(i, ritsu_client::pause_key(&self.settings)))
             })
         {
             command = match self.screen {
@@ -865,9 +933,10 @@ fn main() -> Result<(), String> {
     let dir = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join("RitsuRust")
-        .join("local-001");
+        .join("RitsuRust");
+    let dir = preferences::current(&dir);
     let mut app = App::new(dir, std::env::args_os().nth(1).map(PathBuf::from))?;
+    app.init_profiles();
     if std::env::args_os().nth(1).is_none() {
         app.ui.home();
     }

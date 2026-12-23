@@ -26,18 +26,21 @@ impl Client {
         !self.home && !self.settings.is_open()
     }
     pub fn preview_enabled(&self) -> bool {
-        self.in_selection() && !self.song.muted && !self.song.empty && !self.data_source.open
+        !self.home && !self.song.muted && !self.song.empty && !self.data_source.open
     }
     pub(super) fn selection(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         self.heading
             .update_cover(ctx, view.cover, view.library_revision & 0xffff_ffff);
-        let blocked = self.data_source.open || self.song.modal() || topbar::is_open(ctx);
+        let blocked = self.settings_open()
+            || self.data_source.open
+            || self.song.modal()
+            || topbar::is_open(ctx);
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
                 let r = ui.max_rect();
                 backdrop(ui.painter(), r);
-                self.heading.draw_cover(ui, r);
+                self.heading.draw_cover(ui, r, view.settings.select_blur);
                 if blocked {
                     ui.disable();
                 }
@@ -181,7 +184,34 @@ impl Client {
                                 if pool[j] == view.selected {
                                     j = (j + 1) % pool.len();
                                 }
-                                *action = Action::Select(pool[j]);
+                                if view.settings.random_sets {
+                                    let mut sets = std::collections::BTreeMap::new();
+                                    for &idx in pool {
+                                        let map = &view.maps[idx];
+                                        let key = map.catalogue.set_id.as_ref().map_or(
+                                            (
+                                                None,
+                                                &map.artist[..],
+                                                &map.title[..],
+                                                &map.creator[..],
+                                            ),
+                                            |id| (Some(id), "", "", ""),
+                                        );
+                                        sets.entry(key).or_insert(idx);
+                                    }
+                                    let pick = sets
+                                        .values()
+                                        .nth(ctx.input(|i| (i.time * 1e6) as usize) % sets.len())
+                                        .copied()
+                                        .unwrap();
+                                    *action = Action::Select(if pick == view.selected {
+                                        sets.values().copied().find(|&v| v != pick).unwrap_or(pick)
+                                    } else {
+                                        pick
+                                    });
+                                } else {
+                                    *action = Action::Select(pool[j]);
+                                }
                             }
                             _ => self.song.options = true,
                         }

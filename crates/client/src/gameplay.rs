@@ -104,6 +104,8 @@ pub struct GameplayState {
     previous_first: Option<Object>,
     previous_note: Option<Object>,
     cursor_expansion: f32,
+    ripple_keys: u8,
+    ripples: VecDeque<(f64, [f32; 2])>,
 }
 
 impl GameplayState {
@@ -179,7 +181,12 @@ impl GameplayState {
         let scale = field.width() / 512.0;
         let radius = view.radius * scale;
         // The swapchain clears to black. Avoid a second full-screen layer under opaque maps.
-        let brightness = ((1.0 - view.settings.dim.clamp(0., 1.)) * 255.).round() as u8;
+        let dim = if view.settings.lighten_breaks {
+            view.settings.dim * (1. - view.break_progress * 0.5)
+        } else {
+            view.settings.dim
+        };
+        let brightness = ((1.0 - dim.clamp(0., 1.)) * 255.).round() as u8;
         if !assets.background.opaque || (brightness == 0 && screen != ctx.screen_rect()) {
             painter.rect_filled(
                 screen,
@@ -204,6 +211,14 @@ impl GameplayState {
             );
         }
 
+        if view.settings.low_health_red && view.health < 0.3 {
+            let opacity = ((0.3 - view.health) / 0.3).clamp(0., 1.);
+            painter.rect_filled(
+                screen,
+                0,
+                alpha(Color32::from_rgb(149, 6, 33), opacity * 0.55),
+            );
+        }
         // Mirror FailAnimationContainer on presentation geometry only. Keep the HUD and clock stable.
         let falling = self.failure.filter(|&t| t < 1.).map(|t| {
             let eased = 1. - (1. - t).powi(4);
@@ -302,6 +317,34 @@ impl GameplayState {
             }
         }
 
+        if view.settings.hit_lighting {
+            for &(position, result, when) in view.hits {
+                let ms = view.time_ms - when;
+                if result == 0 || !(0. ..280.).contains(&ms) {
+                    continue;
+                }
+                let center = point(field, position[0], position[1]);
+                let strength = (1. - ms as f32 / 280.).powi(2);
+                if !skin.draw(
+                    painter,
+                    "lighting",
+                    center,
+                    scale * 0.75,
+                    alpha(WHITE, strength),
+                ) {
+                    radial_disk(
+                        painter,
+                        center,
+                        radius * 2.4,
+                        &[
+                            (0., alpha(WHITE, strength * 0.48)),
+                            (0.4, alpha(WHITE, strength * 0.16)),
+                            (1., Color32::TRANSPARENT),
+                        ],
+                    );
+                }
+            }
+        }
         if view.settings.hit_animations {
             for &(position, result, when) in view.hits {
                 judgement(
@@ -347,7 +390,18 @@ impl GameplayState {
     }
 
     fn advance_cursor(&mut self, skin: &Skin, field_scale: f32, view: &GameplaySnapshot<'_>) {
-        let scale = field_scale * view.settings.cursor_scale;
+        while self
+            .ripples
+            .front()
+            .is_some_and(|(stamp, _)| view.time_ms - stamp >= 400.)
+        {
+            self.ripples.pop_front();
+        }
+        if view.settings.cursor_ripples && view.keys & !self.ripple_keys != 0 {
+            self.ripples.push_back((view.time_ms, view.cursor));
+        }
+        self.ripple_keys = view.keys;
+        let scale = field_scale * cursor_size(view);
         let cursor_scale = scale / 1.6;
         // Sampling interpolated positions keeps the short trail continuous when the
         // frame rate is lower than the mouse report rate. Map time makes pause and
@@ -430,7 +484,17 @@ impl GameplayState {
         field: Rect,
         view: &GameplaySnapshot<'_>,
     ) {
-        let scale = field.width() / 512.0 * view.settings.cursor_scale;
+        let scale = field.width() / 512.0 * cursor_size(view);
+        if view.settings.cursor_ripples {
+            for &(stamp, [x, y]) in &self.ripples {
+                let t = ((view.time_ms - stamp) / 400.).clamp(0., 1.) as f32;
+                painter.circle_stroke(
+                    point(field, x, y),
+                    scale * (10. + 36. * t),
+                    Stroke::new(scale * 1.8, alpha(WHITE, (1. - t).powi(2))),
+                );
+            }
+        }
         let cursor_scale = scale / 1.6;
         let rotation = if skin.cursor_rotate {
             (view.time_ms as f32 / 10_000.0) * TAU
@@ -528,6 +592,16 @@ impl GameplayState {
             ],
         );
     }
+}
+
+// OsuCursor.GetScaleForCircleSize, expressed using the effective hit radius
+// so practice mods and the skin editor share the same scale.
+fn cursor_size(view: &GameplaySnapshot<'_>) -> f32 {
+    if !view.settings.auto_cursor_size {
+        return view.settings.cursor_scale;
+    }
+    let cs = ((54.4 - view.radius / 1.00041) / 4.48).clamp(0., 10.);
+    view.settings.cursor_scale * (1. - 0.7 * (1. + cs - 5.) / 5.)
 }
 
 fn trail_style(skin: &Skin) -> (bool, bool, f64) {

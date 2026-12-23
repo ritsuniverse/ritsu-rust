@@ -75,11 +75,24 @@ pub struct ProfileStatus {
     pub message: String,
 }
 
+#[derive(Debug)]
+pub enum LocalAction {
+    Open,
+    Diagnostics,
+    ExportReplays,
+    ExportTop,
+    ImportReplays(PathBuf),
+    Switch(String),
+    Create(String),
+    Ratings,
+    Offsets,
+}
 #[derive(Debug, Default)]
 pub enum Action {
     #[default]
     None,
     Settings(Settings),
+    Local(LocalAction),
     Profile(ProfileAction),
     Folder(PathBuf),
     LinkLazer(PathBuf),
@@ -153,6 +166,13 @@ impl Stats {
         }
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum MouseConfinement {
+    #[default]
+    Never,
+    DuringGameplay,
+    Always,
+}
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -163,6 +183,22 @@ pub struct Settings {
     pub offset_ms: i32,
     pub sensitivity: f32,
     pub cursor_scale: f32,
+    pub auto_cursor_size: bool,
+    pub cursor_ripples: bool,
+    pub confine_mouse: MouseConfinement,
+    pub hold_to_pause: bool,
+    pub show_replay_settings: bool,
+    pub show_keys: bool,
+    pub hit_lighting: bool,
+    pub low_health_red: bool,
+    pub lighten_breaks: bool,
+    pub constant_hitsounds: bool,
+    pub master: f32,
+    pub inactive_master: f32,
+    pub preview_volume: f32,
+    pub window_size: Option<[u32; 2]>,
+    pub ui_scale: f32,
+    pub minimise_unfocused: bool,
     pub fps: u32,
     pub precise_limiter: bool,
     pub trail: bool,
@@ -188,6 +224,13 @@ pub struct Settings {
     pub hitsound_volume: f32,
     #[serde(skip)]
     pub map_offset_ms: i32,
+    pub clock_24h: bool,
+    pub menu_parallax: bool,
+    pub hide_toolbar: bool,
+    pub menu_motion: bool,
+    pub menu_tips: bool,
+    pub select_blur: f32,
+    pub random_sets: bool,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RendererPreference {
@@ -227,6 +270,22 @@ impl Default for Settings {
             offset_ms: 0,
             sensitivity: 1.,
             cursor_scale: 1.,
+            auto_cursor_size: false,
+            cursor_ripples: false,
+            confine_mouse: MouseConfinement::Never,
+            hold_to_pause: false,
+            show_replay_settings: true,
+            show_keys: false,
+            hit_lighting: false,
+            low_health_red: false,
+            lighten_breaks: false,
+            constant_hitsounds: false,
+            master: 1.,
+            inactive_master: 1.,
+            preview_volume: 1.,
+            window_size: None,
+            ui_scale: 1.,
+            minimise_unfocused: false,
             fps: 0,
             precise_limiter: false,
             trail: true,
@@ -251,6 +310,13 @@ impl Default for Settings {
             beatmap_hitsounds: true,
             hitsound_volume: 1.,
             map_offset_ms: 0,
+            clock_24h: true,
+            menu_parallax: false,
+            hide_toolbar: false,
+            menu_motion: true,
+            menu_tips: true,
+            select_blur: 0.,
+            random_sets: false,
             renderer: RendererPreference::Automatic,
             performance: Performance::Off,
         }
@@ -293,6 +359,7 @@ pub struct View<'a> {
     pub timing: &'a [(f64, f64)],
     pub windows: [f64; 3],
     pub health: f32,
+    pub break_progress: f32,
     pub failed: bool,
     pub tracking: bool,
     pub pressed: bool,
@@ -322,6 +389,7 @@ pub struct GameplaySnapshot<'a> {
     pub timing: &'a [(f64, f64)],
     pub windows: [f64; 3],
     pub health: f32,
+    pub break_progress: f32,
     pub failed: bool,
     pub tracking: bool,
     pub pressed: bool,
@@ -353,6 +421,7 @@ impl<'a> View<'a> {
             timing: self.timing,
             windows: self.windows,
             health: self.health,
+            break_progress: self.break_progress,
             failed: self.failed,
             tracking: self.tracking,
             pressed: self.pressed,

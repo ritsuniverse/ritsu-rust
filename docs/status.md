@@ -204,6 +204,12 @@ Les boutons inclinés et les dégradés de difficulté utilisent un lissage adap
 
 Le test `--self-test-replay <dossier-lazer> <nouveau-dossier> <skin-ou-tiret> <fichier-map-lazer> <replay-v2.json>` copie le replay dans un profil temporaire, utilise les médias liés en lecture seule et vérifie le score après des sauts et changements de vitesse. Vérifier la parité visuelle et sonore avec le C# séparément. La lecture des replays externes et des échecs reste à développer.
 
+### Paramètres superposés · avant la phase 3.5
+
+Le panneau reste au-dessus de l’écran actif et conserve la sélection. La recherche, la navigation et les réglages disponibles sont décrits dans [le guide](../README.md#régler-le-jeu). Les contrôles grisés et les différences avec le C# sont suivis dans [la carte des paramètres](settings-parity.md). Le changement de profil local utilise un identifiant indépendant du nom. Les fonctions de serveur et les migrations automatiques restent désactivées.
+
+Test GPU avec `--self-test-select <dossier-lazer> <nouveau-dossier> --settings`. Un profil temporaire ouvre la sélection, parcourt dix catégories et revient à la même difficulté. Les tests de rendu seuls ne valident pas le confinement réel de la souris, la mise à l’échelle sur plusieurs moniteurs ou la fidélité des effets sonores.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.

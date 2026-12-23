@@ -45,16 +45,12 @@ impl Category {
             Self::General => (
                 "YOU",
                 "General",
-                "",
+                "prefer 24-hour time display clock export diagnostics",
                 &[
                     ("Quick actions", &["Run setup wizard", "Export logs"]),
                     (
                         "Language",
-                        &[
-                            "Language",
-                            "Prefer metadata in original language",
-                            "Prefer 24-hour time display",
-                        ],
+                        &["Language", "Prefer metadata in original language"],
                     ),
                     (
                         "Updates",
@@ -69,15 +65,11 @@ impl Category {
             Self::Library => (
                 "YOU",
                 "Library",
-                "lazer data source folder beatmaps",
+                "lazer data source folder beatmaps open ritsu folder extracted",
                 &[
                     (
                         "Data folders",
-                        &[
-                            "Open Ritsu folder",
-                            "Change folder location...",
-                            "Import files",
-                        ],
+                        &["Change folder location...", "Import files"],
                     ),
                     (
                         "Downloads",
@@ -93,7 +85,7 @@ impl Category {
             Self::Profiles => (
                 "YOU",
                 "Local profiles",
-                "",
+                "create and switch export all replays import replays from a folder export top replays 50",
                 &[
                     (
                         "Profiles",
@@ -115,14 +107,6 @@ impl Category {
                             "Gray out scores that do not go towards PP",
                             "Show total hit accuracy",
                             "Rebuild play statistics from saved scores",
-                        ],
-                    ),
-                    (
-                        "Replays",
-                        &[
-                            "Import replays from a folder",
-                            "Export top replays",
-                            "Export all replays",
                         ],
                     ),
                     ("Profile colours", &["Color profile pages"]),
@@ -167,13 +151,12 @@ impl Category {
             Self::Controls => (
                 "GAME",
                 "Input",
-                "controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity key debounce anti-chatter filter double-taps rapid trigger chatter threshold",
+                "controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity key debounce anti-chatter filter double-taps rapid trigger chatter threshold confine mouse cursor to window",
                 &[
                     (
                         "Mouse",
                         &[
                             "High precision mouse",
-                            "Confine mouse cursor to window",
                             "Disable mouse wheel adjusting volume during gameplay",
                         ],
                     ),
@@ -204,41 +187,21 @@ impl Category {
             Self::Gameplay => (
                 "GAME",
                 "Gameplay",
-                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud circular progress above legacy skin artwork beatmap colours background blur beatmap hitsounds hitsound volume combo colour normalisation",
+                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud circular progress above legacy skin artwork beatmap colours background blur beatmap hitsounds hitsound volume combo colour normalisation constant hitsound volume lighten playfield during breaks fade playfield to red when health is low hit lighting adjust gameplay cursor size based on current beatmap show replay settings overlay always show key overlay require holding key to pause gameplay",
                 &[
-                    (
-                        "General",
-                        &["Score display mode", "Hit lighting", "Star fountains"],
-                    ),
+                    ("General", &["Score display mode", "Star fountains"]),
                     (
                         "Audio",
                         &[
                             "Hitsound stereo separation",
                             "Always play first combo break sound",
-                            "Constant hitsound volume",
                         ],
                     ),
-                    (
-                        "Background",
-                        &[
-                            "Lighten playfield during breaks",
-                            "Fade playfield to red when health is low",
-                        ],
-                    ),
-                    (
-                        "Beatmap",
-                        &[
-                            "Beatmap skins",
-                            "Storyboard / video",
-                        ],
-                    ),
+                    ("Beatmap", &["Beatmap skins", "Storyboard / video"]),
                     (
                         "HUD",
                         &[
-                            "Show replay settings overlay",
-                            "Always show key overlay",
                             "Always show gameplay leaderboard",
-                            "Require holding key to pause gameplay",
                             "Always show hold for menu button",
                             "Show health display even when you can't fail",
                         ],
@@ -246,7 +209,6 @@ impl Category {
                     (
                         "Input",
                         &[
-                            "Adjust gameplay cursor size based on current beatmap",
                             "Show gameplay cursor during touch input",
                             "Disable Windows key during gameplay",
                         ],
@@ -272,8 +234,8 @@ impl Category {
             Self::Osu => (
                 "GAME",
                 "osu!",
-                "snaking in sliders snaking out sliders cursor trail hit animations playfield border style",
-                &[("Playfield", &["Cursor ripples"])],
+                "snaking in sliders snaking out sliders cursor trail hit animations playfield border style cursor ripples",
+                &[],
             ),
             Self::Taiko => (
                 "GAME",
@@ -307,10 +269,7 @@ impl Category {
                 "Appearance",
                 "current skin show hit circle numbers choose archive folder osk skin workshop",
                 &[
-                    (
-                        "Workshops",
-                        &["Interface Workshop", "Skin layout editor"],
-                    ),
+                    ("Workshops", &["Interface Workshop", "Skin layout editor"]),
                     (
                         "Skin",
                         &[
@@ -340,7 +299,6 @@ impl Category {
                             "Interface background",
                             "Background source",
                             "Ritsu background",
-                            "Background animation",
                             "Seasonal backgrounds",
                         ],
                     ),
@@ -349,7 +307,7 @@ impl Category {
             Self::Menus => (
                 "LOOK & SOUND",
                 "Menus",
-                "",
+                "parallax auto-hide toolbar menu tips background animation random selection algorithm song select background blur",
                 &[
                     (
                         "Cursor & menus",
@@ -357,29 +315,20 @@ impl Category {
                             "Rotate cursor when dragging",
                             "Menu cursor size",
                             "Menu cursor style",
-                            "Parallax",
                             "Parallax during gameplay",
                             "Hold-to-confirm activation time",
-                            "Auto-hide toolbar",
                         ],
                     ),
                     (
                         "Main menu",
-                        &[
-                            "Menu tips",
-                            "Interface voices",
-                            "g0v0! music theme",
-                            "Intro sequence",
-                        ],
+                        &["Interface voices", "g0v0! music theme", "Intro sequence"],
                     ),
                     (
                         "Song select",
                         &[
                             "Show converted beatmaps",
-                            "Random selection algorithm",
                             "Mod select hotkey style",
                             "Automatically focus search text box in mod select",
-                            "Song select background blur",
                             "Strictly vertical UI (no slant)",
                             "Use stable font (Aller)",
                         ],
@@ -389,7 +338,7 @@ impl Category {
             Self::Audio => (
                 "LOOK & SOUND",
                 "Audio",
-                "music effects volume mixer",
+                "music effects volume mixer master master (window inactive) hitsound song preview",
                 &[
                     (
                         "Devices",
@@ -400,10 +349,6 @@ impl Category {
                             "Exclusive audio device access",
                         ],
                     ),
-                    (
-                        "Volume",
-                        &["Master", "Master (window inactive)", "Hitsound"],
-                    ),
                     ("Offset", &["Adjust beatmap offset automatically"]),
                     ("Exclusive audio", &["Device period"]),
                 ],
@@ -411,20 +356,17 @@ impl Category {
             Self::Display => (
                 "LOOK & SOUND",
                 "Graphics",
-                "display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2",
+                "display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2 resolution ui scaling minimise on focus loss",
                 &[
                     (
                         "Layout",
                         &[
                             "Display",
-                            "Resolution",
-                            "UI scaling",
                             "Screen scaling",
                             "Horizontal position",
                             "Vertical position",
                             "Horizontal scale",
                             "Vertical scale",
-                            "Minimise on focus loss",
                             "Shrink game to safe area",
                         ],
                     ),
@@ -476,7 +418,7 @@ impl Category {
             Self::Maintenance => (
                 "SYSTEM",
                 "Maintenance",
-                "",
+                "reset all beatmap offsets recalculate difficulty ratings",
                 &[
                     ("General", &["Run latency certifier"]),
                     (
@@ -510,7 +452,6 @@ impl Category {
                             "Delete ALL scores",
                             "Delete ALL beatmaps",
                             "Delete ALL beatmap videos",
-                            "Reset ALL beatmap offsets",
                             "Delete ALL mod presets",
                         ],
                     ),

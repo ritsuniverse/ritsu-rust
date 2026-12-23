@@ -16,6 +16,13 @@ pub struct Drain {
 }
 
 impl Drain {
+    /// A short transition at either end keeps the playfield readable when a break ends.
+    pub fn break_progress(&self, ms: f64) -> f32 {
+        let next = self.breaks.partition_point(|&(_, end)| end <= ms);
+        self.breaks.get(next).map_or(0., |&(start, end)| {
+            (((ms - start).min(end - ms)) / 400.).clamp(0., 1.) as f32
+        })
+    }
     pub fn new(
         objects: &[Object],
         gains: Vec<Vec<f64>>,

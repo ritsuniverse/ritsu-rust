@@ -19,7 +19,7 @@ pub(super) fn show(
         .show(ctx, |ui| {
             let bounds = ui.max_rect();
             backdrop(ui.painter(), bounds);
-            heading.draw_cover(ui, bounds);
+            heading.draw_cover(ui, bounds, 0.);
             let p = ui.painter();
             p.rect_filled(bounds, 0., BACKGROUND.gamma_multiply(0.58));
             let height = (68. * controls::scale(ui)).min(bounds.height() * 0.2);

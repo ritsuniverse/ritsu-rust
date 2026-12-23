@@ -96,10 +96,23 @@ impl App {
         ctx.request_repaint();
         if self.ui.settings_open() {
             // The general settings screen can change the skin or library, invalidating a pending job.
-            let action = self.draw(ctx);
+            ritsu_client::underlay(ctx, || {
+                self.ui.launch(
+                    ctx,
+                    &self.lib.maps[self.selected],
+                    &mut page.draft,
+                    &mut page.offset,
+                    page.started.elapsed().as_secs_f32(),
+                    false,
+                    self.lib.covers[self.selected].as_deref(),
+                    self.link.revision,
+                    self.loader.pending_replay(),
+                )
+            });
+            let action = self.draw_layer(ctx, true);
             if !matches!(
                 action,
-                Action::None | Action::Settings(_) | Action::Profile(_)
+                Action::None | Action::Settings(_) | Action::Profile(_) | Action::Local(_)
             ) {
                 self.loader.invalidate();
                 self.settings.map_offset_ms = 0;
@@ -124,6 +137,7 @@ impl App {
             self.link.revision,
             self.loader.pending_replay(),
         );
+        self.ui.settings_transition(ctx);
         if response.home || response.back || response.settings {
             page.save(self, audio)?;
             if response.settings {

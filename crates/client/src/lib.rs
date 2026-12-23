@@ -60,6 +60,7 @@ mod library;
 pub use launch::Response as LaunchResponse;
 mod menu;
 pub mod performance;
+mod preferences;
 mod replay;
 mod results;
 mod scene;
@@ -143,11 +144,19 @@ impl Client {
         } else {
             Destination::Select
         };
-        let blocked = self.song.modal() || self.data_source.open || self.menu.confirming_exit();
+        topbar::preferences(ctx, view.settings, self.settings.local.profile_name());
+        self.menu.motion = view.settings.menu_motion;
+        self.menu.tips = view.settings.menu_tips;
+        self.menu.parallax = view.settings.menu_parallax;
+        let blocked = self.settings_open()
+            || self.song.modal()
+            || self.data_source.open
+            || self.menu.confirming_exit();
         let popup = topbar::is_open(ctx);
         let mut next = topbar::show(ctx, current, title, !blocked);
         if self.home {
-            let enabled = !self.data_source.open
+            let enabled = !self.settings_open()
+                && !self.data_source.open
                 && !popup
                 && !topbar::is_open(ctx)
                 && next == Destination::None;
@@ -246,6 +255,9 @@ impl Client {
             self.data_source.open,
         )
     }
+    pub fn settings_transition(&mut self, ctx: &Context) {
+        self.settings.closing(ctx);
+    }
     pub fn settings_open(&self) -> bool {
         self.settings.is_open()
     }
@@ -257,24 +269,49 @@ impl Client {
             self.themed = true;
         }
 
-        if self.settings.is_open() {
-            self.settings.can_manage = matches!(view.screen, Screen::Select);
-            self.settings.status.replay_available = view.can_replay;
-            self.settings.status.map_available = view.maps.get(view.selected).is_some();
-            if !self.game.skin.active {
-                self.settings.skin.clear();
-            } else if self.settings.skin != self.game.skin.name {
-                self.settings.skin.clone_from(&self.game.skin.name);
-            }
-            let mut action = self.settings.show(ctx, view.settings);
-            if std::mem::take(&mut self.settings.manage) {
-                self.data_source.open();
-            }
-            if self.data_source.open {
-                self.data_source.show(ctx, view, &mut action);
-            }
+        if self.settings_open() {
+            underlay(ctx, || {
+                self.screen(ctx, view);
+            });
+            return self.settings_layer(ctx, view, view.screen == Screen::Select);
+        }
+        let action = self.screen(ctx, view);
+        if !self.settings_open() {
+            self.settings.closing(ctx);
+        }
+        action
+    }
+
+    pub fn settings_layer(&mut self, ctx: &Context, view: &View<'_>, manage: bool) -> Action {
+        self.settings.can_manage = manage && !view.lazer_busy;
+        self.settings.local.manage = manage && !view.lazer_busy;
+        self.settings.local.busy = self.settings.status.active.is_some()
+            || self.settings.status.exporting
+            || self.settings.status.comparing;
+        self.settings.local.linked = view.lazer_linked.is_some();
+        self.settings.status.replay_available = view.can_replay;
+        self.settings.status.map_available = view.maps.get(view.selected).is_some();
+        if !self.game.skin.active {
+            self.settings.skin.clear();
+        } else if self.settings.skin != self.game.skin.name {
+            self.settings.skin.clone_from(&self.game.skin.name);
+        }
+        if self.data_source.open {
+            underlay(ctx, || {
+                self.settings.show(ctx, view.settings);
+            });
+            let mut action = Action::None;
+            self.data_source.show(ctx, view, &mut action);
             return action;
         }
+        let action = self.settings.show(ctx, view.settings);
+        if std::mem::take(&mut self.settings.manage) {
+            self.data_source.open();
+        }
+        action
+    }
+
+    fn screen(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         let mut action = Action::None;
         match view.screen {
             Screen::Select => {
@@ -295,6 +332,7 @@ impl Client {
                     replay::show(ctx, view, &mut action);
                 } else if view.screen == Screen::Paused
                     && intermission::show(ctx, view, &mut action)
+                    && !self.settings_open()
                 {
                     self.open_settings(view.settings);
                 }
@@ -309,6 +347,29 @@ impl Client {
         action
     }
 }
+/// Keep clocks, viewport, layout and resource uploads live while routing all
+/// pointer, text, wheel and keyboard input exclusively to the overlay.
+pub fn underlay<T>(ctx: &Context, draw: impl FnOnce() -> T) -> T {
+    let empty = ctx.input(|i| {
+        egui::InputState::default().begin_pass(
+            egui::RawInput {
+                screen_rect: Some(i.screen_rect()),
+                time: Some(i.time),
+                focused: true,
+                predicted_dt: i.predicted_dt,
+                ..Default::default()
+            },
+            true,
+            i.pixels_per_point(),
+            &Default::default(),
+        )
+    });
+    let saved = ctx.input_mut(|input| std::mem::replace(input, empty));
+    let value = draw();
+    ctx.input_mut(|input| *input = saved);
+    value
+}
+
 fn action_button(ui: &mut Ui, title: &str, primary: bool) -> bool {
     theme::action(ui, title, primary).clicked()
 }
@@ -475,6 +536,7 @@ mod tests {
                     spinner_angle: 0.,
                     spinner_rpm: 0.,
                     health: 0.6,
+                    break_progress: 0.,
                     failed: false,
                     keys: u8::from(pressed),
                     pressed,

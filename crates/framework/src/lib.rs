@@ -60,6 +60,8 @@ pub struct Audio {
     playback: Option<Playback>,
     buffer_ms: f64,
     music_volume: f32,
+    mix: Mix,
+    window: WindowPreferences,
     effects_volume: f32,
     fps_limit: Option<u32>,
     precise_limiter: bool,
@@ -72,6 +74,27 @@ pub struct Audio {
     input_enabled: bool,
     input_mapping: input::InputTimeMapping,
     input_scale: f32,
+}
+
+struct Mix {
+    music: f32,
+    effects: f32,
+    active: f32,
+    inactive: f32,
+    preview: f32,
+    focused: bool,
+    focus_gain: f32,
+    fade: Option<(Instant, f32)>,
+}
+#[derive(Default)]
+struct WindowPreferences {
+    confine: ritsu_contracts::MouseConfinement,
+    grabbed: bool,
+    minimise: bool,
+    ui_scale: Option<f32>,
+    resolution: Option<[u32; 2]>,
+    pending: bool,
+    fullscreen: bool,
 }
 
 /// Each cue starts a fresh rodio timebase. Keep the original PCM cursor
@@ -123,6 +146,17 @@ impl Default for Audio {
             playback: None,
             buffer_ms: 0.0,
             music_volume: 0.7,
+            mix: Mix {
+                music: 0.7,
+                effects: 1.,
+                active: 1.,
+                inactive: 1.,
+                preview: 1.,
+                focused: true,
+                focus_gain: 1.,
+                fade: None,
+            },
+            window: WindowPreferences::default(),
             effects_volume: 1.0,
             fps_limit: None,
             precise_limiter: false,
@@ -481,13 +515,102 @@ impl Audio {
 
     /// Zero is muted; one is full scale. Applied immediately to playing music.
     pub fn set_volumes(&mut self, music: f32, effects: f32) {
-        self.music_volume = gain(music);
-        self.effects_volume = gain(effects);
+        self.mix.music = gain(music);
+        self.mix.effects = gain(effects);
+        self.refresh_mix();
+    }
+
+    pub fn set_master(&mut self, active: f32, inactive: f32, preview: f32) {
+        self.mix.active = gain(active);
+        self.mix.inactive = gain(inactive);
+        if !self.mix.focused {
+            self.mix.fade = None;
+            self.mix.focus_gain = self.mix.inactive;
+        }
+        self.mix.preview = gain(preview);
+        self.refresh_mix();
+    }
+
+    fn refresh_mix(&mut self) {
+        let volume = self.mix.active * self.mix.focus_gain;
+        self.music_volume = self.mix.music * volume;
+        self.effects_volume = self.mix.effects * volume;
         if let Some(player) = &self.music {
             player.set_volume(self.music_volume);
         }
         if let Some(player) = self.preview.upgrade() {
-            player.set_volume(self.music_volume);
+            player.set_volume(self.music_volume * self.mix.preview);
+        }
+    }
+
+    pub fn configure_window(&mut self, settings: &ritsu_contracts::Settings) {
+        let w = &mut self.window;
+        w.minimise = settings.fullscreen && settings.minimise_unfocused;
+        w.confine = settings.confine_mouse;
+        w.ui_scale = Some(settings.ui_scale);
+        w.pending = !settings.fullscreen
+            && settings.window_size.is_some()
+            && (w.resolution != settings.window_size || w.fullscreen);
+        w.resolution = settings.window_size;
+        w.fullscreen = settings.fullscreen;
+    }
+    // Ritsu C# OsuGame.updateActiveState applies OutQuint over 4 s on loss, 400 ms on return.
+    fn fade_focus(&mut self, now: Instant) {
+        if let Some((start, from)) = self.mix.fade {
+            let (target, seconds) = if self.mix.focused {
+                (1., 0.4)
+            } else {
+                (self.mix.inactive, 4.)
+            };
+            let t = (now.duration_since(start).as_secs_f32() / seconds).min(1.);
+            self.mix.focus_gain = target + (from - target) * (1. - t).powi(5);
+            if t >= 1. || from == target {
+                self.mix.fade = None;
+            }
+            self.refresh_mix();
+        }
+    }
+
+    fn update_window(&mut self, ctx: &egui::Context) {
+        use egui::{CursorGrab, ViewportCommand};
+        let focused = ctx.input(|i| i.focused);
+        if self.mix.focused != focused {
+            self.mix.focused = focused;
+            self.mix.fade = Some((Instant::now(), self.mix.focus_gain));
+            if !focused && self.window.minimise {
+                ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+            }
+        }
+        if self.mix.fade.is_some() {
+            self.fade_focus(Instant::now());
+        }
+        let w = &mut self.window;
+        use ritsu_contracts::MouseConfinement::*;
+        let grab = focused
+            && match w.confine {
+                Never => false,
+                DuringGameplay => self.input_enabled,
+                Always => true,
+            };
+        if grab != w.grabbed {
+            w.grabbed = grab;
+            ctx.send_viewport_cmd(ViewportCommand::CursorGrab(if grab {
+                CursorGrab::Confined
+            } else {
+                CursorGrab::None
+            }));
+        }
+        if let Some(scale) = w.ui_scale.take() {
+            ctx.set_zoom_factor(scale);
+        }
+        if w.pending && !ctx.input(|i| i.viewport().fullscreen.unwrap_or(false)) {
+            w.pending = false;
+            if let Some([width, height]) = w.resolution {
+                let pixels = ctx.pixels_per_point();
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(
+                    egui::vec2(width as f32, height as f32) / pixels,
+                ));
+            }
         }
     }
 
@@ -724,6 +847,7 @@ where
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         let (limit, precise) = {
             let mut audio = self.audio.lock().unwrap();
+            audio.update_window(context);
             audio.input_scale = context.pixels_per_point();
             (
                 audio.fps_limit,
@@ -941,6 +1065,27 @@ mod tests {
         audio.cue(Some(player), 200., false);
         assert_eq!(audio.submitted_audio_position_ms(), Some(200.));
         assert!(output.by_ref().take(100).any(|s| s < 0.));
+    }
+
+    #[test]
+    fn master_and_inactive_fade_keep_the_music_to_effects_ratio() {
+        let mut audio = Audio::default();
+        audio.set_master(0.5, 0.25, 0.75);
+        audio.set_volumes(1., 0.5);
+        let start = Instant::now();
+        audio.mix.focused = false;
+        audio.mix.fade = Some((start, 1.));
+        audio.fade_focus(start + Duration::from_secs(2));
+        assert!(audio.music_volume > 0.125 && audio.music_volume < 0.5);
+        assert_eq!(audio.effects_volume, audio.music_volume / 2.);
+        audio.fade_focus(start + Duration::from_secs(4));
+        assert_eq!(audio.music_volume, 0.125);
+        audio.mix.focused = true;
+        audio.mix.fade = Some((start, audio.mix.focus_gain));
+        audio.fade_focus(start + Duration::from_millis(400));
+        assert_eq!(audio.music_volume, 0.5);
+        assert_eq!(audio.effects_volume, 0.25);
+        assert!(audio.mix.fade.is_none());
     }
 
     #[test]

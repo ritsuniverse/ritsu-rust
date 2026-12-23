@@ -184,6 +184,7 @@ impl Timeline {
             timing: &game.timing,
             windows: self.chart.windows(),
             health: game.health.value as f32,
+            break_progress: self.chart.drain.break_progress(game.input.ms),
             failed: false,
             tracking: game.tracking,
             pressed: game.input.keys != 0,

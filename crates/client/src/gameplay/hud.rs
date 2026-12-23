@@ -229,6 +229,15 @@ pub(super) fn hud<'a>(
             }
         }
     }
+    if view.settings.show_keys && !nodes.iter().any(|n| n.kind == Keys) {
+        let s = legacy_scale(screen);
+        let (size, unit, drawing) = frame.measure(Keys, s);
+        let rect = Rect::from_center_size(
+            screen.right_center() - vec2(size.x * 0.5 + 12. * s, 0.),
+            size,
+        );
+        submit(frame.inherited(Keys, rect, unit, drawing));
+    }
     frame.nodes(front, pieces, &mut submit);
     pending.sort_by_key(|(edit, _)| edit.order);
     for (edit, part) in pending {

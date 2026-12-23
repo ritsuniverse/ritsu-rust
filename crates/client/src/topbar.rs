@@ -68,13 +68,47 @@ fn wall_time() -> u64 {
         % 86400
 }
 
+#[derive(Clone)]
+struct Preferences {
+    clock_24h: bool,
+    hide: bool,
+    profile: String,
+}
+fn preferences_id() -> egui::Id {
+    egui::Id::new("topbar-preferences")
+}
+pub(super) fn preferences(ctx: &Context, s: &ritsu_contracts::Settings, name: &str) {
+    ctx.data_mut(|d| {
+        d.insert_temp(
+            preferences_id(),
+            Preferences {
+                clock_24h: s.clock_24h,
+                hide: s.hide_toolbar,
+                profile: name.to_owned(),
+            },
+        )
+    });
+}
 impl Clock {
     fn tick(&mut self, ctx: &Context) {
         let elapsed = ctx.input(|i| i.time) as u64;
         if elapsed != self.elapsed || self.time.is_empty() {
             self.seconds = wall_time();
             self.elapsed = elapsed;
-            self.time = hms(self.seconds);
+            self.time = if ctx
+                .data(|d| d.get_temp::<Preferences>(preferences_id()))
+                .is_none_or(|p| p.clock_24h)
+            {
+                hms(self.seconds)
+            } else {
+                let hours = self.seconds / 3600;
+                format!(
+                    "{}:{:02} {}",
+                    (hours + 11) % 12 + 1,
+                    self.seconds / 60 % 60,
+                    if hours < 12 { "AM" } else { "PM" }
+                )
+            };
             self.runtime = format!("running {}", hms(elapsed));
         }
         ctx.request_repaint_after(std::time::Duration::from_secs(1));
@@ -147,12 +181,25 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
     let h = height(ctx);
     let s = h / 38.;
     let screen = ctx.screen_rect();
-    let bounds = Rect::from_min_size(screen.min, vec2(screen.width(), h));
+    let prefs = ctx.data(|d| d.get_temp::<Preferences>(preferences_id()));
+    let hidden = enabled
+        && current != Destination::Workshop
+        && prefs.as_ref().is_some_and(|p| p.hide)
+        && state.popup.is_none()
+        && pressed.is_none()
+        && !ctx.input(|i| {
+            i.pointer
+                .hover_pos()
+                .is_some_and(|p| p.y < screen.top() + h)
+        });
+    let slide = ctx.animate_bool_with_time(Id::new("hide-toolbar"), hidden, 0.2);
+    let bounds = Rect::from_min_size(screen.min - vec2(0., slide * h), vec2(screen.width(), h));
     let clock_width = [124., 98., 82., 40.][state.clock.mode];
     let mut anchor = screen.right();
     Area::new(Id::new("ritsu-topbar"))
         .order(Order::Foreground)
         .fixed_pos(bounds.min)
+        .constrain(false)
         .default_size(bounds.size())
         .fade_in(false)
         .sense(Sense::hover())
@@ -212,7 +259,14 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
                         Color32::from_white_alpha((56. * highlight) as u8),
                     );
                 }
-                icons::paint(p, chip, s, button, &state.clock);
+                icons::paint(
+                    p,
+                    chip,
+                    s,
+                    button,
+                    &state.clock,
+                    prefs.as_ref().map_or("Local", |p| p.profile.as_str()),
+                );
                 if response.clicked() && enabled {
                     pressed = Some(button);
                 }
@@ -264,13 +318,15 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
                                 .strong()
                                 .color(PINK),
                         );
+                        let profile_label = format!(
+                            "{}  ·  Offline\nScores and replays are stored on this device.",
+                            prefs.as_ref().map_or("Local", |p| p.profile.as_str())
+                        );
                         let message = match item {
                             Music if !title.trim().is_empty() => title,
                             Music => "No beatmap selected",
                             Notifications => "No new notifications",
-                            Profile => {
-                                "Local  ·  Offline\nScores and replays are stored on this device."
-                            }
+                            Profile => profile_label.as_str(),
                             _ => unreachable!(),
                         };
                         ui.add(

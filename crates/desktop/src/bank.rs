@@ -100,7 +100,11 @@ impl Bank {
     pub fn play(&self, audio: &mut Audio, game: &mut Game, settings: &Settings) {
         for (i, j) in game.sounds.drain(..) {
             for layer in &self.0[i][j] {
-                let gain = layer.gain * settings.hitsound_volume;
+                let gain = if settings.constant_hitsounds {
+                    1.
+                } else {
+                    layer.gain
+                } * settings.hitsound_volume;
                 if !settings.beatmap_hitsounds
                     && !layer.path.as_ref().is_some_and(|p| p.starts_with("skin"))
                 {

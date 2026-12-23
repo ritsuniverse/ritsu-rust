@@ -43,7 +43,29 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         return Err("Choose a capture folder outside the lazer installation".into());
     }
     std::fs::create_dir(&out).map_err(|e| e.to_string())?;
-    let names = ["menu.png", "play.png", "select.png"];
+    let settings_check = std::env::args_os()
+        .nth(4)
+        .is_some_and(|s| s == "--settings");
+    let names: &[&str] = if settings_check {
+        &[
+            "menu.png",
+            "play.png",
+            "select.png",
+            "input.png",
+            "gameplay.png",
+            "graphics.png",
+            "audio.png",
+            "appearance.png",
+            "profiles.png",
+            "debug.png",
+            "menus.png",
+            "library.png",
+            "general.png",
+            "back.png",
+        ]
+    } else {
+        &["menu.png", "play.png", "select.png"]
+    };
     let mut stage = 0;
     let mut waiting = false;
     let mut resize = true;
@@ -96,16 +118,49 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             }
             since = Instant::now();
             waiting = false;
-            // P opens Play, the next P chooses Solo. Exercise the actual menu.
-            ctx.input_mut(|input| {
-                input.events.push(Event::Key {
-                    key: Key::P,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                })
-            });
+            if stage > 2 {
+                if stage == names.len() - 1 {
+                    ctx.input_mut(|input| {
+                        input.events.push(Event::Key {
+                            key: Key::Escape,
+                            physical_key: None,
+                            pressed: true,
+                            repeat: false,
+                            modifiers: egui::Modifiers::NONE,
+                        })
+                    });
+                } else {
+                    if stage == 3 {
+                        app.ui.open_settings(&app.settings);
+                    }
+                    let label = [
+                        "Input",
+                        "Gameplay",
+                        "Graphics",
+                        "Audio",
+                        "Appearance",
+                        "Local profiles",
+                        "Debug",
+                        "Menus",
+                        "Library",
+                        "General",
+                    ][stage - 3];
+                    if !app.ui.select_settings_category(label) {
+                        return close(Err(format!("Missing {label}")));
+                    }
+                }
+            } else {
+                // P opens Play, the next P chooses Solo. Exercise the actual menu.
+                ctx.input_mut(|input| {
+                    input.events.push(Event::Key {
+                        key: Key::P,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    })
+                });
+            }
         }
         if stage == 2
             && app
@@ -114,7 +169,17 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         {
             app.filter_revision += 1;
         }
-        let _ = app.draw(ctx);
+        let cmd = app.draw(ctx);
+        if stage >= 3
+            && (!matches!(cmd, super::Action::None)
+                || app.selected != fallback.unwrap()
+                || app.ui.settings_open() != (stage < names.len() - 1)
+                || (stage == names.len() - 1 && !app.ui.in_selection()))
+        {
+            return close(Err(format!(
+                "Settings leaked input or navigation at stage {stage}"
+            )));
+        }
         let ready = stage != 2 || app.lib.maps[app.selected].difficulty.is_some();
         if !waiting
             && ready

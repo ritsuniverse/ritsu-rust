@@ -45,11 +45,15 @@ impl Artwork {
         }
     }
 
-    pub fn background(&self, p: &Painter, screen: Rect, open: f32) {
+    pub fn background(&self, p: &Painter, screen: Rect, open: f32, motion: bool) {
         // Evaluate the C# Silk shader on a coarse grid. The texture and all
         // flow periods are much smoother than the spacing between vertices.
         const N: u32 = 20;
-        let t = p.ctx().input(|i| i.time as f32);
+        let t = if motion {
+            p.ctx().input(|i| i.time as f32)
+        } else {
+            0.
+        };
         let size = self.silk.size_vec2();
         let scale = (screen.size() / size).max_elem() * 1.07;
         let crop = screen.size() / (size * scale);
@@ -74,8 +78,10 @@ impl Artwork {
             }
         }
         p.add(mesh);
-        p.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(33));
+        if motion {
+            p.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(33));
+        }
     }
 }
 

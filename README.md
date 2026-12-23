@@ -52,7 +52,15 @@ La barre de lecture accepte le glisser-déposer, les sauts de 1 et 10 secondes e
 
 ## Régler le jeu
 
-Ouvrir **Settings** dans Song select ou pendant la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. Hors capture, Échap ou **Back** annule les changements en cours.
+Ouvrir **Settings** avec **Ctrl+O** ou la roue dentée. Le volet se superpose au menu, à la sélection, au Workshop, au lancement ou à la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. **Reset** rétablit les valeurs du brouillon. Hors capture, Échap, **Back**, **Ctrl+O** ou un clic à l’extérieur annulent le brouillon. Les actions explicites telles que changer de skin, exporter ou ouvrir un dossier prennent effet immédiatement.
+
+- **Local profiles** crée ou active un profil séparé. Le premier conserve son dossier `local-001`. Les autres ont un identifiant interne indépendant du nom. Le profil actif est mémorisé dans `%LOCALAPPDATA%\RitsuRust\active-profile.txt`. Un profil neuf démarre sans scores et sans liaison. Pour reprendre la même bibliothèque, choisir la source dans **Library**. Les profils ne fusionnent pas leurs scores.
+- **Replays** permet un import explicite des fichiers `v2-<identifiant>.json` d’un dossier, sans écraser d’enregistrement existant. Le contrôle de format ne certifie pas les scores. La vérification contre la map a lieu à la lecture. L’export prend toutes les dernières parties par difficulté ou les 50 meilleurs scores parmi celles-ci, sans classement PP.
+- **General** écrit un diagnostic local sans identifiants. **Menus** contrôle l’animation du fond, la parallaxe de l’accueil, les conseils, la barre automatique, le flou de sélection et le tirage aléatoire par difficulté ou set.
+- **Maintenance** relance le calcul des difficultés. Après confirmation, la réinitialisation des offsets déplace les fichiers du profil dans une sauvegarde locale. Le dossier lié reste en lecture seule.
+- **Audio** propose volume général, volume hors focus et aperçu des morceaux. **Graphics** propose l’échelle de l’interface et la résolution de fenêtre. La disponibilité du confinement du curseur dépend de la plateforme.
+
+Voir [l’inventaire par rapport au C#](docs/settings-parity.md) pour les limites. La recherche reconnaît aussi quelques termes français, dont « touches », « écran », « profils » et « flou ».
 
 Le panneau suit les groupes You, Game, Look & sound et System. La recherche filtre les rubriques et les lignes indisponibles. Les sections grisées servent de repères et ne lancent aucune opération. **Library** permet de gérer la source depuis la sélection. **Appearance** offre le changement immédiat de skin et le réglage des numéros. Dans **osu!**, régler la traînée, l’apparition et le retrait des sliders.
 
@@ -66,7 +74,7 @@ Le panneau suit les groupes You, Game, Look & sound et System. La recherche filt
 
 ### Mesurer les performances
 
-Dans **Display → Performance statistics**, choisir **Off** (par défaut), **FPS**, **Basic** ou **Advanced**. **Ctrl + F11** ouvre le graphe puis rétablit le choix précédent. Si Advanced est enregistré, le raccourci masque et réaffiche le graphe. Si Ctrl et F11 sont tous deux affectés aux frappes, ouvrir le graphe avant la partie. Faire les mesures en partie, les menus au repos ralentissent volontairement.
+Dans **Graphics → Performance statistics**, choisir **Off** (par défaut), **FPS**, **Basic** ou **Advanced**. **Ctrl + F11** ouvre le graphe puis rétablit le choix précédent. Si Advanced est enregistré, le raccourci masque et réaffiche le graphe. Si Ctrl et F11 sont tous deux affectés aux frappes, ouvrir le graphe avant la partie. Faire les mesures en partie, les menus au repos ralentissent volontairement.
 
 **Basic** affiche les FPS, la durée moyenne d’une image et **Input to UI**, le délai maximal entre l’horodatage d’une entrée native et la préparation de l’interface côté CPU sur la dernière seconde. Un tiret indique qu’aucune entrée native n’a été mesurée. La présentation GPU et l’écran ne sont pas inclus.
 

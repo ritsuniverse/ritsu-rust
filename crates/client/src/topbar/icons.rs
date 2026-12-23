@@ -3,7 +3,7 @@ use crate::theme::{CONTROL, PINK, TEXT};
 use egui::{Color32, Painter, Rect, Shape, Stroke, Vec2, vec2};
 use std::f32::consts::TAU;
 
-pub(super) fn paint(p: &Painter, chip: Rect, s: f32, button: Button, clock: &Clock) {
+pub(super) fn paint(p: &Painter, chip: Rect, s: f32, button: Button, clock: &Clock, profile: &str) {
     let c = chip.center();
     let at = |x, y| c + vec2(x, y) * s;
     let stroke = Stroke::new(1.35 * s, TEXT);
@@ -77,7 +77,11 @@ pub(super) fn paint(p: &Painter, chip: Rect, s: f32, button: Button, clock: &Clo
             p.text(
                 at(-10., 0.),
                 egui::Align2::CENTER_CENTER,
-                "Local",
+                if profile.chars().count() > 7 {
+                    format!("{}…", profile.chars().take(6).collect::<String>())
+                } else {
+                    profile.to_owned()
+                },
                 egui::FontId::proportional(14. * s),
                 TEXT,
             );

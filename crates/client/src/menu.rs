@@ -14,6 +14,9 @@ pub(crate) enum Choice {
 
 #[derive(Default)]
 pub(crate) struct Menu {
+    pub(super) motion: bool,
+    pub(super) parallax: bool,
+    pub(super) tips: bool,
     artwork: Option<art::Artwork>,
     collapsed: bool,
     page: Page,
@@ -241,7 +244,32 @@ impl Menu {
                 animate(ctx, ribbon.with("position"), 1., 0., 0.2, |t| t * t),
             )
         };
-        art.background(p, screen, open);
+        let bg = if self.parallax {
+            let offset = ctx
+                .input(|i| i.pointer.hover_pos())
+                .unwrap_or(screen.center())
+                - screen.center();
+            screen
+                .expand(18. * scale)
+                .translate((-offset * 0.02).clamp(vec2(-16., -16.) * scale, vec2(16., 16.) * scale))
+        } else {
+            screen
+        };
+        art.background(p, bg, open, self.motion);
+        if self.tips && !self.collapsed {
+            let hint = if self.page == Page::Main {
+                "Ctrl + O   Settings      ·      P   Play"
+            } else {
+                "P   Solo      ·      Esc   Back"
+            };
+            p.text(
+                screen.center_bottom() - vec2(0., 22. * scale),
+                Align2::CENTER_CENTER,
+                hint,
+                egui::FontId::proportional(14. * scale),
+                Color32::from_white_alpha(180),
+            );
+        }
         let center = screen.center() + vec2(-140.25, 19.) * scale * logo;
         let side = (454. - 227. * logo) * scale;
         let response = ui.interact(screen, ui.id().with("menu-input"), Sense::CLICK);

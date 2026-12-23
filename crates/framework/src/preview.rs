@@ -43,7 +43,7 @@ impl Audio {
         }
         let player = Arc::new(player);
         self.preview = Arc::downgrade(&player);
-        player.set_volume(self.music_volume);
+        player.set_volume(self.music_volume * self.mix.preview);
         player.append(samples.fade_in(Duration::from_millis(100)));
         PreviewPlayer(player)
     }

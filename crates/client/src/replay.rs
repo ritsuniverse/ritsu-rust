@@ -19,6 +19,11 @@ struct Playback {
 pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) {
     let hidden = ctx.data_mut(|d| {
         let id = Id::new("replay-hidden");
+        let pref = id.with("default");
+        if d.get_temp::<bool>(pref) != Some(view.settings.show_replay_settings) {
+            d.insert_temp(pref, view.settings.show_replay_settings);
+            d.insert_temp(id, !view.settings.show_replay_settings);
+        }
         let value = d.get_temp_mut_or_default::<bool>(id);
         *value
     });

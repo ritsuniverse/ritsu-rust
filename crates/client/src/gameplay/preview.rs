@@ -34,6 +34,7 @@ pub(super) fn snapshot<'a>(
         timing: &[],
         windows: [30., 80., 140.],
         health: (1. - t as f32 / 1000.).max(0.),
+        break_progress: 0.,
         failed: false,
         tracking: false,
         pressed: t >= 100.,
@@ -43,6 +44,20 @@ pub(super) fn snapshot<'a>(
         spinner_rpm: 0.,
         hits: &[],
         last_hit: None,
+    }
+}
+
+#[test]
+fn automatic_cursor_size_tracks_effective_circle_size() {
+    let settings = Settings {
+        auto_cursor_size: true,
+        ..Default::default()
+    };
+    let stats = Stats::default();
+    let mut view = snapshot(&settings, &stats, &[], 0.);
+    for (cs, expected) in [(4., 1.), (5., 0.86), (7., 0.58)] {
+        view.radius = (54.4 - 4.48 * cs) * 1.00041;
+        assert!((cursor_size(&view) - expected).abs() < 0.001);
     }
 }
 

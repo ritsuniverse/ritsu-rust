@@ -197,8 +197,9 @@ impl LibraryHeading {
         self.cover.update(ctx, path, revision, &mut self.textures);
     }
 
-    pub fn draw_cover(&mut self, ui: &mut egui::Ui, bounds: egui::Rect) {
-        let Some(texture) = self.textures.get(COVER) else {
+    pub fn draw_cover(&mut self, ui: &mut egui::Ui, bounds: egui::Rect, blur: f32) {
+        let level = cover_level(blur_index(blur.clamp(0., 1.)));
+        let Some(texture) = self.textures.get(level) else {
             return;
         };
         let size = texture.size_vec2();
@@ -213,7 +214,7 @@ impl LibraryHeading {
                 ..Layout::fixed(scale * size.x, scale * size.y)
             },
             color: Color::WHITE,
-            texture: Some(COVER),
+            texture: Some(level),
         });
         container.add(Sprite {
             layout: Layout::FILL,
