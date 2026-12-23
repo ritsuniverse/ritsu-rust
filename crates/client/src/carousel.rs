@@ -169,6 +169,7 @@ pub(crate) struct Carousel {
 }
 
 impl Carousel {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn show(
         &mut self,
         ui: &mut Ui,
@@ -177,6 +178,7 @@ impl Carousel {
         reveal: bool,
         keys: bool,
         skin: &mut crate::skin::Skin,
+        cover: Option<crate::presentation::lazer::Cover>,
     ) -> Action {
         let version = (view.library_revision, index.generation());
         let changed = self.generation != Some(version);
@@ -233,6 +235,9 @@ impl Carousel {
         let background = skin
             .selection(interface.skin_priority())
             .image(ui.ctx(), crate::select_skin::Part::Panel);
+        let stable = interface.preset() == ritsu_contracts::interface::Preset::Stable;
+        let kind = (!stable && background.is_none())
+            .then(|| crate::presentation::lazer::Type::new(ui.ctx()));
         let open = selected.map(|(i, _)| i);
         let height = layout.height + open.map_or(0., |i| layout.sets[i].maps.len() as f32 * DIFF);
         let mut scroll = egui::ScrollArea::vertical()
@@ -304,6 +309,16 @@ impl Carousel {
                 );
                 rect.min.x += row.inset(selected, rect, bounds, scale);
                 let Some(id) = row.map_id() else {
+                    if let (Some(kind), paint::Row::Group(name)) = (&kind, row) {
+                        crate::presentation::lazer::group_panel(
+                            ui.painter(),
+                            kind,
+                            rect,
+                            scale,
+                            name,
+                        );
+                        return;
+                    }
                     row.paint(ui, view, rect, scale, 0., None);
                     return;
                 };
@@ -317,8 +332,18 @@ impl Carousel {
                     if hovered { 0.1 } else { 1. },
                     out_quint,
                 );
-                row.paint(ui, view, rect, scale, hover, background.as_ref());
                 let current = id == view.selected;
+                if let Some(kind) = &kind {
+                    let motion = crate::presentation::lazer::Motion {
+                        id: key,
+                        current,
+                        selected,
+                        hover,
+                    };
+                    row.paint_lazer(ui, kind, view, rect, scale, cover, motion);
+                } else {
+                    row.paint(ui, view, rect, scale, hover, background.as_ref());
+                }
                 let activate = || {
                     if current {
                         Action::Play

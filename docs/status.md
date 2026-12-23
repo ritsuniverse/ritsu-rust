@@ -218,6 +218,10 @@ Test GPU avec `--self-test-select <dossier-lazer> <nouveau-dossier> --settings`.
 
 Un état de sélection commun alimente les deux dispositions. Les copies versionnées restent dans settings.json du profil. Les positions des neuf composants servent au rendu et à la miniature. Voir [le guide](../README.md) et les tests de bascule dans song_select/tests.rs. Le cache de sélection est lié au skin. La liste lit son image de panneau. Le résolveur expose les autres ressources (statuts, boutons, décors) pour les présentations à venir. Aucun pack Classic intégré. La validation automatique vérifie l’état de préécoute, sans écoute physique.
 
+### Phase 3.5-A · Présentation Lazer de la sélection
+
+Le module `client/src/presentation/lazer.rs` dessine les panneaux, le bloc titre, les onglets, le fondu du fond et le bas de l’écran du modèle Lazer. Les emplacements, les zones de clic, les raccourcis et le dessin de Stable sont inchangés. Rendu validé par Nathan sur captures le 23 décembre 2026, en 1280 × 720, 1920 × 1080, 1920 × 820 et 1024 × 768. Seul le set sélectionné affiche sa jaquette. Les sons de sélection, la pulsation au rythme, la police de référence et les caractères japonais restent à raccorder. Le ressenti, le son, les raccourcis remappés, le changement d’échelle en direct et les performances n’ont pas été contrôlés.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.

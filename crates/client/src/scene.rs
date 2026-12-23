@@ -100,6 +100,7 @@ pub struct LibraryHeading {
     textures: TextureCache<egui::TextureHandle>,
     stats: RenderStats,
     cover: CoverLoader,
+    backdrop: crate::presentation::lazer::Backdrop,
 }
 
 impl Default for LibraryHeading {
@@ -139,6 +140,7 @@ impl Default for LibraryHeading {
             textures: TextureCache::default(),
             stats: RenderStats::default(),
             cover: CoverLoader::default(),
+            backdrop: Default::default(),
         }
     }
 }
@@ -195,6 +197,24 @@ impl LibraryHeading {
 
     pub fn update_cover(&mut self, ctx: &egui::Context, path: Option<&Path>, revision: u64) {
         self.cover.update(ctx, path, revision, &mut self.textures);
+    }
+
+    /// Current cover at a blur level, absent while it is decoded.
+    pub(crate) fn cover(&self, blur: f32) -> Option<(egui::Id, egui::TextureHandle)> {
+        let texture = self
+            .textures
+            .get(cover_level(blur_index(blur.clamp(0., 1.))))?;
+        let source = egui::Id::new((&self.cover.desired, self.cover.revision));
+        Some((source, texture.clone()))
+    }
+
+    pub(crate) fn draw_lazer_cover(&mut self, ui: &egui::Ui, bounds: egui::Rect, blur: f32) {
+        let latest = self.cover(blur);
+        if latest.is_none() && self.cover.attempted && self.cover.worker.is_none() {
+            self.backdrop.clear();
+        }
+        let painter = ui.painter().with_clip_rect(bounds);
+        self.backdrop.draw(&painter, bounds, latest);
     }
 
     pub fn draw_cover(&mut self, ui: &mut egui::Ui, bounds: egui::Rect, blur: f32) {

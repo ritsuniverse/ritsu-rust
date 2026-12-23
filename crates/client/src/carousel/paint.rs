@@ -110,6 +110,33 @@ impl Row<'_> {
         };
         ((offset + 124. * d * d) * s).min(rect.width() * 0.27)
     }
+    #[allow(clippy::too_many_arguments)]
+    pub fn paint_lazer(
+        self,
+        ui: &Ui,
+        kind: &crate::presentation::lazer::Type,
+        view: &View<'_>,
+        r: Rect,
+        s: f32,
+        cover: Option<crate::presentation::lazer::Cover>,
+        motion: crate::presentation::lazer::Motion,
+    ) {
+        use crate::presentation::lazer;
+        let p = ui.painter();
+        match self {
+            Self::Set(id, ids) => {
+                let stars = ids
+                    .iter()
+                    .map(|&i| view.maps[i].difficulty.map(|d| d.stars));
+                let cover = cover.filter(|_| motion.current);
+                lazer::set_panel(p, kind, r, s, &view.maps[id], stars, cover, motion);
+            }
+            Self::Difficulty(id) => {
+                lazer::difficulty_panel(p, kind, r, s, &view.maps[id], motion);
+            }
+            Self::Group(name) => lazer::group_panel(p, kind, r, s, name),
+        }
+    }
     pub fn paint(
         self,
         ui: &Ui,
