@@ -220,11 +220,13 @@ impl App {
             Action::Play | Action::Retry => self.start(audio, false)?,
             Action::Replay => self.start(audio, true)?,
             Action::Resume => {
+                self.game.invalidate_objects();
                 audio.resume();
                 audio.set_gameplay_input(!self.synthetic && self.playback.is_none());
                 self.screen = Screen::Playing
             }
             Action::Pause => {
+                self.game.invalidate_objects();
                 audio.pause();
                 self.screen = Screen::Paused;
                 self.debounce = live::KeyDebounce::default();
@@ -246,6 +248,7 @@ impl App {
                 self.screen = Screen::Select;
                 self.playback = None;
                 self.chart = None;
+                self.game.clear_objects();
                 self.frames.clear()
             }
             Action::None => {}
@@ -396,9 +399,10 @@ impl App {
         let now = self.game.input.ms;
         let objects = match (&self.chart, self.screen) {
             (Some(chart), Screen::Playing | Screen::Paused) if !self.ui.settings_open() => {
-                self.game.render_objects(chart, now)
+                self.game.prepare_objects(chart, now);
+                self.game.visible_objects()
             }
-            _ => Vec::new(),
+            _ => &[],
         };
         let view = View {
             cover: self
@@ -429,7 +433,7 @@ impl App {
             preempt_ms: self.chart.as_ref().map_or(1200., |c| c.preempt),
             radius: self.chart.as_ref().map_or(32., |c| c.radius),
             cursor: self.game.input.pos,
-            objects: &objects,
+            objects,
             timing: &self.game.timing,
             windows: self
                 .chart

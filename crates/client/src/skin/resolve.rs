@@ -280,6 +280,7 @@ impl Skin {
         self.decoded_bytes = self.decoded_bytes - replaced + image.len();
         asset.pixels = Some(size);
         self.report.assets.insert(name.into(), asset);
+        self.numbers.get_mut().unwrap().clear();
         self.sprites.insert(
             name.into(),
             Sprite {

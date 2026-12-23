@@ -1,10 +1,10 @@
 // LegacySkin.cs, LegacySongProgress and LegacyBarHitErrorMeter (ppy Pty Ltd, MIT).
 use super::*;
-use crate::skin::PreparedNumber;
+use crate::skin::{NumberSlot, PreparedNumber};
 use std::sync::Arc;
 
 enum Digits {
-    Sprites(PreparedNumber),
+    Sprites(Arc<PreparedNumber>),
     Text(Arc<egui::Galley>),
 }
 pub(super) struct Number {
@@ -14,11 +14,10 @@ pub(super) struct Number {
 impl Number {
     pub(super) fn measure(frame: &Frame<'_>, kind: HudKind, scale: f32) -> Self {
         let skin = frame.skin;
-        let stats = frame.view.stats;
-        let value = match kind {
-            Score => frame.animation.shown.to_string(),
-            Accuracy => format!("{:.2}%", stats.accuracy()),
-            Combo => format!("{}x", stats.combo),
+        let (slot, value) = match kind {
+            Score => (NumberSlot::Score, &frame.text.legacy_score.value),
+            Accuracy => (NumberSlot::Accuracy, &frame.text.accuracy.value),
+            Combo => (NumberSlot::Combo, &frame.text.combo.value),
             _ => unreachable!(),
         };
         let (prefix, overlap) = if kind == Combo {
@@ -26,10 +25,10 @@ impl Number {
         } else {
             (&skin.score_prefix, skin.score_overlap)
         };
-        let digits = match skin.prepare_number(&value, prefix, overlap, kind != Combo) {
+        let digits = match skin.cached_number(slot, value, prefix, overlap) {
             Some(sprites) => Digits::Sprites(sprites),
             None => Digits::Text(frame.painter.layout_no_wrap(
-                value,
+                value.clone(),
                 egui::FontId::monospace(31. * scale),
                 WHITE,
             )),
@@ -46,7 +45,6 @@ impl Number {
         match &self.digits {
             Digits::Sprites(sprites) => {
                 sprites.draw(
-                    frame.skin,
                     frame.painter,
                     origin,
                     self.scale,

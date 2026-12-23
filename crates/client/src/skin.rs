@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 const MAX_FILES: usize = 4096;
 const MAX_ARCHIVE: u64 = 512 * 1024 * 1024;
@@ -90,6 +91,7 @@ pub(super) struct Skin {
     pub combo_overlap: f32,
     animation_fps: f64,
     sprites: HashMap<String, Sprite>,
+    numbers: Mutex<Vec<Option<CachedNumber>>>,
     variants: HashMap<String, Vec<String>>,
     animation_counts: HashMap<String, usize>,
     sounds: BTreeMap<String, Vec<u8>>,
@@ -220,6 +222,7 @@ impl Skin {
         if self.uploaded {
             return;
         }
+        self.numbers.get_mut().unwrap().clear();
         self.uploaded = true;
         for (name, sprite) in &mut self.sprites {
             if let Some(image) = sprite.image.take() {
@@ -321,16 +324,56 @@ impl Skin {
         if self.hide_numbers {
             return true;
         }
-        self.draw_number(
-            painter,
+        let Some(digits) = self.cached_number(
+            NumberSlot::Circle(number),
             &number.to_string(),
             &self.number_prefix,
             self.number_overlap,
-            center,
-            scale,
-            opacity,
-            egui::Align2::CENTER_CENTER,
-        )
+        ) else {
+            return false;
+        };
+        digits.draw(painter, center, scale, opacity, egui::Align2::CENTER_CENTER);
+        true
+    }
+
+    pub(crate) fn cached_number(
+        &self,
+        slot: NumberSlot,
+        value: &str,
+        prefix: &str,
+        overlap: f32,
+    ) -> Option<Arc<PreparedNumber>> {
+        // Direct mapped, with dedicated HUD entries so circles cannot evict
+        // counters. Cache missing glyphs too, including partial legacy skins.
+        let index = match slot {
+            NumberSlot::Score => 0,
+            NumberSlot::Accuracy => 1,
+            NumberSlot::Combo => 2,
+            NumberSlot::Circle(n) => 3 + n % 32,
+        };
+        let mut entries = self.numbers.lock().unwrap();
+        if entries.len() <= index {
+            entries.resize_with(index + 1, || None);
+        }
+        let entry = &mut entries[index];
+        if let Some(hit) = entry
+            && hit.value == value
+            && hit.prefix == prefix
+            && hit.overlap == overlap
+        {
+            return hit.prepared.clone();
+        }
+        let fixed = matches!(slot, NumberSlot::Score | NumberSlot::Accuracy);
+        let prepared = self
+            .prepare_number(value, prefix, overlap, fixed)
+            .map(Arc::new);
+        *entry = Some(CachedNumber {
+            value: value.to_owned(),
+            prefix: prefix.to_owned(),
+            overlap,
+            prepared: prepared.clone(),
+        });
+        prepared
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -366,7 +409,7 @@ impl Skin {
     ) -> Option<Rect> {
         Some(
             self.prepare_number(number, prefix, overlap, fixed_digits)?
-                .draw(self, painter, anchor, scale, opacity, align),
+                .draw(painter, anchor, scale, opacity, align),
         )
     }
 
@@ -377,51 +420,70 @@ impl Skin {
         overlap: f32,
         fixed_digits: bool,
     ) -> Option<PreparedNumber> {
-        let names: Vec<_> = number
-            .chars()
-            .map(|digit| {
-                format!(
-                    "{prefix}-{}",
-                    match digit {
-                        '.' => "dot".into(),
-                        ',' => "comma".into(),
-                        '%' => "percent".into(),
-                        'x' => "x".into(),
-                        other => other.to_string(),
-                    }
-                )
-            })
-            .collect();
-        let mut sizes = names
-            .iter()
-            .map(|name| self.sprite_size(name))
-            .collect::<Option<Vec<_>>>()?;
         // LegacySpriteText fixes numeric advances to glyph 5, except punctuation.
-        if fixed_digits && let Some(reference) = self.sprite_size(&format!("{prefix}-5")) {
-            for (ch, size) in number.chars().zip(&mut sizes) {
-                if ch.is_ascii_digit() {
-                    size.x = reference.x;
-                }
+        // Store logical dimensions, not scaled bounds or texture handles.
+        let mut name = format!("{prefix}-");
+        let start = name.len();
+        let fixed = if fixed_digits {
+            name.push('5');
+            self.sprite_size(&name).map(|size| size.x)
+        } else {
+            None
+        };
+        let mut glyphs = Vec::with_capacity(number.len());
+        let mut width = 0.;
+        let mut height = 0_f32;
+        for digit in number.chars() {
+            name.truncate(start);
+            match digit {
+                '.' => name.push_str("dot"),
+                ',' => name.push_str("comma"),
+                '%' => name.push_str("percent"),
+                other => name.push(other),
             }
+            let sprite = self.sprites.get(&name)?;
+            let size = sprite.logical_size;
+            let advance = if digit.is_ascii_digit() {
+                fixed.unwrap_or(size.x)
+            } else {
+                size.x
+            };
+            width += advance;
+            height = height.max(size.y);
+            glyphs.push((
+                sprite.texture.as_ref().map(TextureHandle::id),
+                size,
+                advance,
+            ));
         }
-        let width = sizes.iter().map(|size| size.x).sum::<f32>()
-            - overlap * (names.len().saturating_sub(1)) as f32;
-        let height = sizes.iter().map(|size| size.y).fold(0., f32::max);
+        width -= overlap * glyphs.len().saturating_sub(1) as f32;
         if width <= 0. || height <= 0. {
             return None;
         }
         Some(PreparedNumber {
-            names,
-            sizes,
+            glyphs,
             overlap,
             size: vec2(width, height),
         })
     }
 }
 
+pub(crate) enum NumberSlot {
+    Score,
+    Accuracy,
+    Combo,
+    Circle(usize),
+}
+
+struct CachedNumber {
+    value: String,
+    prefix: String,
+    overlap: f32,
+    prepared: Option<Arc<PreparedNumber>>,
+}
+
 pub(crate) struct PreparedNumber {
-    names: Vec<String>,
-    sizes: Vec<Vec2>,
+    glyphs: Vec<(Option<egui::TextureId>, Vec2, f32)>,
     overlap: f32,
     size: Vec2,
 }
@@ -433,7 +495,6 @@ impl PreparedNumber {
 
     pub(crate) fn draw(
         &self,
-        skin: &Skin,
         painter: &Painter,
         anchor: Pos2,
         scale: f32,
@@ -443,15 +504,20 @@ impl PreparedNumber {
         let overlap = self.overlap * scale;
         let bound = align.anchor_size(anchor, self.size() * scale);
         let mut x = bound.left();
-        for (name, size) in self.names.iter().zip(&self.sizes) {
-            let w = size.x * scale;
-            skin.draw(
-                painter,
-                name,
-                Pos2::new(x + w * 0.5, bound.center().y),
-                scale,
-                Color32::WHITE.gamma_multiply(opacity),
-            );
+        let tint = Color32::WHITE.gamma_multiply(opacity);
+        for &(id, size, advance) in &self.glyphs {
+            let w = advance * scale;
+            if let Some(id) = id {
+                let center = Pos2::new(x + w * 0.5, bound.center().y);
+                painter.sprite(
+                    id,
+                    Rect::from_center_size(center, size * scale),
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+                    tint,
+                    0.,
+                    center,
+                );
+            }
             x += w - overlap;
         }
         bound
@@ -538,6 +604,60 @@ mod tests {
 
     fn fixture_ini() -> &'static [u8] {
         b"[General]\nName: Local fixture\nCursorExpand: 0\nCursorRotate: 0\nAnimationFramerate: 60\n[Colours]\nCombo1: 200, 190, 180 // note\nCombo2: 100,200,30\nSliderBorder: 80,80,80\nSliderBall: 90,100,110\n[Fonts]\nHitCirclePrefix: digits\nHitCircleOverlap: 15\n"
+    }
+
+    #[test]
+    fn number_cache_tracks_skin_metrics_uploads_and_slot_collisions() {
+        let dir = tempfile::tempdir().unwrap();
+        for (digit, width) in [(1, 12), (5, 20)] {
+            fs::write(
+                dir.path().join(format!("score-{digit}.png")),
+                png(width, 30),
+            )
+            .unwrap();
+        }
+        let mut skin = Skin::load(dir.path()).unwrap();
+        let score = |skin: &Skin| {
+            skin.cached_number(NumberSlot::Score, "11", "score", 2.)
+                .unwrap()
+        };
+        let first = score(&skin);
+        assert_eq!(first.size(), vec2(38., 30.));
+        assert_eq!(first.glyphs[0].1.x, 12.);
+        assert!(first.glyphs[0].0.is_none());
+        let ctx = Context::default();
+        skin.prepare(&ctx);
+        let uploaded = score(&skin);
+        assert!(uploaded.glyphs[0].0.is_some());
+        for _ in 0..1000 {
+            assert!(Arc::ptr_eq(&uploaded, &score(&skin)));
+        }
+        for n in 0..100 {
+            skin.cached_number(NumberSlot::Circle(n), &n.to_string(), "score", 0.);
+        }
+        assert_eq!(skin.numbers.lock().unwrap().len(), 35);
+        assert!(Arc::ptr_eq(&uploaded, &score(&skin)));
+        let combo = skin
+            .cached_number(NumberSlot::Combo, "11", "score", 2.)
+            .unwrap();
+        assert_eq!(combo.size(), vec2(22., 30.));
+        assert!(
+            skin.cached_number(NumberSlot::Score, "11", "missing", 2.)
+                .is_none()
+        );
+        assert_eq!(
+            skin.cached_number(NumberSlot::Score, "11", "score", 1.)
+                .unwrap()
+                .size()
+                .x,
+            39.
+        );
+        skin.replace_scorebar(image::RgbaImage::new(4, 4), 1)
+            .unwrap();
+        assert!(skin.numbers.lock().unwrap().is_empty());
+        assert!(!Arc::ptr_eq(&uploaded, &score(&skin)));
+        fs::write(dir.path().join("score-5.png"), png(25, 30)).unwrap();
+        assert_eq!(score(&Skin::load(dir.path()).unwrap()).size().x, 48.);
     }
 
     #[test]

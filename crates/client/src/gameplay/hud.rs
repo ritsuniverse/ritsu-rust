@@ -77,6 +77,66 @@ fn inherited(kind: HudKind, layout: Option<&HudLayout>) -> bool {
     layout.is_none_or(|layout| layout.inherits(zone))
 }
 
+// One entry per visible value, local to the gameplay or Workshop view.
+// Keep only formatted strings: font atlases, clips and transforms belong to
+// the current paint pass and must never leak across viewports.
+#[derive(Default)]
+struct Label {
+    key: Option<u64>,
+    value: String,
+}
+
+impl Label {
+    fn update(&mut self, key: u64, format: impl FnOnce() -> String) {
+        if self.key != Some(key) {
+            self.value = format();
+            self.key = Some(key);
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct HudText {
+    score: Label,
+    legacy_score: Label,
+    accuracy: Label,
+    combo: Label,
+    judgments: [Label; 4],
+    elapsed: Label,
+    total: Label,
+}
+
+impl HudText {
+    fn update(&mut self, view: &GameplaySnapshot<'_>, shown: u64, legacy: bool, argon: bool) {
+        let stats = view.stats;
+        let accuracy = stats.accuracy();
+        self.accuracy
+            .update(accuracy.to_bits().into(), || format!("{accuracy:.2}%"));
+        self.combo
+            .update(stats.combo.into(), || format!("{}x", stats.combo));
+        if legacy {
+            self.legacy_score.update(shown, || shown.to_string());
+        }
+        if argon {
+            self.score
+                .update(stats.score, || format!("{:08}", stats.score));
+            for (label, count) in
+                self.judgments
+                    .iter_mut()
+                    .zip([stats.n300, stats.n100, stats.n50, stats.misses])
+            {
+                label.update(count.into(), || count.to_string());
+            }
+            for (label, ms) in [
+                (&mut self.elapsed, view.time_ms),
+                (&mut self.total, view.duration_ms),
+            ] {
+                label.update((ms.max(0.) / 1000.) as u64, || duration(ms));
+            }
+        }
+    }
+}
+
 struct Frame<'a> {
     painter: &'a Painter,
     skin: &'a Skin,
@@ -84,6 +144,7 @@ struct Frame<'a> {
     field: Rect,
     view: &'a GameplaySnapshot<'a>,
     animation: &'a LegacyAnimation,
+    text: &'a HudText,
     opacity: f32,
 }
 
@@ -95,6 +156,7 @@ pub(super) fn hud<'a>(
     field: Rect,
     view: &'a GameplaySnapshot<'a>,
     animation: &'a LegacyAnimation,
+    text: &'a mut HudText,
     layout: Option<&'a HudLayout>,
     pieces: &'a PieceSkins,
     mut items: Option<&mut Vec<Item>>,
@@ -102,7 +164,16 @@ pub(super) fn hud<'a>(
     if !screen.is_positive() {
         return;
     }
+    // Imported nodes may use either skin independently of the base skin.
+    let mixed = layout.is_some_and(|layout| !layout.nodes.is_empty());
+    text.update(
+        view,
+        animation.shown,
+        skin.active || mixed,
+        !skin.active || mixed,
+    );
     let frame = Frame {
+        text,
         painter,
         skin,
         screen,
@@ -254,6 +325,7 @@ impl Part<'_> {
             Drawing::Argon => argon::draw(
                 painter,
                 frame.view,
+                frame.text,
                 self.kind,
                 Region::new(rect),
                 s,

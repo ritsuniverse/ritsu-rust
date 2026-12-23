@@ -1,6 +1,8 @@
 //! One native render run in a fresh process. Only the requested new report
 //! survives. No profile, linked library, audio output or gameplay inputs.
 use super::*;
+mod diagnostics;
+use diagnostics::Diagnostics;
 use ritsu_framework::render;
 use std::{path::Path, time::Instant};
 
@@ -119,7 +121,12 @@ struct Samples {
 }
 
 impl Samples {
-    fn report(&mut self, replay: &Replay, size: [u32; 2]) -> Result<serde_json::Value, String> {
+    fn report(
+        &mut self,
+        replay: &Replay,
+        size: [u32; 2],
+        diagnostics: Option<&Diagnostics>,
+    ) -> Result<serde_json::Value, String> {
         replay.verify()?;
         let n = self.intervals.len();
         if n < 100 {
@@ -157,8 +164,12 @@ impl Samples {
                 });
                 let rank = (99 * count).div_ceil(100) - 1;
                 let p99 = *part.select_nth_unstable_by(rank, f64::total_cmp).1;
-                timeline.push(serde_json::json!({"from_ms":from, "until_ms":elapsed_ms,
-                    "fps":1000. * count as f64 / (elapsed_ms - from), "p99_ms":p99, "pacing":timing}));
+                let mut row = serde_json::json!({"from_ms":from, "until_ms":elapsed_ms,
+                    "fps":1000. * count as f64 / (elapsed_ms - from), "p99_ms":p99, "pacing":timing});
+                if let Some(d) = diagnostics {
+                    row["diagnostics"] = d.report(timeline.len(), part);
+                }
+                timeline.push(row);
                 from = elapsed_ms;
                 first = end;
             }
@@ -250,6 +261,7 @@ pub fn run() -> Result<(), String> {
     let mut last = None;
     let mut size = [0; 2];
     let mut samples = Samples::default();
+    let mut diagnostics = Diagnostics::requested();
     let (tx, rx) = std::sync::mpsc::channel();
     let mut options = settings::options(&replay.app.settings);
     options.precise_without_audio = precise;
@@ -304,13 +316,20 @@ pub fn run() -> Result<(), String> {
                     samples.gpu_sum += ms;
                     samples.gpu_samples += 1;
                 }
+                if let Some(diagnostics) = &mut diagnostics {
+                    diagnostics.observe(
+                        &samples,
+                        origin,
+                        (now - origin).as_secs_f64() * 1000. >= replay.end_ms,
+                    );
+                }
             }
             (now - origin).as_secs_f64() * 1000.
         };
         replay.app.game.sounds.clear();
         replay.app.advance_replay(ms.min(replay.end_ms));
         if start.is_some() && ms >= replay.end_ms {
-            return finish(samples.report(&replay, size));
+            return finish(samples.report(&replay, size, diagnostics.as_ref()));
         }
         let _ = replay.app.draw(ctx);
         // Every measured interval starts at a prepared frame. The final callback
@@ -477,7 +496,8 @@ mod tests {
             ..Samples::default()
         };
         samples.intervals.extend([9., 11.]);
-        let report = samples.report(&replay, [1280, 720]).unwrap();
+        let report = samples.report(&replay, [1280, 720], None).unwrap();
+        assert!(report["timeline"][0].get("diagnostics").is_none());
         assert_eq!(report["judgements"], 16);
         assert_eq!(report["timeline"][0]["until_ms"], 218.);
         assert_eq!(report["p99_ms"], 1.);
@@ -488,7 +508,7 @@ mod tests {
         assert!(report["timeline"][0]["pacing"].is_null());
         replay.app.settings.fps = 1000;
         samples.waits = vec![0.25; 200];
-        let timed = samples.report(&replay, [1280, 720]).unwrap();
+        let timed = samples.report(&replay, [1280, 720], None).unwrap();
         let timing = &timed["timeline"][0]["pacing"];
         assert_eq!(timing["wait_ms"], 0.25);
         assert_eq!(timing["over_budget_frames"], 2);

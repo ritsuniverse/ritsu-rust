@@ -3,6 +3,7 @@
 use super::{Skin, WHITE, alpha, shade};
 use egui::{Color32, ColorImage, Pos2, Rect, TextureHandle, TextureOptions};
 use ritsu_framework::render::Painter;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Style {
@@ -81,6 +82,9 @@ impl Style {
 /// CPU-side slider work for the last completed draw of one view.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SliderMetrics {
+    pub live_projections: usize,
+    pub projected_points: usize,
+    pub projection_hits: usize,
     pub live_textures: usize,
     pub created: usize,
     pub partial_updates: usize,
@@ -90,46 +94,165 @@ pub struct SliderMetrics {
 
 #[derive(Default)]
 pub(super) struct Cache {
-    tracks: Vec<Track>,
+    projections: Vec<Projection>,
+    scratch: Vec<Pos2>,
     pending: SliderMetrics,
     pub(super) last: SliderMetrics,
 }
 
-struct Track {
+struct Projection {
     start: f64,
+    field: Rect,
+    // Retain the Arc so the allocator cannot recycle its address for a new curve.
+    path: Arc<[[f32; 2]]>,
+    points: Vec<Pos2>,
+    bounds: Rect,
+    visible: Vec<Pos2>,
+    cut: Option<Cut>,
+    track: Option<Track>,
+    used: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Cut {
+    Full,
+    Through(usize, Pos2),
+    From(usize, Pos2),
+}
+
+pub(super) struct Slider<'a> {
+    projection: &'a mut Projection,
+    scratch: &'a mut Vec<Pos2>,
+    metrics: &'a mut SliderMetrics,
+}
+
+struct Track {
     bounds: Rect,
     style: Style,
+    size: [usize; 2],
+    scale: f32,
     texture: TextureHandle,
     palette: Vec<Color32>,
-    points: Vec<Pos2>,
-    used: bool,
 }
 
 impl Cache {
     pub(super) fn finish_frame(&mut self) {
-        self.tracks
-            .retain_mut(|track| std::mem::take(&mut track.used));
+        self.projections.retain_mut(|p| std::mem::take(&mut p.used));
         self.last = std::mem::take(&mut self.pending);
-        self.last.live_textures = self.tracks.len();
+        self.last.live_projections = self.projections.len();
+        self.last.live_textures = self
+            .projections
+            .iter()
+            .filter(|p| p.track.is_some())
+            .count();
+    }
+
+    pub(super) fn project(
+        &mut self,
+        field: Rect,
+        start: f64,
+        path: &Arc<[[f32; 2]]>,
+    ) -> Slider<'_> {
+        let projection = match self.projections.iter().position(|p| {
+            !p.used && p.start == start && p.field == field && Arc::ptr_eq(&p.path, path)
+        }) {
+            Some(i) => {
+                self.pending.projection_hits += 1;
+                &mut self.projections[i]
+            }
+            None => {
+                self.pending.projected_points += path.len();
+                let points: Vec<_> = path
+                    .iter()
+                    .map(|&[x, y]| super::point(field, x, y))
+                    .collect();
+                self.projections.push(Projection {
+                    start,
+                    field,
+                    path: path.clone(),
+                    bounds: Rect::from_points(&points),
+                    points,
+                    visible: Vec::new(),
+                    cut: None,
+                    track: None,
+                    used: false,
+                });
+                self.projections.last_mut().unwrap()
+            }
+        };
+        projection.used = true;
+        Slider {
+            projection,
+            scratch: &mut self.scratch,
+            metrics: &mut self.pending,
+        }
+    }
+}
+
+impl<'a> Slider<'a> {
+    pub(super) fn points(&self) -> &[Pos2] {
+        &self.projection.points
     }
 
     pub(super) fn draw(
+        self,
+        painter: &Painter,
+        style: Style,
+        cut: Cut,
+        opacity: f32,
+    ) -> &'a [Pos2] {
+        let p = self.projection;
+        // Keep all original samples for ball timing. Only the visible path is
+        // deduplicated, after clipping, just like the unprojected animation.
+        let changed = if p.cut == Some(cut) {
+            None
+        } else {
+            let next = self.scratch;
+            next.clear();
+            match cut {
+                Cut::Full => next.extend_from_slice(&p.points),
+                Cut::Through(i, tip) => {
+                    next.extend_from_slice(&p.points[..=i]);
+                    next.push(tip);
+                }
+                Cut::From(i, tip) => {
+                    next.extend_from_slice(&p.points[i..]);
+                    next[0] = tip;
+                }
+            }
+            next.dedup();
+            p.cut = Some(cut);
+            std::mem::swap(&mut p.visible, next);
+            if p.track.is_some() {
+                changed_bounds(next, &p.visible)
+            } else {
+                None
+            }
+        };
+        p.track = p.draw_track(painter, style, changed, opacity, self.metrics);
+        &p.visible
+    }
+}
+
+impl Projection {
+    fn draw_track(
         &mut self,
         painter: &Painter,
-        start: f64,
-        bounds: Rect,
         style: Style,
-        points: &[Pos2],
+        changed: Option<Rect>,
         opacity: f32,
-    ) {
-        if style.radius <= 0. || !bounds.is_finite() {
-            return;
+        metrics: &mut SliderMetrics,
+    ) -> Option<Track> {
+        let bounds = self.bounds;
+        let points = &self.visible;
+        if points.len() < 2 || style.radius <= 0. || !bounds.is_finite() {
+            return None;
         }
         let bounds = bounds
             .expand(style.radius + 2.)
             .intersect(painter.clip_rect());
         if !bounds.is_positive() {
-            return;
+            return None;
         }
         // Keep the entire path in a fixed texture while snaking. Clip before
         // allocating so extreme control points cannot grow the backing store.
@@ -148,38 +271,38 @@ impl Cache {
             radius: style.radius * scale,
             ..style
         };
-        let track = match self.tracks.iter().position(|t| {
-            !t.used
-                && t.start == start
-                && t.bounds == bounds
-                && t.style == style
-                && t.texture.size() == size
-        }) {
-            Some(i) => {
-                self.pending.cache_hits += 1;
-                &mut self.tracks[i]
+        let (mut track, changed) = match self.track.take() {
+            Some(t)
+                if t.bounds == bounds && t.style == style && t.size == size && t.scale == scale =>
+            {
+                metrics.cache_hits += 1;
+                (t, changed)
             }
-            None => {
-                self.pending.created += 1;
+            _ => {
+                metrics.created += 1;
                 let texture = ctx.load_texture(
                     "slider",
                     ColorImage::new(size, Color32::TRANSPARENT),
                     TextureOptions::LINEAR,
                 );
-                self.tracks.push(Track {
-                    start,
-                    bounds,
-                    style,
-                    texture,
-                    palette: style.palette(),
-                    points: Vec::new(),
-                    used: false,
-                });
-                self.tracks.last_mut().unwrap()
+                (
+                    Track {
+                        bounds,
+                        style,
+                        texture,
+                        size,
+                        scale,
+                        palette: style.palette(),
+                    },
+                    Some(if self.cut == Some(Cut::Full) {
+                        self.bounds
+                    } else {
+                        Rect::from_points(points)
+                    }),
+                )
             }
         };
-        track.used = true;
-        if let Some(changed) = changed_bounds(&track.points, points) {
+        if let Some(changed) = changed {
             let to_pixel = |p: Pos2| ((p - bounds.min) * scale).to_pos2();
             let dirty = Rect::from_min_max(to_pixel(changed.min), to_pixel(changed.max))
                 .expand(style.radius + 1.);
@@ -188,8 +311,8 @@ impl Cache {
             let w = (dirty.right().ceil() as usize).min(size[0]) - x;
             let h = (dirty.bottom().ceil() as usize).min(size[1]) - y;
             if w > 0 && h > 0 {
-                self.pending.partial_updates += 1;
-                self.pending.rasterized_pixels += w * h;
+                metrics.partial_updates += 1;
+                metrics.rasterized_pixels += w * h;
                 let offset = egui::vec2(x as f32, y as f32);
                 let image = raster(
                     [w, h],
@@ -201,8 +324,6 @@ impl Cache {
                     .texture
                     .set_partial([x, y], image, TextureOptions::LINEAR);
             }
-            track.points.clear();
-            track.points.extend_from_slice(points);
         }
         painter.image(
             track.texture.id(),
@@ -210,6 +331,7 @@ impl Cache {
             Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
             alpha(WHITE, opacity),
         );
+        Some(track)
     }
 }
 
@@ -344,28 +466,25 @@ mod tests {
         let ctx = egui::Context::default();
         let mut cache = Cache::default();
         let path = [pos2(20., 20.), pos2(180., 20.), pos2(200., 20.)];
-        let mut frame = |points: &[Pos2], opacity| {
+        let source = Arc::from(path.map(|p| [p.x, p.y]));
+        let field = Rect::from_min_size(Pos2::ZERO, egui::vec2(512., 384.));
+        let mut frame = |cut, opacity| {
             ctx.run(Default::default(), |ctx| {
                 let painter = Painter::new(ctx.layer_painter(egui::LayerId::background()));
-                cache.draw(
-                    &painter,
-                    0.,
-                    Rect::from_points(&path),
-                    legacy(),
-                    points,
-                    opacity,
-                );
+                cache
+                    .project(field, 0., &source)
+                    .draw(&painter, legacy(), cut, opacity);
                 cache.finish_frame();
             })
             .textures_delta
         };
-        let _ = frame(&path, 0.2);
-        assert!(frame(&path, 0.8).set.is_empty());
-        let update = frame(&path[..2], 1.);
+        let _ = frame(Cut::Full, 0.2);
+        assert!(frame(Cut::Full, 0.8).set.is_empty());
+        let update = frame(Cut::Through(1, path[1]), 1.);
         assert_eq!(update.set.len(), 1);
         assert!(update.set[0].1.pos.unwrap()[0] > 140);
         assert!(update.set[0].1.image.size()[0] < 50);
-        let update = frame(&path[1..], 1.);
+        let update = frame(Cut::From(1, path[1]), 1.);
         // The outermost pixel is transparent padding outside the antialias fringe.
         assert_eq!(update.set[0].1.pos.unwrap()[0], 1);
     }

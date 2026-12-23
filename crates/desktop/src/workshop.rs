@@ -211,22 +211,22 @@ impl Head {
             );
             self.game.sounds.clear();
             if tick < target {
-                let objects = self.game.render_objects(chart, time);
+                self.game.prepare_objects(chart, time);
                 visuals.advance(
                     &mut self.state,
                     rect,
-                    &timeline.snapshot(&self.game, &objects),
+                    &timeline.snapshot(&self.game, self.game.visible_objects()),
                 );
             }
         }
         self.tick = Some(target);
-        let objects = self.game.render_objects(chart, self.game.input.ms);
+        self.game.prepare_objects(chart, self.game.input.ms);
         self.state.set_editing(true);
         visuals.draw_view(
             ctx,
             &mut self.state,
             rect,
-            &timeline.snapshot(&self.game, &objects),
+            &timeline.snapshot(&self.game, self.game.visible_objects()),
         );
     }
 }

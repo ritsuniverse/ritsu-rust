@@ -99,6 +99,23 @@ Depuis la racine du dépôt, ces commandes produisent un fichier JSON par passag
 
 Accepte `dx12` ou `vulkan`, une cible de 30 à 1 000, `--precise` uniquement à 1 000, puis une map et éventuellement son replay v2. La variable `RITSU_BENCH_SKIN` choisit un skin local. Comparer les mêmes dimensions et les mêmes `replay_id` avec `verified` actif. Examiner les intervalles p01, médian et p99 en plus de la cadence moyenne. Dans chaque seconde du rapport, `pacing.wait_ms` mesure la durée moyenne dans le limiteur, sommeil et réveil tardif compris. `outside_wait_ms` regroupe le reste de l’intervalle, dont la présentation et les délais de planification. `over_budget_frames` compte les intervalles dont cette partie atteint déjà la période cible. Le test mesure les passages du rendu côté application, sans mesure du rafraîchissement physique de l’écran.
 
+### Comparer deux exécutables Windows
+
+Conserver le premier exécutable avant de recompiler. Depuis PowerShell 7, lancer par exemple les trois séries avec un nouveau dossier de sortie.
+
+```powershell
+Copy-Item target/release/ritsu-desktop.exe target/before.exe
+# Après les modifications
+cargo build --release --locked -p ritsu-desktop
+./tools/compare-builds.ps1 -Before target/before.exe -After target/release/ritsu-desktop.exe -Output target/mesure-01 -Modes precise,standard,unlimited -Nvidia
+```
+
+Le script lance quatre processus successifs par mode, dans l’ordre avant, après, après, avant. Il vérifie la carte, les entrées du replay, les résultats, le backend, le GPU et la taille par mode. Par défaut, il utilise Turns et sa trace parfaite, Argon et Vulkan, en mode précis puis illimité. Les options comprennent `-Map`, `-Replay` (enregistrement v2 de cette map), `-Skin` (chemin), `-Backend dx12`. Le mode standard et le mode précis ciblent 1 000 FPS en fenêtre. L’illimité utilise le plein écran. Comparer les versions **au sein d’un mode**.
+
+Ouvrir `index.html` dans le dossier de sortie. Le rapport fonctionne hors ligne. Choisir la métrique et le passage pour voir les variations par seconde. Les liens du tableau ouvrent les JSON bruts. `runs.json` contient les empreintes des binaires et les relevés matériels. Retirer `-Nvidia` sans nvidia-smi. Cette option échantillonne le GPU 0 entier toutes les 500 ms environ, en parallèle des deux versions. Les horodatages du pilote sont rapprochés du lancement du processus et du début de la mesure. La résolution temporelle ne permet pas d’attribuer un pic à une image donnée. Ajouter `-CheckFocus` pour savoir si la fenêtre du test est au premier plan lors des relevés espacés de 500 ms. Seuls le temps relatif et un booléen sont conservés. Une perte de focus émet un avertissement et le passage reste dans le rapport.
+
+Pour un seul passage avec l’un des deux workers, définir `$env:RITSU_BENCH_NVIDIA='1'` avant son lancement, puis retirer la variable. `timeline[].diagnostics` donne par tranche la préparation CPU, les mesures GPU disponibles, les octets de géométrie écrits par image, le pire intervalle, les FPS du centile lent et un relevé NVIDIA si disponible (Windows, 1 Hz). La comparaison de versions désactive cette collecte interne pendant les essais pour employer la même méthode sur les deux binaires.
+
 ### Atelier de gameplay
 
 Sélectionner une difficulté, puis **Workshop** dans la barre du haut ou **Settings → Appearance → Open workshop**. L’atelier reprend le dernier replay local v2 s’il existe, sinon une visée générée. La lecture reste muette et indépendante de la partie. **Classic / Studio** essaie deux palettes de l’atelier pour la session. Le gameplay reste habillé par le skin.

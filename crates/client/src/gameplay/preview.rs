@@ -129,6 +129,9 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
     assert_eq!(a.counters, b.counters);
     assert_eq!(b.previous_note.as_ref().unwrap().start, 100.);
     assert_eq!(a.slider_metrics().live_textures, 1);
+    assert_eq!(a.slider_metrics().projected_points, 0);
+    assert_eq!(a.slider_metrics().projection_hits, 1);
+    assert_eq!(b.slider_metrics().projected_points, 3);
     assert_eq!(a.slider_metrics().cache_hits, 1);
     assert_eq!(b.slider_metrics().created, 1);
     assert_eq!(b.slider_metrics().partial_updates, 1);
@@ -169,4 +172,61 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
     assert_eq!(b.slider_metrics().partial_updates, 0);
     assert_eq!(b.slider_metrics().rasterized_pixels, 0);
     assert_eq!(b.slider_metrics().cache_hits, 1);
+}
+
+#[test]
+fn slider_projection_tracks_curve_identity_field_and_lifetime() {
+    let ctx = Context::default();
+    let game = Gameplay::default();
+    let settings = Settings {
+        snake_out: true,
+        ..Default::default()
+    };
+    let stats = Stats::default();
+    let mut state = GameplayState::default();
+    let mut draw = |screen, notes: &[Object], t| {
+        let _ = ctx.run(Default::default(), |ctx| {
+            game.draw_view(
+                ctx,
+                &mut state,
+                screen,
+                &snapshot(&settings, &stats, notes, t),
+            );
+        });
+        state.slider_metrics()
+    };
+    let mut notes = [Object {
+        pos: [40., 125.],
+        start: 100.,
+        end: 1000.,
+        number: 1,
+        combo_index: 0,
+        map_colour: None,
+        kind: Kind::Slider {
+            path: [[40., 125.], [40., 125.], [120., 225.], [200., 225.]].into(),
+            repeats: 1,
+            tick_positions: vec![[120., 225.]],
+        },
+    }];
+    let screen = Rect::from_min_size(Pos2::ZERO, vec2(640., 480.));
+    assert_eq!(draw(screen, &notes, 100.).projected_points, 4);
+    let animated = draw(screen, &notes, 500.);
+    assert_eq!(animated.projection_hits, 1);
+    assert_eq!(animated.partial_updates, 1);
+    assert_eq!(draw(screen, &notes, 500.).partial_updates, 0);
+    let bigger = Rect::from_min_size(Pos2::ZERO, vec2(800., 600.));
+    assert_eq!(draw(bigger, &notes, 500.).projected_points, 4);
+    let moved = bigger.translate(vec2(1., 2.));
+    assert_eq!(draw(moved, &notes, 500.).projected_points, 4);
+    // Same start, number of samples and bounds, different interior.
+    if let Kind::Slider { path, .. } = &mut notes[0].kind {
+        Arc::make_mut(path)[2] = [120., 125.];
+    }
+    let replaced = draw(moved, &notes, 500.);
+    assert_eq!(replaced.projected_points, 4);
+    assert_eq!(replaced.live_projections, 1);
+    assert_eq!(replaced.created, 1);
+    assert_eq!(draw(moved, &notes, 499.).projected_points, 4);
+    assert_eq!(draw(moved, &[], 501.).live_projections, 0);
+    assert_eq!(draw(moved, &notes, 502.).projected_points, 4);
 }

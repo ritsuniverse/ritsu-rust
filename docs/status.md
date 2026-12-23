@@ -131,6 +131,25 @@ Sur Turns et WhiteCat 2.1 old-blue en Vulkan fenêtré 1280 × 800, la cible de 
 
 La préparation des textures de skins applique désormais la prémultiplication dans l’espace de mélange des surfaces testées. La vérification couvre les 256 valeurs d’alpha sur quatre fonds. Une comparaison visuelle de deux enregistrements du même replay montre des halos plus discrets. La parité exacte avec les captures C# reste à mesurer.
 
+### Phase 3.3.1 · Mesure avant et après le 23 décembre 2026
+
+Les caches et leurs conditions d’invalidation sont décrits dans [le guide du rendu](rendering.md#phase-331--réutiliser-le-travail-entre-images). Les deux maxima du score sont préparés par difficulté chargée. Le bouton Retry recharge encore la difficulté. Le suivi du premier plan et les mesures NVIDIA du comparateur sont facultatifs.
+
+Comparaison Windows release de `8b43f6b` et du paquet 3.3.1. Vulkan sur GeForce RTX 3060 Laptop, WhiteCat 2.1 old-blue, First Light / Turns, replay `2d8408d4c5c98390`, 1 810 entrées, 1 000 000 points, combo 25. Chaque mode utilise quatre passages avant, après, après, avant. Préchauffage de 2 s puis environ 13,65 s sans audio. Moyennes des deux passages par version, en conservant les chutes.
+
+| Mode | FPS avant → après | p99 en ms | Préparation CPU en µs | Géométrie en octets/image | GPU entier en W |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 000 précis, 1280 × 800 | 996,0 → 995,2 | 1,23 → 1,29 | 120,0 → 113,0 | 9 975 → 919 | 38,7 → 38,6 |
+| 1 000 standard, 1280 × 800 | 987,2 → 803,4 | 1,51 → 6,43 | 130,7 → 119,1 | 9 975 → 899 | 38,7 → 38,8 |
+| Illimité, plein écran 1920 × 1080 | 2 037,1 → 1 853,2 | 1,48 → 2,51 | 104,6 → 88,2 | 9 926 → 429 | 42,4 → 41,9 |
+| 1 000 standard, contrôle du focus séparé | 997,2 → 981,6 | 1,43 → 1,58 | 120,6 → 118,6 | 9 974 → 916 | 39,0 → 39,1 |
+
+En standard, le passage 07 descend à 92–94 FPS après 9 s. La quasi-totalité des 10,7 à 10,9 ms par image est passée hors du limiteur. Aucun signal thermique dans cette série. Dans la répétition séparée avec contrôle du premier plan, le passage 03 perd le focus lors de 5 relevés sur 27. Le focus de la première série est inconnu.
+
+En illimité, les 108 relevés ont le signal de limitation thermique logicielle actif. La mémoire descend à 810 MHz sur 13 des 54 relevés après et aucun des 54 avant. Chacune des cinq tranches sous 800 FPS après inclut un tel relevé. Un essai exploratoire antérieur avait aussi rencontré cet état sur l’ancien exécutable. Le temps médian de l’image passe de 0,394 à 0,360 ms mais les images longues pénalisent la moyenne. Ce test montre moins de transferts et une préparation CPU plus rapide. Il ne démontre ni hausse globale des FPS ni baisse reproductible de la consommation. Les octets de textures restent hors mesure. Confirmer sur une map longue, au premier plan et à état thermique comparable, en isolant chaque cache.
+
+Les vérifications couvrent fmt, Clippy strict, 140 tests unitaires hors test pilote, un doctest, test pilote lancé séparément et 12 scénarios du comparateur C# sans divergence. Les MP4 de 411 images issus du même replay ont le même SHA-256. Sur les 15 captures Vulkan du Workshop, les seules différences se situent dans le rectangle du bouton Reset et de son survol, hors des aperçus. Les captures n’établissent pas la parité visuelle avec le client C#.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.

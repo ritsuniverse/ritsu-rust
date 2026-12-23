@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ritsu · Mesures du replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:36px 22px 60px;max-width:1090px;background:#12121a;color:#eeeef6;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+b,a,.new{color:#ff83b6}.old{color:#9fc6ff}h1{font-size:clamp(28px,5vw,46px);margin:12px 0 0;letter-spacing:-.04em}
+h2{font-size:19px;margin:27px 0 12px}p,small,summary{color:#b4b1c8}p{margin:5px 0 20px}
+button,select{font:inherit;background:#262532;color:inherit;border:1px solid #474457;padding:8px 14px;border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:#ff83b6;color:#241321;border-color:transparent;font-weight:600}
+section,.table{border:1px solid #323140;border-radius:14px;background:#1c1c28;overflow:auto}
+section{padding:18px;margin-top:16px}svg{width:100%;display:block;min-width:540px}text{fill:#b4b1c8;font-size:13px}
+table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:9px 16px;border-bottom:1px solid #333340}
+th{font-size:13px;color:#b4b1c8}td:first-child,th:first-child{text-align:left}tr:last-child td{border:none}
+details{margin-top:22px;overflow-wrap:anywhere}summary{cursor:pointer}a{text-decoration:none}a:hover{text-decoration:underline}
+</style>
+<header><b>RITSU　/　BENCHMARK LOCAL</b><span id="api"></span></header>
+<h1 id="title"></h1><p id="subtitle"></p>
+<nav id="modes"></nav>
+<section>
+<div class="legend"><div><select id="measure" aria-label="Mesure par seconde"></select> <select id="pass" aria-label="Passage"></select></div><span><span class="old">● Avant</span>　<span class="new">● Après</span></span></div>
+<svg viewBox="0 0 960 245" role="img" aria-label="Évolution au cours du replay"></svg>
+<small id="hint"></small>
+</section>
+<h2>Moyennes par version</h2>
+<div class="table"><table id="mean"></table></div>
+<h2>Passages dans l’ordre de mesure</h2>
+<div class="table"><table id="runs"></table></div>
+<p>Ouvre un numéro pour consulter ses données brutes. Chaque passage a le même poids. Le p99 correspond au temps sous lequel se situent 99 % des images de ce passage.</p>
+<details><summary>Protocole, limites et empreintes</summary>
+<p id="info"></p>
+<p>Le replay tourne sans audio ni entrée physique. La préparation CPU couvre le traitement du replay et la construction de la scène. La durée GPU échantillonne la passe de rendu. Les transferts mesurés couvrent les sommets et indices du moteur, hors textures, uniformes et primitives egui.</p>
+<p>Les relevés NVIDIA facultatifs couvrent tout le GPU 0. Un échantillon toutes les 500 ms environ, aligné sur l’heure de démarrage du processus. Une limitation thermique correspond au signal logiciel du pilote. Les autres applications peuvent influencer ces mesures. Aucun envoi réseau.</p>
+<small id="hash"></small></details>
+<script>
+const data = __RITSU_JSON__;
+const $ = id=>document.getElementById(id);
+const base=data.runs[0].result;
+const label={precise:'1 000 FPS précis',standard:'1 000 FPS standard',unlimited:'Illimité'};
+const avg=list=>{const a=list.filter(Number.isFinite);return a.length?a.reduce((s,n)=>s+n,0)/a.length:null};
+const fmt=(x,n=1)=>Number.isFinite(x)?x.toLocaleString('fr-FR',{minimumFractionDigits:n,maximumFractionDigits:n}):'—';
+const pct=(a,b)=>a&&b!=null?((b>a?'+':'')+fmt(100*b/a-100)+' %'):'—';
+const gpu=(r,key)=>avg(r.gpu0.map(s=>s[key]));
+const metrics=[
+ ['Cadence · FPS',r=>r.result.fps,1],
+ ['Temps médian · ms',r=>r.result.p50_ms,3],
+ ['Temps p99 · ms',r=>r.result.p99_ms,3],
+ ['1 % les plus lents · FPS',r=>r.result.low_1_fps,1],
+ ['Préparation CPU · µs',r=>r.result.cpu_prepare_ms*1000,1],
+ ['Passe GPU · µs',r=>r.result.gpu_ms==null?null:r.result.gpu_ms*1000,1],
+ ['Géométrie écrite · octets/image',r=>r.bytes,0],
+ ['Fenêtre au premier plan · % des relevés',r=>avg((r.focus||[]).map(s=>s.active?100:0)),1],
+ ['Puissance · W',r=>gpu(r,'watts'),1],
+ ['Température · °C',r=>gpu(r,'temp'),1],
+ ['Utilisation GPU · %',r=>gpu(r,'utilization'),1],
+ ['Fréquence GPU · MHz',r=>gpu(r,'mhz'),0],
+ ['Fréquence mémoire · MHz',r=>gpu(r,'memory'),0],
+ ['Limitation thermique · % des relevés',r=>avg(r.gpu0.map(s=>s.thermal==='Active'?100:s.thermal==='Not Active'?0:null)),1]
+];
+const charts={'Cadence · FPS':'fps','Hors limiteur · ms':'outside_wait_ms','Attente · ms':'wait_ms','Premier plan · %':'active','Temps p99 · ms':'p99_ms','Puissance · W':'watts','Température · °C':'temp','Fréquence GPU · MHz':'mhz','Mémoire · MHz':'memory','Utilisation GPU · %':'utilization'};
+const colors=['#9fc6ff','#ff83b6'];
+const groups=['before','after'];
+$('title').textContent=base.title+'  /  '+base.version;
+$('api').textContent=base.backend+' · '+base.adapter;
+$('info').textContent='Ordre avant / après / après / avant. Préchauffage de '+base.warmup_ms+' ms. Replay '+base.replay_id+' · '+base.replay_frames+' entrées · '+fmt(base.score,0)+' points · combo '+base.combo+'. Carte '+base.map_id;
+$('hash').textContent='SHA-256 avant '+data.before+' • après '+data.after;
+let rows;
+function plot(){
+ const key=$('measure').value;
+ const selected=$('pass').value;
+ const subset=rows.filter(r=>!selected||r.name===selected);
+ const series=groups.map(build=>subset[0].result.timeline.map((part,i)=>avg(subset.filter(r=>r.build===build).map(r=>{
+   const t=r.result.timeline[i];
+   if(!t)return null;
+   if(key==='fps'||key==='p99_ms')return t[key];
+   if(key==='outside_wait_ms'||key==='wait_ms')return t.pacing?.[key];
+   if(key==='active')return avg((r.focus||[]).filter(s=>s.ms>=t.from_ms&&s.ms<t.until_ms).map(s=>s.active?100:0));
+   return avg(r.gpu0.filter(s=>s.ms>=t.from_ms&&s.ms<t.until_ms).map(s=>s[key]));
+ }))));
+ const all=series.flat().filter(Number.isFinite);
+ const svg=document.querySelector('svg');
+ svg.innerHTML='';
+ $('hint').textContent=all.length?(selected?'Passage individuel. ':'Moyenne des passages. ')+'Tranches d’environ une seconde. Dernière tranche partielle. Survole un point pour lire la valeur.':'Aucun relevé disponible.';
+ if(!all.length)return;
+ const pad=Math.max((Math.max(...all)-Math.min(...all))*0.16,key==='p99_ms'?0.01:1);
+ const lo=Math.max(0,Math.min(...all)-pad),hi=Math.max(...all)+pad;
+ const x=i=>84+846*i/Math.max(1,series[0].length-1),y=v=>209-187*(v-lo)/(hi-lo);
+ const digits=key==='p99_ms'?3:1;
+ let html='';
+ for(let i=0;i<5;i++){
+   const v=lo+(hi-lo)*i/4;
+   html+='<path d="M75 '+y(v)+'H942" stroke="#3b394b"/><text x="66" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v,digits)+'</text>';
+ }
+ series[0].forEach((_,i)=>{if(i%Math.ceil(series[0].length/14)===0)html+='<text x="'+x(i)+'" y="235" text-anchor="middle">'+(i+1)+' s</text>'});
+ series.forEach((s,j)=>{
+   let line='';
+   s.forEach((v,i)=>{if(v!=null)line+=(s[i-1]==null?'M':'L')+x(i)+' '+y(v)});
+   html+='<path d="'+line+'" stroke="'+colors[j]+'" stroke-width="2.5" fill="none"/>';
+   s.forEach((v,i)=>{if(v!=null)html+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="'+colors[j]+'"><title>'+(j?'Après':'Avant')+' · '+(i+1)+' s · '+fmt(v,digits)+'</title></circle>'});
+ });
+ svg.innerHTML=html;
+}
+function show(mode){
+ rows=data.runs.filter(r=>r.mode===mode);
+ const r=rows[0].result;
+ $('pass').length=0;
+ $('pass').value='';
+ $('pass').add(new Option('Moyennes',''));
+ for(const p of rows)$('pass').add(new Option(p.name.slice(0,2)+(p.build==='before'?' · Avant':' · Après'),p.name));
+ $('subtitle').textContent=r.skin+'　·　'+r.width+' × '+r.height+'　·　'+(r.fullscreen?'Plein écran':'Fenêtré')+'　·　'+fmt(r.elapsed_ms/1000,2)+' s par passage';
+ for(const b of $('modes').children)b.setAttribute('aria-pressed',String(b.value===mode));
+ $('mean').innerHTML='<tr><th>Mesure</th><th class="old">Avant</th><th class="new">Après</th><th>Variation</th></tr>'+metrics.map(([name,get,n])=>{
+  const [a,b]=groups.map(g=>avg(rows.filter(r=>r.build===g).map(get)));
+  return a==null&&b==null?'':'<tr><td>'+name+'</td><td>'+fmt(a,n)+'</td><td>'+fmt(b,n)+'</td><td>'+pct(a,b)+'</td></tr>';
+ }).join('');
+ $('runs').innerHTML='<tr><th>Passage</th><th>FPS</th><th>p99 ms</th><th>CPU µs</th><th>GPU µs</th><th>Octets/im.</th><th>W</th><th>°C</th><th>Premier plan %</th></tr>'+rows.map(r=>'<tr><td><a class="'+(r.build==='after'?'new':'old')+'" href="'+encodeURIComponent(r.name)+'.json">'+r.name.slice(0,2)+(r.build==='after'?' · Après':' · Avant')+'</a></td>'+[0,2,4,5,6,8,9,7].map(i=>'<td>'+fmt(metrics[i][1](r),metrics[i][2])+'</td>').join('')+'</tr>').join('');
+ plot();
+}
+for(const [title,key] of Object.entries(charts))$('measure').add(new Option(title,key));
+$('pass').onchange=$('measure').onchange=plot;
+for(const mode of new Set(data.runs.map(r=>r.mode))){
+ const b=document.createElement('button');b.value=mode;b.textContent=label[mode];b.onclick=()=>show(mode);$('modes').append(b);
+}
+show(data.runs[0].mode);
+</script>
+</html>

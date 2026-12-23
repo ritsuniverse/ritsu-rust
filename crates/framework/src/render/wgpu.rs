@@ -18,10 +18,85 @@ struct MeshBuffers {
     uniform: wgpu::Buffer,
     uniform_group: wgpu::BindGroup,
     dithering: bool,
-    slots: Vec<wgpu::Buffer>,
+    slots: Vec<GeometrySlot>,
     last_uniform: Option<[u32; 4]>,
     next_slot: usize,
     frame: MeshCallbackFrame,
+}
+
+struct GeometrySlot {
+    buffer: wgpu::Buffer,
+    cache: GeometryCache,
+}
+
+// Bound retained CPU data independently of GPU buffer high-water marks.
+const CACHE_SLOTS: usize = 32;
+const CACHE_BYTES: usize = 512 * 1024;
+
+#[derive(Default)]
+struct GeometryCache {
+    // Store source indices so a hit also avoids narrowing them to u16.
+    source: Vec<u8>,
+    vertex_bytes: usize,
+}
+
+impl GeometryCache {
+    fn update(&mut self, slot: usize, layout: &Layout, frame: &Frame) -> std::ops::Range<u64> {
+        let vertices: &[u8] = bytemuck::cast_slice(&frame.vertices);
+        let indices: &[u8] = bytemuck::cast_slice(&frame.indices);
+        let len = vertices.len() + indices.len();
+        if slot >= CACHE_SLOTS || len > CACHE_BYTES {
+            self.source.clear();
+            self.vertex_bytes = 0;
+            return 0..layout.bytes;
+        }
+
+        // A different vertex count also moves the index buffer and can change
+        // its format. Compare the common vertex prefix even in that case.
+        let (old_vertices, old_indices) = self.source.split_at(self.vertex_bytes);
+        let indices_dirty = vertices.len() != old_vertices.len() || indices != old_indices;
+        let common = vertices.len().min(old_vertices.len());
+        let start = matching_prefix(&vertices[..common], &old_vertices[..common]);
+        if indices_dirty {
+            self.source.truncate(start);
+            self.source.reserve_exact(len.next_power_of_two() - start);
+            self.source.extend_from_slice(&vertices[start..]);
+            self.source.extend_from_slice(indices);
+            self.vertex_bytes = vertices.len();
+            return start as u64..layout.bytes;
+        }
+        let end = vertices.len() - matching_suffix(&vertices[start..], &old_vertices[start..]);
+        self.source[start..end].copy_from_slice(&vertices[start..end]);
+        start as u64..end as u64
+    }
+}
+
+fn record_upload(layer: Layer, size: wgpu::BufferSize) {
+    METRICS.with_borrow_mut(|m| m[layer as usize].upload_bytes += size.get());
+}
+
+// Trim matching ends in large blocks, then in aligned words. Keep a single
+// staging allocation even for animated meshes with many scattered edits.
+fn matching_prefix(a: &[u8], b: &[u8]) -> usize {
+    let mut n = 0;
+    while n + 256 <= a.len() && a[n..n + 256] == b[n..n + 256] {
+        n += 256;
+    }
+    while n < a.len() && a[n..n + 4] == b[n..n + 4] {
+        n += 4;
+    }
+    n
+}
+
+fn matching_suffix(a: &[u8], b: &[u8]) -> usize {
+    let mut end = a.len();
+    while end >= 256 && a[end - 256..end] == b[end - 256..end] {
+        end -= 256;
+    }
+    while end > 0 && a[end - 4..end] == b[end - 4..end] {
+        end -= 4;
+    }
+    a.len() - end
 }
 
 // Keep each callback's vertices and indices together. Wgpu requires four-byte
@@ -48,9 +123,14 @@ impl Layout {
         }
     }
 
-    fn pack(&self, frame: &Frame, target: &mut [u8]) {
-        let (vertices, indices) = target.split_at_mut(self.vertex_bytes as usize);
-        vertices.copy_from_slice(bytemuck::cast_slice(&frame.vertices));
+    fn pack(&self, frame: &Frame, offset: u64, target: &mut [u8]) {
+        let n = target.len().min((self.vertex_bytes - offset) as usize);
+        let (vertices, indices) = target.split_at_mut(n);
+        let start = offset as usize;
+        vertices.copy_from_slice(&bytemuck::cast_slice::<_, u8>(&frame.vertices)[start..start + n]);
+        if indices.is_empty() {
+            return;
+        }
         match self.format {
             wgpu::IndexFormat::Uint32 => {
                 indices.copy_from_slice(bytemuck::cast_slice(&frame.indices))
@@ -285,29 +365,30 @@ impl CallbackTrait for MeshCallback {
         }
         let slot = buffers.next_slot;
         buffers.next_slot += 1;
-        let allocate = || {
-            create_buffer(
+        let allocate = || GeometrySlot {
+            buffer: create_buffer(
                 device,
                 "ritsu geometry",
                 self.layout.bytes,
                 wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX,
-            )
+            ),
+            cache: GeometryCache::default(),
         };
         if slot == buffers.slots.len() {
             buffers.slots.push(allocate());
-        } else if buffers.slots[slot].size() < self.layout.bytes {
+        } else if buffers.slots[slot].buffer.size() < self.layout.bytes {
             buffers.slots[slot] = allocate();
         }
-        let mut view = queue
-            .write_buffer_with(
-                &buffers.slots[slot],
-                0,
-                wgpu::BufferSize::new(self.layout.bytes).unwrap(),
-            )
-            .expect("Ritsu mesh staging buffer");
-        self.layout.pack(&self.frame, &mut view);
-        if egui_wgpu::profiling_gpu::enabled() {
-            METRICS.with_borrow_mut(|m| m[self.layer as usize].upload_bytes += self.layout.bytes);
+        let geometry = &mut buffers.slots[slot];
+        let dirty = geometry.cache.update(slot, &self.layout, &self.frame);
+        if let Some(size) = wgpu::BufferSize::new(dirty.end - dirty.start) {
+            let mut view = queue
+                .write_buffer_with(&geometry.buffer, dirty.start, size)
+                .expect("Ritsu mesh staging buffer");
+            self.layout.pack(&self.frame, dirty.start, &mut view);
+            if egui_wgpu::profiling_gpu::enabled() {
+                record_upload(self.layer, size);
+            }
         }
         self.slot.store(slot, Ordering::Relaxed);
         Vec::new()
@@ -348,9 +429,11 @@ impl CallbackTrait for MeshCallback {
         );
         pass.set_pipeline(&mesh.pipeline);
         pass.set_bind_group(0, &mesh.uniform_group, &[]);
-        pass.set_vertex_buffer(0, buffers.slice(..self.layout.vertex_bytes));
+        pass.set_vertex_buffer(0, buffers.buffer.slice(..self.layout.vertex_bytes));
         pass.set_index_buffer(
-            buffers.slice(self.layout.vertex_bytes..self.layout.bytes),
+            buffers
+                .buffer
+                .slice(self.layout.vertex_bytes..self.layout.bytes),
             self.layout.format,
         );
         let mut draws = 0;
@@ -388,6 +471,80 @@ mod tests {
     use super::*;
     use crate::render::Vertex;
 
+    // Apply just the scheduled writes to a persistent stand-in for GPU memory,
+    // checking the entire visible buffer against a fresh upload each time.
+    fn apply(cache: &mut GeometryCache, gpu: &mut Vec<u8>, frame: &Frame) -> u64 {
+        let layout = Layout::new(frame);
+        let dirty = cache.update(0, &layout, frame);
+        assert!(dirty.start.is_multiple_of(4) && dirty.end.is_multiple_of(4));
+        gpu.resize(layout.bytes as usize, 0xab);
+        if let Some(size) = wgpu::BufferSize::new(dirty.end - dirty.start) {
+            layout.pack(
+                frame,
+                dirty.start,
+                &mut gpu[dirty.start as usize..dirty.end as usize],
+            );
+            record_upload(Layer::Hud, size);
+        }
+        let mut expected = vec![0; gpu.len()];
+        layout.pack(frame, 0, &mut expected);
+        assert_eq!(*gpu, expected);
+        crate::render::layer_metrics()[Layer::Hud as usize].upload_bytes
+    }
+
+    #[test]
+    fn upload_counts_exact_transformed_words_and_index_padding() {
+        let mut cache = GeometryCache::default();
+        let mut gpu = Vec::new();
+        let mut frame = Frame {
+            vertices: vec![bytemuck::Zeroable::zeroed(); 80],
+            indices: vec![0, 40, 79],
+            ..Default::default()
+        };
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 1608);
+        frame.clip = Some([0., 0., 16., 16.]);
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 0);
+        frame.vertices[40].pos[0] = -0.0;
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 4);
+        frame.vertices[40].pos = [24., 16.];
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 8);
+        frame.indices.swap(1, 2);
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 8);
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 0);
+    }
+
+    #[test]
+    fn slot_replacement_growth_shrink_and_uncached_uploads_invalidate_history() {
+        let mut cache = GeometryCache::default();
+        let mut gpu = Vec::new();
+        let mut frame = Frame::default();
+        frame.quad(TextureId::White, [[0.; 2]; 4], [[0.; 2]; 4], [255; 4]);
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 92);
+        frame.quad(TextureId::White, [[1.; 2]; 4], [[0.; 2]; 4], [128; 4]);
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 104);
+        frame.vertices.truncate(4);
+        frame.indices.truncate(6);
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 12);
+        assert_eq!(
+            apply(&mut GeometryCache::default(), &mut Vec::new(), &frame),
+            92
+        );
+
+        let layout = Layout::new(&frame);
+        assert_eq!(cache.update(CACHE_SLOTS, &layout, &frame), 0..92);
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 92);
+        frame.vertices.resize(65537, frame.vertices[0]);
+        frame.indices[2] = 65536;
+        assert_eq!(
+            apply(&mut cache, &mut gpu, &frame),
+            Layout::new(&frame).bytes
+        );
+        assert!(cache.source.capacity() <= CACHE_BYTES);
+        frame.vertices.truncate(4);
+        frame.indices[2] = 2;
+        assert_eq!(apply(&mut cache, &mut gpu, &frame), 92);
+    }
+
     #[test]
     fn upload_handles_odd_triangle_and_index_width_boundary() {
         let v = Vertex {
@@ -403,7 +560,7 @@ mod tests {
         let layout = Layout::new(&frame);
         assert_eq!(layout.format, wgpu::IndexFormat::Uint16);
         let mut data = vec![255; layout.bytes as usize];
-        layout.pack(&frame, &mut data);
+        layout.pack(&frame, 0, &mut data);
         let (vertices, indices) = data.split_at(layout.vertex_bytes as usize);
         assert_eq!(vertices, bytemuck::cast_slice::<_, u8>(&frame.vertices));
         assert_eq!(indices, bytemuck::cast_slice::<_, u8>(&[0u16, 1, 65535, 0]));
@@ -412,7 +569,7 @@ mod tests {
         let layout = Layout::new(&frame);
         assert_eq!(layout.format, wgpu::IndexFormat::Uint32);
         data.resize(layout.bytes as usize, 0);
-        layout.pack(&frame, &mut data);
+        layout.pack(&frame, 0, &mut data);
         assert_eq!(
             &data[layout.vertex_bytes as usize..],
             bytemuck::cast_slice::<_, u8>(&frame.indices)

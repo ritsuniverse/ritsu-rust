@@ -109,6 +109,7 @@ impl Layout {
 pub(super) fn draw(
     painter: &Painter,
     view: &GameplaySnapshot<'_>,
+    text: &HudText,
     kind: HudKind,
     area: Region,
     s: f32,
@@ -132,14 +133,7 @@ pub(super) fn draw(
                 area.rect.min + vec2(16., 15.) * s,
                 area.rect.max - vec2(40., 6.) * s,
             ));
-            counter(
-                painter,
-                score,
-                "SCORE",
-                &format!("{:08}", stats.score),
-                32. * s,
-                WHITE,
-            );
+            counter(painter, score, "SCORE", &text.score.value, 32. * s, WHITE);
         }
         Accuracy => {
             wedge(painter, area, true, s);
@@ -151,7 +145,7 @@ pub(super) fn draw(
                 painter,
                 accuracy,
                 "ACCURACY",
-                &format!("{:.2}%", stats.accuracy()),
+                &text.accuracy.value,
                 31. * s,
                 WHITE,
             );
@@ -171,7 +165,7 @@ pub(super) fn draw(
                 painter,
                 combo,
                 "COMBO",
-                &format!("{}x", stats.combo),
+                &text.combo.value,
                 35. * s,
                 if broken { RED } else { WHITE },
             );
@@ -179,17 +173,16 @@ pub(super) fn draw(
         Judgments => {
             let cells = area.pad_xy(8. * s, 16. * s).row(2. * s, [Fr(1.); 4]);
             for (cell, (label, count, color)) in cells.into_iter().zip([
-                ("300", stats.n300, CYAN),
-                ("100", stats.n100, LIME),
-                ("50", stats.n50, BLUE),
-                ("MISS", stats.misses, RED),
+                ("300", &text.judgments[0].value, CYAN),
+                ("100", &text.judgments[1].value, LIME),
+                ("50", &text.judgments[2].value, BLUE),
+                ("MISS", &text.judgments[3].value, RED),
             ]) {
                 Panel::new(alpha(BACKGROUND, 0.85))
                     .rounded(4. * s)
                     .paint(painter, cell);
                 let [caption, digits] = cell.column(0., [Px(18. * s), Fr(1.)]);
                 Text::new(11. * s, color).paint(painter, caption, Align2::CENTER_CENTER, label);
-                let count = count.to_string();
                 let size = (17. * s).min(digits.rect.width() / (count.len() as f32 * 0.65));
                 Text::new(size, WHITE)
                     .mono()
@@ -201,18 +194,8 @@ pub(super) fn draw(
             let [elapsed, track, total] =
                 area.row(space(2) * s, [Px(58. * s), Fr(1.), Px(58. * s)]);
             let clock = Text::new(14. * s, WHITE).mono().shadow();
-            clock.paint(
-                painter,
-                elapsed,
-                Align2::RIGHT_CENTER,
-                duration(view.time_ms),
-            );
-            clock.paint(
-                painter,
-                total,
-                Align2::LEFT_CENTER,
-                duration(view.duration_ms),
-            );
+            clock.paint(painter, elapsed, Align2::RIGHT_CENTER, &text.elapsed.value);
+            clock.paint(painter, total, Align2::LEFT_CENTER, &text.total.value);
             let bar = track.anchor(Align2::CENTER_CENTER, vec2(track.rect.width(), 5. * s));
             Panel::new(CONTROL)
                 .rounded(3. * s)

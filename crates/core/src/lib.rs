@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 mod health;
 mod score;
 mod stack;
+mod visible;
 use rosu_map::section::hit_objects::hit_samples::{
     HitSampleDefaultName, HitSampleInfo, HitSampleInfoName,
 };
@@ -67,6 +68,7 @@ pub struct Chart {
     pub preempt: f64,
     od: f64,
     checks: Vec<Vec<(f64, [f32; 2])>>,
+    maximum: score::Maximum,
 }
 
 impl Chart {
@@ -359,6 +361,7 @@ impl Chart {
             id,
             info,
             objects,
+            maximum: score::Maximum::from_checks(&checks),
             checks,
             radius,
             samples: sound_masks,
@@ -407,6 +410,7 @@ pub struct Game {
     pub sounds: Vec<(usize, usize)>,
     first: usize,
     states: Vec<State>,
+    visible: visible::Visible,
     score: Score,
     pub trace: Vec<(usize, u32)>,
     pub nested: Vec<(usize, u32, u32)>,
@@ -441,44 +445,6 @@ fn follow(s: &mut State, o: &Object, radius: f32, f: Frame) {
     s.tracking = held && distance(slider_position(o, f.ms), f.pos) <= reach;
 }
 impl Game {
-    // Emit only ticks still ahead of the ball on the current span.
-    pub fn render_objects(&self, c: &Chart, now: f64) -> Vec<Object> {
-        let mut visible = Vec::new();
-        for (i, o) in c
-            .objects
-            .iter()
-            .enumerate()
-            .skip(self.first)
-            .take_while(|(_, o)| o.start <= now + c.preempt)
-        {
-            let state = self.states.get(i);
-            if state.is_some_and(|s| s.done) {
-                continue;
-            }
-            let mut item = o.clone();
-            if let Kind::Slider {
-                repeats,
-                tick_positions,
-                ..
-            } = &mut item.kind
-            {
-                let span_duration = (o.end - o.start) / *repeats as f64;
-                let span = ((now - o.start).max(0.) / span_duration).floor() as usize;
-                let span_end = o.start + (span + 1) as f64 * span_duration;
-                tick_positions.clear();
-                for &(t, p) in c.checks[i].iter().skip(state.map_or(0, |s| s.next)) {
-                    if t >= span_end - 0.001 {
-                        break;
-                    }
-                    if t > now {
-                        tick_positions.push(p)
-                    }
-                }
-            }
-            visible.push(item)
-        }
-        visible
-    }
     /// Process stationary input on a map-time grid. Refresh-only callbacks
     /// must not change tracking, tail grading or spin history during replays.
     pub fn step(&mut self, c: &Chart, f: Frame) {
@@ -507,7 +473,7 @@ impl Game {
     fn process(&mut self, c: &Chart, f: Frame) {
         if self.states.is_empty() {
             self.states.resize_with(c.objects.len(), State::default);
-            self.score.init(c)
+            self.score = Score::new(c.maximum);
         }
         self.health.advance(&c.drain, self.input.ms, f.ms);
         let press = f.keys & !self.input.keys;
@@ -624,6 +590,7 @@ impl Game {
                 }
             }
             if let Some(value) = result {
+                self.visible.invalidate();
                 self.health.head(
                     &c.drain,
                     value,
@@ -726,6 +693,7 @@ impl Game {
                     self.hits.push((pos, 0, f.ms))
                 }
                 s.next += 1;
+                self.visible.invalidate();
                 if self.health.failed && !self.allow_failure_playback {
                     break;
                 }
@@ -753,7 +721,8 @@ impl Game {
                 {
                     self.health.recover(self.health.combo_bonus())
                 }
-                s.done = true
+                s.done = true;
+                self.visible.invalidate();
             } else {
                 self.tracking |= s.tracking
             }

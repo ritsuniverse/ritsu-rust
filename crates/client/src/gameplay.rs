@@ -78,6 +78,7 @@ impl Gameplay {
 pub struct GameplayState {
     sliders: slider::Cache,
     counters: hud::LegacyAnimation,
+    hud_text: hud::HudText,
     editing: bool,
     hud_items: Vec<crate::hud_edit::Item>,
     trail: VecDeque<(f64, [f32; 2])>,
@@ -293,6 +294,7 @@ impl GameplayState {
                 field,
                 view,
                 &self.counters,
+                &mut self.hud_text,
                 assets.hud_layout.as_ref(),
                 &assets.piece_skins,
                 self.editing.then_some(&mut self.hud_items),
@@ -607,203 +609,184 @@ fn draw_object(
         repeats,
         tick_positions,
     } = &object.kind
+        && path.len() >= 2
     {
-        let mut points: Vec<_> = path
-            .iter()
-            .map(|pos| point(field, pos[0], pos[1]))
-            .collect();
-        if points.len() >= 2 {
-            let last = points.len() - 1;
-            let bounds = Rect::from_points(&points);
-            let traversal = if time >= object.start && object.end > object.start {
-                ((time - object.start) / (object.end - object.start) * *repeats as f64)
-                    .clamp(0.0, *repeats as f64)
-            } else {
-                0.0
-            };
-            // At the exact tail stay on the final span so a retracted track never flashes back.
-            let span = (traversal.floor() as u32).min(repeats.saturating_sub(1));
-            let forward = span.is_multiple_of(2);
-            let phase = traversal - f64::from(span);
-            let phase = if forward { phase } else { 1.0 - phase };
-            let index = phase * last as f64;
-            let left = index.floor() as usize;
-            let right = (left + 1).min(last);
-            let ball = points[left].lerp(points[right], index.fract() as f32);
-            let direction = (points[right.max(1)] - points[left.min(last - 1)]).normalized()
-                * if forward { 1.0 } else { -1.0 };
+        let slider = sliders.project(field, object.start, path);
+        let points = slider.points();
+        let last = points.len() - 1;
+        let traversal = if time >= object.start && object.end > object.start {
+            ((time - object.start) / (object.end - object.start) * *repeats as f64)
+                .clamp(0.0, *repeats as f64)
+        } else {
+            0.0
+        };
+        // At the exact tail stay on the final span so a retracted track never flashes back.
+        let span = (traversal.floor() as u32).min(repeats.saturating_sub(1));
+        let forward = span.is_multiple_of(2);
+        let phase = traversal - f64::from(span);
+        let phase = if forward { phase } else { 1.0 - phase };
+        let index = phase * last as f64;
+        let left = index.floor() as usize;
+        let right = (left + 1).min(last);
+        let ball = points[left].lerp(points[right], index.fract() as f32);
+        let direction = (points[right.max(1)] - points[left.min(last - 1)]).normalized()
+            * if forward { 1.0 } else { -1.0 };
 
-            let reveal = if view.settings.snake_in {
-                (3. * elapsed / view.preempt_ms.max(1.)).clamp(0., 1.)
+        let reveal = if view.settings.snake_in {
+            (3. * elapsed / view.preempt_ms.max(1.)).clamp(0., 1.)
+        } else {
+            1.
+        };
+        let retract = view.settings.snake_out && span + 1 >= *repeats && time >= object.start;
+        let cut = if reveal < 1. || (retract && !forward) {
+            let at = if reveal < 1. {
+                reveal * last as f64
             } else {
-                1.
+                index
             };
-            let retract = view.settings.snake_out && span + 1 >= *repeats && time >= object.start;
-            if reveal < 1. || (retract && !forward) {
-                let at = if reveal < 1. {
-                    reveal * last as f64
-                } else {
-                    index
-                };
-                let i = at.floor() as usize;
-                let tip = points[i].lerp(points[(i + 1).min(last)], at.fract() as f32);
-                points.truncate(i + 1);
-                points.push(tip);
-            } else if retract {
-                points.drain(..left);
-                points[0] = ball;
+            let i = at.floor() as usize;
+            let tip = points[i].lerp(points[(i + 1).min(last)], at.fract() as f32);
+            slider::Cut::Through(i, tip)
+        } else if retract {
+            slider::Cut::From(left, ball)
+        } else {
+            slider::Cut::Full
+        };
+        let points = slider.draw(
+            painter,
+            slider::Style::new(skin, radius, color),
+            cut,
+            opacity,
+        );
+        let last = points.len() - 1;
+        for tick in tick_positions {
+            let pos = point(field, tick[0], tick[1]);
+            if (reveal < 1. || retract)
+                && !points.windows(2).any(|line| {
+                    let d = line[1] - line[0];
+                    let t = ((pos - line[0]).dot(d) / d.length_sq()).clamp(0., 1.);
+                    (line[0] + d * t).distance_sq(pos) < 1.
+                })
+            {
+                continue;
             }
-            points.dedup();
-            if points.len() > 1 {
-                sliders.draw(
+            let name = skin.frame("sliderscorepoint", time - object.start, "-");
+            if skin.draw(painter, &name, pos, radius / 64.0, alpha(color, opacity)) {
+                continue;
+            }
+            painter.circle_stroke(
+                pos,
+                radius * 0.075,
+                Stroke::new(radius * 0.047, alpha(color, opacity)),
+            );
+        }
+
+        // Only the endpoint at the upcoming reversal displays a reverse arrow.
+        if reveal < 1. || last == 0 { /* The endpoint has not appeared yet. */
+        } else if span + 1 < *repeats {
+            let (endpoint, direction) = if forward {
+                (points[last], (points[last - 1] - points[last]).normalized())
+            } else {
+                (points[0], (points[1] - points[0]).normalized())
+            };
+            if !skin.draw_rotated(
+                painter,
+                "reversearrow",
+                endpoint,
+                radius / 64.0,
+                alpha(WHITE, opacity),
+                direction.angle(),
+                true,
+            ) {
+                painter.circle_filled(endpoint, radius * 0.48, alpha(shade(color, 0.25), opacity));
+                chevron(
                     painter,
-                    object.start,
-                    bounds,
-                    slider::Style::new(skin, radius, color),
-                    &points,
-                    opacity,
+                    endpoint,
+                    direction,
+                    radius * 0.84,
+                    alpha(WHITE, opacity),
                 );
             }
-            let last = points.len() - 1;
-            for tick in tick_positions {
-                if reveal < 1. || retract {
-                    let pos = point(field, tick[0], tick[1]);
-                    if !points.windows(2).any(|line| {
-                        let d = line[1] - line[0];
-                        let t = ((pos - line[0]).dot(d) / d.length_sq()).clamp(0., 1.);
-                        (line[0] + d * t).distance_sq(pos) < 1.
-                    }) {
-                        continue;
-                    }
-                }
-                let name = skin.frame("sliderscorepoint", time - object.start, "-");
-                if skin.draw(
+        } else {
+            let endpoint = if forward { points[last] } else { points[0] };
+            let base = skin.variant("sliderendcircle", object.combo_index);
+            if skin.draw(
+                painter,
+                base,
+                endpoint,
+                radius / 64.0,
+                alpha(color, opacity),
+            ) {
+                skin.draw(
                     painter,
-                    &name,
-                    point(field, tick[0], tick[1]),
-                    radius / 64.0,
-                    alpha(color, opacity),
-                ) {
-                    continue;
-                }
-                painter.circle_stroke(
-                    point(field, tick[0], tick[1]),
-                    radius * 0.075,
-                    Stroke::new(radius * 0.047, alpha(color, opacity)),
-                );
-            }
-
-            // Only the endpoint at the upcoming reversal displays a reverse arrow.
-            if reveal < 1. || last == 0 { /* The endpoint has not appeared yet. */
-            } else if span + 1 < *repeats {
-                let (endpoint, direction) = if forward {
-                    (points[last], (points[last - 1] - points[last]).normalized())
-                } else {
-                    (points[0], (points[1] - points[0]).normalized())
-                };
-                if !skin.draw_rotated(
-                    painter,
-                    "reversearrow",
+                    skin.variant("sliderendcircleoverlay", object.combo_index),
                     endpoint,
                     radius / 64.0,
                     alpha(WHITE, opacity),
-                    direction.angle(),
-                    true,
-                ) {
-                    painter.circle_filled(
-                        endpoint,
-                        radius * 0.48,
-                        alpha(shade(color, 0.25), opacity),
-                    );
-                    chevron(
-                        painter,
-                        endpoint,
-                        direction,
-                        radius * 0.84,
-                        alpha(WHITE, opacity),
-                    );
-                }
+                );
             } else {
-                let endpoint = if forward { points[last] } else { points[0] };
-                let base = skin.variant("sliderendcircle", object.combo_index);
-                if skin.draw(
-                    painter,
-                    base,
+                painter.circle_stroke(
                     endpoint,
-                    radius / 64.0,
-                    alpha(color, opacity),
-                ) {
-                    skin.draw(
-                        painter,
-                        skin.variant("sliderendcircleoverlay", object.combo_index),
-                        endpoint,
-                        radius / 64.0,
-                        alpha(WHITE, opacity),
-                    );
-                } else {
-                    painter.circle_stroke(
-                        endpoint,
-                        radius * 0.63,
-                        Stroke::new(radius * 0.045, alpha(color, opacity * 0.8)),
-                    );
-                }
+                    radius * 0.63,
+                    Stroke::new(radius * 0.045, alpha(color, opacity * 0.8)),
+                );
             }
-            if time >= object.start {
-                let follow_name = skin.frame("sliderfollowcircle", time - object.start, "-");
-                if view.tracking && !skin.draw(painter, &follow_name, ball, radius / 64.0, WHITE) {
-                    radial_disk(
-                        painter,
-                        ball,
-                        radius * 2.4,
-                        &[
-                            (0., alpha(color, 0.1)),
-                            (0.94, alpha(color, 0.19)),
-                            (0.95, alpha(color, 0.81)),
-                            (1., alpha(color, 0.81)),
-                        ],
-                    );
-                }
-                let name = skin.frame("sliderb", (time - object.start).max(0.), "");
-                if skin.has(&name) {
-                    let ball_scale = radius / 64.0;
-                    skin.draw(
-                        painter,
-                        "sliderb-nd",
-                        ball,
-                        ball_scale,
-                        Color32::from_gray(5),
-                    );
-                    let tint = if skin.slider_ball_tint {
-                        color
-                    } else {
-                        skin.slider_ball_colour.unwrap_or(WHITE)
-                    };
-                    skin.draw_rotated(
-                        painter,
-                        &name,
-                        ball,
-                        ball_scale,
-                        tint,
-                        direction.angle(),
-                        true,
-                    );
-                    skin.draw(painter, "sliderb-spec", ball, ball_scale, WHITE);
-                    return;
-                }
+        }
+        if time >= object.start {
+            let follow_name = skin.frame("sliderfollowcircle", time - object.start, "-");
+            if view.tracking && !skin.draw(painter, &follow_name, ball, radius / 64.0, WHITE) {
                 radial_disk(
                     painter,
                     ball,
-                    radius * 0.862,
+                    radius * 2.4,
                     &[
-                        (0., shade(color, 0.68)),
-                        (0.80, color),
-                        (0.81, WHITE),
-                        (1., WHITE),
+                        (0., alpha(color, 0.1)),
+                        (0.94, alpha(color, 0.19)),
+                        (0.95, alpha(color, 0.81)),
+                        (1., alpha(color, 0.81)),
                     ],
                 );
-                chevron(painter, ball, direction, radius * 0.75, WHITE);
+            }
+            let name = skin.frame("sliderb", (time - object.start).max(0.), "");
+            if skin.has(&name) {
+                let ball_scale = radius / 64.0;
+                skin.draw(
+                    painter,
+                    "sliderb-nd",
+                    ball,
+                    ball_scale,
+                    Color32::from_gray(5),
+                );
+                let tint = if skin.slider_ball_tint {
+                    color
+                } else {
+                    skin.slider_ball_colour.unwrap_or(WHITE)
+                };
+                skin.draw_rotated(
+                    painter,
+                    &name,
+                    ball,
+                    ball_scale,
+                    tint,
+                    direction.angle(),
+                    true,
+                );
+                skin.draw(painter, "sliderb-spec", ball, ball_scale, WHITE);
                 return;
             }
+            radial_disk(
+                painter,
+                ball,
+                radius * 0.862,
+                &[
+                    (0., shade(color, 0.68)),
+                    (0.80, color),
+                    (0.81, WHITE),
+                    (1., WHITE),
+                ],
+            );
+            chevron(painter, ball, direction, radius * 0.75, WHITE);
+            return;
         }
     }
     let base = if matches!(object.kind, Kind::Slider { .. })

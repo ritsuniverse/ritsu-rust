@@ -71,7 +71,12 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
             let mut counters = LegacyAnimation::default();
             counters.advance(&view);
             let mut items = Vec::new();
-            let _ = ctx.run(Default::default(), |ctx| {
+            // The HD fixture is 2730 px wide, beyond egui's headless default.
+            let input = egui::RawInput {
+                max_texture_side: Some(4096),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
                 skin.prepare(ctx);
                 let p = Painter::new(
                     ctx.layer_painter(egui::LayerId::background())
@@ -84,6 +89,7 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
                     field(screen),
                     &view,
                     &counters,
+                    &mut HudText::default(),
                     layout,
                     &pieces,
                     Some(&mut items),
@@ -228,6 +234,8 @@ fn detached_argon_counters_keep_their_local_clip() {
     let view = snapshot(&settings, &stats, &[], 600.);
     let skin = Skin::default();
     let animation = LegacyAnimation::default();
+    let mut text = HudText::default();
+    text.update(&view, 0, false, true);
     let hud = argon::Layout::new(screen, field(screen));
     for kind in [Score, Accuracy, Combo] {
         let base = hud.region(kind, screen);
@@ -244,6 +252,7 @@ fn detached_argon_counters_keep_their_local_clip() {
                 field: field(screen),
                 view: &view,
                 animation: &animation,
+                text: &text,
                 opacity: 1.,
             };
             let part = frame.inherited(kind, base, hud.scale, Drawing::Argon);
@@ -314,6 +323,7 @@ fn imported_and_native_transforms_match_submitted_vertices() {
                 field(screen),
                 &view,
                 &LegacyAnimation::default(),
+                &mut HudText::default(),
                 Some(layout),
                 &PieceSkins::default(),
                 Some(&mut items),
@@ -411,4 +421,40 @@ fn legacy_link_transforms_the_progress_center_once_before_individual_edits() {
     );
     let [_, moved] = draw(&game);
     assert!(moved.hit_center().distance(target + vec2(10. * s, 0.)) < 0.001);
+}
+
+#[test]
+fn labels_reuse_unchanged_values_and_follow_each_preview() {
+    let settings = Settings::default();
+    let mut stats = Stats {
+        score: 125,
+        combo: 2,
+        n300: 2,
+        ..Default::default()
+    };
+    let mut a = HudText::default();
+    let mut b = HudText::default();
+    let mut view = snapshot(&settings, &stats, &[], 1200.);
+    view.duration_ms = 61000.;
+    a.update(&view, 100, true, true);
+    assert_eq!(a.score.value, "00000125");
+    assert_eq!(a.legacy_score.value, "100");
+    assert_eq!(a.combo.value, "2x");
+    assert_eq!(a.accuracy.value, "100.00%");
+    assert_eq!(a.total.value, "1:01");
+    view.time_ms = 1999.;
+    let previous = a.elapsed.value.as_ptr();
+    a.update(&view, 101, true, true);
+    assert_eq!(previous, a.elapsed.value.as_ptr());
+    assert_eq!(a.legacy_score.value, "101");
+    stats.misses = 1;
+    let mut next = snapshot(&settings, &stats, &[], 2000.);
+    next.duration_ms = 120000.;
+    b.update(&next, 110, true, true);
+    assert_eq!(b.elapsed.value, "0:02");
+    assert_eq!(a.elapsed.value, "0:01");
+    a.update(&next, 110, true, true);
+    assert_eq!(a.judgments[3].value, "1");
+    assert_eq!(a.accuracy.value, "66.67%");
+    assert_eq!(a.total.value, "2:00");
 }

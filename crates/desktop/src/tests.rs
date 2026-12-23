@@ -86,6 +86,83 @@ fn slider_snapshots_share_the_stacked_path_and_keep_independent_ticks() {
 }
 
 #[test]
+fn visible_objects_follow_appearances_same_time_hits_and_map_changes() {
+    let (_dir, app) = map();
+    let chart = Chart::load(&app.lib.files[0]).unwrap();
+    let other = Chart::load(&app.lib.files[1]).unwrap();
+    let first = &chart.objects[0];
+    let appears = first.start - chart.preempt;
+    let mut game = Game::default();
+    assert!(game.prepare_objects(&chart, appears - 1.));
+    assert!(game.visible_objects().is_empty());
+    assert!(game.prepare_objects(&chart, appears));
+    assert!(!game.prepare_objects(&chart, appears + 1.));
+    let frame = Frame {
+        ms: first.start,
+        pos: first.pos,
+        keys: 0,
+    };
+    game.step(&chart, frame);
+    game.prepare_objects(&chart, first.start);
+    assert_eq!(game.visible_objects()[0].start, first.start);
+    assert!(!game.prepare_objects(&chart, first.start));
+    game.step(&chart, Frame { keys: 1, ..frame });
+    assert!(game.prepare_objects(&chart, first.start));
+    assert!(game
+        .visible_objects()
+        .iter()
+        .all(|o| o.start != first.start));
+
+    let mut replay = Game::default();
+    assert!(replay.prepare_objects(&chart, first.start));
+    assert_eq!(replay.visible_objects()[0].start, first.start);
+    assert!(replay.prepare_objects(&other, first.start));
+    assert!(replay.prepare_objects(&chart, first.start));
+    replay.invalidate_objects();
+    assert!(replay.prepare_objects(&chart, first.start));
+}
+
+#[test]
+fn visible_objects_reuse_tick_storage_across_reversals_and_seeks() {
+    fn ticks(game: &Game) -> &[[f32; 2]] {
+        game.visible_objects()
+            .iter()
+            .find_map(|o| match &o.kind {
+                Kind::Slider { tick_positions, .. } => Some(tick_positions.as_slice()),
+                _ => None,
+            })
+            .unwrap()
+    }
+    let (_dir, app) = map();
+    let chart = Chart::load(&app.lib.files[0]).unwrap();
+    let start = chart
+        .objects
+        .iter()
+        .find(|o| matches!(o.kind, Kind::Slider { .. }))
+        .unwrap()
+        .start;
+    let mut game = Game::default();
+    assert!(game.prepare_objects(&chart, start));
+    let list = game.visible_objects().as_ptr();
+    let buffer = ticks(&game).as_ptr();
+    for (delta, count) in [
+        (0., 1),
+        (499.99, 1),
+        (500., 0),
+        (999.99, 0),
+        (1000., 1),
+        (1500., 0),
+        (0., 1),
+    ] {
+        game.prepare_objects(&chart, start + delta);
+        assert_eq!(ticks(&game).len(), count);
+        assert_eq!(ticks(&game).as_ptr(), buffer);
+        assert_eq!(game.visible_objects().as_ptr(), list);
+        assert!(!game.prepare_objects(&chart, start + delta));
+    }
+}
+
+#[test]
 fn replay_roundtrip_across_cadences() {
     let (dir, mut app) = map();
     let c = Chart::load(&app.lib.files[0]).unwrap();
