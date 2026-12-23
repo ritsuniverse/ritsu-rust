@@ -1,4 +1,5 @@
 use crate::PreparedBackground;
+use crate::background::{BLUR_LEVELS, blur_index};
 use ritsu_framework::scene::{
     Anchor, Color, Container, Drawable, Layout, Rect, RenderStats, Renderer, Sprite, SpriteText,
     TextureCache, TextureId,
@@ -9,7 +10,11 @@ use std::thread::JoinHandle;
 
 const COVER: TextureId = TextureId(1);
 
-/// One decoder in flight and one current GPU texture. Changes replace the desired
+fn cover_level(index: usize) -> TextureId {
+    TextureId(COVER.0 + index as u64)
+}
+
+/// One decoder in flight and one current set of cover textures. Changes replace the desired
 /// path immediately; completed work for a different path is discarded.
 #[derive(Default)]
 struct CoverLoader {
@@ -35,7 +40,9 @@ impl CoverLoader {
             self.stale = true;
             self.desired = path.map(Path::to_owned);
             self.attempted = false;
-            textures.remove(COVER);
+            for index in 0..=BLUR_LEVELS + 1 {
+                textures.remove(cover_level(index));
+            }
         }
 
         if self
@@ -48,12 +55,12 @@ impl CoverLoader {
             if !self.stale {
                 self.image = result;
                 self.attempted = true;
-                if let Some(image) = self.image.image.clone() {
-                    textures.get_or_insert_with(COVER, || {
+                for (index, image) in self.image.levels.iter().enumerate() {
+                    textures.get_or_insert_with(cover_level(index), || {
                         crate::load_texture(
                             ctx,
                             "song-select-cover",
-                            image,
+                            image.clone(),
                             egui::TextureOptions::LINEAR,
                         )
                     });
@@ -151,11 +158,39 @@ impl LibraryHeading {
         self.stats = renderer.stats();
     }
 
-    pub fn cover_texture(&self, bg: &PreparedBackground) -> Option<egui::TextureHandle> {
-        self.textures
-            .get(COVER)
-            .filter(|_| self.cover.image.same_image(bg))
-            .cloned()
+    pub fn cover_texture(&self, bg: &PreparedBackground) -> Option<Vec<egui::TextureHandle>> {
+        if !self.cover.image.same_image(bg) {
+            return None;
+        }
+        (0..=BLUR_LEVELS)
+            .map(|index| self.textures.get(cover_level(index)).cloned())
+            .collect()
+    }
+
+    pub fn draw_loading_cover(
+        &self,
+        painter: &egui::Painter,
+        bounds: egui::Rect,
+        blur: f32,
+        radius: u8,
+    ) {
+        let Some(texture) = self.textures.get(cover_level(if radius > 0 {
+            BLUR_LEVELS + 1
+        } else {
+            blur_index(blur)
+        })) else {
+            return;
+        };
+        if !bounds.is_positive() {
+            return;
+        }
+        let size = texture.size_vec2();
+        let scale = (bounds.width() / size.x).max(bounds.height() / size.y);
+        let uv = egui::Rect::from_center_size(egui::pos2(0.5, 0.5), bounds.size() / (size * scale));
+        painter.add(
+            egui::epaint::RectShape::filled(bounds, radius, egui::Color32::WHITE)
+                .with_texture(texture.id(), uv),
+        );
     }
 
     pub fn update_cover(&mut self, ctx: &egui::Context, path: Option<&Path>, revision: u64) {

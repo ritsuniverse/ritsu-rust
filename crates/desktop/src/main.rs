@@ -5,6 +5,8 @@ mod comparison;
 mod difficulty;
 mod favorites;
 mod intro;
+mod launch_check;
+mod launch_flow;
 mod lazer;
 mod library;
 mod live;
@@ -22,6 +24,11 @@ use ritsu_framework::Audio;
 use std::path::PathBuf;
 
 struct App {
+    launch: Option<launch_flow::Launch>,
+    failure: Option<std::time::Instant>,
+    retries: u32,
+    entered: Option<std::time::Instant>,
+    resuming: Option<std::time::Instant>,
     ratings: difficulty::Ratings,
     preview: audition::Preview,
     favorites: favorites::Favorites,
@@ -116,6 +123,11 @@ impl App {
             screen: Screen::Select,
             chart: None,
             loader: Default::default(),
+            launch: None,
+            failure: None,
+            retries: 0,
+            entered: None,
+            resuming: None,
             ratings: Default::default(),
             preview: Default::default(),
             favorites: Default::default(),
@@ -226,8 +238,27 @@ impl App {
                 self.workshop = Some(workshop::Session::open(self)?);
                 self.error = None;
             }
-            Action::Play | Action::Retry => self.start(audio, false)?,
-            Action::Replay => self.start(audio, true)?,
+            Action::Play => {
+                self.retries = 0;
+                if !self.synthetic {
+                    self.launch = Some(launch_flow::Launch::new(self)?);
+                }
+                self.start(audio, false)?;
+            }
+            Action::Retry => {
+                if self.failure.take().is_some() {
+                    audio.stop();
+                }
+                self.resuming = None;
+                self.retries = self.retries.saturating_add(1);
+                self.start(audio, false)?;
+            }
+            Action::Replay => {
+                self.retries = 0;
+                self.settings.map_offset_ms = 0;
+                self.start(audio, true)?;
+            }
+            Action::Resume if self.game.health.failed && self.playback.is_none() => return Ok(()),
             Action::Resume => {
                 self.game.invalidate_objects();
                 if self.loader.armed {
@@ -258,6 +289,11 @@ impl App {
                 }
             }
             Action::Back => {
+                self.failure = None;
+                self.launch = None;
+                self.resuming = None;
+                self.entered = None;
+                self.settings.map_offset_ms = 0;
                 if self.loader.pending() {
                     self.loader.invalidate();
                 }
@@ -390,10 +426,15 @@ impl App {
             });
             self.record(f);
         }
-        self.bank.play(audio, &mut self.game);
+        self.bank.play(audio, &mut self.game, &self.settings);
         if self.game.health.failed && self.playback.is_none() {
-            audio.stop();
-            self.screen = Screen::Results;
+            if self.synthetic {
+                audio.stop();
+            } else {
+                audio.set_gameplay_input(false);
+                self.failure = Some(std::time::Instant::now());
+            }
+            self.screen = Screen::Paused;
             self.frames.clear();
             return;
         }
@@ -421,19 +462,37 @@ impl App {
         let now = self.loader.display.unwrap_or(self.game.input.ms);
         let objects = match (&self.chart, self.screen) {
             (Some(chart), Screen::Playing | Screen::Paused) if !self.ui.settings_open() => {
-                self.game.prepare_objects(chart, now);
-                self.game.visible_objects()
+                if self.game.health.failed && self.playback.is_none() && self.failure.is_none() {
+                    &[]
+                } else {
+                    self.game.prepare_objects(chart, now);
+                    self.game.visible_objects()
+                }
             }
             _ => &[],
         };
         let view = View {
+            retries: self.retries,
+            failure_progress: self
+                .failure
+                .map(|t| (t.elapsed().as_secs_f32() / 2.5).min(1.))
+                .or_else(|| {
+                    (self.screen == Screen::Paused
+                        && self.game.health.failed
+                        && self.playback.is_none())
+                    .then_some(1.)
+                }),
             cover: self
                 .lib
                 .covers
                 .get(self.selected)
                 .and_then(|path| path.as_deref()),
             settings: &self.settings,
-            screen: self.screen,
+            screen: if self.resuming.is_some() {
+                Screen::Playing
+            } else {
+                self.screen
+            },
             maps: &self.lib.maps,
             lazer_linked: self.link.root.as_deref(),
             lazer_detected: &self.link.detected,
@@ -540,9 +599,24 @@ impl App {
         }
         if self.loader.pending() {
             self.profiler.loading = true;
+            if self.launch.is_some() {
+                match self.show_launch(ctx, audio) {
+                    Ok(true) => return,
+                    Err(e) => {
+                        self.load_error(audio, e);
+                        return;
+                    }
+                    Ok(false) => {}
+                }
+            }
             if self.loader.upload_complete {
                 if let Err(e) = self.publish(audio) {
                     self.load_error(audio, e);
+                    return;
+                }
+                if self.entered.is_some() {
+                    launch_flow::shade(ctx, 1.);
+                    self.first_draw();
                     return;
                 }
             } else {
@@ -571,6 +645,30 @@ impl App {
                 return;
             }
         }
+        if let Some(since) = self.resuming {
+            if ctx.input(|i| !i.focused || i.key_pressed(ritsu_client::pause_key(&self.settings))) {
+                self.resuming = None;
+            } else if since.elapsed().as_secs_f32() < 0.35 {
+                let _ = self.draw(ctx);
+                launch_flow::shade(ctx, 0.75 * (1. - since.elapsed().as_secs_f32() / 0.35));
+                return;
+            } else {
+                self.resuming = None;
+                if let Err(e) = self.command(Action::Resume, audio) {
+                    self.load_error(audio, e);
+                    return;
+                }
+            }
+        }
+        if let Some(since) = self.failure {
+            let t = since.elapsed().as_secs_f32() / 2.5;
+            if t >= 1. || !ctx.input(|i| i.focused) {
+                audio.stop();
+                self.failure = None;
+            } else {
+                audio.fail_sweep(t);
+            }
+        }
         let mut command = Action::None;
         if self.screen == Screen::Playing {
             if audio.gameplay_input_focus_lost()
@@ -583,8 +681,22 @@ impl App {
             } else if !self.intro_frame(audio) {
                 self.advance(ctx, audio)
             }
-        } else if !self.ui.settings_open() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+        } else if self.screen == Screen::Paused
+            && !self.ui.settings_open()
+            && ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings)))
+        {
+            command = Action::Retry;
+        } else if !self.ui.settings_open()
+            && ctx.input(|i| {
+                i.key_pressed(Key::Escape)
+                    || (self.screen == Screen::Paused
+                        && i.key_pressed(ritsu_client::pause_key(&self.settings)))
+            })
+        {
             command = match self.screen {
+                Screen::Paused if self.game.health.failed && self.playback.is_none() => {
+                    Action::Back
+                }
                 Screen::Paused => Action::Resume,
                 Screen::Results => Action::Back,
                 _ => Action::None,
@@ -592,8 +704,20 @@ impl App {
         }
         let action = self.draw(ctx);
         self.first_draw();
+        if let Some(t) = self.entered {
+            let opacity = 1. - t.elapsed().as_secs_f32() / 0.20;
+            launch_flow::shade(ctx, opacity);
+            if opacity <= 0. {
+                self.entered = None;
+            }
+        }
         if matches!(command, Action::None) {
             command = action
+        }
+        if matches!(command, Action::Resume) && !self.synthetic {
+            self.resuming = Some(std::time::Instant::now());
+            ctx.request_repaint();
+            return;
         }
         if let Err(e) = self.command(command, audio) {
             self.load_error(audio, e);
@@ -601,6 +725,11 @@ impl App {
     }
 
     fn load_error(&mut self, audio: &mut Audio, e: String) {
+        self.failure = None;
+        self.launch = None;
+        self.entered = None;
+        self.resuming = None;
+        self.settings.map_offset_ms = 0;
         self.loader.invalidate();
         self.loader.reset_clock();
         audio.stop();
@@ -610,6 +739,16 @@ impl App {
 }
 mod select_check;
 fn main() -> Result<(), String> {
+    let mut launch_args = std::env::args_os().skip(1);
+    if launch_args
+        .next()
+        .is_some_and(|s| s == "--self-test-launch")
+    {
+        return launch_check::run(
+            launch_args.next().ok_or("missing root")?.into(),
+            launch_args.next().ok_or("missing output")?.into(),
+        );
+    }
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-select") {
         return select_check::run(

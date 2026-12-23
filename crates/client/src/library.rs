@@ -160,6 +160,7 @@ mod tests {
     use super::*;
     fn map(title: &str, artist: &str) -> MapInfo {
         MapInfo {
+            source: String::new(),
             title: title.into(),
             artist: artist.into(),
             version: "Hard".into(),

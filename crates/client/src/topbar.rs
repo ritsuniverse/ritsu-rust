@@ -18,8 +18,6 @@ enum Button {
     Settings,
     Home,
     Standard,
-    Workshop,
-    Library,
     Music,
     Clock,
     Notifications,
@@ -32,8 +30,6 @@ impl Button {
             Self::Home => ("home", "return to the main menu", ""),
             Self::Settings => ("settings", "change the way Ritsu works", "Ctrl+O"),
             Self::Standard => ("osu!standard", "play a local beatmap", ""),
-            Self::Workshop => ("skin workshop", "customise your gameplay interface", ""),
-            Self::Library => ("beatmaps", "browse your local library", ""),
             Self::Music => ("current track", "view the selected beatmap", "F6"),
             Self::Clock => ("clock", "click to cycle display modes", ""),
             Self::Notifications => ("notifications", "view local notifications", ""),
@@ -174,8 +170,6 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
                 (Notifications, 38., true),
                 (Clock, clock_width, true),
                 (Music, 59., true),
-                (Library, 38., true),
-                (Workshop, 38., true),
             ] {
                 let w = width * s;
                 let x = if from_right {
@@ -235,8 +229,7 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
         result = match button {
             Home => Destination::Home,
             Settings => Destination::Settings,
-            Standard | Library => Destination::Select,
-            Workshop => Destination::Workshop,
+            Standard => Destination::Select,
             Clock => {
                 state.clock.mode = (state.clock.mode + 1) % 4;
                 Destination::None

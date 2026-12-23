@@ -219,7 +219,9 @@ pub fn run() -> Result<(), String> {
             cpu += begin.elapsed().as_secs_f64() * 1000.;
         }
         assert!(app.error.is_none(), "{:?}", app.error);
-        if app.screen == Screen::Results {
+        if app.screen == Screen::Results
+            || (fail && app.screen == Screen::Paused && app.game.health.failed)
+        {
             if bench {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
                 return;

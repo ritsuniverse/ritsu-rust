@@ -1,6 +1,7 @@
 //! Song Select. Only the open set contributes variable-height content.
 //! Keep collapsed coordinates so changing selection never rebuilds the list.
 use crate::library::SearchIndex;
+use crate::menu::{animate, out_quint};
 use egui::{Key, Rect, Ui, pos2, vec2};
 use ritsu_contracts::{Action, MapInfo, View};
 use std::collections::HashMap;
@@ -153,6 +154,8 @@ fn rating(map: &MapInfo) -> f64 {
 pub(crate) struct Carousel {
     generation: Option<(u64, u64)>,
     layout: Layout,
+    offset: f32,
+    destination: Option<f32>,
 }
 
 impl Carousel {
@@ -207,17 +210,34 @@ impl Carousel {
                 let set = &layout.sets[i];
                 set.y + SET + (pos - set.maps.start) as f32 * DIFF + DIFF / 2.
             });
-            scroll = scroll.vertical_scroll_offset(
-                (center * scale - bounds.height() * 0.44)
-                    .clamp(0., (height * scale - bounds.height()).max(0.)),
-            );
+            let target = (center * scale - bounds.height() * 0.5)
+                .clamp(0., (height * scale - bounds.height()).max(0.));
+            // Do not fly through a whole library on a random or filtered jump.
+            if changed || (self.offset - target).abs() > bounds.height() * 2. {
+                self.offset = target;
+            }
+            self.destination = Some(target);
+        } else if ui.input(|i| i.pointer.any_down() || i.raw_scroll_delta.y != 0.) {
+            self.destination = None;
+        }
+        if let Some(target) = self.destination {
+            let dt = ui.input(|i| i.stable_dt);
+            let remaining = (self.offset - target) * (-10. * dt).exp();
+            if remaining.abs() < 0.5 {
+                self.offset = target;
+                self.destination = None;
+            } else {
+                self.offset = target + remaining;
+                ui.ctx().request_repaint();
+            }
+            scroll = scroll.vertical_scroll_offset(self.offset);
         }
         let mut action = Action::None;
         let mut menu = false;
         ui.spacing_mut().scroll.handle_min_length = 52. * scale;
         ui.spacing_mut().scroll.floating_width = 7. * scale;
         ui.spacing_mut().scroll.bar_width = 16. * scale;
-        scroll.show_viewport(ui, |ui, viewport| {
+        let output = scroll.show_viewport(ui, |ui, viewport| {
             ui.set_height(height * scale);
             ui.set_clip_rect(ui.clip_rect().intersect(bounds));
             let origin = ui.max_rect().min;
@@ -232,17 +252,30 @@ impl Carousel {
                     pos2(origin.x, origin.y + y * scale),
                     vec2(bounds.width(), (h - 2.) * scale),
                 );
-                rect.min.x += row.inset(view.selected, rect, bounds, scale);
+                // Keep the set panel stable while its selected difficulty changes.
+                let key = ui.id().with((row.is_set(), row.panel_id()));
+                let selected = animate(
+                    ui.ctx(),
+                    key.with("active"),
+                    f32::from(row.map_id() == Some(view.selected)),
+                    0.,
+                    0.4,
+                    out_quint,
+                );
+                rect.min.x += row.inset(selected, rect, bounds, scale);
                 let Some(id) = row.map_id() else {
                     row.paint(ui, view, rect, scale, 0.);
                     return;
                 };
-                let response =
-                    ui.interact(rect, ui.id().with((row.is_set(), id)), egui::Sense::click());
-                let hover = ui.ctx().animate_bool_with_time(
-                    response.id.with("slide"),
-                    response.hovered(),
-                    0.18,
+                let response = ui.interact(rect, key, egui::Sense::click());
+                let hovered = response.hovered();
+                let hover = animate(
+                    ui.ctx(),
+                    response.id.with("light"),
+                    f32::from(hovered),
+                    0.,
+                    if hovered { 0.1 } else { 1. },
+                    out_quint,
                 );
                 row.paint(ui, view, rect, scale, hover);
                 let current = id == view.selected;
@@ -301,6 +334,7 @@ impl Carousel {
                 }
             }
         });
+        self.offset = output.state.offset.y;
         if keys
             && !menu
             && matches!(action, Action::None)
@@ -337,6 +371,7 @@ mod tests {
     fn map(title: &str, stars: f64) -> MapInfo {
         MapInfo {
             title: title.into(),
+            source: String::new(),
             artist: "Ritsu".into(),
             creator: "Fixture".into(),
             version: stars.to_string(),

@@ -204,7 +204,7 @@ impl Category {
             Self::Gameplay => (
                 "GAME",
                 "Gameplay",
-                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud circular progress above legacy skin artwork beatmap colours",
+                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud circular progress above legacy skin artwork beatmap colours background blur beatmap hitsounds hitsound volume combo colour normalisation",
                 &[
                     (
                         "General",
@@ -221,7 +221,6 @@ impl Category {
                     (
                         "Background",
                         &[
-                            "Background blur",
                             "Lighten playfield during breaks",
                             "Fade playfield to red when health is low",
                         ],
@@ -230,9 +229,7 @@ impl Category {
                         "Beatmap",
                         &[
                             "Beatmap skins",
-                            "Beatmap hitsounds",
                             "Storyboard / video",
-                            "Combo colour normalisation",
                         ],
                     ),
                     (
@@ -308,11 +305,11 @@ impl Category {
             Self::Appearance => (
                 "LOOK & SOUND",
                 "Appearance",
-                "current skin show hit circle numbers choose archive folder osk",
+                "current skin show hit circle numbers choose archive folder osk skin workshop",
                 &[
                     (
                         "Workshops",
-                        &["Skin Workshop", "Interface Workshop", "Skin layout editor"],
+                        &["Interface Workshop", "Skin layout editor"],
                     ),
                     (
                         "Skin",

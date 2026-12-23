@@ -97,15 +97,18 @@ impl Bank {
         )
     }
 
-    pub fn play(&self, audio: &mut Audio, game: &mut Game) {
+    pub fn play(&self, audio: &mut Audio, game: &mut Game, settings: &Settings) {
         for (i, j) in game.sounds.drain(..) {
             for layer in &self.0[i][j] {
-                if !layer
-                    .path
-                    .as_ref()
-                    .is_some_and(|p| audio.hit_file(p, layer.gain))
+                let gain = layer.gain * settings.hitsound_volume;
+                if !settings.beatmap_hitsounds
+                    && !layer.path.as_ref().is_some_and(|p| p.starts_with("skin"))
                 {
-                    audio.hit_layer(layer.fallback, layer.gain)
+                    audio.hit_skin(layer.fallback, gain);
+                    continue;
+                }
+                if !layer.path.as_ref().is_some_and(|p| audio.hit_file(p, gain)) {
+                    audio.hit_layer(layer.fallback, gain)
                 }
             }
         }

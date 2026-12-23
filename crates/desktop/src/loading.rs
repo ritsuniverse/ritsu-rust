@@ -229,6 +229,7 @@ impl App {
         let i = self.selected;
         let chart = &ready.assets.chart;
         self.lib.ids[i].clone_from(&chart.id);
+        self.lib.maps[i].source.clone_from(&chart.info.source);
         self.lib.maps[i].duration_ms = chart.info.duration_ms;
         self.lib.maps[i].count = chart.objects.len();
         if ready.best > self.lib.maps[i].best {
@@ -291,7 +292,10 @@ impl App {
             return Ok(());
         }
         self.selection_changed();
-        if self.loader.pending() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+        if self.loader.pending()
+            && self.launch.is_none()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
+        {
             self.loader.invalidate();
             return Ok(());
         }

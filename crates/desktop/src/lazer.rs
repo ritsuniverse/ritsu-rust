@@ -197,6 +197,7 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
             samples: row.samples,
         }));
         library.maps.push(MapInfo {
+            source: String::new(),
             difficulty: None,
             favorite: false,
             title: row.title,

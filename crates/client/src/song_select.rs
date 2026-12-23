@@ -157,17 +157,9 @@ impl Client {
                         Color32::from_rgb(161, 131, 255),
                         true,
                     ),
-                    (Icon::Brush, "Workshop", "F4", PINK, ready),
-                    (
-                        Icon::Library,
-                        "Library",
-                        "F5",
-                        Color32::from_rgb(255, 176, 112),
-                        !view.lazer_busy,
-                    ),
                 ];
                 for (i, (kind, label, key, color, enabled)) in modules.into_iter().enumerate() {
-                    let shortcut = [Key::F1, Key::F2, Key::F3, Key::F4, Key::F5][i];
+                    let shortcut = [Key::F1, Key::F2, Key::F3][i];
                     let module = FooterModule {
                         kind,
                         label,
@@ -176,7 +168,9 @@ impl Client {
                         active: i == 0 && self.song.mods != 0,
                         enabled,
                     };
-                    if enabled && keys && ctx.input(|k| k.key_pressed(shortcut))
+                    if enabled
+                        && keys
+                        && ctx.input(|k| k.modifiers.is_none() && k.key_pressed(shortcut))
                         || module.show(ui, bar(268. + 110. * i as f32, 108.))
                     {
                         match i {
@@ -189,9 +183,7 @@ impl Client {
                                 }
                                 *action = Action::Select(pool[j]);
                             }
-                            2 => self.song.options = true,
-                            3 => *action = Action::Workshop,
-                            _ => self.data_source.open(),
+                            _ => self.song.options = true,
                         }
                     }
                 }
@@ -255,10 +247,6 @@ impl Client {
                 ));
                 if ui.button("Settings").clicked() {
                     self.open_settings(view.settings);
-                    self.song.options = false;
-                }
-                if ui.button("Manage osu!lazer").clicked() {
-                    self.data_source.open();
                     self.song.options = false;
                 }
                 if view.lazer_linked.is_none()
@@ -345,21 +333,8 @@ impl Client {
             Color32::from_black_alpha(70),
             Color32::from_black_alpha(70),
         );
-        p.rect_filled(r(14., 8., 65., 15.), 8. * s, LIME);
-        text(
-            &p,
-            r(14., 8., 65., 15.).center(),
-            Align2::CENTER_CENTER,
-            if view.lazer_linked.is_some() {
-                "LAZER"
-            } else {
-                "LOCAL"
-            },
-            11. * s,
-            Color32::BLACK,
-        );
-        caption(ui, r(14., 25., 563., 30.), &map.title, 24. * s, TEXT);
-        caption(ui, r(14., 55., 563., 18.), &map.artist, 14. * s, TEXT);
+        caption(ui, r(14., 10., 563., 36.), &map.title, 29. * s, TEXT);
+        caption(ui, r(14., 46., 563., 22.), &map.artist, 16. * s, TEXT);
         for (i, label) in [
             if self.song.muted { "Listen" } else { "Mute" },
             if map.favorite { "♥" } else { "♡" },

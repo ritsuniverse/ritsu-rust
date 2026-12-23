@@ -184,14 +184,22 @@ Le client partage le dessin des onglets, des titres, des lignes de fichiers, des
 
 ### Phase 3.4.1 · Sous-menus et sélection musicale
 
-Les sous-menus Play et Workshop, la sélection musicale et la recherche locale sont disponibles. Voir [les commandes](../README.md#sélection-musicale). Le carrousel dessine les lignes visibles et regroupe les difficultés par artiste, titre et mapper. Des sets distincts peuvent partager ces champs. Les cartes utilisent des dégradés. Les badges LOCAL et LAZER indiquent la provenance. Les classements en ligne, les conversions, les collections nommées et l’Interface Workshop restent indisponibles.
+Les sous-menus Play et Workshop, la sélection musicale et la recherche locale sont disponibles. Voir [les commandes](../README.md#sélection-musicale). Le carrousel dessine les lignes visibles et regroupe les difficultés par artiste, titre et mapper. Des sets distincts peuvent partager ces champs. Les cartes utilisent des dégradés. Les badges LOCAL et LAZER ont été retirés en 3.4.2. Les classements en ligne, les conversions, les collections nommées et l’Interface Workshop restent indisponibles.
 
 Les étoiles sont des estimations locales de rosu-pp 4.0.1. Le calcul asynchrone priorise la sélection et garde un cache en mémoire par contenu et mods. L’index actualise les tris par lots. La préécoute utilise le cache audio du chargement, limité à 320 Mio par sélection. Elle part de PreviewTime ou de 40 % de la piste. La lecture a été testée en mémoire. Les écrans utilisent encore egui.
 
 Contrôle sous Vulkan, profil temporaire et dossier lazer en lecture seule. La sélection retrouve Jump Pack 3, A Match Into Water, avec le fond de la référence et 196 BPM. Rust estime 6,77 étoiles contre 6,90 sur la capture C#. Le fichier local comporte 487 cercles, 227 sliders et un spinner. La bibliothèque de test renvoie 359 difficultés standard. La référence affiche 486 résultats. L’équivalence des catalogues et des calculs de difficulté reste à vérifier.
 
+### Phase 3.4.2 · Du lancement à l’échec
+
+Les réglages rapides utilisent les mêmes préférences que le panneau général, avec un offset local à la difficulté. Le délai de départ de 1,8 s et le fondu de 240 ms précèdent le départ de l’horloge de jeu. Le chargement asynchrone continue pendant les réglages. Les contrôles sans moteur de lecture vidéo, storyboard ou skin intégré restent indisponibles. La lecture des replays suit encore le chemin précédent.
+
+La pause et l’échec affichent le nombre de relances, la progression et la précision. La transition d’échec de 2,5 s arrête les jugements, transforme le terrain et ralentit la piste. La transformation est commune aux objets. La dispersion individuelle et les filtres audio du C# restent à reproduire. Le test `--self-test-launch <dossier-lazer> <nouveau-dossier> [skin]` utilise un profil temporaire, une souris simulée et un échec provoqué. Le test `--self-test-fail` couvre la perte de vie et le maintien du dernier score.
+
+Les boutons inclinés et les dégradés de difficulté utilisent un lissage adapté à la densité de pixels. Les anneaux tiennent compte de la taille physique à l’écran. Le chargement conserve onze niveaux de fond dont dix floutés, préparés hors du rendu. L’interface de sélection et les menus ont des transitions de navigation. La parité image par image avec le C# et le coût GPU à cadence élevée restent à mesurer.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
 2. Distinguer les mises à jour de textures des sliders, du HUD et des polices. Comparer les API à cadence plafonnée et à état thermique stable.
-3. Reprendre le panneau de lancement et ses réglages visuels, audio et d’entrée en 3.4.2 puis sa variante replay en 3.4.3. Vérifier la suspension du départ pendant les réglages, les transitions, la pause, l’échec et les résultats. Relier chaque écran aux données et aux actions du client. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.
+3. Étendre le panneau de lancement aux replays et reprendre les résultats en 3.4.3. Vérifier la suspension du départ pendant les réglages, les transitions, la pause, l’échec et les résultats. Relier chaque écran aux données et aux actions du client. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.

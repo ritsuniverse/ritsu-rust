@@ -297,7 +297,7 @@ fn song_select_shortcuts_obey_modal_and_selection() {
     assert!(matches!(frame(egui::Key::Enter), Action::None));
     assert!(matches!(frame(egui::Key::Escape), Action::None));
     assert!(matches!(frame(egui::Key::Enter), Action::Play));
-    assert!(matches!(frame(egui::Key::F4), Action::Workshop));
+    assert!(matches!(frame(egui::Key::F4), Action::None));
 }
 #[test]
 fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
@@ -338,7 +338,7 @@ fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
     assert!(matches!(menu(&mut app, Key::P), Action::None));
     assert!(matches!(menu(&mut app, Key::Escape), Action::None));
     assert!(matches!(menu(&mut app, Key::W), Action::None));
-    assert!(matches!(menu(&mut app, Key::W), Action::Workshop));
+    assert!(matches!(menu(&mut app, Key::W), Action::None));
     let path = root.path().join("Donor");
     make_skin(&path);
     let mut session = Session::open(&mut app).unwrap();

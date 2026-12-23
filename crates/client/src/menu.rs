@@ -10,7 +10,6 @@ pub(crate) enum Choice {
     None,
     Settings,
     Play,
-    Workshop,
 }
 
 #[derive(Default)]
@@ -29,10 +28,7 @@ enum Action {
     Play,
     Back,
     Solo,
-    Skin,
-    Interface,
     Edit,
-    Workshop,
     Exit,
 }
 use Action::*;
@@ -42,15 +38,13 @@ enum Page {
     #[default]
     Main,
     Play,
-    Workshop,
 }
 
 const BACK: (Action, &str, Color32) = (Back, "back", Color32::from_rgb(51, 58, 94));
-const BUTTONS: [(Action, &str, Color32); 5] = [
+const BUTTONS: [(Action, &str, Color32); 4] = [
     (Settings, "settings", Color32::from_gray(85)),
     (Play, "play", Color32::from_rgb(102, 68, 204)),
     (Edit, "edit beatmap", Color32::from_rgb(238, 170, 0)),
-    (Workshop, "workshop", Color32::from_rgb(165, 204, 0)),
     (Exit, "exit", Color32::from_rgb(238, 51, 153)),
 ];
 
@@ -59,19 +53,9 @@ impl Page {
         // Ritsu offline omits multi, playlists and daily challenges.
         const SOLO: &[(Action, &str, Color32)] =
             &[BACK, (Solo, "solo", Color32::from_rgb(102, 68, 204))];
-        const WORKSHOPS: &[(Action, &str, Color32)] = &[
-            BACK,
-            (Skin, "skin workshop", Color32::from_rgb(165, 204, 0)),
-            (
-                Interface,
-                "interface workshop",
-                Color32::from_rgb(140, 180, 0),
-            ),
-        ];
         match self {
             Self::Main => &BUTTONS,
             Self::Play => SOLO,
-            Self::Workshop => WORKSHOPS,
         }
     }
 
@@ -79,9 +63,65 @@ impl Page {
         match self {
             Self::Main => Play,
             Self::Play => Solo,
-            Self::Workshop => Skin,
         }
     }
+}
+
+// Keep the last displayed value when the pointer or selection changes
+// mid-animation. Applying an easing curve to a reversed clock would jump.
+#[derive(Clone, Copy)]
+struct Motion {
+    start: f64,
+    from: f32,
+    value: f32,
+    target: f32,
+}
+
+pub(super) fn animate(
+    ctx: &Context,
+    id: egui::Id,
+    target: f32,
+    delay: f32,
+    duration: f32,
+    ease: fn(f32) -> f32,
+) -> f32 {
+    let now = ctx.input(|i| i.time);
+    let motion = ctx.data_mut(|d| {
+        let m = d.get_temp_mut_or_insert_with(id, || Motion {
+            start: now,
+            from: target,
+            value: target,
+            target,
+        });
+        if m.target != target {
+            m.start = now + f64::from(delay);
+            m.from = m.value;
+            m.target = target;
+        }
+        let t = ((now - m.start) as f32 / duration).max(0.);
+        m.value = if t >= 1. {
+            target
+        } else {
+            m.from + (target - m.from) * ease(t)
+        };
+        *m
+    });
+    if motion.value != target {
+        ctx.request_repaint();
+    }
+    motion.value
+}
+
+pub(super) fn out_quint(t: f32) -> f32 {
+    1. - (1. - t).powi(5)
+}
+
+fn out_expo(t: f32) -> f32 {
+    1. - 2_f32.powf(-10. * t)
+}
+
+fn out_elastic(t: f32) -> f32 {
+    1. - 2_f32.powf(-10. * t) * (t * std::f32::consts::TAU / 0.3).cos()
 }
 
 impl Menu {
@@ -96,10 +136,14 @@ impl Menu {
             && response
                 .hover_pos()
                 .is_some_and(|p| p.distance(rect.center()) <= side * 0.488);
-        let zoom = ctx.animate_bool_with_time(id, over, 0.2);
+        let zoom = animate(ctx, id, f32::from(over), 0., 0.2, out_quint);
         art::sprite(
             ui.painter(),
-            &art.circle,
+            if side * ctx.pixels_per_point() <= 130. {
+                &art.small_circle
+            } else {
+                &art.circle
+            },
             rect.center(),
             side * (1. + 0.1 * zoom),
         );
@@ -158,23 +202,16 @@ impl Menu {
                 (_, Key::Enter | Key::Space) => Some(self.page.primary()),
                 (Page::Main, Key::O | Key::S) => Some(Settings),
                 (Page::Main, Key::P | Key::M | Key::L) => Some(Play),
-                (Page::Main, Key::W) => Some(Workshop),
                 (Page::Main, Key::Q) => Some(Exit),
                 (Page::Play, Key::P) => Some(Solo),
-                (Page::Workshop, Key::W | Key::S) => Some(Skin),
                 _ => None,
             });
             match action {
                 Some(Settings) => return Choice::Settings,
                 Some(Play) => self.page = Page::Play,
-                Some(Workshop) => self.page = Page::Workshop,
-                Some(Solo | Skin) => {
+                Some(Solo) => {
                     self.page = Page::Main;
-                    return if action == Some(Solo) {
-                        Choice::Play
-                    } else {
-                        Choice::Workshop
-                    };
+                    return Choice::Play;
                 }
                 Some(Exit) => self.exit = true,
                 _ => {}
@@ -192,10 +229,21 @@ impl Menu {
             return None;
         }
         let scale = menu_scale(screen);
-        let open = ctx.animate_bool_with_time(ui.id().with("ribbon"), !self.collapsed, 0.36);
+        let ribbon = ui.id().with("ribbon");
+        let (open, logo) = if self.collapsed {
+            (
+                animate(ctx, ribbon, 0., 0., 0.5, out_expo),
+                animate(ctx, ribbon.with("position"), 0., 0.15, 0.8, out_expo),
+            )
+        } else {
+            (
+                animate(ctx, ribbon, 1., 0.15, 0.5, out_expo),
+                animate(ctx, ribbon.with("position"), 1., 0., 0.2, |t| t * t),
+            )
+        };
         art.background(p, screen, open);
-        let center = screen.center() + vec2(-202.5, 19.) * scale * open;
-        let side = (454. - 227. * open) * scale;
+        let center = screen.center() + vec2(-140.25, 19.) * scale * logo;
+        let side = (454. - 227. * logo) * scale;
         let response = ui.interact(screen, ui.id().with("menu-input"), Sense::CLICK);
         let pointer = response.hover_pos().filter(|_| active);
         let on_logo = pointer.is_some_and(|pos| pos.distance(center) <= side * 0.488);
@@ -231,12 +279,11 @@ impl Menu {
                 }
                 let mut end = 93.;
                 for &(action, label, color) in page.buttons() {
-                    let highlight = ctx.animate_bool_with_time(
-                        ui.id().with(label),
-                        self.hovered == Some(action),
-                        0.18,
-                    );
-                    let width = (124.5 + 48. * highlight) * stretch;
+                    let id = ui.id().with(label);
+                    let over = f32::from(self.hovered == Some(action));
+                    let highlight = animate(ctx, id, over, 0., 1., out_quint);
+                    let expansion = animate(ctx, id.with("width"), over, 0., 0.5, out_elastic);
+                    let width = (124.5 + 62.25 * expansion) * stretch;
                     let x = if matches!(action, Settings | Back) {
                         -93. - width * 0.5
                     } else {
@@ -279,11 +326,7 @@ impl Menu {
                             mid + vec2(0., 32.) * scale,
                             Align2::CENTER_CENTER,
                             label,
-                            if action == Interface {
-                                11. * scale
-                            } else {
-                                12.5 * scale
-                            },
+                            12.5 * scale,
                             Color32::WHITE,
                         );
                     }
@@ -293,14 +336,10 @@ impl Menu {
                         && open * stretch > 0.8
                         && pointer.is_some_and(|pos| inside(rect, pos, scale))
                     {
-                        if matches!(action, Edit | Interface) {
-                            response
-                                .clone()
-                                .on_hover_text_at_pointer(if action == Edit {
-                                    "The beatmap editor is not available in this client."
-                                } else {
-                                    "Interface Workshop is not available in this client."
-                                });
+                        if action == Edit {
+                            response.clone().on_hover_text_at_pointer(
+                                "The beatmap editor is not available in this client.",
+                            );
                         } else {
                             hovered = Some(action);
                             target = hovered;
@@ -310,7 +349,14 @@ impl Menu {
             }
         }
         self.hovered = hovered;
-        let zoom = ctx.animate_bool_with_time(ui.id().with("logo"), on_logo, 0.2);
+        let zoom = animate(
+            ctx,
+            ui.id().with("logo"),
+            f32::from(on_logo),
+            0.,
+            0.2,
+            out_quint,
+        );
         art::sprite(p, &art.circle, center, side * (1. + zoom * 0.1));
         if target.is_some() {
             ctx.set_cursor_icon(CursorIcon::PointingHand);
@@ -349,7 +395,6 @@ fn shortcut(ctx: &Context) -> Option<Key> {
                         | Key::P
                         | Key::M
                         | Key::L
-                        | Key::W
                         | Key::Q
                 ) =>
             {
@@ -400,6 +445,29 @@ fn exit_dialog(ctx: &Context) -> bool {
 mod tests {
     use super::*;
     #[test]
+    fn interrupted_motion_restarts_at_last_visible_position() {
+        let ctx = Context::default();
+        let sample = |time, target| {
+            let input = egui::RawInput {
+                time: Some(time),
+                ..Default::default()
+            };
+            let mut value = 0.;
+            let _ = ctx.run(input, |ctx| {
+                value = animate(ctx, egui::Id::new("row"), target, 0., 0.4, out_quint);
+            });
+            value
+        };
+        assert_eq!(sample(0., 0.), 0.);
+        assert_eq!(sample(0.1, 1.), 0.);
+        let mid = sample(0.3, 1.);
+        assert!((mid - 0.96875).abs() < 0.001);
+        assert_eq!(sample(0.31, 0.), mid);
+        assert_eq!(sample(0.72, 0.), 0.);
+        assert!(out_elastic(0.15) > 1.);
+    }
+
+    #[test]
     fn overlay_escape_and_modified_keys_never_activate_the_menu() {
         let ctx = Context::default();
         let mut menu = Menu::default();
@@ -449,13 +517,11 @@ mod tests {
     }
 
     #[test]
-    fn disabled_editor_and_local_destinations() {
+    fn workshop_key_is_inert_and_settings_stay_available() {
         let mut menu = Menu::default();
         assert_eq!(menu.activate(Some(Edit), None), Choice::None);
         assert_eq!(menu.activate(None, Some(Key::W)), Choice::None);
-        assert_eq!(menu.activate(Some(Interface), None), Choice::None);
-        assert_eq!(menu.page, Page::Workshop);
-        assert_eq!(menu.activate(None, Some(Key::S)), Choice::Workshop);
+        assert_eq!(menu.page, Page::Main);
         assert_eq!(menu.activate(None, Some(Key::S)), Choice::Settings);
         assert_eq!(menu.activate(None, Some(Key::P)), Choice::None);
         assert_eq!(menu.activate(None, Some(Key::Enter)), Choice::Play);
@@ -466,16 +532,14 @@ mod tests {
     #[test]
     fn submenu_back_does_not_collapse_or_exit() {
         let mut menu = Menu::default();
-        for entry in [Play, Workshop] {
-            menu.activate(Some(entry), None);
-            menu.activate(None, Some(Key::Escape));
-            assert_eq!(menu.page, Page::Main);
-            assert!(!menu.collapsed && !menu.exit);
-            menu.activate(Some(entry), None);
-            menu.activate(Some(Back), None);
-            assert_eq!(menu.page, Page::Main);
-            assert!(!menu.collapsed && !menu.exit);
-        }
+        menu.activate(Some(Play), None);
+        menu.activate(None, Some(Key::Escape));
+        assert_eq!(menu.page, Page::Main);
+        assert!(!menu.collapsed && !menu.exit);
+        menu.activate(Some(Play), None);
+        menu.activate(Some(Back), None);
+        assert_eq!(menu.page, Page::Main);
+        assert!(!menu.collapsed && !menu.exit);
     }
 
     #[test]

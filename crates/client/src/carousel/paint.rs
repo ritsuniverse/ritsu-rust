@@ -1,5 +1,5 @@
 use super::{DIFF, GROUP, SET, rating};
-use crate::theme::{self, BACKGROUND, LIME, PINK, SURFACE, TEXT};
+use crate::theme::{self, BACKGROUND, PINK, SURFACE, TEXT};
 use egui::{Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, vec2};
 use ritsu_contracts::View;
 
@@ -85,6 +85,12 @@ impl Row<'_> {
             _ => None,
         }
     }
+    pub fn panel_id(self) -> Option<usize> {
+        match self {
+            Self::Set(_, ids) => ids.first().copied(),
+            _ => self.map_id(),
+        }
+    }
     pub fn is_set(self) -> bool {
         matches!(self, Self::Set(..))
     }
@@ -95,19 +101,16 @@ impl Row<'_> {
             Self::Difficulty(_) => DIFF,
         }
     }
-    pub fn inset(self, selected: usize, rect: Rect, bounds: Rect, s: f32) -> f32 {
+    pub fn inset(self, selected: f32, rect: Rect, bounds: Rect, s: f32) -> f32 {
         let d = (rect.center().y - bounds.center().y) / bounds.height().max(1.);
         let offset = match self {
-            Self::Set(id, _) if id == selected => 36.,
-            Self::Set(..) => 125.,
+            Self::Set(..) => 125. - 89. * selected,
             Self::Group(..) => 74.,
-            Self::Difficulty(id) if id == selected => 49.,
-            _ => 113.,
+            Self::Difficulty(_) => 113. - 64. * selected,
         };
         ((offset + 124. * d * d) * s).min(rect.width() * 0.27)
     }
     pub fn paint(self, ui: &Ui, view: &View<'_>, mut r: Rect, s: f32, hover: f32) {
-        r.min.x -= hover * 17. * s;
         r.max.x += 14. * s;
         let p = ui.painter();
         let radius = (13. * s).round() as u8;
@@ -156,33 +159,18 @@ impl Row<'_> {
                 }
                 line(&body, at(x, 14.), &map.title, 17. * s, Color32::WHITE);
                 line(&body, at(x, 31.), &map.artist, 12.5 * s, TEXT);
-                let label = if view.lazer_linked.is_some() {
-                    "LAZER"
-                } else {
-                    "LOCAL"
-                };
-                let badge = Rect::from_min_size(at(x, 41.), vec2(46., 12.) * s);
-                body.rect_filled(badge, 6., LIME);
-                theme::text(
-                    &body,
-                    badge.center(),
-                    Align2::CENTER_CENTER,
-                    label,
-                    9.5 * s,
-                    BACKGROUND,
-                );
-                let center = at(x + 60., 47.);
+                let center = at(x + 6., 47.);
                 body.circle_stroke(center, 5.6 * s, Stroke::new(s, TEXT));
                 body.circle_filled(center, 3.8 * s, TEXT);
                 for (i, &item) in ids.iter().take(24).enumerate() {
                     let pip =
-                        Rect::from_min_size(at(x + 69. + i as f32 * 7., 42.), vec2(5.5, 10.) * s);
+                        Rect::from_min_size(at(x + 15. + i as f32 * 7., 42.), vec2(5.5, 10.) * s);
                     body.rect_filled(pip, 3., star_color(rating(&view.maps[item])));
                 }
                 if ids.len() > 24 {
                     theme::text(
                         &body,
-                        at(x + 240., 47.),
+                        at(x + 186., 47.),
                         Align2::LEFT_CENTER,
                         format!("+{}", ids.len() - 24),
                         11. * s,

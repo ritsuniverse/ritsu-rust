@@ -185,6 +185,7 @@ impl Painter {
     pub fn geometry(&self) -> Geometry<'_> {
         let frame = self.frame.borrow_mut();
         Geometry {
+            dpi: self.layer.0.pixels_per_point(),
             base: frame.vertices.len() as u32,
             start: frame.indices.len() as u32,
             frame,
@@ -236,6 +237,7 @@ impl Painter {
 
 /// Append directly to shared vertex and index arrays using local indices.
 pub struct Geometry<'a> {
+    dpi: f32,
     frame: RefMut<'a, Frame>,
     base: u32,
     start: u32,
@@ -266,6 +268,7 @@ impl Geometry<'_> {
                     .collect()
             })
         });
+        let radius = radius * self.dpi;
         let unit = &CIRCLES[if radius <= 16. {
             0
         } else if radius <= 48. {
@@ -276,12 +279,18 @@ impl Geometry<'_> {
             3
         }];
         let n = unit.len() as u32;
+        let pixel = 1. / (scale * self.dpi);
         let fringe = stops
             .last()
             .filter(|(_, c)| c.a() > 0)
-            .map(|(r, _)| (r + 0.7 / scale, Color32::TRANSPARENT));
+            .map(|(r, _)| (r + 0.5 * pixel, Color32::TRANSPARENT));
         let mut previous: Option<(u32, bool)> = None;
-        for &(r, c) in stops.iter().chain(fringe.iter()) {
+        for (index, &(r, c)) in stops.iter().chain(fringe.iter()).enumerate() {
+            let r = if index == stops.len() || scale == 1. && fringe.is_none() {
+                r
+            } else {
+                smooth_stop(stops, index, pixel, fringe.is_some())
+            };
             let base = self.vertex_count();
             // One vertex suffices for a zero-radius ring. Retain the same
             // winding and omit the degenerate half of each fan segment.
@@ -318,12 +327,46 @@ impl Drop for Geometry<'_> {
     }
 }
 
+// Spread abrupt radial colour changes over one physical pixel, without
+// moving the centre of the transition or crossing adjacent stops.
+fn smooth_stop(stops: &[(f32, Color32)], i: usize, pixel: f32, opaque_end: bool) -> f32 {
+    let r = stops[i].0;
+    if i == 0 {
+        return r;
+    }
+    let before = stops[i - 1].0;
+    let Some(&(after, _)) = stops.get(i + 1) else {
+        return if opaque_end {
+            (r - pixel * 0.5).max((before + r) * 0.5)
+        } else {
+            r
+        };
+    };
+    let left = (pixel - (r - before)).max(0.);
+    let right = (pixel - (after - r)).max(0.);
+    (r + (left - right) * 0.5).clamp((before + r) * 0.5, (r + after) * 0.5)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::Mutex;
     #[derive(Default)]
     struct Recorder(Mutex<Vec<Frame>>);
+
+    #[test]
+    fn ring_transitions_use_physical_pixels_and_preserve_bands() {
+        let stops = [0., 0.862, 0.863, 0.931, 0.932, 1.].map(|r| (r, Color32::WHITE));
+        for radius in [4., 40., 80.] {
+            let edges =
+                std::array::from_fn::<_, 6, _>(|i| smooth_stop(&stops, i, 1. / radius, true));
+            assert!(edges.windows(2).all(|pair| pair[0] <= pair[1]));
+            if radius >= 40. {
+                assert!(((edges[2] - edges[1]) * radius - 1.).abs() < 0.001);
+                assert!(((1. - edges[5]) * radius - 0.5).abs() < 0.001);
+            }
+        }
+    }
     impl Renderer for Recorder {
         fn submit(&self, frame: Frame) {
             self.0.lock().unwrap().push(frame)

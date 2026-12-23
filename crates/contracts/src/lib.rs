@@ -14,6 +14,7 @@ pub struct Difficulty {
 }
 #[derive(Clone, Debug)]
 pub struct MapInfo {
+    pub source: String,
     pub difficulty: Option<Difficulty>,
     pub favorite: bool,
     pub title: String,
@@ -168,6 +169,12 @@ pub struct Settings {
     pub hit_animations: bool,
     pub playfield_border: bool,
     pub dim: f32,
+    pub blur: f32,
+    pub combo_normalisation: f32,
+    pub beatmap_hitsounds: bool,
+    pub hitsound_volume: f32,
+    #[serde(skip)]
+    pub map_offset_ms: i32,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RendererPreference {
@@ -226,6 +233,11 @@ impl Default for Settings {
             hit_animations: true,
             playfield_border: false,
             dim: 0.78,
+            blur: 0.,
+            combo_normalisation: 0.,
+            beatmap_hitsounds: true,
+            hitsound_volume: 1.,
+            map_offset_ms: 0,
             renderer: RendererPreference::Automatic,
             performance: Performance::Off,
         }
@@ -241,6 +253,8 @@ pub enum Performance {
 }
 
 pub struct View<'a> {
+    pub retries: u32,
+    pub failure_progress: Option<f32>,
     pub cover: Option<&'a std::path::Path>,
     pub settings: &'a Settings,
     pub screen: Screen,

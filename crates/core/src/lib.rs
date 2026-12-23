@@ -391,6 +391,7 @@ impl Chart {
             )
         }
         let info = MapInfo {
+            source: map.source,
             difficulty: None,
             favorite: false,
             title: map.title,

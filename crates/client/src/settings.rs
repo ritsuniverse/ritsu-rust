@@ -302,6 +302,10 @@ impl SettingsPanel {
                     });
             });
         keyboard::arm(self.binding.is_some() && !apply && !close);
+        if matches!(command, Action::Workshop) {
+            self.draft = None;
+            return command;
+        }
         if apply {
             return Action::Settings(self.draft.take().unwrap());
         }
@@ -492,6 +496,12 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
                 .custom_formatter(percent)
                 .custom_parser(parse_percent),
         );
+        ui.label("Background blur");
+        ui.add(
+            egui::Slider::new(&mut settings.blur, 0.0..=1.0)
+                .custom_formatter(percent)
+                .custom_parser(parse_percent),
+        );
         ui.label("Cursor size");
         ui.add(
             egui::Slider::new(&mut settings.cursor_scale, 0.5..=2.0)
@@ -501,6 +511,19 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
     });
     part(ui, "Beatmap", |ui| {
         ui.checkbox(&mut settings.beatmap_colours, "Beatmap colours");
+        ui.label("Combo colour normalisation");
+        ui.add(
+            egui::Slider::new(&mut settings.combo_normalisation, 0.0..=1.0)
+                .custom_formatter(percent)
+                .custom_parser(parse_percent),
+        );
+        ui.checkbox(&mut settings.beatmap_hitsounds, "Beatmap hitsounds");
+        ui.label("Hitsound volume");
+        ui.add(
+            egui::Slider::new(&mut settings.hitsound_volume, 0.0..=1.0)
+                .custom_formatter(percent)
+                .custom_parser(parse_percent),
+        );
     });
     part(ui, "HUD", |ui| {
         ui.checkbox(&mut settings.show_hud, "Show gameplay HUD");

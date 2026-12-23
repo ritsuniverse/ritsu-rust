@@ -53,8 +53,18 @@ impl Gameplay {
     }
 
     pub fn draw(&mut self, ctx: &Context, view: &GameplaySnapshot<'_>) {
+        self.draw_transition(ctx, view, None);
+    }
+
+    pub(super) fn draw_transition(
+        &mut self,
+        ctx: &Context,
+        view: &GameplaySnapshot<'_>,
+        failure: Option<f32>,
+    ) {
         self.prepare(ctx);
         let mut player = std::mem::take(&mut self.player);
+        player.failure = failure;
         self.draw_view(ctx, &mut player, ctx.screen_rect(), view);
         self.player = player;
     }
@@ -83,6 +93,7 @@ impl Gameplay {
 
 #[derive(Default)]
 pub struct GameplayState {
+    failure: Option<f32>,
     sliders: slider::Cache,
     counters: hud::LegacyAnimation,
     hud_text: hud::HudText,
@@ -181,7 +192,7 @@ impl GameplayState {
             );
         }
         if (brightness > 0 || !assets.background.opaque)
-            && let Some(bg) = assets.background.texture()
+            && let Some(bg) = assets.background.blurred_texture(view.settings.blur)
         {
             let size = bg.size_vec2();
             let factor = (screen.width() / size.x).max(screen.height() / size.y);
@@ -193,6 +204,21 @@ impl GameplayState {
             );
         }
 
+        // Mirror FailAnimationContainer on presentation geometry only. Keep the HUD and clock stable.
+        let falling = self.failure.filter(|&t| t < 1.).map(|t| {
+            let eased = 1. - (1. - t).powi(4);
+            let scale = 1. - 0.15 * eased;
+            let x = Vec2::angled(eased.to_radians()) * scale;
+            let y = vec2(-x.y, x.x);
+            let center = field.center();
+            painter.transformed(
+                center - x * center.x - y * center.y + vec2(0., 400. * t * field.width() / 512.),
+                x,
+                y,
+            )
+        });
+        let base = &painter;
+        let painter = falling.as_ref().unwrap_or(base);
         painter.set_layer(Layer::Gameplay);
         if view.settings.playfield_border {
             painter.rect_stroke(
@@ -206,7 +232,7 @@ impl GameplayState {
         // judged object, retained only for the lifetime of those points).
         if let (Some(first), Some(previous)) = (view.objects.first(), &self.previous_note) {
             follow_points(
-                &painter,
+                painter,
                 skin,
                 field,
                 previous,
@@ -217,7 +243,7 @@ impl GameplayState {
         }
         for pair in view.objects.windows(2) {
             follow_points(
-                &painter,
+                painter,
                 skin,
                 field,
                 &pair[0],
@@ -228,13 +254,13 @@ impl GameplayState {
         }
         for object in view.objects.iter().rev() {
             if matches!(object.kind, Kind::Spinner) {
-                spinner(&painter, skin, field, object, view);
+                spinner(painter, skin, field, object, view);
             }
         }
         for object in view.objects.iter().rev() {
             if !matches!(object.kind, Kind::Spinner) {
                 draw_object(
-                    &painter,
+                    painter,
                     skin,
                     field,
                     object,
@@ -258,13 +284,10 @@ impl GameplayState {
                 let approach =
                     ((object.start - view.time_ms) / view.preempt_ms.max(1.0)).clamp(0., 1.) as f32;
                 let center = point(field, object.pos[0], object.pos[1]);
-                let colour = alpha(
-                    combo_colour(skin, object, view.settings.beatmap_colours),
-                    opacity,
-                );
+                let colour = alpha(combo_colour(skin, object, view.settings), opacity);
                 let name = skin.variant("approachcircle", object.combo_index);
                 if !skin.draw(
-                    &painter,
+                    painter,
                     name,
                     center,
                     radius / 64.0 * (1.0 + 3.0 * approach),
@@ -282,7 +305,7 @@ impl GameplayState {
         if view.settings.hit_animations {
             for &(position, result, when) in view.hits {
                 judgement(
-                    &painter,
+                    painter,
                     skin,
                     point(field, position[0], position[1]),
                     radius,
@@ -292,10 +315,19 @@ impl GameplayState {
                 );
             }
         }
+        drop(falling);
+        let painter = base;
+        if let Some(t) = self.failure {
+            painter.rect_filled(
+                screen,
+                0,
+                Color32::from_black_alpha((180. * (t * 2.).min(1.)) as u8),
+            );
+        }
         painter.set_layer(Layer::Hud);
         if view.settings.show_hud {
             hud(
-                &painter,
+                painter,
                 skin,
                 screen,
                 field,
@@ -310,7 +342,7 @@ impl GameplayState {
 
         if view.show_cursor {
             painter.set_layer(Layer::Cursor);
-            self.draw_cursor(skin, &painter, field, view);
+            self.draw_cursor(skin, painter, field, view);
         }
     }
 
@@ -511,10 +543,54 @@ fn trail_style(skin: &Skin) -> (bool, bool, f64) {
     (legacy, disjoint, fade)
 }
 
-fn combo_colour(skin: &Skin, object: &Object, beatmap_colours: bool) -> Color32 {
-    skin.combo_colour(object.map_colour, beatmap_colours, object.combo_index)
+fn combo_colour(skin: &Skin, object: &Object, settings: &ritsu_contracts::Settings) -> Color32 {
+    let colour = skin
+        .combo_colour(
+            object.map_colour,
+            settings.beatmap_colours,
+            object.combo_index,
+        )
         .0
-        .unwrap_or(PALETTE[object.combo_index % PALETTE.len()])
+        .unwrap_or(PALETTE[object.combo_index % PALETTE.len()]);
+    normalise_combo(colour, settings.combo_normalisation)
+}
+
+// DrawableHitObject.normaliseComboColour and HSPAColour (ppy, MIT).
+// Keeping hue and saturation fixed scales the three sRGB channels equally.
+// Mix in linear light before clipping high-intensity saturated colours.
+fn normalise_combo(colour: Color32, amount: f32) -> Color32 {
+    use egui::ecolor::{gamma_from_linear, linear_from_gamma};
+    if amount == 0. {
+        return colour;
+    }
+    let [r, g, b] = [colour.r(), colour.g(), colour.b()].map(|v| f32::from(v) / 255.);
+    let brightness = (0.299 * r * r + 0.587 * g * g + 0.114 * b * b).sqrt();
+    let [r, g, b] = [r, g, b].map(|v| {
+        let target = if brightness == 0. {
+            0.6
+        } else {
+            v * 0.6 / brightness
+        };
+        let start = linear_from_gamma(v);
+        let mixed = start + amount.abs().min(1.) * (linear_from_gamma(target) - start);
+        (gamma_from_linear(mixed) * 255.).round() as u8
+    });
+    Color32::from_rgb(r, g, b)
+}
+
+#[test]
+fn normalisation_preserves_original_or_targets_hsp_brightness() {
+    assert_eq!(normalise_combo(PALETTE[0], 0.), PALETTE[0]);
+    assert_eq!(normalise_combo(Color32::BLACK, 1.), Color32::from_gray(153));
+    assert_eq!(normalise_combo(WHITE, 1.), Color32::from_gray(153));
+    assert_eq!(
+        normalise_combo(Color32::GREEN, 1.),
+        Color32::from_rgb(0, 200, 0)
+    );
+    assert_eq!(
+        normalise_combo(Color32::BLACK, 0.5),
+        Color32::from_gray(111)
+    );
 }
 
 fn fade_time(preempt: f64) -> f64 {
@@ -608,7 +684,7 @@ fn draw_object(
     if opacity == 0.0 {
         return;
     }
-    let color = combo_colour(skin, object, view.settings.beatmap_colours);
+    let color = combo_colour(skin, object, view.settings);
     let center = point(field, object.pos[0], object.pos[1]);
 
     if let Kind::Slider {

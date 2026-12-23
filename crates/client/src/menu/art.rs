@@ -5,6 +5,7 @@ use egui::{
 
 pub(super) struct Artwork {
     pub circle: TextureHandle,
+    pub small_circle: TextureHandle,
     pub logo: TextureHandle,
     silk: TextureHandle,
 }
@@ -15,14 +16,26 @@ impl Artwork {
             let rgba = image::load_from_memory(bytes)
                 .expect("bundled Ritsu PNG")
                 .into_rgba8();
-            crate::load_texture(
-                ctx,
-                name,
-                crate::skin::sprite_image(&rgba),
-                TextureOptions::LINEAR,
-            )
+            let image = if name == "launch-circle" {
+                let mut rgba = rgba;
+                for pixel in rgba.pixels_mut() {
+                    let [r, g, b, a] = pixel.0;
+                    let mul = |x: u8| ((u16::from(x) * u16::from(a) + 127) / 255) as u8;
+                    pixel.0 = [mul(r), mul(g), mul(b), a];
+                }
+                let small =
+                    image::imageops::resize(&rgba, 104, 104, image::imageops::FilterType::Triangle);
+                egui::ColorImage::from_rgba_premultiplied([104, 104], small.as_raw())
+            } else {
+                crate::skin::sprite_image(&rgba)
+            };
+            crate::load_texture(ctx, name, image, TextureOptions::LINEAR)
         };
         Self {
+            small_circle: load(
+                "launch-circle",
+                include_bytes!("../../assets/menu/circle.png"),
+            ),
             circle: load(
                 "menu-circle",
                 include_bytes!("../../assets/menu/circle.png"),
@@ -128,47 +141,6 @@ pub fn symbol(p: &Painter, c: Pos2, s: f32, action: super::Action, logo: &Textur
                 pt(9., 6.),
                 pt(10., 10.),
             ]);
-        }
-        Interface => {
-            for (x, y) in [(-11., -8.), (-3., -2.)] {
-                path(vec![
-                    pt(x, y),
-                    pt(x + 14., y),
-                    pt(x + 14., y + 10.),
-                    pt(x, y + 10.),
-                ]);
-            }
-            for x in [-13., 13.] {
-                for y in [-10., 10.] {
-                    p.rect_filled(
-                        Rect::from_center_size(pt(x, y), Vec2::splat(3.5 * s)),
-                        0.,
-                        Color32::WHITE,
-                    );
-                }
-            }
-        }
-        Workshop | Skin => {
-            path(vec![
-                pt(6., -1.),
-                pt(4., 2.),
-                pt(5., 7.),
-                pt(4., 10.),
-                pt(1., 11.),
-                pt(-4., 10.),
-                pt(-8., 7.),
-                pt(-10., 3.),
-                pt(-10., -3.),
-                pt(-8., -7.),
-                pt(-4., -10.),
-                pt(1., -11.),
-                pt(6., -10.),
-                pt(9., -7.),
-                pt(10., -4.),
-            ]);
-            for (x, y) in [(-6., 1.), (-5., -4.), (0., -7.), (5., -5.)] {
-                p.circle_filled(pt(x, y), 1.25 * s, Color32::WHITE);
-            }
         }
         Exit => {
             p.circle_stroke(c, 12. * s, pen);

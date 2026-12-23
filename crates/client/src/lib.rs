@@ -54,7 +54,10 @@ pub use skin::{
 };
 mod carousel;
 pub mod controls;
+mod intermission;
+mod launch;
 mod library;
+pub use launch::Response as LaunchResponse;
 mod menu;
 pub mod performance;
 mod scene;
@@ -84,6 +87,30 @@ pub struct Client {
 }
 
 impl Client {
+    #[allow(clippy::too_many_arguments)]
+    pub fn launch(
+        &mut self,
+        ctx: &Context,
+        map: &MapInfo,
+        settings: &mut ritsu_contracts::Settings,
+        offset: &mut i32,
+        elapsed: f32,
+        enabled: bool,
+        cover: Option<&std::path::Path>,
+        revision: u64,
+    ) -> LaunchResponse {
+        self.heading.update_cover(ctx, cover, revision);
+        launch::show(
+            ctx,
+            map,
+            settings,
+            offset,
+            elapsed,
+            enabled,
+            &self.heading,
+            &mut self.menu,
+        )
+    }
     pub fn home(&mut self) {
         self.home = true;
     }
@@ -122,7 +149,7 @@ impl Client {
             match self.menu.show(ctx, enabled) {
                 menu::Choice::Settings => next = Destination::Settings,
                 menu::Choice::Play => next = Destination::Select,
-                menu::Choice::Workshop => next = Destination::Workshop,
+
                 menu::Choice::None => {}
             }
             if let Some(error) = view.error {
@@ -253,8 +280,13 @@ impl Client {
                 if view.screen == Screen::Playing {
                     ctx.set_cursor_icon(egui::CursorIcon::None);
                 }
-                self.game.draw(ctx, &view.gameplay());
-                if view.screen == Screen::Paused && pause_overlay(ctx, view, &mut action) {
+                self.game
+                    .draw_transition(ctx, &view.gameplay(), view.failure_progress);
+                if view.failure_progress.is_some_and(|t| t < 1.) {
+                    ctx.request_repaint();
+                    return Action::None;
+                }
+                if view.screen == Screen::Paused && intermission::show(ctx, view, &mut action) {
                     self.open_settings(view.settings);
                 }
             }
@@ -290,7 +322,7 @@ fn empty_library(ui: &mut Ui, view: &View<'_>) {
         ui.label(RichText::new("No beatmaps available").size(28.0).strong());
         ui.colored_label(
             SECONDARY,
-            "Refresh or manage the linked folder using the Library button.",
+            "Refresh or manage the linked folder in Settings → Library.",
         );
         return;
     }
@@ -318,48 +350,6 @@ pub fn retry_key(s: &ritsu_contracts::Settings) -> Key {
     } else {
         Key::F8
     }
-}
-
-fn pause_overlay(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool {
-    let mut open_settings = false;
-    let screen = ctx.screen_rect();
-    ctx.layer_painter(egui::LayerId::new(
-        egui::Order::Middle,
-        egui::Id::new("pause_shade"),
-    ))
-    .rect_filled(screen, 0, Color32::from_black_alpha(185));
-    egui::Area::new(egui::Id::new("pause_menu"))
-        .order(egui::Order::Foreground)
-        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-        .show(ctx, |ui| {
-            egui::Frame::NONE
-                .fill(SURFACE)
-                .corner_radius(8)
-                .inner_margin(24)
-                .show(ui, |ui| {
-                    ui.set_width(280.0_f32.min(screen.width() * 0.78));
-                    ui.vertical_centered(|ui| {
-                        ui.label(RichText::new("Paused").size(36.0).strong());
-                        if let Some(map) = view.maps.get(view.selected) {
-                            ui.label(RichText::new(&map.title).color(SECONDARY));
-                        }
-                        ui.add_space(16.0);
-                        if action_button(ui, "Resume", true) {
-                            *action = Action::Resume;
-                        }
-                        if action_button(ui, "Settings", false) {
-                            open_settings = true;
-                        }
-                        if action_button(ui, "Retry", false) {
-                            *action = Action::Retry;
-                        }
-                        if action_button(ui, "Back to song select", false) {
-                            *action = Action::Back;
-                        }
-                    });
-                });
-        });
-    open_settings
 }
 
 fn results(ctx: &Context, view: &View<'_>, action: &mut Action) {
@@ -601,6 +591,7 @@ mod tests {
     #[test]
     fn screens_render_fixture_in_wide_and_narrow_windows() {
         let map = MapInfo {
+            source: String::new(),
             difficulty: None,
             favorite: false,
             title: "Test map".into(),
@@ -661,6 +652,8 @@ mod tests {
                 (Screen::Results, 5000.0, false, false, 1.0),
             ] {
                 let view = View {
+                    retries: 0,
+                    failure_progress: None,
                     screen,
                     settings: &ritsu_contracts::Settings::default(),
                     maps: std::slice::from_ref(&map),

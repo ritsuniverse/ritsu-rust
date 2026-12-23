@@ -187,17 +187,41 @@ impl SearchIndex {
         }
         let p = ui.painter();
         plate(p, r, PANEL, PANEL);
+        // Share interior vertices between spectrum stops, feather only the perimeter.
+        let half = 0.5 / p.pixels_per_point();
         let mut mesh = egui::Mesh::default();
-        for (i, (stop, rgb)) in SPECTRUM.iter().enumerate() {
-            let color = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
-            let left = r.left() + width + span * stop / 10.;
-            for (dx, y) in [(2., r.top()), (-2., r.bottom())] {
-                mesh.colored_vertex(egui::pos2(left + dx * s, y), color);
-            }
-            if i > 0 {
-                let j = 2 * i as u32;
-                mesh.add_triangle(j - 2, j - 1, j);
-                mesh.add_triangle(j - 1, j, j + 1);
+        for column in 0..SPECTRUM.len() + 2 {
+            let i = column.saturating_sub(1).min(SPECTRUM.len() - 1);
+            let (stop, rgb) = SPECTRUM[i];
+            let x_offset = match column {
+                0 => -half,
+                1 => half,
+                n if n == SPECTRUM.len() => -half,
+                n if n > SPECTRUM.len() => half,
+                _ => 0.,
+            };
+            let left = r.left() + width + span * stop / 10. + x_offset;
+            for (row, y) in [
+                r.top() - half,
+                r.top() + half,
+                r.bottom() - half,
+                r.bottom() + half,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let color = if column == 0 || column > SPECTRUM.len() || row == 0 || row == 3 {
+                    Color32::TRANSPARENT
+                } else {
+                    Color32::from_rgb(rgb[0], rgb[1], rgb[2])
+                };
+                let dx = 4. * s * (r.center().y - y) / r.height();
+                let j = mesh.vertices.len() as u32;
+                mesh.colored_vertex(egui::pos2(left + dx, y), color);
+                if column > 0 && row > 0 {
+                    mesh.add_triangle(j - 5, j - 4, j - 1);
+                    mesh.add_triangle(j - 4, j, j - 1);
+                }
             }
         }
         p.add(egui::Shape::mesh(mesh));

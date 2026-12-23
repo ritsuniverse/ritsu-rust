@@ -237,6 +237,15 @@ impl Audio {
         self.clock.set(PlaybackClock::default());
     }
 
+    /// Volume and pitch after simulation has stopped. A retry installs a fresh player.
+    pub fn fail_sweep(&self, progress: f32) {
+        if let Some(player) = &self.music {
+            let remaining = 1. - progress.clamp(0., 1.);
+            player.set_speed(remaining.max(0.06));
+            player.set_volume(self.music_volume * remaining);
+        }
+    }
+
     pub fn pause(&mut self) {
         self.set_gameplay_input(false);
         if self.clock.get().tick.is_some() {
@@ -460,6 +469,13 @@ impl Audio {
         }
     }
 
+    pub fn hit_skin(&mut self, index: usize, volume: f32) {
+        if let (Some(device), Some(sample)) = (&self.device, self.skin_sounds.get(index)) {
+            device
+                .mixer()
+                .add(sample.clone().amplify(self.effects_volume * gain(volume)));
+        }
+    }
     pub fn hit_layer(&mut self, index: usize, volume: f32) {
         if let (Some(device), Some(sample)) = (&self.device, self.hit_sounds.get(index)) {
             device

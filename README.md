@@ -6,7 +6,7 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 
 Avec Rust stable MSVC et les outils de compilation Visual Studio installés, exécuter `cargo run --locked --release -p ritsu-desktop`. Le binaire Windows se trouve dans `target/release/ritsu-desktop.exe`. Une sortie audio et un pilote graphique compatible wgpu sont nécessaires.
 
-Sans argument, le client ouvre l’accueil. **Play → Solo** (P puis P) ouvre la sélection, **Settings** ou O les réglages, **Workshop → Skin** (W puis S ou W) l’atelier de la difficulté sélectionnée. Échap remonte d’un niveau. Échap revient de la sélection à l’accueil. Si aucune map n’est disponible, choisir un dossier ou lier lazer dans la sélection. Un chemin de dossier passé au démarrage ouvre directement la sélection. Le bouton d’édition de beatmap est indisponible.
+Sans argument, le client ouvre l’accueil. **Play → Solo** (P puis P) ouvre la sélection, **Settings** ou O les réglages, **Settings → Appearance → Open workshop** l’atelier de la difficulté sélectionnée. Échap remonte d’un niveau. Échap revient de la sélection à l’accueil. Si aucune map n’est disponible, choisir un dossier ou lier lazer dans la sélection. Un chemin de dossier passé au démarrage ouvre directement la sélection. Le bouton d’édition de beatmap est indisponible.
 
 La barre commune à l’accueil, à la sélection et à l’atelier permet de revenir à l’accueil ou à la bibliothèque, d’ouvrir les paramètres (Ctrl+O) et de consulter la piste sélectionnée (F6) ou le profil hors ligne (Ctrl+P). Le bouton de l’horloge change le format de l’heure. Les autres modes de jeu et les services de compte ne sont pas disponibles.
 
@@ -18,9 +18,17 @@ Trois difficultés originales de First Light sont fournies. Warmup propose des c
 - Trier et grouper la liste dans **Sort** et **Group**. **Collection** filtre les favoris et les scores locaux positifs. Le cœur ou le clic droit modifie les favoris dans `favorites.json` du profil Rust, indexés par chemin de difficulté.
 - Naviguer avec les flèches, Page précédente/suivante, Début et Fin. Cliquer sur la difficulté active, sur le logo ou presser Entrée pour jouer. **Mute** coupe la préécoute. **Ranking** présente le meilleur score local. **Watch replay** relit la dernière partie enregistrée.
 - F1 ouvre les mods d’entraînement. Easy réduit les statistiques sans vies supplémentaires. Hard Rock augmente les statistiques et inverse verticalement la map. Avec un mod, les scores et replays ne sont pas enregistrés. Désactiver les mods pour relire un replay.
-- F2 choisit une difficulté parmi les résultats. F3 ouvre les options et le choix du skin. F4 ouvre le Skin Workshop. F5 gère la liaison lazer.
+- F2 choisit une difficulté parmi les résultats. F3 ouvre les options et le choix du skin. La gestion de la bibliothèque se trouve dans **Settings → Library**.
 
 **Options → Open folder** lit des fichiers .osu standard extraits et leur audio local MP3, WAV ou Ogg Vorbis. Utiliser un petit dossier de confiance. Analyse synchrone jusqu’à cinq niveaux. Un chemin de dossier peut aussi être passé comme premier argument. Les données propres au prototype sont dans `%LOCALAPPDATA%/RitsuRust/local-001`. Ce profil neuf conserve le dossier choisi, le meilleur score et le dernier replay interne de chaque difficulté. Les fichiers sources restent en lecture seule.
+
+### Lancement et pause
+
+Le lancement d’une map affiche sa bannière, sa difficulté, son auteur et trois panneaux à droite. Les réglages visuels permettent de prévisualiser le fond en survolant leur panneau. Une interaction avec les contrôles suspend le départ (« Loading paused… »). Quitter le panneau ou laisser la souris immobile pendant 1,5 s pour reprendre. Le jeu attend que le chargement soit prêt et que la fenêtre soit active. **Back** ou Échap annule le départ.
+
+L’assombrissement, le flou, les couleurs de la map, la normalisation des couleurs de combo, les hitsounds de la map, leur volume et les clics souris sont communs avec les paramètres du profil. Les changements sont enregistrés au départ, au retour ou à l’ouverture des réglages. L’offset de la difficulté s’ajoute à l’offset général. Il est conservé dans `offset-<hash>.txt` du profil, entre −300 et +300 ms. La clé de contenu dépend du type de bibliothèque. Le dossier lazer reste en lecture seule. La vidéo, le storyboard et le skin intégré à la map ne sont pas pris en charge.
+
+En pause, utiliser les flèches et Entrée ou cliquer sur Continue, Retry, Quit ou Settings. La reprise garde la simulation et l’audio suspendus pendant 350 ms. En cas d’échec, R relance et Échap quitte avec les touches par défaut. La dernière partie terminée reste intacte. La sauvegarde d’un replay d’échec reste indisponible.
 
 ## Régler le jeu
 
@@ -82,7 +90,7 @@ Le rapport Continuous inclut aussi les dessins, triangles et octets de géométr
 
 Extraire tout le ZIP en gardant le sous-dossier `lazer` à côté de `ritsu-desktop.exe`. Depuis les sources, exécuter `./tools/package-windows.ps1` avec le SDK .NET prenant en charge net8.0 pour produire le paquet et installer le lecteur dans `target/release/lazer`. Le jeu local fonctionne aussi sans lecteur.
 
-Dans Song select, choisir **Link osu!lazer**, sélectionner le dossier proposé ou indiquer la racine contenant `client.realm` et `files`, puis confirmer avec **Link read-only**. Le jeu détecte `%APPDATA%/osu` et consulte le chemin FullPath de storage.ini. **Manage** permet de relire la liste après un import ou de se déconnecter et retrouver sa bibliothèque locale. Un dossier extrait passé en argument au lancement prend temporairement la priorité.
+Dans **Settings → Library**, choisir **Manage Ritsu data source**, sélectionner le dossier proposé ou indiquer la racine contenant `client.realm` et `files`, puis confirmer avec **Link read-only**. Le jeu détecte `%APPDATA%/osu` et consulte le chemin FullPath de storage.ini. **Manage** permet de relire la liste après un import ou de se déconnecter et retrouver sa bibliothèque locale. Un dossier extrait passé en argument au lancement prend temporairement la priorité.
 
 Le lecteur .NET autonome utilise Realm en lecture seule et transmet les métadonnées au client Rust en arrière-plan. Les difficultés standard visibles disposant de leur fichier et de leur audio sont prises en compte. Les fichiers restent dans l’installation partagée. Ritsu Rust n’importe ni comptes, ni scores, ni replays de cette installation. Le profil Rust conserve le chemin dans `lazer.txt` et réutilise ses propres scores pour les fichiers .osu identiques. Une modification côté lazer peut rendre une difficulté indisponible. Actualiser la liste dans ce cas.
 
@@ -130,7 +138,7 @@ Pour un seul passage avec l’un des deux workers, définir `$env:RITSU_BENCH_NV
 
 ### Chargement, reprise et mesure détaillée
 
-La sélection prépare une difficulté après 350 ms de stabilité. Play et la lecture d’un replay déclenchent la préparation immédiatement. Une nouvelle sélection invalide la précédente. Pendant le chargement, le curseur indique l’activité et Échap annule la demande. Le jeu réutilise la difficulté, les sons et les médias validés pour un retry. Le volume, les touches, l’état de jeu et le score restent propres à la tentative. L’arrivée des premières notes peut précéder le départ audio. Seul l’affichage utilise ce temps négatif. Les événements du replay v2 restent à temps positif ou nul.
+La sélection prépare une difficulté après 350 ms de stabilité. Play et la lecture d’un replay déclenchent la préparation immédiatement. Une nouvelle sélection invalide la précédente. Pendant le chargement, Échap annule la demande. Le jeu réutilise la difficulté, les sons et les médias validés pour un retry. Le volume, les touches, l’état de jeu et le score restent propres à la tentative. L’arrivée des premières notes peut précéder le départ audio. Seul l’affichage utilise ce temps négatif. Les événements du replay v2 restent à temps positif ou nul.
 
 Ajouter `-Diagnostics` à `tools/compare-builds.ps1` pour relever par seconde les appels d’acquisition, soumission, présentation et les mises à jour de textures sur les exécutables compatibles. Le rapport distingue les données absentes. Avec `-CheckFocus`, il indique aussi les FPS sur les tranches entières communes dont tous les relevés confirment le premier plan. La comparaison principale garde toutes les tranches.
 
@@ -146,7 +154,7 @@ Pour isoler une optimisation en jeu, donner le même binaire récent à `-Before
 
 ### Atelier de gameplay
 
-Sélectionner une difficulté, puis **Workshop** dans la barre du haut ou **Settings → Appearance → Open workshop**. L’atelier reprend le dernier replay local v2 s’il existe, sinon une visée générée. La lecture reste muette et indépendante de la partie. **Classic / Studio** essaie deux palettes de l’atelier pour la session. Le gameplay reste habillé par le skin.
+Sélectionner une difficulté, puis **Settings → Appearance → Open workshop**. L’atelier reprend le dernier replay local v2 s’il existe, sinon une visée générée. La lecture reste muette et indépendante de la partie. **Classic / Studio** essaie deux palettes de l’atelier pour la session. Le gameplay reste habillé par le skin.
 
 - **Play** ou Espace lance la lecture. Déplacer le curseur temporel pour s’arrêter à un instant. **Two views** ouvre un deuxième aperçu. **Sync** recale B sur A. Choisir 16:9, 4:3 ou 21:9 pour voir les limites du canevas Legacy. F4 affiche la vue A sur toute la fenêtre. F4 ou Échap ramène aux outils.
 - **… → Source report** permet de chercher les ressources résolues, les dimensions, les fournisseurs et les avertissements. Dans **Sources**, **Open layout** accepte un ensemble d’interfaces C#, un document de gameplay ou son fichier active.json. **Prefer skin layout** donne la priorité aux zones définies par le skin. **Open C# edits** lit un fichier de retouches v1 et les médias associés. Les références aux fichiers restent locales. Les graphismes de map se prévisualisent depuis un dossier extrait. Le lien lazer conserve le fond, les données de jeu et les couleurs de la map.

@@ -46,7 +46,9 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
                                     state.rect,
                                     now,
                                 );
-                                state.bank.play(&mut audio, &mut state.game);
+                                state
+                                    .bank
+                                    .play(&mut audio, &mut state.game, &state.settings);
                                 audio.record_worker(started.elapsed());
                             }
                         }
@@ -62,7 +64,7 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
 }
 
 pub fn time(settings: &Settings, position: f64, duration: f64) -> f64 {
-    (position - settings.offset_ms as f64).clamp(0., duration + 1000.)
+    (position - f64::from(settings.offset_ms + settings.map_offset_ms)).clamp(0., duration + 1000.)
 }
 pub fn convert(p: [f32; 2], rect: egui::Rect, gain: f32) -> [f32; 2] {
     // Absolute pointers cannot travel past the monitor edge. Blend low
@@ -123,7 +125,7 @@ pub fn raw(
 ) {
     let mut f = game.input;
     for event in events {
-        f.ms = (event.ms - settings.offset_ms as f64).clamp(f.ms, now);
+        f.ms = (event.ms - f64::from(settings.offset_ms + settings.map_offset_ms)).clamp(f.ms, now);
         f.pos = convert(event.pos, rect, settings.sensitivity);
         if let GameplayInputKind::Button { mask, pressed } = event.kind {
             if settings.mouse_buttons || mask < 4 {

@@ -8,9 +8,16 @@ pub fn validate(s: &Settings) -> Result<(), String> {
         || !(0.25..=3.).contains(&s.sensitivity)
         || !(0.5..=2.).contains(&s.cursor_scale)
         || (s.fps != 0 && !(30..=1000).contains(&s.fps))
-        || [s.music, s.effects, s.dim]
-            .iter()
-            .any(|v| !(0.0..=1.0).contains(v))
+        || [
+            s.music,
+            s.effects,
+            s.dim,
+            s.blur,
+            s.hitsound_volume,
+            s.combo_normalisation,
+        ]
+        .iter()
+        .any(|v| !(0.0..=1.0).contains(v))
     {
         return Err("Invalid settings. Use two different keys and valid ranges.".into());
     }
