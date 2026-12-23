@@ -230,3 +230,41 @@ fn slider_projection_tracks_curve_identity_field_and_lifetime() {
     assert_eq!(draw(moved, &[], 501.).live_projections, 0);
     assert_eq!(draw(moved, &notes, 502.).projected_points, 4);
 }
+
+#[test]
+fn first_circle_renders_during_negative_approach_time() {
+    let ctx = Context::default();
+    let recorder = Arc::new(Recorder::default());
+    set_renderer(&ctx, Some(recorder.clone()));
+    let mut game = Gameplay::default();
+    let settings = Settings {
+        show_hud: false,
+        playfield_border: false,
+        ..Default::default()
+    };
+    let stats = Stats::default();
+    let notes = [Object {
+        pos: [256., 192.],
+        start: 100.,
+        end: 100.,
+        number: 1,
+        combo_index: 0,
+        map_colour: None,
+        kind: Kind::Circle,
+    }];
+    let mut draw = |objects: &[Object], time| {
+        let mut view = snapshot(&settings, &stats, objects, time);
+        view.show_cursor = false;
+        let _ = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+        recorder
+            .0
+            .lock()
+            .unwrap()
+            .drain(..)
+            .map(|frame| frame.vertices.len())
+            .sum::<usize>()
+    };
+    let empty = draw(&[], -351.);
+    assert!(draw(&notes, -200.) > empty);
+    assert!(draw(&notes, 0.) > empty);
+}

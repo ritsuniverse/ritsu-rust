@@ -1,3 +1,4 @@
+use crate::PreparedBackground;
 use ritsu_framework::scene::{
     Anchor, Color, Container, Drawable, Layout, Rect, RenderStats, Renderer, Sprite, SpriteText,
     TextureCache, TextureId,
@@ -14,7 +15,10 @@ const COVER: TextureId = TextureId(1);
 struct CoverLoader {
     desired: Option<PathBuf>,
     attempted: bool,
-    worker: Option<(PathBuf, JoinHandle<Option<egui::ColorImage>>)>,
+    revision: u64,
+    image: PreparedBackground,
+    worker: Option<JoinHandle<PreparedBackground>>,
+    stale: bool,
 }
 
 impl CoverLoader {
@@ -22,9 +26,13 @@ impl CoverLoader {
         &mut self,
         ctx: &egui::Context,
         path: Option<&Path>,
+        revision: u64,
         textures: &mut TextureCache<egui::TextureHandle>,
     ) {
-        if path != self.desired.as_deref() {
+        if path != self.desired.as_deref() || revision != self.revision {
+            self.revision = revision;
+            self.image = PreparedBackground::default();
+            self.stale = true;
             self.desired = path.map(Path::to_owned);
             self.attempted = false;
             textures.remove(COVER);
@@ -33,13 +41,14 @@ impl CoverLoader {
         if self
             .worker
             .as_ref()
-            .is_some_and(|(_, worker)| worker.is_finished())
+            .is_some_and(|worker| worker.is_finished())
         {
-            let (completed, worker) = self.worker.take().expect("finished worker");
-            let result = worker.join().ok().flatten();
-            if self.desired.as_ref() == Some(&completed) {
+            let worker = self.worker.take().expect("finished worker");
+            let result = worker.join().unwrap_or_default();
+            if !self.stale {
+                self.image = result;
                 self.attempted = true;
-                if let Some(image) = result {
+                if let Some(image) = self.image.image.clone() {
                     textures.get_or_insert_with(COVER, || {
                         crate::load_texture(
                             ctx,
@@ -56,17 +65,16 @@ impl CoverLoader {
             && self.worker.is_none()
             && let Some(path) = self.desired.clone()
         {
-            let input = path.clone();
+            self.stale = false;
             let ctx = ctx.clone();
             self.worker = std::thread::Builder::new()
                 .name("cover-decode".into())
                 .spawn(move || {
-                    let result = crate::background::decode(&input);
+                    let result = PreparedBackground::load(Some(&path));
                     ctx.request_repaint();
                     result
                 })
-                .ok()
-                .map(|worker| (path, worker));
+                .ok();
             self.attempted = true;
         }
 
@@ -143,8 +151,15 @@ impl LibraryHeading {
         self.stats = renderer.stats();
     }
 
-    pub fn update_cover(&mut self, ctx: &egui::Context, path: Option<&Path>) {
-        self.cover.update(ctx, path, &mut self.textures);
+    pub fn cover_texture(&self, bg: &PreparedBackground) -> Option<egui::TextureHandle> {
+        self.textures
+            .get(COVER)
+            .filter(|_| self.cover.image.same_image(bg))
+            .cloned()
+    }
+
+    pub fn update_cover(&mut self, ctx: &egui::Context, path: Option<&Path>, revision: u64) {
+        self.cover.update(ctx, path, revision, &mut self.textures);
     }
 
     pub fn draw_cover(&mut self, ui: &mut egui::Ui, bounds: egui::Rect) {
@@ -243,17 +258,18 @@ mod tests {
             ctx.load_texture("old cover", image(), egui::TextureOptions::LINEAR)
         });
         let old_path = PathBuf::from("old-cover");
-        let worker = std::thread::spawn(move || Some(image()));
+        let worker = std::thread::spawn(PreparedBackground::default);
         let mut loader = CoverLoader {
             desired: Some(old_path.clone()),
             attempted: true,
-            worker: Some((old_path, worker)),
+            worker: Some(worker),
+            ..Default::default()
         };
-        loader.update(&ctx, None, &mut textures);
+        loader.update(&ctx, None, 0, &mut textures);
         assert!(textures.is_empty());
 
         for _ in 0..100 {
-            loader.update(&ctx, None, &mut textures);
+            loader.update(&ctx, None, 0, &mut textures);
             if loader.worker.is_none() {
                 break;
             }

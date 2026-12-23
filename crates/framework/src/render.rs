@@ -2,6 +2,16 @@
 //! colours are premultiplied sRGBA. All indices are absolute within one frame.
 //! The host supplies the viewport, scissor and mapping from texture keys to resources.
 mod bridge;
+pub use eframe::egui_wgpu::profiling_gpu::{SurfaceMetrics, surface_metrics};
+
+/// Fixed at first use for reproducible full-upload benchmark runs.
+pub fn geometry_cache_enabled() -> bool {
+    static ENABLED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        std::env::var_os("RITSU_DISABLE_GEOMETRY_CACHE").as_deref() != Some("1".as_ref())
+    });
+    *ENABLED
+}
+
 mod wgpu;
 pub use bridge::{Painter, set_renderer};
 

@@ -2,7 +2,7 @@
 //! Only the metadata crosses the helper's stdout. No exported Songs directory.
 use super::*;
 use serde::Deserialize;
-use std::{path::Path, process::Command, thread::JoinHandle};
+use std::{path::Path, process::Command, sync::Arc, thread::JoinHandle};
 
 #[derive(Deserialize)]
 struct Row {
@@ -29,7 +29,7 @@ struct Assets {
 
 pub struct Store {
     files: PathBuf,
-    assets: Vec<Assets>,
+    assets: Vec<Arc<Assets>>,
 }
 
 fn valid_root(path: &Path) -> bool {
@@ -85,44 +85,56 @@ impl Store {
             "Missing lazer file. Refresh the linked library or check the storage folder.".into()
         })
     }
-    fn open(&self, index: usize, path: &Path, audio: &mut Audio) -> Result<Chart, String> {
-        let a = &self.assets[index];
-        let media = (
+    pub(super) fn selection(&self, index: usize) -> Result<Self, String> {
+        Ok(Self {
+            files: self.files.clone(),
+            assets: vec![self.assets.get(index).ok_or("Select a difficulty")?.clone()],
+        })
+    }
+
+    pub(super) fn media(&self, index: usize) -> Result<(PathBuf, Option<PathBuf>), String> {
+        let a = self.assets.get(index).ok_or("Select a difficulty")?;
+        Ok((
             self.resolve(&a.audio)?,
             a.background
                 .as_deref()
                 .and_then(|p| checked(&self.files, p)),
-        );
-        let chart = Chart::load_with_media(&self.resolve(path)?, Some(media))?;
-        let hits = a
+        ))
+    }
+
+    pub(super) fn hits(&self, index: usize) -> Result<[Option<PathBuf>; 4], String> {
+        Ok(self
+            .assets
+            .get(index)
+            .ok_or("Select a difficulty")?
             .hits
             .each_ref()
-            .map(|p| p.as_ref().and_then(|f| checked(&self.files, f)));
-        audio.prepare_linked_hits(&hits);
-        Ok(chart)
+            .map(|p| p.as_ref().and_then(|f| checked(&self.files, f))))
     }
 }
 
 impl Library {
     pub fn chart(&self, index: usize, audio: &mut Audio) -> Result<Chart, String> {
-        let path = self.files.get(index).ok_or("Select a difficulty")?;
-        if let Some(store) = &self.linked {
-            return store.open(index, path, audio);
-        }
-        let chart = Chart::load(path)?;
-        if let Some(dir) = path.parent() {
-            audio.prepare_hits(dir)
-        }
+        let chart = self.load_chart(index)?;
+        self.prepare_hits(index, audio)?;
         Ok(chart)
     }
-    // Compute the same content id as an extracted map, only on selection.
-    pub fn select_linked(&mut self, i: usize) -> Result<(), String> {
+    pub fn select_cover(&mut self, i: usize) -> Result<(), String> {
+        let cover = self.covers.get_mut(i).ok_or("Select a difficulty")?;
         if let Some(store) = &self.linked {
-            let path = self.files.get(i).ok_or("Select a difficulty")?;
-            self.covers[i] = store.assets[i]
+            *cover = store.assets[i]
                 .background
                 .as_deref()
                 .and_then(|p| checked(&store.files, p));
+        }
+        Ok(())
+    }
+
+    // Compute the same content id as an extracted map, only on selection.
+    pub fn select_linked(&mut self, i: usize) -> Result<(), String> {
+        self.select_cover(i)?;
+        if let Some(store) = &self.linked {
+            let path = self.files.get(i).ok_or("Select a difficulty")?;
             if self.ids[i].is_empty() {
                 let file = store.resolve(path)?;
                 let id = Chart::content_id(&file)?;
@@ -178,12 +190,12 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
             continue;
         }
         let asset = |s: Option<String>| s.and_then(|h| hashed(&files, &h));
-        assets.push(Assets {
+        assets.push(Arc::new(Assets {
             audio,
             background: asset(row.background),
             hits: row.hits.map(asset),
             samples: row.samples,
-        });
+        }));
         library.maps.push(MapInfo {
             title: row.title,
             artist: row.artist,
@@ -364,6 +376,60 @@ mod tests {
         assert_eq!(Library::new(profile).read(&original).unwrap().last, 456);
         std::fs::remove_file(chart.audio).unwrap();
         assert!(lib.chart(0, &mut Audio::default()).is_err());
+    }
+    #[test]
+    fn linked_selection_shares_only_the_requested_assets() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = dir.path().canonicalize().unwrap();
+        let map = "aa".repeat(32);
+        let audio = "bb".repeat(32);
+        let hit = "cc".repeat(32);
+        let sample = "dd".repeat(32);
+        let cover = "ee".repeat(32);
+        for hash in [&map, &audio, &hit, &sample, &cover] {
+            let target = hashed(&files, hash).unwrap();
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::write(target, include_bytes!("../../../fixtures/pulse.osu")).unwrap();
+        }
+        let row = serde_json::json!({
+            "map":map,"audio":audio,"hits":[hit,null,null,null],"background":cover,
+            "samples":{"normal-hitnormal.wav":sample},"artist":"Ritsu","title":"B",
+            "creator":"","version":"Pulse","count":16,"duration_ms":13000
+        });
+        let mut other = row.clone();
+        other["map"] = "ff".repeat(32).into();
+        other["title"] = "A".into();
+        let mut lib = from_rows(
+            files.join("profile"),
+            files.clone(),
+            format!("{row}\n{other}").as_bytes(),
+        )
+        .unwrap();
+        lib.select_cover(1).unwrap();
+        assert_eq!(lib.covers[1], hashed(&files, &cover));
+        assert!(lib.ids[1].is_empty());
+        lib.select_linked(1).unwrap();
+        let selected = lib.selection(1).unwrap();
+        let linked = selected.linked.as_ref().unwrap();
+        assert_eq!(linked.assets.len(), 1);
+        assert!(Arc::ptr_eq(
+            &linked.assets[0],
+            &lib.linked.as_ref().unwrap().assets[1]
+        ));
+        let chart = selected.load_chart(0).unwrap();
+        assert!(selected.matches_chart(0, &chart).unwrap());
+        assert_eq!(chart.background, hashed(&files, &cover));
+        let stamp = || selected.media_stamp(0, &chart).unwrap();
+        let before = stamp();
+        std::fs::remove_file(hashed(&files, &sample).unwrap()).unwrap();
+        let without_sample = stamp();
+        assert_ne!(before, without_sample);
+        std::fs::remove_file(hashed(&files, &hit).unwrap()).unwrap();
+        assert_ne!(without_sample, stamp());
+        std::fs::remove_file(hashed(&files, &cover).unwrap()).unwrap();
+        assert!(!selected.matches_chart(0, &chart).unwrap());
+        std::fs::remove_file(hashed(&files, &audio).unwrap()).unwrap();
+        assert!(selected.matches_chart(0, &chart).is_err());
     }
     #[test]
     fn bad_link_keeps_previous_library_and_config() {

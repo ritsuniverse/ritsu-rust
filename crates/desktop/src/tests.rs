@@ -554,7 +554,7 @@ fn raw_events_across_a_long_frame_match_individual_render_updates() {
                 });
             }
         }
-        app.chart = Some(chart);
+        app.chart = Some(chart.into());
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(512., 384.));
         if batched {
             app.raw_events(events, rect, 3100.)
@@ -594,7 +594,7 @@ fn raw_debounce_preserves_accepted_timestamps_across_updates() {
             kind: Button { mask: 1, pressed },
         })
         .collect();
-        app.chart = Some(chart);
+        app.chart = Some(chart.into());
         app.settings.key_debounce = true;
         app.settings.offset_ms = 55;
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(512., 384.));
@@ -649,7 +649,7 @@ fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     app.settings.sensitivity = 2.;
     app.settings.mouse_buttons = false;
     let pos = chart.objects[0].pos;
-    app.chart = Some(chart);
+    app.chart = Some(chart.into());
     let events = [4, 1]
         .into_iter()
         .map(|mask| ritsu_framework::GameplayInput {

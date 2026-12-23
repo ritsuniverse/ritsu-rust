@@ -135,6 +135,17 @@ impl PieceSkins {
         }
         Self(skins)
     }
+    pub(crate) fn warm(
+        &mut self,
+        ctx: &egui::Context,
+        budget: &mut crate::skin::UploadBudget,
+    ) -> bool {
+        self.0
+            .iter_mut()
+            .flatten()
+            .all(|skin| skin.warm(ctx, budget))
+    }
+
     pub(crate) fn prepare(&mut self, ctx: &egui::Context) {
         for skin in self.0.iter_mut().flatten() {
             skin.prepare(ctx)

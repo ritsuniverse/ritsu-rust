@@ -492,6 +492,12 @@ pub fn live_test() -> Result<(), String> {
             app.command(Action::Play, &mut shared.lock().unwrap())
                 .unwrap();
         }
+        if frame == 17 && (app.loader.pending() || app.loader.armed) {
+            app.spawn_frame(ctx, shared, &slot);
+            assert!(app.error.is_none(), "{:?}", app.error);
+            frame -= 1;
+            return;
+        }
         if frame == 24 || frame == 142 {
             ctx.input_mut(|i| {
                 i.modifiers.ctrl = true;

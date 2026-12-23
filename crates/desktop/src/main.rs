@@ -1,9 +1,11 @@
 mod bank;
 mod benchmark;
 mod comparison;
+mod intro;
 mod lazer;
 mod library;
 mod live;
+mod loading;
 mod monitor;
 mod profiler;
 mod settings;
@@ -31,7 +33,8 @@ struct App {
     link: lazer::Link,
     selected: usize,
     screen: Screen,
-    chart: Option<Chart>,
+    chart: Option<std::sync::Arc<Chart>>,
+    loader: loading::Loader,
     game: Game,
     frames: Vec<Frame>,
     debounce: live::KeyDebounce,
@@ -103,43 +106,13 @@ impl App {
             selected: 0,
             screen: Screen::Select,
             chart: None,
+            loader: Default::default(),
             game: Game::default(),
             frames: vec![],
             debounce: live::KeyDebounce::default(),
             playback: None,
             error,
         })
-    }
-    fn start(&mut self, audio: &mut Audio, replay: bool) -> Result<(), String> {
-        self.profiler.loading = true;
-        self.lib.select_linked(self.selected)?;
-        if self.sounds_dirty {
-            audio.set_skin_sounds(self.ui.skin_sounds());
-            self.sounds_dirty = false;
-        }
-        let chart = self.lib.chart(self.selected, audio)?;
-        if chart.id != self.lib.ids[self.selected] {
-            return Err("Map changed. Reopen its folder.".into());
-        }
-        let (frames, playback) = if replay {
-            let record = self.lib.read(&chart)?;
-            (record.frames, Some((0, record.last)))
-        } else {
-            (vec![], None)
-        };
-        self.ui.set_background(chart.background.as_deref());
-        self.bank = bank::Bank::new(&chart, &self.lib, self.selected, &self.ui, audio);
-        audio.play(&chart.audio)?;
-        audio.set_gameplay_input(!self.synthetic && !replay);
-        self.chart = Some(chart);
-        self.game = Game::default();
-        self.game.allow_failure_playback = replay;
-        self.frames = frames;
-        self.debounce = live::KeyDebounce::default();
-        self.playback = playback;
-        self.screen = Screen::Playing;
-        self.error = None;
-        Ok(())
     }
     fn command(&mut self, action: Action, audio: &mut Audio) -> Result<(), String> {
         if self.link.busy()
@@ -149,6 +122,18 @@ impl App {
             )
         {
             return Ok(());
+        }
+        if matches!(
+            action,
+            Action::Folder(_)
+                | Action::LinkLazer(_)
+                | Action::RefreshLazer
+                | Action::UnlinkLazer
+                | Action::Skin(_)
+                | Action::Workshop
+        ) || matches!(action, Action::Select(i) if i != self.selected)
+        {
+            self.loader.invalidate();
         }
         match action {
             Action::Profile(cmd) => self.profile_command(cmd),
@@ -186,7 +171,7 @@ impl App {
                 self.error = None;
             }
             Action::Select(i) => {
-                self.lib.select_linked(i)?;
+                self.lib.select_cover(i)?;
                 self.selected = i;
                 self.error = None
             }
@@ -221,16 +206,21 @@ impl App {
             Action::Replay => self.start(audio, true)?,
             Action::Resume => {
                 self.game.invalidate_objects();
-                audio.resume();
-                audio.set_gameplay_input(!self.synthetic && self.playback.is_none());
+                if self.loader.armed {
+                    self.loader.intro.resume(std::time::Instant::now());
+                } else {
+                    audio.resume();
+                    audio.set_gameplay_input(!self.synthetic && self.playback.is_none());
+                }
                 self.screen = Screen::Playing
             }
             Action::Pause => {
                 self.game.invalidate_objects();
+                self.loader.intro.pause(std::time::Instant::now());
                 audio.pause();
                 self.screen = Screen::Paused;
                 self.debounce = live::KeyDebounce::default();
-                if self.playback.is_none() {
+                if self.playback.is_none() && !self.loader.armed {
                     self.record(Frame {
                         ms: live::time(
                             &self.settings,
@@ -244,6 +234,10 @@ impl App {
                 }
             }
             Action::Back => {
+                if self.loader.pending() {
+                    self.loader.invalidate();
+                }
+                self.loader.reset_clock();
                 audio.stop();
                 self.screen = Screen::Select;
                 self.playback = None;
@@ -396,7 +390,7 @@ impl App {
         }
     }
     fn draw(&mut self, ctx: &Context) -> Action {
-        let now = self.game.input.ms;
+        let now = self.loader.display.unwrap_or(self.game.input.ms);
         let objects = match (&self.chart, self.screen) {
             (Some(chart), Screen::Playing | Screen::Paused) if !self.ui.settings_open() => {
                 self.game.prepare_objects(chart, now);
@@ -438,7 +432,7 @@ impl App {
             windows: self
                 .chart
                 .as_ref()
-                .map_or([49.5, 99.5, 149.5], Chart::windows),
+                .map_or([49.5, 99.5, 149.5], |c| c.windows()),
             health: self.game.health.value as f32,
             failed: self.game.health.failed && self.playback.is_none(),
             tracking: self.game.tracking,
@@ -454,6 +448,7 @@ impl App {
     }
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
+            self.loader.invalidate();
             self.error = result.err();
         }
         if let Some(session) = &mut self.workshop {
@@ -461,6 +456,37 @@ impl App {
                 self.workshop = None;
             }
             return;
+        }
+        if self.loader.pending() {
+            self.profiler.loading = true;
+            if self.loader.upload_complete {
+                if let Err(e) = self.publish(audio) {
+                    self.load_error(audio, e);
+                    return;
+                }
+            } else {
+                let action = self.draw(ctx);
+                ctx.set_cursor_icon(egui::CursorIcon::Progress);
+                ctx.request_repaint();
+                if matches!(
+                    action,
+                    Action::Select(_)
+                        | Action::Back
+                        | Action::Folder(_)
+                        | Action::RefreshLazer
+                        | Action::UnlinkLazer
+                        | Action::LinkLazer(_)
+                        | Action::Skin(_)
+                        | Action::Workshop
+                ) || self.ui.settings_open()
+                {
+                    self.loader.invalidate();
+                    if let Err(e) = self.command(action, audio) {
+                        self.load_error(audio, e);
+                    }
+                }
+                return;
+            }
         }
         let mut command = Action::None;
         if self.screen == Screen::Playing {
@@ -471,7 +497,7 @@ impl App {
                 command = Action::Pause
             } else if ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings))) {
                 command = Action::Retry
-            } else {
+            } else if !self.intro_frame(audio) {
                 self.advance(ctx, audio)
             }
         } else if !self.ui.settings_open() && ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -482,14 +508,21 @@ impl App {
             };
         }
         let action = self.draw(ctx);
+        self.first_draw();
         if matches!(command, Action::None) {
             command = action
         }
         if let Err(e) = self.command(command, audio) {
-            audio.stop();
-            self.screen = Screen::Select;
-            self.error = Some(e)
+            self.load_error(audio, e);
         }
+    }
+
+    fn load_error(&mut self, audio: &mut Audio, e: String) {
+        self.loader.invalidate();
+        self.loader.reset_clock();
+        audio.stop();
+        self.screen = Screen::Select;
+        self.error = Some(e);
     }
 }
 fn main() -> Result<(), String> {

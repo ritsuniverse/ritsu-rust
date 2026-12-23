@@ -19,6 +19,7 @@ struct MeshBuffers {
     uniform_group: wgpu::BindGroup,
     dithering: bool,
     slots: Vec<GeometrySlot>,
+    cache_enabled: bool,
     last_uniform: Option<[u32; 4]>,
     next_slot: usize,
     frame: MeshCallbackFrame,
@@ -297,6 +298,7 @@ pub(super) fn install(state: &RenderState) {
         uniform_group,
         dithering,
         slots: Vec::new(),
+        cache_enabled: super::geometry_cache_enabled(),
         last_uniform: None,
         next_slot: 0,
         frame: MeshCallbackFrame::default(),
@@ -380,7 +382,11 @@ impl CallbackTrait for MeshCallback {
             buffers.slots[slot] = allocate();
         }
         let geometry = &mut buffers.slots[slot];
-        let dirty = geometry.cache.update(slot, &self.layout, &self.frame);
+        let dirty = if buffers.cache_enabled {
+            geometry.cache.update(slot, &self.layout, &self.frame)
+        } else {
+            0..self.layout.bytes
+        };
         if let Some(size) = wgpu::BufferSize::new(dirty.end - dirty.start) {
             let mut view = queue
                 .write_buffer_with(&geometry.buffer, dirty.start, size)

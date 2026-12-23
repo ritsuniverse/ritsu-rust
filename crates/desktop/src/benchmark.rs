@@ -72,7 +72,7 @@ impl Replay {
         }
         app.lib = Library::new(dir.to_owned());
         app.lib.maps.push(chart.info.clone());
-        app.chart = Some(chart);
+        app.chart = Some(chart.into());
         app.frames = frames;
         app.screen = Screen::Playing;
         app.settings.fps = 0;
@@ -190,6 +190,7 @@ impl Samples {
         let (skin, _, _) = replay.app.ui.profile_context();
         let skin = if skin.is_empty() { "Argon" } else { skin };
         Ok(serde_json::json!({
+            "geometry_cache": render::geometry_cache_enabled(),
             "backend": render::active_backend(), "adapter": render::adapter_name(),
             "width": size[0], "height": size[1],
             "skin": skin, "title": chart.info.title, "version": chart.info.version,
@@ -256,6 +257,7 @@ pub fn run() -> Result<(), String> {
         replay.app.settings.precise_limiter = precise;
         replay.app.settings.fullscreen = false;
     }
+    let mut focused = false;
     let mut warmup = None;
     let mut start = None;
     let mut last = None;
@@ -285,6 +287,7 @@ pub fn run() -> Result<(), String> {
         let current = [pixels.x.round() as u32, pixels.y.round() as u32];
         let (draws, triangles, gpu) = ritsu_framework::render_metrics(true);
         let layers = render::layer_metrics();
+        let surface = diagnostics.as_ref().map(|_| render::surface_metrics());
         let warm_ms = (now - *warmup.get_or_insert(now)).as_secs_f64() * 1000.;
         let ms = if warm_ms < WARMUP_MS {
             warm_ms
@@ -317,6 +320,11 @@ pub fn run() -> Result<(), String> {
                     samples.gpu_samples += 1;
                 }
                 if let Some(diagnostics) = &mut diagnostics {
+                    diagnostics.current.add(
+                        surface.unwrap(),
+                        focused,
+                        samples.intervals.last().copied().unwrap(),
+                    );
                     diagnostics.observe(
                         &samples,
                         origin,
@@ -326,6 +334,9 @@ pub fn run() -> Result<(), String> {
             }
             (now - origin).as_secs_f64() * 1000.
         };
+        if diagnostics.is_some() {
+            focused = ctx.input(|i| i.focused);
+        }
         replay.app.game.sounds.clear();
         replay.app.advance_replay(ms.min(replay.end_ms));
         if start.is_some() && ms >= replay.end_ms {
@@ -466,7 +477,7 @@ mod tests {
         Replay::load(dir.path(), std::slice::from_ref(&map)).unwrap();
         let mut record = Record {
             version: 2,
-            map: run.app.chart.unwrap().id,
+            map: run.app.chart.unwrap().id.clone(),
             best: 0,
             last: run.expected.stats.score,
             frames: run.app.frames,

@@ -50,10 +50,16 @@ fn collect_samples(
 }
 
 pub(super) fn prepare(dir: &Path, fallback: &[SamplesBuffer; 4]) -> [SamplesBuffer; 4] {
+    let Ok(dir) = dir.canonicalize() else {
+        return fallback.clone();
+    };
     std::array::from_fn(|index| {
         for extension in ["wav", "ogg", "mp3"] {
             let path = dir.join(format!("{}.{extension}", SAMPLE_NAMES[index]));
-            if path.is_file() {
+            if let Ok(path) = path.canonicalize()
+                && path.starts_with(&dir)
+                && path.is_file()
+            {
                 // Individual effects are short. Cap custom samples at 2 MiB.
                 match decode(&path, 512 * 1024) {
                     Ok(sample) => return sample,
@@ -193,6 +199,11 @@ mod tests {
         }
         std::fs::write(&file, &wav).unwrap();
 
+        let mut loader = crate::Audio::default();
+        loader.prepare_music(&file).unwrap();
+        let original = loader.into_prepared().unwrap();
+        assert!(original.decoded_bytes() >= 4 * size_of::<f32>());
+
         let mut skin_wav = wav;
         skin_wav[46..48].copy_from_slice(&4096_i16.to_le_bytes());
         let fallback = load_skin(
@@ -208,7 +219,15 @@ mod tests {
             [0.0, 0.125, -0.25, 0.0]
         );
         let samples = prepare(&path, &fallback);
-        std::fs::remove_file(file).unwrap();
+        // A replacement may have the same path and size as its predecessor.
+        std::fs::write(&file, &skin_wav).unwrap();
+        let mut loader = crate::Audio::default();
+        loader.prepare_music(&file).unwrap();
+        assert_eq!(loader.prepared_music.clone().unwrap().nth(1), Some(0.125));
+        assert_eq!(original.music.clone().nth(1), Some(0.25));
+        std::fs::remove_file(&file).unwrap();
+        assert!(loader.prepare_music(&file).is_err());
+        assert!(loader.into_prepared().is_err());
         std::fs::remove_dir(path).unwrap();
 
         for (index, sample) in samples.into_iter().enumerate() {

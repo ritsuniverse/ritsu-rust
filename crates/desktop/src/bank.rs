@@ -1,23 +1,24 @@
 use super::*;
 use std::collections::HashMap;
 use std::path::Path;
-#[derive(Default)]
-pub struct Bank(Vec<Vec<Vec<Layer>>>);
-#[derive(Clone)]
+use std::sync::Arc;
+
+#[derive(Default, Clone)]
+pub struct Bank(Arc<[Vec<Vec<Layer>>]>);
 struct Layer {
-    path: Option<PathBuf>,
+    path: Option<Arc<Path>>,
     fallback: usize,
     gain: f32,
 }
 
-fn safe(name: &str) -> bool {
+pub(crate) fn safe(name: &str) -> bool {
     !name.is_empty()
         && !name.contains([':', '\\'])
         && Path::new(name)
             .components()
             .all(|c| matches!(c, std::path::Component::Normal(_)))
 }
-fn candidates(name: &str) -> Vec<String> {
+pub(crate) fn candidates(name: &str) -> Vec<String> {
     if Path::new(name).extension().is_some() {
         vec![name.into()]
     } else {
@@ -28,26 +29,23 @@ fn candidates(name: &str) -> Vec<String> {
 }
 
 impl Bank {
-    pub fn new(
+    pub fn new<'a>(
         chart: &Chart,
         lib: &Library,
         index: usize,
-        client: &ritsu_client::Client,
+        skin_sounds: impl Iterator<Item = (&'a str, &'a [u8])>,
         audio: &mut Audio,
     ) -> Self {
         audio.clear_samples();
         let base = lib.files[index]
             .parent()
             .and_then(|d| d.canonicalize().ok());
-        let skin: HashMap<_, _> = client
-            .skin_sounds()
-            .map(|(n, b)| (n.to_lowercase(), b))
-            .collect();
-        let mut cache = HashMap::<String, Option<PathBuf>>::new();
+        let skin: HashMap<_, _> = skin_sounds.map(|(n, b)| (n.to_lowercase(), b)).collect();
+        let mut cache = HashMap::<(String, String), Option<Arc<Path>>>::new();
 
         let mut resolve = |sample: &Sample| {
             let path = cache
-                .entry(sample.name.clone())
+                .entry((sample.name.clone(), sample.base.clone()))
                 .or_insert_with(|| {
                     if !safe(&sample.name) {
                         return None;
@@ -63,19 +61,18 @@ impl Bank {
                                     .filter(|p| p.starts_with(b) && p.is_file())
                             })
                         };
-                        if let Some(path) = path {
-                            if audio.prepare_sample(&path).is_ok() {
-                                return Some(path);
-                            }
+                        if let Some(path) = path.filter(|path| audio.prepare_sample(path).is_ok()) {
+                            return Some(path.into());
                         }
                     }
                     for name in candidates(&sample.base) {
                         let name = name.to_lowercase();
                         let key = PathBuf::from("skin").join(&name);
-                        if let Some(data) = skin.get(&name) {
-                            if audio.prepare_sample_bytes(&key, data).is_ok() {
-                                return Some(key);
-                            }
+                        if skin
+                            .get(&name)
+                            .is_some_and(|data| audio.prepare_sample_bytes(&key, data).is_ok())
+                        {
+                            return Some(key.into());
                         }
                     }
                     None

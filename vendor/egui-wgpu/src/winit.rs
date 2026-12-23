@@ -375,6 +375,8 @@ impl Painter {
             return vsync_sec;
         };
 
+        use crate::profiling_gpu::{enabled, record_surface, SurfaceMetrics};
+        let mut metrics = enabled().then(SurfaceMetrics::default);
         let timer = crate::profiling_gpu::begin(&render_state.device);
         let mut encoder =
             render_state
@@ -391,6 +393,8 @@ impl Painter {
 
         let user_cmd_bufs = {
             let mut renderer = render_state.renderer.write();
+            let upload = (metrics.is_some() && !textures_delta.set.is_empty())
+                .then(web_time::Instant::now);
             for (id, image_delta) in &textures_delta.set {
                 renderer.update_texture(
                     &render_state.device,
@@ -398,6 +402,15 @@ impl Painter {
                     *id,
                     image_delta,
                 );
+            }
+
+            if let (Some(m), Some(start)) = (&mut metrics, upload) {
+                m.texture_ms = start.elapsed().as_secs_f64() * 1000.0;
+                // update_texture writes one RGBA8 rectangle per delta, including fonts.
+                m.texture_uploads = textures_delta.set.len() as u64;
+                m.texture_upload_bytes = textures_delta.set.iter().map(|(_, delta)| {
+                    4 * delta.image.width() as u64 * delta.image.height() as u64
+                }).sum();
             }
 
             renderer.update_buffers(
@@ -414,7 +427,14 @@ impl Painter {
             // This is what vsync-waiting happens on my Mac.
             let start = web_time::Instant::now();
             let output_frame = surface_state.surface.get_current_texture();
-            vsync_sec += start.elapsed().as_secs_f32();
+            let elapsed = start.elapsed();
+            vsync_sec += elapsed.as_secs_f32();
+            if let Some(m) = &mut metrics {
+                m.acquire_ms = elapsed.as_secs_f64() * 1000.0;
+                if output_frame.is_err() {
+                    record_surface(*m);
+                }
+            }
             output_frame
         };
 
@@ -519,8 +539,12 @@ impl Painter {
             render_state
                 .queue
                 .submit(user_cmd_bufs.into_iter().chain([encoded]));
+            let elapsed = start.elapsed();
+            vsync_sec += elapsed.as_secs_f32();
+            if let Some(m) = &mut metrics {
+                m.submit_ms = elapsed.as_secs_f64() * 1000.0;
+            }
             if let Some(t) = timer { t.read(render_state.queue.get_timestamp_period()); }
-            vsync_sec += start.elapsed().as_secs_f32();
         };
 
         // Free textures marked for destruction **after** queue submit since they might still be used in the current frame.
@@ -550,7 +574,13 @@ impl Painter {
             // wgpu doesn't document where vsync can happen. Maybe here?
             let start = web_time::Instant::now();
             output_frame.present();
-            vsync_sec += start.elapsed().as_secs_f32();
+            let elapsed = start.elapsed();
+            vsync_sec += elapsed.as_secs_f32();
+            if let Some(mut m) = metrics {
+                m.present_ms = elapsed.as_secs_f64() * 1000.0;
+                m.presented = Some(std::time::Instant::now());
+                record_surface(m);
+            }
         }
 
         vsync_sec

@@ -11,6 +11,7 @@ use std::{
 #[derive(Default)]
 struct State {
     enabled: bool,
+    surface: SurfaceMetrics,
     draws: u64,
     triangles: u64,
     last: Option<Instant>,
@@ -47,6 +48,28 @@ pub fn collect(enabled: bool) -> (u64, u64, Option<f64>) {
         )
     })
 }
+/// CPU durations of native calls, independent of deferred GPU timestamps.
+#[derive(Clone, Copy, Default)]
+#[allow(missing_docs)]
+pub struct SurfaceMetrics {
+    pub acquire_ms: f64,
+    pub submit_ms: f64,
+    pub present_ms: f64,
+    pub texture_ms: f64,
+    pub texture_uploads: u64,
+    pub texture_upload_bytes: u64,
+    pub presented: Option<Instant>,
+}
+
+pub(crate) fn record_surface(metrics: SurfaceMetrics) {
+    STATE.with_borrow_mut(|s| s.surface = metrics);
+}
+
+/// Drain alongside collect() on the rendering thread.
+pub fn surface_metrics() -> SurfaceMetrics {
+    STATE.with_borrow_mut(|s| std::mem::take(&mut s.surface))
+}
+
 /// Whether the current viewport is gathering submission metrics.
 pub fn enabled() -> bool {
     STATE.with_borrow(|s| s.enabled)

@@ -1,8 +1,12 @@
-use super::{profiler::system::Gpu, Instant, Samples};
+use super::{
+    profiler::{system::Gpu, RenderStats},
+    Instant, Samples,
+};
 use serde_json::{json, Value};
 
 #[derive(Default)]
 pub(super) struct Diagnostics {
+    pub(super) current: RenderStats,
     gpu: Gpu,
     elapsed_ms: f64,
     windows: Vec<Snapshot>,
@@ -10,6 +14,7 @@ pub(super) struct Diagnostics {
 
 #[derive(Default)]
 struct Snapshot {
+    render: RenderStats,
     until_ms: f64,
     prepare_ms: f64,
     gpu_sum: f64,
@@ -20,8 +25,10 @@ struct Snapshot {
 
 impl Diagnostics {
     pub(super) fn requested() -> Option<Self> {
-        (std::env::var_os("RITSU_BENCH_NVIDIA").as_deref() == Some("1".as_ref())).then(|| Self {
-            gpu: Gpu::start(true),
+        let enabled = |name: &str| std::env::var_os(name).as_deref() == Some("1".as_ref());
+        let nvidia = enabled("RITSU_BENCH_NVIDIA");
+        (nvidia || enabled("RITSU_BENCH_DIAGNOSTICS")).then(|| Self {
+            gpu: Gpu::start(nvidia),
             ..Self::default()
         })
     }
@@ -40,6 +47,7 @@ impl Diagnostics {
             (at_ms > from && at_ms <= self.elapsed_ms).then(|| (at_ms, line.clone()))
         });
         self.windows.push(Snapshot {
+            render: std::mem::take(&mut self.current),
             until_ms: self.elapsed_ms,
             prepare_ms: samples.prepare_ms,
             gpu_sum: samples.gpu_sum,
@@ -60,6 +68,7 @@ impl Diagnostics {
         sorted.sort_unstable_by(f64::total_cmp);
         let slow = &sorted[sorted.len() - sorted.len().div_ceil(100)..];
         json!({
+            "render": after.render.summary(count),
             "frames": intervals.len(),
             "max_ms": sorted.last(),
             "low_1_fps": 1000. * slow.len() as f64 / slow.iter().sum::<f64>(),
@@ -111,6 +120,19 @@ mod tests {
             intervals: vec![501.],
             ..Samples::default()
         };
+        d.current.add(
+            ritsu_framework::render::SurfaceMetrics {
+                acquire_ms: 2.,
+                submit_ms: 0.4,
+                present_ms: 1.,
+                texture_upload_bytes: 4096,
+                texture_uploads: 2,
+                presented: Some(origin),
+                ..Default::default()
+            },
+            false,
+            501.,
+        );
         d.observe(&s, origin, false);
         assert!(d.windows.is_empty());
         s.intervals.push(500.);
@@ -122,6 +144,12 @@ mod tests {
         d.observe(&s, origin, false);
         let first = d.report(0, &s.intervals);
         assert_eq!(first["cpu_prepare_ms"], 4.);
+        assert_eq!(first["render"]["acquire_ms"], 1.);
+        assert_eq!(first["render"]["submit_ms"], 0.2);
+        assert_eq!(first["render"]["present_ms"], 0.5);
+        assert_eq!(first["render"]["presented_frames"], 1);
+        assert_eq!(first["render"]["texture_upload_bytes_per_frame"], 2048.);
+        assert_eq!(first["render"]["unfocused_ms"], 501.);
         assert_eq!(first["gpu_ms"], 0.5);
         assert_eq!(first["upload_bytes_per_frame"], 100.);
         let g = &first["nvidia"];
@@ -137,6 +165,8 @@ mod tests {
         d.observe(&s, origin, true);
         let tail = d.report(1, &s.intervals[2..]);
         assert!(tail["nvidia"].is_null());
+        assert_eq!(tail["render"]["texture_upload_bytes"], 0);
+        assert_eq!(tail["render"]["unfocused_frames"], 0);
         assert!(tail["gpu_ms"].is_null());
         assert_eq!(tail["low_1_fps"], 100.);
         assert_eq!(tail["cpu_prepare_ms"], 1.);

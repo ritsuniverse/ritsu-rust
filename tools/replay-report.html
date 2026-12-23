@@ -26,13 +26,14 @@ details{margin-top:22px;overflow-wrap:anywhere}summary{cursor:pointer}a{text-dec
 </section>
 <h2>Moyennes par version</h2>
 <div class="table"><table id="mean"></table></div>
+<p id="matched"></p>
 <h2>Passages dans l’ordre de mesure</h2>
 <div class="table"><table id="runs"></table></div>
 <p>Ouvre un numéro pour consulter ses données brutes. Chaque passage a le même poids. Le p99 correspond au temps sous lequel se situent 99 % des images de ce passage.</p>
 <details><summary>Protocole, limites et empreintes</summary>
 <p id="info"></p>
 <p>Le replay tourne sans audio ni entrée physique. La préparation CPU couvre le traitement du replay et la construction de la scène. La durée GPU échantillonne la passe de rendu. Les transferts mesurés couvrent les sommets et indices du moteur, hors textures, uniformes et primitives egui.</p>
-<p>Les relevés NVIDIA facultatifs couvrent tout le GPU 0. Un échantillon toutes les 500 ms environ, aligné sur l’heure de démarrage du processus. Une limitation thermique correspond au signal logiciel du pilote. Les autres applications peuvent influencer ces mesures. Aucun envoi réseau.</p>
+<p>Les temps d’acquisition, de soumission et de présentation mesurent les appels côté CPU. Les mesures absentes sont indiquées par un tiret. Les relevés NVIDIA facultatifs couvrent tout le GPU 0. Un échantillon toutes les 500 ms environ, aligné sur l’heure de démarrage du processus. Une limitation thermique correspond au signal logiciel du pilote. Les autres applications peuvent influencer ces mesures. Aucun envoi réseau.</p>
 <small id="hash"></small></details>
 <script>
 const data = __RITSU_JSON__;
@@ -43,6 +44,12 @@ const avg=list=>{const a=list.filter(Number.isFinite);return a.length?a.reduce((
 const fmt=(x,n=1)=>Number.isFinite(x)?x.toLocaleString('fr-FR',{minimumFractionDigits:n,maximumFractionDigits:n}):'—';
 const pct=(a,b)=>a&&b!=null?((b>a?'+':'')+fmt(100*b/a-100)+' %'):'—';
 const gpu=(r,key)=>avg(r.gpu0.map(s=>s[key]));
+// Aggregate over frames within each run. Runs retain equal weight.
+function weighted(r,key){
+ const rows=r.result.timeline.map(t=>t.diagnostics).filter(d=>Number.isFinite(d?.render?.[key]));
+ const count=rows.reduce((n,d)=>n+d.frames,0);
+ return count?rows.reduce((n,d)=>n+d.frames*d.render[key],0)/count:null;
+}
 const metrics=[
  ['Cadence · FPS',r=>r.result.fps,1],
  ['Temps médian · ms',r=>r.result.p50_ms,3],
@@ -57,15 +64,21 @@ const metrics=[
  ['Utilisation GPU · %',r=>gpu(r,'utilization'),1],
  ['Fréquence GPU · MHz',r=>gpu(r,'mhz'),0],
  ['Fréquence mémoire · MHz',r=>gpu(r,'memory'),0],
- ['Limitation thermique · % des relevés',r=>avg(r.gpu0.map(s=>s.thermal==='Active'?100:s.thermal==='Not Active'?0:null)),1]
+ ['Limitation thermique · % des relevés',r=>avg(r.gpu0.map(s=>s.thermal==='Active'?100:s.thermal==='Not Active'?0:null)),1],
+ ['Acquisition de la surface · ms',r=>weighted(r,'acquire_ms'),3],
+ ['Soumission · ms',r=>weighted(r,'submit_ms'),3],
+ ['Présentation · ms',r=>weighted(r,'present_ms'),3],
+ ['Préparation des textures · ms',r=>weighted(r,'texture_ms'),3],
+ ['Textures envoyées · octets/image',r=>weighted(r,'texture_upload_bytes_per_frame'),0]
 ];
-const charts={'Cadence · FPS':'fps','Hors limiteur · ms':'outside_wait_ms','Attente · ms':'wait_ms','Premier plan · %':'active','Temps p99 · ms':'p99_ms','Puissance · W':'watts','Température · °C':'temp','Fréquence GPU · MHz':'mhz','Mémoire · MHz':'memory','Utilisation GPU · %':'utilization'};
+const charts={'Cadence · FPS':'fps','Hors limiteur · ms':'outside_wait_ms','Attente · ms':'wait_ms','Premier plan · %':'active','Temps p99 · ms':'p99_ms','Acquisition · ms':'acquire_ms','Soumission · ms':'submit_ms','Présentation · ms':'present_ms','Préparation des textures · ms':'texture_ms','Textures · octets/image':'texture_upload_bytes_per_frame','Préparation CPU · ms':'cpu_prepare_ms','Passe GPU · ms':'gpu_ms','Géométrie · octets/image':'upload_bytes_per_frame','Puissance · W':'watts','Température · °C':'temp','Fréquence GPU · MHz':'mhz','Mémoire · MHz':'memory','Utilisation GPU · %':'utilization'};
 const colors=['#9fc6ff','#ff83b6'];
 const groups=['before','after'];
 $('title').textContent=base.title+'  /  '+base.version;
 $('api').textContent=base.backend+' · '+base.adapter;
 $('info').textContent='Ordre avant / après / après / avant. Préchauffage de '+base.warmup_ms+' ms. Replay '+base.replay_id+' · '+base.replay_frames+' entrées · '+fmt(base.score,0)+' points · combo '+base.combo+'. Carte '+base.map_id;
 $('hash').textContent='SHA-256 avant '+data.before+' • après '+data.after;
+if(data.disableAfter)$('info').textContent+=' Option désactivée après • '+data.disableAfter+'.';
 let rows;
 function plot(){
  const key=$('measure').value;
@@ -76,18 +89,20 @@ function plot(){
    if(!t)return null;
    if(key==='fps'||key==='p99_ms')return t[key];
    if(key==='outside_wait_ms'||key==='wait_ms')return t.pacing?.[key];
+   if(key==='cpu_prepare_ms'||key==='gpu_ms'||key==='upload_bytes_per_frame')return t.diagnostics?.[key];
+   if(key==='acquire_ms'||key==='submit_ms'||key==='present_ms'||key==='texture_ms'||key==='texture_upload_bytes_per_frame')return t.diagnostics?.render?.[key];
    if(key==='active')return avg((r.focus||[]).filter(s=>s.ms>=t.from_ms&&s.ms<t.until_ms).map(s=>s.active?100:0));
    return avg(r.gpu0.filter(s=>s.ms>=t.from_ms&&s.ms<t.until_ms).map(s=>s[key]));
  }))));
  const all=series.flat().filter(Number.isFinite);
  const svg=document.querySelector('svg');
  svg.innerHTML='';
- $('hint').textContent=all.length?(selected?'Passage individuel. ':'Moyenne des passages. ')+'Tranches d’environ une seconde. Dernière tranche partielle. Survole un point pour lire la valeur.':'Aucun relevé disponible.';
+ $('hint').textContent=all.length?(selected?'Passage individuel. ':'Moyenne des passages. ')+(series.some(s=>!s.some(Number.isFinite))&&!selected?'Données disponibles pour une seule version. ':'')+'Tranches d’environ une seconde. Dernière tranche partielle. Survole un point pour lire la valeur.':'Aucun relevé disponible.';
  if(!all.length)return;
- const pad=Math.max((Math.max(...all)-Math.min(...all))*0.16,key==='p99_ms'?0.01:1);
+ const pad=Math.max((Math.max(...all)-Math.min(...all))*0.16,key.endsWith('_ms')?0.01:1);
  const lo=Math.max(0,Math.min(...all)-pad),hi=Math.max(...all)+pad;
  const x=i=>84+846*i/Math.max(1,series[0].length-1),y=v=>209-187*(v-lo)/(hi-lo);
- const digits=key==='p99_ms'?3:1;
+ const digits=key.endsWith('_ms')?3:1;
  let html='';
  for(let i=0;i<5;i++){
    const v=lo+(hi-lo)*i/4;
@@ -102,9 +117,27 @@ function plot(){
  });
  svg.innerHTML=html;
 }
+// Pair the same full map seconds for every run. Do not silently drop a
+// background run from just one side of the comparison.
+function compareFocus(){
+ if(!rows.every(r=>r.focus?.length))return '';
+ const ids=rows[0].result.timeline.map((_,i)=>i).filter(i=>rows.every(r=>{
+  const t=r.result.timeline[i];
+  if(!t||t.until_ms-t.from_ms<980)return false;
+  const samples=r.focus.filter(s=>s.ms>=t.from_ms&&s.ms<t.until_ms);
+  return samples.length&&samples.every(s=>s.active);
+ }));
+ if(!ids.length)return 'Aucune tranche entière avec le premier plan confirmé par les relevés des quatre passages.';
+ const numbers=groups.map(build=>avg(rows.filter(r=>r.build===build).map(r=>{
+  const parts=ids.map(i=>r.result.timeline[i]);
+  return parts.reduce((s,t)=>s+t.fps*(t.until_ms-t.from_ms),0)/parts.reduce((s,t)=>s+t.until_ms-t.from_ms,0);
+ })));
+ return 'Premier plan sur les quatre passages · '+ids.length+' tranches communes d’environ 1 s · '+fmt(numbers[0])+' → '+fmt(numbers[1])+' FPS. Sélection sur les relevés à 500 ms, sans garantie entre deux relevés.';
+}
 function show(mode){
  rows=data.runs.filter(r=>r.mode===mode);
  const r=rows[0].result;
+ $('matched').textContent=compareFocus();
  $('pass').length=0;
  $('pass').value='';
  $('pass').add(new Option('Moyennes',''));

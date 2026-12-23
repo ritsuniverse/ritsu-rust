@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 pub struct Live {
     pub game: Game,
     pub frames: Vec<Frame>,
-    pub chart: Chart,
+    pub chart: Arc<Chart>,
     pub bank: bank::Bank,
     pub rect: egui::Rect,
     pub settings: Settings,
@@ -147,7 +147,10 @@ impl App {
         if self.screen != Screen::Playing || !shortcut_bound {
             self.monitor.shortcut(ctx, self.settings.performance);
         }
+        let prepare = self.prepare_frame(ctx);
+        let lock_start = std::time::Instant::now();
         let mut audio = shared.lock().unwrap();
+        self.profiler.audio_wait(lock_start.elapsed());
         if let Some(live) = slot.lock().unwrap().take() {
             self.game = live.game;
             self.chart = Some(live.chart);
@@ -155,9 +158,17 @@ impl App {
             self.frames = live.frames;
             self.debounce = live.debounce;
         }
-        self.frame(ctx, &mut audio);
+        if let Err(e) = prepare {
+            self.load_error(&mut audio, e);
+        } else {
+            self.frame(ctx, &mut audio);
+        }
         let map_ms = self.game.input.ms;
-        if self.screen == Screen::Playing && self.playback.is_none() && !self.synthetic {
+        if self.screen == Screen::Playing
+            && !self.loader.armed
+            && self.playback.is_none()
+            && !self.synthetic
+        {
             *slot.lock().unwrap() = Some(Live {
                 game: std::mem::take(&mut self.game),
                 frames: std::mem::take(&mut self.frames),

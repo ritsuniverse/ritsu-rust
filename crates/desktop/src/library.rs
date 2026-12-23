@@ -7,6 +7,9 @@ use std::{
 };
 use walkdir::WalkDir;
 
+mod selection;
+pub use selection::MediaStamp;
+
 pub fn atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     let mut temp = tempfile::NamedTempFile::new_in(path.parent().ok_or("Missing directory")?)
         .map_err(|e| e.to_string())?;
@@ -106,7 +109,9 @@ impl Library {
         let mut next = Self::new(self.dir.clone());
         let mut failed = 0;
         let mut error = String::new();
-        for e in WalkDir::new(root)
+        // Pin the chosen base so a replaced parent or file cannot redirect a later retry.
+        let root = root.canonicalize().map_err(|e| e.to_string())?;
+        for e in WalkDir::new(&root)
             .max_depth(5)
             .sort_by_file_name()
             .into_iter()

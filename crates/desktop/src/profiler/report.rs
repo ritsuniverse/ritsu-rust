@@ -10,6 +10,7 @@ use std::{
 
 #[derive(Default)]
 struct Stats {
+    render: RenderStats,
     layers: [[u64; 3]; 5],
     draws: u64,
     triangles: u64,
@@ -36,6 +37,9 @@ struct Stats {
 impl Stats {
     fn add(&mut self, r: &Row) {
         self.n += 1;
+        self.render.add(r.surface, r.focused, r.dt as f64 / 1000.);
+        self.render.audio_wait += r.audio_wait_ms;
+        self.render.max_audio_wait = self.render.max_audio_wait.max(r.audio_wait_ms);
         self.textures = r.textures;
         self.loads = r.loads;
         self.texture_bytes = r.texture_bytes;
@@ -107,7 +111,8 @@ impl Stats {
     }
     fn summary(&self, id: usize, scene: &Scene) -> serde_json::Value {
         let n = self.n as f64;
-        serde_json::json!({"id":id,"context":scene,"frames":self.n,"avg_fps":self.fps(),
+        serde_json::json!({"id":id,"context":scene,"render":self.render.summary(n),
+        "audio_wait_ms":self.render.audio_wait/n,"max_audio_wait_ms":self.render.max_audio_wait,"frames":self.n,"avg_fps":self.fps(),
         "p50_ms":self.percentile(0.5),"p95_ms":self.percentile(0.95),"p99_ms":self.percentile(0.99),
         "max_ms":self.percentile(1.),"max_fps":1000./self.percentile(0.05),"p95_fps":1000./self.percentile(0.95),
         "low_1_fps":self.low(100),"low_01_fps":self.low(1000),"spikes":self.spikes,
@@ -119,6 +124,10 @@ impl Stats {
 
 #[derive(Serialize)]
 struct Point {
+    render: serde_json::Value,
+    audio_wait_ms: f64,
+    max_audio_wait_ms: f64,
+    markers: Vec<Marker>,
     layers: [[f64; 3]; 5],
     id: usize,
     second: u64,
@@ -140,6 +149,9 @@ struct Point {
     gpu_samples: u64,
     gpu_max_ms: Option<f64>,
     gpu: Option<String>,
+    gpu_at_us: Option<u64>,
+    core_mhz: Option<f64>,
+    memory_mhz: Option<f64>,
 }
 type Segment = GzEncoder<BufWriter<File>>;
 struct Trace<'a> {
@@ -161,14 +173,15 @@ impl Trace<'_> {
                     .join(format!("segment-{index:04}-{:010}.csv.gz", self.saved)),
             )?;
             let mut writer = GzEncoder::new(BufWriter::new(file), Compression::fast());
-            writeln!(writer,"start_us,context,map_ms,frame_us,update_ms,limiter_ms,simulation_ms,ticks,events,queue_peak_ms,input_to_ui_ms,native,audio_buffer_ms,samples_bytes,dropped,texture_loads_total,draw_calls,triangles,gpu_pass_async_ms")?;
+            writeln!(writer,"start_us,context,map_ms,frame_us,update_ms,limiter_ms,simulation_ms,ticks,events,queue_peak_ms,input_to_ui_ms,native,audio_buffer_ms,samples_bytes,dropped,texture_loads_total,draw_calls,triangles,gpu_pass_async_ms,focused,audio_wait_ms,acquire_ms,submit_ms,present_ms,presented_us,texture_ms,texture_uploads,texture_upload_bytes,geometry_upload_bytes")?;
             self.segment = Some((index, writer));
         }
         let m = r.metrics;
+        let s = r.surface;
         let opt = |v: Option<f64>| v.map(|v| format!("{v:.4}")).unwrap_or_default();
         writeln!(
             self.segment.as_mut().unwrap().1,
-            "{},{id},{:.2},{},{:.4},{:.4},{:.4},{},{},{},{},{},{:.3},{},{},{},{},{},{}",
+            "{},{id},{:.2},{},{:.4},{:.4},{:.4},{},{},{},{},{},{:.3},{},{},{},{},{},{},{},{:.5},{:.5},{:.5},{:.5},{},{:.5},{},{},{}",
             r.at,
             r.map_ms,
             r.dt,
@@ -186,7 +199,11 @@ impl Trace<'_> {
             r.loads,
             m.draws,
             m.triangles,
-            opt(m.gpu_ms)
+            opt(m.gpu_ms),
+            r.focused, r.audio_wait_ms, s.acquire_ms, s.submit_ms, s.present_ms,
+            r.presented_us.map(|t|t.to_string()).unwrap_or_default(),
+            s.texture_ms,s.texture_uploads,s.texture_upload_bytes,
+            m.layers.iter().map(|l|l.upload_bytes).sum::<u64>()
         )?;
         self.saved += 1;
         Ok(())
@@ -225,6 +242,10 @@ impl Trace<'_> {
     }
 }
 struct Report {
+    start: Instant,
+    from_us: u64,
+    until_us: u64,
+    markers: Vec<Marker>,
     groups: Vec<(Arc<Scene>, Stats)>,
     timeline: Vec<Point>,
     second: u64,
@@ -243,7 +264,27 @@ impl Report {
             return Ok(());
         }
         let n = stats.n as f64;
+        // The writer may lag behind the game. Don't assign a newer reading to an old scene.
+        let reading = gpu.sample().and_then(|(at, line)| {
+            let at = at.checked_duration_since(self.start)?.as_micros() as u64;
+            (self.from_us <= at && at < self.until_us).then_some((at, line))
+        });
+        let frequency = |i| {
+            reading
+                .as_ref()?
+                .1
+                .split(',')
+                .nth(i)?
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|x| x.is_finite())
+        };
         let point = Point {
+            render: stats.render.summary(n),
+            audio_wait_ms: stats.render.audio_wait / n,
+            max_audio_wait_ms: stats.render.max_audio_wait,
+            markers: std::mem::take(&mut self.markers),
             layers: stats.layers(),
             id: self.group,
             second: self.second,
@@ -264,7 +305,10 @@ impl Report {
             gpu_ms: stats.gpu_average(),
             gpu_samples: stats.gpu_samples,
             gpu_max_ms: (stats.gpu_samples > 0).then_some(stats.gpu_max),
-            gpu: gpu.sample(),
+            core_mhz: frequency(1),
+            memory_mhz: frequency(2),
+            gpu_at_us: reading.as_ref().map(|(at, _)| *at),
+            gpu: reading.map(|(_, line)| line),
         };
         serde_json::to_writer(&mut *stream, &point)?;
         writeln!(stream)?;
@@ -279,7 +323,7 @@ impl Report {
             .enumerate()
             .map(|(i, (scene, stats))| stats.summary(i, scene))
             .collect();
-        let data = serde_json::json!({"version":3,"layer_names":["Background","Gameplay","HUD","Cursor","Other"],"layer_fields":["draws","triangles","upload_bytes"],"started_unix_ms":self.epoch,"mode":self.mode,"state":state,
+        let data = serde_json::json!({"version":3,"geometry_cache":ritsu_framework::render::geometry_cache_enabled(),"layer_names":["Background","Gameplay","HUD","Cursor","Other"],"layer_fields":["draws","triangles","upload_bytes"],"started_unix_ms":self.epoch,"mode":self.mode,"state":state,
             "gpu_requested":self.gpu,"saved_frames":saved,"dropped":self.dropped,"groups":rows,"timeline":self.timeline});
         let json = serde_json::to_string(&data)?;
         fs::write(dir.join("summary.json"), &json)?;
@@ -294,6 +338,7 @@ pub(super) fn run(
     base: &Path,
     mode: CaptureMode,
     epoch: u128,
+    start: Instant,
     enabled: bool,
     rx: Receiver<Row>,
 ) -> io::Result<String> {
@@ -313,6 +358,10 @@ pub(super) fn run(
         bytes: 0,
     };
     let mut report = Report {
+        start,
+        from_us: 0,
+        until_us: 0,
+        markers: vec![],
         groups: vec![],
         timeline: vec![],
         second: 0,
@@ -326,7 +375,8 @@ pub(super) fn run(
     };
     let mut checkpoint = 60;
     let mut state = "complete";
-    for r in rx {
+    let mut awaiting_present = false;
+    for mut r in rx {
         let second = r.at / 1_000_000;
         let changed = report
             .groups
@@ -343,6 +393,7 @@ pub(super) fn run(
                 report.save(&dir, trace.saved, "recording")?;
                 checkpoint = second + 60;
             }
+            report.from_us = r.at;
             report.second = second;
             report.map_ms = r.map_ms;
             if changed {
@@ -356,7 +407,23 @@ pub(super) fn run(
                     });
             }
         }
+        report.until_us = r.at + r.dt;
         report.dropped = r.dropped;
+        // Surface acquisition can fail and skip presentation of the first draw.
+        awaiting_present = (awaiting_present
+            && matches!(r.scene.screen.as_str(), "Gameplay" | "Replay"))
+            || r.markers.iter().any(|e| e.label == "first_draw");
+        if awaiting_present {
+            if let Some(at_us) = r.presented_us {
+                awaiting_present = false;
+                r.markers.push(Marker {
+                    label: "first_present",
+                    at_us,
+                    duration_us: 0,
+                });
+            }
+        }
+        report.markers.append(&mut r.markers);
         report.current.add(&r);
         report.groups[report.group].1.add(&r);
         trace.record(report.group, r)?;

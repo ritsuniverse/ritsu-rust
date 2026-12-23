@@ -1,19 +1,48 @@
 // Track client texture creations independently of the current number of live handles.
 // Only called on the UI thread, not by the asynchronous cover decoder.
-thread_local! { static LOADS:std::cell::Cell<u64>=const {std::cell::Cell::new(0)}; }
+thread_local! {
+    static LOADS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static BYTES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+/// RGBA bytes queued by client asset loads on this thread. Excludes egui
+/// fonts and dynamic slider updates, accounted for by the renderer.
+pub fn texture_bytes() -> u64 {
+    BYTES.get()
+}
 pub fn texture_loads() -> u64 {
     LOADS.get()
 }
 fn load_texture(
     ctx: &egui::Context,
     name: impl Into<String>,
-    image: egui::ColorImage,
+    image: impl Into<egui::ImageData>,
     options: egui::TextureOptions,
 ) -> egui::TextureHandle {
+    let image = image.into();
+    BYTES.set(BYTES.get() + (image.width() * image.height() * image.bytes_per_pixel()) as u64);
     LOADS.set(LOADS.get() + 1);
     ctx.load_texture(name, image, options)
 }
+// Opt-in benchmark controls, read once per process to keep environment
+// lookups off the render path. Disable only one optimization at a time.
+#[derive(PartialEq)]
+enum DisabledCache {
+    None,
+    Hud,
+    Slider,
+}
+fn disabled_cache() -> &'static DisabledCache {
+    static DISABLED: std::sync::LazyLock<DisabledCache> =
+        std::sync::LazyLock::new(|| match std::env::var("RITSU_DISABLE_CACHE").as_deref() {
+            Ok("hud") => DisabledCache::Hud,
+            Ok("slider") => DisabledCache::Slider,
+            _ => DisabledCache::None,
+        });
+    &DISABLED
+}
+
 mod background;
+pub use background::PreparedBackground;
 pub mod fragments;
 mod gameplay;
 pub mod hud_edit;
@@ -69,7 +98,22 @@ impl Client {
     }
 
     pub fn set_background(&mut self, path: Option<&std::path::Path>) {
-        self.game.background.load(path)
+        self.install_background(PreparedBackground::load(path))
+    }
+
+    pub fn install_background(&mut self, bg: PreparedBackground) {
+        let texture = self.heading.cover_texture(&bg);
+        self.game.background.install(bg, texture);
+    }
+
+    /// Call once per loading frame. Drawing without warmup still prepares
+    /// every remaining asset before submitting gameplay or workshop geometry.
+    pub fn warm_gameplay(&mut self, ctx: &Context) -> bool {
+        let ready = self.game.warm(ctx);
+        if !ready {
+            ctx.request_repaint();
+        }
+        ready
     }
     pub fn open_settings(&mut self, current: &ritsu_contracts::Settings) {
         self.settings.open(current);
@@ -141,7 +185,8 @@ impl Client {
     }
 
     fn selection(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
-        self.heading.update_cover(ctx, view.cover);
+        self.heading
+            .update_cover(ctx, view.cover, view.library_revision);
         let map = view.maps.get(view.selected);
         let revision_changed =
             self.search_index

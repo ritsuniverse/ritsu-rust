@@ -9,6 +9,7 @@ use rosu_map::{
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+mod active;
 mod health;
 mod score;
 mod stack;
@@ -66,6 +67,8 @@ pub struct Chart {
     pub objects: Vec<Object>,
     pub radius: f32,
     pub preempt: f64,
+    audio_file: String,
+    background_file: String,
     od: f64,
     checks: Vec<Vec<(f64, [f32; 2])>>,
     maximum: score::Maximum,
@@ -91,19 +94,71 @@ impl Chart {
     pub fn load(file: &Path) -> Result<Self, String> {
         Self::load_with_media(file, None)
     }
+    /// Revalidate relative paths on a cache hit, including symlinks and missing backgrounds.
+    pub fn local_media(&self, file: &Path) -> Result<(PathBuf, Option<PathBuf>), String> {
+        Self::resolve_media(file, &self.audio_file, &self.background_file)
+    }
+    fn resolve_media(
+        file: &Path,
+        audio_file: &str,
+        background_file: &str,
+    ) -> Result<(PathBuf, Option<PathBuf>), String> {
+        let base = file
+            .parent()
+            .ok_or("Missing folder")?
+            .canonicalize()
+            .map_err(|e| e.to_string())?;
+        let rel = Path::new(audio_file);
+        if rel.components().any(|c| {
+            !matches!(
+                c,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        }) {
+            return Err("Invalid audio path".into());
+        }
+        let audio = base
+            .join(rel)
+            .canonicalize()
+            .map_err(|_| format!("Missing audio: {}", audio_file))?;
+        if !audio.starts_with(&base) || !audio.is_file() {
+            return Err("Audio must be within the map folder".into());
+        }
+        let background = Path::new(background_file);
+        let background = if background.components().all(|c| {
+            matches!(
+                c,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        }) {
+            base.join(background)
+                .canonicalize()
+                .ok()
+                .filter(|p| p.starts_with(&base) && p.is_file())
+        } else {
+            None
+        };
+        Ok((audio, background))
+    }
     /// Linked stores address assets by hash, not by the paths inside the .osu.
     pub fn load_with_media(
         file: &Path,
         media: Option<(PathBuf, Option<PathBuf>)>,
     ) -> Result<Self, String> {
-        let bytes = Self::read(file)?;
-        let id = blake3::hash(&bytes).to_hex().to_string();
-        let map = Beatmap::from_bytes(&bytes).map_err(|e| e.to_string())?;
+        Self::parse(file, &Self::read(file)?, media)
+    }
+    fn parse(
+        file: &Path,
+        bytes: &[u8],
+        media: Option<(PathBuf, Option<PathBuf>)>,
+    ) -> Result<Self, String> {
+        let id = blake3::hash(bytes).to_hex().to_string();
+        let map = Beatmap::from_bytes(bytes).map_err(|e| e.to_string())?;
         if map.mode != GameMode::Osu || map.hit_objects.is_empty() || map.hit_objects.len() > 50000
         {
             return Err("Expected a standard difficulty (1–50,000 objects)".into());
         }
-        let raw = String::from_utf8_lossy(&bytes);
+        let raw = String::from_utf8_lossy(bytes);
         let rows = raw
             .split_once("[HitObjects]")
             .ok_or("Missing HitObjects")?
@@ -119,42 +174,7 @@ impl Chart {
         let (audio, background) = if let Some(media) = media {
             media
         } else {
-            let base = file
-                .parent()
-                .ok_or("Missing folder")?
-                .canonicalize()
-                .map_err(|e| e.to_string())?;
-            let rel = Path::new(&map.audio_file);
-            if rel.components().any(|c| {
-                !matches!(
-                    c,
-                    std::path::Component::Normal(_) | std::path::Component::CurDir
-                )
-            }) {
-                return Err("Invalid audio path".into());
-            }
-            let audio = base
-                .join(rel)
-                .canonicalize()
-                .map_err(|_| format!("Missing audio: {}", map.audio_file))?;
-            if !audio.starts_with(&base) || !audio.is_file() {
-                return Err("Audio must be within the map folder".into());
-            }
-            let background = Path::new(&map.background_file);
-            let background = if background.components().all(|c| {
-                matches!(
-                    c,
-                    std::path::Component::Normal(_) | std::path::Component::CurDir
-                )
-            }) {
-                base.join(background)
-                    .canonicalize()
-                    .ok()
-                    .filter(|p| p.starts_with(&base) && p.is_file())
-            } else {
-                None
-            };
-            (audio, background)
+            Self::resolve_media(file, &map.audio_file, &map.background_file)?
         };
         let mut objects = vec![];
         let mut sound_masks = vec![];
@@ -356,6 +376,8 @@ impl Chart {
         );
         Ok(Self {
             drain,
+            audio_file: map.audio_file,
+            background_file: map.background_file,
             audio,
             background,
             id,
@@ -408,7 +430,8 @@ pub struct Game {
     pub spinner_rpm: f32,
     pub tracking: bool,
     pub sounds: Vec<(usize, usize)>,
-    first: usize,
+    active: active::Active,
+    started: bool,
     states: Vec<State>,
     visible: visible::Visible,
     score: Score,
@@ -445,6 +468,20 @@ fn follow(s: &mut State, o: &Object, radius: f32, f: Frame) {
     s.tracking = held && distance(slider_position(o, f.ms), f.pos) <= reach;
 }
 impl Game {
+    /// Allocate the simulation on the loading thread without consuming frame zero.
+    pub fn prepared(c: &Chart) -> Self {
+        let mut game = Self::default();
+        game.initialize(c);
+        game
+    }
+    fn initialize(&mut self, c: &Chart) {
+        self.states.resize_with(c.objects.len(), State::default);
+        self.score = Score::new(c.maximum);
+        self.active = active::Active::new(
+            c.objects.len(),
+            std::env::var_os("RITSU_DISABLE_ACTIVE_OBJECTS").is_none(),
+        );
+    }
     /// Process stationary input on a map-time grid. Refresh-only callbacks
     /// must not change tracking, tail grading or spin history during replays.
     pub fn step(&mut self, c: &Chart, f: Frame) {
@@ -466,15 +503,15 @@ impl Game {
             }
             next += 1.;
         }
-        if changed || self.states.is_empty() || f.ms == next {
+        if changed || !self.started || f.ms == next {
             self.process(c, f)
         }
     }
     fn process(&mut self, c: &Chart, f: Frame) {
         if self.states.is_empty() {
-            self.states.resize_with(c.objects.len(), State::default);
-            self.score = Score::new(c.maximum);
+            self.initialize(c);
         }
+        self.started = true;
         self.health.advance(&c.drain, self.input.ms, f.ms);
         let press = f.keys & !self.input.keys;
         // StartTimeOrderedHitPolicy applies to circle and slider heads, never ticks or spinners.
@@ -483,7 +520,7 @@ impl Game {
         } else {
             let mut blocking = None;
             let mut target = None;
-            for i in self.first..c.objects.len() {
+            for i in self.active.indices(c.objects.len()) {
                 let o = &c.objects[i];
                 if o.start > f.ms + 400. {
                     break;
@@ -511,7 +548,10 @@ impl Game {
         self.hits.retain(|h| f.ms - h.2 < 600.);
         self.spinner_progress = 0.;
         self.tracking = false;
-        for i in self.first..c.objects.len() {
+        let mut slot = 0;
+        while let Some(i) = self.active.get(slot, c.objects.len()) {
+            let previous = slot;
+            slot = i + 1;
             let o = &c.objects[i];
             if o.start > (f.ms + win).max(force_before) {
                 break;
@@ -588,6 +628,9 @@ impl Game {
                     s.head = true;
                     s.done = matches!(o.kind, Kind::Circle)
                 }
+            }
+            if s.done {
+                slot = self.active.remove(previous, i);
             }
             if let Some(value) = result {
                 self.visible.invalidate();
@@ -722,14 +765,13 @@ impl Game {
                     self.health.recover(self.health.combo_bonus())
                 }
                 s.done = true;
+                slot = self.active.remove(previous, i);
                 self.visible.invalidate();
             } else {
                 self.tracking |= s.tracking
             }
         }
-        while self.states.get(self.first).is_some_and(|s| s.done) {
-            self.first += 1
-        }
+        self.active.advance(&self.states);
         self.input = f;
     }
 }

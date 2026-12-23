@@ -281,6 +281,9 @@ impl Skin {
         asset.pixels = Some(size);
         self.report.assets.insert(name.into(), asset);
         self.numbers.get_mut().unwrap().clear();
+        if !self.sprites.get(name).is_some_and(|s| s.image.is_some()) {
+            self.pending.push_back(name.into());
+        }
         self.sprites.insert(
             name.into(),
             Sprite {
@@ -289,7 +292,6 @@ impl Skin {
                 texture: None,
             },
         );
-        self.uploaded = false;
         Ok(())
     }
 

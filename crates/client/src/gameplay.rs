@@ -39,6 +39,13 @@ impl Gameplay {
         self.player.reset();
     }
 
+    pub(super) fn warm(&mut self, ctx: &Context) -> bool {
+        let mut budget = crate::skin::UploadBudget::default();
+        self.skin.warm(ctx, &mut budget)
+            && self.piece_skins.warm(ctx, &mut budget)
+            && self.background.warm(ctx, &mut budget)
+    }
+
     pub fn prepare(&mut self, ctx: &Context) {
         self.skin.prepare(ctx);
         self.piece_skins.prepare(ctx);

@@ -1,0 +1,479 @@
+//! A single preparation job, a single reusable difficulty and no live device
+//! on the worker. A click promotes the selection without waiting for debounce.
+use super::*;
+use ritsu_client::PreparedBackground;
+use ritsu_framework::PreparedAudio;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+type Sounds = Arc<[(String, Vec<u8>)]>;
+
+struct Assets {
+    chart: Arc<Chart>,
+    audio: PreparedAudio,
+    bank: bank::Bank,
+    background: PreparedBackground,
+    stamp: MediaStamp,
+}
+
+struct Job {
+    library: Library,
+    sounds: Sounds,
+    prior: Option<Arc<Assets>>,
+    cancel: Arc<AtomicBool>,
+    launch: Option<bool>,
+}
+
+struct Ready {
+    assets: Arc<Assets>,
+    record: Option<Record>,
+    best: u64,
+    game: Option<Game>,
+    reused: bool,
+    elapsed: Duration,
+    chart_time: Duration,
+    decode_time: Duration,
+}
+
+impl Job {
+    fn check(&self) -> Result<(), String> {
+        if self.cancel.load(Ordering::Relaxed) {
+            return Err("Selection superseded".into());
+        }
+        Ok(())
+    }
+
+    fn run(mut self) -> Result<Ready, String> {
+        let start = Instant::now();
+        self.check()?;
+        let lib = &self.library;
+        let unindexed = lib.ids[0].is_empty();
+        let prior = match self.prior.take() {
+            Some(old)
+                if lib.matches_chart(0, &old.chart)?
+                    && lib.media_stamp(0, &old.chart)? == old.stamp =>
+            {
+                Some(old)
+            }
+            _ => None,
+        };
+        let reused = prior.is_some();
+        let chart_time;
+        let assets = if let Some(old) = prior {
+            chart_time = start.elapsed();
+            old
+        } else {
+            let chart = Arc::new(lib.load_chart(0)?);
+            if !lib.ids[0].is_empty() && chart.id != lib.ids[0] {
+                return Err("Map changed. Reopen its folder.".into());
+            }
+            self.library.ids[0].clone_from(&chart.id);
+            let lib = &self.library;
+            let stamp = lib.media_stamp(0, &chart)?;
+            chart_time = start.elapsed();
+            self.check()?;
+            let sounds = || self.sounds.iter().map(|(k, v)| (k.as_str(), v.as_slice()));
+            let mut temp = Audio::default();
+            temp.set_skin_sounds(sounds());
+            lib.prepare_hits(0, &mut temp)?;
+            let bank = bank::Bank::new(&chart, lib, 0, sounds(), &mut temp);
+            self.check()?;
+            temp.prepare_music(&chart.audio)?;
+            self.check()?;
+            let background = PreparedBackground::load(chart.background.as_deref());
+            if !lib.matches_chart(0, &chart)? || stamp != lib.media_stamp(0, &chart)? {
+                return Err("Map or media changed during loading. Try again.".into());
+            }
+            Arc::new(Assets {
+                chart,
+                audio: temp.into_prepared()?,
+                bank,
+                background,
+                stamp,
+            })
+        };
+        let decode_time = start.elapsed().saturating_sub(chart_time);
+        self.check()?;
+        let record = if self.launch == Some(true) {
+            Some(self.library.read(&assets.chart)?)
+        } else {
+            None
+        };
+        let best = if record.is_none() && unindexed && self.library.has(0) {
+            self.library.read(&assets.chart).map_or(0, |r| r.best)
+        } else {
+            record
+                .as_ref()
+                .map_or(self.library.maps[0].best, |r| r.best)
+        };
+        let game = self.launch.map(|_| Game::prepared(&assets.chart));
+        Ok(Ready {
+            assets,
+            record,
+            best,
+            game,
+            reused,
+            elapsed: start.elapsed(),
+            chart_time,
+            decode_time,
+        })
+    }
+}
+
+struct Flight {
+    task: JoinHandle<Result<Ready, String>>,
+    cancelled: Arc<AtomicBool>,
+    launching: bool,
+}
+
+#[derive(Default)]
+pub(super) struct Loader {
+    key: Option<(u64, usize)>,
+    stable_since: Option<Instant>,
+    sounds: Sounds,
+    cache: Option<Arc<Assets>>,
+    flight: Option<Flight>,
+    request: Option<(bool, Instant)>,
+    ready: Option<Ready>,
+    started: Option<Instant>,
+    pub intro: intro::Intro,
+    pub display: Option<f64>,
+    pub armed: bool,
+    pub upload_complete: bool,
+}
+
+impl Loader {
+    pub fn pending(&self) -> bool {
+        self.request.is_some()
+    }
+
+    pub fn invalidate(&mut self) {
+        if let Some(job) = &self.flight {
+            job.cancelled.store(true, Ordering::Relaxed);
+        }
+        self.key = None;
+        self.cache = None;
+        self.ready = None;
+        self.upload_complete = false;
+        self.request = None;
+        self.stable_since = None;
+    }
+
+    pub fn reset_clock(&mut self) {
+        self.intro = intro::Intro::default();
+        self.display = None;
+        self.armed = false;
+        self.started = None;
+    }
+
+    fn finished(&mut self) -> Option<(bool, Result<Ready, String>)> {
+        if !self.flight.as_ref()?.task.is_finished() {
+            return None;
+        }
+        let flight = self.flight.take()?;
+        let result = flight
+            .task
+            .join()
+            .unwrap_or_else(|_| Err("Map preparation failed.".into()));
+        (!flight.cancelled.load(Ordering::Relaxed)).then_some((flight.launching, result))
+    }
+}
+
+impl App {
+    fn selection_changed(&mut self) {
+        let key = (self.link.revision, self.selected);
+        if self.loader.key != Some(key) || self.sounds_dirty {
+            self.loader.invalidate();
+            self.loader.key = Some(key);
+            self.loader.stable_since = Some(Instant::now());
+            if self.sounds_dirty {
+                self.loader.sounds = self
+                    .ui
+                    .skin_sounds()
+                    .map(|(name, bytes)| (name.to_owned(), bytes.to_owned()))
+                    .collect();
+                self.sounds_dirty = false;
+            }
+        }
+    }
+
+    fn job(&self, launch: Option<bool>) -> Result<Job, String> {
+        Ok(Job {
+            library: self.lib.selection(self.selected)?,
+            sounds: self.loader.sounds.clone(),
+            prior: if std::env::var_os("RITSU_DISABLE_MEDIA_CACHE").is_some() {
+                None
+            } else {
+                self.loader.cache.clone()
+            },
+            cancel: Arc::default(),
+            launch,
+        })
+    }
+
+    fn accept(&mut self, ready: Ready) {
+        let i = self.selected;
+        let chart = &ready.assets.chart;
+        self.lib.ids[i].clone_from(&chart.id);
+        self.lib.maps[i].duration_ms = chart.info.duration_ms;
+        self.lib.maps[i].count = chart.objects.len();
+        self.lib.maps[i].best = self.lib.maps[i].best.max(ready.best);
+        self.lib.covers[i].clone_from(&chart.background);
+        self.profiler.event(
+            if ready.reused {
+                "warm_validate"
+            } else {
+                "chart"
+            },
+            ready.chart_time,
+        );
+        if !ready.reused {
+            self.profiler.event("media_decode", ready.decode_time);
+        }
+        self.profiler.event("load_worker", ready.elapsed);
+        // Media decoding is already individually bounded. Keep one selected
+        // asset set and only retain it for retries under the audio budget.
+        self.loader.cache =
+            (ready.assets.audio.decoded_bytes() <= 320 * 1024 * 1024).then(|| ready.assets.clone());
+        if ready.game.is_some() {
+            self.ui.install_background(ready.assets.background.clone());
+            self.loader.ready = Some(ready);
+        }
+    }
+
+    pub(super) fn start(&mut self, audio: &mut Audio, replay: bool) -> Result<(), String> {
+        if self.loader.pending() {
+            return Ok(());
+        }
+        self.selection_changed();
+        self.profiler.loading = true;
+        self.error = None;
+        self.loader.request = Some((replay, Instant::now()));
+        if self.screen == Screen::Playing {
+            self.loader.intro.pause(Instant::now());
+            audio.pause();
+            self.screen = Screen::Paused;
+        }
+        // Scripted smoke tests issue commands at fixed frame numbers. Use the
+        // identical job and cache synchronously in that isolated harness only.
+        if self.synthetic {
+            let ready = self.job(Some(replay))?.run()?;
+            self.accept(ready);
+            self.publish(audio)?;
+        }
+        Ok(())
+    }
+
+    /// Called before locking Audio. No library or device is shared with the job.
+    pub(super) fn prepare_frame(&mut self, ctx: &Context) -> Result<(), String> {
+        if self.link.busy() || self.workshop.is_some() || self.synthetic {
+            return Ok(());
+        }
+        if self.screen != Screen::Select && !self.loader.pending() {
+            return Ok(());
+        }
+        self.selection_changed();
+        if self.loader.pending() && ctx.input(|i| i.key_pressed(Key::Escape)) {
+            self.loader.invalidate();
+            return Ok(());
+        }
+        if let Some((launch, result)) = self.loader.finished() {
+            match result {
+                Ok(ready) => self.accept(ready),
+                Err(message) if launch => return Err(message),
+                Err(_) => self.profiler.event("preload_failed", Duration::ZERO),
+            }
+        }
+        let pending = self.loader.pending();
+        if self.loader.ready.is_some() || self.screen == Screen::Select {
+            let warm = self.ui.warm_gameplay(ctx);
+            if self.loader.ready.is_some() {
+                self.loader.upload_complete = warm;
+                ctx.request_repaint();
+                return Ok(());
+            }
+        }
+        if pending || self.loader.flight.is_some() {
+            ctx.request_repaint();
+        }
+        if self.loader.flight.is_some() || self.lib.maps.is_empty() || self.ui.settings_open() {
+            return Ok(());
+        }
+        if !pending {
+            let Some(since) = self.loader.stable_since else {
+                return Ok(());
+            };
+            let delay = Duration::from_millis(350).saturating_sub(since.elapsed());
+            if !delay.is_zero() {
+                ctx.request_repaint_after(delay);
+                return Ok(());
+            }
+        }
+        self.loader.stable_since = None;
+        let job = self.job(self.loader.request.map(|(replay, _)| replay))?;
+        let cancelled = job.cancel.clone();
+        let repaint = ctx.clone();
+        let task = std::thread::Builder::new()
+            .name("ritsu-load".into())
+            .spawn(move || {
+                let result = job.run();
+                repaint.request_repaint();
+                result
+            })
+            .map_err(|e| e.to_string())?;
+        self.loader.flight = Some(Flight {
+            task,
+            cancelled,
+            launching: pending,
+        });
+        Ok(())
+    }
+
+    pub(super) fn publish(&mut self, audio: &mut Audio) -> Result<(), String> {
+        let Some(mut ready) = self.loader.ready.take() else {
+            return Ok(());
+        };
+        let (_, start) = self.loader.request.take().expect("prepared launch");
+        let assets = ready.assets;
+        let replay = ready.record.is_some();
+        let install = Instant::now();
+        audio.play_prepared(&assets.audio, !self.synthetic)?;
+        self.profiler.event("audio_install", install.elapsed());
+        self.profiler.event(
+            if ready.reused {
+                "warm_start"
+            } else {
+                "cold_start"
+            },
+            start.elapsed(),
+        );
+        self.chart = Some(assets.chart.clone());
+        self.bank = assets.bank.clone();
+        self.game = ready.game.take().expect("prepared simulation");
+        self.game.allow_failure_playback = replay;
+        (self.frames, self.playback) = ready
+            .record
+            .map_or_else(|| (vec![], None), |r| (r.frames, Some((0, r.last))));
+        self.debounce = live::KeyDebounce::default();
+        self.screen = Screen::Playing;
+        self.loader.upload_complete = false;
+        self.loader.reset_clock();
+        if !self.synthetic {
+            // Begin the countdown only after the first scene has been drawn.
+            self.loader.started = Some(start);
+            self.loader.intro = intro::Intro::new(&assets.chart, Instant::now());
+            self.loader.display = self.loader.intro.tick(Instant::now());
+        }
+        self.error = None;
+        Ok(())
+    }
+
+    pub(super) fn first_draw(&mut self) {
+        if let Some(start) = self.loader.started.take() {
+            self.profiler.event("first_draw", start.elapsed());
+            let now = Instant::now();
+            self.loader.intro = intro::Intro::new(self.chart.as_ref().unwrap(), now);
+            self.loader.display = self.loader.intro.tick(now);
+            self.loader.armed = true;
+        }
+    }
+
+    pub(super) fn intro_frame(&mut self, audio: &mut Audio) -> bool {
+        if self.loader.started.is_some() {
+            return true;
+        }
+        if !self.loader.armed {
+            return false;
+        }
+        self.loader.display = self.loader.intro.tick(Instant::now());
+        if self.loader.intro.active() {
+            return true;
+        }
+        self.loader.armed = false;
+        audio.resume();
+        audio.set_gameplay_input(self.playback.is_none());
+        self.profiler.event("audio_start", Duration::ZERO);
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() -> (tempfile::TempDir, App) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().into(), None).unwrap();
+        app.selection_changed();
+        (dir, app)
+    }
+
+    #[test]
+    fn fresh_game_on_reuse_and_reject_changed_files() {
+        let (_dir, mut app) = setup();
+        let ready = app.job(None).unwrap().run().unwrap();
+        assert!(!ready.reused);
+        let assets = ready.assets.clone();
+        assert!(assets.audio.decoded_bytes() > 0);
+        app.accept(ready);
+        let warm = app.job(Some(false)).unwrap().run().unwrap();
+        assert!(warm.reused && Arc::ptr_eq(&assets, &warm.assets));
+        assert_eq!(warm.game.unwrap().stats.score, 0);
+        // Same media path, different metadata. Never install a stale bank.
+        use std::io::Write;
+        let mut music = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&assets.chart.audio)
+            .unwrap();
+        music.write_all(&[0; 8]).unwrap();
+        drop(music);
+        let fresh = app.job(Some(false)).unwrap().run().unwrap();
+        assert!(!fresh.reused);
+        std::fs::write(&app.lib.files[app.selected], b"changed").unwrap();
+        assert!(app.job(Some(false)).unwrap().run().is_err());
+    }
+
+    #[test]
+    fn late_completion_cannot_replace_the_latest_selection() {
+        let (_dir, mut app) = setup();
+        let job = app.job(None).unwrap();
+        let cancelled = job.cancel.clone();
+        let ready = job.run().unwrap();
+        app.loader.flight = Some(Flight {
+            task: std::thread::spawn(move || Ok(ready)),
+            cancelled,
+            launching: false,
+        });
+        app.selected = 1;
+        app.selection_changed();
+        app.selected = 0;
+        app.selection_changed();
+        while !app.loader.flight.as_ref().unwrap().task.is_finished() {
+            std::thread::yield_now();
+        }
+        assert!(app.loader.finished().is_none());
+        assert!(app.loader.cache.is_none());
+        let next = app.job(None).unwrap().run().unwrap();
+        app.accept(next);
+        app.sounds_dirty = true;
+        app.selection_changed();
+        assert!(app.loader.cache.is_none());
+    }
+
+    #[test]
+    fn direct_play_keeps_a_previous_personal_best() {
+        let (_dir, mut app) = setup();
+        app.lib.save(0, 222, vec![Frame::default()]).unwrap();
+        app.lib.ids[0].clear();
+        app.lib.maps[0].best = 0;
+        let ready = app.job(Some(false)).unwrap().run().unwrap();
+        app.accept(ready);
+        assert_eq!(app.lib.maps[0].best, 222);
+        let replay = app.job(Some(true)).unwrap().run().unwrap();
+        assert_eq!(replay.record.unwrap().last, 222);
+    }
+}

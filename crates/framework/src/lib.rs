@@ -20,13 +20,37 @@ use rodio::{
     DeviceSinkBuilder, MixerDeviceSink, Player, Source, buffer::SamplesBuffer, cpal::BufferSize,
 };
 
+/// Immutable decoded buffers, shared by the loader, live output and retries.
+/// No device, input capture, playback cursor or user settings are transferred.
+#[derive(Clone)]
+pub struct PreparedAudio {
+    music: SamplesBuffer,
+    skin_sounds: [SamplesBuffer; 4],
+    hit_sounds: [SamplesBuffer; 4],
+    samples: Arc<HashMap<PathBuf, SamplesBuffer>>,
+    sample_count: usize,
+}
+
+impl PreparedAudio {
+    /// Conservative PCM budget. A fallback shared between sets counts twice.
+    pub fn decoded_bytes(&self) -> usize {
+        let effects: usize = self
+            .skin_sounds
+            .iter()
+            .chain(&self.hit_sounds)
+            .map(|s| s.len())
+            .sum();
+        (self.music.len() + self.sample_count + effects) * std::mem::size_of::<f32>()
+    }
+}
+
 /// Music and effects share one output device. All sounds are decoded and
 /// cached before playback so the audio thread never reads the beatmap file.
 pub struct Audio {
     counters: FrameMetrics,
     device: Option<MixerDeviceSink>,
     music: Option<Player>,
-    cached_music: Option<(PathBuf, SamplesBuffer)>,
+    prepared_music: Option<SamplesBuffer>,
     hits_dir: Option<PathBuf>,
     skin_sounds: [SamplesBuffer; 4],
     hit_sounds: [SamplesBuffer; 4],
@@ -38,7 +62,7 @@ pub struct Audio {
     fps_limit: Option<u32>,
     precise_limiter: bool,
     fullscreen_change: Option<bool>,
-    samples: HashMap<PathBuf, SamplesBuffer>,
+    samples: Arc<HashMap<PathBuf, SamplesBuffer>>,
     sample_count: usize,
     gameplay_keys: [u16; 2],
     #[cfg(windows)]
@@ -54,7 +78,7 @@ impl Default for Audio {
             device: None,
             counters: FrameMetrics::default(),
             music: None,
-            cached_music: None,
+            prepared_music: None,
             hits_dir: None,
             skin_sounds: std::array::from_fn(sounds::stock),
             hit_sounds: std::array::from_fn(sounds::stock),
@@ -66,7 +90,7 @@ impl Default for Audio {
             fps_limit: None,
             precise_limiter: false,
             fullscreen_change: None,
-            samples: HashMap::new(),
+            samples: Arc::default(),
             sample_count: 0,
             gameplay_keys: [90, 88],
             #[cfg(windows)]
@@ -110,18 +134,50 @@ impl Audio {
         m.samples_bytes = self.sample_count * std::mem::size_of::<f32>();
         m
     }
-    pub fn play(&mut self, path: &Path) -> Result<(), String> {
-        if self
-            .cached_music
-            .as_ref()
-            .map(|(cached, _)| cached.as_path())
-            != Some(path)
-        {
-            // Bound decoded audio to 256 MiB of samples, including malformed inputs.
-            let decoded = sounds::decode(path, 64 * 1024 * 1024)?;
-            self.cached_music = Some((path.to_owned(), decoded));
-        }
 
+    /// Decode on a loader thread. A path alone never identifies the contents.
+    pub fn prepare_music(&mut self, path: &Path) -> Result<(), String> {
+        self.prepared_music = None;
+        // Bound decoded audio to 256 MiB of samples, including malformed inputs.
+        self.prepared_music = Some(sounds::decode(path, 64 * 1024 * 1024)?);
+        Ok(())
+    }
+
+    pub fn into_prepared(self) -> Result<PreparedAudio, String> {
+        Ok(PreparedAudio {
+            music: self.prepared_music.ok_or("Music has not been prepared.")?,
+            skin_sounds: self.skin_sounds,
+            hit_sounds: self.hit_sounds,
+            samples: self.samples,
+            sample_count: self.sample_count,
+        })
+    }
+
+    pub fn play(&mut self, path: &Path) -> Result<(), String> {
+        self.prepare_music(path)?;
+        let samples = self.prepared_music.take().unwrap();
+        let player = self.open_player()?;
+        self.start_player(player, samples, false);
+        Ok(())
+    }
+
+    /// Open output before replacing any live state. No file reads or decoding.
+    pub fn play_prepared(&mut self, prepared: &PreparedAudio, paused: bool) -> Result<(), String> {
+        let player = self.open_player()?;
+        self.install_prepared(player, prepared, paused);
+        Ok(())
+    }
+
+    fn install_prepared(&mut self, player: Player, prepared: &PreparedAudio, paused: bool) {
+        self.skin_sounds = prepared.skin_sounds.clone();
+        self.hit_sounds = prepared.hit_sounds.clone();
+        self.hits_dir = None;
+        self.samples = prepared.samples.clone();
+        self.sample_count = prepared.sample_count;
+        self.start_player(player, prepared.music.clone(), paused);
+    }
+
+    fn open_player(&mut self) -> Result<Player, String> {
         if self.device.is_none() {
             // The upstream game targets a 10 ms output buffer. Rodio defaults
             // to approximately 50 ms; request 512 frames and retain its stable
@@ -145,16 +201,21 @@ impl Audio {
             self.device = Some(device);
         }
 
-        let decoded = &self.cached_music.as_ref().unwrap().1;
-        self.duration_ms = decoded.total_duration().unwrap_or_default().as_secs_f64() * 1000.0;
-        let samples = decoded.clone();
+        Ok(Player::connect_new(self.device.as_ref().unwrap().mixer()))
+    }
+
+    fn start_player(&mut self, music: Player, samples: SamplesBuffer, paused: bool) {
         self.stop();
-        let music = Player::connect_new(self.device.as_ref().unwrap().mixer());
+        self.duration_ms = samples.total_duration().unwrap_or_default().as_secs_f64() * 1000.0;
         music.set_volume(self.music_volume);
-        self.clock.get_mut().restart(Instant::now());
+        if paused {
+            // Pause before append so the mixer cannot consume the first frame.
+            music.pause();
+        } else {
+            self.clock.get_mut().restart(Instant::now());
+        }
         music.append(samples);
         self.music = Some(music);
-        Ok(())
     }
 
     pub fn stop(&mut self) {
@@ -334,7 +395,7 @@ impl Audio {
     }
 
     pub fn clear_samples(&mut self) {
-        self.samples.clear();
+        self.samples = Arc::default();
         self.sample_count = 0;
     }
 
@@ -361,7 +422,7 @@ impl Audio {
             return Err("The hitsound sample cache is full.".into());
         }
         self.sample_count += decoded.len();
-        self.samples.insert(path.to_owned(), decoded);
+        Arc::make_mut(&mut self.samples).insert(path.to_owned(), decoded);
         Ok(())
     }
 
@@ -680,6 +741,44 @@ pub use eframe::egui_wgpu::profiling_gpu::collect as render_metrics;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prepared_audio_retries_share_samples_and_start_frozen() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<PreparedAudio>();
+        let prepared = std::thread::spawn(|| {
+            let mut loader = Audio {
+                prepared_music: Some(sounds::stock(0)),
+                ..Audio::default()
+            };
+            loader
+                .cache_sample(Path::new("hit.wav"), sounds::stock(1))
+                .unwrap();
+            loader.into_prepared().unwrap()
+        })
+        .join()
+        .unwrap();
+        let mut audio = Audio::default();
+        audio.set_volumes(0.25, 0.5);
+        for _ in 0..20 {
+            let (player, mut output) = Player::new();
+            audio.install_prepared(player, &prepared, true);
+            assert!(Arc::ptr_eq(&prepared.samples, &audio.samples));
+            assert_eq!(
+                audio.take_metrics().samples_bytes,
+                prepared.sample_count * 4
+            );
+            assert!(audio.music.as_ref().unwrap().is_paused());
+            assert_eq!(audio.music.as_ref().unwrap().volume(), 0.25);
+            assert!(output.by_ref().take(512).all(|s| s == 0.0));
+            assert_eq!(audio.position_ms(), 0.0);
+            assert_eq!(audio.submitted_audio_position_ms(), Some(0.0));
+            audio.resume();
+            assert!(output.by_ref().take(1024).any(|s| s != 0.0));
+        }
+        audio.clear_samples();
+        assert_eq!(prepared.samples.len(), 1);
+    }
 
     #[cfg(windows)]
     #[test]

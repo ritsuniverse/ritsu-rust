@@ -56,13 +56,13 @@ impl Gpu {
         }
         gpu
     }
-    pub fn sample(&self) -> Option<String> {
+    pub fn sample(&self) -> Option<(Instant, String)> {
         self.latest
             .lock()
             .unwrap()
             .as_ref()
             .filter(|(at, _)| at.elapsed() < Duration::from_secs(3))
-            .map(|(_, s)| s.clone())
+            .cloned()
     }
 }
 impl Drop for Gpu {

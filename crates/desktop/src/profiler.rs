@@ -1,6 +1,6 @@
 //! Opt-in local frame recording. Only the writer touches the filesystem.
 use super::*;
-use ritsu_framework::FrameMetrics;
+use ritsu_framework::{render::SurfaceMetrics, FrameMetrics};
 use std::{
     io,
     path::Path,
@@ -23,8 +23,57 @@ pub struct Profiler {
     dropped: u64,
     startup_vsync: bool,
     pub loading: bool,
+    markers: Vec<Marker>,
+    audio_wait: Duration,
     last_directory: Option<PathBuf>,
     texture_sample: Option<(Instant, usize, usize)>,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct Marker {
+    label: &'static str,
+    at_us: u64,
+    duration_us: u64,
+}
+
+/// Common window counters for both the interactive report and replay benchmark.
+#[derive(Default)]
+pub(super) struct RenderStats {
+    acquire: f64,
+    submit: f64,
+    present: f64,
+    texture: f64,
+    uploads: u64,
+    bytes: u64,
+    presented: u64,
+    unfocused: u64,
+    unfocused_ms: f64,
+    audio_wait: f64,
+    max_audio_wait: f64,
+}
+impl RenderStats {
+    pub(super) fn add(&mut self, s: SurfaceMetrics, focused: bool, dt_ms: f64) {
+        self.acquire += s.acquire_ms;
+        self.submit += s.submit_ms;
+        self.present += s.present_ms;
+        self.texture += s.texture_ms;
+        self.uploads += s.texture_uploads;
+        self.bytes += s.texture_upload_bytes;
+        self.presented += u64::from(s.presented.is_some());
+        if !focused {
+            self.unfocused += 1;
+            self.unfocused_ms += dt_ms;
+        }
+    }
+    pub(super) fn summary(&self, n: f64) -> serde_json::Value {
+        serde_json::json!({
+            "acquire_ms": self.acquire/n, "submit_ms": self.submit/n, "present_ms": self.present/n,
+            "presented_frames": self.presented, "texture_ms": self.texture/n,
+            "texture_uploads": self.uploads, "texture_upload_bytes": self.bytes,
+            "texture_upload_bytes_per_frame": self.bytes as f64/n,
+            "unfocused_frames": self.unfocused, "unfocused_ms": self.unfocused_ms,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -47,6 +96,11 @@ struct Scene {
 #[derive(Clone)]
 struct Row {
     scene: Arc<Scene>,
+    focused: bool,
+    audio_wait_ms: f64,
+    surface: SurfaceMetrics,
+    presented_us: Option<u64>,
+    markers: Vec<Marker>,
     at: u64,
     dt: u64,
     map_ms: f64,
@@ -95,10 +149,29 @@ fn expired(mode: CaptureMode, elapsed: Duration) -> bool {
     elapsed.as_secs() >= if mode == CaptureMode::Timed { 30 } else { 7200 }
 }
 impl Profiler {
+    pub fn active(&self) -> bool {
+        self.start.is_some()
+    }
+    pub fn event(&mut self, label: &'static str, duration: Duration) {
+        if let Some(start) = self.start {
+            self.markers.push(Marker {
+                label,
+                at_us: start.elapsed().as_micros() as u64,
+                duration_us: duration.as_micros() as u64,
+            });
+        }
+    }
+    pub fn audio_wait(&mut self, duration: Duration) {
+        if self.active() {
+            self.audio_wait += duration;
+        }
+    }
     pub fn new(startup_vsync: bool) -> Self {
         Self {
             startup_vsync,
             loading: false,
+            audio_wait: Duration::ZERO,
+            markers: Vec::new(),
             last_directory: None,
             tx: None,
             worker: None,
@@ -110,6 +183,8 @@ impl Profiler {
     }
     fn stop(&mut self, status: &mut ProfileStatus) {
         self.texture_sample = None;
+        self.markers.clear();
+        self.audio_wait = Duration::ZERO;
         self.previous = None;
         self.tx = None;
         self.start = None;
@@ -138,7 +213,7 @@ impl Profiler {
                 let (tx, rx) = sync_channel(8192);
                 match std::thread::Builder::new()
                     .name("frame-report".into())
-                    .spawn(move || report::run(&base, mode, timestamp, gpu, rx))
+                    .spawn(move || report::run(&base, mode, timestamp, start, gpu, rx))
                 {
                     Ok(worker) => {
                         self.last_directory = Some(destination);
@@ -176,8 +251,16 @@ impl Profiler {
         let elapsed = begin.saturating_duration_since(start);
         row.at = elapsed.as_micros() as u64;
         status.seconds = elapsed.as_secs();
+        row.markers = std::mem::take(&mut self.markers);
+        row.audio_wait_ms = std::mem::take(&mut self.audio_wait).as_secs_f64() * 1000.;
+        let surface = ritsu_framework::render::surface_metrics();
         let m = row.metrics;
         if let Some(mut last) = self.previous.replace(row) {
+            last.surface = surface;
+            last.presented_us = surface
+                .presented
+                .and_then(|t| t.checked_duration_since(start))
+                .map(|d| d.as_micros() as u64);
             last.metrics.layers = m.layers;
             last.metrics.draws = m.draws;
             last.metrics.triangles = m.triangles;
@@ -352,6 +435,11 @@ impl App {
         });
         let row = Row {
             scene,
+            focused: ctx.input(|i| i.focused),
+            audio_wait_ms: 0.,
+            surface: SurfaceMetrics::default(),
+            presented_us: None,
+            markers: Vec::new(),
             at: 0,
             dt: 0,
             map_ms,
@@ -460,6 +548,11 @@ mod tests {
     }
     fn sample() -> Row {
         Row {
+            focused: true,
+            audio_wait_ms: 0.,
+            surface: SurfaceMetrics::default(),
+            presented_us: None,
+            markers: Vec::new(),
             scene: Arc::new(Scene {
                 backend: ritsu_framework::render::active_backend(),
                 screen: "Gameplay".into(),
@@ -496,6 +589,8 @@ mod tests {
         let mut rec = Profiler::new(false);
         rec.command(ProfileAction::Start(mode, false), dir.path(), &mut status);
         let start = rec.start.unwrap();
+        rec.event("worker", Duration::from_millis(8));
+        rec.audio_wait(Duration::from_micros(500));
         for &t in times {
             let mut row = sample();
             row.metrics.draws = 7;
@@ -538,6 +633,10 @@ mod tests {
         let (_d, path, s) = capture(CaptureMode::Continuous, &[0, 1000, 60_000_000, 60_001_000]);
         assert_eq!(s["groups"].as_array().unwrap().len(), 2);
         assert_eq!(s["saved_frames"], 3);
+        assert_eq!(s["timeline"][0]["markers"][0]["label"], "worker");
+        assert_eq!(s["timeline"][0]["markers"][0]["duration_us"], 8000);
+        assert_eq!(s["timeline"][0]["max_audio_wait_ms"], 0.5);
+        assert_eq!(s["timeline"][1]["markers"], serde_json::json!([]));
         assert_eq!(s["groups"][0]["gpu_samples"], 1);
         assert_eq!(s["groups"][0]["gpu_pass_ms"], 0.25);
         assert_eq!(s["groups"][0]["triangles_per_frame"], 321.);
@@ -553,6 +652,41 @@ mod tests {
         );
     }
     #[test]
+    fn report_marks_the_return_from_first_present_and_counts_partial_uploads() {
+        let root = tempfile::tempdir().unwrap();
+        let start = Instant::now();
+        let (tx, rx) = sync_channel(1);
+        let mut row = sample();
+        row.dt = 1200;
+        row.focused = false;
+        row.markers.push(Marker {
+            label: "first_draw",
+            at_us: 300,
+            duration_us: 0,
+        });
+        row.surface = SurfaceMetrics {
+            presented: Some(start + Duration::from_micros(1100)),
+            texture_upload_bytes: 4096,
+            texture_uploads: 2,
+            ..Default::default()
+        };
+        row.presented_us = Some(1100);
+        tx.send(row).unwrap();
+        drop(tx);
+        report::run(root.path(), CaptureMode::Continuous, 123, start, false, rx).unwrap();
+        let point: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.path().join("Continuous-123/timeline.jsonl")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(point["markers"][1]["label"], "first_present");
+        assert_eq!(point["markers"][1]["at_us"], 1100);
+        assert_eq!(point["render"]["texture_upload_bytes"], 4096);
+        assert_eq!(point["render"]["texture_uploads"], 2);
+        assert_eq!(point["render"]["unfocused_ms"], 1.2);
+        assert!(point["memory_mhz"].is_null());
+    }
+
+    #[test]
     fn spikes_keep_context_and_do_not_duplicate_frames() {
         let mut times: Vec<_> = (0..=20).map(|i| i * 1000).collect();
         times.extend((28..=49).map(|i| i * 1000));
@@ -567,6 +701,8 @@ mod tests {
             .read_to_string(&mut text)
             .unwrap();
         assert_eq!(s["groups"][0]["spikes"], 1);
+        let width = text.lines().next().unwrap().split(',').count();
+        assert!(text.lines().all(|l| l.split(',').count() == width));
         assert!(text.contains("20000,0,1234.00,8000"));
         assert!(!text
             .lines()
@@ -582,7 +718,7 @@ mod tests {
     fn driver_provides_samples() {
         let gpu = system::Gpu::start(true);
         for _ in 0..40 {
-            if let Some(line) = gpu.sample() {
+            if let Some((_, line)) = gpu.sample() {
                 println!("Sample {line}");
                 return;
             }

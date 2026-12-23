@@ -10,7 +10,9 @@ param(
     [ValidateSet('vulkan','dx12')][string]$Backend = 'vulkan',
     [ValidateSet('precise','standard','unlimited')][string[]]$Modes = @('precise','unlimited'),
     [switch]$Nvidia,
-    [switch]$CheckFocus
+    [switch]$CheckFocus,
+    [switch]$Diagnostics,
+    [ValidateSet('hud','slider','geometry','active')][string]$DisableAfter
 )
 $ErrorActionPreference = 'Stop'
 $bins = @{before=(Get-Item -LiteralPath $Before).FullName; after=(Get-Item -LiteralPath $After).FullName}
@@ -36,6 +38,8 @@ $dest = (New-Item -ItemType Directory -Path $Output).FullName
 $meta = [ordered]@{
     before = (Get-FileHash -LiteralPath $bins.before).Hash
     after = (Get-FileHash -LiteralPath $bins.after).Hash
+    disableAfter = $DisableAfter
+    diagnostics = $Diagnostics.IsPresent
     runs = @()
 }
 function Write-ReplayReport($dest) {
@@ -50,13 +54,28 @@ function Write-ReplayReport($dest) {
 }
 $priorSkin = $env:RITSU_BENCH_SKIN
 $priorGpu = $env:RITSU_BENCH_NVIDIA
+$toggles = @('RITSU_DISABLE_GEOMETRY_CACHE','RITSU_DISABLE_ACTIVE_OBJECTS','RITSU_DISABLE_CACHE')
+$prior = @{}
+foreach ($name in $toggles + 'RITSU_BENCH_DIAGNOSTICS') {
+    $prior[$name] = [Environment]::GetEnvironmentVariable($name)
+}
 $identity = $null
 try {
     $env:RITSU_BENCH_SKIN = $Skin
     $env:RITSU_BENCH_NVIDIA = '0' # same external sampler for both builds
+    $env:RITSU_BENCH_DIAGNOSTICS = if ($Diagnostics) { '1' } else { '0' }
     foreach ($mode in $Modes) {
         $size = $null
         foreach ($build in 'before','after','after','before') {
+            foreach ($toggle in $toggles) { Set-Item -LiteralPath "Env:$toggle" -Value $null }
+            if ($build -eq 'after') {
+                switch ($DisableAfter) {
+                    'active'   { $env:RITSU_DISABLE_ACTIVE_OBJECTS = '1' }
+                    'geometry' { $env:RITSU_DISABLE_GEOMETRY_CACHE = '1' }
+                    'hud'      { $env:RITSU_DISABLE_CACHE = 'hud' }
+                    'slider'   { $env:RITSU_DISABLE_CACHE = 'slider' }
+                }
+            }
             $name = '{0:D2}-{1}-{2}' -f ($meta.runs.Count + 1), $mode, $build
             $base = Join-Path $dest $name
             $params = @('--benchmark-worker',$Backend,"$base.json")
@@ -147,4 +166,5 @@ try {
 } finally {
     $env:RITSU_BENCH_SKIN = $priorSkin
     $env:RITSU_BENCH_NVIDIA = $priorGpu
+    foreach ($k in $prior.Keys) { Set-Item -LiteralPath "Env:$k" -Value $prior[$k] }
 }

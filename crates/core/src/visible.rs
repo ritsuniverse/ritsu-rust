@@ -1,4 +1,4 @@
-use super::{Chart, Game, Kind, Object, State};
+use super::{active::Active, Chart, Game, Kind, Object, State};
 
 /// Private to one simulation. Retrying, rewinding a replay or rebuilding a
 /// workshop head replaces the Game, including its projection of the chart.
@@ -26,7 +26,7 @@ impl Game {
         {
             return false;
         }
-        v.rebuild(chart, now, self.first, &self.states);
+        v.rebuild(chart, now, &self.active, &self.states);
         true
     }
 
@@ -45,7 +45,7 @@ impl Game {
 
     pub fn render_objects(&self, chart: &Chart, now: f64) -> Vec<Object> {
         let mut v = Visible::default();
-        v.rebuild(chart, now, self.first, &self.states);
+        v.rebuild(chart, now, &self.active, &self.states);
         v.objects
     }
 }
@@ -55,7 +55,7 @@ impl Visible {
         self.at = None;
     }
 
-    fn rebuild(&mut self, chart: &Chart, now: f64, first: usize, states: &[State]) {
+    fn rebuild(&mut self, chart: &Chart, now: f64, active: &Active, states: &[State]) {
         if self.chart != chart.id {
             self.chart.clone_from(&chart.id);
         }
@@ -68,7 +68,8 @@ impl Visible {
                 self.ticks.push(tick_positions);
             }
         }
-        for (i, o) in chart.objects.iter().enumerate().skip(first) {
+        for i in active.indices(chart.objects.len()) {
+            let o = &chart.objects[i];
             if o.start > now + chart.preempt {
                 self.next_start = o.start;
                 break;

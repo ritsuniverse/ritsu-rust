@@ -88,7 +88,7 @@ struct Label {
 
 impl Label {
     fn update(&mut self, key: u64, format: impl FnOnce() -> String) {
-        if self.key != Some(key) {
+        if self.key != Some(key) || *crate::disabled_cache() == crate::DisabledCache::Hud {
             self.value = format();
             self.key = Some(key);
         }

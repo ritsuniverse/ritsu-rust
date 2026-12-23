@@ -59,7 +59,8 @@ impl Gameplay {
     }
 
     pub fn preview_background(&mut self, path: Option<&Path>) {
-        self.background.load(path);
+        self.background
+            .install(crate::PreparedBackground::load(path), None);
     }
 
     pub fn apply_bar(&mut self, editor: &Editor) -> Result<(), String> {

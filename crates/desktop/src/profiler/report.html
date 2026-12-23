@@ -17,6 +17,7 @@ strong{font-size:22px;display:block}#inspect{min-height:74px;padding:10px 0}tabl
 <canvas id="chart" aria-label="Chronologie des FPS et du GPU"></canvas>
 <input type="range" min="0" value="0" id="cursor" aria-label="Échantillon">
 <div id="inspect"></div>
+<p id="calls"></p><div id="markers"></div>
 <button id="slow">Voir la seconde la plus lente</button>
 </section>
 <h2>Rendu natif · moyenne par image</h2><section style="overflow:auto"><table><thead><tr><th>Couche</th><th>Draws</th><th>Triangles</th><th>Géométrie envoyée (Kio)</th></tr></thead><tbody id="layers"></tbody></table>
@@ -25,6 +26,7 @@ strong{font-size:22px;display:block}#inspect{min-height:74px;padding:10px 0}tabl
 <thead><tr><th>Temps map</th><th>Capture</th><th>FPS</th><th>p99 ms</th><th>CPU ms</th><th>Sim. ms</th><th>Limiteur ms</th><th>≥ 8 ms</th><th>GPU</th><th>Mémoire MHz</th><th>°C</th><th>Thermique SW</th><th>GPU ms</th><th>Draws</th><th>Triangles</th><th>P-state</th><th>W</th><th>VRAM active %</th><th>Limites</th></tr></thead><tbody id="rows"></tbody></table></section>
 <p>Chaque point couvre au plus une seconde de départ des images, ou une partie de seconde lors des changements d’écran. Les interruptions entre deux passages sont indiquées par une coupure. Le curseur donne les valeurs exactes de chaque série. Chaque courbe a sa propre échelle, de zéro au maximum indiqué.</p>
 <p>Les FPS mesurent la boucle du jeu. Le CPU couvre la préparation de l’image, sans la présentation. Le temps de simulation est cumulé sur le thread de jeu. Le délai des entrées s’arrête à la préparation de l’interface. Les pics concernent les intervalles entre deux images. Les menus ralentissent volontairement au repos.</p>
+<p>Les durées d’acquisition, de soumission et de présentation mesurent les appels CPU par image. La présentation se termine au retour de l’appel, avant que l’affichage physique puisse être confirmé. Les envois de textures comptent les rectangles RGBA, y compris les polices. Le focus est relevé au début de chaque intervalle.</p>
 <p>La passe GPU est chronométrée par wgpu si disponible, au plus 100 fois/s, avec retour différé. Les draws et triangles couvrent les maillages Ritsu et egui par image. VRAM active mesure le temps d’accès mémoire, sans mesurer le débit en Go/s.</p>
 <p>La mémoire des textures est estimée à partir des ressources egui. Le relevé NVIDIA facultatif concerne tout le GPU 0 et peut être décalé d’environ une seconde. Une limitation thermique simultanée est un indice, pas une preuve de causalité.</p>
 <script type="application/json" id="data">REPORT_DATA</script>
@@ -47,6 +49,9 @@ function inspect(){
  $('layers').replaceChildren()
  p.layers.forEach(([calls,tri,bytes],j)=>{const tr=$('layers').insertRow();for(const val of [d.layer_names[j],fmt(calls,1),fmt(tri),fmt(bytes/1024,1)])tr.insertCell().textContent=val})
  $('inspect').textContent=['Capture '+p.second+' s','Map '+time(p.map_ms),fmt(p.fps)+' FPS','p99 '+fmt(p.p99,2)+' ms','CPU '+fmt(p.update,3)+' ms','Passe GPU '+fmt(p.gpu_ms,3)+' ms (max '+fmt(p.gpu_max_ms,3)+', n='+p.gpu_samples+')',fmt(p.draws)+' draws',fmt(p.triangles)+' triangles','RAM '+mb(p.working_set)+' MiB',p.loads+' créations cumulées',p.textures+' textures ('+mb(p.texture_bytes)+' MiB)','Audio '+mb(p.samples_bytes)+' MiB',...(a.length?['GPU '+a[3]+' % à '+a[1]+' MHz',a[0]+' °C','Mémoire '+a[2]+' MHz',a[5]+' MiB VRAM',a[6],a[7]+' W, limite '+a[8]+' W, effective '+a[9]+' W','VRAM active '+a[10]+' %','Limites '+reasons(a)]:[])].join('   ·   ')
+ const r=p.render
+ $('calls').textContent=['Acquisition '+fmt(r.acquire_ms,3)+' ms','Soumission '+fmt(r.submit_ms,3)+' ms','Présentation '+fmt(r.present_ms,3)+' ms','Limiteur '+fmt(p.wait,3)+' ms','Verrou audio '+fmt(p.audio_wait_ms,3)+' ms (max '+fmt(p.max_audio_wait_ms,3)+')','Textures '+fmt(r.texture_ms,3)+' ms et '+fmt(r.texture_upload_bytes_per_frame/1024,2)+' Kio par image','Hors focus '+fmt(r.unfocused_ms,1)+' ms cumulées'].join(' · ')
+ $('markers').textContent=p.markers.map(m=>fmt(m.at_us/1000,2)+' ms — '+m.label+(m.duration_us?' ('+fmt(m.duration_us/1000,2)+' ms)':'')).join(' · ')
  const w=c.clientWidth,h=c.clientHeight,k=devicePixelRatio||1
  c.width=w*k;c.height=h*k;ctx.scale(k,k)
  const X=j=>points.length===1?w/2:j*w/(points.length-1)

@@ -150,8 +150,30 @@ En illimité, les 108 relevés ont le signal de limitation thermique logicielle 
 
 Les vérifications couvrent fmt, Clippy strict, 140 tests unitaires hors test pilote, un doctest, test pilote lancé séparément et 12 scénarios du comparateur C# sans divergence. Les MP4 de 411 images issus du même replay ont le même SHA-256. Sur les 15 captures Vulkan du Workshop, les seules différences se situent dans le rectangle du bouton Reset et de son survol, hors des aperçus. Les captures n’établissent pas la parité visuelle avec le client C#.
 
+### Phase 3.3.2 · Chargement et replay long
+
+Le client prépare la difficulté sélectionnée en arrière-plan, partage les médias lors des retries et recrée la simulation. La mise en ligne des textures du skin est progressive. Les objets terminés sortent du parcours actif. Une introduction visuelle couvre les premières notes proches du début de la piste. Voir [rendu et mesures](rendering.md) pour les limites, les variables de contrôle et les marqueurs Continuous.
+
+Sur la démo Pulse, la médiane de dix appels de retry à chaud dans le test local passe de 2,49 à 0,81 ms (−67,5 %). Cette durée couvre la préparation dans le test. La latence entre le clic et le premier son reste à mesurer en jeu.
+
+Le 23 décembre 2026, quatre passages en ordre avant, après, après, avant ont rejoué les mêmes 34 533 entrées sur 215 objets en 67,5 s. Score 617 581 et combo maximal 233 dans les quatre cas. Vulkan en fenêtre 1 280 × 800, RTX 3060 Laptop, même skin, limite précise de 1 000 FPS. Les valeurs sont les moyennes des deux passages par version.
+
+| Mesure | 3.3.1 | 3.3.2 |
+| --- | ---: | ---: |
+| FPS | 997,38 | 996,25 |
+| Temps médian par image en ms | 1,000 | 1,000 |
+| 99e percentile en ms | 1,123 | 1,176 |
+| 1 % low en FPS | 717 | 700 |
+| Préparation CPU en µs | 108,7 | 109,5 |
+| Passe GPU échantillonnée en µs | 57,3 | 57,2 |
+| Puissance GPU en W | 40,26 | 40,52 |
+
+Le focus a varié pendant les deux premiers passages et le signal de limitation thermique a changé au fil des essais. Sur les 24 secondes communes où tous les relevés confirment le premier plan, la moyenne passe de 995,66 à 998,18 FPS. Aucun gain global de cadence ou de puissance démontré. Le benchmark silencieux isole le rendu du chargement audio. La nouvelle instrumentation relève environ 43 ko par image de mises à jour de textures contre 1,6 ko de géométrie. Les pics de transferts ne suffisent pas à expliquer les images lentes.
+
+Les vérifications couvrent fmt, Clippy strict, 155 tests unitaires, un doctest, le test pilote lancé séparément et 12 comparaisons C#/Rust sans divergence. Le paquet Windows a ouvert en lecture seule 359 difficultés lazer dans un profil de test. Actualisation, redémarrage et déconnexion vérifiés.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
-2. Mesurer la rastérisation et les transferts de textures des sliders animés. Comparer aussi les API à cadence plafonnée et à état thermique stable.
+2. Distinguer les mises à jour de textures des sliders, du HUD et des polices. Comparer les API à cadence plafonnée et à état thermique stable.
 3. Étendre les composants interactifs Rust à l’atelier HUD et à la sélection de musique. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.

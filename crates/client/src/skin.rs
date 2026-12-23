@@ -98,7 +98,7 @@ pub(super) struct Skin {
     pub active: bool,
     report: SkinReport,
     hide_numbers: bool,
-    uploaded: bool,
+    pending: std::collections::VecDeque<String>,
     decoded_bytes: usize,
 }
 
@@ -129,6 +129,25 @@ struct Sprite {
     logical_size: Vec2,
     image: Option<ColorImage>,
     texture: Option<TextureHandle>,
+}
+
+/// Shared across the base skin and all custom HUD pieces for one frame.
+/// Allow a single oversized texture so large HD sprites cannot block progress.
+#[derive(Default)]
+pub(crate) struct UploadBudget {
+    count: usize,
+    pixels: usize,
+}
+
+impl UploadBudget {
+    pub(crate) fn reserve(&mut self, pixels: usize) -> bool {
+        if self.count >= 32 || (self.count != 0 && self.pixels + pixels > 2_097_152) {
+            return false;
+        }
+        self.count += 1;
+        self.pixels += pixels;
+        true
+    }
 }
 
 impl Skin {
@@ -219,21 +238,30 @@ impl Skin {
     }
 
     pub fn prepare(&mut self, ctx: &Context) {
-        if self.uploaded {
-            return;
+        while !self.warm(ctx, &mut UploadBudget::default()) {}
+    }
+
+    pub(crate) fn warm(&mut self, ctx: &Context, budget: &mut UploadBudget) -> bool {
+        if self.pending.is_empty() {
+            return true;
         }
         self.numbers.get_mut().unwrap().clear();
-        self.uploaded = true;
-        for (name, sprite) in &mut self.sprites {
-            if let Some(image) = sprite.image.take() {
+        while let Some(name) = self.pending.front() {
+            let sprite = self.sprites.get_mut(name).expect("queued sprite");
+            if let Some(image) = &sprite.image {
+                if !budget.reserve(image.pixels.len()) {
+                    return false;
+                }
                 sprite.texture = Some(crate::load_texture(
                     ctx,
                     format!("skin/{name}"),
-                    image,
+                    sprite.image.take().unwrap(),
                     TextureOptions::LINEAR,
                 ));
             }
+            self.pending.pop_front();
         }
+        true
     }
 
     pub fn sounds(&self) -> impl Iterator<Item = (&str, &[u8])> + '_ {
@@ -343,6 +371,14 @@ impl Skin {
         prefix: &str,
         overlap: f32,
     ) -> Option<Arc<PreparedNumber>> {
+        if !matches!(slot, NumberSlot::Circle(_))
+            && *crate::disabled_cache() == crate::DisabledCache::Hud
+        {
+            let fixed = matches!(slot, NumberSlot::Score | NumberSlot::Accuracy);
+            return self
+                .prepare_number(value, prefix, overlap, fixed)
+                .map(Arc::new);
+        }
         // Direct mapped, with dedicated HUD entries so circles cannot evict
         // counters. Cache missing glyphs too, including partial legacy skins.
         let index = match slot {
@@ -941,6 +977,45 @@ mod tests {
         zip.finish().unwrap();
         assert!(SkinArchive::open(&path).is_err());
     }
+    #[test]
+    fn warmup_limits_uploads_and_drawing_finishes_the_queue() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in GRAPHICS {
+            fs::write(dir.path().join(format!("{name}.png")), png(4, 4)).unwrap();
+        }
+        let mut client = crate::Client::default();
+        client.set_skin(Some(dir.path())).unwrap();
+        let count = client.game.skin.pending.len();
+        assert!(count > 32);
+        let ctx = Context::default();
+        let before = crate::texture_loads();
+        let bytes = crate::texture_bytes();
+        assert!(!client.warm_gameplay(&ctx));
+        assert_eq!(crate::texture_loads() - before, 32);
+        assert_eq!(crate::texture_bytes() - bytes, 32 * 4 * 4 * 4);
+        client.game.prepare(&ctx);
+        assert!(client.warm_gameplay(&ctx));
+        assert_eq!(crate::texture_loads() - before, count as u64);
+        assert!(
+            client
+                .game
+                .skin
+                .sprites
+                .values()
+                .all(|s| s.texture.is_some())
+        );
+    }
+
+    #[test]
+    fn pixel_budget_allows_one_oversized_sprite_and_defers_the_next() {
+        let mut budget = UploadBudget::default();
+        assert!(budget.reserve(4096 * 4096));
+        assert!(!budget.reserve(1));
+        let mut budget = UploadBudget::default();
+        assert!(budget.reserve(1));
+        assert!(!budget.reserve(2_097_152));
+    }
+
     #[test]
     fn scorebar_edits_upload_only_the_replaced_image() {
         let dir = tempfile::tempdir().unwrap();

@@ -157,8 +157,20 @@ impl Cache {
             !p.used && p.start == start && p.field == field && Arc::ptr_eq(&p.path, path)
         }) {
             Some(i) => {
-                self.pending.projection_hits += 1;
-                &mut self.projections[i]
+                let projection = &mut self.projections[i];
+                if *crate::disabled_cache() == crate::DisabledCache::Slider {
+                    // Isolate point projection, preserving the raster texture,
+                    // visible cut, and partial uploads across frames.
+                    self.pending.projected_points += path.len();
+                    projection.points.clear();
+                    projection
+                        .points
+                        .extend(path.iter().map(|&[x, y]| super::point(field, x, y)));
+                    projection.bounds = Rect::from_points(&projection.points);
+                } else {
+                    self.pending.projection_hits += 1;
+                }
+                projection
             }
             None => {
                 self.pending.projected_points += path.len();

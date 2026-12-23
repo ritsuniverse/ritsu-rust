@@ -116,6 +116,14 @@ Ouvrir `index.html` dans le dossier de sortie. Le rapport fonctionne hors ligne.
 
 Pour un seul passage avec l’un des deux workers, définir `$env:RITSU_BENCH_NVIDIA='1'` avant son lancement, puis retirer la variable. `timeline[].diagnostics` donne par tranche la préparation CPU, les mesures GPU disponibles, les octets de géométrie écrits par image, le pire intervalle, les FPS du centile lent et un relevé NVIDIA si disponible (Windows, 1 Hz). La comparaison de versions désactive cette collecte interne pendant les essais pour employer la même méthode sur les deux binaires.
 
+### Chargement, reprise et mesure détaillée
+
+La sélection prépare une difficulté après 350 ms de stabilité. Play et la lecture d’un replay déclenchent la préparation immédiatement. Une nouvelle sélection invalide la précédente. Pendant le chargement, le curseur indique l’activité et Échap annule la demande. Le jeu réutilise la difficulté, les sons et les médias validés pour un retry. Le volume, les touches, l’état de jeu et le score restent propres à la tentative. L’arrivée des premières notes peut précéder le départ audio. Seul l’affichage utilise ce temps négatif. Les événements du replay v2 restent à temps positif ou nul.
+
+Ajouter `-Diagnostics` à `tools/compare-builds.ps1` pour relever par seconde les appels d’acquisition, soumission, présentation et les mises à jour de textures sur les exécutables compatibles. Le rapport distingue les données absentes. Avec `-CheckFocus`, il indique aussi les FPS sur les tranches entières communes dont tous les relevés confirment le premier plan. La comparaison principale garde toutes les tranches.
+
+Pour isoler une optimisation en jeu, donner le même binaire récent à `-Before` et `-After` et ajouter `-DisableAfter active` (parcours des objets), `geometry` (écritures partielles), `slider` (projection) ou `hud` (texte et chiffres). Une option par essai. Pour les deux workers seuls, `RITSU_BENCH_DIAGNOSTICS=1` active les diagnostics sans sonde NVIDIA. Le test de replay est silencieux et commence après le préchauffage. Pour tester le chargement interactif, lancer Continuous depuis Settings avant de changer de difficulté. Les marqueurs du rapport détaillent préparation de la difficulté, décodage, reprise à chaud, premier dessin et démarrage audio. Pour forcer le rechargement au retry, lancer le client avec `RITSU_DISABLE_MEDIA_CACHE=1`, puis retirer cette variable pour la session suivante.
+
 ### Atelier de gameplay
 
 Sélectionner une difficulté, puis **Workshop** dans la barre du haut ou **Settings → Appearance → Open workshop**. L’atelier reprend le dernier replay local v2 s’il existe, sinon une visée générée. La lecture reste muette et indépendante de la partie. **Classic / Studio** essaie deux palettes de l’atelier pour la session. Le gameplay reste habillé par le skin.
