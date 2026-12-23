@@ -346,26 +346,15 @@ impl Carousel {
         if keys
             && !menu
             && matches!(action, Action::None)
-            && let Some(key) = ui.input(|i| {
-                i.modifiers
-                    .is_none()
-                    .then(|| {
-                        [
-                            Key::ArrowUp,
-                            Key::ArrowDown,
-                            Key::ArrowLeft,
-                            Key::ArrowRight,
-                            Key::Home,
-                            Key::End,
-                            Key::PageUp,
-                            Key::PageDown,
-                            Key::Enter,
-                        ]
-                        .into_iter()
-                        .find(|k| i.key_pressed(*k))
-                    })
-                    .flatten()
-            })
+            && let Some(key) = {
+                use crate::shortcuts::Command::*;
+                [
+                    Prev, Next, PrevSet, NextSet, First, Last, PrevPage, NextPage, Start,
+                ]
+                .into_iter()
+                .find(|c| c.pressed(ui.ctx()))
+                .map(|cmd| cmd.original_key())
+            }
         {
             action = layout.navigate(selected, key);
         }

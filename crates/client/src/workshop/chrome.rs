@@ -300,13 +300,22 @@ impl Panel {
             }
             .show(ui, rect)
         };
+        use crate::shortcuts::Command as Cmd;
         let mut actions = FooterActions {
             close: module(Icon::Back, "Back", "Esc", PINK, false, true, 14.),
-            reset: module(Icon::Reset, "Reset", "F2", BLUE, false, enabled, 266.),
+            reset: module(
+                Icon::Reset,
+                "Reset",
+                &Cmd::Reset.active(ui.ctx()).label(),
+                BLUE,
+                false,
+                enabled,
+                266.,
+            ),
             compare: module(
                 Icon::Compare,
                 "Compare",
-                "F3",
+                &Cmd::Compare.active(ui.ctx()).label(),
                 Color32::from_rgb(157, 122, 255),
                 self.original,
                 true,
@@ -315,7 +324,7 @@ impl Panel {
             save: module(
                 Icon::Save,
                 "Save",
-                "Ctrl+S",
+                &Cmd::Save.active(ui.ctx()).label(),
                 self.accent(),
                 false,
                 enabled && p.dirty,
@@ -324,7 +333,7 @@ impl Panel {
             library: module(
                 Icon::Library,
                 "Library",
-                "Tab",
+                &Cmd::Library.active(ui.ctx()).label(),
                 LIME,
                 self.library,
                 true,
@@ -333,7 +342,7 @@ impl Panel {
             full: module(
                 Icon::Full,
                 "Full preview",
-                "F4",
+                &Cmd::Full.active(ui.ctx()).label(),
                 Color32::from_rgb(255, 215, 112),
                 false,
                 true,
@@ -372,10 +381,14 @@ impl Panel {
             |ui| {
                 ui.set_min_width(155. * s);
                 if enabled && self.can_undo() {
-                    actions.undo = ui.button("Undo   Ctrl+Z").clicked();
+                    actions.undo = ui
+                        .button(format!("Undo   {}", Cmd::Undo.active(ui.ctx()).label()))
+                        .clicked();
                 }
                 if enabled && self.can_redo() {
-                    actions.redo = ui.button("Redo   Ctrl+Y").clicked();
+                    actions.redo = ui
+                        .button(format!("Redo   {}", Cmd::Redo.active(ui.ctx()).label()))
+                        .clicked();
                 }
                 if enabled && self.art_mode && p.editor.is_some() {
                     actions.export = ui.button("Export .osk").clicked();

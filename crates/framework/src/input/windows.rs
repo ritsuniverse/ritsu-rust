@@ -26,6 +26,9 @@ use windows_sys::Win32::{
 
 use super::{GameplayInputKind, HeldButtons, RawEvent};
 
+mod pen;
+pub(crate) use pen::{pen_message, tablet_status};
+
 const COMMAND: u32 = WM_APP + 1;
 const FOCUS_TIMER: usize = 1;
 const MAX_PENDING: usize = 65_536;
@@ -37,12 +40,15 @@ struct Shared {
     active: bool,
     focus_lost: bool,
     events: Vec<RawEvent>,
+    tablet: ritsu_contracts::TabletSettings,
+    pen: Option<u32>,
 }
 
 impl Shared {
     fn deactivate(&mut self, lost: bool) {
         self.events.clear();
         self.active = false;
+        self.pen = None;
         self.focus_lost |= lost;
     }
 
@@ -95,6 +101,7 @@ impl Capture {
                 .ok()?
         };
         let window = window.recv_timeout(STARTUP_TIMEOUT).ok()??;
+        pen::attach(main_window, &shared);
         Some(Self {
             window,
             main_window,
@@ -127,6 +134,10 @@ impl Capture {
             self.shared.lock().unwrap().deactivate(false);
             self.post(Control::Disable);
         }
+    }
+
+    pub(crate) fn set_tablet(&mut self, tablet: ritsu_contracts::TabletSettings) {
+        self.shared.lock().unwrap().tablet = tablet;
     }
 
     pub(crate) fn set_keys(&mut self, keys: [u16; 2]) {
@@ -234,8 +245,14 @@ fn capture_loop(
                 unregister(window, &mut registered, &previous_devices);
                 shared.lock().unwrap().deactivate(true);
             } else if requested.load(Ordering::Acquire) {
-                let events = poll_cursor(main_window, &mut last_cursor, &mut held);
                 let mut state = shared.lock().unwrap();
+                // Windows promotes pen input to cursor moves and mouse clicks.
+                // Never feed those back into gameplay a second time.
+                if state.pen.is_some() {
+                    last_cursor = cursor(main_window);
+                    continue;
+                }
+                let events = poll_cursor(main_window, &mut last_cursor, &mut held);
                 for event in events.into_iter().flatten() {
                     if !state.active || !requested.load(Ordering::Acquire) {
                         break;
@@ -269,6 +286,7 @@ fn capture_loop(
                                 let mut state = shared.lock().unwrap();
                                 state.events.clear();
                                 state.active = registered;
+                                state.pen = None;
                                 state.focus_lost = !focused;
                                 if registered {
                                     held.reset(current_held(keys));

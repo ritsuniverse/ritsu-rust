@@ -397,9 +397,13 @@ impl App {
         if self.playback.is_some() {
             self.advance_replay(now);
         } else if let Some(events) = raw {
-            self.raw_events(events, ritsu_client::field(ctx.screen_rect()), now);
+            self.raw_events(
+                events,
+                ritsu_client::game_field(ctx.screen_rect(), &self.settings),
+                now,
+            );
         } else {
-            let rect = ritsu_client::field(ctx.screen_rect());
+            let rect = ritsu_client::game_field(ctx.screen_rect(), &self.settings);
             let gain = self.settings.sensitivity;
             let convert = |p: egui::Pos2| live::convert([p.x, p.y], rect, gain);
             let mut f = Frame {
@@ -598,6 +602,8 @@ impl App {
         }
     }
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
+        use ritsu_client::shortcuts::{self, Command as Cmd};
+        shortcuts::install(ctx, &self.settings);
         if self.transfer.as_ref().is_some_and(|job| job.is_finished()) {
             let result = self
                 .transfer
@@ -738,7 +744,7 @@ impl App {
             }
         }
         if let Some(since) = self.resuming {
-            if ctx.input(|i| !i.focused || i.key_pressed(ritsu_client::pause_key(&self.settings))) {
+            if ctx.input(|i| !i.focused || Cmd::Pause.binding(&self.settings).pressed(i)) {
                 self.resuming = None;
             } else if since.elapsed().as_secs_f32() < 0.35 {
                 let _ = self.draw(ctx);
@@ -764,7 +770,7 @@ impl App {
         if self.screen == Screen::Paused
             && self.playback.is_none()
             && !self.ui.settings_open()
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::O))
+            && shortcuts::consume(ctx, Cmd::Settings)
         {
             self.ui.open_settings(&self.settings);
         }
@@ -795,21 +801,18 @@ impl App {
                 || settings::pause_requested(ctx, &self.settings, &mut self.pause_held_since)
             {
                 command = Action::Pause
-            } else if ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings))) {
+            } else if Cmd::Retry.once(ctx) {
                 command = Action::Retry
             } else if !self.intro_frame(audio) {
                 self.advance(ctx, audio)
             }
-        } else if self.screen == Screen::Paused
-            && !self.ui.settings_open()
-            && ctx.input(|i| i.key_pressed(ritsu_client::retry_key(&self.settings)))
+        } else if self.screen == Screen::Paused && !self.ui.settings_open() && Cmd::Retry.once(ctx)
         {
             command = Action::Retry;
         } else if !self.ui.settings_open()
             && ctx.input(|i| {
-                settings::just_pressed(i, Key::Escape)
-                    || (self.screen == Screen::Paused
-                        && settings::just_pressed(i, ritsu_client::pause_key(&self.settings)))
+                (i.key_pressed(Key::Escape) && i.modifiers.is_none())
+                    || (self.screen == Screen::Paused && Cmd::Pause.binding(&self.settings).once(i))
             })
         {
             command = match self.screen {

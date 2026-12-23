@@ -49,7 +49,15 @@ pub fn show(ctx: &egui::Context, mode: Performance, v: &PerformanceView) {
         bounds.right() - width * scale - 8.,
         bounds.bottom() - height * scale - 8.,
     );
-    draw(&mut renderer, mode, v, width, height, origin, scale)
+    draw(
+        &mut renderer,
+        mode,
+        v,
+        (width, height),
+        origin,
+        scale,
+        crate::shortcuts::Command::Stats.active(ctx),
+    )
 }
 
 // All visual elements, including the graph bars, use the same scene backend.
@@ -57,10 +65,10 @@ fn draw(
     r: &mut dyn Renderer,
     mode: Performance,
     v: &PerformanceView,
-    w: f32,
-    h: f32,
+    (w, h): (f32, f32),
     origin: (f32, f32),
     s: f32,
+    shortcut: crate::shortcuts::Chord,
 ) {
     let rect = |x: f32, y: f32, width: f32, height: f32| {
         Rect::new(origin.0 + s * x, origin.1 + s * y, width * s, height * s)
@@ -191,5 +199,12 @@ fn draw(
         }
         .into(),
     );
-    text(r, 224., 292., 12., SOFT, "Ctrl + F11   ·   Close".into());
+    text(
+        r,
+        173.,
+        292.,
+        12.,
+        SOFT,
+        format!("{}   ·   Close", shortcut.label()),
+    );
 }

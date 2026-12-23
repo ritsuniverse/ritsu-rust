@@ -5,7 +5,10 @@ use ritsu_contracts::{CaptureMode, ProfileAction, ProfileStatus};
 use ritsu_framework::keyboard;
 
 include!("settings_catalog.rs");
+mod devices;
 mod overlay;
+pub mod shortcuts;
+mod tablet;
 #[derive(Default)]
 pub(super) struct SettingsPanel {
     draft: Option<Settings>,
@@ -70,7 +73,9 @@ impl SettingsPanel {
             })
         });
         let mut close = escape && self.binding.is_none();
-        if let Some(index) = self.binding {
+        if self.binding.is_some_and(|i| i >= 2) {
+            shortcuts::capture(ctx, draft, &mut self.binding, &mut self.binding_error);
+        } else if let Some(index) = self.binding {
             if !ctx.input(|i| i.focused) {
                 self.binding = None;
             } else if let Some(key) = keyboard::take().or_else(|| {
@@ -90,7 +95,9 @@ impl SettingsPanel {
                     i.events
                         .retain(|e| !matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)))
                 });
-                match binding_key(key, draft.keys[1 - index]) {
+                match binding_key(key, draft.keys[1 - index])
+                    .and_then(|code| shortcuts::check_hit(draft, index, code))
+                {
                     Ok(key) => {
                         draft.keys[index] = key;
                         self.binding = None;
@@ -100,8 +107,8 @@ impl SettingsPanel {
                 }
             }
         }
-        let shortcut = self.binding.is_none()
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::O));
+        let shortcut =
+            self.binding.is_none() && shortcuts::consume(ctx, shortcuts::Command::Settings);
         let mut command = Action::None;
         let shell = overlay::Shell::new(
             ctx,
@@ -112,6 +119,9 @@ impl SettingsPanel {
                 let query = match input.as_str() {
                     "son" | "musique" => "audio".to_owned(),
                     "touches" | "clavier" | "raccourcis" => "keyboard".to_owned(),
+                    "tablette" | "stylet" => "tablet".to_owned(),
+                    "sortie audio" | "haut-parleurs" | "casque" => "output device".to_owned(),
+                    "position du terrain" => "playfield position".to_owned(),
                     "souris" => "mouse".to_owned(),
                     "écran" | "ecran" | "graphismes" | "affichage" => "graphics".to_owned(),
                     "plein écran" | "plein ecran" => "fullscreen".to_owned(),
@@ -159,13 +169,13 @@ impl SettingsPanel {
                     overlay::begin_sections(ui,self.category);
                     ui.label(RichText::new(self.category.title()).size(24.).strong().color(TEXT));
                     ui.add_space(6.);
-                    if query.is_empty() || self.category.title().to_lowercase().contains(&query) || self.category.info().2.contains(&query) {
+                    if query.is_empty() || self.category.title().to_lowercase().contains(&query) || self.category.live_matches(&query) {
                         if let Some(hint) = dependency_hint(self.category, &query, draft) {
                             ui.colored_label(overlay::ACCENT,hint);
                         }
                         match self.category {
                             Category::Controls => {
-                                controls(ui, draft, &mut self.binding, &mut self.binding_error)
+                                controls(&query,ui, draft, &mut self.binding, &mut self.binding_error)
                             }
                             Category::Gameplay => gameplay(ui, draft),
                             Category::Audio => audio(ui, draft),
@@ -239,7 +249,7 @@ impl SettingsPanel {
                                 if self.can_manage && ui.add_enabled_ui(self.status.map_available, workshop_card).inner.clicked() {
                                     command = Action::Workshop;
                                 }
-                                toggle(ui, &mut draft.numbers, "Show hit circle numbers");
+                                toggle_default(ui,&mut draft.numbers,Settings::default().numbers, "Show hit circle numbers");
                                 if !self.can_manage {
                                     ui.label("Change the active skin from the menu or Song Select.");
                                     return;
@@ -276,7 +286,7 @@ impl SettingsPanel {
                                 || title.to_lowercase().contains(&query);
                             let mut rows = rows
                                 .iter()
-                                .filter(|r| all || r.to_lowercase().contains(&query))
+                                .filter(|r| all || words(&r.to_lowercase(), &query))
                                 .peekable();
                             if rows.peek().is_none() {
                                 continue;
@@ -301,7 +311,7 @@ impl SettingsPanel {
             },
         );
         close = shortcut || shell.close || (!shell.popup && (close || shell.outside));
-        keyboard::arm(self.binding.is_some() && !shell.apply && !close);
+        keyboard::arm(self.binding.is_some_and(|i| i < 2) && !shell.apply && !close);
         if matches!(command, Action::Workshop) {
             self.draft = None;
             return command;
@@ -360,8 +370,22 @@ fn dependency_hint(category: Category, query: &str, settings: &Settings) -> Opti
     if query.is_empty() {
         return None;
     }
-    let finds = |label: &str| label.contains(query);
+    let finds = |label: &str| words(label, query);
     match category {
+        Category::Controls
+            if !settings.tablet.enabled
+                && finds(
+                    "tablet rotation pressure aspect ratio lock tip width height area pen offset",
+                ) =>
+        {
+            Some("Enable Windows Ink during gameplay for tablet mapping and tip pressure.")
+        }
+        Category::Display
+            if settings.playfield_scale == 100
+                && finds("horizontal vertical playfield position") =>
+        {
+            Some("Reduce playfield scale to move the playfield.")
+        }
         Category::Display if !settings.fullscreen && finds("minimise on focus loss") => {
             Some("Turn on Fullscreen to minimise the game on focus loss.")
         }
@@ -398,7 +422,10 @@ fn diagnostics(ui: &mut Ui, status: &ProfileStatus, gpu: &mut bool, command: &mu
     part(ui, "Frame profiler", |ui| {
         subpart(ui, "LOCAL RECORDING");
         ui.label("Draw calls, triangles and GPU pass timings (where supported) are included.");
-        ui.label("Start here, then choose Back to play. Ctrl + Shift + F11 stops a recording or starts a 30 s capture.");
+        ui.label(format!(
+            "Start here, then choose Back to play. {} stops a recording or starts a 30 s capture.",
+            shortcuts::Command::Record.active(ui.ctx()).label()
+        ));
         if status.comparing {
             ui.label("Renderer benchmark running");
         } else if let Some(mode) = status.active {
@@ -452,6 +479,31 @@ fn diagnostics(ui: &mut Ui, status: &ProfileStatus, gpu: &mut bool, command: &mu
     });
 }
 
+fn reset_button(ui: &mut Ui, label: &str) -> bool {
+    ui.small_button("Reset")
+        .on_hover_text(format!("Restore default for {label}"))
+        .clicked()
+}
+pub(super) fn setting_label<T: PartialEq>(ui: &mut Ui, label: &str, value: &mut T, default: T) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(label);
+        if *value != default && reset_button(ui, label) {
+            *value = default;
+        }
+    });
+}
+pub(super) fn toggle_default(ui: &mut Ui, value: &mut bool, default: bool, label: &str) {
+    if *value == default {
+        toggle(ui, value, label);
+    } else {
+        ui.horizontal(|ui| {
+            if reset_button(ui, label) {
+                *value = default;
+            }
+            toggle(ui, value, label);
+        });
+    }
+}
 pub(super) fn toggle(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Response {
     use egui::{Color32, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, vec2};
     let width = ui.available_width();
@@ -554,22 +606,50 @@ fn binding_key(code: u16, other: u16) -> Result<u16, &'static str> {
 }
 
 fn controls(
+    query: &str,
     ui: &mut Ui,
     settings: &mut Settings,
     binding: &mut Option<usize>,
     error: &mut Option<&'static str>,
 ) {
+    if shortcuts::searchable(query) {
+        shortcuts::show(query, ui, settings, binding, error);
+        return;
+    }
+    if !query.is_empty()
+        && words(
+            "tablet windows ink pen pressure click tip width height rotation offset aspect ratio lock area reset stylus taps",
+            query,
+        )
+        && query != "click"
+    {
+        tablet::show(ui, settings);
+        return;
+    }
     part(ui, "Hit bindings", |ui| {
         subpart(ui, "KEYBOARD");
         ui.label(RichText::new("Click a binding, then press a key.").color(SECONDARY));
-        for (index, key) in settings.keys.iter().enumerate() {
+        for (index, key) in settings.keys.into_iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(format!("Hit {}", index + 1));
+                let default = Settings::default().keys[index];
+                if key != default && reset_button(ui, "hit key") {
+                    *binding = None;
+                    match binding_key(default, settings.keys[1 - index])
+                        .and_then(|code| shortcuts::check_hit(settings, index, code))
+                    {
+                        Ok(code) => {
+                            settings.keys[index] = code;
+                            *error = None;
+                        }
+                        Err(e) => *error = Some(e),
+                    }
+                }
                 let selected = *binding == Some(index);
                 let label = if selected {
                     "Press a key…".into()
                 } else {
-                    keyboard::label(*key)
+                    keyboard::label(key)
                 };
                 if ui
                     .add_sized(
@@ -589,25 +669,35 @@ fn controls(
                 }
             });
         }
-        if binding.is_some() {
-            if ui.button("Cancel binding").clicked() {
-                *binding = None;
-                *error = None;
-            }
-            if let Some(message) = *error {
-                ui.colored_label(PINK, message);
-            }
+        if binding.is_some_and(|i| i < 2) && ui.button("Cancel binding").clicked() {
+            *binding = None;
+            *error = None;
+        }
+        if binding.is_none_or(|i| i < 2)
+            && let Some(message) = *error
+        {
+            ui.colored_label(PINK, message);
         }
         ui.add_space(10.0);
         subpart(ui, "MOUSE");
-        toggle(ui, &mut settings.mouse_buttons, "Use mouse buttons to hit");
+        toggle_default(
+            ui,
+            &mut settings.mouse_buttons,
+            Settings::default().mouse_buttons,
+            "Use mouse buttons to hit",
+        );
         use ritsu_contracts::MouseConfinement::*;
         let mode_name = |mode| match mode {
             Never => "Never",
             DuringGameplay => "During gameplay",
             Always => "Always while focused",
         };
-        ui.label("Confine mouse cursor to window");
+        setting_label(
+            ui,
+            "Confine mouse cursor to window",
+            &mut settings.confine_mouse,
+            Settings::default().confine_mouse,
+        );
         egui::ComboBox::from_id_salt("mouse-confinement")
             .selected_text(mode_name(settings.confine_mouse))
             .show_ui(ui, |ui| {
@@ -615,7 +705,12 @@ fn controls(
                     ui.selectable_value(&mut settings.confine_mouse, mode, mode_name(mode));
                 }
             });
-        ui.label("Sensitivity");
+        setting_label(
+            ui,
+            "Sensitivity",
+            &mut settings.sensitivity,
+            Settings::default().sensitivity,
+        );
         ui.add(
             egui::Slider::new(&mut settings.sensitivity, 0.25..=3.0)
                 .step_by(0.05)
@@ -623,22 +718,35 @@ fn controls(
         );
     });
     part(ui, "Key debounce (anti-chatter)", |ui| {
-        toggle(
+        toggle_default(
             ui,
             &mut settings.key_debounce,
+            Settings::default().key_debounce,
             "Filter double-taps (rapid trigger / chatter)",
         );
         if settings.key_debounce {
-            ui.label("Threshold");
+            setting_label(
+                ui,
+                "Threshold",
+                &mut settings.key_debounce_ms,
+                Settings::default().key_debounce_ms,
+            );
             ui.add(egui::Slider::new(&mut settings.key_debounce_ms, 1..=50).suffix(" ms"));
         }
     });
+    shortcuts::show("", ui, settings, binding, error);
+    tablet::show(ui, settings);
 }
 
 fn gameplay(ui: &mut Ui, settings: &mut Settings) {
     part(ui, "Timing", |ui| {
         subpart(ui, "OFFSET");
-        ui.label("Universal offset");
+        setting_label(
+            ui,
+            "Universal offset",
+            &mut settings.offset_ms,
+            Settings::default().offset_ms,
+        );
         ui.colored_label(
             SECONDARY,
             "A positive offset delays hit objects relative to the music.",
@@ -647,37 +755,60 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
     });
     part(ui, "Playfield", |ui| {
         subpart(ui, "APPEARANCE");
-        ui.label("Background dim");
+        setting_label(
+            ui,
+            "Background dim",
+            &mut settings.dim,
+            Settings::default().dim,
+        );
         ui.add(
             egui::Slider::new(&mut settings.dim, 0.0..=1.0)
                 .step_by(0.01)
                 .custom_formatter(percent)
                 .custom_parser(parse_percent),
         );
-        ui.label("Background blur");
+        setting_label(
+            ui,
+            "Background blur",
+            &mut settings.blur,
+            Settings::default().blur,
+        );
         ui.add(
             egui::Slider::new(&mut settings.blur, 0.0..=1.0)
                 .custom_formatter(percent)
                 .custom_parser(parse_percent),
         );
-        toggle(
+        toggle_default(
             ui,
             &mut settings.lighten_breaks,
+            Settings::default().lighten_breaks,
             "Lighten playfield during breaks",
         );
-        toggle(
+        toggle_default(
             ui,
             &mut settings.low_health_red,
+            Settings::default().low_health_red,
             "Fade playfield to red when health is low",
         );
-        toggle(ui, &mut settings.hit_lighting, "Hit lighting");
+        toggle_default(
+            ui,
+            &mut settings.hit_lighting,
+            Settings::default().hit_lighting,
+            "Hit lighting",
+        );
         subpart(ui, "CURSOR");
-        toggle(
+        toggle_default(
             ui,
             &mut settings.auto_cursor_size,
+            Settings::default().auto_cursor_size,
             "Adjust gameplay cursor size based on current beatmap",
         );
-        ui.label("Cursor size");
+        setting_label(
+            ui,
+            "Cursor size",
+            &mut settings.cursor_scale,
+            Settings::default().cursor_scale,
+        );
         ui.add(
             egui::Slider::new(&mut settings.cursor_scale, 0.5..=2.0)
                 .step_by(0.1)
@@ -685,20 +816,41 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
         );
     });
     part(ui, "Beatmap", |ui| {
-        toggle(ui, &mut settings.beatmap_colours, "Beatmap colours");
-        ui.label("Combo colour normalisation");
+        toggle_default(
+            ui,
+            &mut settings.beatmap_colours,
+            Settings::default().beatmap_colours,
+            "Beatmap colours",
+        );
+        setting_label(
+            ui,
+            "Combo colour normalisation",
+            &mut settings.combo_normalisation,
+            Settings::default().combo_normalisation,
+        );
         ui.add(
             egui::Slider::new(&mut settings.combo_normalisation, 0.0..=1.0)
                 .custom_formatter(percent)
                 .custom_parser(parse_percent),
         );
-        toggle(ui, &mut settings.beatmap_hitsounds, "Beatmap hitsounds");
-        toggle(
+        toggle_default(
+            ui,
+            &mut settings.beatmap_hitsounds,
+            Settings::default().beatmap_hitsounds,
+            "Beatmap hitsounds",
+        );
+        toggle_default(
             ui,
             &mut settings.constant_hitsounds,
+            Settings::default().constant_hitsounds,
             "Constant hitsound volume",
         );
-        ui.label("Hitsound volume");
+        setting_label(
+            ui,
+            "Hitsound volume",
+            &mut settings.hitsound_volume,
+            Settings::default().hitsound_volume,
+        );
         ui.add(
             egui::Slider::new(&mut settings.hitsound_volume, 0.0..=1.0)
                 .custom_formatter(percent)
@@ -706,23 +858,36 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
         );
     });
     part(ui, "HUD", |ui| {
-        toggle(ui, &mut settings.show_hud, "Show gameplay HUD");
+        toggle_default(
+            ui,
+            &mut settings.show_hud,
+            Settings::default().show_hud,
+            "Show gameplay HUD",
+        );
         if settings.show_hud {
-            toggle(
+            toggle_default(
                 ui,
                 &mut settings.progress_above_skin,
+                Settings::default().progress_above_skin,
                 "Show circular progress above legacy skin artwork",
             );
-            toggle(ui, &mut settings.show_keys, "Always show key overlay");
+            toggle_default(
+                ui,
+                &mut settings.show_keys,
+                Settings::default().show_keys,
+                "Always show key overlay",
+            );
         }
-        toggle(
+        toggle_default(
             ui,
             &mut settings.show_replay_settings,
+            Settings::default().show_replay_settings,
             "Show replay settings overlay",
         );
-        toggle(
+        toggle_default(
             ui,
             &mut settings.hold_to_pause,
+            Settings::default().hold_to_pause,
             "Require holding key to pause gameplay",
         );
         if settings.hold_to_pause {
@@ -737,14 +902,44 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
 fn osu(ui: &mut Ui, settings: &mut Settings) {
     part(ui, "Playfield", |ui| {
         subpart(ui, "SLIDERS");
-        toggle(ui, &mut settings.snake_in, "Snaking in sliders");
-        toggle(ui, &mut settings.snake_out, "Snaking out sliders");
+        toggle_default(
+            ui,
+            &mut settings.snake_in,
+            Settings::default().snake_in,
+            "Snaking in sliders",
+        );
+        toggle_default(
+            ui,
+            &mut settings.snake_out,
+            Settings::default().snake_out,
+            "Snaking out sliders",
+        );
         subpart(ui, "CURSOR");
-        toggle(ui, &mut settings.trail, "Cursor trail");
-        toggle(ui, &mut settings.cursor_ripples, "Cursor ripples");
+        toggle_default(
+            ui,
+            &mut settings.trail,
+            Settings::default().trail,
+            "Cursor trail",
+        );
+        toggle_default(
+            ui,
+            &mut settings.cursor_ripples,
+            Settings::default().cursor_ripples,
+            "Cursor ripples",
+        );
         subpart(ui, "EFFECTS");
-        toggle(ui, &mut settings.hit_animations, "Hit animations");
-        toggle(ui, &mut settings.playfield_border, "Show playfield border");
+        toggle_default(
+            ui,
+            &mut settings.hit_animations,
+            Settings::default().hit_animations,
+            "Hit animations",
+        );
+        toggle_default(
+            ui,
+            &mut settings.playfield_border,
+            Settings::default().playfield_border,
+            "Show playfield border",
+        );
     });
 }
 
@@ -765,17 +960,34 @@ fn parse_percent(value: &str) -> Option<f64> {
 }
 
 fn audio(ui: &mut Ui, settings: &mut Settings) {
+    devices::audio(ui, settings);
     part(ui, "Volume", |ui| {
         subpart(ui, "MIXER");
-        for (label, level) in [
-            ("Master", &mut settings.master),
-            ("Master (window inactive)", &mut settings.inactive_master),
-            ("Music", &mut settings.music),
-            ("Song preview", &mut settings.preview_volume),
-            ("Effects", &mut settings.effects),
-            ("Hitsound", &mut settings.hitsound_volume),
+        for (label, level, default) in [
+            ("Master", &mut settings.master, Settings::default().master),
+            (
+                "Master (window inactive)",
+                &mut settings.inactive_master,
+                Settings::default().inactive_master,
+            ),
+            ("Music", &mut settings.music, Settings::default().music),
+            (
+                "Song preview",
+                &mut settings.preview_volume,
+                Settings::default().preview_volume,
+            ),
+            (
+                "Effects",
+                &mut settings.effects,
+                Settings::default().effects,
+            ),
+            (
+                "Hitsound",
+                &mut settings.hitsound_volume,
+                Settings::default().hitsound_volume,
+            ),
         ] {
-            ui.label(label);
+            setting_label(ui, label, level, default);
             ui.add(
                 egui::Slider::new(level, 0.0..=1.0)
                     .step_by(0.01)
@@ -790,10 +1002,15 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
     part(ui, "Screen", |ui| {
         subpart(ui, "WINDOW");
         use ritsu_contracts::RendererPreference::*;
-        ui.label(format!(
-            "Renderer   ·   wgpu / {}",
-            ritsu_framework::render::active_backend()
-        ));
+        setting_label(
+            ui,
+            &format!(
+                "Renderer   ·   wgpu / {}",
+                ritsu_framework::render::active_backend()
+            ),
+            &mut settings.renderer,
+            Settings::default().renderer,
+        );
         egui::ComboBox::from_id_salt("render_backend")
             .selected_text(settings.renderer.label())
             .show_ui(ui, |ui| {
@@ -813,9 +1030,19 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
             SECONDARY,
             "Applies after restart. Uses another available API if needed.",
         );
-        toggle(ui, &mut settings.fullscreen, "Fullscreen");
+        toggle_default(
+            ui,
+            &mut settings.fullscreen,
+            Settings::default().fullscreen,
+            "Fullscreen",
+        );
         if !settings.fullscreen {
-            ui.label("Resolution");
+            setting_label(
+                ui,
+                "Resolution",
+                &mut settings.window_size,
+                Settings::default().window_size,
+            );
             let size_label = |size: Option<[u32; 2]>| {
                 size.map_or_else(
                     || "System default".to_owned(),
@@ -846,13 +1073,19 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                 });
         }
         if settings.fullscreen {
-            toggle(
+            toggle_default(
                 ui,
                 &mut settings.minimise_unfocused,
+                Settings::default().minimise_unfocused,
                 "Minimise on focus loss",
             );
         }
-        ui.label("UI scaling");
+        setting_label(
+            ui,
+            "UI scaling",
+            &mut settings.ui_scale,
+            Settings::default().ui_scale,
+        );
         ui.add(
             egui::Slider::new(&mut settings.ui_scale, 0.75..=1.5)
                 .step_by(0.05)
@@ -860,11 +1093,32 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                 .custom_parser(parse_percent),
         );
     });
+    part(ui, "Playfield layout", |ui| {
+        let movable = settings.playfield_scale < 100;
+        for (name, value, default) in [
+            ("Playfield scale", &mut settings.playfield_scale, 100),
+            ("Horizontal position", &mut settings.playfield_x, 50),
+            ("Vertical position", &mut settings.playfield_y, 50),
+        ] {
+            ui.add_enabled_ui(default == 100 || movable, |ui| {
+                setting_label(ui, name, value, default);
+                ui.add(
+                    egui::Slider::new(value, if default == 100 { 50..=100 } else { 0..=100 })
+                        .suffix("%"),
+                );
+            });
+        }
+    });
     part(ui, "Frame rate", |ui| {
         subpart(ui, "PERFORMANCE");
         if !settings.vsync {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Frame rate limit");
+                setting_label(
+                    ui,
+                    "Frame rate limit",
+                    &mut settings.fps,
+                    Settings::default().fps,
+                );
                 egui::ComboBox::from_id_salt("fps_limit")
                     .selected_text(fps_label(settings.fps))
                     .show_ui(ui, |ui| {
@@ -879,9 +1133,10 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                 ui.add(egui::Slider::new(&mut settings.fps, 30..=1000).suffix(" FPS"));
             }
             if settings.fps == 1000 {
-                toggle(
+                toggle_default(
                     ui,
                     &mut settings.precise_limiter,
+                    Settings::default().precise_limiter,
                     "Precise 1000 FPS limiter",
                 );
                 ui.colored_label(
@@ -890,11 +1145,21 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                 );
             }
         }
-        toggle(ui, &mut settings.vsync, "Vertical sync");
+        toggle_default(
+            ui,
+            &mut settings.vsync,
+            Settings::default().vsync,
+            "Vertical sync",
+        );
         ui.colored_label(SECONDARY, "Vertical sync requires restarting Ritsu.");
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label("Performance statistics");
+            setting_label(
+                ui,
+                "Performance statistics",
+                &mut settings.performance,
+                Settings::default().performance,
+            );
             egui::ComboBox::from_id_salt("performance_stats")
                 .selected_text(performance_label(settings.performance))
                 .show_ui(ui, |ui| {
@@ -912,7 +1177,13 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                     }
                 });
         });
-        ui.colored_label(SECONDARY, "Ctrl+F11 changes the statistics display.");
+        ui.colored_label(
+            SECONDARY,
+            format!(
+                "{} changes the statistics display.",
+                shortcuts::Command::Stats.active(ui.ctx()).label()
+            ),
+        );
     });
 }
 
@@ -935,6 +1206,21 @@ fn fps_label(fps: u32) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn search_matches_reordered_terms_and_hidden_options() {
+        assert!(super::Category::Controls.matches("pressure tablet"));
+        assert!(super::Category::Controls.matches("track current"));
+        assert!(super::Category::Display.live_matches("position horizontal"));
+        assert!(
+            super::dependency_hint(
+                super::Category::Controls,
+                "tablet pressure",
+                &Default::default()
+            )
+            .is_some()
+        );
+        assert!(!super::Category::Display.matches("device audio"));
+    }
     use super::*;
     #[test]
     fn debug_buttons_control_continuous_capture_without_applying_settings() {

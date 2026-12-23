@@ -30,7 +30,7 @@ impl Panel {
                 if self.playing { "Pause" } else { "Play" },
                 self.playing,
             )
-            .on_hover_text("Space")
+            .on_hover_text(crate::shortcuts::Command::Preview.active(ui.ctx()).label())
             .clicked()
             {
                 self.playing = !self.playing;

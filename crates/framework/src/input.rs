@@ -3,6 +3,8 @@ use std::time::Instant;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GameplayInputKind {
     Move,
+    Pen { pressed: bool },
+    PenLeave,
     Button { mask: u8, pressed: bool },
 }
 
@@ -97,7 +99,15 @@ impl HeldButtons {
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub(super) use windows::Capture;
+pub(super) use windows::{Capture, pen_message};
+
+/// Last Windows Ink surface aspect ratio and optional tip pressure in percent.
+pub fn tablet_status() -> Option<(f32, Option<f32>)> {
+    #[cfg(windows)]
+    return windows::tablet_status();
+    #[cfg(not(windows))]
+    None
+}
 
 #[cfg(test)]
 mod tests {

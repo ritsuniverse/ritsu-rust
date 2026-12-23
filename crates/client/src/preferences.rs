@@ -74,22 +74,57 @@ impl Local {
                     ui.label("Local report with renderer preferences, library size and frame limit. No filenames or account data.");
                 });
                 part(ui, "Language", |ui| {
-                    crate::settings::toggle(ui, &mut s.clock_24h, "Prefer 24-hour time display");
+                    crate::settings::toggle_default(
+                        ui,
+                        &mut s.clock_24h,
+                        Settings::default().clock_24h,
+                        "Prefer 24-hour time display",
+                    );
                 });
             }
             "Menus" => {
                 part(ui, "Cursor & menus", |ui| {
-                    crate::settings::toggle(ui, &mut s.menu_parallax, "Parallax");
-                    crate::settings::toggle(ui, &mut s.hide_toolbar, "Auto-hide toolbar");
+                    crate::settings::toggle_default(
+                        ui,
+                        &mut s.menu_parallax,
+                        Settings::default().menu_parallax,
+                        "Parallax",
+                    );
+                    crate::settings::toggle_default(
+                        ui,
+                        &mut s.hide_toolbar,
+                        Settings::default().hide_toolbar,
+                        "Auto-hide toolbar",
+                    );
                 });
                 part(ui, "Main menu", |ui| {
-                    crate::settings::toggle(ui, &mut s.menu_motion, "Background animation");
-                    crate::settings::toggle(ui, &mut s.menu_tips, "Menu tips");
+                    crate::settings::toggle_default(
+                        ui,
+                        &mut s.menu_motion,
+                        Settings::default().menu_motion,
+                        "Background animation",
+                    );
+                    crate::settings::toggle_default(
+                        ui,
+                        &mut s.menu_tips,
+                        Settings::default().menu_tips,
+                        "Menu tips",
+                    );
                 });
                 part(ui, "Song select", |ui| {
-                    ui.label("Song select background blur");
+                    crate::settings::setting_label(
+                        ui,
+                        "Song select background blur",
+                        &mut s.select_blur,
+                        Settings::default().select_blur,
+                    );
                     ui.add(egui::Slider::new(&mut s.select_blur, 0.0..=1.0).step_by(0.01));
-                    ui.label("Random selection algorithm");
+                    crate::settings::setting_label(
+                        ui,
+                        "Random selection algorithm",
+                        &mut s.random_sets,
+                        Settings::default().random_sets,
+                    );
                     ui.horizontal_wrapped(|ui| {
                         ui.selectable_value(&mut s.random_sets, false, "By difficulty");
                         ui.selectable_value(&mut s.random_sets, true, "By beatmap set");

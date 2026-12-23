@@ -151,27 +151,13 @@ impl Category {
             Self::Controls => (
                 "GAME",
                 "Input",
-                "controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity key debounce anti-chatter filter double-taps rapid trigger chatter threshold confine mouse cursor to window",
+                "controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity key debounce anti-chatter filter double-taps rapid trigger chatter threshold confine mouse cursor to window tablet pen pressure click tip width height rotation offset aspect ratio lock area reset stylus taps retry pause replay seek fullscreen profiler statistics navigation",
                 &[
                     (
                         "Mouse",
                         &[
                             "High precision mouse",
                             "Disable mouse wheel adjusting volume during gameplay",
-                        ],
-                    ),
-                    (
-                        "Tablet",
-                        &[
-                            "Reset to full area",
-                            "Width",
-                            "Height",
-                            "Rotation",
-                            "X offset",
-                            "Y offset",
-                            "Aspect ratio",
-                            "Lock aspect ratio",
-                            "Tip pressure for click",
                         ],
                     ),
                     (
@@ -338,12 +324,11 @@ impl Category {
             Self::Audio => (
                 "LOOK & SOUND",
                 "Audio",
-                "music effects volume mixer master master (window inactive) hitsound song preview",
+                "music effects volume mixer master master (window inactive) hitsound song preview output device audio buffer latency refresh speakers",
                 &[
                     (
                         "Devices",
                         &[
-                            "Output device",
                             "Low-latency audio (Oboe)",
                             "Use legacy audio mode",
                             "Exclusive audio device access",
@@ -356,7 +341,7 @@ impl Category {
             Self::Display => (
                 "LOOK & SOUND",
                 "Graphics",
-                "display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2 resolution ui scaling minimise on focus loss",
+                "display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2 resolution ui scaling minimise on focus loss playfield layout scale horizontal vertical position",
                 &[
                     (
                         "Layout",
@@ -478,13 +463,19 @@ impl Category {
     fn title(self) -> &'static str {
         self.info().1
     }
+    fn live_matches(self, q: &str) -> bool {
+        words(self.info().2, q) || self == Self::Controls && shortcuts::searchable(q)
+    }
     fn matches(self, q: &str) -> bool {
-        let (_, title, live, sections) = self.info();
+        let (_, title, _, sections) = self.info();
         q.is_empty()
             || title.to_lowercase().contains(q)
-            || live.contains(q)
+            || self.live_matches(q)
             || sections.iter().any(|(h, rows)| {
-                h.to_lowercase().contains(q) || rows.iter().any(|r| r.to_lowercase().contains(q))
+                h.to_lowercase().contains(q) || rows.iter().any(|r| words(&r.to_lowercase(), q))
             })
     }
+}
+fn words(text: &str, q: &str) -> bool {
+    q.split_whitespace().all(|word| text.contains(word))
 }

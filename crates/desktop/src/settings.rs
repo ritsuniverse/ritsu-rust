@@ -1,24 +1,19 @@
 use super::*;
 use ritsu_framework::RunOptions;
-pub(super) fn just_pressed(i: &egui::InputState, key: Key) -> bool {
-    i.events
-        .iter()
-        .any(|e| matches!(e, Event::Key { key: k, pressed: true, repeat: false, .. } if *k == key))
-}
 pub(super) fn pause_requested(
     ctx: &Context,
     s: &Settings,
     since: &mut Option<std::time::Instant>,
 ) -> bool {
-    let key = ritsu_client::pause_key(s);
+    let key = ritsu_client::shortcuts::Command::Pause.binding(s);
     ctx.input(|i| {
         if !i.focused {
             return true;
         }
         if !s.hold_to_pause {
-            return just_pressed(i, key);
+            return key.once(i);
         }
-        if !i.key_down(key) {
+        if !key.held(i) {
             *since = None;
             return false;
         }
@@ -28,11 +23,18 @@ pub(super) fn pause_requested(
 }
 
 pub fn validate(s: &Settings) -> Result<(), String> {
-    if s.keys[0] == s.keys[1]
+    ritsu_client::shortcuts::validate(s)?;
+    if !ritsu_framework::output::BUFFER_SIZES.contains(&s.audio_buffer)
+        || s.audio_output.as_ref().is_some_and(|d| d.id.is_empty())
+        || s.keys[0] == s.keys[1]
         || s.keys.iter().any(|k| !ritsu_framework::keyboard::valid(*k))
         || !(1..=50).contains(&s.key_debounce_ms)
         || !(-300..=300).contains(&s.offset_ms)
         || !(0.25..=3.).contains(&s.sensitivity)
+        || !(50..=100).contains(&s.playfield_scale)
+        || s.playfield_x > 100
+        || s.playfield_y > 100
+        || !s.tablet.valid()
         || !(0.5..=2.).contains(&s.cursor_scale)
         || !(0.75..=1.5).contains(&s.ui_scale)
         || s.window_size
@@ -67,6 +69,34 @@ pub fn load(dir: &std::path::Path) -> Result<Settings, String> {
     validate(&s)?;
     Ok(s)
 }
+#[test]
+fn legacy_profile_and_new_controls_round_trip() {
+    let mut s: Settings = serde_json::from_str(r#"{"offset_ms":17,"keys":[90,88]}"#).unwrap();
+    validate(&s).unwrap();
+    assert_eq!(s.playfield_scale, 100);
+    assert!(!s.tablet.enabled);
+    assert!(s.shortcuts.is_empty() && s.audio_output.is_none());
+    s.tablet.enabled = true;
+    s.tablet.rotation = 90;
+    s.audio_buffer = 256;
+    s.audio_output = Some(ritsu_contracts::AudioOutput {
+        id: "missing".into(),
+        name: "Test".into(),
+    });
+    s.playfield_scale = 72;
+    s.playfield_x = 0;
+    s.shortcuts.insert("Mods".into(), "F1".into());
+    let bytes = serde_json::to_vec(&s).unwrap();
+    let mut restored: Settings = serde_json::from_slice(&bytes).unwrap();
+    validate(&restored).unwrap();
+    assert_eq!(restored, s);
+    restored.playfield_x = 101;
+    assert!(validate(&restored).is_err());
+    restored.playfield_x = 0;
+    restored.audio_buffer = 123;
+    assert!(validate(&restored).is_err());
+}
+
 pub fn options(s: &Settings) -> RunOptions {
     RunOptions {
         renderer: s.renderer,
@@ -79,6 +109,7 @@ pub fn options(s: &Settings) -> RunOptions {
 pub fn apply(s: &Settings, audio: &mut Audio) {
     audio.set_gameplay_keys(s.keys);
     audio.configure_window(s);
+    audio.configure_output(s.audio_output.clone(), s.audio_buffer);
     audio.set_master(s.master, s.inactive_master, s.preview_volume);
     audio.set_volumes(s.music, s.effects);
     audio.set_fps_limit(options(s).fps_limit);

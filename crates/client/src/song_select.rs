@@ -142,38 +142,37 @@ impl Client {
                         } else {
                             "Hard Rock"
                         },
-                        "F1",
+                        shortcuts::Command::Mods,
                         LIME,
                         !view.lazer_busy,
                     ),
                     (
                         Icon::Reset,
                         "Random",
-                        "F2",
+                        shortcuts::Command::Random,
                         Color32::LIGHT_BLUE,
                         !self.song.empty && !view.lazer_busy,
                     ),
                     (
                         Icon::Settings,
                         "Options",
-                        "F3",
+                        shortcuts::Command::MapOptions,
                         Color32::from_rgb(161, 131, 255),
                         true,
                     ),
                 ];
-                for (i, (kind, label, key, color, enabled)) in modules.into_iter().enumerate() {
-                    let shortcut = [Key::F1, Key::F2, Key::F3][i];
+                for (i, (kind, label, shortcut, color, enabled)) in modules.into_iter().enumerate()
+                {
+                    let key = shortcut.active(ctx).label();
                     let module = FooterModule {
                         kind,
                         label,
-                        key,
+                        key: &key,
                         color,
                         active: i == 0 && self.song.mods != 0,
                         enabled,
                     };
-                    if enabled
-                        && keys
-                        && ctx.input(|k| k.modifiers.is_none() && k.key_pressed(shortcut))
+                    if enabled && keys && shortcut.pressed(ctx)
                         || module.show(ui, bar(268. + 110. * i as f32, 108.))
                     {
                         match i {
@@ -272,8 +271,8 @@ impl Client {
                 ));
                 ui.label(format!(
                     "Pause with {} · Retry with {}",
-                    pause_key(settings).name(),
-                    retry_key(settings).name()
+                    shortcuts::Command::Pause.binding(settings).label(),
+                    shortcuts::Command::Retry.binding(settings).label()
                 ));
                 if ui.button("Settings").clicked() {
                     self.open_settings(view.settings);

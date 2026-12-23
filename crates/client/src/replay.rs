@@ -27,7 +27,7 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) {
         let value = d.get_temp_mut_or_default::<bool>(id);
         *value
     });
-    let toggle = ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::H));
+    let toggle = crate::shortcuts::consume(ctx, crate::shortcuts::Command::Hud);
     if toggle {
         ctx.data_mut(|d| d.insert_temp(Id::new("replay-hidden"), !hidden));
     }
@@ -210,10 +210,26 @@ impl Playback {
         };
         let mut left = row.left();
         for (i, (width, title, hint, command)) in [
-            (72., "Restart", "Restart (Home)", Action::ReplaySeek(0.)),
+            (
+                72.,
+                "Restart",
+                &format!(
+                    "Restart ({})",
+                    crate::shortcuts::Command::Restart.active(ui.ctx()).label()
+                ) as &str,
+                Action::ReplaySeek(0.),
+            ),
             (48., "-10s", "Back 10 seconds", seek(-10.)),
             (44., "-1s", "Back 1 second", seek(-1.)),
-            (68., label, "Play or pause (Space)", toggle),
+            (
+                68.,
+                label,
+                &format!(
+                    "Play or pause ({})",
+                    crate::shortcuts::Command::Toggle.active(ui.ctx()).label()
+                ),
+                toggle,
+            ),
             (44., "+1s", "Forward 1 second", seek(1.)),
             (48., "+10s", "Forward 10 seconds", seek(10.)),
             (52., "Exit", "Exit replay (Esc)", Action::Back),

@@ -26,7 +26,9 @@ pub struct Response {
 }
 
 fn adjusting_slider(ctx: &Context) -> bool {
-    ctx.input(|i| i.key_down(Key::ArrowLeft) || i.key_down(Key::ArrowRight))
+    use crate::shortcuts::Command::*;
+    let [a, b] = [Decrease, Increase].map(|cmd| cmd.active(ctx));
+    ctx.input(|i| a.held(i) || b.held(i))
 }
 fn reveal(seconds: f32) -> f32 {
     1. - (1. - (seconds / 0.5).clamp(0., 1.)).powi(5)
@@ -70,6 +72,8 @@ pub(crate) fn show(
                 screen.left_bottom() + vec2(21., -80.) * s,
                 vec2(329., 65.) * s,
             );
+            use crate::shortcuts::Command::*;
+            let [a, b] = [Decrease, Increase].map(|cmd| cmd.active(ctx));
             let (pointer, focused, held, moved) = ctx.input(|i| {
                 (
                     i.pointer.hover_pos(),
@@ -78,8 +82,8 @@ pub(crate) fn show(
                     i.pointer.delta() != egui::Vec2::ZERO
                         || i.pointer.any_released()
                         || i.raw_scroll_delta.y != 0.
-                        || i.key_pressed(Key::ArrowLeft)
-                        || i.key_pressed(Key::ArrowRight),
+                        || a.pressed(i)
+                        || b.pressed(i),
                 )
             });
             let over = |r: Rect| pointer.is_some_and(|p| r.contains(p));
@@ -454,9 +458,9 @@ impl Panel<'_> {
             r.request_focus();
         }
         if r.has_focus() {
-            let step = self.ui.input(|i| {
-                i.key_pressed(Key::ArrowRight) as i32 - i.key_pressed(Key::ArrowLeft) as i32
-            });
+            use crate::shortcuts::Command::*;
+            let step =
+                Increase.pressed(self.ui.ctx()) as i32 - Decrease.pressed(self.ui.ctx()) as i32;
             *value = (*value + step as f32 / steps).clamp(0., 1.);
         }
         if (*value - default).abs() > 0.0001 && self.reset(label, y) {

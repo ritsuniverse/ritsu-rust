@@ -2,6 +2,18 @@
 
 > Auteur : codex · 2026-12-23
 
+## Mise à jour 3.4.5
+
+Cette mise à jour précise les écarts de l’inventaire initial ci-dessous.
+
+| Domaine | Port Rust | Limites |
+|---|---|---|
+| Input | Deux frappes, 60 commandes avec groupes, contrôle des conflits par contexte, réinitialisation et recherche | Les actions de modes absents restent exclues. Les modificateurs seuls conservent leur usage. |
+| Tablette | Windows Ink en jeu, zone, rotation, pression ou contact, proportions et désactivation des taps | Surface mappée par Windows en pourcentage. Aucun pilote installé. Validation matérielle ouverte. |
+| Audio | Énumération asynchrone, choix stable par identifiant, repli, taille de tampon et préécoute | Pas de mode exclusif ou de moteur historique. Le pilote négocie le format. |
+| Terrain | Échelle uniforme et décalage sur deux axes | Le réglage C# indépendant des deux axes pour l’écran entier reste à porter. |
+| Panneau | Retour individuel aux valeurs initiales sur les contrôles du profil, recherche par mots, indications de dépendance | Les options sans moteur restent grisées. La recherche peut afficher toute la section autour du résultat. |
+
 Cette carte permet de retrouver le comportement C# à porter et de vérifier le branchement Rust. La référence est le dépôt voisin `ritsu` à la révision `e38ee37b38`. Le catalogue Rust de départ est celui de `d2bf63c`. Une entrée grisée dans le catalogue ne constitue pas une implémentation.
 
 ## Lire la carte

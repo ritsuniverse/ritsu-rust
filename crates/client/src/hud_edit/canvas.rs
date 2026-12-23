@@ -1,6 +1,6 @@
 use super::*;
 use crate::theme::{PINK, SURFACE, TEXT};
-use egui::{CursorIcon, Key, LayerId, Order, PointerButton, Sense, Stroke, StrokeKind, Ui};
+use egui::{CursorIcon, LayerId, Order, PointerButton, Sense, Stroke, StrokeKind, Ui};
 
 pub struct Canvas {
     pub selected: Vec<String>,
@@ -312,26 +312,20 @@ impl Canvas {
         if hit.drag_stopped() || !ui.input(|s| s.pointer.primary_down()) {
             self.drag = None
         }
-        if !self.dragging()
-            && !self.selected.is_empty()
-            && !ui.ctx().wants_keyboard_input()
-            && !modifiers.command
-            && !modifiers.alt
-        {
-            let delta = ui.input_mut(|input| {
-                let mut d = Vec2::ZERO;
-                for (key, step) in [
-                    (Key::ArrowLeft, -Vec2::X),
-                    (Key::ArrowRight, Vec2::X),
-                    (Key::ArrowUp, -Vec2::Y),
-                    (Key::ArrowDown, Vec2::Y),
-                ] {
-                    if input.consume_key(modifiers, key) {
-                        d += step
-                    }
+        if !self.dragging() && !self.selected.is_empty() && !ui.ctx().wants_keyboard_input() {
+            use crate::shortcuts::Command::*;
+            let mut delta = Vec2::ZERO;
+            for (cmd, step) in [
+                (Left, -Vec2::X),
+                (Right, Vec2::X),
+                (Up, -Vec2::Y),
+                (Down, Vec2::Y),
+            ] {
+                let chord = cmd.active(ui.ctx());
+                if ui.input(|i| chord.nudge(i)) {
+                    delta += step;
                 }
-                d
-            });
+            }
             if delta != Vec2::ZERO {
                 changed |= self.nudge(items, edits, delta * if modifiers.shift { 10. } else { 1. })
             }

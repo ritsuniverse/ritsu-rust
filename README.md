@@ -2,6 +2,15 @@
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
+## Réglages 3.4.5
+
+Ouvrir les paramètres avec Ctrl+O par défaut. Les raccourcis indiqués dans ce guide sont les valeurs initiales. Appliquer pour enregistrer dans le profil actif. Échap annule la capture d’un raccourci. Les réglages modifiés proposent un retour individuel aux valeurs par défaut.
+
+- **Input**. Deux frappes et 60 commandes contextuelles. Chercher par exemple `current track`. Les modificateurs seuls, le retour et les interactions des champs de texte gardent des fonctions réservées.
+- **Input → Tablet**. Chercher `tablette`. Activer Windows Ink pour ajuster la zone, la rotation et la pression. Les dimensions sont relatives à la surface que Windows expose. Un pilote qui émule uniquement une souris continue à utiliser le chemin souris.
+- **Audio**. Chercher `sortie audio`. Choisir la sortie et un tampon pilote ou 128 à 2048 échantillons par puissances de deux. Une sortie absente reste mémorisée, avec repli sur une sortie disponible. Le temps affiché estime le tampon, sans mesurer la latence totale.
+- **Graphics → Playfield layout**. Réduire l’échelle de 100 % à 50 % au minimum pour déplacer le terrain. Le ratio 4:3 reste fixe. Ces réglages ne redimensionnent ni le HUD ni la fenêtre.
+
 ## Jouer
 
 Avec Rust stable MSVC et les outils de compilation Visual Studio installés, exécuter `cargo run --locked --release -p ritsu-desktop`. Le binaire Windows se trouve dans `target/release/ritsu-desktop.exe`. Une sortie audio et un pilote graphique compatible wgpu sont nécessaires.

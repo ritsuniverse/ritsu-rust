@@ -23,9 +23,10 @@ pub(crate) fn install(options: &mut eframe::NativeOptions) {
     use winit::platform::windows::EventLoopBuilderExtWindows;
     options.event_loop_builder = Some(Box::new(|builder| {
         builder.with_msg_hook(|ptr| {
+            // winit passes a borrowed Win32 MSG on the window thread.
+            let m = unsafe { &*ptr.cast::<MSG>() };
+            crate::input::pen_message(m);
             if ARMED.get() {
-                // winit passes a borrowed Win32 MSG on the window thread.
-                let m = unsafe { &*ptr.cast::<MSG>() };
                 // Some keyboards report Print Screen on release only.
                 if ((matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN) && m.lParam & (1 << 30) == 0)
                     || (m.message == WM_KEYUP && m.wParam == 44))

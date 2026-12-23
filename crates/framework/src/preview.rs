@@ -5,11 +5,11 @@ use std::time::Duration;
 
 /// Dropping this handle stops only the preview. The device holds a weak
 /// reference so volume changes also apply while a settings panel is open.
-pub struct PreviewPlayer(Arc<Player>);
+pub struct PreviewPlayer(Arc<Player>, std::sync::Weak<()>);
 
 impl PreviewPlayer {
     pub fn finished(&self) -> bool {
-        self.0.empty()
+        self.1.upgrade().is_none() || self.0.empty()
     }
 }
 
@@ -45,7 +45,7 @@ impl Audio {
         self.preview = Arc::downgrade(&player);
         player.set_volume(self.music_volume * self.mix.preview);
         player.append(samples.fade_in(Duration::from_millis(100)));
-        PreviewPlayer(player)
+        PreviewPlayer(player, Arc::downgrade(&self.output.generation))
     }
 }
 

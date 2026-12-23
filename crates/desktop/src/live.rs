@@ -89,8 +89,41 @@ pub fn record(game: &mut Game, frames: &mut Vec<Frame>, chart: &Chart, f: Frame)
 #[derive(Default)]
 pub struct KeyDebounce {
     released: [Option<f64>; 2],
+    pen_position: bool,
+    tip: bool,
+    mouse_left: bool,
 }
 impl KeyDebounce {
+    fn apply(&mut self, f: &mut Frame, event: GameplayInput, rect: egui::Rect, s: &Settings) {
+        use GameplayInputKind::*;
+        match event.kind {
+            Pen { pressed } => {
+                self.pen_position = true;
+                f.pos = convert(event.pos, rect, 1.);
+                self.tip = pressed;
+            }
+            PenLeave => self.tip = false,
+            Move => {
+                self.pen_position = false;
+                f.pos = convert(event.pos, rect, s.sensitivity);
+            }
+            Button { mask, pressed } => {
+                // Raw keyboard packets carry the untransformed OS cursor.
+                if mask >= 4 || !self.pen_position {
+                    self.pen_position = false;
+                    f.pos = convert(event.pos, rect, s.sensitivity);
+                }
+                if mask == 4 {
+                    self.mouse_left = pressed && s.mouse_buttons;
+                } else if mask < 4 || s.mouse_buttons {
+                    self.button(&mut f.keys, mask, pressed, event.ms, s);
+                }
+            }
+        }
+        // Both devices share M1 in scores and replays.
+        self.button(&mut f.keys, 4, self.mouse_left || self.tip, event.ms, s);
+    }
+
     pub fn button(&mut self, keys: &mut u8, mask: u8, pressed: bool, ms: f64, settings: &Settings) {
         if settings.key_debounce && (mask == 1 || mask == 2) {
             let index = usize::from(mask - 1);
@@ -126,12 +159,7 @@ pub fn raw(
     let mut f = game.input;
     for event in events {
         f.ms = (event.ms - f64::from(settings.offset_ms + settings.map_offset_ms)).clamp(f.ms, now);
-        f.pos = convert(event.pos, rect, settings.sensitivity);
-        if let GameplayInputKind::Button { mask, pressed } = event.kind {
-            if settings.mouse_buttons || mask < 4 {
-                debounce.button(&mut f.keys, mask, pressed, event.ms, settings);
-            }
-        }
+        debounce.apply(&mut f, event, rect, settings);
         record(game, frames, chart, f);
         if game.health.failed {
             return;
@@ -143,10 +171,9 @@ pub fn raw(
 impl App {
     pub fn spawn_frame(&mut self, ctx: &Context, shared: &Arc<Mutex<Audio>>, slot: &Slot) {
         let begin = std::time::Instant::now();
+        ritsu_client::shortcuts::install(ctx, &self.settings);
         self.profile_poll(ctx);
-        let keys = self.settings.keys;
-        let shortcut_bound = keys.contains(&122) && (keys.contains(&162) || keys.contains(&163));
-        if self.screen != Screen::Playing || !shortcut_bound {
+        if !self.ui.settings_open() && !ctx.wants_keyboard_input() {
             self.monitor.shortcut(ctx, self.settings.performance);
         }
         let prepare = self.prepare_frame(ctx);
@@ -176,7 +203,7 @@ impl App {
                 frames: std::mem::take(&mut self.frames),
                 chart: self.chart.take().unwrap(),
                 bank: std::mem::take(&mut self.bank),
-                rect: ritsu_client::field(ctx.screen_rect()),
+                rect: ritsu_client::game_field(ctx.screen_rect(), &self.settings),
                 settings: self.settings.clone(),
                 debounce: std::mem::take(&mut self.debounce),
             })
@@ -216,6 +243,60 @@ mod tests {
         filter.button(&mut keys, 4, false, 127., &settings);
         filter.button(&mut keys, 4, true, 128., &settings);
         assert_eq!(keys, 7);
+    }
+
+    #[test]
+    fn tablet_keeps_keyboard_aim_and_shares_clicks_with_mouse() {
+        use GameplayInputKind::*;
+        let s = Settings {
+            sensitivity: 2.,
+            ..Default::default()
+        };
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(512., 384.));
+        let mut f = Frame {
+            ms: 0.,
+            pos: [0.; 2],
+            keys: 0,
+        };
+        let mut filter = KeyDebounce::default();
+        let mut send = |kind, pos| {
+            filter.apply(&mut f, GameplayInput { ms: 0., kind, pos }, rect, &s);
+            (f.pos, f.keys)
+        };
+        let p = [300., 200.];
+        assert_eq!(send(Pen { pressed: true }, p), (p, 4));
+        assert_eq!(
+            send(
+                Button {
+                    mask: 1,
+                    pressed: true
+                },
+                [0.; 2]
+            ),
+            (p, 5)
+        );
+        assert_eq!(
+            send(
+                Button {
+                    mask: 4,
+                    pressed: true
+                },
+                p
+            ),
+            ([344., 208.], 5)
+        );
+        assert_eq!(send(PenLeave, [0.; 2]).1, 5);
+        assert_eq!(
+            send(
+                Button {
+                    mask: 4,
+                    pressed: false
+                },
+                p
+            )
+            .1,
+            1
+        );
     }
 
     #[test]

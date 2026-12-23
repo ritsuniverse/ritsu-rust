@@ -392,7 +392,10 @@ impl Panel {
                     if changed
                         && !self.original
                         && controls::button(ui, "Reset", false)
-                            .on_hover_text("Reset this component (F2)")
+                            .on_hover_text(format!(
+                                "Reset this component ({})",
+                                crate::shortcuts::Command::Reset.active(ui.ctx()).label()
+                            ))
                             .clicked()
                     {
                         self.gallery.reset(self.category, edits);

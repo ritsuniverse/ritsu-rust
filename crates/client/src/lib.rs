@@ -65,12 +65,13 @@ mod replay;
 mod results;
 mod scene;
 mod settings;
+pub use settings::shortcuts;
 mod skin;
 mod song_select;
 mod status;
 mod theme;
 mod topbar;
-pub use theme::field;
+pub use theme::{field, game_field};
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Ui, vec2};
 use ritsu_contracts::{Action, MapInfo, Screen, View};

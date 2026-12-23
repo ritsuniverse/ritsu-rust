@@ -210,6 +210,10 @@ Le panneau reste au-dessus de l’écran actif et conserve la sélection. La rec
 
 Test GPU avec `--self-test-select <dossier-lazer> <nouveau-dossier> --settings`. Un profil temporaire ouvre la sélection, parcourt dix catégories et revient à la même difficulté. Les tests de rendu seuls ne valident pas le confinement réel de la souris, la mise à l’échelle sur plusieurs moniteurs ou la fidélité des effets sonores.
 
+### Phase 3.4.5 · Paramètres locaux
+
+[Guide des réglages](../README.md) et [écarts avec le client C#](settings-parity.md). Le profil conserve les commandes, la sortie et le tampon audio, la configuration Windows Ink et la géométrie du terrain. Les réglages du terrain utilisent le même repère pour le dessin, les entrées natives et la lecture. Le stylet reste à valider sur matériel.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.

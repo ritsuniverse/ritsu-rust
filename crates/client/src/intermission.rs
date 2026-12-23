@@ -4,7 +4,7 @@ use crate::{
     controls::{Icon, icon_scaled, plate as panel},
     theme::{PINK, SECONDARY, sheared, text},
 };
-use egui::{Align2, Color32, Context, FontId, Id, Key, Painter, Pos2, Rect, vec2};
+use egui::{Align2, Color32, Context, FontId, Id, Painter, Pos2, Rect, vec2};
 use ritsu_contracts::{Action, View};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -124,12 +124,13 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool 
         if pointer.primary_released() {
             return menu.pressed.take().filter(|&i| over == Some(i));
         }
-        if input.modifiers.is_none() {
-            if input.key_pressed(Key::ArrowDown) {
+        {
+            use crate::shortcuts::Command::*;
+            if Below.binding(view.settings).pressed(input) {
                 menu.navigate(choices.len(), true);
-            } else if input.key_pressed(Key::ArrowUp) {
+            } else if Above.binding(view.settings).pressed(input) {
                 menu.navigate(choices.len(), false);
-            } else if input.key_pressed(Key::Enter) {
+            } else if Choose.binding(view.settings).pressed(input) {
                 return menu.selected;
             }
         }

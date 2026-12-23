@@ -311,22 +311,10 @@ impl App {
     pub fn profile_poll(&mut self, ctx: &Context) {
         self.comparison_poll(ctx);
         self.profiler.poll(self.ui.profiler_status());
-        if ctx.input(|i| {
-            i.modifiers.ctrl
-                && i.modifiers.shift
-                && !i.modifiers.alt
-                && i.events.iter().any(|e| {
-                    matches!(
-                        e,
-                        Event::Key {
-                            key: Key::F11,
-                            pressed: true,
-                            repeat: false,
-                            ..
-                        }
-                    )
-                })
-        }) {
+        if !self.ui.settings_open()
+            && !ctx.wants_keyboard_input()
+            && ritsu_client::shortcuts::Command::Record.once(ctx)
+        {
             self.profile_command(if self.profiler.start.is_some() {
                 ProfileAction::Stop
             } else {

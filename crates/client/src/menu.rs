@@ -257,10 +257,15 @@ impl Menu {
         };
         art.background(p, bg, open, self.motion);
         if self.tips && !self.collapsed {
+            use crate::shortcuts::Command as Cmd;
+            let play = Cmd::Play.active(ui.ctx()).label();
             let hint = if self.page == Page::Main {
-                "Ctrl + O   Settings      ·      P   Play"
+                format!(
+                    "{}   Settings      ·      {play}   Play",
+                    Cmd::Settings.active(ui.ctx()).label()
+                )
             } else {
-                "P   Solo      ·      Esc   Back"
+                format!("{play}   Solo      ·      Esc   Back")
             };
             p.text(
                 screen.center_bottom() - vec2(0., 22. * scale),
@@ -404,35 +409,22 @@ fn menu_scale(screen: Rect) -> f32 {
 }
 
 fn shortcut(ctx: &Context) -> Option<Key> {
-    ctx.input_mut(|input| {
-        let key = input.events.iter().find_map(|e| match e {
-            egui::Event::Key {
-                key,
-                pressed: true,
-                repeat: false,
-                modifiers,
-                ..
-            } if modifiers.is_none()
-                && matches!(
-                    key,
-                    Key::Escape
-                        | Key::Enter
-                        | Key::Space
-                        | Key::O
-                        | Key::S
-                        | Key::P
-                        | Key::M
-                        | Key::L
-                        | Key::Q
-                ) =>
-            {
-                Some(*key)
-            }
-            _ => None,
-        })?;
-        input.consume_key(egui::Modifiers::NONE, key);
-        Some(key)
-    })
+    use crate::shortcuts::{Command as Cmd, consume};
+    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
+        return Some(Key::Escape);
+    }
+    [
+        Cmd::Primary,
+        Cmd::PrimaryAlt,
+        Cmd::Options,
+        Cmd::OptionsAlt,
+        Cmd::Play,
+        Cmd::PlayAlt,
+        Cmd::PlayThird,
+        Cmd::Exit,
+    ]
+    .into_iter()
+    .find_map(|cmd| consume(ctx, cmd).then(|| cmd.original_key()))
 }
 
 fn exit_dialog(ctx: &Context) -> bool {

@@ -415,18 +415,14 @@ impl Panel {
             ui.add(egui::DragValue::new(&mut offset[1]).range(t..=b).speed(1));
         });
         if shortcuts && !self.original {
+            use crate::shortcuts::Command::*;
+            let [left, right, up, down] = [Left, Right, Up, Down].map(|cmd| cmd.active(ui.ctx()));
             ui.input(|i| {
                 let step = if i.modifiers.shift { 10 } else { 1 };
-                offset[0] = (offset[0]
-                    + step
-                        * (i.key_pressed(Key::ArrowRight) as i32
-                            - i.key_pressed(Key::ArrowLeft) as i32))
-                    .clamp(l, r);
-                offset[1] = (offset[1]
-                    + step
-                        * (i.key_pressed(Key::ArrowDown) as i32
-                            - i.key_pressed(Key::ArrowUp) as i32))
-                    .clamp(t, b);
+                offset[0] =
+                    (offset[0] + step * (right.nudge(i) as i32 - left.nudge(i) as i32)).clamp(l, r);
+                offset[1] =
+                    (offset[1] + step * (down.nudge(i) as i32 - up.nudge(i) as i32)).clamp(t, b);
             });
         }
         if !self.original && self.drag.is_none() && offset != g.offset {

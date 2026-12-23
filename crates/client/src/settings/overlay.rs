@@ -198,7 +198,8 @@ impl Shell {
                 .desired_width(input.available_width()),
         );
         if enabled
-            && (self.focus || ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::F)))
+            && (self.focus
+                || crate::shortcuts::consume(ui.ctx(), crate::shortcuts::Command::FindSettings))
         {
             response.request_focus();
         }

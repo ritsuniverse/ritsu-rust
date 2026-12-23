@@ -4,33 +4,29 @@ use super::*;
 
 impl App {
     pub(super) fn replay_shortcut(&self, input: &egui::InputState) -> Action {
-        let pressed = |key| input.key_pressed(key);
-        let once = |key| {
-            input.events.iter().any(|e| matches!(e, Event::Key { key: k, pressed: true, repeat: false, .. } if *k == key))
-        };
-        if once(Key::Escape) {
+        use ritsu_client::shortcuts::Command::*;
+        let pressed =
+            |cmd: ritsu_client::shortcuts::Command| cmd.binding(&self.settings).pressed(input);
+        let once = |cmd: ritsu_client::shortcuts::Command| cmd.binding(&self.settings).once(input);
+        if input.key_pressed(Key::Escape) {
             Action::Back
-        } else if pressed(Key::Comma) || pressed(Key::Period) {
-            Action::ReplayStep(pressed(Key::Period))
-        } else if once(Key::Space) || input.pointer.button_clicked(PointerButton::Middle) {
+        } else if pressed(StepBack) || pressed(Step) {
+            Action::ReplayStep(pressed(Step))
+        } else if once(Toggle) || input.pointer.button_clicked(PointerButton::Middle) {
             if self.screen == Screen::Paused {
                 Action::Resume
             } else {
                 Action::Pause
             }
-        } else if pressed(Key::ArrowLeft) || pressed(Key::ArrowRight) {
-            let step = if pressed(Key::ArrowLeft) {
-                -5000.
-            } else {
-                5000.
-            };
+        } else if pressed(Rewind) || pressed(Forward) {
+            let step = if pressed(Rewind) { -5000. } else { 5000. };
             Action::ReplaySeek(self.game.input.ms + step * self.replay_speed)
-        } else if pressed(Key::ArrowUp) || pressed(Key::ArrowDown) {
-            let step = if pressed(Key::ArrowUp) { 0.1 } else { -0.1 };
+        } else if pressed(Faster) || pressed(Slower) {
+            let step = if pressed(Faster) { 0.1 } else { -0.1 };
             Action::ReplaySpeed(self.replay_speed + step)
-        } else if once(Key::Home) || once(Key::R) {
+        } else if once(Restart) || once(RestartAlt) {
             Action::ReplaySeek(0.)
-        } else if once(Key::End) {
+        } else if once(Finish) {
             Action::ReplaySeek(self.chart.as_ref().unwrap().info.duration_ms)
         } else {
             Action::None

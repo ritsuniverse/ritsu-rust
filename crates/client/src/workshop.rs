@@ -215,10 +215,11 @@ impl Panel {
     }
 
     pub fn show(&mut self, ctx: &Context, mut p: Project<'_>) -> (Intent, Vec<Rect>) {
+        use crate::shortcuts::Command as Cmd;
         let key = |key| ctx.input(|i| i.key_pressed(key));
         let was_full = self.full;
         if self.full {
-            if key(Key::Escape) || key(Key::F4) || key(Key::Tab) {
+            if key(Key::Escape) || Cmd::Full.once(ctx) || Cmd::Library.once(ctx) {
                 self.full = false;
             } else {
                 self.advance_time(ctx, p.until);
@@ -236,7 +237,7 @@ impl Panel {
         let shortcuts =
             !topbar::is_open(ctx) && !was_full && !modal && !popup && !ctx.wants_keyboard_input();
         let plain = shortcuts && ctx.input(|i| i.modifiers.is_none());
-        let ctrl = shortcuts && ctx.input(|i| i.modifiers.command && !i.modifiers.alt);
+        let trigger = |cmd: Cmd| shortcuts && cmd.once(ctx);
         let mut close = plain && key(Key::Escape);
         if close && self.canvas.cancel(&mut p.sources.edits) {
             close = false;
@@ -245,15 +246,11 @@ impl Panel {
             self.changed();
             close = false;
         }
-        if !modal
-            && !popup
-            && !was_full
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab))
-        {
+        if !modal && !popup && !was_full && crate::shortcuts::consume(ctx, Cmd::Library) {
             self.library = !self.library;
             ctx.memory_mut(|m| m.stop_text_input());
         }
-        if plain && key(Key::Space) && !self.library {
+        if trigger(Cmd::Preview) && !self.library {
             self.playing = !self.playing;
         }
         let mut regions = Vec::new();
@@ -292,36 +289,32 @@ impl Panel {
                         intent = Intent::Close;
                     }
                 }
-                if actions.full || (plain && key(Key::F4)) {
+                if actions.full || (trigger(Cmd::Full)) {
                     self.full = true;
                 }
-                if actions.compare || (plain && key(Key::F3)) {
+                if actions.compare || (trigger(Cmd::Compare)) {
                     self.original = !self.original;
                     self.changed();
                 }
                 let mut restored = false;
                 if !self.original && !self.confirm {
-                    let undo =
-                        actions.undo || (ctrl && key(Key::Z) && !ctx.input(|i| i.modifiers.shift));
-                    let redo = actions.redo
-                        || (ctrl
-                            && (key(Key::Y) || key(Key::Z) && ctx.input(|i| i.modifiers.shift)));
+                    let undo = actions.undo || trigger(Cmd::Undo);
+                    let redo = actions.redo || trigger(Cmd::Redo) || trigger(Cmd::RedoAlt);
                     if undo || redo {
                         restored = self.restore(&mut p, redo);
                     }
-                    if ctrl
-                        && key(Key::G)
+                    if (trigger(Cmd::Group) || trigger(Cmd::Ungroup))
                         && self.category == Category::Gameplay
                         && !self.canvas.dragging()
                         && !self.library
                     {
-                        if ctx.input(|i| i.modifiers.shift) {
+                        if trigger(Cmd::Ungroup) {
                             p.sources.edits.ungroup(&self.canvas.selected);
                         } else {
                             p.sources.edits.group(p.items, &self.canvas.selected);
                         }
                     }
-                    if actions.reset || (plain && key(Key::F2)) {
+                    if actions.reset || (trigger(Cmd::Reset)) {
                         if self.category == Category::Sounds {
                             p.sources.sounds = SoundEdits::default();
                         } else if self.category != Category::Gameplay
@@ -340,7 +333,7 @@ impl Panel {
                             self.canvas.clear();
                         }
                     }
-                    if actions.save || (ctrl && key(Key::S)) {
+                    if actions.save || (trigger(Cmd::Save)) {
                         intent = Intent::Save;
                     }
                     if actions.export {

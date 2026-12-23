@@ -48,7 +48,8 @@ impl SearchIndex {
         if find.clicked() {
             query.clear();
         }
-        if find.clicked() || ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
+        if find.clicked() || crate::shortcuts::consume(ui.ctx(), crate::shortcuts::Command::Search)
+        {
             ui.memory_mut(|m| m.request_focus(id));
         }
         let input = rect(22., 9., 498., 23.);

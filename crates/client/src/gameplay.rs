@@ -157,7 +157,7 @@ impl GameplayState {
             self.counters.advance(view);
         }
         if view.show_cursor {
-            let field_scale = (screen.width() / 640.).min(screen.height() / 480.).max(0.);
+            let field_scale = game_field(screen, view.settings).width() / 512.;
             self.advance_cursor(skin, field_scale, view);
         }
         self.last_time = Some(view.time_ms);
@@ -177,7 +177,7 @@ impl GameplayState {
         );
         use ritsu_framework::render::Layer;
         painter.set_layer(Layer::Background);
-        let field = field(screen);
+        let field = game_field(screen, view.settings);
         let scale = field.width() / 512.0;
         let radius = view.radius * scale;
         // The swapchain clears to black. Avoid a second full-screen layer under opaque maps.

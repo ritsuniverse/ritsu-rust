@@ -30,6 +30,30 @@ pub fn field(screen: Rect) -> Rect {
     Rect::from_center_size(screen.center(), vec2(512.0, 384.0) * scale)
 }
 
+pub fn game_field(screen: Rect, settings: &ritsu_contracts::Settings) -> Rect {
+    let base = field(screen);
+    let size = base.size() * (settings.playfield_scale.clamp(50, 100) as f32 / 100.);
+    let anchor = vec2(
+        settings.playfield_x.min(100) as f32,
+        settings.playfield_y.min(100) as f32,
+    ) / 100.;
+    Rect::from_min_size(base.min + (base.size() - size) * anchor, size)
+}
+
+#[test]
+fn scaled_field_keeps_aspect_and_anchor() {
+    let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1920., 1080.));
+    let full = field(screen);
+    let mut s = ritsu_contracts::Settings::default();
+    assert_eq!(game_field(screen, &s), full);
+    s.playfield_scale = 50;
+    s.playfield_x = 100;
+    s.playfield_y = 0;
+    let small = game_field(screen, &s);
+    assert_eq!(small.size(), full.size() * 0.5);
+    assert_eq!(small.right_top(), full.right_top());
+}
+
 pub fn sheared(painter: &egui::Painter, rect: Rect, color: Color32, slant: f32) {
     painter.add(egui::Shape::convex_polygon(
         vec![

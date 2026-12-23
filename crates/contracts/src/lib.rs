@@ -173,15 +173,25 @@ pub enum MouseConfinement {
     DuringGameplay,
     Always,
 }
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AudioOutput {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub audio_output: Option<AudioOutput>,
+    pub audio_buffer: u32,
     pub renderer: RendererPreference,
     pub performance: Performance,
     #[serde(deserialize_with = "read_bindings")]
     pub keys: [u16; 2],
+    pub shortcuts: std::collections::BTreeMap<String, String>,
     pub offset_ms: i32,
     pub sensitivity: f32,
+    pub tablet: TabletSettings,
     pub cursor_scale: f32,
     pub auto_cursor_size: bool,
     pub cursor_ripples: bool,
@@ -231,6 +241,9 @@ pub struct Settings {
     pub menu_tips: bool,
     pub select_blur: f32,
     pub random_sets: bool,
+    pub playfield_scale: u8,
+    pub playfield_x: u8,
+    pub playfield_y: u8,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RendererPreference {
@@ -263,12 +276,50 @@ fn read_bindings<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u16; 2], D::
         _ => Err(serde::de::Error::custom("Invalid legacy key binding")),
     }
 }
+/// Size and centre are percentages of the pen surface mapped by Windows Ink.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct TabletSettings {
+    pub enabled: bool,
+    pub size: [f32; 2],
+    pub centre: [f32; 2],
+    pub rotation: u16,
+    pub lock_ratio: bool,
+    pub pressure: f32,
+    pub disable_taps: bool,
+}
+
+impl Default for TabletSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            size: [100.; 2],
+            centre: [50.; 2],
+            rotation: 0,
+            lock_ratio: false,
+            pressure: 0.,
+            disable_taps: false,
+        }
+    }
+}
+
+impl TabletSettings {
+    pub fn valid(self) -> bool {
+        self.size.iter().all(|v| (1.0..=100.0).contains(v))
+            && self.centre.iter().all(|v| (0.0..=100.0).contains(v))
+            && self.rotation <= 360
+            && (0.0..=100.0).contains(&self.pressure)
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
             keys: [90, 88],
+            shortcuts: Default::default(),
             offset_ms: 0,
             sensitivity: 1.,
+            tablet: TabletSettings::default(),
             cursor_scale: 1.,
             auto_cursor_size: false,
             cursor_ripples: false,
@@ -280,6 +331,8 @@ impl Default for Settings {
             low_health_red: false,
             lighten_breaks: false,
             constant_hitsounds: false,
+            audio_output: None,
+            audio_buffer: 512,
             master: 1.,
             inactive_master: 1.,
             preview_volume: 1.,
@@ -317,6 +370,9 @@ impl Default for Settings {
             menu_tips: true,
             select_blur: 0.,
             random_sets: false,
+            playfield_scale: 100,
+            playfield_x: 50,
+            playfield_y: 50,
             renderer: RendererPreference::Automatic,
             performance: Performance::Off,
         }

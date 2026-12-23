@@ -142,23 +142,14 @@ fn shortcut(ctx: &Context) -> Option<Button> {
     if ctx.wants_keyboard_input() {
         return None;
     }
-    ctx.input_mut(|i| {
-        for (modifiers, key, item) in [
-            (Modifiers::CTRL, Key::O, Button::Settings),
-            (Modifiers::CTRL, Key::P, Button::Profile),
-            (Modifiers::NONE, Key::F6, Button::Music),
-        ] {
-            if i.modifiers.matches_exact(modifiers)
-                && i.events.iter().any(
-                    |e| matches!(e,egui::Event::Key{key:k,pressed:true,repeat:false,..} if *k==key),
-                )
-                && i.consume_key(modifiers, key)
-            {
-                return Some(item);
-            }
-        }
-        None
-    })
+    use crate::shortcuts::{Command as Cmd, consume};
+    [
+        (Cmd::Settings, Button::Settings),
+        (Cmd::Profile, Button::Profile),
+        (Cmd::Music, Button::Music),
+    ]
+    .into_iter()
+    .find_map(|(cmd, item)| consume(ctx, cmd).then_some(item))
 }
 
 pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bool) -> Destination {
@@ -361,7 +352,15 @@ fn hint(ctx: &Context, chip: Rect, button: Button, right: bool, s: f32) {
     } else {
         Align2::LEFT_TOP
     };
-    let (main, sub, key) = button.hint();
+    use crate::shortcuts::Command as Cmd;
+    let (main, sub, _) = button.hint();
+    let label = match button {
+        Button::Settings => Cmd::Settings.active(ctx).label(),
+        Button::Music => Cmd::Music.active(ctx).label(),
+        Button::Profile => Cmd::Profile.active(ctx).label(),
+        _ => String::new(),
+    };
+    let key = label.as_str();
     for (point, text, size) in [(pos, main, 18.), (pos + vec2(0., 20.) * s, sub, 13.)] {
         let mut pt = point;
         if size == 13. && !key.is_empty() {

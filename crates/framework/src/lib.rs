@@ -1,6 +1,7 @@
 mod clock;
 mod input;
 pub mod keyboard;
+pub mod output;
 pub mod preview;
 pub mod render;
 pub mod scene;
@@ -8,7 +9,7 @@ pub mod scene_egui;
 mod sounds;
 pub mod ui;
 
-pub use input::{GameplayInput, GameplayInputKind};
+pub use input::{GameplayInput, GameplayInputKind, tablet_status};
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -17,9 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use clock::PlaybackClock;
-use rodio::{
-    DeviceSinkBuilder, MixerDeviceSink, Player, Source, buffer::SamplesBuffer, cpal::BufferSize,
-};
+use rodio::{MixerDeviceSink, Player, Source, buffer::SamplesBuffer};
 
 /// Immutable decoded buffers, shared by the loader, live output and retries.
 /// No device, input capture, playback cursor or user settings are transferred.
@@ -50,6 +49,7 @@ impl PreparedAudio {
 pub struct Audio {
     counters: FrameMetrics,
     device: Option<MixerDeviceSink>,
+    output: output::State,
     music: Option<Player>,
     preview: std::sync::Weak<Player>,
     prepared_music: Option<SamplesBuffer>,
@@ -135,6 +135,7 @@ impl Default for Audio {
     fn default() -> Self {
         Self {
             device: None,
+            output: output::State::default(),
             counters: FrameMetrics::default(),
             music: None,
             preview: std::sync::Weak::new(),
@@ -246,33 +247,6 @@ impl Audio {
         self.samples = prepared.samples.clone();
         self.sample_count = prepared.sample_count;
         self.start_player(player, prepared.music.clone(), paused);
-    }
-
-    fn open_player(&mut self) -> Result<Player, String> {
-        if self.device.is_none() {
-            // The upstream game targets a 10 ms output buffer. Rodio defaults
-            // to approximately 50 ms; request 512 frames and retain its stable
-            // fallback when the device does not support a smaller buffer.
-            let mut device = DeviceSinkBuilder::from_default_device()
-                .and_then(|builder| {
-                    builder
-                        .with_buffer_size(BufferSize::Fixed(512))
-                        .open_stream()
-                })
-                .or_else(|_| DeviceSinkBuilder::open_default_sink())
-                .map_err(|error| format!("Cannot open audio output: {error}"))?;
-            let config = device.config();
-            self.buffer_ms = match config.buffer_size() {
-                BufferSize::Fixed(frames) => {
-                    *frames as f64 / config.sample_rate().get() as f64 * 1000.0
-                }
-                BufferSize::Default => 20.0,
-            };
-            device.log_on_drop(false);
-            self.device = Some(device);
-        }
-
-        Ok(Player::connect_new(self.device.as_ref().unwrap().mixer()))
     }
 
     fn start_player(&mut self, music: Player, samples: SamplesBuffer, paused: bool) {
@@ -544,6 +518,10 @@ impl Audio {
     }
 
     pub fn configure_window(&mut self, settings: &ritsu_contracts::Settings) {
+        #[cfg(windows)]
+        if let Some(capture) = self.capture.as_mut() {
+            capture.set_tablet(settings.tablet);
+        }
         let w = &mut self.window;
         w.minimise = settings.fullscreen && settings.minimise_unfocused;
         w.confine = settings.confine_mouse;
@@ -847,6 +825,7 @@ where
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         let (limit, precise) = {
             let mut audio = self.audio.lock().unwrap();
+            audio.poll_output(context);
             audio.update_window(context);
             audio.input_scale = context.pixels_per_point();
             (

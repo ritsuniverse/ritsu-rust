@@ -36,22 +36,7 @@ impl Monitor {
         self.override_mode = None
     }
     pub fn shortcut(&mut self, ctx: &Context, preferred: Performance) {
-        if ctx.input(|i| {
-            i.modifiers.ctrl
-                && !i.modifiers.shift
-                && !i.modifiers.alt
-                && i.events.iter().any(|e| {
-                    matches!(
-                        e,
-                        Event::Key {
-                            key: Key::F11,
-                            pressed: true,
-                            repeat: false,
-                            ..
-                        }
-                    )
-                })
-        }) {
+        if ritsu_client::shortcuts::Command::Stats.once(ctx) {
             self.toggle(preferred);
         }
     }

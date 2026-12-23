@@ -75,7 +75,10 @@ impl Panel {
         if self.original {
             ui.colored_label(
                 SECONDARY,
-                "Comparing the original. Press F3 to resume editing.",
+                format!(
+                    "Comparing the original. Press {} to resume editing.",
+                    crate::shortcuts::Command::Compare.active(ui.ctx()).label()
+                ),
             );
             return;
         }
@@ -111,13 +114,15 @@ impl Panel {
             ui.horizontal_wrapped(|ui| {
                 if !same_group
                     && self.canvas.selected.len() > 1
-                    && button(ui, "Group", false).on_hover_text("Ctrl+G").clicked()
+                    && button(ui, "Group", false)
+                        .on_hover_text(crate::shortcuts::Command::Group.active(ui.ctx()).label())
+                        .clicked()
                 {
                     edits.group(items, &self.canvas.selected);
                 }
                 if grouped
                     && button(ui, "Ungroup", false)
-                        .on_hover_text("Ctrl+Shift+G")
+                        .on_hover_text(crate::shortcuts::Command::Ungroup.active(ui.ctx()).label())
                         .clicked()
                 {
                     edits.ungroup(&self.canvas.selected);
