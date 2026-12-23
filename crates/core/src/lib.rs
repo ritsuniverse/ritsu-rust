@@ -391,6 +391,7 @@ impl Chart {
             )
         }
         let info = MapInfo {
+            catalogue: Default::default(),
             source: map.source,
             difficulty: None,
             favorite: false,

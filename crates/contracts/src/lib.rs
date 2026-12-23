@@ -12,8 +12,17 @@ pub struct Difficulty {
     pub spinners: usize,
     pub preview_ms: f64,
 }
+/// Original Realm values, independent of Ritsu's local presentation and PP policy.
+#[derive(Clone, Debug, Default)]
+pub struct Catalogue {
+    pub set_id: Option<String>,
+    pub status: Option<i32>,
+    pub set_status: Option<i32>,
+}
+
 #[derive(Clone, Debug)]
 pub struct MapInfo {
+    pub catalogue: Catalogue,
     pub source: String,
     pub difficulty: Option<Difficulty>,
     pub favorite: bool,

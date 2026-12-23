@@ -333,8 +333,21 @@ impl Client {
             Color32::from_black_alpha(70),
             Color32::from_black_alpha(70),
         );
-        caption(ui, r(14., 10., 563., 36.), &map.title, 29. * s, TEXT);
-        caption(ui, r(14., 46., 563., 22.), &map.artist, 16. * s, TEXT);
+        let width =
+            crate::status::badge(&p, r(14., 14., 0., 0.).min, map.catalogue.status, s * 1.14);
+        if width > 0. {
+            ui.interact(
+                r(14., 5., width, 18.),
+                ui.id().with("status-info"),
+                Sense::hover(),
+            )
+            .on_hover_text(crate::status::description(&map.catalogue));
+            caption(ui, r(14., 23., 563., 32.), &map.title, 24. * s, TEXT);
+        } else {
+            caption(ui, r(14., 10., 563., 36.), &map.title, 29. * s, TEXT);
+        }
+
+        caption(ui, r(14., 53., 563., 18.), &map.artist, 16. * s, TEXT);
         for (i, label) in [
             if self.song.muted { "Listen" } else { "Mute" },
             if map.favorite { "♥" } else { "♡" },

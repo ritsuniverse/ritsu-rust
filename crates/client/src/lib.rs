@@ -64,6 +64,7 @@ mod scene;
 mod settings;
 mod skin;
 mod song_select;
+mod status;
 mod theme;
 mod topbar;
 pub use theme::field;
@@ -591,6 +592,7 @@ mod tests {
     #[test]
     fn screens_render_fixture_in_wide_and_narrow_windows() {
         let map = MapInfo {
+            catalogue: Default::default(),
             source: String::new(),
             difficulty: None,
             favorite: false,

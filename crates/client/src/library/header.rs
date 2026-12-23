@@ -357,6 +357,16 @@ fn completions(token: &str) -> Vec<String> {
     }
     if let Some((key, op, value)) = split(token) {
         let choices: &[&str] = match key {
+            "status" => &[
+                "ranked",
+                "approved",
+                "loved",
+                "qualified",
+                "pending",
+                "wip",
+                "graveyard",
+                "modified",
+            ],
             "played" | "favorite" => &["yes", "no"],
             "length" => &["30s", "1m", "2m", "5m"],
             _ => &[],
@@ -369,13 +379,14 @@ fn completions(token: &str) -> Vec<String> {
     }
     let operators: &[&str] = if NUMERIC.contains(&token) {
         &["=", "<", "<=", ">", ">="]
-    } else if FIELDS.contains(&token) || FLAGS.contains(&token) {
+    } else if FIELDS.contains(&token) || FLAGS.contains(&token) || token == "status" {
         &["=", "!="]
     } else {
         return NUMERIC
             .iter()
             .chain(FIELDS)
             .chain(FLAGS)
+            .chain(["status"].iter())
             .filter(|s| s.starts_with(token))
             .take(8)
             .map(|s| format!("{s}="))
@@ -474,7 +485,8 @@ mod tests {
 
     #[test]
     fn completions_offer_supported_fields_and_values() {
-        assert_eq!(completions("Sta"), ["stars="]);
+        assert_eq!(completions("Sta"), ["stars=", "status="]);
+        assert_eq!(completions("status=lo"), ["status=loved"]);
         assert_eq!(completions("PLAYED=n"), ["played=no"]);
         assert_eq!(completions("length>2"), ["length>2m"]);
         assert!(completions("stars").contains(&"stars>=".to_string()));

@@ -14,6 +14,7 @@ Trois difficultés originales de First Light sont fournies. Warmup propose des c
 
 ### Sélection musicale
 
+- Sous l’artiste figure le statut du set. La fiche de gauche montre celui de la difficulté. Survoler son badge pour lire les deux valeurs d’origine. Les filtres `status=ranked`, `status:loved` et `status!=approved` utilisent le libellé local de la difficulté. Le mode local Ritsu affiche Approved pour les valeurs None, Unranked ou Blacklisted. Un fichier sans métadonnées de classement reste sans badge.
 - Ctrl+F place le curseur dans la recherche. Combiner du texte et des filtres, par exemple `mapper:helloisuck stars>=5 bpm<210 length<3:00`. Glisser les deux bornes de la plage d’étoiles, clic droit pour réinitialiser. Les comparaisons utilisent la valeur non arrondie. Les valeurs en attente sont exclues des filtres numériques correspondants.
 - Trier et grouper la liste dans **Sort** et **Group**. **Collection** filtre les favoris et les scores locaux positifs. Le cœur ou le clic droit modifie les favoris dans `favorites.json` du profil Rust, indexés par chemin de difficulté.
 - Naviguer avec les flèches, Page précédente/suivante, Début et Fin. Cliquer sur la difficulté active, sur le logo ou presser Entrée pour jouer. **Mute** coupe la préécoute. **Ranking** présente le meilleur score local. **Watch replay** relit la dernière partie enregistrée.

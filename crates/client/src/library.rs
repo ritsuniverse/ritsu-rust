@@ -160,6 +160,7 @@ mod tests {
     use super::*;
     fn map(title: &str, artist: &str) -> MapInfo {
         MapInfo {
+            catalogue: Default::default(),
             source: String::new(),
             title: title.into(),
             artist: artist.into(),
@@ -219,6 +220,21 @@ mod tests {
         assert_eq!(index.matches, [1, 2]);
         index.update(&maps, 2, "stars>4.5");
         assert_eq!(index.matches, [2]);
+    }
+
+    #[test]
+    fn status_queries_follow_the_difficulty_badge() {
+        let mut maps = [map("A", "X"), map("B", "X")];
+        maps[0].catalogue.status = Some(4);
+        maps[0].catalogue.set_status = Some(1);
+        maps[1].catalogue.status = Some(-3);
+        let mut index = SearchIndex::default();
+        for query in ["status=loved", "status!=approved"] {
+            index.update(&maps, 1, query);
+            assert_eq!(index.matches, [0]);
+        }
+        index.update(&maps, 1, "status:approved");
+        assert_eq!(index.matches, [1]);
     }
 
     #[test]

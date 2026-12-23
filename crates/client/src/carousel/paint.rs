@@ -159,6 +159,8 @@ impl Row<'_> {
                 }
                 line(&body, at(x, 14.), &map.title, 17. * s, Color32::WHITE);
                 line(&body, at(x, 31.), &map.artist, 12.5 * s, TEXT);
+                let width = crate::status::badge(&body, at(x, 47.), map.catalogue.set_status, s);
+                let x = x + width;
                 let center = at(x + 6., 47.);
                 body.circle_stroke(center, 5.6 * s, Stroke::new(s, TEXT));
                 body.circle_filled(center, 3.8 * s, TEXT);

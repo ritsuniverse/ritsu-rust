@@ -6,6 +6,11 @@ use std::{path::Path, process::Command, sync::Arc, thread::JoinHandle};
 
 #[derive(Deserialize)]
 struct Row {
+    status: Option<i32>,
+    #[serde(rename = "setStatus")]
+    set_status: Option<i32>,
+    #[serde(rename = "setId")]
+    set_id: Option<String>,
     title: String,
     artist: String,
     creator: String,
@@ -197,6 +202,11 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
             samples: row.samples,
         }));
         library.maps.push(MapInfo {
+            catalogue: ritsu_contracts::Catalogue {
+                status: row.status,
+                set_status: row.set_status,
+                set_id: row.set_id,
+            },
             source: String::new(),
             difficulty: None,
             favorite: false,
@@ -363,7 +373,7 @@ mod tests {
             std::fs::create_dir_all(target.parent().unwrap()).unwrap();
             std::fs::copy(path, target).unwrap();
         }
-        let row = serde_json::json!({"map":map,"audio":audio,"hits":[null,null,null,null],"background":null,"artist":"Ritsu","title":"Test","creator":"","version":"Pulse","count":16,"duration_ms":13000});
+        let row = serde_json::json!({"map":map,"audio":audio,"hits":[null,null,null,null],"background":null,"artist":"Ritsu","title":"Test","status":4,"setStatus":1,"setId":"example","creator":"","version":"Pulse","count":16,"duration_ms":13000});
         let mut lib = from_rows(
             profile.clone(),
             files.clone(),
@@ -371,6 +381,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lib.maps.len(), 1);
+        assert_eq!(lib.maps[0].catalogue.status, Some(4));
+        assert_eq!(lib.maps[0].catalogue.set_status, Some(1));
         lib.select_linked(0).unwrap();
         let chart = lib.chart(0, &mut Audio::default()).unwrap();
         assert_eq!(chart.id, original.id);

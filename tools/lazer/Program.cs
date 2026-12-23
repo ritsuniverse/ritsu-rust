@@ -69,7 +69,7 @@ internal static class LazerCatalog
                     .ToDictionary(pair => pair.Key.ToLowerInvariant(), pair => pair.Value);
                 foreach (var beatmap in difficulties)
                 {
-                    var entry = ReadEntry(beatmap, files, hitHashes, samples, storage);
+                    var entry = ReadEntry(beatmap, files, hitHashes, samples, storage, Status(set), set.DynamicApi.Get<Guid>("ID"));
                     if (entry != null)
                         Console.WriteLine(JsonSerializer.Serialize(entry));
                 }
@@ -92,12 +92,16 @@ internal static class LazerCatalog
             && !beatmap.DynamicApi.Get<bool>("Hidden");
     }
 
+    // Persisted name of BeatmapInfo.StatusInt and BeatmapSetInfo.StatusInt.
+    private static int? Status(IRealmObjectBase item) =>
+        item.ObjectSchema?.Any(p => p.Name == "Status")==true ? item.DynamicApi.Get<int>("Status") : null;
+
     private static CatalogEntry? ReadEntry(
         IRealmObjectBase beatmap,
         Dictionary<string, string> files,
         string?[] hitHashes,
         Dictionary<string,string> samples,
-        string storage)
+        string storage, int? setStatus, Guid setId)
     {
         var fields = beatmap.DynamicApi;
         var metadata = fields.Get<IRealmObjectBase>("Metadata");
@@ -126,7 +130,7 @@ internal static class LazerCatalog
             map,
             audio,
             ResolveFile(files, meta.Get<string>("BackgroundFile"), storage),
-            hitHashes, samples);
+            hitHashes, samples, Status(beatmap), setStatus, setId);
     }
 
     private static string? ResolveFile(Dictionary<string, string> files, string? name, string storage)
@@ -152,5 +156,5 @@ internal static class LazerCatalog
         string map,
         string audio,
         string? background,
-        string?[] hits, Dictionary<string,string> samples);
+        string?[] hits, Dictionary<string,string> samples, int? status, int? setStatus, Guid setId);
 }

@@ -206,6 +206,7 @@ impl SearchIndex {
 }
 
 enum Term<'a> {
+    Status(&'a str, bool),
     Text(Option<usize>, &'a str, bool),
     Flag(&'a str, bool),
     Number(&'a str, &'a str, f64),
@@ -214,6 +215,11 @@ enum Term<'a> {
 impl Term<'_> {
     fn accepts(&self, m: &MapInfo, k: &Metadata) -> bool {
         match *self {
+            Self::Status(needle, negate) => {
+                crate::status::label(m.catalogue.status)
+                    .is_some_and(|s| s.eq_ignore_ascii_case(needle))
+                    != negate
+            }
             Self::Text(field, needle, negate) => {
                 field.map_or_else(
                     || k.iter().any(|s| s.contains(needle)),
@@ -290,6 +296,9 @@ fn structured(token: &str) -> Option<Term<'_>> {
         _ => key,
     };
     if matches!(op, "=" | ":" | "!=") {
+        if key == "status" {
+            return Some(Term::Status(value, op == "!="));
+        }
         if let Some(i) = FIELDS.iter().position(|&s| s == key) {
             return Some(Term::Text(Some(i), value, op == "!="));
         }

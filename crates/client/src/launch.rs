@@ -484,6 +484,7 @@ mod tests {
             artist: "Artist".into(),
             version: "Normal".into(),
             creator: "Mapper".into(),
+            catalogue: Default::default(),
             source: String::new(),
             difficulty: None,
             favorite: false,

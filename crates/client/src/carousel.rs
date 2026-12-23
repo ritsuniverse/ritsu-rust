@@ -52,7 +52,15 @@ impl Layout {
                 layout.height += GROUP;
             }
             let m = &maps[id];
-            let key = (&m.artist, &m.title, &m.creator);
+            let key = match m.catalogue.set_id.as_deref() {
+                Some(id) => (Some(id), "", "", ""),
+                None => (
+                    None,
+                    m.artist.as_str(),
+                    m.title.as_str(),
+                    m.creator.as_str(),
+                ),
+            };
             let set = *lookup.entry(key).or_insert_with(|| {
                 let set = layout.sets.len();
                 layout.sets.push(Set {
@@ -371,6 +379,7 @@ mod tests {
     fn map(title: &str, stars: f64) -> MapInfo {
         MapInfo {
             title: title.into(),
+            catalogue: Default::default(),
             source: String::new(),
             artist: "Ritsu".into(),
             creator: "Fixture".into(),
@@ -384,6 +393,14 @@ mod tests {
                 ..Default::default()
             }),
         }
+    }
+
+    #[test]
+    fn distinct_realm_sets_can_have_identical_titles() {
+        let mut maps = [map("A", 1.), map("A", 2.)];
+        maps[0].catalogue.set_id = Some("first".into());
+        maps[1].catalogue.set_id = Some("second".into());
+        assert_eq!(Layout::build(&maps, &[0, 1], &[]).sets.len(), 2);
     }
 
     #[test]
