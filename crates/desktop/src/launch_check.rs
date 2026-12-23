@@ -4,32 +4,49 @@ use egui::{Event, Key, ViewportCommand};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
+pub(super) fn run(root: PathBuf, out: PathBuf, replay: bool) -> Result<(), String> {
     let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
     let mut app = App::new(temp.path().to_owned(), None)?;
     app.lib = lazer::load(temp.path().to_owned(), &root)?;
     app.link.root = Some(root.clone());
     app.link.revision += 1;
-    // Prefer the difficulty in the reference recording when it is available.
-    let reference = app.lib.maps.iter().position(|m| {
-        m.title.eq_ignore_ascii_case("jump pack 3")
-            && m.version.eq_ignore_ascii_case("A Match Into Water")
-    });
-    let candidates = reference.into_iter().chain(0..app.lib.maps.len());
-    let mut fallback = None;
-    for index in candidates {
-        app.lib.select_cover(index)?;
-        if (app.lib.covers[index].is_some() || fallback.is_none())
-            && app.lib.select_linked(index).is_ok()
-        {
-            fallback = Some(index);
-            if app.lib.covers[index].is_some() {
-                break;
+    if replay {
+        let map = PathBuf::from(std::env::args_os().nth(5).ok_or("Missing linked map")?);
+        let source = PathBuf::from(std::env::args_os().nth(6).ok_or("Missing replay file")?);
+        let index = app
+            .lib
+            .files
+            .iter()
+            .position(|f| f.file_name() == map.file_name())
+            .ok_or("Map absent from linked library")?;
+        app.lib.select_linked(index)?;
+        app.selected = index;
+        if source.metadata().map_err(|e| e.to_string())?.len() > 96_000_000 {
+            return Err("Replay too large".into());
+        }
+        std::fs::copy(source, app.lib.path(&app.lib.ids[index])).map_err(|e| e.to_string())?;
+    } else {
+        // Prefer the difficulty in the reference recording when it is available.
+        let reference = app.lib.maps.iter().position(|m| {
+            m.title.eq_ignore_ascii_case("jump pack 3")
+                && m.version.eq_ignore_ascii_case("A Match Into Water")
+        });
+        let candidates = reference.into_iter().chain(0..app.lib.maps.len());
+        let mut fallback = None;
+        for index in candidates {
+            app.lib.select_cover(index)?;
+            if (app.lib.covers[index].is_some() || fallback.is_none())
+                && app.lib.select_linked(index).is_ok()
+            {
+                fallback = Some(index);
+                if app.lib.covers[index].is_some() {
+                    break;
+                }
             }
         }
+        app.selected = fallback.ok_or("No readable lazer beatmaps")?;
     }
-    app.selected = fallback.ok_or("No readable lazer beatmaps")?;
-    if let Some(skin) = std::env::args_os().nth(4) {
+    if let Some(skin) = std::env::args_os().nth(4).filter(|s| s != "-") {
         app.command(
             Action::Skin(Some(skin.into())),
             &mut super::Audio::default(),
@@ -48,13 +65,23 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         return Err("Choose a capture folder outside the lazer installation".into());
     }
     std::fs::create_dir(&out).map_err(|e| e.to_string())?;
-    let names = [
-        "launch.png",
-        "launch-paused.png",
-        "gameplay.png",
-        "pause.png",
-        "failed.png",
-    ];
+    let names = if replay {
+        [
+            "launch.png",
+            "launch-paused.png",
+            "playback.png",
+            "paused.png",
+            "results.png",
+        ]
+    } else {
+        [
+            "launch.png",
+            "launch-paused.png",
+            "gameplay.png",
+            "pause.png",
+            "failed.png",
+        ]
+    };
     let mut stage = 0;
     let mut waiting = false;
     let mut started_play = false;
@@ -83,7 +110,10 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             return;
         }
         if !started_play {
-            if let Err(err) = app.command(Action::Play, &mut audio) {
+            if let Err(err) = app.command(
+                if replay { Action::Replay } else { Action::Play },
+                &mut audio,
+            ) {
                 return close(Err(err));
             }
             started_play = true;
@@ -112,6 +142,28 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 return close(Err(e.to_string()));
             }
             let result = match stage {
+                2 if replay => app
+                    .command(Action::Pause, &mut audio)
+                    .and_then(|_| app.command(Action::ReplaySeek(1000.), &mut audio))
+                    .and_then(|_| app.command(Action::ReplayStep(true), &mut audio))
+                    .and_then(|_| app.command(Action::ReplayStep(false), &mut audio))
+                    .and_then(|_| app.command(Action::ReplaySpeed(0.75), &mut audio)),
+                3 if replay => {
+                    let end = app.chart.as_ref().unwrap().info.duration_ms;
+                    app.command(Action::ReplaySeek(end - 1500.), &mut audio)
+                        .and_then(|_| app.command(Action::ReplaySpeed(2.), &mut audio))
+                        .and_then(|_| app.command(Action::Resume, &mut audio))
+                }
+                4 if replay => {
+                    let Some((_, expected)) = app.playback else {
+                        return close(Err("Lost replay".into()));
+                    };
+                    eprintln!("Replay score {} expected {expected}", app.game.stats.score);
+                    if app.game.stats.score != expected {
+                        return close(Err("Replay mismatch".into()));
+                    }
+                    return close(app.command(Action::Back, &mut audio));
+                }
                 2 => app.command(Action::Pause, &mut audio),
                 3 => app.command(Action::Resume, &mut audio),
                 4 => app.command(Action::Retry, &mut audio),
@@ -126,7 +178,9 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         }
         // Keep activity on the dim slider past the normal automatic start.
         // Feed egui's pointer state directly, without moving the system cursor.
-        let point = if stage == 1 {
+        let point = if replay && stage == 3 {
+            egui::pos2(1260., 160.)
+        } else if stage == 1 {
             egui::pos2(
                 1138. + (since.elapsed().as_secs_f32() * 12.).sin() * 8.,
                 116.,
@@ -150,8 +204,18 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         if let Err(e) = app.prepare_frame(ctx) {
             return close(Err(e));
         }
-        if stage == 4 && app.screen == Screen::Playing && !app.loader.armed {
+        if !replay && stage == 4 && app.screen == Screen::Playing && !app.loader.armed {
             app.game.health.failed = true;
+        }
+        if replay && stage == 2 && app.screen == Screen::Playing && app.replay_speed == 1. {
+            let time = app.chart.as_ref().unwrap().info.duration_ms * 0.4;
+            if let Err(e) = app
+                .command(Action::ReplaySeek(time), &mut audio)
+                .and_then(|_| app.command(Action::ReplaySpeed(1.25), &mut audio))
+            {
+                return close(Err(e));
+            }
+            since = Instant::now();
         }
         app.frame(ctx, &mut audio);
         if let Some(err) = app.error.clone() {
@@ -177,6 +241,9 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         let ready = match stage {
             0 => elapsed >= 1250,
             1 => elapsed >= 950,
+            2 if replay => app.replay_speed == 1.25 && elapsed >= 600,
+            3 if replay => app.screen == Screen::Paused && elapsed >= 450,
+            4 if replay => app.screen == Screen::Results && elapsed >= 2100,
             2 => {
                 app.screen == Screen::Playing
                     && app.launch.is_none()

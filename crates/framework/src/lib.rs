@@ -57,7 +57,7 @@ pub struct Audio {
     skin_sounds: [SamplesBuffer; 4],
     hit_sounds: [SamplesBuffer; 4],
     clock: Cell<PlaybackClock>,
-    duration_ms: f64,
+    playback: Option<Playback>,
     buffer_ms: f64,
     music_volume: f32,
     effects_volume: f32,
@@ -72,6 +72,32 @@ pub struct Audio {
     input_enabled: bool,
     input_mapping: input::InputTimeMapping,
     input_scale: f32,
+}
+
+/// Each cue starts a fresh rodio timebase. Keep the original PCM cursor
+/// available even after the player drains, so rewinding always works.
+struct Playback {
+    samples: Option<SamplesBuffer>,
+    origin_ms: f64,
+    speed: f32,
+    rate: f64,
+    remaining_ms: f64,
+}
+
+impl Playback {
+    fn new(samples: Option<SamplesBuffer>) -> Self {
+        Self {
+            samples,
+            origin_ms: 0.,
+            speed: 1.,
+            rate: 1.,
+            remaining_ms: 0.,
+        }
+    }
+
+    fn map_ms(&self, elapsed_ms: f64) -> f64 {
+        self.origin_ms + elapsed_ms * self.rate
+    }
 }
 
 /// Bounded, decoded effect prepared outside the audio lock.
@@ -94,7 +120,7 @@ impl Default for Audio {
             skin_sounds: std::array::from_fn(sounds::stock),
             hit_sounds: std::array::from_fn(sounds::stock),
             clock: Cell::new(PlaybackClock::default()),
-            duration_ms: 0.0,
+            playback: None,
             buffer_ms: 0.0,
             music_volume: 0.7,
             effects_volume: 1.0,
@@ -217,16 +243,86 @@ impl Audio {
 
     fn start_player(&mut self, music: Player, samples: SamplesBuffer, paused: bool) {
         self.stop();
-        self.duration_ms = samples.total_duration().unwrap_or_default().as_secs_f64() * 1000.0;
-        music.set_volume(self.music_volume);
-        if paused {
-            // Pause before append so the mixer cannot consume the first frame.
-            music.pause();
-        } else {
+        self.playback = Some(Playback::new(Some(samples)));
+        self.cue(Some(music), 0., paused);
+    }
+
+    /// Drive replay time without an output device.
+    pub fn start_silent(&mut self, paused: bool) {
+        self.stop();
+        self.playback = Some(Playback::new(None));
+        self.cue(None, 0., paused);
+    }
+
+    pub fn speed(&self) -> f32 {
+        self.playback.as_ref().map_or(1., |p| p.speed)
+    }
+
+    /// Changes pitch with speed. Re-cue at the current map position so
+    /// rodio never reinterprets elapsed samples at the new sample rate.
+    pub fn set_speed(&mut self, speed: f32) {
+        if !speed.is_finite() {
+            return;
+        }
+        let speed = speed.clamp(0.05, 2.);
+        if self.speed() != speed
+            && let Some(playback) = &mut self.playback
+        {
+            playback.speed = speed;
+            self.seek_ms(self.position_ms());
+        }
+    }
+
+    /// Seek in audio milliseconds, preserving the current pause state.
+    /// A target beyond the file continues silently through the post-roll.
+    pub fn seek_ms(&mut self, ms: f64) {
+        let Some(playback) = &self.playback else {
+            return;
+        };
+        if !ms.is_finite() {
+            return;
+        }
+        let player = playback.samples.as_ref().and_then(|_| {
+            self.device
+                .as_ref()
+                .map(|device| Player::connect_new(device.mixer()))
+        });
+        self.cue(player, ms.max(0.), self.clock.get().tick.is_none());
+    }
+
+    fn cue(&mut self, player: Option<Player>, ms: f64, paused: bool) {
+        if let Some(previous) = self.music.take() {
+            previous.stop();
+        }
+        let playback = self.playback.as_mut().unwrap();
+        playback.origin_ms = ms;
+        playback.rate = f64::from(playback.speed);
+        playback.remaining_ms = 0.;
+        self.clock.set(PlaybackClock::default());
+        if let (Some(music), Some(mut samples)) = (player, playback.samples.clone())
+            && let Ok(offset) = Duration::try_from_secs_f64(ms / 1000.)
+            && offset < samples.total_duration().unwrap_or_default()
+            && samples.try_seek(offset).is_ok()
+            && samples.len() > 0
+        {
+            music.set_volume(self.music_volume);
+            if paused {
+                music.pause();
+            }
+            // Rodio truncates the scaled sample rate to an integer. Use
+            // that exact ratio to avoid drift on long, slow replays.
+            let original_rate = samples.sample_rate().get();
+            let source = samples.speed(playback.speed);
+            let hz = f64::from(source.sample_rate().get());
+            playback.rate = hz / f64::from(original_rate);
+            playback.remaining_ms =
+                source.len() as f64 * 1000. / hz / f64::from(source.channels().get());
+            music.append(source);
+            self.music = Some(music);
+        }
+        if !paused {
             self.clock.get_mut().restart(Instant::now());
         }
-        music.append(samples);
-        self.music = Some(music);
     }
 
     pub fn stop(&mut self) {
@@ -235,6 +331,7 @@ impl Audio {
             music.stop();
         }
         self.clock.set(PlaybackClock::default());
+        self.playback = None;
     }
 
     /// Volume and pitch after simulation has stopped. A retry installs a fresh player.
@@ -260,10 +357,10 @@ impl Audio {
     }
 
     pub fn resume(&mut self) {
-        if self.clock.get().tick.is_none()
-            && let Some(music) = &self.music
-        {
-            music.play();
+        if self.clock.get().tick.is_none() && self.playback.is_some() {
+            if let Some(music) = &self.music {
+                music.play();
+            }
             self.clock.get_mut().resume(Instant::now());
         }
     }
@@ -272,28 +369,32 @@ impl Audio {
     /// The output-buffer duration is a latency estimate, not a DAC timestamp.
     /// The same clock continues through the post-roll when the source ends.
     pub fn position_ms(&self) -> f64 {
+        let Some(playback) = &self.playback else {
+            return 0.;
+        };
         let mut clock = self.clock.get();
-        let (source_ms, drained) = self.music.as_ref().map_or((0.0, false), |music| {
+        let (source_ms, drained) = self.music.as_ref().map_or((0.0, true), |music| {
             (music.get_pos().as_secs_f64() * 1000.0, music.empty())
         });
         let position = clock.sample(
             Instant::now(),
             source_ms,
             drained,
-            self.duration_ms,
+            playback.remaining_ms,
             self.buffer_ms,
         );
         self.clock.set(clock);
-        position
+        playback.map_ms(position)
     }
 
     /// Position of samples already submitted to the output device, before
     /// output-buffer compensation. Useful for comparing the map clock
     /// with the source in diagnostics.
     pub fn submitted_audio_position_ms(&self) -> Option<f64> {
+        let playback = self.playback.as_ref()?;
         self.music
             .as_ref()
-            .map(|music| music.get_pos().as_secs_f64() * 1000.0)
+            .map(|music| playback.map_ms(music.get_pos().as_secs_f64() * 1000.0))
     }
 
     /// Nominal output latency used by the interpolation. Physical latency
@@ -780,6 +881,67 @@ pub use eframe::egui_wgpu::profiling_gpu::collect as render_metrics;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn silent_replay_preserves_pause_rate_and_position_across_seeks() {
+        let mut audio = Audio::default();
+        audio.start_silent(true);
+        audio.seek_ms(5000.);
+        audio.set_speed(0.01);
+        assert_eq!(audio.speed(), 0.05);
+        assert_eq!(audio.position_ms(), 5000.);
+        audio.set_speed(3.);
+        audio.set_speed(f32::NAN);
+        assert_eq!(audio.speed(), 2.);
+        audio.resume();
+        audio.clock.get_mut().tick = Some(Instant::now() - Duration::from_secs(1));
+        audio.pause();
+        let paused = audio.position_ms();
+        assert!(paused >= 7000.);
+        audio.set_speed(0.5);
+        assert_eq!(audio.position_ms(), paused);
+        audio.seek_ms(-1.);
+        assert_eq!(audio.position_ms(), 0.);
+        audio.resume();
+        audio.seek_ms(100.);
+        assert!(audio.clock.get().tick.is_some());
+        audio.stop();
+        audio.resume();
+        assert_eq!(audio.position_ms(), 0.);
+        assert_eq!(audio.speed(), 1.);
+    }
+
+    #[test]
+    fn replay_cue_uses_pcm_offset_and_scaled_elapsed_time_after_post_roll() {
+        let mut audio = Audio::default();
+        let track = SamplesBuffer::new(
+            1.try_into().unwrap(),
+            1000.try_into().unwrap(),
+            (0..1000)
+                .map(|i| if i < 500 { -1. } else { 1. })
+                .collect::<Vec<_>>(),
+        );
+        let (first, _) = Player::new();
+        audio.start_player(first, track, true);
+        audio.seek_ms(2000.);
+        assert_eq!(audio.position_ms(), 2000.);
+        audio.set_speed(0.5);
+        let (player, mut output) = Player::new();
+        audio.cue(Some(player), 500., true);
+        assert_eq!(audio.position_ms(), 500.);
+        assert_eq!(audio.submitted_audio_position_ms(), Some(500.));
+        assert!(output.by_ref().take(20).all(|s| s == 0.));
+        audio.resume();
+        assert!(output.by_ref().take(100).filter(|s| *s > 0.).count() >= 95);
+        assert!((590.0..=600.0).contains(&audio.submitted_audio_position_ms().unwrap()));
+        assert!((590.0..=600.0).contains(&audio.position_ms()));
+        output.by_ref().take(600).for_each(drop);
+        assert!(audio.position_ms() >= 1000.);
+        let (player, mut output) = Player::new();
+        audio.cue(Some(player), 200., false);
+        assert_eq!(audio.submitted_audio_position_ms(), Some(200.));
+        assert!(output.by_ref().take(100).any(|s| s < 0.));
+    }
 
     #[test]
     fn prepared_audio_retries_share_samples_and_start_frozen() {

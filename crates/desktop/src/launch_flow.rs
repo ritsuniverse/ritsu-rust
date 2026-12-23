@@ -122,6 +122,7 @@ impl App {
             true,
             self.lib.covers[self.selected].as_deref(),
             self.link.revision,
+            self.loader.pending_replay(),
         );
         if response.home || response.back || response.settings {
             page.save(self, audio)?;

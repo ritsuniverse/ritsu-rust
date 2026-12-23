@@ -460,6 +460,8 @@ pub struct Game {
     /// Replays from before health was implemented may play through zero HP.
     pub allow_failure_playback: bool,
     pub timing: Vec<(f64, f64)>,
+    /// All successful head hit offsets for the results graph, independent of the HUD window.
+    pub result_timing: Vec<(f64, f64)>,
     pub stats: Stats,
     pub input: Frame,
     pub last: Option<([f32; 2], u32, f64)>,
@@ -514,6 +516,7 @@ impl Game {
         game
     }
     fn initialize(&mut self, c: &Chart) {
+        self.result_timing.reserve(c.objects.len());
         self.states.resize_with(c.objects.len(), State::default);
         self.score = Score::new(c.maximum);
         self.active = active::Active::new(
@@ -653,6 +656,7 @@ impl Game {
                     s.tracking = true;
                     self.timing.retain(|(t, _)| f.ms - t < 2000.);
                     self.timing.push((f.ms, f.ms - o.start));
+                    self.result_timing.push((f.ms, f.ms - o.start));
                     result = Some(if delta <= great {
                         300
                     } else if delta <= ok {

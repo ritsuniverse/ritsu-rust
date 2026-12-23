@@ -96,6 +96,10 @@ pub enum Action {
     Pause,
     Back,
     Replay,
+    ReplaySeek(f64),
+    ReplaySpeed(f64),
+    ReplayStep(bool),
+    ReplayOptions(Settings),
 }
 #[derive(Clone, Debug)]
 pub enum Kind {
@@ -276,6 +280,9 @@ pub struct View<'a> {
     pub stats: &'a Stats,
     pub replay: bool,
     pub can_replay: bool,
+    pub replay_speed: f64,
+    pub replay_duration_ms: f64,
+    pub mods: u32,
     pub error: Option<&'a str>,
     pub time_ms: f64,
     pub first_hit_ms: f64,

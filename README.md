@@ -31,6 +31,25 @@ L’assombrissement, le flou, les couleurs de la map, la normalisation des coule
 
 En pause, utiliser les flèches et Entrée ou cliquer sur Continue, Retry, Quit ou Settings. La reprise garde la simulation et l’audio suspendus pendant 350 ms. En cas d’échec, R relance et Échap quitte avec les touches par défaut. La dernière partie terminée reste intacte. La sauvegarde d’un replay d’échec reste indisponible.
 
+### Revoir une partie
+
+Choisir **Watch replay** sur la difficulté ou dans les résultats. Le client relit la dernière partie terminée et enregistrée localement au format Ritsu Rust v2, avec les mods d’entraînement désactivés. Le lancement reprend les réglages de la map. Une interaction suspend le départ. Un replay peut démarrer et continuer en arrière-plan.
+
+| Commande | Effet |
+| --- | --- |
+| Espace ou clic molette | Pause et reprise |
+| ← ou → | Reculer ou avancer de cinq secondes multipliées par la vitesse |
+| Virgule ou point | Mettre en pause et rejoindre l’entrée précédente ou suivante |
+| ↑ ou ↓ | Ajuster la vitesse de 0,10× |
+| Maj maintenue | Doubler temporairement la vitesse, jusqu’à 2× |
+| Début ou R, Fin | Revenir au début ou rejoindre la fin |
+| Ctrl+H | Afficher ou masquer les contrôles du replay |
+| Échap | Revenir à la sélection |
+
+La barre de lecture accepte le glisser-déposer, les sauts de 1 et 10 secondes et les vitesses de 0,05× à 2×. Cliquer sur le multiplicateur pour revenir à 1×. La hauteur du son suit la vitesse. Approcher la souris du bord droit pour ouvrir les réglages visuels et audio temporaires du replay. Les réglages du lancement restent ceux du profil et de la difficulté.
+
+**Watch again** rouvre le lancement. **Retry** lance une nouvelle partie jouable. La lecture seule ne remplace aucun score. Le retour arrière reconstruit la partie depuis le début et peut prendre davantage de temps sur les longues maps.
+
 ## Régler le jeu
 
 Ouvrir **Settings** dans Song select ou pendant la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. Hors capture, Échap ou **Back** annule les changements en cours.

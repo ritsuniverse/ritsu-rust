@@ -42,6 +42,7 @@ pub(crate) fn show(
     enabled: bool,
     heading: &LibraryHeading,
     menu: &mut Menu,
+    replay: bool,
 ) -> Response {
     let popup = topbar::is_open(ctx);
     let nav = topbar::show(ctx, Destination::Select, &map.title, enabled);
@@ -93,7 +94,7 @@ pub(crate) fn show(
             });
             result.visual_hover = active && hovered && over(boxes[0]);
             result.paused = !active
-                || !focused
+                || (!replay && !focused)
                 || held
                 || adjusting_slider(ctx)
                 || (!idle
@@ -122,6 +123,17 @@ pub(crate) fn show(
             ui.scope(|ui| {
                 ui.set_opacity(reveal(elapsed - 0.5));
                 metadata(ui, map, heading, menu, center, s, result.paused);
+                // Local v2 records are standard, unmodded plays only.
+                if replay {
+                    shadow(
+                        ui.painter(),
+                        center + vec2(0., 187.) * s,
+                        Align2::CENTER_CENTER,
+                        "Local replay  ·  osu!standard  ·  NM",
+                        20. * s,
+                        GOLD,
+                    );
+                }
             });
             if sides > 0. {
                 ui.scope(|ui| {
@@ -280,6 +292,20 @@ fn metadata(
     }
 }
 
+pub(super) fn replay_options(ui: &mut Ui, origin: Pos2, s: f32, settings: &mut Settings) {
+    for (y, title) in [(21., "VISUAL SETTINGS"), (416., "AUDIO SETTINGS")] {
+        shadow(
+            ui.painter(),
+            origin + vec2(13., y) * s,
+            Align2::LEFT_CENTER,
+            title,
+            19. * s,
+            WHITE,
+        );
+    }
+    Panel { ui, origin, s }.visual_audio(settings);
+}
+
 struct Panel<'a> {
     ui: &'a mut Ui,
     origin: Pos2,
@@ -287,6 +313,12 @@ struct Panel<'a> {
 }
 impl Panel<'_> {
     fn draw(&self, c: &mut Settings, offset: &mut i32) {
+        self.visual_audio(c);
+        let d = Settings::default();
+        self.inputs(c, offset, &d);
+    }
+
+    fn visual_audio(&self, c: &mut Settings) {
         let d = Settings::default();
         self.slider(58., "Background dim", &mut c.dim, d.dim, false);
         self.slider(126., "Background blur", &mut c.blur, d.blur, false);
@@ -318,6 +350,9 @@ impl Panel<'_> {
             d.hitsound_volume,
             false,
         );
+    }
+
+    fn inputs(&self, c: &mut Settings, offset: &mut i32, d: &Settings) {
         let mut local = (*offset + 300) as f32 / 600.;
         self.slider(562., "Audio offset (this beatmap)", &mut local, 0.5, true);
         *offset = (local * 600.).round() as i32 - 300;
@@ -476,6 +511,11 @@ mod tests {
 
     #[test]
     fn loader_pauses_during_edits_resumes_after_idle_and_resets_values() {
+        exercise_loader(false);
+        exercise_loader(true);
+    }
+
+    fn exercise_loader(replay: bool) {
         let ctx = Context::default();
         let mut menu = Menu::default();
         let heading = LibraryHeading::default();
@@ -509,6 +549,7 @@ mod tests {
                 RawInput {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1920., 1080.))),
                     time: Some(elapsed as f64),
+                    focused: elapsed >= 1.3,
                     events,
                     ..Default::default()
                 },
@@ -522,13 +563,16 @@ mod tests {
                         true,
                         &heading,
                         &mut menu,
+                        replay,
                     );
                 },
             );
             (result, settings.beatmap_colours, offset)
         };
         let colours = pos2(1814., 367.);
-        frame(1.3, pos2(960., 540.), None);
+        let center = pos2(960., 540.);
+        assert_eq!(frame(1.2, center, None).0.paused, !replay);
+        assert!(!frame(1.3, center, None).0.paused);
         let hover = frame(1.4, colours, None).0;
         assert!(hover.paused && hover.visual_hover);
         frame(1.5, colours, Some(true));

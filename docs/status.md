@@ -198,8 +198,14 @@ La pause et l’échec affichent le nombre de relances, la progression et la pr�
 
 Les boutons inclinés et les dégradés de difficulté utilisent un lissage adapté à la densité de pixels. Les anneaux tiennent compte de la taille physique à l’écran. Le chargement conserve onze niveaux de fond dont dix floutés, préparés hors du rendu. L’interface de sélection et les menus ont des transitions de navigation. La parité image par image avec le C# et le coût GPU à cadence élevée restent à mesurer.
 
+### Phase 3.4.3 · Replays locaux et résultats
+
+[Commandes de lecture](../README.md#revoir-une-partie). L’écran de lancement est partagé. Les contrôles reprennent les intervalles et les raccourcis de ReplayPlayer, avec une barre basse et un volet de réglages à droite. Les résultats présentent le score, les jugements, le combo, la précision et la distribution des écarts de frappe de la partie. Les sauts reconstruisent le suivi des objets, la vie et le score sans rejouer les sons passés. La vitesse modifie la hauteur du son. La latence physique de sortie reste estimée.
+
+Le test `--self-test-replay <dossier-lazer> <nouveau-dossier> <skin-ou-tiret> <fichier-map-lazer> <replay-v2.json>` copie le replay dans un profil temporaire, utilise les médias liés en lecture seule et vérifie le score après des sauts et changements de vitesse. Vérifier la parité visuelle et sonore avec le C# séparément. La lecture des replays externes et des échecs reste à développer.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
 2. Distinguer les mises à jour de textures des sliders, du HUD et des polices. Comparer les API à cadence plafonnée et à état thermique stable.
-3. Étendre le panneau de lancement aux replays et reprendre les résultats en 3.4.3. Vérifier la suspension du départ pendant les réglages, les transitions, la pause, l’échec et les résultats. Relier chaque écran aux données et aux actions du client. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.
+3. Préparer les présentations Lazer et Stable avec un état commun de sélection et des ressources de skin par composant.

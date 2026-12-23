@@ -160,6 +160,10 @@ impl Loader {
         self.request.is_some()
     }
 
+    pub(super) fn pending_replay(&self) -> bool {
+        matches!(self.request, Some((true, _)))
+    }
+
     pub fn invalidate(&mut self) {
         if let Some(job) = &self.flight {
             job.cancelled.store(true, Ordering::Relaxed);
@@ -355,9 +359,12 @@ impl App {
         let Some(mut ready) = self.loader.ready.take() else {
             return Ok(());
         };
-        let (_, start) = self.loader.request.take().expect("prepared launch");
+        let (replay, start) = self.loader.request.take().expect("prepared launch");
         let assets = ready.assets;
-        let replay = ready.record.is_some();
+        // Never let a mismatched job fall through to live play and overwrite a recording.
+        if replay != ready.record.is_some() {
+            return Err("Prepared map does not match the requested playback mode".into());
+        }
         let install = Instant::now();
         audio.play_prepared(&assets.audio, !self.synthetic)?;
         self.profiler.event("audio_install", install.elapsed());
@@ -372,6 +379,9 @@ impl App {
         self.chart = Some(assets.chart.clone());
         self.bank = assets.bank.clone();
         self.game = ready.game.take().expect("prepared simulation");
+        self.replay_speed = 1.0;
+        self.normal_speed = None;
+        self.replay_options = None;
         self.game.allow_failure_playback = replay;
         (self.frames, self.playback) = ready
             .record
@@ -493,6 +503,45 @@ mod tests {
         app.sounds_dirty = true;
         app.selection_changed();
         assert!(app.loader.cache.is_none());
+    }
+
+    #[test]
+    fn replay_preparation_and_cancellation_leave_the_recording_untouched() {
+        let (_dir, mut app) = setup();
+        let mut audio = Audio::default();
+        let input = Frame {
+            ms: 73.,
+            keys: 1,
+            ..Frame::default()
+        };
+        app.lib.save(0, 123, vec![input]).unwrap();
+        let file = app.lib.path(&app.lib.ids[0]);
+        let original = std::fs::read(&file).unwrap();
+        app.command(Action::Replay, &mut audio).unwrap();
+        assert!(app.loader.pending_replay());
+        assert!(app.launch.is_some());
+        let ready = app.job(Some(true)).unwrap().run().unwrap();
+        assert_eq!(ready.record.as_ref().unwrap().frames, [input]);
+        app.accept(ready);
+        assert!(app.playback.is_none() && app.frames.is_empty());
+        app.command(Action::Back, &mut audio).unwrap();
+        assert!(!app.loader.pending_replay() && app.loader.ready.is_none());
+        assert!(app.launch.is_none());
+        assert_eq!(std::fs::read(file).unwrap(), original);
+    }
+
+    #[test]
+    fn replay_cannot_publish_a_live_job() {
+        let (_dir, mut app) = setup();
+        let mut audio = Audio::default();
+        app.start(&mut audio, true).unwrap();
+        let live = app.job(Some(false)).unwrap().run().unwrap();
+        app.accept(live);
+        assert!(app
+            .publish(&mut audio)
+            .unwrap_err()
+            .contains("playback mode"));
+        assert!(app.screen == Screen::Select && app.chart.is_none());
     }
 
     #[test]

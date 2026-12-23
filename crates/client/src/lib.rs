@@ -60,6 +60,8 @@ mod library;
 pub use launch::Response as LaunchResponse;
 mod menu;
 pub mod performance;
+mod replay;
+mod results;
 mod scene;
 mod settings;
 mod skin;
@@ -69,7 +71,7 @@ mod theme;
 mod topbar;
 pub use theme::field;
 
-use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Stroke, Ui, vec2};
+use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Ui, vec2};
 use ritsu_contracts::{Action, MapInfo, Screen, View};
 use theme::*;
 
@@ -99,6 +101,7 @@ impl Client {
         enabled: bool,
         cover: Option<&std::path::Path>,
         revision: u64,
+        replay: bool,
     ) -> LaunchResponse {
         self.heading.update_cover(ctx, cover, revision);
         launch::show(
@@ -110,6 +113,7 @@ impl Client {
             enabled,
             &self.heading,
             &mut self.menu,
+            replay,
         )
     }
     pub fn home(&mut self) {
@@ -278,7 +282,7 @@ impl Client {
                 self.browse(ctx, view, &mut action);
             }
             Screen::Playing | Screen::Paused => {
-                if view.screen == Screen::Playing {
+                if view.screen == Screen::Playing && !view.replay {
                     ctx.set_cursor_icon(egui::CursorIcon::None);
                 }
                 self.game
@@ -287,13 +291,19 @@ impl Client {
                     ctx.request_repaint();
                     return Action::None;
                 }
-                if view.screen == Screen::Paused && intermission::show(ctx, view, &mut action) {
+                if view.replay {
+                    replay::show(ctx, view, &mut action);
+                } else if view.screen == Screen::Paused
+                    && intermission::show(ctx, view, &mut action)
+                {
                     self.open_settings(view.settings);
                 }
             }
             Screen::Results => {
                 self.game.reset();
-                results(ctx, view, &mut action);
+                self.heading
+                    .update_cover(ctx, view.cover, view.library_revision);
+                results::show(ctx, view, &mut action, &mut self.heading);
             }
         }
         action
@@ -351,227 +361,6 @@ pub fn retry_key(s: &ritsu_contracts::Settings) -> Key {
     } else {
         Key::F8
     }
-}
-
-fn results(ctx: &Context, view: &View<'_>, action: &mut Action) {
-    egui::TopBottomPanel::bottom("results_actions")
-        .frame(egui::Frame::NONE.fill(RAISED).inner_margin(14))
-        .show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                if action_button(ui, "Back", false) {
-                    *action = Action::Back;
-                }
-                if view.can_replay && action_button(ui, "Watch replay", false) {
-                    *action = Action::Replay;
-                }
-                if action_button(ui, "Retry", true) {
-                    *action = Action::Retry;
-                }
-            });
-        });
-    egui::CentralPanel::default()
-        .frame(egui::Frame::NONE.inner_margin(18))
-        .show(ctx, |ui| {
-            backdrop(ui.painter(), ui.max_rect().expand(18.0));
-            let stats = view.stats;
-            let w = ui.available_width();
-            let h = ui.available_height();
-            let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-            let scale = (w / 900.0).min(h / 480.0).max(0.05);
-            let canvas = Rect::from_center_size(rect.center(), vec2(900.0, 480.0) * scale);
-            let at = |x, y| canvas.min + vec2(x, y) * scale;
-            let painter = ui.painter_at(rect);
-            text(
-                &painter,
-                at(20.0, 0.0),
-                Align2::LEFT_TOP,
-                if view.failed {
-                    "Failed"
-                } else if view.replay {
-                    "Replay results"
-                } else {
-                    "Results"
-                },
-                22.0 * scale,
-                if view.failed { RED } else { PINK },
-            );
-
-            let header = Rect::from_min_max(at(0.0, 40.0), at(565.0, 169.0));
-            sheared(&painter, header, RAISED, 22.0 * scale);
-            if let Some(map) = view.maps.get(view.selected) {
-                let clip = Rect::from_min_max(at(28.0, 45.0), at(530.0, 159.0));
-                let header_painter = painter.with_clip_rect(clip);
-                text(
-                    &header_painter,
-                    at(37.0, 55.0),
-                    Align2::LEFT_TOP,
-                    &map.title,
-                    31.0 * scale,
-                    TEXT,
-                );
-                text(
-                    &header_painter,
-                    at(37.0, 96.0),
-                    Align2::LEFT_TOP,
-                    &map.artist,
-                    18.0 * scale,
-                    SECONDARY,
-                );
-                text(
-                    &header_painter,
-                    at(37.0, 128.0),
-                    Align2::LEFT_TOP,
-                    format!("{}  ·  osu!standard  ·  NM", map.version),
-                    16.0 * scale,
-                    PINK,
-                );
-            }
-
-            sheared(
-                &painter,
-                Rect::from_min_max(at(0.0, 177.0), at(565.0, 466.0)),
-                SURFACE,
-                22.0 * scale,
-            );
-            text(
-                &painter,
-                at(37.0, 199.0),
-                Align2::LEFT_TOP,
-                "TOTAL SCORE",
-                14.0 * scale,
-                SECONDARY,
-            );
-            text(
-                &painter,
-                at(37.0, 223.0),
-                Align2::LEFT_TOP,
-                format!("{:08}", stats.score),
-                58.0 * scale,
-                TEXT,
-            );
-            text(
-                &painter,
-                at(37.0, 301.0),
-                Align2::LEFT_TOP,
-                "MAX COMBO",
-                14.0 * scale,
-                SECONDARY,
-            );
-            text(
-                &painter,
-                at(37.0, 320.0),
-                Align2::LEFT_TOP,
-                format!("{}x", stats.max_combo),
-                34.0 * scale,
-                TEXT,
-            );
-
-            if stats.possible > 0 {
-                for (x, name, value) in [
-                    (
-                        203.,
-                        "TICKS",
-                        format!(
-                            "{} / {}",
-                            stats.tick_hits,
-                            stats.tick_hits + stats.tick_misses
-                        ),
-                    ),
-                    (
-                        322.,
-                        "TAILS",
-                        format!(
-                            "{} / {}",
-                            stats.tail_hits,
-                            stats.tail_hits + stats.tail_misses
-                        ),
-                    ),
-                    (441., "BONUS", format!("+{}", stats.bonus)),
-                ] {
-                    text(
-                        &painter,
-                        at(x, 301.),
-                        Align2::LEFT_TOP,
-                        name,
-                        14. * scale,
-                        SECONDARY,
-                    );
-                    text(
-                        &painter,
-                        at(x, 326.),
-                        Align2::LEFT_TOP,
-                        value,
-                        21. * scale,
-                        TEXT,
-                    );
-                }
-            }
-            for (index, (label, value, color)) in [
-                ("300", stats.n300, CYAN),
-                ("100", stats.n100, LIME),
-                ("50", stats.n50, BLUE),
-                ("Miss", stats.misses, RED),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let x = 37.0 + index as f32 * 122.0;
-                text(
-                    &painter,
-                    at(x, 387.0),
-                    Align2::LEFT_TOP,
-                    label,
-                    16.0 * scale,
-                    color,
-                );
-                text(
-                    &painter,
-                    at(x, 412.0),
-                    Align2::LEFT_TOP,
-                    format!("{value}x"),
-                    24.0 * scale,
-                    TEXT,
-                );
-            }
-
-            let center = at(724.0, 252.0);
-            let radius = 130.0 * scale;
-            painter.circle_filled(center, radius, SURFACE);
-            painter.circle_stroke(center, radius, Stroke::new(10.0 * scale, CONTROL));
-            arc(
-                &painter,
-                center,
-                radius,
-                stats.accuracy() / 100.0,
-                Stroke::new(10.0 * scale, CYAN),
-            );
-            text(
-                &painter,
-                center - vec2(0.0, 24.0 * scale),
-                Align2::CENTER_CENTER,
-                "ACCURACY",
-                16.0 * scale,
-                SECONDARY,
-            );
-            text(
-                &painter,
-                center + vec2(0.0, 15.0 * scale),
-                Align2::CENTER_CENTER,
-                format!("{:.2}%", stats.accuracy()),
-                40.0 * scale,
-                TEXT,
-            );
-            if let Some(error) = view.error {
-                text(
-                    &painter,
-                    at(20.0, 472.0),
-                    Align2::LEFT_CENTER,
-                    error,
-                    14.0 * scale,
-                    RED,
-                );
-            }
-        });
 }
 
 #[cfg(test)]
@@ -668,6 +457,9 @@ mod tests {
                     stats: &stats,
                     replay: false,
                     can_replay: true,
+                    replay_speed: 1.,
+                    replay_duration_ms: 5000.,
+                    mods: 0,
                     error: None,
                     time_ms,
                     first_hit_ms: 2000.0,
