@@ -6,6 +6,7 @@ use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SkinOptions<'a> {
+    pub components: Option<&'a ComponentEdits>,
     pub beatmap: Option<&'a Path>,
     pub beatmap_graphics: bool,
     pub beatmap_sounds: bool,
@@ -79,7 +80,9 @@ pub struct SkinReport {
     pub animations: BTreeMap<String, usize>,
 }
 
+#[derive(Default)]
 struct Layer {
+    copied: BTreeMap<String, components::Picture>,
     kind: Provider,
     files: SkinArchive,
     edits: Value,
@@ -107,6 +110,7 @@ impl Layer {
         Ok(Self {
             kind,
             files,
+            copied: BTreeMap::new(),
             edits: Value::Null,
             graphics: true,
             sounds: true,
@@ -144,7 +148,18 @@ impl Layer {
     }
 
     fn image(&mut self, skin: &mut Skin, name: &str) -> Result<bool, String> {
-        for file in self.image_files(name) {
+        if self.kind == Provider::Draft {
+            let Some(picture) = self.copied.get(name) else {
+                return Ok(false);
+            };
+            let mut asset = Asset::selected(Provider::Draft, picture.name.clone(), picture.bytes());
+            asset.reason = "copied workshop layer";
+            asset.density = picture.density();
+            skin.install(name, asset, decode(picture.bytes())?)?;
+            return Ok(true);
+        }
+        let lookup = skin.font_fallback.get(name).map_or(name, String::as_str);
+        for file in self.image_files(lookup) {
             let (asset, image) = match self.read(&file, "images/") {
                 Ok(Some((mut asset, bytes))) => {
                     asset.density = if file
@@ -216,7 +231,7 @@ impl Layer {
     }
 }
 
-fn decode(data: &[u8]) -> Result<image::RgbaImage, String> {
+pub(super) fn decode(data: &[u8]) -> Result<image::RgbaImage, String> {
     let mut reader = image::ImageReader::new(Cursor::new(data))
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
@@ -449,6 +464,20 @@ impl Skin {
                 Err(e) => skin.report.diagnostics.push(format!("retouches: {e}")),
             }
         }
+        if let Some(edits) = options.components {
+            let copied = edits.prepare(&mut skin)?;
+            if !copied.is_empty() {
+                layers.insert(
+                    0,
+                    Layer {
+                        kind: Provider::Draft,
+                        graphics: true,
+                        copied,
+                        ..Default::default()
+                    },
+                );
+            }
+        }
         if (options.beatmap_graphics || options.beatmap_sounds)
             && let Some(map) = options.beatmap
         {
@@ -470,9 +499,7 @@ impl Skin {
             skin.combo_prefix.clone(),
         ];
         for prefix in prefixes {
-            for symbol in [
-                "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "dot", "percent", "x", "comma",
-            ] {
+            for symbol in components::SYMBOLS {
                 let key = format!("{prefix}-{symbol}");
                 if !skin.report.assets.contains_key(&key) {
                     skin.resolve_graphic(&key, &mut layers)?;
@@ -526,22 +553,8 @@ impl Skin {
     }
 
     fn resolve_graphic(&mut self, base: &str, layers: &mut [Layer]) -> Result<(), String> {
-        let separator = match base {
-            "sliderb" => Some(""),
-            "sliderfollowcircle" | "sliderscorepoint" | "scorebar-colour" | "followpoint"
-            | "hit0" | "hit50" | "hit100" | "hit300" => Some("-"),
-            _ => None,
-        };
-        let variants = matches!(
-            base,
-            "hitcircle"
-                | "hitcircleoverlay"
-                | "approachcircle"
-                | "sliderstartcircle"
-                | "sliderstartcircleoverlay"
-                | "sliderendcircle"
-                | "sliderendcircleoverlay"
-        );
+        let separator = separator(base);
+        let variants = has_variants(base);
         for layer in layers.iter_mut().filter(|l| l.graphics) {
             if (base == "approachcircle" && layer.edits["ShowApproachCircles"] == false)
                 || (base == "followpoint" && layer.edits["ShowFollowPoints"] == false)
@@ -559,6 +572,9 @@ impl Skin {
                 }
                 if count > 0 {
                     let mut first = self.report.assets[&format!("{base}{sep}0")].clone();
+                    if first.provider != Provider::Draft {
+                        self.component_fps.remove(base);
+                    }
                     first.reason = "first contiguous sequence";
                     first.pixels = None; // Alias, not a second resident image.
                     self.report.assets.insert(base.into(), first);
@@ -611,4 +627,25 @@ impl Skin {
         );
         Ok(())
     }
+}
+
+pub(super) fn separator(base: &str) -> Option<&'static str> {
+    match base {
+        "sliderb" => Some(""),
+        "sliderfollowcircle" | "sliderscorepoint" | "scorebar-colour" | "followpoint" | "hit0"
+        | "hit50" | "hit100" | "hit300" => Some("-"),
+        _ => None,
+    }
+}
+pub(super) fn has_variants(base: &str) -> bool {
+    matches!(
+        base,
+        "hitcircle"
+            | "hitcircleoverlay"
+            | "approachcircle"
+            | "sliderstartcircle"
+            | "sliderstartcircleoverlay"
+            | "sliderendcircle"
+            | "sliderendcircleoverlay"
+    )
 }

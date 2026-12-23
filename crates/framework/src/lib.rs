@@ -72,6 +72,14 @@ pub struct Audio {
     input_scale: f32,
 }
 
+/// Bounded, decoded effect prepared outside the audio lock.
+pub struct Audition(SamplesBuffer);
+impl Audition {
+    pub fn decode(bytes: &[u8], name: &Path) -> Result<Self, String> {
+        sounds::decode_bytes(bytes, name, 512 * 1024).map(Self)
+    }
+}
+
 impl Default for Audio {
     fn default() -> Self {
         Self {
@@ -407,6 +415,15 @@ impl Audio {
         self.cache_sample(path, decoded)
     }
 
+    /// One local workshop preview. Does not replace the live game's sample bank.
+    pub fn audition(&mut self, sample: Audition) -> Result<(), String> {
+        let player = self.open_player()?;
+        player.set_volume(self.effects_volume);
+        player.append(sample.0);
+        player.detach();
+        Ok(())
+    }
+
     pub fn prepare_sample_bytes(&mut self, name: &Path, bytes: &[u8]) -> Result<(), String> {
         if self.samples.contains_key(name) {
             return Ok(());
@@ -671,7 +688,7 @@ pub fn run_shared(
             .with_inner_size(
                 if std::env::args_os()
                     .nth(1)
-                    .is_some_and(|s| s == "--capture-replay")
+                    .is_some_and(|s| s == "--capture-replay" || s == "--self-test-workshop")
                 {
                     [1280., 720.]
                 } else {

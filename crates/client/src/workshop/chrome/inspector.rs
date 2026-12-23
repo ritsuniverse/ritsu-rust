@@ -1,25 +1,9 @@
 use super::*;
 use crate::{
+    controls::{icon_scaled, scale},
     hud_edit::{Edits, Item},
-    layout::HudKind,
 };
 use std::ops::RangeInclusive;
-
-fn name(kind: HudKind) -> &'static str {
-    match kind {
-        HudKind::Health => "Health bar",
-        HudKind::Score => "Score",
-        HudKind::Accuracy => "Accuracy",
-        HudKind::Progress => "Progress",
-        HudKind::Combo => "Combo",
-        HudKind::Rank => "Rank",
-        HudKind::Keys => "Key overlay",
-        HudKind::Timing => "Timing",
-        HudKind::Judgments => "Judgements",
-        HudKind::Replay => "Replay",
-        HudKind::Unknown => "Unknown element",
-    }
-}
 
 fn layer_action(
     ui: &Ui,
@@ -36,7 +20,7 @@ fn layer_action(
     if response.hovered() {
         ui.painter().rect_filled(r.shrink(2.), 4, BACKGROUND);
     }
-    icon(
+    icon_scaled(
         ui.painter(),
         r.center(),
         symbol,
@@ -47,6 +31,7 @@ fn layer_action(
         } else {
             SECONDARY
         },
+        scale(ui) * 0.72,
     );
     response.clicked()
 }
@@ -68,7 +53,8 @@ impl Panel {
 
     fn controls(&mut self, ui: &mut Ui, items: &[Item], edits: &mut Edits) {
         let accent = self.accent();
-        ui.spacing_mut().item_spacing = vec2(5., 5.);
+        let s = scale(ui);
+        ui.spacing_mut().item_spacing = vec2(5., 4.) * s;
         heading(ui, "Layers", &items.len().to_string(), Icon::Layers, accent);
         if items.is_empty() {
             ui.colored_label(SECONDARY, "No HUD elements in this preview.");
@@ -77,10 +63,10 @@ impl Panel {
         ui.add_enabled_ui(!self.original, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("layer_list")
-                .max_height(228.)
+                .max_height(204. * s)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.;
+                    ui.spacing_mut().item_spacing.y = 4. * s;
                     for item in items.iter().rev() {
                         ui.push_id(&item.id, |ui| self.layer(ui, item, edits));
                     }
@@ -93,7 +79,7 @@ impl Panel {
             );
             return;
         }
-        ui.add_space(4.);
+        ui.add_space(10. * s);
         let selected = items
             .iter()
             .find(|i| self.canvas.is_selected(&i.id))
@@ -112,7 +98,7 @@ impl Panel {
             } else {
                 "Element"
             },
-            selected.map_or("", |i| name(i.kind)),
+            selected.map_or("", |i| i.kind.workshop_name()),
             Icon::Pointer,
             accent,
         );
@@ -147,7 +133,12 @@ impl Panel {
                 "Drag the selection on the preview. Use Layers to edit one member.",
             );
         } else {
-            ui.colored_label(SECONDARY, "Select an element on the preview or in Layers.");
+            ui.add_space(4. * s);
+            ui.label(
+                RichText::new("Select an element on the preview")
+                    .size(12. * s)
+                    .color(SECONDARY),
+            );
         }
     }
 
@@ -155,11 +146,13 @@ impl Panel {
         let mut edit = edits.get(&item.id, item.geometry);
         let before = edit;
         let accent = self.accent();
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::hover());
+        let s = scale(ui);
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30. * s), Sense::hover());
         if !ui.is_rect_visible(r) {
             return;
         }
-        let main = r.with_max_x(r.right() - 56.);
+        let action_width = (24. * s).max(28.);
+        let main = r.with_max_x(r.right() - 2. * action_width);
         let members = edits.members(&item.id);
         let select = ui
             .interact(main, ui.id().with("select"), Sense::click())
@@ -197,13 +190,14 @@ impl Panel {
             p.rect_stroke(r, 5, Stroke::new(1.5_f32, accent), StrokeKind::Inside);
         }
         if edit != item.geometry.initial {
-            p.circle_filled(r.left_center() + vec2(9., 0.), 3., accent);
+            p.circle_filled(r.left_center() + vec2(9., 0.) * s, 2.8 * s, accent);
         }
         caption(
             ui,
-            main.with_min_x(main.left() + 17.),
-            name(item.kind),
-            14.,
+            main.with_min_x(main.left() + 17. * s)
+                .with_max_x(main.right() - if members.is_empty() { 0. } else { 22. * s }),
+            item.kind.workshop_name(),
+            12.5 * s,
             if selected {
                 accent
             } else if edit.visible {
@@ -212,10 +206,18 @@ impl Panel {
                 SECONDARY
             },
         );
-        let eye = r.with_min_x(main.right()).with_max_x(r.right() - 28.);
+        let eye = r
+            .with_min_x(main.right())
+            .with_max_x(r.right() - action_width);
         let lock = r.with_min_x(eye.right());
         if !members.is_empty() {
-            icon(p, main.right_center() - vec2(12., 0.), Icon::Layers, accent);
+            icon_scaled(
+                p,
+                main.right_center() - vec2(12., 0.) * s,
+                Icon::Layers,
+                accent,
+                0.72 * s,
+            );
         }
         if layer_action(
             ui,
@@ -262,7 +264,8 @@ impl Panel {
             }
             return;
         }
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 95.), Sense::hover());
+        let s = scale(ui);
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 95. * s), Sense::hover());
         let left = r.with_max_x(r.center().x - 3.);
         let right = r.with_min_x(r.center().x + 3.);
         grid(ui, left, "Anchor", &mut edit.anchor, initial.anchor, accent);
@@ -371,21 +374,22 @@ impl Panel {
 }
 
 fn grid(ui: &Ui, r: Rect, title: &str, value: &mut [f32; 2], initial: [f32; 2], accent: Color32) {
+    let s = scale(ui);
     let cx = r.center().x;
     text(
         ui.painter(),
-        pos2(cx, r.top() + 10.),
+        pos2(cx, r.top() + 10. * s),
         Align2::CENTER_CENTER,
         title,
-        14.,
+        13. * s,
         TEXT,
     );
     if *value != initial {
         ui.painter()
-            .circle_filled(pos2(cx - 31., r.top() + 10.), 3., accent);
+            .circle_filled(pos2(cx - 31. * s, r.top() + 10. * s), 3., accent);
     }
-    let step = ((r.width() - 4.) / 3.).min(23.);
-    let base = pos2(cx - step, r.top() + 34.);
+    let step = ((r.width() - 4.) / 3.).min(23. * s);
+    let base = pos2(cx - step, r.top() + 34. * s);
     for row in 0..3 {
         for col in 0..3 {
             let uv = [col as f32 * 0.5, row as f32 * 0.5];
@@ -411,7 +415,7 @@ fn grid(ui: &Ui, r: Rect, title: &str, value: &mut [f32; 2], initial: [f32; 2], 
             );
             ui.painter().circle_filled(
                 center,
-                if on { 3.5 } else { 2. },
+                if on { 3.5 * s } else { 2. * s },
                 if on { BACKGROUND } else { SECONDARY },
             );
             response.on_hover_text(format!(
@@ -452,20 +456,21 @@ fn field(
 }
 
 fn property(ui: &mut Ui, label: &str, changed: bool, accent: Color32) -> Rect {
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.), Sense::hover());
+    let s = scale(ui);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28. * s), Sense::hover());
     if changed {
         ui.painter()
             .circle_filled(r.left_center() + vec2(4., 0.), 3., accent);
     }
     text(
         ui.painter(),
-        r.left_center() + vec2(13., 0.),
+        r.left_center() + vec2(13., 0.) * s,
         Align2::LEFT_CENTER,
         label,
-        13.,
+        12.5 * s,
         TEXT,
     );
-    r.with_min_x(r.left() + 74.)
+    r.with_min_x(r.left() + 74. * s)
 }
 
 fn pair(

@@ -1,0 +1,407 @@
+//! Shared local toolbar, based on the Ritsu / ppy toolbar (MIT).
+mod icons;
+
+use crate::theme::{BACKGROUND, CONTROL, PINK, SECONDARY, TEXT};
+use egui::{Align2, Area, Color32, Context, FontId, Id, Key, Modifiers, Order, Rect, Sense, vec2};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Destination {
+    None,
+    Home,
+    Settings,
+    Select,
+    Workshop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Button {
+    Settings,
+    Home,
+    Standard,
+    Workshop,
+    Library,
+    Music,
+    Clock,
+    Notifications,
+    Profile,
+}
+
+impl Button {
+    fn hint(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::Home => ("home", "return to the main menu", ""),
+            Self::Settings => ("settings", "change the way Ritsu works", "Ctrl+O"),
+            Self::Standard => ("osu!standard", "play a local beatmap", ""),
+            Self::Workshop => ("skin workshop", "customise your gameplay interface", ""),
+            Self::Library => ("beatmaps", "browse your local library", ""),
+            Self::Music => ("current track", "view the selected beatmap", "F6"),
+            Self::Clock => ("clock", "click to cycle display modes", ""),
+            Self::Notifications => ("notifications", "view local notifications", ""),
+            Self::Profile => ("local profile", "view your offline profile", "Ctrl+P"),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+struct Clock {
+    mode: usize,
+    seconds: u64,
+    time: String,
+    runtime: String,
+    elapsed: u64,
+}
+
+fn hms(t: u64) -> String {
+    format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
+}
+
+#[cfg(windows)]
+fn wall_time() -> u64 {
+    let mut time = windows_sys::Win32::Foundation::SYSTEMTIME::default();
+    // SAFETY: GetLocalTime writes a single SYSTEMTIME synchronously.
+    unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
+    u64::from(time.wHour) * 3600 + u64::from(time.wMinute) * 60 + u64::from(time.wSecond)
+}
+
+#[cfg(not(windows))]
+fn wall_time() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        % 86400
+}
+
+impl Clock {
+    fn tick(&mut self, ctx: &Context) {
+        let elapsed = ctx.input(|i| i.time) as u64;
+        if elapsed != self.elapsed || self.time.is_empty() {
+            self.seconds = wall_time();
+            self.elapsed = elapsed;
+            self.time = hms(self.seconds);
+            self.runtime = format!("running {}", hms(elapsed));
+        }
+        ctx.request_repaint_after(std::time::Duration::from_secs(1));
+    }
+}
+
+#[derive(Clone, Default)]
+struct State {
+    clock: Clock,
+    popup: Option<Button>,
+    screen: Option<Destination>,
+}
+
+fn state_id() -> Id {
+    Id::new("ritsu-topbar-state")
+}
+
+pub(crate) fn is_open(ctx: &Context) -> bool {
+    ctx.data(|d| {
+        d.get_temp::<State>(state_id())
+            .is_some_and(|s| s.popup.is_some())
+    })
+}
+
+pub(crate) fn height(ctx: &Context) -> f32 {
+    let rect = ctx.screen_rect();
+    38. * (rect.height() / 720.).min(rect.width() / 580.)
+}
+
+fn shortcut(ctx: &Context) -> Option<Button> {
+    if ctx.wants_keyboard_input() {
+        return None;
+    }
+    ctx.input_mut(|i| {
+        for (modifiers, key, item) in [
+            (Modifiers::CTRL, Key::O, Button::Settings),
+            (Modifiers::CTRL, Key::P, Button::Profile),
+            (Modifiers::NONE, Key::F6, Button::Music),
+        ] {
+            if i.modifiers.matches_exact(modifiers)
+                && i.events.iter().any(
+                    |e| matches!(e,egui::Event::Key{key:k,pressed:true,repeat:false,..} if *k==key),
+                )
+                && i.consume_key(modifiers, key)
+            {
+                return Some(item);
+            }
+        }
+        None
+    })
+}
+
+pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bool) -> Destination {
+    use Button::*;
+    let mut state = ctx.data_mut(|d| d.get_temp::<State>(state_id()).unwrap_or_default());
+    if !enabled || state.screen != Some(current) {
+        state.popup = None;
+    }
+    state.screen = Some(current);
+    state.clock.tick(ctx);
+    let enabled = enabled && !ctx.memory(|m| m.any_popup_open());
+    let mut pressed = if enabled { shortcut(ctx) } else { None };
+    if enabled
+        && state.popup.is_some()
+        && !ctx.wants_keyboard_input()
+        && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+    {
+        state.popup = None;
+    }
+    let h = height(ctx);
+    let s = h / 38.;
+    let screen = ctx.screen_rect();
+    let bounds = Rect::from_min_size(screen.min, vec2(screen.width(), h));
+    let clock_width = [124., 98., 82., 40.][state.clock.mode];
+    let mut anchor = screen.right();
+    Area::new(Id::new("ritsu-topbar"))
+        .order(Order::Foreground)
+        .fixed_pos(bounds.min)
+        .default_size(bounds.size())
+        .fade_in(false)
+        .sense(Sense::hover())
+        .show(ctx, |ui| {
+            ui.set_min_size(bounds.size());
+            let p = ui.painter();
+            p.rect_filled(bounds, 0, Color32::from_rgba_unmultiplied(25, 25, 32, 78));
+            let mut left = bounds.left();
+            let mut right = bounds.right();
+            for (button, width, from_right) in [
+                (Settings, 52.5, false),
+                (Home, 52.5, false),
+                (Standard, 37.5, false),
+                (Profile, 92., true),
+                (Notifications, 38., true),
+                (Clock, clock_width, true),
+                (Music, 59., true),
+                (Library, 38., true),
+                (Workshop, 38., true),
+            ] {
+                let w = width * s;
+                let x = if from_right {
+                    right -= w;
+                    right
+                } else {
+                    left += w;
+                    left - w
+                };
+                let rect = Rect::from_min_size(egui::pos2(x, bounds.top()), vec2(w, h));
+                let chip = rect.shrink(5. * s);
+                let id = ui.id().with(button);
+                let response = ui.interact(
+                    rect,
+                    id,
+                    if enabled {
+                        Sense::click()
+                    } else {
+                        Sense::hover()
+                    },
+                );
+                let hovered = enabled && response.hovered();
+                let active = state.popup == Some(button);
+                let highlight =
+                    ctx.animate_bool_with_time(id.with("hover"), hovered || active, 0.16);
+                if button != Clock {
+                    for i in 1..=3 {
+                        p.rect_filled(
+                            chip.expand(i as f32 * s),
+                            (9. + i as f32) * s,
+                            Color32::from_black_alpha(12),
+                        );
+                    }
+                    p.rect_filled(chip, 9. * s, Color32::from_black_alpha(110));
+                }
+                if highlight > 0. {
+                    p.rect_filled(
+                        chip,
+                        9. * s,
+                        Color32::from_white_alpha((56. * highlight) as u8),
+                    );
+                }
+                icons::paint(p, chip, s, button, &state.clock);
+                if response.clicked() && enabled {
+                    pressed = Some(button);
+                }
+                if pressed.or(state.popup) == Some(button) {
+                    anchor = chip.right();
+                }
+                if hovered && state.popup.is_none() {
+                    hint(ctx, chip, button, from_right, s);
+                }
+            }
+        });
+    let mut result = Destination::None;
+    if let Some(button) = pressed {
+        result = match button {
+            Home => Destination::Home,
+            Settings => Destination::Settings,
+            Standard | Library => Destination::Select,
+            Workshop => Destination::Workshop,
+            Clock => {
+                state.clock.mode = (state.clock.mode + 1) % 4;
+                Destination::None
+            }
+            _ => Destination::None,
+        };
+        state.popup =
+            if matches!(button, Music | Notifications | Profile) && state.popup != Some(button) {
+                Some(button)
+            } else {
+                None
+            };
+        ctx.request_repaint();
+    }
+    if let Some(item) = state.popup {
+        let width = 300. * s;
+        let popup = Area::new(Id::new("toolbar-panel").with(item))
+            .order(Order::Foreground)
+            .fixed_pos(egui::pos2(anchor - width, bounds.bottom() + 4. * s))
+            .default_width(width)
+            .show(ctx, |ui| {
+                egui::Frame::NONE
+                    .fill(BACKGROUND)
+                    .stroke(egui::Stroke::new(s, CONTROL))
+                    .inner_margin(14. * s)
+                    .corner_radius(8. * s)
+                    .show(ui, |ui| {
+                        ui.set_width(width - 30. * s);
+                        ui.label(
+                            egui::RichText::new(item.hint().0)
+                                .size(18. * s)
+                                .strong()
+                                .color(PINK),
+                        );
+                        let message = match item {
+                            Music if !title.trim().is_empty() => title,
+                            Music => "No beatmap selected",
+                            Notifications => "No new notifications",
+                            Profile => {
+                                "Local  ·  Offline\nScores and replays are stored on this device."
+                            }
+                            _ => unreachable!(),
+                        };
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(message).size(14. * s).color(TEXT),
+                            )
+                            .wrap(),
+                        );
+                        if item == Music && ui.button("Browse beatmaps").clicked() {
+                            result = Destination::Select;
+                        }
+                    });
+            });
+        if result != Destination::None || (pressed.is_none() && popup.response.clicked_elsewhere())
+        {
+            state.popup = None;
+        }
+    }
+    ctx.data_mut(|d| d.insert_temp(state_id(), state));
+    result
+}
+
+fn hint(ctx: &Context, chip: Rect, button: Button, right: bool, s: f32) {
+    let p = ctx.layer_painter(egui::LayerId::new(Order::Tooltip, Id::new("toolbar-hint")));
+    let pos = if right {
+        chip.right_bottom()
+    } else {
+        chip.left_bottom()
+    } + vec2(0., 10.) * s;
+    let align = if right {
+        Align2::RIGHT_TOP
+    } else {
+        Align2::LEFT_TOP
+    };
+    let (main, sub, key) = button.hint();
+    for (point, text, size) in [(pos, main, 18.), (pos + vec2(0., 20.) * s, sub, 13.)] {
+        let mut pt = point;
+        if size == 13. && !key.is_empty() {
+            let width = p
+                .layout_no_wrap(key.to_owned(), FontId::proportional(11. * s), SECONDARY)
+                .size()
+                .x
+                + 8. * s;
+            let x = if right {
+                pt.x - width
+            } else {
+                pt.x + p
+                    .layout_no_wrap(sub.to_owned(), FontId::proportional(size * s), TEXT)
+                    .size()
+                    .x
+                    + 5. * s
+            };
+            let badge = Rect::from_min_size(egui::pos2(x, pt.y + s), vec2(width, 13. * s));
+            p.rect_filled(badge, 2. * s, Color32::from_black_alpha(180));
+            p.text(
+                badge.center(),
+                Align2::CENTER_CENTER,
+                key,
+                FontId::proportional(11. * s),
+                TEXT,
+            );
+            if right {
+                pt.x -= width + 5. * s;
+            }
+        }
+        p.text(
+            pt + vec2(1., 1.) * s,
+            align,
+            text,
+            FontId::proportional(size * s),
+            Color32::from_black_alpha(170),
+        );
+        p.text(pt, align, text, FontId::proportional(size * s), TEXT);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, RawInput};
+
+    #[test]
+    fn shortcut_context_and_escape_ownership() {
+        let ctx = Context::default();
+        let press = |key, modifiers, enabled| {
+            let raw = RawInput {
+                modifiers,
+                events: [true, false]
+                    .into_iter()
+                    .map(|pressed| Event::Key {
+                        key,
+                        modifiers,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                    })
+                    .collect(),
+                ..Default::default()
+            };
+            let mut action = Destination::None;
+            let mut escaped = false;
+            let _ = ctx.run(raw, |ctx| {
+                action = show(ctx, Destination::Home, "Pulse", enabled);
+                escaped = ctx.input(|i| i.key_pressed(Key::Escape));
+            });
+            (action, escaped)
+        };
+        assert_eq!(press(Key::F6, Modifiers::ALT, true).0, Destination::None);
+        assert!(!is_open(&ctx));
+        assert_eq!(press(Key::O, Modifiers::CTRL, false).0, Destination::None);
+        assert_eq!(
+            press(Key::O, Modifiers::CTRL, true).0,
+            Destination::Settings
+        );
+        press(Key::F6, Modifiers::NONE, true);
+        assert!(is_open(&ctx));
+        assert!(!press(Key::Escape, Modifiers::NONE, true).1);
+        assert!(!is_open(&ctx));
+        assert!(press(Key::Escape, Modifiers::NONE, false).1);
+    }
+
+    #[test]
+    fn clock_does_not_wrap_the_running_time() {
+        assert_eq!(hms(0), "00:00:00");
+        assert_eq!(hms(90061), "25:01:01");
+    }
+}

@@ -1,6 +1,8 @@
 //! Offline workshop. A session owns its simulation and never enters App::start,
 //! consumes live inputs, starts audio or writes to the score store.
 pub(super) mod check;
+mod inventory;
+pub(crate) use inventory::select_skin;
 #[cfg(test)]
 mod tests;
 
@@ -8,11 +10,13 @@ use super::*;
 use egui::Rect;
 use ritsu_client::{
     fragments::Editor,
-    workshop::{Intent, Panel, Project, Sources},
-    Gameplay, GameplayState,
+    workshop::{Intent, Panel, Project, SoundEdits, Sources},
+    Component, ComponentEdits, Gameplay, GameplayState,
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
+
+const MAX_DOCUMENT: usize = 128 * 1024 * 1024;
 
 #[derive(Default, Serialize, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +26,10 @@ struct SkinDraft {
         skip_serializing_if = "ritsu_client::hud_edit::Edits::is_empty"
     )]
     hud: ritsu_client::hud_edit::Edits,
+    #[serde(default)]
+    components: ComponentEdits,
+    #[serde(default, skip_serializing_if = "SoundEdits::is_empty")]
+    sounds: SoundEdits,
     retouches: Option<PathBuf>,
     recipe: Option<String>,
     #[serde(default)]
@@ -51,10 +59,16 @@ impl Designs {
         let file = root.join("workshop-v1.json");
         match std::fs::File::open(file) {
             Ok(f) => {
-                if f.metadata().map_err(|e| e.to_string())?.len() > 4 * 1024 * 1024 {
+                use std::io::Read;
+                let mut bytes = vec![];
+                f.take(MAX_DOCUMENT as u64 + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(|e| e.to_string())?;
+                if bytes.len() > MAX_DOCUMENT {
                     return Err("Workshop document is too large".into());
                 }
-                serde_json::from_reader(f).map_err(|e| format!("Cannot read workshop-v1.json. {e}"))
+                serde_json::from_slice(&bytes)
+                    .map_err(|e| format!("Cannot read workshop-v1.json. {e}"))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e.to_string()),
@@ -68,6 +82,16 @@ impl Designs {
                 .get(key)
                 .map(|s| s.hud.clone())
                 .unwrap_or_default(),
+            components: self
+                .skins
+                .get(key)
+                .map(|s| s.components.clone())
+                .unwrap_or_default(),
+            sounds: self
+                .skins
+                .get(key)
+                .map(|s| s.sounds.clone())
+                .unwrap_or_default(),
             layout: self.layout.clone(),
             prefer_skin: self.prefer_skin,
             retouches: self.skins.get(key).and_then(|e| e.retouches.clone()),
@@ -79,24 +103,39 @@ impl Designs {
     }
     fn persist(&self, root: &Path) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
-        if bytes.len() > 4 * 1024 * 1024 {
+        if bytes.len() > MAX_DOCUMENT {
             return Err("Workshop document is too large".into());
         }
         atomic(&root.join("workshop-v1.json"), &bytes)
     }
 }
 
+fn replaces_artwork(sources: &Sources) -> bool {
+    sources
+        .components
+        .draft(Component::Scorebar)
+        .is_some_and(|component| {
+            component
+                .layers()
+                .iter()
+                .any(|layer| layer == "scorebar-bg")
+        })
+}
+
 pub(super) fn saved_visuals(root: &Path, skin: Option<&Path>) -> Result<Gameplay, String> {
     let designs = Designs::read(root)?;
     let key = source_key(skin);
-    let editor = if let (Some(recipe), Some(path)) = (designs.recipe(&key), skin) {
+    let sources = designs.sources(&key);
+    let editor = if replaces_artwork(&sources) {
+        None
+    } else if let (Some(recipe), Some(path)) = (designs.recipe(&key), skin) {
         let mut editor = Editor::open(path)?;
         editor.restore(recipe)?;
         Some(editor)
     } else {
         None
     };
-    compose(skin, &designs.sources(&key), None, editor.as_ref())
+    compose(skin, &sources, None, editor.as_ref())
 }
 
 // The player, workshop draft and a freshly opened profile resolve the same
@@ -109,6 +148,11 @@ fn compose(
 ) -> Result<Gameplay, String> {
     let mut game = Gameplay::from_sources(skin, sources, map)?;
     if let Some(editor) = editor {
+        // Fragment coordinates belong to the original scorebar. Never overlay
+        // those pixels on top of a replacement from the library.
+        if replaces_artwork(sources) {
+            return Ok(game);
+        }
         if moved(editor) {
             game.apply_bar(editor)?;
         }
@@ -242,10 +286,65 @@ pub(super) struct Session {
     sources: Sources,
     editor: Option<Editor>,
     editor_error: String,
-    panel: Panel,
+    pub(super) panel: Panel,
+    skins: Vec<PathBuf>,
     timeline: Timeline,
     visuals: Gameplay,
     heads: [Head; 2],
+}
+
+struct Loaded {
+    key: String,
+    sources: Sources,
+    editor: Option<Editor>,
+    editor_error: String,
+    panel: Panel,
+    visuals: Gameplay,
+    skin_name: String,
+}
+
+impl Loaded {
+    fn open(
+        saved: &Designs,
+        skin: Option<&Path>,
+        background: Option<&Path>,
+    ) -> Result<Self, String> {
+        let key = source_key(skin);
+        let sources = saved.sources(&key);
+        let mut editor_error =
+            "Choose a Legacy skin with scorebar-bg.png to edit its artwork.".to_owned();
+        let mut editor = skin.and_then(|p| Editor::open(p).map_err(|e| editor_error = e).ok());
+        let mut panel = Panel::default();
+        if let (Some(e), Some(recipe)) = (&mut editor, saved.recipe(&key)) {
+            if let Err(msg) = e.restore(recipe) {
+                panel.message = format!("{msg} Save to replace the old recipe.");
+            }
+        }
+        let mut visuals = compose(skin, &sources, None, editor.as_ref())?;
+        visuals.preview_background(background);
+        let skin_name = skin
+            .and_then(|path| {
+                if path.is_dir() {
+                    path.file_name()
+                } else {
+                    path.file_stem()
+                }
+            })
+            .map(|p| p.to_string_lossy().trim().to_owned())
+            .unwrap_or_else(|| "Built-in Argon".into());
+        panel.export_name = "Ritsu edit".into();
+        panel.report = visuals.diagnostic();
+
+        Ok(Self {
+            key,
+            sources,
+            editor,
+            editor_error,
+            panel,
+            visuals,
+            skin_name,
+        })
+    }
 }
 
 impl Session {
@@ -276,14 +375,16 @@ impl Session {
         } else {
             None
         };
-        Self::new(
+        let mut session = Self::new(
             app.lib.dir.clone(),
             app.skin_source.clone(),
             chart,
             map,
             recorded,
             app.settings.clone(),
-        )
+        )?;
+        session.panel.library = true;
+        Ok(session)
     }
 
     fn new(
@@ -299,39 +400,23 @@ impl Session {
         }
         let generated = trace::generate(&chart, "clean");
         let saved = Designs::read(&root)?;
-        let key = source_key(skin.as_deref());
-        let sources = saved.sources(&key);
-        let mut editor_error =
-            "Choose a Legacy skin with scorebar-bg.png to edit its artwork.".to_owned();
-        let mut editor = skin
-            .as_deref()
-            .and_then(|p| Editor::open(p).map_err(|e| editor_error = e).ok());
-        let mut panel = Panel::default();
+        let Loaded {
+            key,
+            sources,
+            editor,
+            editor_error,
+            mut panel,
+            visuals,
+            skin_name,
+        } = Loaded::open(&saved, skin.as_deref(), chart.background.as_deref())?;
         let mut settings = settings;
         if !settings.show_hud {
-            panel.message = "HUD preview enabled. Your gameplay setting is unchanged.".into();
+            if panel.message.is_empty() {
+                panel.message = "HUD preview enabled. Your gameplay setting is unchanged.".into();
+            }
             settings.show_hud = true;
         }
-        if let (Some(e), Some(recipe)) = (&mut editor, saved.recipe(&key)) {
-            if let Err(msg) = e.restore(recipe) {
-                panel.message = format!("{msg} Save to replace the old recipe.");
-            }
-        }
-        let mut visuals = compose(skin.as_deref(), &sources, None, editor.as_ref())?;
-        visuals.preview_background(chart.background.as_deref());
-        let skin_name = skin
-            .as_deref()
-            .and_then(|path| {
-                if path.is_dir() {
-                    path.file_name()
-                } else {
-                    path.file_stem()
-                }
-            })
-            .map(|p| p.to_string_lossy().trim().to_owned())
-            .unwrap_or_else(|| "Built-in Argon".into());
-        panel.export_name = "Ritsu edit".into();
-        panel.report = visuals.diagnostic();
+        let skins = inventory::catalogue(&root, skin.as_deref(), &saved, &mut panel);
         panel.recorded = recorded.is_some();
         let title = format!("{}   [{}]", chart.info.title, chart.info.version);
         let first = chart.objects[0].start.max(0.);
@@ -341,6 +426,7 @@ impl Session {
         ];
         Ok(Self {
             root,
+            skins,
             skin,
             key,
             skin_name,
@@ -360,6 +446,44 @@ impl Session {
             },
             heads: Default::default(),
         })
+    }
+
+    fn switch_skin(&mut self, path: PathBuf, ui: &mut ritsu_client::Client) -> Result<(), String> {
+        let skin = (!path.as_os_str().is_empty()).then_some(path);
+        if skin == self.skin {
+            return Ok(());
+        }
+
+        // Load both before committing the preference. An unavailable source or
+        // failed write must leave the previous editor (including undo) intact.
+        let saved = Designs::read(&self.root)?;
+        let mut next = Loaded::open(
+            &saved,
+            skin.as_deref(),
+            self.timeline.chart.background.as_deref(),
+        )?;
+        let game = compose(skin.as_deref(), &next.sources, None, next.editor.as_ref())?;
+        select_skin(&self.root, skin.as_deref())?;
+        ui.install_visuals(game);
+        next.panel.time = self.panel.time;
+        next.panel.recorded = self.panel.recorded;
+        next.panel.alternate = self.panel.alternate;
+        next.panel.pair = self.panel.pair;
+        next.panel.aspect = self.panel.aspect;
+        next.panel.library = self.panel.library;
+        next.panel.category = self.panel.category;
+        next.panel.canvas.snap = self.panel.canvas.snap;
+        self.skin = skin;
+        self.saved = saved;
+        self.key = next.key;
+        self.skin_name = next.skin_name;
+        self.sources = next.sources;
+        self.editor = next.editor;
+        self.editor_error = next.editor_error;
+        self.panel = next.panel;
+        self.visuals = next.visuals;
+        self.heads = Default::default();
+        Ok(())
     }
 
     fn recipe(&self) -> Option<String> {
@@ -407,6 +531,8 @@ impl Session {
         designs.prefer_skin = self.sources.prefer_skin;
         let edit = SkinDraft {
             hud: self.sources.edits.clone(),
+            components: self.sources.components.clone(),
+            sounds: self.sources.sounds.clone(),
             retouches: self.sources.retouches.clone(),
             recipe: self.recipe(),
             progress_group: self.sources.progress_group,
@@ -461,6 +587,9 @@ impl Session {
         let old = self.sources.clone();
         let compare = self.panel.original;
         let map = self.panel.map_preview;
+        let can_drag = self.visuals.default_bar_visible()
+            && self.timeline.settings.show_hud
+            && !replaces_artwork(&self.sources);
         let (intent, regions) = self.panel.show(
             ctx,
             Project {
@@ -468,6 +597,8 @@ impl Session {
                 item_view: self.heads[0].rect,
                 title: &self.title,
                 skin: &self.skin_name,
+                skins: &self.skins,
+                active_skin: self.skin.as_deref(),
                 until: self.timeline.chart.info.duration_ms,
                 sources: &mut self.sources,
                 editor: self.editor.as_mut(),
@@ -475,9 +606,14 @@ impl Session {
                 dirty,
                 has_recording: self.timeline.recorded.is_some(),
                 local_map: self.local_map.is_some(),
-                can_drag: self.visuals.default_bar_visible() && self.timeline.settings.show_hud,
+                can_drag,
             },
         );
+        let switch = self.panel.switch_skin.take();
+        let added = self.panel.browse_skin.take();
+        if std::mem::take(&mut self.panel.refresh_skins) || added.is_some() {
+            self.refresh_skins(added.as_deref())?;
+        }
         // A transform changes only the live layout. Keep the replay clock,
         // textures and both sets of animation state alive during a drag.
         if old.edits != self.sources.edits && !self.panel.original {
@@ -490,6 +626,7 @@ impl Session {
                     && compare == self.panel.original
                     && map == self.panel.map_preview
                     && !self.panel.original
+                    && !replaces_artwork(&self.sources)
                     && self.editor.as_ref().is_some_and(moved)
                 {
                     let editor = self.editor.as_ref().unwrap();
@@ -513,7 +650,25 @@ impl Session {
             Intent::OutputFolder => self.output(false)?,
             Intent::None => {}
         }
+        if let Some(path) = switch {
+            self.switch_skin(path, ui)?;
+            *dirty_audio = true;
+            ctx.request_repaint();
+            return Ok(false);
+        }
         self.visuals.prepare(ctx);
+        // Populate HUD layers once even when the library covers the stage.
+        if self.panel.library && regions.is_empty() && self.heads[0].rect.is_none() {
+            self.heads[0].draw(
+                ctx,
+                &self.timeline,
+                &self.visuals,
+                Rect::from_min_size(egui::pos2(-4096., -4096.), egui::vec2(1280., 720.)),
+                0.,
+                self.panel.recorded,
+            );
+            ctx.request_repaint();
+        }
         for (i, rect) in regions.into_iter().enumerate() {
             self.heads[i].draw(
                 ctx,
@@ -532,11 +687,16 @@ impl Session {
         ctx: &Context,
         ui: &mut ritsu_client::Client,
         dirty_audio: &mut bool,
+        active: &mut Option<PathBuf>,
     ) -> bool {
-        self.update(ctx, ui, dirty_audio).unwrap_or_else(|e| {
+        let close = self.update(ctx, ui, dirty_audio).unwrap_or_else(|e| {
             self.panel.message = e;
             false
-        })
+        });
+        if *active != self.skin {
+            active.clone_from(&self.skin);
+        }
+        close
     }
 }
 fn moved(editor: &Editor) -> bool {

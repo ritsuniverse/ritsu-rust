@@ -49,13 +49,18 @@ pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
 pub use gameplay::{Gameplay, GameplayState, SliderMetrics};
-pub use skin::{Provider, SkinArchive, SkinOptions, SkinReport};
+pub use skin::{
+    Component, ComponentData, ComponentEdits, Provider, SkinArchive, SkinOptions, SkinReport,
+};
+pub mod controls;
 mod library;
+mod menu;
 pub mod performance;
 mod scene;
 mod settings;
 mod skin;
 mod theme;
+mod topbar;
 pub use theme::field;
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Stroke, Ui, vec2};
@@ -64,6 +69,8 @@ use theme::*;
 
 #[derive(Default)]
 pub struct Client {
+    menu: menu::Menu,
+    home: bool,
     search: String,
     search_index: library::SearchIndex,
     data_source: library::DataSourceDialog,
@@ -75,6 +82,83 @@ pub struct Client {
 }
 
 impl Client {
+    pub fn home(&mut self) {
+        self.home = true;
+    }
+    pub fn leave_workshop(
+        &mut self,
+        panel: &workshop::Panel,
+        settings: &ritsu_contracts::Settings,
+    ) {
+        match panel.navigate {
+            Some(topbar::Destination::Home) => self.home = true,
+            Some(topbar::Destination::Select) => self.home = false,
+            Some(topbar::Destination::Settings) => self.open_settings(settings),
+            _ => {}
+        }
+    }
+
+    fn browse(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        use topbar::Destination;
+        let title = view
+            .maps
+            .get(view.selected)
+            .map_or("No track selected", |m| m.title.as_str());
+        let current = if self.home {
+            Destination::Home
+        } else {
+            Destination::Select
+        };
+        let blocked = self.data_source.open || self.menu.confirming_exit();
+        let popup = topbar::is_open(ctx);
+        let mut next = topbar::show(ctx, current, title, !blocked);
+        if self.home {
+            let enabled = !self.data_source.open
+                && !popup
+                && !topbar::is_open(ctx)
+                && next == Destination::None;
+            match self.menu.show(ctx, enabled) {
+                menu::Choice::Settings => next = Destination::Settings,
+                menu::Choice::Play => next = Destination::Select,
+                menu::Choice::Workshop => next = Destination::Workshop,
+                menu::Choice::None => {}
+            }
+            if let Some(error) = view.error {
+                text(
+                    &ctx.debug_painter(),
+                    ctx.screen_rect().center_bottom() - vec2(0., 42.),
+                    Align2::CENTER_CENTER,
+                    error,
+                    15.,
+                    RED,
+                );
+            }
+        } else {
+            egui::TopBottomPanel::top("topbar_space")
+                .exact_height(topbar::height(ctx))
+                .frame(egui::Frame::NONE.fill(BACKGROUND))
+                .show(ctx, |_| {});
+            if !blocked
+                && !popup
+                && !topbar::is_open(ctx)
+                && !ctx.wants_keyboard_input()
+                && ctx.input(|i| i.key_pressed(Key::Escape))
+            {
+                next = Destination::Home;
+            }
+            self.selection(ctx, view, action);
+        }
+        match next {
+            Destination::Home => self.home = true,
+            Destination::Select => self.home = false,
+            Destination::Settings => self.open_settings(view.settings),
+            Destination::Workshop if view.lazer_busy || view.maps.get(view.selected).is_none() => {
+                self.home = false
+            }
+            Destination::Workshop => *action = Action::Workshop,
+            Destination::None => {}
+        }
+    }
     pub fn install_visuals(&mut self, visuals: Gameplay) {
         self.game = visuals;
     }
@@ -165,7 +249,7 @@ impl Client {
         match view.screen {
             Screen::Select => {
                 self.game.reset();
-                self.selection(ctx, view, &mut action);
+                self.browse(ctx, view, &mut action);
             }
             Screen::Playing | Screen::Paused => {
                 if view.screen == Screen::Playing {
@@ -357,7 +441,11 @@ impl Client {
             self.data_source.show(ctx, view, action);
             return;
         }
-        if !view.lazer_busy && matches!(action, Action::None) && !ctx.wants_keyboard_input() {
+        if !topbar::is_open(ctx)
+            && !view.lazer_busy
+            && matches!(action, Action::None)
+            && !ctx.wants_keyboard_input()
+        {
             if ctx.input(|i| i.key_pressed(Key::Enter))
                 && map.is_some()
                 && self.search_index.position(view.selected).is_some()

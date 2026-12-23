@@ -1,6 +1,7 @@
 //! Real wgpu readback in an isolated profile. No score or user configuration.
 use super::*;
 use egui::ViewportCommand;
+use ritsu_client::workshop::Category;
 
 pub(crate) fn run() -> Result<(), String> {
     let mut args: Vec<_> = std::env::args_os().skip(2).map(PathBuf::from).collect();
@@ -25,6 +26,7 @@ pub(crate) fn run() -> Result<(), String> {
         None,
         Settings::default(),
     )?;
+    let (map, skin) = (map.clone(), skin.clone());
     let out = out.clone();
     std::fs::create_dir(&out).map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::channel();
@@ -49,6 +51,16 @@ pub(crate) fn run() -> Result<(), String> {
         "hud-group",
         "argon",
         "argon-transformed",
+        "library-hud",
+        "circles",
+        "sliders",
+        "spinners",
+        "cursor",
+        "sounds",
+        "elements",
+        "menu",
+        "menu-narrow",
+        "circles-narrow",
     ];
     ritsu_framework::run_with_options(settings::options(&app.settings), move |ctx, _| {
         let close = |r| {
@@ -160,7 +172,7 @@ pub(crate) fn run() -> Result<(), String> {
                     workshop.panel.aspect = stage - 3;
                 }
                 6 => {
-                    workshop.panel.art_mode = true;
+                    workshop.panel.category = Category::Elements;
                     workshop.panel.aspect = 0;
                     workshop.panel.alternate = false;
                     if let Some(editor) = &mut workshop.editor {
@@ -183,7 +195,7 @@ pub(crate) fn run() -> Result<(), String> {
                 9 | 10 => {
                     use ritsu_client::layout::HudKind;
                     workshop.panel.full = false;
-                    workshop.panel.art_mode = false;
+                    workshop.panel.category = Category::Gameplay;
                     let items = workshop.heads[0].state.hud_items();
                     let Some(score) = items.iter().find(|i| i.kind == HudKind::Score) else {
                         return close(Err("No score to edit".into()));
@@ -209,7 +221,7 @@ pub(crate) fn run() -> Result<(), String> {
                     }
                 }
                 11 => {
-                    workshop.panel.art_mode = true;
+                    workshop.panel.category = Category::Elements;
                     if let Some((editor, index)) = workshop.editor.as_mut().and_then(|editor| {
                         let index = (0..editor.groups().len())
                             .find(|&i| editor.ungroup_reason(i).is_none())?;
@@ -225,7 +237,7 @@ pub(crate) fn run() -> Result<(), String> {
                     }
                 }
                 12 => {
-                    workshop.panel.art_mode = false;
+                    workshop.panel.category = Category::Gameplay;
                     let items = workshop.heads[0].state.hud_items();
                     let ids: Vec<_> = items
                         .iter()
@@ -288,14 +300,45 @@ pub(crate) fn run() -> Result<(), String> {
                         return close(Err(e));
                     }
                 }
+                15 => {
+                    let chart = match Chart::load_with_media(&map, Some((PathBuf::new(), None))) {
+                        Ok(c) => c,
+                        Err(e) => return close(Err(e)),
+                    };
+                    workshop = match Session::new(
+                        temp.path().to_owned(),
+                        Some(skin.clone()),
+                        chart,
+                        None,
+                        None,
+                        Settings::default(),
+                    ) {
+                        Ok(s) => s,
+                        Err(e) => return close(Err(e)),
+                    };
+                    workshop.panel.library = true;
+                }
+                16 | 24 => workshop.panel.category = Category::Circles,
+                17 => workshop.panel.category = Category::Sliders,
+                18 => workshop.panel.category = Category::Spinners,
+                19 => workshop.panel.category = Category::Cursor,
+                20 => workshop.panel.category = Category::Sounds,
+                21 => workshop.panel.category = Category::Elements,
+                22 => app.ui.home(),
+                23 => ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(800., 600.))),
                 _ => {}
             }
         }
-        if let Err(e) = workshop.update(ctx, &mut app.ui, &mut app.sounds_dirty) {
+        if matches!(stage, 22 | 23) {
+            let _ = app.draw(ctx);
+        } else if let Err(e) = workshop.update(ctx, &mut app.ui, &mut app.sounds_dirty) {
             return close(Err(e));
         }
         warm += 1;
-        if warm >= 4 && !waiting {
+        if warm >= if stage >= 15 { 30 } else { 4 }
+            && !waiting
+            && !workshop.panel.loading_pictures()
+        {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
             waiting = true;
         }

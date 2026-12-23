@@ -189,10 +189,7 @@ impl App {
             }
             Action::Skin(path) => {
                 let visuals = workshop::saved_visuals(&self.lib.dir, path.as_deref())?;
-                let value = path
-                    .as_deref()
-                    .map_or_else(String::new, |p| p.to_string_lossy().into_owned());
-                atomic(&self.lib.dir.join("skin.txt"), value.as_bytes())?;
+                workshop::select_skin(&self.lib.dir, path.as_deref())?;
                 self.skin_source = path;
                 self.ui.install_visuals(visuals);
                 self.sounds_dirty = true;
@@ -452,8 +449,18 @@ impl App {
             self.error = result.err();
         }
         if let Some(session) = &mut self.workshop {
-            if session.frame(ctx, &mut self.ui, &mut self.sounds_dirty) {
+            if session.frame(
+                ctx,
+                &mut self.ui,
+                &mut self.sounds_dirty,
+                &mut self.skin_source,
+            ) {
+                self.ui.leave_workshop(&session.panel, &self.settings);
                 self.workshop = None;
+            } else if let Some(sample) = session.panel.audition.take() {
+                if let Err(error) = audio.audition(sample) {
+                    session.panel.message = error;
+                }
             }
             return;
         }
@@ -582,6 +589,9 @@ fn main() -> Result<(), String> {
         .join("RitsuRust")
         .join("local-001");
     let mut app = App::new(dir, std::env::args_os().nth(1).map(PathBuf::from))?;
+    if std::env::args_os().nth(1).is_none() {
+        app.ui.home();
+    }
     let slot = live::Slot::default();
     let mut init = false;
     ritsu_framework::run_shared(settings::options(&app.settings), move |ctx, audio| {

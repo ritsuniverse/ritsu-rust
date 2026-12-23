@@ -172,8 +172,18 @@ Le focus a varié pendant les deux premiers passages et le signal de limitation 
 
 Les vérifications couvrent fmt, Clippy strict, 155 tests unitaires, un doctest, le test pilote lancé séparément et 12 comparaisons C#/Rust sans divergence. Le paquet Windows a ouvert en lecture seule 359 difficultés lazer dans un profil de test. Actualisation, redémarrage et déconnexion vérifiés.
 
+### Phase 3.4 · Accueil, barre supérieure et Skin Workshop
+
+L’accueil reprend le logo et le fond animé Silk du client C# de Ritsu. Il ouvre directement la sélection musicale, les paramètres et l’atelier. L’éditeur de beatmaps est désactivé. La barre commune à l’accueil, à la sélection et à l’atelier affiche l’heure, le temps de session et la piste sélectionnée. Le profil reste local. La cloche affiche un état vide.
+
+Le client partage le dessin des onglets, des titres, des lignes de fichiers, des vignettes, du sélecteur et des modules du pied de page. Les contrôles utilisent encore egui. L’atelier propose sept catégories, une bibliothèque de composants avec filtrage, la copie par calque, l’import PNG et une grille de quinze sons. Voir [le mode d’emploi](../README.md#skin-workshop-et-bibliothèque). Le fichier du profil conserve les copies avec chaque skin. Les transformations du décor restent enregistrées si une copie de scorebar-bg les masque.
+
+**Limites observées.** La bibliothèque Gameplay sélectionne les objets présents dans la disposition. Les variantes graphiques de la barre de vie et des chiffres sont dans Elements. Les vues agrandies bougent au survol et utilisent des composites, sans reproduire toutes les animations ou les réglages de couleurs et dégradés du client C#. L’export .osk reste limité aux déplacements du décor. Les listes et médias des skins lazer n’ont pas été ajoutés au lecteur de beatmaps. Aucune parité interclients revendiquée.
+
+**Vérifications.** Tests du trajet depuis l’accueil, d’une copie depuis une vignette, du changement de skin avec brouillon, de la réouverture après retrait du donneur, des fenêtres étroites et de la liaison des touches. Captures du menu et de l’atelier à 1 280 × 720 et 800 × 600, en profil temporaire. Sur Pulse et WhiteCat, les deux aperçus synchronisés ont les mêmes jugements et la reconstruction à la même position est identique. Ce test contrôle la cohérence interne de Rust. Les repères C# ont été comparés visuellement. Les captures restent locales.
+
 ### Suite proposée
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
 2. Distinguer les mises à jour de textures des sliders, du HUD et des polices. Comparer les API à cadence plafonnée et à état thermique stable.
-3. Étendre les composants interactifs Rust à l’atelier HUD et à la sélection de musique. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.
+3. Poursuivre les sous-menus, la sélection de musique et la recherche avec filtrage des étoiles, puis les transitions, la pause, l’échec et les résultats. Relier chaque écran aux données et aux actions du client. Conserver les emplacements et sprites legacy personnalisés. Continuer à isoler la gestion des textures avant un hôte Direct3D 11.

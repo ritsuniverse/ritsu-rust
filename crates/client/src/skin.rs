@@ -1,6 +1,8 @@
 use egui::{Color32, ColorImage, Context, Pos2, Rect, TextureHandle, TextureOptions, Vec2, vec2};
 use ritsu_framework::render::Painter;
 mod archive;
+mod components;
+pub use components::{Component, ComponentData, ComponentEdits};
 mod resolve;
 pub use archive::SkinArchive;
 pub(crate) use archive::safe_name;
@@ -90,11 +92,13 @@ pub(super) struct Skin {
     pub combo_prefix: String,
     pub combo_overlap: f32,
     animation_fps: f64,
+    component_fps: HashMap<String, f64>,
+    font_fallback: HashMap<String, String>,
     sprites: HashMap<String, Sprite>,
     numbers: Mutex<Vec<Option<CachedNumber>>>,
     variants: HashMap<String, Vec<String>>,
     animation_counts: HashMap<String, usize>,
-    sounds: BTreeMap<String, Vec<u8>>,
+    pub(crate) sounds: BTreeMap<String, Vec<u8>>,
     pub active: bool,
     report: SkinReport,
     hide_numbers: bool,
@@ -287,7 +291,12 @@ impl Skin {
         if count == 0 {
             return base.to_owned();
         }
-        let index = (elapsed.max(0.) * self.animation_fps / 1000.0) as usize;
+        let fps = self
+            .component_fps
+            .get(base)
+            .copied()
+            .unwrap_or(self.animation_fps);
+        let index = (elapsed.max(0.) * fps / 1000.0) as usize;
         let index = if base.starts_with("hit") {
             index.min(count - 1)
         } else {

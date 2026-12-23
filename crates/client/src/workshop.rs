@@ -1,5 +1,21 @@
 //! Workshop controls stay outside the playfield. Previews never receive live input.
 mod art;
+mod gallery;
+mod samples;
+mod shell;
+use crate::topbar::{self, Destination};
+pub use samples::SoundEdits;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Category {
+    #[default]
+    Gameplay,
+    Circles,
+    Sliders,
+    Spinners,
+    Cursor,
+    Sounds,
+    Elements,
+}
 mod chrome;
 mod history;
 mod preview;
@@ -19,6 +35,8 @@ use std::path::{Path, PathBuf};
 #[derive(Default, Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Sources {
+    pub components: crate::ComponentEdits,
+    pub sounds: SoundEdits,
     pub edits: Edits,
     pub layout: Option<PathBuf>,
     pub prefer_skin: bool,
@@ -36,12 +54,14 @@ impl Gameplay {
         game.skin = Skin::resolve(
             source,
             SkinOptions {
+                components: Some(&sources.components),
                 beatmap: map,
                 beatmap_graphics: map.is_some(),
                 retouches: sources.retouches.as_deref(),
                 ..Default::default()
             },
         )?;
+        sources.sounds.install(&mut game.skin)?;
         let mut layout = HudLayout::load(sources.layout.as_deref(), source, sources.prefer_skin);
         sources.edits.validate()?;
         layout.edits.clone_from(&sources.edits);
@@ -135,7 +155,18 @@ pub struct Panel {
     pub art_mode: bool,
     pub canvas: Canvas,
     history: History,
-    picker: bool,
+    pub category: Category,
+    pub library: bool,
+    pub switch_skin: Option<PathBuf>,
+    pub browse_skin: Option<PathBuf>,
+    pub refresh_skins: bool,
+    pub audition: Option<ritsu_framework::Audition>,
+    pub(crate) navigate: Option<Destination>,
+    pending_switch: Option<PathBuf>,
+    gallery: gallery::Gallery,
+    hud_library: preview::HudLibrary,
+    samples: samples::Library,
+    configure: bool,
     selected: usize,
     multi: Vec<usize>,
     detail: Option<(usize, egui::TextureHandle)>,
@@ -148,6 +179,8 @@ pub struct Panel {
 }
 
 pub struct Project<'a> {
+    pub skins: &'a [PathBuf],
+    pub active_skin: Option<&'a Path>,
     pub items: &'a [Item],
     pub item_view: Option<Rect>,
     pub title: &'a str,
@@ -196,196 +229,233 @@ impl Panel {
         let old_original = self.original;
         let old_map = self.map_preview;
         let before = Snapshot::take(&p);
+        let modal = self.confirm || self.show_report || self.configure;
+        let popup = ctx.memory(|m| m.any_popup_open());
+        let next = topbar::show(ctx, Destination::Workshop, p.title, !modal);
         let shortcuts =
-            !was_full && !self.confirm && !self.show_report && !ctx.wants_keyboard_input();
-        let ctrl = shortcuts && ctx.input(|i| i.modifiers.command);
-        let mut close = shortcuts && key(Key::Escape);
+            !topbar::is_open(ctx) && !was_full && !modal && !popup && !ctx.wants_keyboard_input();
+        let plain = shortcuts && ctx.input(|i| i.modifiers.is_none());
+        let ctrl = shortcuts && ctx.input(|i| i.modifiers.command && !i.modifiers.alt);
+        let mut close = plain && key(Key::Escape);
         if close && self.canvas.cancel(&mut p.sources.edits) {
-            close = false;
-        }
-        if close && self.picker {
-            self.picker = false;
             close = false;
         }
         if close && (self.live_drag.is_some() || self.drag.is_some()) {
             self.changed();
             close = false;
         }
-        if shortcuts && key(Key::Tab) && !self.art_mode {
-            self.picker = !self.picker;
+        if !modal
+            && !popup
+            && !was_full
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab))
+        {
+            self.library = !self.library;
+            ctx.memory_mut(|m| m.stop_text_input());
         }
-        if shortcuts && key(Key::Space) && !self.picker {
+        if plain && key(Key::Space) && !self.library {
             self.playing = !self.playing;
         }
-        let width = ctx.screen_rect().width();
-        let tight = width < 1060.;
-        let surface = if self.alternate {
-            Color32::from_rgb(25, 36, 43)
-        } else {
-            SURFACE
-        };
-        let frame = egui::Frame::NONE.fill(surface).inner_margin(10);
-        egui::TopBottomPanel::top("skin_top")
-            .frame(frame)
-            .show(ctx, |ui| self.header(ui, &p));
-        let actions = egui::TopBottomPanel::bottom("skin_footer")
-            .frame(frame)
-            .show(ctx, |ui| self.footer(ui, &p))
-            .inner;
-        close |= actions.close;
-        if close {
-            if p.dirty {
-                self.confirm = true;
-            } else {
-                intent = Intent::Close;
-            }
-        }
-        if actions.full || (shortcuts && key(Key::F4)) {
-            self.full = true;
-            self.picker = false;
-        }
-        if actions.compare || (shortcuts && key(Key::F3)) {
-            self.original = !self.original;
-            self.changed();
-        }
-        let mut restored = false;
-        if !self.original && !self.confirm {
-            let undo = actions.undo || (ctrl && key(Key::Z) && !ctx.input(|i| i.modifiers.shift));
-            let redo = actions.redo
-                || (ctrl && (key(Key::Y) || key(Key::Z) && ctx.input(|i| i.modifiers.shift)));
-            if undo || redo {
-                restored = self.restore(&mut p, redo);
-            }
-            if ctrl && key(Key::G) && !self.art_mode && !self.canvas.dragging() && !self.picker {
-                if ctx.input(|i| i.modifiers.shift) {
-                    p.sources.edits.ungroup(&self.canvas.selected);
-                } else {
-                    p.sources.edits.group(p.items, &self.canvas.selected);
-                }
-            }
-            if actions.reset || (shortcuts && key(Key::F2)) {
-                if self.art_mode {
-                    if let Some(editor) = &mut p.editor {
-                        editor.reset();
-                    }
-                    p.sources.progress_group = None;
-                    self.select_group(0);
+        let mut regions = Vec::new();
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ctx, |ui| {
+                let shell = shell::Shell::new(ui);
+                self.header(&mut shell.child(ui, "title", shell.title), &p);
+                let actions = self.footer(&mut shell.child(ui, "footer", shell.footer), &p);
+                self.categories(&mut shell.child(ui, "categories", shell.left), &p);
+                self.art_mode = self.category == Category::Elements;
+                if self.art_mode != old_mode {
                     self.changed();
+                }
+                if self.browse_skin.is_some() || self.refresh_skins {
+                    self.gallery.invalidate();
+                    self.samples.invalidate();
+                }
+                if actions.library {
+                    self.library = !self.library;
+                }
+                if !matches!(next, Destination::None | Destination::Workshop) {
+                    self.navigate = Some(next);
+                    close = true;
+                }
+                if self.switch_skin.is_some() && p.dirty {
+                    self.pending_switch = self.switch_skin.take();
+                    self.confirm = true;
+                }
+                if close || actions.close {
+                    if p.dirty {
+                        self.confirm = true;
+                    } else {
+                        intent = Intent::Close;
+                    }
+                }
+                if actions.full || (plain && key(Key::F4)) {
+                    self.full = true;
+                }
+                if actions.compare || (plain && key(Key::F3)) {
+                    self.original = !self.original;
+                    self.changed();
+                }
+                let mut restored = false;
+                if !self.original && !self.confirm {
+                    let undo =
+                        actions.undo || (ctrl && key(Key::Z) && !ctx.input(|i| i.modifiers.shift));
+                    let redo = actions.redo
+                        || (ctrl
+                            && (key(Key::Y) || key(Key::Z) && ctx.input(|i| i.modifiers.shift)));
+                    if undo || redo {
+                        restored = self.restore(&mut p, redo);
+                    }
+                    if ctrl
+                        && key(Key::G)
+                        && self.category == Category::Gameplay
+                        && !self.canvas.dragging()
+                        && !self.library
+                    {
+                        if ctx.input(|i| i.modifiers.shift) {
+                            p.sources.edits.ungroup(&self.canvas.selected);
+                        } else {
+                            p.sources.edits.group(p.items, &self.canvas.selected);
+                        }
+                    }
+                    if actions.reset || (plain && key(Key::F2)) {
+                        if self.category == Category::Sounds {
+                            p.sources.sounds = SoundEdits::default();
+                        } else if self.category != Category::Gameplay
+                            && (self.library || !self.art_mode)
+                        {
+                            self.gallery.reset(self.category, &mut p.sources.components);
+                        } else if self.art_mode {
+                            if let Some(editor) = &mut p.editor {
+                                editor.reset();
+                            }
+                            p.sources.progress_group = None;
+                            self.select_group(0);
+                            self.changed();
+                        } else {
+                            p.sources.edits = Edits::default();
+                            self.canvas.clear();
+                        }
+                    }
+                    if actions.save || (ctrl && key(Key::S)) {
+                        intent = Intent::Save;
+                    }
+                    if actions.export {
+                        intent = Intent::Export;
+                    }
+                }
+                let mut center = shell.child(ui, "centre", shell.center);
+                let mut side = shell.right;
+                if matches!(self.category, Category::Gameplay | Category::Sounds)
+                    || (self.art_mode && !self.library)
+                {
+                    ui.painter().rect_filled(side, 6, SURFACE);
+                    side = side.shrink(10. * crate::controls::scale(ui));
+                }
+                let mut right = shell.child(ui, "inspector", side);
+                if self.library && self.category != Category::Gameplay {
+                    if self.category == Category::Sounds {
+                        self.sound_grid(&mut center, &mut p);
+                    } else {
+                        self.gallery(&mut center, &mut p);
+                    }
                 } else {
-                    p.sources.edits = Edits::default();
+                    regions = self.preview(&mut center, &mut p, &mut intent);
+                }
+                match self.category {
+                    Category::Gameplay => {
+                        right.add_enabled_ui(!self.original, |ui| {
+                            self.hud_inspector(ui, p.items, &mut p.sources.edits)
+                        });
+                    }
+                    Category::Elements if !self.library => {
+                        egui::ScrollArea::vertical().id_salt("inspect_scroll").show(
+                            &mut right,
+                            |ui| {
+                                self.groups(ui, &mut p);
+                                self.art_inspector(ui, &mut p, &mut intent, shortcuts);
+                            },
+                        );
+                    }
+                    Category::Sounds => self.sound_inspector(&mut right, &mut p),
+                    _ => self.component_inspector(&mut right, &mut p),
+                }
+                if self.configure {
+                    let response =
+                        egui::Modal::new(egui::Id::new("source_settings")).show(ctx, |ui| {
+                            ui.set_width(350.);
+                            self.sources(ui, &mut p);
+                            if ui.button("Done").clicked() {
+                                self.configure = false;
+                            }
+                        });
+                    if response.should_close() {
+                        self.configure = false;
+                    }
+                }
+                let after = Snapshot::take(&p);
+                if !restored {
+                    let held = self.canvas.dragging() || ctx.input(|i| i.pointer.primary_down());
+                    self.history.record(before.clone(), &after, held);
+                }
+                if before.sources.layout != after.sources.layout
+                    || before.sources.prefer_skin != after.sources.prefer_skin
+                {
                     self.canvas.clear();
                 }
-            }
-            if actions.save || (ctrl && key(Key::S)) {
-                intent = Intent::Save;
-            }
-            if actions.export {
-                intent = Intent::Export;
-            }
-        }
-        let left = if tight {
-            174.
-        } else {
-            (width * 0.16).clamp(186., 220.)
-        };
-        let right = if tight {
-            238.
-        } else {
-            (width * 0.226).clamp(260., 320.)
-        };
-        if !tight {
-            egui::SidePanel::left("skin_layers")
-                .exact_width(left)
-                .resizable(false)
-                .frame(frame)
-                .show(ctx, |ui| {
-                    egui::ScrollArea::vertical()
-                        .id_salt("left_scroll")
-                        .show(ui, |ui| {
-                            self.categories(ui, &p);
-                            ui.add_space(16.);
-                            if self.art_mode {
-                                self.groups(ui, &mut p);
-                            }
-                            self.sources(ui, &mut p);
-                        });
-                });
-        }
-        egui::SidePanel::right("skin_inspector")
-            .exact_width(right)
-            .resizable(false)
-            .frame(frame)
-            .show(ctx, |ui| {
-                if tight {
-                    self.categories(ui, &p);
-                    ui.add_space(8.);
+                if before.recipe != after.recipe
+                    || before.sources.layout != after.sources.layout
+                    || before.sources.retouches != after.sources.retouches
+                    || before.sources.progress_group != after.sources.progress_group
+                    || before.sources.prefer_skin != after.sources.prefer_skin
+                    || before.sources.components != after.sources.components
+                    || before.sources.sounds != after.sources.sounds
+                    || old_map != self.map_preview
+                    || old_original != self.original
+                {
+                    intent = Intent::Refresh;
                 }
-                if self.art_mode {
-                    egui::ScrollArea::vertical()
-                        .id_salt("inspect_scroll")
-                        .show(ui, |ui| {
-                            if tight {
-                                self.groups(ui, &mut p);
-                            }
-                            self.art_inspector(ui, &mut p, &mut intent, shortcuts);
-                            if tight {
-                                self.sources(ui, &mut p);
-                            }
-                        });
-                } else {
-                    if tight {
-                        ui.collapsing("Layout sources", |ui| self.sources(ui, &mut p));
-                    }
-                    ui.add_enabled_ui(!self.original, |ui| {
-                        self.hud_inspector(ui, p.items, &mut p.sources.edits)
-                    });
+                if before != after {
+                    ctx.request_repaint();
                 }
             });
-        if old_mode != self.art_mode {
-            self.picker = false;
-            self.changed();
-        }
-        let regions = self.preview(ctx, &mut p, &mut intent);
-        let after = Snapshot::take(&p);
-        if !restored {
-            let held = self.canvas.dragging() || ctx.input(|i| i.pointer.primary_down());
-            self.history.record(before.clone(), &after, held);
-        }
-        if before.sources.layout != after.sources.layout
-            || before.sources.prefer_skin != after.sources.prefer_skin
-        {
-            self.canvas.clear();
-        }
-        if before.recipe != after.recipe
-            || before.sources.layout != after.sources.layout
-            || before.sources.retouches != after.sources.retouches
-            || before.sources.progress_group != after.sources.progress_group
-            || before.sources.prefer_skin != after.sources.prefer_skin
-            || old_map != self.map_preview
-            || old_original != self.original
-        {
-            intent = Intent::Refresh;
-        }
-        if before != after {
-            ctx.request_repaint();
-        }
         if self.confirm {
             let response = egui::Modal::new(egui::Id::new("exit_workshop")).show(ctx, |ui| {
-                ui.heading("Save changes before leaving?");
+                ui.heading(if self.pending_switch.is_some() {
+                    "Save changes before switching skins?"
+                } else {
+                    "Save changes before leaving?"
+                });
                 ui.horizontal(|ui| {
                     if ui.button("Cancel").clicked() {
                         self.confirm = false;
                     }
                     if ui.button("Discard").clicked() {
-                        intent = Intent::Close;
+                        self.confirm = false;
+                        self.switch_skin = self.pending_switch.take();
+                        if self.switch_skin.is_none() {
+                            intent = Intent::Close;
+                        }
                     }
-                    if ui.button("Save and leave").clicked() {
-                        intent = Intent::SaveAndClose;
+                    if ui.button("Save and continue").clicked() {
+                        self.confirm = false;
+                        self.switch_skin = self.pending_switch.take();
+                        intent = if self.switch_skin.is_some() {
+                            Intent::Save
+                        } else {
+                            Intent::SaveAndClose
+                        };
                     }
                 });
             });
-            if response.should_close() || intent == Intent::SaveAndClose {
+            if response.should_close() {
                 self.confirm = false;
+            }
+            if !self.confirm {
+                self.pending_switch = None;
+                if !matches!(intent, Intent::Close | Intent::SaveAndClose) {
+                    self.navigate = None;
+                }
             }
         }
         if self.show_report {
