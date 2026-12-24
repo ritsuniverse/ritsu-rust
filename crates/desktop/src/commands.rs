@@ -1,6 +1,7 @@
 //! Local command palette adapted from RitsuCommandRegistry (MIT).
 use super::*;
 use egui::{Color32, Modifiers};
+use ritsu_client::shortcuts::{consume, Command};
 use ritsu_contracts::{CaptureMode as Mode, ProfileAction, QueueAction as Q};
 mod modes;
 mod native_files;
@@ -320,6 +321,12 @@ impl Palette {
     }
 }
 impl App {
+    pub(super) fn open_palette(&mut self) {
+        self.commands = Palette {
+            open: true,
+            ..Default::default()
+        };
+    }
     pub(super) fn commands_frame(&mut self, ctx: &Context, audio: &mut Audio) -> bool {
         if self.screen != Screen::Select
             || self.launch.is_some()
@@ -329,12 +336,13 @@ impl App {
             self.commands.open = false;
             return false;
         }
+        // The top bar opens it with the other key.
         let toggle = ctx.input_mut(|i| {
             i.modifiers.ctrl
                 && i.modifiers.shift
                 && !i.modifiers.alt
                 && i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::P)
-        });
+        }) || self.commands.open && consume(ctx, Command::Find);
         if toggle && self.commands.open {
             self.commands.open = false;
             return true;
@@ -343,10 +351,7 @@ impl App {
             if !toggle || !self.ui.commands_available(ctx) {
                 return false;
             }
-            self.commands = Palette {
-                open: true,
-                ..Default::default()
-            };
+            self.open_palette();
             ctx.memory_mut(|m| m.close_popup());
         }
         ritsu_client::underlay(ctx, || self.draw(ctx));
@@ -392,12 +397,12 @@ impl App {
             }
             Choice::NativeMark(id, file) => {
                 self.toggle_native_mark(&id, &file)?;
-                self.ui.notify("Score marks updated".into());
+                self.ui.note("Score marks updated".into());
                 return Ok(None);
             }
             Choice::Mark(i) => {
                 self.toggle_mark(i)?;
-                self.ui.notify("Score marks updated".into());
+                self.ui.note("Score marks updated".into());
                 return Ok(None);
             }
             Choice::Score(i) => {
@@ -427,7 +432,7 @@ impl App {
                                 .parse()
                                 .map_err(|_| "Enter playback speed, e.g. /rate 1.15")?,
                         )?;
-                        self.ui.notify(format!("Speed · {:.2}×", self.mode_rate()));
+                        self.ui.note(format!("Speed · {:.2}×", self.mode_rate()));
                     }
                     return Ok(None);
                 }
@@ -589,6 +594,35 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_key_of_the_bar_opens_and_closes_the_search() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().into(), None).unwrap();
+        let mut audio = Audio::default();
+        let ctx = Context::default();
+        app.ui.home();
+        for open in [true, false, true] {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280., 720.),
+                )),
+                modifiers: Modifiers::CTRL,
+                events: [true, false]
+                    .map(|pressed| egui::Event::Key {
+                        key: Key::K,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                        modifiers: Modifiers::CTRL,
+                    })
+                    .into(),
+                ..Default::default()
+            };
+            let _ = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
+            assert_eq!(app.commands.open, open);
+        }
+    }
     #[test]
     fn projected_find_and_queue_use_the_visible_library() {
         let dir = tempfile::tempdir().unwrap();

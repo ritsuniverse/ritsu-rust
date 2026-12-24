@@ -22,6 +22,11 @@ impl<'a> Entry<'a> {
             apart: false,
         }
     }
+    /// Below a line.
+    pub const fn apart(mut self) -> Self {
+        self.apart = true;
+        self
+    }
     /// Removes something: in red, below a line.
     pub const fn danger(mut self) -> Self {
         self.danger = true;
@@ -119,7 +124,7 @@ impl Menu {
                             pos2(panel.left() + 1.4 * u, y + 0.5 * u),
                             pos2(panel.right() - 1.4 * u, y + 0.6 * u),
                         );
-                        p.rect_filled(line, 0., Color32::from_white_alpha(31));
+                        p.rect_filled(line, 0., Color32::from_rgba_premultiplied(31, 31, 31, 31));
                         y += LINE * u;
                     }
                     let rect = Rect::from_min_max(

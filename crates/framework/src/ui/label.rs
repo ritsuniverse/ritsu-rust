@@ -69,6 +69,28 @@ impl Label {
         vec2(width / dpi, self.line_height())
     }
 
+    /// Several lines no wider than `width`. A word that is too long is cut.
+    pub fn lines(self, ctx: &Context, text: &str, width: f32) -> Vec<String> {
+        let fits = |line: &str| self.measure(ctx, line).x <= width;
+        let mut lines = vec![];
+        for mut line in super::kit::wrap(text, fits) {
+            while !fits(&line) {
+                let ends = line.char_indices().map(|(i, _)| i).skip(1);
+                // At least one letter, even in no room at all.
+                let first = line.chars().next().map_or(0, char::len_utf8);
+                let end = ends.take_while(|&i| fits(&line[..i])).last();
+                let rest = line.split_off(end.unwrap_or(first));
+                lines.push(std::mem::replace(&mut line, rest));
+                if line.is_empty() {
+                    break;
+                }
+            }
+            lines.push(line);
+        }
+        lines.retain(|line| !line.is_empty());
+        lines
+    }
+
     fn style(&self, dpi: f32) -> Style {
         Style::new(self.size * dpi, self.weight, self.tabular)
     }

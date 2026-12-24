@@ -222,6 +222,8 @@ pub enum Action {
     Precalc(PrecalcAction),
     Folder(PathBuf),
     ImportOsz(PathBuf),
+    /// Remembered at once, without a word to the player.
+    Bar(Bar),
     LinkLazer(PathBuf),
     RefreshLazer,
     UnlinkLazer,
@@ -238,6 +240,10 @@ pub enum Action {
     Favorite(usize),
     Collection(collections::Edit),
     Play,
+    /// Open the search for everything: screens, beatmaps, commands.
+    Palette,
+    /// Select this beatmap and start it.
+    PlayRow(usize),
     Retry,
     Resume,
     Pause,
@@ -255,6 +261,44 @@ pub enum Action {
     ReplayStep(bool),
     ReplayReview(ReviewCommand),
     ReplayOptions(Settings),
+}
+/// What the clock of the top bar shows. A click goes to the next one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Clock {
+    #[default]
+    Full,
+    /// Time and running time, without the dial.
+    Run,
+    Digital,
+    Analog,
+}
+impl Clock {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Analog => Self::Full,
+            Self::Full => Self::Run,
+            Self::Run => Self::Digital,
+            Self::Digital => Self::Analog,
+        }
+    }
+}
+/// How the player left the top bar and its music player.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Bar {
+    pub clock: Clock,
+    pub shuffle: bool,
+    /// Whether the music player shows its list.
+    pub playlist: bool,
+}
+impl Default for Bar {
+    fn default() -> Self {
+        Self {
+            clock: Clock::Full,
+            shuffle: true,
+            playlist: false,
+        }
+    }
 }
 #[derive(Clone, Debug)]
 pub enum Kind {
@@ -449,6 +493,7 @@ pub struct Settings {
     pub menu_motion: bool,
     /// Movements and fades of the interface end at once. Gameplay is unchanged.
     pub reduce_motion: bool,
+    pub bar: Bar,
     pub menu_tips: bool,
     /// Main menu buttons one under the other instead of side by side.
     pub menu_stacked: bool,
@@ -619,6 +664,7 @@ impl Default for Settings {
             hide_toolbar: false,
             menu_motion: true,
             reduce_motion: false,
+            bar: Bar::default(),
             menu_tips: true,
             menu_stacked: false,
             exit_hold_ms: 200,

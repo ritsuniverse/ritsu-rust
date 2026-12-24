@@ -120,7 +120,7 @@ impl App {
             (lib, self.link.root.clone(), self.native_folder.clone())
         });
         self.files.dir = dir.clone();
-        self.ui.notify("Opening local replay…".into());
+        self.ui.say("Opening local replay…".into());
         self.files.job = Some(std::thread::spawn(move || {
             let score = attempt(&dir, mode, &id, &filename)?;
             let source = if let Some((lib, link, folder)) = fallback {

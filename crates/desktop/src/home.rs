@@ -96,7 +96,7 @@ impl App {
             .map_err(|e| e.to_string())
             .and_then(|bytes| atomic(&self.lib.dir.join(FILE), &bytes));
         if let Err(e) = saved {
-            self.ui.notify(format!("Could not remember this play. {e}"));
+            self.ui.warn(format!("Could not remember this play. {e}"));
         }
         self.home.attempt = Some(attempt);
         self.home.read = true;
@@ -158,7 +158,7 @@ impl App {
             .ok_or_else(|| ritsu_lang::tr("continue.missing"))?;
         if what == Resume::Queue {
             self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![last.row]), audio)?;
-            self.ui.notify(ritsu_lang::tr("continue.added").into());
+            self.ui.say(ritsu_lang::tr("continue.added").into());
             return Ok(());
         }
         self.command(Action::Select(last.row), audio)?;
@@ -195,12 +195,19 @@ impl App {
         let next = self
             .home
             .ended(self.selected, status)
-            .then(|| ritsu_client::next_track(&self.lib.maps, self.selected, false))
+            .then(|| {
+                self.ui.next_song(
+                    &self.lib.maps,
+                    self.link.revision,
+                    self.selected,
+                    self.settings.bar.shuffle,
+                )
+            })
             .flatten();
         if let Some(next) = next {
             self.preview.play_from_start();
             if let Err(e) = self.command(Action::Select(next), audio) {
-                self.ui.notify(e);
+                self.ui.warn(e);
             }
         }
     }
@@ -231,6 +238,32 @@ mod tests {
             .info
             .duration_ms
             / 2.
+    }
+
+    #[test]
+    fn choices_of_the_bar_are_kept_without_a_word() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        let bar = ritsu_contracts::Bar {
+            clock: ritsu_contracts::Clock::Analog,
+            shuffle: false,
+            playlist: true,
+        };
+        app.command(Action::Bar(bar.clone()), &mut Audio::default())
+            .unwrap();
+        assert_eq!(app.ui.unread(), 0);
+        let saved = crate::settings::load(&app.lib.dir).unwrap();
+        assert_eq!(saved.bar, bar);
+    }
+
+    #[test]
+    fn a_new_beatmap_starts_from_its_notice() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        app.command(Action::PlayRow(1), &mut Audio::default())
+            .unwrap();
+        assert_eq!(app.selected, 1);
+        assert!(app.launch.is_some());
     }
 
     #[test]

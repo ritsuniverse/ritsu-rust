@@ -101,7 +101,7 @@ pub(super) fn place(screen: Rect, control: Rect, size: egui::Vec2, u: f32) -> Re
     Rect::from_min_size(pos2(x, y), size)
 }
 
-pub(super) fn wrap(text: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
+pub(in super::super) fn wrap(text: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.lines() {
         let mut line = String::new();

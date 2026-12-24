@@ -81,7 +81,7 @@ impl App {
         }
         let bits = parse_mods(mode, args)?;
         self.set_mode_bits(bits);
-        self.ui.notify(format!("{mode:?} · {}", label(mode, bits)));
+        self.ui.note(format!("{mode:?} · {}", label(mode, bits)));
         Ok(None)
     }
     pub(super) fn native_fc(&self, p: &Play, path: &std::path::Path) -> Result<Report, String> {

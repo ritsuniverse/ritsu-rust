@@ -3,7 +3,7 @@ use egui::{Id, Rect, Sense, Ui, vec2};
 
 /// Scroll position that glides to its target, with a thin bar to drag.
 #[derive(Clone, Copy, Default)]
-pub(super) struct Scroll {
+pub struct Scroll {
     offset: f32,
     target: f32,
     grab: f32,
@@ -25,6 +25,12 @@ impl Scroll {
     /// Bring a part of the content into view.
     pub fn reveal(&mut self, top: f32, bottom: f32, view: f32) {
         self.target = self.target.min(top).max(bottom - view);
+    }
+
+    /// There at once.
+    pub fn set(&mut self, offset: f32) {
+        self.target = offset;
+        self.offset = offset;
     }
 
     pub fn jump(&mut self) {

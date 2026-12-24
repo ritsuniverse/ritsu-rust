@@ -166,7 +166,7 @@ impl App {
     pub(super) fn open_analysis(&mut self, simulate: bool, compare: bool) {
         match Panel::load(self, simulate, compare) {
             Ok(p) => self.analysis = Some(p),
-            Err(e) => self.ui.notify(e),
+            Err(e) => self.ui.warn(e),
         }
     }
     pub(super) fn analysis_frame(&mut self, ctx: &Context) {

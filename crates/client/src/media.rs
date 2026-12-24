@@ -1,10 +1,20 @@
-use egui::{RichText, Ui};
+pub(crate) mod player;
+pub(crate) mod playlist;
+#[cfg(test)]
+mod tests;
+use crate::notices::About;
 use ritsu_contracts::{Action, MapInfo, View};
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Transport {
     Start,
     Toggle,
     Seek(f64),
+}
+/// The master volume, from the top bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Volume {
+    Set(f32),
+    Mute,
 }
 pub(crate) struct Levels(pub [f32; crate::BARS]);
 impl Default for Levels {
@@ -18,7 +28,9 @@ pub(crate) struct Media {
     pub(crate) beat: Option<ritsu_contracts::home::Beat>,
     pub(crate) levels: Levels,
     request: Option<Transport>,
-    entries: std::collections::VecDeque<String>,
+    volume: Option<Volume>,
+    pub(crate) muted: bool,
+    playlist: playlist::Playlist,
     last_error: Option<String>,
     history: ListeningHistory,
 }
@@ -77,10 +89,79 @@ impl crate::Client {
         );
     }
 
+    /// Something happened: a card in the corner, then the list of the bell.
     pub fn notify(&mut self, message: String) {
-        if !message.trim().is_empty() {
-            self.media.entries.truncate(49);
-            self.media.entries.push_front(message);
+        self.notices.add(About::Message(message), false);
+    }
+    /// The player already sees it on the screen: only in the list.
+    pub fn note(&mut self, message: String) {
+        self.notices.add(About::Message(message), true);
+    }
+    /// Only passes in the corner.
+    pub fn say(&mut self, text: String) {
+        self.notices.say(text);
+    }
+    /// Something went wrong.
+    pub fn warn(&mut self, message: String) {
+        self.notices.add(About::Problem(message), false);
+    }
+    /// Notices that the player did not see yet.
+    pub fn unread(&self) -> usize {
+        self.notices.unread()
+    }
+    pub fn take_volume(&mut self) -> Option<Volume> {
+        self.media.volume.take()
+    }
+    pub fn set_muted(&mut self, muted: bool) {
+        self.media.muted = muted;
+    }
+
+    /// Keeps the playing order in step with the library and its collections.
+    fn follow_songs(&mut self, view: &View<'_>) {
+        self.media.playlist.update(
+            view.library_revision as u32,
+            view.maps,
+            &self.search_index.named,
+            view.selected,
+            view.settings.bar.shuffle,
+        );
+    }
+    /// The song after this one, when it ends.
+    pub fn next_song(
+        &mut self,
+        maps: &[MapInfo],
+        revision: u64,
+        selected: usize,
+        shuffle: bool,
+    ) -> Option<usize> {
+        let named = &self.search_index.named;
+        let list = &mut self.media.playlist;
+        list.update(revision as u32, maps, named, selected, shuffle);
+        list.step(maps, selected, false)
+    }
+    fn has_other_songs(&self, view: &View<'_>) -> bool {
+        self.media
+            .playlist
+            .step(view.maps, view.selected, false)
+            .is_some()
+    }
+    /// The next song, or the one before. Five seconds in, going back starts
+    /// the current one again.
+    pub(crate) fn change_song(&mut self, view: &View<'_>, back: bool, action: &mut Action) {
+        self.follow_songs(view);
+        let selected = view.selected;
+        if back && self.media.status.is_some_and(|(at, ..)| at >= 5.) {
+            self.media.request = Some(Transport::Start);
+            return;
+        }
+        let heard = back
+            .then(|| self.media.history.previous(view.maps, selected))
+            .flatten();
+        let next = heard.or_else(|| self.media.playlist.step(view.maps, selected, back));
+        if let Some(next) = next {
+            self.media.start(next, selected, action);
+            let history = &mut self.media.history;
+            history.returning = heard.filter(|&i| history.playing != Some(i));
         }
     }
     pub fn set_transport(&mut self, status: Option<(f64, f64, bool)>) {
@@ -102,8 +183,25 @@ impl crate::Client {
         if self.media.last_error.as_deref() != error {
             self.media.last_error = error.map(str::to_owned);
             if let Some(e) = error {
-                self.notify(e.to_owned())
+                self.warn(e.to_owned());
             }
+        }
+    }
+}
+impl Media {
+    pub(crate) fn request(&mut self, what: Transport) {
+        self.request = Some(what);
+    }
+    /// Nothing to hear.
+    pub(crate) fn still(&self) -> bool {
+        self.status.is_none_or(|(_, _, paused)| paused)
+    }
+    /// Plays this row from its beginning.
+    fn start(&mut self, row: usize, selected: usize, action: &mut Action) {
+        self.history.returning = None;
+        self.request = Some(Transport::Start);
+        if row != selected {
+            *action = Action::Select(row);
         }
     }
 }
@@ -111,156 +209,5 @@ fn same(a: &MapInfo, b: &MapInfo) -> bool {
     match (&a.catalogue.set_id, &b.catalogue.set_id) {
         (Some(x), Some(y)) if !x.is_empty() && x != "0" && x != "-1" => x == y,
         _ => a.artist == b.artist && a.title == b.title,
-    }
-}
-fn tracks(maps: &[MapInfo], i: usize, prev: bool) -> impl Iterator<Item = usize> + '_ {
-    (1..maps.len()).map(move |d| {
-        if prev {
-            (i + maps.len() - d) % maps.len()
-        } else {
-            (i + d) % maps.len()
-        }
-    })
-}
-pub fn next_track(maps: &[MapInfo], i: usize, prev: bool) -> Option<usize> {
-    let current = maps.get(i)?;
-    tracks(maps, i, prev).find(|&j| !same(current, &maps[j]))
-}
-#[test]
-fn notification_history_is_bounded_and_repeated_frames_do_not_duplicate_errors() {
-    let mut client = crate::Client::default();
-    for n in 0..55 {
-        client.notify(n.to_string());
-    }
-    client.observe_error(Some("load failed"));
-    client.observe_error(Some("load failed"));
-    assert_eq!(client.media.entries.len(), 50);
-    assert_eq!(client.media.entries[0], "load failed");
-    assert_eq!(client.media.entries[1], "54");
-    client.set_transport(Some((12.3, 95., true)));
-    client.media.request = Some(Transport::Seek(27.));
-    assert!(matches!(
-        client.take_transport(),
-        Some(Transport::Seek(27.))
-    ));
-    assert!(client.take_transport().is_none());
-}
-fn clock(t: f64) -> String {
-    let t = t as u64;
-    format!("{}:{:02}", t / 60, t % 60)
-}
-pub(crate) struct Panel<'a, 'v> {
-    pub media: &'a mut Media,
-    pub view: &'a View<'v>,
-    pub action: &'a mut Action,
-}
-impl Panel<'_, '_> {
-    pub fn notifications(&mut self, ui: &mut Ui) {
-        let list = &mut self.media.entries;
-        if list.is_empty() {
-            ui.label("No recent notifications");
-            return;
-        }
-        if ui.button("Clear all").clicked() {
-            list.clear();
-        }
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            for msg in list {
-                ui.separator();
-                ui.add(egui::Label::new(msg.as_str()).wrap());
-                ui.add_space(8.);
-            }
-        });
-    }
-    pub fn music(&mut self, ui: &mut Ui, s: f32) {
-        let maps = self.view.maps;
-        let i = self.view.selected;
-        let Some(now) = maps.get(i) else {
-            ui.label("No beatmap selected");
-            return;
-        };
-        ui.label(RichText::new(&now.title).size(16. * s).strong());
-        ui.label(&now.artist);
-        let status = self.media.status;
-        if let Some((mut t, len, _)) = status {
-            ui.spacing_mut().slider_width = ui.available_width();
-            let response = ui.add(egui::Slider::new(&mut t, 0.0..=len).show_value(false));
-            if response.changed() {
-                self.media.request = Some(Transport::Seek(t));
-            }
-            ui.label(format!("{}   /   {}", clock(t), clock(len)));
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(100));
-        } else {
-            ui.weak("Audio unavailable or loading");
-        }
-        ui.horizontal(|ui| {
-            for (dir, label) in [
-                (Some(true), "Previous"),
-                (
-                    None,
-                    if status.is_some_and(|p| p.2) {
-                        "Play"
-                    } else {
-                        "Pause"
-                    },
-                ),
-                (Some(false), "Next"),
-            ] {
-                let previous = if dir == Some(true) {
-                    self.media.history.previous(maps, i)
-                } else {
-                    None
-                };
-                let target = previous.or_else(|| dir.and_then(|prev| next_track(maps, i, prev)));
-                if ui
-                    .add_enabled(
-                        if dir.is_none() {
-                            status.is_some()
-                        } else {
-                            target.is_some()
-                        },
-                        egui::Button::new(label).min_size(egui::vec2(73. * s, 28. * s)),
-                    )
-                    .clicked()
-                {
-                    if let Some(j) = target {
-                        self.media.history.returning =
-                            previous.filter(|&j| self.media.history.playing != Some(j));
-                        self.media.request = Some(Transport::Start);
-                        *self.action = Action::Select(j)
-                    } else {
-                        self.media.request = Some(Transport::Toggle)
-                    }
-                }
-            }
-        });
-        ui.separator();
-        ui.label(RichText::new("Up next").strong().color(crate::theme::PINK));
-        let mut seen = vec![i];
-        for j in tracks(maps, i, false) {
-            if seen.iter().any(|&k| same(&maps[k], &maps[j])) {
-                continue;
-            }
-            seen.push(j);
-            if ui
-                .add(
-                    egui::Button::new(format!("{}  ·  {}", maps[j].title, maps[j].artist))
-                        .truncate()
-                        .frame(false),
-                )
-                .clicked()
-            {
-                self.media.history.returning = None;
-                self.media.request = Some(Transport::Start);
-                *self.action = Action::Select(j)
-            }
-            if seen.len() == 6 {
-                break;
-            }
-        }
-        if seen.len() == 1 {
-            ui.weak("No other tracks");
-        }
     }
 }

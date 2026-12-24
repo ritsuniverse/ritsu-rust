@@ -34,10 +34,9 @@ fn key() -> Id {
     Id::new("ritsu-open-list")
 }
 
-/// Whether a list is open anywhere.
-fn current(ui: &Ui) -> Option<Open> {
-    let pass = ui.ctx().cumulative_pass_nr();
-    ui.data(|d| d.get_temp::<Open>(key()))
+fn current(ctx: &egui::Context) -> Option<Open> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<Open>(key()))
         .filter(|open| open.pass + 1 >= pass)
 }
 
@@ -47,6 +46,11 @@ impl<'a> Select<'a> {
             options,
             disabled: &[],
         }
+    }
+
+    /// Whether any of them shows its list, over everything else.
+    pub fn is_open(ctx: &egui::Context) -> bool {
+        current(ctx).is_some()
     }
 
     /// Shown but not selectable.
@@ -91,7 +95,7 @@ impl<'a> Select<'a> {
         let before = *selected;
         let shape = |fill| Panel::new(fill).rounded(0.7 * u);
         let hit = press(ui, id, &shape(CONTROL), rect);
-        let mut open = current(ui).filter(|open| open.owner == id);
+        let mut open = current(ctx).filter(|open| open.owner == id);
         let now = ctx.input(|i| i.time);
         if hit.focused {
             let down = ui.input_mut(|i| {

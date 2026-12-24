@@ -26,9 +26,33 @@ pub const NOTE: Drawing = Drawing(
     "M9 18V5l11-2v13M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0ZM20 16a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0Z",
 );
 pub const TRASH: Drawing = Drawing("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13");
+pub const HOUSE: Drawing = Drawing("M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6");
+pub const DOWNLOAD: Drawing = Drawing("M12 4v11M7.5 11l4.5 4.5L16.5 11M4 20h16");
+pub const SEARCH: Drawing =
+    Drawing("M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM15.3 15.3 21 21");
+pub const BELL: Drawing = Drawing("M6 16V10.5a6 6 0 0 1 12 0V16l2 2.5H4ZM10 21h4");
+pub const USER: Drawing =
+    Drawing("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21c.5-4.5 3.5-6.5 8-6.5s7.5 2 8 6.5");
+pub const CHECK: Drawing = Drawing("M4.5 12.5 10 18 20 6.5");
+pub const PLUS: Drawing = Drawing("M12 5v14M5 12h14");
+pub const GLOBE: Drawing = Drawing(
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9s1.2-6.4 3.8-9",
+);
+pub const PAUSE: Drawing = Drawing("M8 5v14M16 5v14");
+pub const NEXT: Drawing = Drawing("M5 5v14l10-7ZM18.5 5v14");
+pub const PREVIOUS: Drawing = Drawing("M19 5v14L9 12ZM5.5 5v14");
+pub const SHUFFLE: Drawing =
+    Drawing("M3 7h3.5L16 17h5M18 14l3 3-3 3M3 17h3.5l2.7-2.8M13 10l3-3h5M18 4l3 3-3 3");
+pub const LIST: Drawing = Drawing("M8 6h13M8 12h13M8 18h13M3.5 6h.5M3.5 12h.5M3.5 18h.5");
+pub const SOUND: Drawing =
+    Drawing("M4 9.5v5h3.5L12 19V5L7.5 9.5ZM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11");
+pub const MUTE: Drawing = Drawing("M4 9.5v5h3.5L12 19V5L7.5 9.5ZM16 9.5l5 5M21 9.5l-5 5");
+pub const WARNING: Drawing = Drawing("M12 4 2.5 20h19ZM12 10v5M12 17.5v.1");
 #[cfg(test)]
 const ALL: &[Drawing] = &[
     GEAR, BACK, FOLDER, BRUSH, CROSS, PENCIL, RINGS, WINDOW, WAND, BULB, PLAY, QUEUE, NOTE, TRASH,
+    HOUSE, DOWNLOAD, SEARCH, BELL, USER, CHECK, PLUS, GLOBE, PAUSE, NEXT, PREVIOUS, SHUFFLE, LIST,
+    SOUND, MUTE, WARNING,
 ];
 
 impl Drawing {

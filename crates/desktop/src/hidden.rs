@@ -67,7 +67,7 @@ impl App {
         });
         self.hidden.synced = Some(key);
         if let Err(e) = &rows {
-            self.ui.notify(e.clone())
+            self.ui.warn(e.clone())
         }
         self.ui.hidden_difficulties(rows.unwrap_or_default());
     }

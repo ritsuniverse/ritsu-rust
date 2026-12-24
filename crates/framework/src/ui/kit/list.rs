@@ -9,6 +9,7 @@ pub struct List {
     rows: usize,
     height: f32,
     gap: f32,
+    reveal: Option<usize>,
 }
 
 /// How a row should look.
@@ -22,6 +23,7 @@ pub struct Listed {
 /// What the player did with the list this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Picked {
+    pub clicked: Option<usize>,
     /// Enter or a double click.
     pub opened: Option<usize>,
     /// Right click, for a menu.
@@ -31,7 +33,18 @@ pub struct Picked {
 
 impl List {
     pub const fn new(rows: usize, height: f32, gap: f32) -> Self {
-        Self { rows, height, gap }
+        Self {
+            rows,
+            height,
+            gap,
+            reveal: None,
+        }
+    }
+
+    /// Bring this row to the middle, for the frame where it matters.
+    pub const fn reveal(mut self, row: Option<usize>) -> Self {
+        self.reveal = row;
+        self
     }
 
     pub fn show(
@@ -94,6 +107,10 @@ impl List {
             }
         }
         let content = (self.rows as f32 * step - self.gap).max(0.);
+        if let Some(row) = self.reveal {
+            let top = row as f32 * step + 0.5 * (self.height - rect.height());
+            scroll.set(top.clamp(0., (content - rect.height()).max(0.)));
+        }
         scroll.update(ui, id, rect, content, u);
         let top = rect.top() - scroll.offset();
         let at = |pointer: egui::Pos2| {
@@ -106,6 +123,7 @@ impl List {
         if let Some(row) = hit.interact_pointer_pos().and_then(at) {
             if hit.clicked_by(PointerButton::Primary) {
                 *selected = row;
+                picked.clicked = Some(row);
             }
             if hit.double_clicked() {
                 picked.opened = Some(row);

@@ -343,7 +343,7 @@ impl App {
         if let Some(record) = replay {
             self.watch(audio, record)?;
         } else {
-            self.ui.notify("Beatmap opened".into());
+            self.ui.note("Beatmap opened".into());
         }
         Ok(())
     }
@@ -356,11 +356,10 @@ impl App {
                 .unwrap()
                 .join()
                 .unwrap_or_else(|_| Err("Export interrupted".into()));
-            self.ui.notify(
-                result
-                    .map(|p| format!("Replay saved · {}", p.display()))
-                    .unwrap_or_else(|e| e),
-            );
+            match result {
+                Ok(path) => self.ui.notify(format!("Replay saved · {}", path.display())),
+                Err(e) => self.ui.warn(e),
+            }
         }
         if self.files.dir != self.lib.dir {
             self.files.paths.clear();
@@ -401,7 +400,7 @@ impl App {
                 .unwrap_or_else(|_| Err("File import interrupted".into()))
                 .and_then(|v| self.accept_file(v, audio));
             if let Err(e) = result {
-                self.ui.notify(e);
+                self.ui.warn(e);
             }
             return;
         }
@@ -417,7 +416,7 @@ impl App {
         match suffix.as_str() {
             "osk" => {
                 if let Err(e) = self.command(Action::Skin(Some(path)), audio) {
-                    self.ui.notify(e)
+                    self.ui.warn(e)
                 }
             }
             "osu" => {
@@ -445,12 +444,12 @@ impl App {
                 let mut lib = Library::new(dir);
                 lib.files = self.lib.files.clone();
                 lib.linked = self.lib.linked.clone();
-                self.ui.notify("Looking up replay difficulty…".into());
+                self.ui.say("Looking up replay difficulty…".into());
                 self.files.job = Some(std::thread::spawn(move || open_replay(&path, lib)));
             }
             _ => self
                 .ui
-                .notify("Drop .osk, .osu, .osz, .osr or .orr files".into()),
+                .warn("Drop .osk, .osu, .osz, .osr or .orr files".into()),
         }
     }
 }

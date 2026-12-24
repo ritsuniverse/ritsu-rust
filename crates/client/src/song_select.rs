@@ -3,7 +3,7 @@ use ritsu_contracts::profiles::Ruleset;
 mod geometry;
 pub(crate) use geometry::mode_x;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 use crate::presentation::{lazer, stable as classic};
 use crate::select_skin::Part;
 use controls::{Icon, caption, plate};
@@ -63,12 +63,13 @@ impl Client {
         let modes_were_open = self.song.modes;
         let close_mode_mods =
             !standard && self.song.mods_open && shortcuts::Command::Mods.once(ctx);
-        let blocked = self.settings_open()
+        let covered = self.settings_open()
             || self.queue.open
             || self.data_source.open
             || self.collections_open()
-            || self.song.modal()
-            || topbar::is_open(ctx);
+            || self.song.modal();
+        // A panel of the bar takes the pointer and the keys, but darkens nothing.
+        let blocked = covered || topbar::is_open(ctx);
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
@@ -95,7 +96,7 @@ impl Client {
                         ritsu_framework::ui::motion::out_quint(age / 0.3).max(0.001),
                     );
                 }
-                if blocked {
+                if covered {
                     ui.disable();
                 }
                 let visible = |slot| settings.placement(slot).visible;
@@ -215,7 +216,7 @@ impl Client {
                 }
                 if !standard && visible(Slot::Ranking) {
                     let mut panel = region(ui, "mode-controls", ranking);
-                    if blocked || view.lazer_busy {
+                    if covered || view.lazer_busy {
                         panel.disable();
                     }
                     if self.mode.strip(
@@ -519,7 +520,7 @@ impl Client {
                             TEXT,
                         );
                         if !blocked && classic::hotspot(ui, profile, "Profile", artwork) {
-                            topbar::open_profile(ctx);
+                            *action = Action::PlayerProfile;
                         }
                     }
                     if click(Cmd::Settings, "Settings") {

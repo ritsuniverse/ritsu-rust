@@ -131,7 +131,7 @@ impl App {
                 };
                 if name == "mods load" {
                     self.set_mode_config(list[i].bits()?, list[i].rate)?;
-                    self.ui.notify(format!("Loaded {}", list[i].name));
+                    self.ui.note(format!("Loaded {}", list[i].name));
                     return Ok(None);
                 }
                 format!("Deleted {}", list.remove(i).name)
@@ -143,7 +143,7 @@ impl App {
             return Err("Preset file exceeds 4 MiB".into());
         }
         atomic(&path, &data)?;
-        self.ui.notify(message);
+        self.ui.note(message);
         Ok(None)
     }
     pub(super) fn import_native_files(&mut self, mode: Ruleset) -> Result<Option<Report>, String> {

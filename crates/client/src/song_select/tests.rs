@@ -1,7 +1,11 @@
 use super::*;
 use ritsu_contracts::{Settings, Stats, interface::Placement};
 
-fn select_view<'a>(maps: &'a [MapInfo], settings: &'a Settings, stats: &'a Stats) -> View<'a> {
+pub(crate) fn select_view<'a>(
+    maps: &'a [MapInfo],
+    settings: &'a Settings,
+    stats: &'a Stats,
+) -> View<'a> {
     View {
         retries: 0,
         failure_progress: None,
@@ -54,7 +58,7 @@ fn select_view<'a>(maps: &'a [MapInfo], settings: &'a Settings, stats: &'a Stats
     }
 }
 
-fn fixture_map() -> MapInfo {
+pub(crate) fn fixture_map() -> MapInfo {
     MapInfo {
         catalogue: Default::default(),
         source: String::new(),
@@ -251,11 +255,8 @@ fn stable_controls_follow_their_artwork_after_resize() {
         click(&mut client, 600., 100.);
         assert!(!client.song.modes);
         client.settings = Default::default();
-        click(&mut client, 740., -55.);
-        assert!(topbar::is_open(&ctx), "profile {size:?}");
-        assert!(!client.settings_open());
-        click(&mut client, 540., 290.);
-        assert!(!topbar::is_open(&ctx));
+        let profile = click(&mut client, 740., -55.);
+        assert!(matches!(profile, Action::PlayerProfile), "{size:?}");
         click(&mut client, 100., -40.);
         assert!(client.home);
         client.home = false;
@@ -338,14 +339,15 @@ fn switching_layouts_preserves_playback_filters_and_mods_even_when_hidden() {
         map,
     ];
     let mut tracks = maps.to_vec();
-    assert_eq!(crate::next_track(&tracks, 0, false), None);
+    let mut songs = Client::default();
+    let mut next = |tracks: &[MapInfo], at| songs.next_song(tracks, tracks.len() as u64, at, false);
+    assert_eq!(next(&tracks, 0), None);
     tracks.push(MapInfo {
         title: "Another".into(),
         ..tracks[0].clone()
     });
-    assert_eq!(crate::next_track(&tracks, 0, false), Some(2));
-    assert_eq!(crate::next_track(&tracks, 0, true), Some(2));
-    assert_eq!(crate::next_track(&tracks, 2, false), Some(0));
+    assert_eq!(next(&tracks, 0), Some(2));
+    assert_eq!(next(&tracks, 2), Some(0));
     let mut settings = Settings::default();
     let mut generation = None;
     for name in ["Lazer", "Stable", "Hidden", "Lazer"] {

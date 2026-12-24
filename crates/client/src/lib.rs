@@ -82,6 +82,7 @@ mod skin;
 pub use skin::select as select_skin;
 mod media;
 mod mode_select;
+mod notices;
 mod queue;
 mod queue_panel;
 mod ranked;
@@ -89,9 +90,10 @@ mod song_select;
 mod status;
 mod theme;
 mod topbar;
-pub use media::{Transport, next_track};
+pub use media::{Transport, Volume};
 pub use menu::BARS;
 pub use theme::{field, game_field};
+pub use topbar::{open_profiles, volume_bubble};
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Ui, vec2};
 use ritsu_contracts::{Action, MapInfo, QueueAction, Screen, View};
@@ -115,6 +117,7 @@ pub struct Client {
     preset_status: Option<String>,
     data_source: library::DataSourceDialog,
     media: media::Media,
+    notices: notices::Notices,
     queue: queue::State,
     song: song_select::State,
     scores: score_details::State,
@@ -225,9 +228,23 @@ impl Client {
             return;
         }
         if self.catalogue_open() {
-            self.catalogue.show(ctx, action, view);
+            topbar::tuck(ctx, false);
+            let next = self.top_bar(ctx, view, Destination::Catalogue, true, action);
+            let top = topbar::selection_height(ctx, Default::default());
+            let mut show = || self.catalogue.show(ctx, action, view, top);
+            if topbar::is_open(ctx) {
+                underlay(ctx, show);
+            } else {
+                show();
+            }
             if let Action::Select(index) = action {
                 self.reveal_difficulty(*index);
+            }
+            if next != Destination::None {
+                self.catalogue.close();
+                if next != Destination::Catalogue {
+                    self.go(next, view, action);
+                }
             }
             return;
         }
@@ -236,21 +253,11 @@ impl Client {
             self.collection_dialog(ctx, view, action);
             return;
         }
-        let title = view
-            .maps
-            .get(view.selected)
-            .map_or("No track selected", |m| m.title.as_str());
         let current = if self.home {
             Destination::Home
         } else {
             Destination::Select
         };
-        topbar::preferences(
-            ctx,
-            view.settings,
-            self.settings.local.profile_name(),
-            self.profile_summary(),
-        );
         let blocked = self.settings_open()
             || self.queue.open
             || self.song.modal()
@@ -261,19 +268,8 @@ impl Client {
         topbar::tuck(ctx, self.menu.alone() && !covered);
         self.observe_error(view.error);
         self.observe_music(view);
-        let mut player_action = Action::None;
-        let mut next = topbar::with_panel(
-            ctx,
-            current,
-            title,
-            !blocked,
-            Some(media::Panel {
-                media: &mut self.media,
-                view,
-                action: &mut player_action,
-            }),
-            self.mode.ruleset,
-        );
+        let mut bar_action = Action::None;
+        let mut next = self.top_bar(ctx, view, current, !blocked, &mut bar_action);
         if self.home {
             let enabled = !self.settings_open()
                 && !self.data_source.open
@@ -344,37 +340,40 @@ impl Client {
             {
                 next = Destination::Home;
             }
-            self.selection(ctx, view, action);
+            if popup || topbar::is_open(ctx) {
+                underlay(ctx, || self.selection(ctx, view, action));
+            } else {
+                self.selection(ctx, view, action);
+            }
         }
-        if let Action::Select(index) = player_action {
-            *action = Action::Select(index);
+        if !matches!(bar_action, Action::None) {
+            *action = bar_action;
         }
+        self.go(next, view, action);
+    }
+
+    /// Opens what the bar or the menu asks for.
+    fn go(&mut self, next: topbar::Destination, view: &View<'_>, action: &mut Action) {
+        use topbar::Destination;
         match next {
             Destination::Ranked => self.open_ranked(),
             Destination::Queue => self.open_queue(),
             Destination::Collections => self.open_collections(),
             Destination::Catalogue => self.open_catalogue(),
             Destination::Profiles => *action = Action::PlayerProfile,
+            Destination::NewProfile => {
+                self.open_settings(view.settings);
+                self.select_settings_category("Local profiles");
+            }
+            Destination::Palette => *action = Action::Palette,
             Destination::Home => {
                 self.home = true;
                 self.menu.open();
             }
             Destination::Select => self.home = false,
-            Destination::Standard => {
+            Destination::Mode(mode) => {
                 self.home = false;
-                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Osu);
-            }
-            Destination::Catch => {
-                self.home = false;
-                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Catch);
-            }
-            Destination::Mania => {
-                self.home = false;
-                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Mania);
-            }
-            Destination::Taiko => {
-                self.home = false;
-                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Taiko);
+                *action = Action::ChooseMode(mode);
             }
             Destination::Settings => self.open_settings(view.settings),
             Destination::Workshop if view.lazer_busy || view.maps.get(view.selected).is_none() => {
@@ -464,6 +463,50 @@ impl Client {
     }
 
     pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
+        let mut action = self.show_screen(ctx, view);
+        self.corner(ctx, view, &mut action);
+        if matches!(action, Action::None)
+            && view.screen == Screen::Select
+            && let Some(request) = self.next_download(view.lazer_busy)
+        {
+            action = Action::Catalogue(request);
+        }
+        action
+    }
+
+    /// The passing cards, above everything else.
+    fn corner(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        let now = ctx.input(|i| i.time);
+        let playing = matches!(view.screen, Screen::Playing | Screen::Paused);
+        let list = topbar::shows_notices(ctx);
+        self.notices.update(now, playing, list);
+        if playing {
+            return;
+        }
+        let free = view.screen == Screen::Select
+            && !self.settings_open()
+            && !self.queue.open
+            && !self.ranked_open()
+            && !self.collections_open()
+            && !self.data_source.open
+            && !self.song.modal()
+            && !self.menu.confirming_exit()
+            && self.scores.open.is_none()
+            && !view.lazer_busy;
+        if let Some(follow) = self.toasts(ctx, topbar::unit(ctx.screen_rect()), free) {
+            let mut next = topbar::Destination::None;
+            self.follow_notice(view, follow, action, &mut next);
+            if next != topbar::Destination::None {
+                self.catalogue.close();
+                self.go(next, view, action);
+            }
+        }
+        if let Some(wait) = self.notices.pause(now) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f32(wait.min(1.)));
+        }
+    }
+
+    fn show_screen(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         follow(ctx, view.settings);
         self.heading.reset_stats();
         if !self.themed {

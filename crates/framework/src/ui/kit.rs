@@ -3,6 +3,7 @@
 //! pointer and the keyboard, and none knows about the game.
 mod button;
 mod choice;
+mod field;
 mod list;
 mod menu;
 mod number;
@@ -14,12 +15,15 @@ mod tip;
 
 pub use button::{Button, Kind};
 pub use choice::Choice;
+pub use field::Field;
 pub use list::{List, Listed, Picked};
 pub use menu::{Entry, Menu};
+pub use scroll::Scroll;
 pub use select::Select;
 pub use slider::{Range, Slider};
 pub use switch::Switch;
 pub use tip::tip;
+pub(super) use tip::wrap;
 
 use super::{Label, Panel, Region, colors::*, controls, motion, press::press_with};
 use egui::{Align2, CursorIcon, Id, Rect, Sense, Ui, pos2, vec2};

@@ -307,10 +307,23 @@ impl App {
                     self.ui.queue_message(message);
                 }
             }
+            Action::Bar(bar) => {
+                let mut settings = self.settings.clone();
+                settings.bar = bar;
+                match settings::save(&self.lib.dir, &self.settings, &settings) {
+                    Ok(()) => self.settings = settings,
+                    Err(e) => self.ui.warn(e),
+                }
+            }
+            Action::Palette => self.open_palette(),
+            Action::PlayRow(row) => {
+                self.command(Action::Select(row), audio)?;
+                self.command(Action::Play, audio)?;
+            }
             Action::ReplayReview(cmd) => self.review_replay(audio, cmd)?,
             Action::ExportReplay(which) => {
                 if let Err(e) = self.export_osr(which) {
-                    self.ui.notify(e)
+                    self.ui.warn(e)
                 }
             }
             Action::OpenReplay(path) => self.files.enqueue(path),
@@ -324,7 +337,7 @@ impl App {
                 let row = self.score_map(play)?;
                 if matches!(action, Action::QueueScore(_)) {
                     self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![row]), audio)?;
-                    self.ui.notify(ritsu_lang::tr("continue.added").into());
+                    self.ui.say(ritsu_lang::tr("continue.added").into());
                 } else {
                     self.command(Action::Select(row), audio)?;
                     self.ui.reveal_difficulty(row);
@@ -394,7 +407,7 @@ impl App {
                 settings::apply(&s, audio);
                 self.monitor.reset_mode();
                 self.settings = s;
-                self.ui.notify("Settings saved".into());
+                self.ui.note("Settings saved".into());
                 self.debounce = live::KeyDebounce::default();
                 self.error = None;
             }
@@ -464,7 +477,7 @@ impl App {
                 workshop::select_skin(&self.lib.dir, path.as_deref())?;
                 self.skin_source = path;
                 self.ui.install_visuals(visuals);
-                self.ui.notify("Skin changed".into());
+                self.ui.note("Skin changed".into());
                 self.sounds_dirty = true;
                 self.error = None
             }
@@ -495,7 +508,7 @@ impl App {
             Action::ManiaPractice => self.start_mania(),
             Action::TaikoPractice => {
                 if let Err(message) = self.start_taiko(audio) {
-                    self.ui.notify(message);
+                    self.ui.warn(message);
                 }
             }
             Action::Play => {
@@ -898,7 +911,7 @@ impl App {
                             library::atomic(&self.lib.dir.join("searches.json"), &bytes)
                         })
                     {
-                        self.ui.notify(format!("Searches not saved · {error}"));
+                        self.ui.warn(format!("Searches not saved · {error}"));
                     }
                 }
             }
@@ -1017,8 +1030,8 @@ impl App {
         }
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
             self.loader.invalidate();
-            self.ui.notify(match &result {
-                Ok(_) => format!(
+            match &result {
+                Ok(_) => self.ui.notify(format!(
                     "{} · {} beatmaps",
                     self.lib.maps[0]
                         .catalogue
@@ -1026,9 +1039,9 @@ impl App {
                         .as_deref()
                         .unwrap_or("Library"),
                     self.lib.maps.len()
-                ),
-                Err(e) => e.clone(),
-            });
+                )),
+                Err(e) => self.ui.warn(e.clone()),
+            }
             self.error = result.err();
         }
         if self.modes.active() && self.screen == Screen::Select && self.launch.is_none() {
@@ -1100,7 +1113,7 @@ impl App {
             (self.link.revision, self.selected),
             cmd,
         ) {
-            self.ui.notify(e);
+            self.ui.warn(e);
         }
         // Do not display or seek the preceding track while the new one loads.
         self.ui.set_transport(
@@ -1185,12 +1198,21 @@ impl App {
                 let action = self.draw(ctx);
                 ctx.set_cursor_icon(egui::CursorIcon::Progress);
                 ctx.request_repaint();
+                // Nothing the loading depends on.
+                if matches!(action, Action::Bar(_)) {
+                    if let Err(e) = self.command(action, audio) {
+                        self.ui.warn(e);
+                    }
+                    return;
+                }
                 if matches!(
                     action,
                     Action::Select(_)
                         | Action::ImportOsz(_)
                         | Action::Catalogue(_)
                         | Action::ChooseMode(_)
+                        | Action::Palette
+                        | Action::PlayRow(_)
                         | Action::PlayerProfile
                         | Action::Speedrun
                         | Action::QueueScore(_)
@@ -1363,7 +1385,9 @@ impl App {
         self.error = Some(e);
     }
 }
+mod bar_check;
 mod menu_check;
+mod screen_check;
 mod select_check;
 fn main() -> Result<(), String> {
     let mut launch_args = std::env::args_os().skip(1);
@@ -1374,6 +1398,13 @@ fn main() -> Result<(), String> {
             launch_args.next().ok_or("missing root")?.into(),
             launch_args.next().ok_or("missing output")?.into(),
             replay_check,
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-bar") {
+        return bar_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
         );
     }
     let mut args = std::env::args_os().skip(1);
@@ -1484,7 +1515,7 @@ fn main() -> Result<(), String> {
             } else {
                 app.spawn_frame(ctx, audio, &slot);
             }
-            app.volume.paint(ctx, app.settings.master);
+            app.volume.after(ctx, app.settings.master);
         },
         Some(volume::capture),
     )

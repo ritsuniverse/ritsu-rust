@@ -25,6 +25,18 @@ Settings, "GENERAL", "Open settings", 119, O, 1;
 FindSettings, "GENERAL", "Search settings", 64, F, 1;
 Profile, "GENERAL", "Local profile", 23, P, 1;
 Music, "GENERAL", "Current track", 23, F6, 0;
+Notifications, "GENERAL", "Notifications", 3, N, 1;
+Find, "GENERAL", "Search or run a command", 3, K, 1;
+MainMenu, "GENERAL", "Main menu", 3, Home, 4;
+GetBeatmaps, "GENERAL", "Get beatmaps", 3, B, 1;
+Standard, "GENERAL", "osu!standard", 3, Num1, 1;
+Taiko, "GENERAL", "osu!taiko", 3, Num2, 1;
+Catch, "GENERAL", "osu!catch", 3, Num3, 1;
+Mania, "GENERAL", "osu!mania", 3, Num4, 1;
+ToggleBar, "GENERAL", "Show or hide the top bar", 3, T, 1;
+VolumeUp, "GENERAL", "Volume up", 255, ArrowUp, 4;
+VolumeDown, "GENERAL", "Volume down", 255, ArrowDown, 4;
+Mute, "GENERAL", "Mute", 255, F4, 1;
 Primary, "MAIN MENU", "Confirm", 1, Enter, 0;
 PrimaryAlt, "MAIN MENU", "Confirm (alternate)", 1, Space, 0;
 Options, "MAIN MENU", "Settings", 1, O, 0;
@@ -35,6 +47,9 @@ Create, "MAIN MENU", "Create", 1, C, 0;
 EditBeatmap, "MAIN MENU", "Beatmap editor", 1, E, 0;
 Continue, "MAIN MENU", "Continue the last play", 1, R, 0;
 Exit, "MAIN MENU", "Exit", 1, Q, 0;
+PreviousTrack, "MAIN MENU", "Previous song", 1, F1, 0;
+PauseTrack, "MAIN MENU", "Pause / resume the song", 1, F3, 0;
+NextTrack, "MAIN MENU", "Next song", 1, F5, 0;
 Search, "SONG SELECT", "Search", 2, F, 1;
 Mods, "SONG SELECT", "Mods", 2, F1, 0;
 Random, "SONG SELECT", "Random", 2, F2, 0;
@@ -156,6 +171,21 @@ impl Command {
                 | Self::Create
                 | Self::EditBeatmap
                 | Self::Continue
+                | Self::Notifications
+                | Self::Find
+                | Self::MainMenu
+                | Self::GetBeatmaps
+                | Self::Standard
+                | Self::Taiko
+                | Self::Catch
+                | Self::Mania
+                | Self::ToggleBar
+                | Self::VolumeUp
+                | Self::VolumeDown
+                | Self::Mute
+                | Self::PreviousTrack
+                | Self::PauseTrack
+                | Self::NextTrack
         ) {
             for flags in [chord.1, 2, 1, 3, 4, 5, 6, 7] {
                 chord.1 = flags;
@@ -203,6 +233,12 @@ pub fn consume(ctx: &Context, command: Command) -> bool {
         return false;
     }
     ctx.input_mut(|i| chord.once(i) && i.consume_key(i.modifiers, chord.0))
+}
+
+/// The same for a key that goes on while it is held.
+pub fn repeat(ctx: &Context, command: Command) -> bool {
+    let chord = command.active(ctx);
+    ctx.input_mut(|i| chord.pressed(i) && i.consume_key(i.modifiers, chord.0))
 }
 
 pub fn install(ctx: &Context, s: &Settings) {

@@ -38,6 +38,29 @@ pub enum Request {
     DownloadVideo(Source, u64),
     Similar,
 }
+/// Answer of a download when no server could be reached.
+pub const UNREACHABLE: &str = "unreachable";
+/// A beatmap set to fetch, or one that did not come.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Download {
+    pub source: Source,
+    pub id: u64,
+    pub video: bool,
+    pub title: String,
+}
+impl Download {
+    pub fn request(&self) -> Request {
+        if self.video {
+            Request::DownloadVideo(self.source, self.id)
+        } else {
+            Request::Download(self.source, self.id)
+        }
+    }
+    /// How its beatmaps are marked once in the library.
+    pub fn set_id(&self) -> String {
+        format!("download-{}", self.id)
+    }
+}
 #[derive(Debug)]
 pub struct Set {
     pub id: u64,

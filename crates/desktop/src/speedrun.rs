@@ -376,7 +376,7 @@ impl App {
 
     pub(super) fn speedrun_frame(&mut self, ctx: &Context, audio: &mut Audio) {
         if let Err(e) = self.speedrun_total() {
-            self.ui.notify(format!("Speedrun PP unavailable. {e}"));
+            self.ui.warn(format!("Speedrun PP unavailable. {e}"));
         }
         if let Some(timer) = &mut self.speedrun.timer {
             let now = Instant::now();
@@ -459,7 +459,7 @@ impl App {
                 }) {
                 Ok(_) => {
                     if let Err(e) = self.switch_mode(d.mode) {
-                        self.ui.notify(format!(
+                        self.ui.warn(format!(
                             "Speedrun started. Select {} manually. {e}",
                             label(d.mode)
                         ));

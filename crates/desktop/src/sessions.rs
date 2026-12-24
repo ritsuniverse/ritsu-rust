@@ -222,7 +222,7 @@ impl App {
             search,
         });
         write(&self.lib.dir, &list)?;
-        self.ui.notify("Session saved".into());
+        self.ui.note("Session saved".into());
         Ok(())
     }
     fn load_session(&mut self, s: &Session) -> Result<(), String> {
@@ -280,7 +280,7 @@ impl App {
         if let Some(apply) = filters {
             apply(&mut self.ui);
         }
-        self.ui.notify(format!("Loaded {}", s.name));
+        self.ui.note(format!("Loaded {}", s.name));
         Ok(())
     }
     fn choose_session(&mut self, selected: &Session, delete: bool) -> Result<(), String> {
@@ -292,7 +292,7 @@ impl App {
         if delete {
             list.remove(index);
             write(&self.lib.dir, &list)?;
-            self.ui.notify("Session deleted".into());
+            self.ui.note("Session deleted".into());
             Ok(())
         } else {
             self.load_session(selected)

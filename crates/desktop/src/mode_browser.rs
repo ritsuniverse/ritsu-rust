@@ -256,7 +256,7 @@ impl App {
                     .join()
                     .unwrap_or_else(|_| Err("Index worker failed".into()));
                 let idx = result.unwrap_or_else(|e| {
-                    self.ui.notify(e);
+                    self.ui.warn(e);
                     Index {
                         maps: vec![],
                         ids: vec![],
@@ -455,9 +455,15 @@ impl App {
                 self.modes.refresh_after_play = true;
                 self.modes.invalidate_media();
             }
+            Action::PlayRow(row) => {
+                self.mode_action(Action::Select(row), audio)?;
+                self.mode_action(Action::Play, audio)?;
+            }
             Action::ModeMod(bit) => self.toggle_mode_mod(bit)?,
             Action::ChooseMode(next) => self.switch_mode(next)?,
-            Action::PlayerProfile
+            Action::Bar(_)
+            | Action::Palette
+            | Action::PlayerProfile
             | Action::Workshop
             | Action::Speedrun
             | Action::NativeReplay(..)
@@ -486,7 +492,7 @@ impl App {
             self.poll_catalogue();
         }
         if let Err(e) = self.tick_mode_index() {
-            self.ui.notify(e);
+            self.ui.warn(e);
         }
         self.sync_hidden();
         self.sync_queue();
@@ -505,7 +511,7 @@ impl App {
         }
         if let Err(e) = self.mode_media(audio) {
             self.preview.stop();
-            self.ui.notify(e);
+            self.ui.warn(e);
         }
         self.ui.set_transport(self.preview.status());
         if self.modes.index.is_none() {
@@ -534,7 +540,7 @@ impl App {
             return;
         }
         if let Err(e) = self.mode_action(action, audio) {
-            self.ui.notify(e);
+            self.ui.warn(e);
         }
     }
 }

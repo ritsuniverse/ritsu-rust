@@ -417,6 +417,52 @@ fn a_long_list_draws_only_what_is_visible() {
 }
 
 #[test]
+fn a_bare_slider_drags_and_follows_the_arrows() {
+    let mut hands = Hands::new();
+    let mut v = 0.5;
+    let id = Id::new("bare");
+    let mut run = |ui: &Ui| {
+        Slider::new("", 0., 1., 0.01).bare(ui, id, at(100., 100., 236., 24.), U, &mut v);
+        v
+    };
+    // The handle keeps 18 points free at each end.
+    assert_eq!(hands.click(pos2(168., 112.), &mut run), 0.25);
+    reach(&mut hands, id, &mut run);
+    let value = hands.key(Key::ArrowRight, &mut run);
+    assert!((value - 0.26).abs() < 1e-6);
+}
+
+#[test]
+fn a_list_reports_single_clicks_and_reveals_a_row() {
+    let mut hands = Hands::new();
+    let mut selected = 0;
+    let rect = at(100., 100., 200., 100.);
+    let mut list = |ui: &Ui, reveal| {
+        let mut ui = Ui::new(
+            ui.ctx().clone(),
+            Id::new("list-ui"),
+            egui::UiBuilder::new().max_rect(rect),
+        );
+        let mut seen = vec![];
+        let picked = List::new(100, 20., 0.).reveal(reveal).show(
+            &mut ui,
+            Id::new("l"),
+            rect,
+            U,
+            &mut selected,
+            |_, _, row| seen.push(row.index),
+        );
+        (picked.clicked, seen)
+    };
+    let (clicked, _) = hands.click(pos2(120., 130.), |ui| list(ui, None));
+    assert_eq!(clicked, Some(1));
+    let (clicked, _) = hands.frame(vec![], |ui| list(ui, Some(50)));
+    assert_eq!(clicked, None);
+    let (_, seen) = hands.frame(vec![], |ui| list(ui, None));
+    assert_eq!((seen[0], seen.len()), (48, 5));
+}
+
+#[test]
 fn tips_stay_in_the_window_and_wrap() {
     let screen = at(0., 0., 1280., 720.);
     let size = vec2(300., 60.);

@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 
 mod maintenance;
 mod switching;
-const FIRST: &str = "local-001";
+pub(super) const FIRST: &str = "local-001";
 pub(super) fn valid(id: &str) -> bool {
     id == FIRST
         || (id.len() == 38
@@ -208,7 +208,7 @@ impl App {
                 Ok(saved) => self.ui.set_searches(saved),
                 Err(e) => {
                     self.searches_readonly = true;
-                    self.ui.notify(format!(
+                    self.ui.warn(format!(
                         "Could not load searches · changes are temporary · {e}"
                     ));
                 }

@@ -1,7 +1,9 @@
-//! Alt+wheel controls master volume, and the wheel alone over the main menu.
+//! Alt+wheel and Alt+arrows control master volume, and the wheel alone over the
+//! main menu or the music button. The top bar asks for the rest.
 //! Preserve Ctrl+wheel and AltGr for the UI.
 use super::{atomic, settings, App, Audio, Context};
 use egui::{Event, Id, MouseWheelUnit};
+use ritsu_client::shortcuts::{consume, repeat, Command as Cmd};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -50,6 +52,12 @@ pub(super) fn capture(ctx: &Context, input: &mut egui::RawInput) {
 #[derive(Default)]
 pub(super) struct Wheel {
     last: Option<Instant>,
+    /// Last change that the player should see in numbers.
+    told: Option<Instant>,
+    /// Asked for by keys since the last frame.
+    keys: f32,
+    muted: bool,
+    changed: Option<Instant>,
     factor: f32,
     pending: Option<(PathBuf, f32)>,
 }
@@ -80,31 +88,27 @@ impl Wheel {
             &serde_json::to_vec_pretty(&current).map_err(|e| e.to_string())?,
         )
     }
-    pub(super) fn paint(&self, ctx: &Context, value: f32) {
-        let Some(last) = self.last else { return };
-        if last.elapsed().as_secs_f32() > 1.2 {
-            return;
+    fn keys(&mut self, ctx: &Context) {
+        for (cmd, step) in [(Cmd::VolumeUp, 0.05), (Cmd::VolumeDown, -0.05)] {
+            if repeat(ctx, cmd) {
+                self.keys += step;
+            }
         }
-        let rect = egui::Rect::from_center_size(
-            ctx.screen_rect().center_top() + egui::vec2(0., 70.),
-            egui::vec2(216., 50.),
-        );
-        let p = ctx.debug_painter();
-        p.rect_filled(rect, 9., egui::Color32::from_black_alpha(220));
-        p.text(
-            rect.center() - egui::vec2(0., 5.),
-            egui::Align2::CENTER_CENTER,
-            format!("Master volume   {:.0}%", 100. * value),
-            egui::FontId::proportional(16.),
-            egui::Color32::WHITE,
-        );
-        let mut bar = egui::Rect::from_min_size(
-            rect.left_bottom() + egui::vec2(14., -12.),
-            egui::vec2(188., 4.),
-        );
-        p.rect_filled(bar, 2., egui::Color32::DARK_GRAY);
-        bar.max.x = bar.min.x + 188. * value;
-        p.rect_filled(bar, 2., egui::Color32::from_rgb(255, 98, 173));
+        if consume(ctx, Cmd::Mute) {
+            self.muted = !self.muted;
+            self.told = Some(Instant::now());
+        }
+    }
+    /// After the screen, which may use the same keys for its own controls.
+    pub(super) fn after(&mut self, ctx: &Context, value: f32) {
+        self.keys(ctx);
+        if self.keys != 0. {
+            ctx.request_repaint();
+        }
+        if let Some(told) = self.told {
+            let age = told.elapsed().as_secs_f32();
+            ritsu_client::volume_bubble(ctx, value, self.muted, age);
+        }
     }
 }
 impl Drop for Wheel {
@@ -120,10 +124,29 @@ impl App {
                 || self.practice.as_ref().is_some_and(|s| s.in_game())
                 || self.catch.as_ref().is_some_and(|s| s.in_game())
                 || self.mania.as_ref().is_some_and(|s| s.in_game()));
+        if ctx.memory(|m| m.focused().is_none() && !m.any_popup_open()) {
+            self.volume.keys(ctx);
+        }
+        let now = Instant::now();
+        let mut value = self.settings.master;
         if let Some(steps) = steps.filter(|_| !blocked) {
-            let value = self
-                .volume
-                .adjust(self.settings.master, steps, Instant::now());
+            value = self.volume.adjust(value, steps, now);
+            self.volume.told = Some(now);
+        }
+        let keys = std::mem::take(&mut self.volume.keys);
+        if keys != 0. {
+            value = ((value + keys).clamp(0., 1.) * 100.).round() / 100.;
+            self.volume.told = Some(now);
+        }
+        match self.ui.take_volume() {
+            Some(ritsu_client::Volume::Set(new)) => value = new.clamp(0., 1.),
+            Some(ritsu_client::Volume::Mute) => self.volume.muted = !self.volume.muted,
+            None => {}
+        }
+        self.ui.set_muted(self.volume.muted);
+        audio.lock().unwrap().set_muted(self.volume.muted);
+        if value != self.settings.master {
+            self.volume.changed = Some(now);
             self.settings.master = value;
             self.ui.sync_master(value);
             if let Some(launch) = self.launch.as_mut() {
@@ -141,11 +164,11 @@ impl App {
         } else if self.volume.pending.is_some()
             && self
                 .volume
-                .last
+                .changed
                 .is_some_and(|t| t.elapsed() > Duration::from_millis(350))
         {
             if let Err(e) = self.volume.flush() {
-                self.ui.notify(format!("Could not save volume · {e}"));
+                self.ui.warn(format!("Could not save volume · {e}"));
             }
         }
     }
@@ -202,6 +225,59 @@ mod tests {
         assert!((v - 0.972).abs() < 0.0001);
         assert!((w.adjust(v, vec![1.], now + Duration::from_millis(151)) - 0.982).abs() < 0.0001);
         assert_eq!(w.adjust(v, vec![100.], now + Duration::from_secs(1)), 1.);
+    }
+    #[test]
+    fn keys_change_the_volume_and_the_bar_can_mute() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().into(), None).unwrap();
+        let ctx = Context::default();
+        let audio = Arc::new(Mutex::new(Audio::default()));
+        app.settings.master = 0.5;
+        let press = |app: &mut App, key, modifiers, focus: bool| {
+            let raw = egui::RawInput {
+                modifiers,
+                events: vec![Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                }],
+                ..Default::default()
+            };
+            let mut seen = false;
+            let _ = ctx.run(raw, |ctx| {
+                if focus {
+                    ctx.memory_mut(|m| m.request_focus(Id::new("list")));
+                }
+                app.volume_frame(ctx, &audio);
+                seen = ctx.input(|i| i.key_pressed(key));
+                if focus {
+                    ctx.input_mut(|i| i.consume_key(modifiers, key));
+                }
+                app.volume.after(ctx, app.settings.master);
+            });
+            seen
+        };
+        let alt = egui::Modifiers::ALT;
+        assert!(!press(&mut app, egui::Key::ArrowUp, alt, false));
+        assert_eq!(app.settings.master, 0.55);
+        // Held down, it goes on.
+        assert!(!press(&mut app, egui::Key::ArrowUp, alt, false));
+        assert_eq!(app.settings.master, 0.6);
+        press(&mut app, egui::Key::ArrowDown, alt, false);
+        press(&mut app, egui::Key::ArrowDown, alt, false);
+        assert_eq!(app.settings.master, 0.5);
+        press(&mut app, egui::Key::F4, egui::Modifiers::CTRL, false);
+        assert!(app.volume.muted);
+        // A focused control sees the key first.
+        assert!(press(&mut app, egui::Key::ArrowUp, alt, true));
+        assert_eq!(app.settings.master, 0.5);
+
+        app.volume.changed = Some(Instant::now() - Duration::from_secs(1));
+        app.volume_frame(&ctx, &audio);
+        let saved = settings::load(&app.lib.dir).unwrap();
+        assert_eq!(saved.master, 0.5);
     }
     #[test]
     fn plain_wheel_over_the_main_menu_changes_the_volume() {

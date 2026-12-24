@@ -260,7 +260,7 @@ impl Tempo {
             }
             Setup::Standard(_) => config.apply(app)?,
         }
-        app.ui.notify("Playback rate updated".into());
+        app.ui.note("Playback rate updated".into());
         Ok(())
     }
 }

@@ -14,7 +14,7 @@ pub(super) fn all(ctx: &Context) -> Vec<String> {
         fill("tip.previous_random", &[("key", &key(Cmd::PreviousRandom))]),
         fill("tip.pause", &[("key", &key(Cmd::Toggle))]),
         fill("tip.stats", &[("key", &key(Cmd::Stats))]),
-        fill("tip.search", &[("key", &"Ctrl+Shift+P")]),
+        fill("tip.search", &[("key", &key(Cmd::Find))]),
         tr("tip.volume").into(),
         tr("tip.last_play").into(),
         tr("tip.presets").into(),

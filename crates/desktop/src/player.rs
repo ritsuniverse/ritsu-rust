@@ -347,7 +347,7 @@ impl App {
                                 export.is_some(),
                             );
                             if let Err(e) = self.command(action, audio) {
-                                self.ui.notify(e);
+                                self.ui.warn(e);
                             }
                         }
                     }

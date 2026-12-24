@@ -129,6 +129,29 @@ fn unused_lines_leave_the_cache() {
     assert_eq!(count(&ctx), 1);
 }
 
+#[test]
+fn long_texts_wrap_and_long_words_are_cut() {
+    let ctx = Context::default();
+    frame(&ctx, |p| {
+        let width = TEXT.measure(p.ctx(), "0123456789").x;
+        for text in [
+            "Could not read the beatmap of this folder",
+            "C:/a/very/long/path/without/any/space/to/cut/it",
+            "終電の海終電の海終電の海終電の海",
+        ] {
+            let lines = TEXT.lines(p.ctx(), text, width);
+            assert!(lines.len() > 1, "{lines:?}");
+            for line in &lines {
+                assert!(TEXT.measure(p.ctx(), line).x <= width + 0.01, "{line}");
+            }
+            let joined: String = lines.concat();
+            assert_eq!(joined.replace(' ', ""), text.replace(' ', ""));
+        }
+        assert_eq!(TEXT.lines(p.ctx(), "short", width), ["short"]);
+        assert!(TEXT.lines(p.ctx(), "", width).is_empty());
+    });
+}
+
 /// cargo test --release -p ritsu-framework --lib text_cost -- --ignored --nocapture
 #[test]
 #[ignore = "prints timings, no fixed limit"]

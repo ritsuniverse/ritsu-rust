@@ -1,0 +1,297 @@
+//! What happened while the player did something else: the list behind the bell
+//! and the cards that pass in the corner.
+mod draw;
+#[cfg(test)]
+mod tests;
+
+use ritsu_contracts::catalogue::Download;
+use std::{collections::VecDeque, time::Instant};
+
+/// Texts are written when they are drawn, so they follow the language.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum About {
+    Message(String),
+    Problem(String),
+    /// New in the library: mark and title of each set.
+    Ready {
+        sets: Vec<(String, String)>,
+        downloaded: bool,
+    },
+    Failed {
+        sets: Vec<Download>,
+        reason: String,
+    },
+}
+
+pub(crate) struct Notice {
+    pub id: u64,
+    pub about: About,
+    pub at: Instant,
+    pub new: bool,
+}
+
+impl Notice {
+    /// It waits for an answer of the player.
+    pub fn todo(&self) -> bool {
+        matches!(self.about, About::Failed { .. })
+    }
+}
+
+/// What the button of a card does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Follow {
+    Play(String),
+    Show(String),
+    Retry(Vec<Download>),
+}
+
+/// A download on its way. Without a part done, it waits for its turn.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Running {
+    pub id: u64,
+    pub title: String,
+    pub done: Option<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Card {
+    Notice(u64),
+    /// Gone when it leaves the corner.
+    Said(String),
+}
+
+struct Toast {
+    card: Card,
+    age: f32,
+    /// Seconds before it leaves.
+    left: f32,
+    leaving: bool,
+}
+
+const SHORT: f32 = 5.;
+const LONG: f32 = 12.;
+/// How long a card takes to slide away.
+const OUT: f32 = 0.3;
+const KEPT: usize = 50;
+const SHOWN: usize = 3;
+
+#[derive(Default)]
+pub(crate) struct Notices {
+    list: Vec<Notice>,
+    toasts: Vec<Toast>,
+    /// Came during a play.
+    late: VecDeque<Card>,
+    held: bool,
+    /// When the late ones may show, a moment after the play.
+    release: Option<f64>,
+    last: Option<f64>,
+    hovered: Option<Card>,
+    next: u64,
+}
+
+impl Notices {
+    pub fn add(&mut self, mut about: About, quiet: bool) {
+        if matches!(&about, About::Message(text) | About::Problem(text) if text.trim().is_empty()) {
+            return;
+        }
+        // The same news again takes the place of the old one.
+        if let Some(at) = self.list.iter().position(|old| replaces(&about, old)) {
+            let old = self.list.remove(at);
+            about = join(old.about, about);
+            self.forget(old.id);
+        }
+        self.next += 1;
+        let id = self.next;
+        self.list.truncate(KEPT - 1);
+        let notice = Notice {
+            id,
+            about,
+            at: Instant::now(),
+            new: !quiet,
+        };
+        self.list.insert(0, notice);
+        if !quiet {
+            self.show(Card::Notice(id));
+        }
+    }
+    /// Only passes in the corner.
+    pub fn say(&mut self, text: String) {
+        self.toasts.retain(|t| !matches!(t.card, Card::Said(_)));
+        self.show(Card::Said(text));
+    }
+    fn show(&mut self, card: Card) {
+        if self.held {
+            self.late.push_back(card);
+            if self.late.len() > SHOWN {
+                self.late.pop_front();
+            }
+            return;
+        }
+        let todo = matches!(card, Card::Notice(id)
+            if self.list.iter().any(|n| n.id == id && n.todo()));
+        self.toasts.insert(
+            0,
+            Toast {
+                card,
+                age: 0.,
+                left: if todo { LONG } else { SHORT },
+                leaving: false,
+            },
+        );
+        for toast in self.toasts.iter_mut().skip(SHOWN) {
+            toast.leave();
+        }
+    }
+    fn forget(&mut self, id: u64) {
+        let gone = Card::Notice(id);
+        self.toasts.retain(|t| t.card != gone);
+        self.late.retain(|card| *card != gone);
+    }
+    pub fn list(&self) -> &[Notice] {
+        &self.list
+    }
+    pub fn unread(&self) -> usize {
+        self.list.iter().filter(|n| n.new).count()
+    }
+    pub fn read(&mut self) {
+        for notice in &mut self.list {
+            notice.new = false;
+        }
+    }
+    /// What waits for an answer stays.
+    pub fn clear(&mut self) {
+        let gone: Vec<_> = self
+            .list
+            .iter()
+            .filter(|n| !n.todo())
+            .map(|n| n.id)
+            .collect();
+        for id in gone {
+            self.remove(id);
+        }
+    }
+    /// Out of the corner, and seen.
+    fn put_away(&mut self, card: &Card) {
+        if let Card::Notice(id) = card
+            && let Some(notice) = self.list.iter_mut().find(|n| n.id == *id)
+        {
+            notice.new = false;
+        }
+        for toast in self.toasts.iter_mut().filter(|t| t.card == *card) {
+            toast.leave();
+        }
+    }
+    /// Removes it and says what its button asked for.
+    pub fn follow(&mut self, id: u64) -> Option<Follow> {
+        let follow = follow(&self.list.iter().find(|n| n.id == id)?.about);
+        self.remove(id);
+        follow
+    }
+    pub fn remove(&mut self, id: u64) {
+        self.forget(id);
+        self.list.retain(|n| n.id != id);
+    }
+    /// Once a frame. `held` during a play, `open` while the list is shown.
+    pub fn update(&mut self, now: f64, held: bool, open: bool) {
+        // Another screen may have hidden the corner for a while.
+        let step = (now - self.last.replace(now).unwrap_or(now)).clamp(0., 1.5) as f32;
+        if held {
+            if !self.held {
+                // Those on screen come back after the play.
+                let shown = self.toasts.drain(..).rev().filter(|t| !t.leaving);
+                self.late.extend(shown.map(|t| t.card));
+            }
+            self.held = true;
+            self.release = None;
+            return;
+        }
+        if self.held {
+            let due = *self.release.get_or_insert(now + 0.6);
+            if now < due && !open {
+                return;
+            }
+            self.held = false;
+            self.release = None;
+            for card in std::mem::take(&mut self.late) {
+                self.show(card);
+            }
+        }
+        if open {
+            self.toasts.clear();
+            return;
+        }
+        for toast in &mut self.toasts {
+            let hovered = self.hovered.as_ref() == Some(&toast.card);
+            toast.age += step;
+            if toast.leaving || !hovered {
+                toast.left -= step;
+            }
+            if toast.left <= 0. && !toast.leaving {
+                toast.leave();
+            }
+        }
+        self.toasts.retain(|t| !t.leaving || t.left > 0.);
+    }
+    /// Seconds before something changes by itself in the corner.
+    pub fn pause(&self, now: f64) -> Option<f32> {
+        let release = self.release.map(|due| (due - now) as f32);
+        let leave = self.toasts.iter().map(|t| t.left);
+        leave.chain(release).reduce(f32::min).map(|t| t.max(0.))
+    }
+}
+
+impl Toast {
+    fn leave(&mut self) {
+        if !self.leaving {
+            self.leaving = true;
+            self.left = OUT;
+        }
+    }
+}
+
+fn replaces(new: &About, old: &Notice) -> bool {
+    match (new, &old.about) {
+        (About::Ready { downloaded: a, .. }, About::Ready { downloaded: b, .. }) => {
+            a == b && old.new
+        }
+        (About::Failed { .. }, About::Failed { .. }) => true,
+        (new, old) => new == old,
+    }
+}
+/// Both lists in one notice, the older first.
+fn join(old: About, new: About) -> About {
+    match (old, new) {
+        (
+            About::Ready { mut sets, .. },
+            About::Ready {
+                sets: more,
+                downloaded,
+            },
+        ) => {
+            sets.retain(|set| !more.contains(set));
+            sets.extend(more);
+            About::Ready { sets, downloaded }
+        }
+        (About::Failed { mut sets, .. }, About::Failed { sets: more, reason }) => {
+            sets.retain(|set| more.iter().all(|new| new.id != set.id));
+            sets.extend(more);
+            About::Failed { sets, reason }
+        }
+        (_, new) => new,
+    }
+}
+
+pub(crate) fn follow(about: &About) -> Option<Follow> {
+    match about {
+        About::Message(_) | About::Problem(_) => None,
+        About::Ready { sets, .. } => {
+            let (first, _) = sets.first()?;
+            Some(if sets.len() == 1 {
+                Follow::Play(first.clone())
+            } else {
+                Follow::Show(first.clone())
+            })
+        }
+        About::Failed { sets, .. } => Some(Follow::Retry(sets.clone())),
+    }
+}

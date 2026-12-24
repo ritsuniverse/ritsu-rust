@@ -47,7 +47,7 @@ pub(crate) fn show(
     replay: bool,
 ) -> Response {
     let popup = topbar::is_open(ctx);
-    let nav = topbar::show(ctx, Destination::Select, &map.title, enabled);
+    let nav = topbar::show(ctx, Destination::Select, enabled);
     let active = enabled && !popup && !topbar::is_open(ctx) && nav == Destination::None;
     let mut result = Response {
         back: nav == Destination::Select || (active && ctx.input(|i| i.key_pressed(Key::Escape))),

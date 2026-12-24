@@ -1,0 +1,83 @@
+//! The clock, written once a second.
+use egui::Context;
+use ritsu_lang::fill;
+
+#[derive(Clone, Default)]
+pub(super) struct Time {
+    /// Seconds since midnight.
+    pub seconds: u64,
+    pub time: String,
+    elapsed: u64,
+    full: bool,
+}
+
+impl Time {
+    pub fn tick(&mut self, ctx: &Context, full: bool) {
+        let elapsed = ctx.input(|i| i.time) as u64;
+        if elapsed != self.elapsed || full != self.full || self.time.is_empty() {
+            self.elapsed = elapsed;
+            self.full = full;
+            self.seconds = wall_time();
+            self.time = written(self.seconds, full);
+        }
+        ctx.request_repaint_after(std::time::Duration::from_secs(1));
+    }
+
+    pub fn running(&self) -> String {
+        fill("bar.running", &[("time", &hms(self.elapsed))])
+    }
+
+    /// Angles of the hour and minute hands, from the right and clockwise.
+    pub fn hands(&self) -> [f32; 2] {
+        let minutes = (self.seconds / 60) as f32;
+        let turn = |part: f32| (part.fract() - 0.25) * std::f32::consts::TAU;
+        [turn(minutes / 720.), turn(minutes / 60.)]
+    }
+}
+
+fn written(seconds: u64, full: bool) -> String {
+    if full {
+        return hms(seconds);
+    }
+    let hours = seconds / 3600;
+    let half = if hours < 12 { "AM" } else { "PM" };
+    let (minutes, seconds) = (seconds / 60 % 60, seconds % 60);
+    format!("{}:{minutes:02}:{seconds:02} {half}", (hours + 11) % 12 + 1)
+}
+
+fn hms(t: u64) -> String {
+    format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
+}
+
+#[cfg(windows)]
+fn wall_time() -> u64 {
+    let mut time = windows_sys::Win32::Foundation::SYSTEMTIME::default();
+    // SAFETY: GetLocalTime writes a single SYSTEMTIME synchronously.
+    unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
+    u64::from(time.wHour) * 3600 + u64::from(time.wMinute) * 60 + u64::from(time.wSecond)
+}
+
+#[cfg(not(windows))]
+fn wall_time() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        % 86400
+}
+
+#[test]
+fn the_clock_reads_like_a_clock() {
+    assert_eq!(hms(0), "00:00:00");
+    // Running time does not start over after a day.
+    assert_eq!(hms(90061), "25:01:01");
+    assert_eq!(written(0, false), "12:00:00 AM");
+    assert_eq!(written(13 * 3600 + 62, false), "1:01:02 PM");
+    let time = Time {
+        seconds: 3 * 3600,
+        ..Default::default()
+    };
+    let [hour, minute] = time.hands();
+    assert!(hour.abs() < 0.001);
+    assert!((minute + std::f32::consts::FRAC_PI_2).abs() < 0.001);
+}

@@ -8,6 +8,10 @@ use std::{
     fs,
     io::{Read, Seek},
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, AtomicU32, Ordering},
+        Arc,
+    },
     thread::JoinHandle,
     time::Duration,
 };
@@ -19,10 +23,35 @@ type Job = JoinHandle<Result<Option<Page>>>;
 #[derive(Default)]
 pub(super) struct Worker {
     job: Option<Job>,
-    import: Option<JoinHandle<Result<()>>>,
-    scan: Option<(u64, JoinHandle<Result<Library>>)>,
+    progress: Arc<Progress>,
+    import: Option<(String, JoinHandle<Result<Option<String>>>)>,
+    scan: Option<Scan>,
     revision: Option<u64>,
-    refresh_native: bool,
+    /// Something arrived since the last reading.
+    fresh: bool,
+    /// Mark and name of the archives imported since then.
+    imported: Vec<(String, String)>,
+}
+/// Reads the downloaded beatmaps again, with what arrived before it started.
+struct Scan {
+    revision: u64,
+    fresh: bool,
+    imported: Vec<(String, String)>,
+    job: JoinHandle<Result<Library>>,
+}
+/// Shared with the download on its way.
+#[derive(Default)]
+struct Progress {
+    done: AtomicU32,
+    stop: AtomicBool,
+}
+impl Progress {
+    fn done(&self) -> f32 {
+        f32::from_bits(self.done.load(Ordering::Relaxed))
+    }
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
+    }
 }
 
 impl App {
@@ -32,7 +61,7 @@ impl App {
     pub(super) fn import_osz(&mut self, path: PathBuf) {
         if self.catalogue_busy() {
             self.ui
-                .notify("Wait for the current catalogue or import operation.".into());
+                .warn("Wait for the current catalogue or import operation.".into());
             return;
         }
         let profile = self.lib.dir.clone();
@@ -43,10 +72,13 @@ impl App {
             .filter(|id| !id.is_empty())
             .cloned()
             .collect();
-        self.ui.notify("Importing .osz into this profile…".into());
-        self.catalogue.import = Some(std::thread::spawn(move || {
-            import_local(&profile, &path, &installed)
-        }));
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        self.ui
+            .say(ritsu_lang::fill("notice.importing", &[("title", &name)]));
+        self.catalogue.import = Some((
+            name.into_owned(),
+            std::thread::spawn(move || import_local(&profile, &path, &installed)),
+        ));
     }
     pub(super) fn catalogue_request(&mut self, req: Request) {
         if self.catalogue_busy() {
@@ -67,26 +99,38 @@ impl App {
             return;
         }
         let dir = self.lib.dir.clone();
-        self.catalogue.job = Some(std::thread::spawn(move || execute(req, &dir)));
+        let progress = Arc::new(Progress::default());
+        self.catalogue.progress = progress.clone();
+        self.catalogue.job = Some(std::thread::spawn(move || execute(req, &dir, &progress)));
+    }
+
+    /// For captures: a download that stays where it is.
+    pub(super) fn sleep_as_download(&mut self, done: f32) {
+        let progress = Progress::default();
+        progress.done.store(done.to_bits(), Ordering::Relaxed);
+        self.catalogue.progress = Arc::new(progress);
+        self.catalogue.job = Some(std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_secs(60));
+            Ok(None)
+        }));
     }
 
     pub(super) fn poll_catalogue(&mut self) {
         let w = &mut self.catalogue;
-        if w.import.as_ref().is_some_and(|job| job.is_finished()) {
-            match w
-                .import
-                .take()
-                .unwrap()
+        if self.ui.take_download_stop() {
+            w.progress.stop.store(true, Ordering::Relaxed);
+        }
+        if let Some((name, job)) = w.import.take_if(|(_, job)| job.is_finished()) {
+            match job
                 .join()
                 .unwrap_or_else(|_| Err("Import interrupted".into()))
             {
-                Ok(()) => {
-                    w.refresh_native = true;
+                Ok(mark) => {
+                    w.fresh = true;
                     w.revision = None;
-                    self.ui
-                        .notify("Saved to this profile · refreshing Song Select".into());
+                    w.imported.push((mark.unwrap_or_default(), name));
                 }
-                Err(e) => self.ui.notify(format!(".osz · {e}")),
+                Err(e) => self.ui.warn(format!(".osz · {e}")),
             }
         }
         if w.job.as_ref().is_some_and(|j| j.is_finished()) {
@@ -97,44 +141,63 @@ impl App {
                 .join()
                 .unwrap_or_else(|_| Err("Catalogue interrupted".into()));
             if matches!(result, Ok(None)) {
-                w.refresh_native = true;
+                w.fresh = true;
                 w.revision = None;
             }
             self.ui.catalogue_result(result);
         }
-        if w.scan.as_ref().is_some_and(|(_, j)| j.is_finished()) {
-            let (rev, job) = w.scan.take().unwrap();
-            if rev == self.link.revision {
-                match job
+        if let Some(mut scan) = w.scan.take_if(|scan| scan.job.is_finished()) {
+            if scan.revision != self.link.revision {
+                // The library changed meanwhile: announced by the next one.
+                w.fresh |= scan.fresh;
+                scan.imported.append(&mut w.imported);
+                w.imported = scan.imported;
+            } else {
+                match scan
+                    .job
                     .join()
                     .unwrap_or_else(|_| Err("Import interrupted".into()))
                 {
                     Ok(extra) => {
                         // Native-only archives leave the standard library unchanged.
                         let added = append(&mut self.lib, extra);
-                        if std::mem::take(&mut w.refresh_native) || added {
-                            self.ui
-                                .notify("Imported beatmaps are ready in Song Select".into());
+                        if scan.fresh || added {
                             self.loader.invalidate();
                             self.link.revision += 1;
-                            if w.revision == Some(rev) {
+                            if w.revision == Some(scan.revision) {
                                 w.revision = Some(self.link.revision);
                             }
                         }
+                        if scan.fresh {
+                            for (mark, name) in &mut scan.imported {
+                                let set = Some(mark.as_str());
+                                let mut maps = self.lib.maps.iter();
+                                if let Some(map) =
+                                    maps.find(|map| map.catalogue.set_id.as_deref() == set)
+                                {
+                                    name.clone_from(&map.title);
+                                }
+                            }
+                            self.ui.library_ready(scan.imported);
+                        }
                     }
-                    Err(e) => self.ui.notify(e),
+                    Err(e) => self.ui.warn(e),
                 }
             }
         }
         if w.scan.is_none() && w.revision != Some(self.link.revision) {
             let profile = self.lib.dir.clone();
             w.revision = Some(self.link.revision);
-            w.scan = Some((
-                self.link.revision,
-                std::thread::spawn(move || {
+            w.scan = Some(Scan {
+                revision: self.link.revision,
+                fresh: std::mem::take(&mut w.fresh),
+                imported: std::mem::take(&mut w.imported),
+                job: std::thread::spawn(move || {
                     let mut lib = Library::new(profile.clone());
                     let root = profile.join("downloads");
-                    if root.is_dir() {
+                    // Empty while the first set is on its way.
+                    let any = fs::read_dir(&root).is_ok_and(|mut list| list.next().is_some());
+                    if any {
                         check_root(&profile, &root)?;
                         if let Err(e) = lib.scan(&root) {
                             if crate::native_maps::ids(&root)?.is_empty() {
@@ -144,8 +207,10 @@ impl App {
                     }
                     Ok(lib)
                 }),
-            ));
+            });
         }
+        let busy = w.job.is_some() || w.import.is_some() || w.scan.is_some();
+        self.ui.set_download(busy, w.progress.done());
     }
 }
 
@@ -228,7 +293,7 @@ fn download_url(source: Source, id: u64, video: bool) -> Url {
     Url::parse(&url).unwrap()
 }
 
-fn execute(req: Request, dir: &Path) -> Result<Option<Page>> {
+fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<Option<Page>> {
     if let Request::Download(_, id) | Request::DownloadVideo(_, id) = &req {
         let root = dir.join("downloads");
         if root.exists() {
@@ -277,7 +342,7 @@ fn execute(req: Request, dir: &Path) -> Result<Option<Page>> {
         Request::Search(q, c) => {
             let url = search_url(s, q, c.as_ref());
             let mut bytes = Vec::new();
-            fetch(&client, url, &mut bytes, 16 << 20)?;
+            fetch(&client, url, &mut bytes, 16 << 20, progress)?;
             parse(&bytes, s, q, c.as_ref()).map(Some)
         }
         Request::Similar => Err("Browser action only".into()),
@@ -285,7 +350,7 @@ fn execute(req: Request, dir: &Path) -> Result<Option<Page>> {
             let video = matches!(req, Request::DownloadVideo(..));
             let url = download_url(s, *id, video);
             let mut file = tempfile::tempfile().map_err(err)?;
-            fetch(&client, url, &mut file, 256 << 20)?;
+            fetch(&client, url, &mut file, 256 << 20, progress)?;
             file.rewind().map_err(err)?;
             install(
                 dir,
@@ -301,7 +366,16 @@ fn execute(req: Request, dir: &Path) -> Result<Option<Page>> {
     };
     match source {
         Source::Auto => attempt(Source::Torii).or_else(|first| {
-            attempt(Source::Hinai).map_err(|second| format!("Torii · {first} / Hinai · {second}"))
+            if progress.stopped() {
+                return Err(first);
+            }
+            attempt(Source::Hinai).map_err(|second| {
+                if first == UNREACHABLE && second == UNREACHABLE {
+                    second
+                } else {
+                    format!("Torii · {first} / Hinai · {second}")
+                }
+            })
         }),
         s => attempt(s),
     }
@@ -309,17 +383,58 @@ fn execute(req: Request, dir: &Path) -> Result<Option<Page>> {
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
-fn fetch(client: &Client, url: Url, out: &mut impl std::io::Write, max: u64) -> Result<()> {
-    let r = client.get(url).send().map_err(|e| err(e.without_url()))?;
+fn fetch(
+    client: &Client,
+    url: Url,
+    out: &mut impl std::io::Write,
+    max: u64,
+    progress: &Progress,
+) -> Result<()> {
+    let r = client.get(url).send().map_err(|e| {
+        if e.is_connect() || e.is_timeout() {
+            UNREACHABLE.into()
+        } else {
+            err(e.without_url())
+        }
+    })?;
     if !r.status().is_success() {
         return Err(format!("HTTP {}", r.status()));
     }
-    if r.content_length().is_some_and(|len| len > max)
-        || std::io::copy(&mut r.take(max + 1), out).map_err(err)? > max
-    {
+    let length = r.content_length();
+    if length.is_some_and(|len| len > max) {
         return Err("Response too large".into());
     }
-    Ok(())
+    receive(r, length, out, max, progress)
+}
+fn receive(
+    mut from: impl Read,
+    length: Option<u64>,
+    out: &mut impl std::io::Write,
+    max: u64,
+    progress: &Progress,
+) -> Result<()> {
+    let mut buffer = vec![0; 64 << 10];
+    let mut got = 0;
+    loop {
+        if progress.stopped() {
+            return Err("Cancelled".into());
+        }
+        let count = match from.read(&mut buffer) {
+            Ok(0) => return Ok(()),
+            Ok(count) => count,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(err(e)),
+        };
+        got += count as u64;
+        if got > max {
+            return Err("Response too large".into());
+        }
+        out.write_all(&buffer[..count]).map_err(err)?;
+        if let Some(length) = length.filter(|&length| length > 0) {
+            let done = (got as f64 / length as f64) as f32;
+            progress.done.store(done.to_bits(), Ordering::Relaxed);
+        }
+    }
 }
 fn mode_id(mode: Ruleset) -> u8 {
     match mode {
@@ -470,7 +585,8 @@ pub(super) fn drop_archive(
     }
     Ok(Some(lib))
 }
-fn import_local(dir: &Path, path: &Path, installed: &HashSet<String>) -> Result<()> {
+/// Returns the mark of its beatmaps, unless they belong to another mode.
+fn import_local(dir: &Path, path: &Path, installed: &HashSet<String>) -> Result<Option<String>> {
     if !path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("osz"))
@@ -482,12 +598,18 @@ fn import_local(dir: &Path, path: &Path, installed: &HashSet<String>) -> Result<
     if file.metadata().map_err(err)?.len() > 256 << 20 {
         return Err("Archive exceeds 256 MiB".into());
     }
-    install(
+    let result = install(
         dir,
         Origin::Local(installed, false),
         std::io::BufReader::new(file),
-    )
-    .map(drop)
+    )?;
+    Ok(match result {
+        Installed::Folder(folder) => folder
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(|name| format!("download-{name}")),
+        Installed::Native | Installed::Existing(_) => None,
+    })
 }
 
 #[derive(Debug)]
@@ -860,6 +982,60 @@ mod tests {
     }
 
     #[test]
+    fn a_download_reports_its_part_done_and_stops_on_request() {
+        let progress = Progress::default();
+        let data = vec![7; 100_000];
+        let mut out = vec![];
+        receive(&data[..], Some(200_000), &mut out, 1 << 20, &progress).unwrap();
+        assert_eq!(out, data);
+        assert!((progress.done() - 0.5).abs() < 0.001);
+        assert!(receive(&data[..], None, &mut vec![], 99_999, &progress).is_err());
+        progress.stop.store(true, Ordering::Relaxed);
+        out.clear();
+        assert!(receive(&data[..], None, &mut out, 1 << 20, &progress).is_err());
+        assert!(out.is_empty());
+    }
+
+    #[test]
+    fn a_server_that_does_not_answer_is_said_in_plain_words() {
+        // A port of this computer that nothing listens to any more.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .unwrap()
+            .port();
+        let client = Client::builder().no_proxy().build().unwrap();
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let answer = fetch(&client, url, &mut vec![], 100, &Progress::default());
+        assert_eq!(answer, Err(UNREACHABLE.into()));
+    }
+
+    #[test]
+    fn only_what_just_arrived_is_announced() {
+        let tmp = tempfile::tempdir().unwrap();
+        let profile = tmp.path().join("profile");
+        let source = tmp.path().join("set.osz");
+        fs::write(&source, archive("pulse.osu").into_inner()).unwrap();
+        for first in [true, false] {
+            let mut app = App::new(profile.clone(), None).unwrap();
+            // Without it, the archive is one of the bundled beatmaps.
+            app.lib.ids.iter_mut().for_each(String::clear);
+            if first {
+                app.import_osz(source.clone());
+            }
+            let start = std::time::Instant::now();
+            loop {
+                app.poll_catalogue();
+                if !app.catalogue_busy() && app.catalogue.scan.is_none() {
+                    break;
+                }
+                assert!(start.elapsed() < Duration::from_secs(10));
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            assert_eq!(app.ui.unread(), usize::from(first), "first {first}");
+        }
+    }
+
+    #[test]
     fn local_import_refreshes_a_linked_library_and_survives_restart() {
         let tmp = tempfile::tempdir().unwrap();
         let profile = tmp.path().join("profile");
@@ -958,18 +1134,24 @@ mod tests {
                 text: "freedom dive".into(),
                 ..Default::default()
             };
-            let page = execute(Request::Search(q, None), temp.path())
+            let page = execute(Request::Search(q, None), temp.path(), &Progress::default())
                 .unwrap()
                 .unwrap();
             assert!(!page.sets.is_empty());
             let second = execute(
                 Request::Search(page.query, Some(page.next.unwrap())),
                 temp.path(),
+                &Progress::default(),
             )
             .unwrap()
             .unwrap();
             assert_ne!(page.sets[0].id, second.sets[0].id);
-            execute(Request::Download(source, page.sets[0].id), temp.path()).unwrap();
+            execute(
+                Request::Download(source, page.sets[0].id),
+                temp.path(),
+                &Progress::default(),
+            )
+            .unwrap();
         }
     }
 }

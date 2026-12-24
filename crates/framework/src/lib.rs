@@ -93,6 +93,7 @@ struct Mix {
     active: f32,
     inactive: f32,
     preview: f32,
+    muted: bool,
     focused: bool,
     focus_gain: f32,
     fade: Option<(Instant, f32)>,
@@ -167,6 +168,7 @@ impl Default for Audio {
                 inactive: 1.,
                 preview: 1.,
                 focused: true,
+                muted: false,
                 focus_gain: 1.,
                 fade: None,
             },
@@ -609,6 +611,14 @@ impl Audio {
         self.refresh_mix();
     }
 
+    /// Silence without losing the volume. Applied immediately.
+    pub fn set_muted(&mut self, muted: bool) {
+        if self.mix.muted != muted {
+            self.mix.muted = muted;
+            self.refresh_mix();
+        }
+    }
+
     pub fn set_master(&mut self, active: f32, inactive: f32, preview: f32) {
         self.mix.active = gain(active);
         self.mix.inactive = gain(inactive);
@@ -621,7 +631,8 @@ impl Audio {
     }
 
     fn refresh_mix(&mut self) {
-        let volume = self.mix.active * self.mix.focus_gain;
+        let heard = f32::from(!self.mix.muted);
+        let volume = self.mix.active * self.mix.focus_gain * heard;
         self.music_volume = self.mix.music * volume;
         self.effects_volume = self.mix.effects * volume;
         if let Some(player) = &self.music {
@@ -1298,6 +1309,19 @@ mod tests {
         assert!(output.next().unwrap() < 0.);
     }
 
+    #[test]
+    fn muting_is_silent_and_gives_the_volume_back() {
+        let mut audio = Audio::default();
+        audio.set_master(0.5, 0.25, 1.);
+        audio.set_volumes(1., 0.5);
+        audio.set_muted(true);
+        assert_eq!((audio.music_volume, audio.effects_volume), (0., 0.));
+        // Another volume chosen meanwhile stays silent too.
+        audio.set_master(0.8, 0.25, 1.);
+        assert_eq!(audio.music_volume, 0.);
+        audio.set_muted(false);
+        assert_eq!((audio.music_volume, audio.effects_volume), (0.8, 0.4));
+    }
     #[test]
     fn master_and_inactive_fade_keep_the_music_to_effects_ratio() {
         let mut audio = Audio::default();

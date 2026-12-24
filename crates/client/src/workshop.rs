@@ -237,7 +237,7 @@ impl Panel {
         let before = Snapshot::take(&p);
         let modal = self.confirm || self.show_report || self.configure;
         let popup = ctx.memory(|m| m.any_popup_open());
-        let next = topbar::show(ctx, Destination::Workshop, p.title, !modal);
+        let next = topbar::show(ctx, Destination::Workshop, !modal);
         let shortcuts =
             !topbar::is_open(ctx) && !was_full && !modal && !popup && !ctx.wants_keyboard_input();
         let plain = shortcuts && ctx.input(|i| i.modifiers.is_none());

@@ -117,6 +117,32 @@ fn drag(ui: &Ui, id: Id, hit: &Response, center: f32, reach: f32) -> (Option<f32
     (to, twice)
 }
 
+/// Size of a handle, in units.
+const HANDLE: egui::Vec2 = vec2(3.6, 1.6);
+
+/// The line, filled up to its handle.
+fn rail(ui: &Ui, id: Id, hit: &Response, track: Rect, x: f32, u: f32) {
+    let p = ui.painter();
+    let middle = track.center().y;
+    let bar = |from: f32, to: f32, color| {
+        let r = Rect::from_min_max(pos2(from, middle - 0.25 * u), pos2(to, middle + 0.25 * u));
+        Panel::new(color).rounded(0.25 * u).paint(p, Region::new(r));
+    };
+    bar(track.left(), track.right(), CONTROL);
+    bar(track.left(), x, PINK);
+    let held = hit.is_pointer_button_down_on();
+    if hit.hovered() || held {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let light = motion::toggle(ui.ctx(), id.with("light"), hit.hovered() || held, 0.12);
+    let fill = PINK.lerp_to_gamma(Color32::from_rgb(255, 150, 199), light);
+    let handle = Rect::from_center_size(pos2(x, middle), HANDLE * u);
+    Panel::new(fill)
+        .rounded(0.5 * HANDLE.y * u)
+        .border(0.3 * u, Color32::from_rgb(255, 209, 230))
+        .paint(p, Region::new(handle));
+}
+
 /// A value on a line. Its number can be typed, and a double click on the
 /// handle or Delete restores the usual value.
 #[must_use]
@@ -172,6 +198,43 @@ impl<'a> Slider<'a> {
     pub const fn log(mut self) -> Self {
         self.scale.log = true;
         self
+    }
+
+    /// The line and its handle alone, for a control that says the rest itself.
+    pub fn bare(self, ui: &Ui, id: Id, rect: Rect, u: f32, value: &mut f64) -> bool {
+        let before = *value;
+        let shape = Panel::new(CONTROL).rounded(0.6 * u);
+        let hit = ui.interact(rect, id, Sense::click_and_drag());
+        let by_key = keyboard(ui.ctx());
+        if hit.has_focus() && !by_key {
+            hit.surrender_focus();
+        }
+        let run = (rect.width() - HANDLE.x * u).max(1.);
+        let left = rect.left() + 0.5 * HANDLE.x * u;
+        let center = |value: f64| left + run * self.scale.position(value);
+        let reach = 0.5 * HANDLE.x * u;
+        let (to, twice) = drag(ui, id.with("grab"), &hit, center(*value), reach);
+        if let Some(x) = to {
+            *value = self.scale.value((x - left) / run);
+        }
+        if hit.has_focus() && by_key {
+            hold_keys(
+                ui.ctx(),
+                id,
+                EventFilter {
+                    horizontal_arrows: true,
+                    ..Default::default()
+                },
+            );
+            *value = self.scale.keys(ui, *value);
+            let ring = Region::new(rect.expand2(vec2(0.6 * u, 0.)));
+            shape.ring(0.25 * u, LILAC).paint(ui.painter(), ring);
+        }
+        if let Some(usual) = self.usual.filter(|_| twice) {
+            *value = usual;
+        }
+        rail(ui, id, &hit, rect, center(*value), u);
+        *value != before
     }
 
     /// Name and number above the line, or everything on one line when the
@@ -238,7 +301,7 @@ impl<'a> Slider<'a> {
                 .with_min_y(rect.bottom() - 0.5 * u - 2. * u)
                 .with_max_y(rect.bottom() - 0.5 * u)
         };
-        let handle = vec2(3.6, 1.6) * u;
+        let handle = HANDLE * u;
         let run = (track.width() - handle.x).max(1.);
         let left = track.left() + handle.x * 0.5;
         let center = |value: f64| left + run * self.scale.position(value);
@@ -300,27 +363,7 @@ impl<'a> Slider<'a> {
         }
         super::tip::hint(ui, &named_number, u, "Click to type a value");
 
-        let x = center(*value);
-        let middle = track.center().y;
-        let bar = |from: f32, to: f32, color| {
-            let r = Rect::from_min_max(pos2(from, middle - 0.25 * u), pos2(to, middle + 0.25 * u));
-            Panel::new(color).rounded(0.25 * u).paint(p, Region::new(r));
-        };
-        bar(track.left(), track.right(), CONTROL);
-        bar(track.left(), x, PINK);
-        let held = hit.is_pointer_button_down_on();
-        if hit.hovered() || held {
-            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
-        }
-        let light = motion::toggle(ctx, id.with("light"), hit.hovered() || held, 0.12);
-        let fill = PINK.lerp_to_gamma(Color32::from_rgb(255, 150, 199), light);
-        Panel::new(fill)
-            .rounded(handle.y * 0.5)
-            .border(0.3 * u, Color32::from_rgb(255, 209, 230))
-            .paint(
-                p,
-                Region::new(Rect::from_center_size(pos2(x, middle), handle)),
-            );
+        rail(ui, id, &hit, track, center(*value), u);
         if focused {
             shape.ring(0.25 * u, LILAC).paint(p, Region::new(rect));
         }
