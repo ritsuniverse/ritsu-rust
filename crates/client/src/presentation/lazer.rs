@@ -11,7 +11,7 @@ use egui::{
     StrokeKind, TextureHandle, Ui, Vec2, pos2, vec2,
 };
 use ritsu_contracts::MapInfo;
-use ritsu_framework::ui::motion::{animate, out_quint};
+use ritsu_framework::ui::motion::{animate, out_quint, reduced};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 // OverlayColourProvider, Blue scheme (hue 200).
@@ -77,7 +77,7 @@ pub(super) fn over(a: Color32, b: Color32, t: f32) -> Color32 {
 }
 
 /// OsuColour.ForStarDifficultyText.
-fn star_ink(stars: f64) -> Color32 {
+pub(crate) fn star_ink(stars: f64) -> Color32 {
     const HOT: [(f64, Color32); 5] = [
         (9., Color32::from_rgb(246, 240, 92)),
         (9.9, Color32::from_rgb(255, 128, 104)),
@@ -249,7 +249,7 @@ pub(super) fn flash(ctx: &Context, id: Id, current: bool) -> f32 {
         state.1
     });
     let t = (now - started) as f32;
-    if t >= 1. {
+    if t >= 1. || reduced(ctx) {
         return 0.;
     }
     ctx.request_repaint();
@@ -987,7 +987,7 @@ fn pulse(ctx: &Context, id: Id, press: f64) -> f32 {
         *last
     });
     let t = (now - start) as f32 / 0.8;
-    if t >= 1. {
+    if t >= 1. || reduced(ctx) {
         return 0.;
     }
     ctx.request_repaint();
@@ -1015,7 +1015,11 @@ impl Backdrop {
             }
             self.current = Some(latest);
         }
-        let t = ((now - self.since) as f32 / 0.5).clamp(0., 1.);
+        let t = if reduced(p.ctx()) {
+            1.
+        } else {
+            ((now - self.since) as f32 / 0.5).clamp(0., 1.)
+        };
         if t >= 1. {
             self.previous = None;
         } else if self.previous.is_some() {

@@ -207,9 +207,12 @@ impl Panel {
                     }
                     let selected = self.category == category;
                     let hovered = response.hovered() || response.has_focus();
-                    let t = ui
-                        .ctx()
-                        .animate_bool_with_time(response.id, selected || hovered, 0.15);
+                    let t = ritsu_framework::ui::motion::toggle(
+                        ui.ctx(),
+                        response.id,
+                        selected || hovered,
+                        0.15,
+                    );
                     ui.painter()
                         .rect_filled(r, 5, RAISED.lerp_to_gamma(CONTROL, t));
                     if selected {

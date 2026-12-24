@@ -212,3 +212,23 @@ fn outline_stays_outside_and_keeps_the_fill_visible() {
     );
     assert!((mesh.calc_bounds().left() - (r.left() - 3.5)).abs() < 0.01);
 }
+
+#[test]
+fn long_spectrums_keep_every_colour() {
+    let stops: Vec<_> = (0..STOPS + 2)
+        .map(|i| (i as f32 / 11., C::from_gray(20 * i as u8)))
+        .collect();
+    let panel = Panel::new(C::RED).gradient(Gradient::horizontal(C::RED, C::RED).stops(&stops));
+    let r = rect(330., 32.);
+    let mesh = all(panel, r, 1.);
+    for i in 1..11 {
+        let x = r.left() + 30. * i as f32;
+        let wanted = 20 * i as u8;
+        let near = mesh.vertices.iter().filter(|v| (v.pos.x - x).abs() < 0.01);
+        assert!(near.clone().count() > 0);
+        assert!(
+            near.clone().any(|v| v.color.r().abs_diff(wanted) <= 1),
+            "{i}"
+        );
+    }
+}

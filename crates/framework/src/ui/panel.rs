@@ -14,11 +14,14 @@ enum Lean {
     Ratio(f32),
 }
 
+/// Enough for the star rating spectrum.
+const STOPS: usize = 12;
+
 /// Colour stops along one side of the panel. Slanted panels slant the bands too.
 #[derive(Clone, Copy, Debug)]
 pub struct Gradient {
     vertical: bool,
-    stops: [(f32, Color32); 4],
+    stops: [(f32, Color32); STOPS],
     len: usize,
 }
 
@@ -34,7 +37,11 @@ impl Gradient {
     const fn two(vertical: bool, a: Color32, b: Color32) -> Self {
         Self {
             vertical,
-            stops: [(0., a), (1., b), (1., b), (1., b)],
+            stops: {
+                let mut stops = [(1., b); STOPS];
+                stops[0] = (0., a);
+                stops
+            },
             len: 2,
         }
     }
@@ -42,15 +49,15 @@ impl Gradient {
     const fn solid(color: Color32) -> Self {
         Self {
             vertical: true,
-            stops: [(0., color); 4],
+            stops: [(0., color); STOPS],
             len: 1,
         }
     }
 
-    /// Up to four stops in increasing order, from 0 to 1. Further ones are ignored.
+    /// Up to twelve stops in increasing order, from 0 to 1. Further ones are ignored.
     pub fn stops(mut self, stops: &[(f32, Color32)]) -> Self {
         if let Some(&last) = stops.last() {
-            self.len = stops.len().min(4);
+            self.len = stops.len().min(STOPS);
             self.stops = std::array::from_fn(|i| *stops.get(i).unwrap_or(&last));
         }
         self
@@ -171,6 +178,14 @@ impl Panel {
         self.border = Stroke { width, color };
         self.outside = true;
         self
+    }
+
+    /// Only the outline of this shape, to show the keyboard focus over anything.
+    pub const fn ring(mut self, width: f32, color: Color32) -> Self {
+        self.fill = Gradient::solid(Color32::TRANSPARENT);
+        self.shadow = None;
+        self.picture = None;
+        self.outline(width, color)
     }
 
     /// Also darkens what is behind the panel: use an opaque fill.
@@ -492,7 +507,7 @@ impl Brush {
 
     /// Triangles interpolate linearly, so cut the shape where the slope changes.
     fn polygon(&mut self, mesh: &mut Mesh, points: &[Vertex]) {
-        let mut cuts = [0.; 4];
+        let mut cuts = [0.; STOPS];
         let mut count = 0;
         for &(t, _) in &self.gradient.stops[..self.gradient.len] {
             if t > 0. && t < 1. {

@@ -77,6 +77,11 @@ pub struct MapInfo {
     pub count: usize,
     pub best: u64,
 }
+impl Settings {
+    pub fn menu_moves(&self) -> bool {
+        self.menu_motion && !self.reduce_motion
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Select,
@@ -435,6 +440,8 @@ pub struct Settings {
     pub menu_parallax: bool,
     pub hide_toolbar: bool,
     pub menu_motion: bool,
+    /// Movements and fades of the interface end at once. Gameplay is unchanged.
+    pub reduce_motion: bool,
     pub menu_tips: bool,
     pub select_blur: f32,
     pub random_sets: bool,
@@ -599,6 +606,7 @@ impl Default for Settings {
             menu_parallax: false,
             hide_toolbar: false,
             menu_motion: true,
+            reduce_motion: false,
             menu_tips: true,
             select_blur: 0.,
             random_sets: false,

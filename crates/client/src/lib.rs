@@ -64,6 +64,7 @@ mod library;
 pub use launch::Response as LaunchResponse;
 pub use library::SavedSearches;
 mod commands;
+pub mod map_panel;
 mod menu;
 mod mod_picker;
 pub mod performance;
@@ -227,7 +228,7 @@ impl Client {
             self.settings.local.profile_name(),
             self.profile_summary(),
         );
-        self.menu.motion = view.settings.menu_motion;
+        self.menu.motion = view.settings.menu_moves();
         self.menu.tips = view.settings.menu_tips;
         self.menu.parallax = view.settings.menu_parallax;
         let blocked = self.settings_open()
@@ -406,6 +407,7 @@ impl Client {
     }
 
     pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
+        ritsu_framework::ui::motion::set_reduced(ctx, view.settings.reduce_motion);
         self.heading.reset_stats();
         if !self.themed {
             configure(ctx);
@@ -459,6 +461,7 @@ impl Client {
     }
 
     pub fn settings_layer(&mut self, ctx: &Context, view: &View<'_>, manage: bool) -> Action {
+        ritsu_framework::ui::motion::set_reduced(ctx, view.settings.reduce_motion);
         self.settings.can_manage = manage && !view.lazer_busy;
         self.settings.local.manage = manage && !view.lazer_busy;
         self.settings.local.busy = self.settings.status.active.is_some()

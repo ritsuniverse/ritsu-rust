@@ -1,5 +1,5 @@
 //! Regions and tracks. No painter, no widget state.
-use egui::{Align2, Rect, Vec2, vec2};
+use egui::{Align2, Pos2, Rect, Vec2, vec2};
 
 /// Quarter-rem spacing scale, based on a 16-point body size.
 pub const fn space(steps: u8) -> f32 {
@@ -82,5 +82,30 @@ impl Region {
             cursor = (rect.max[axis] + gap * scale).min(self.rect.max[axis]);
             Self::new(rect)
         })
+    }
+}
+
+/// The 4.0 screens are designed on a 192 by 108 grid. One unit is ten pixels
+/// at 1080p, and the grid keeps its proportions on any window.
+#[derive(Clone, Copy, Debug)]
+pub struct Grid {
+    pub origin: Pos2,
+    pub unit: f32,
+}
+
+impl Grid {
+    pub fn new(screen: Rect) -> Self {
+        Self {
+            origin: screen.min,
+            unit: (screen.width() / 192.).min(screen.height() / 108.),
+        }
+    }
+
+    pub fn at(self, x: f32, y: f32) -> Pos2 {
+        self.origin + vec2(x, y) * self.unit
+    }
+
+    pub fn rect(self, x: f32, y: f32, w: f32, h: f32) -> Rect {
+        Rect::from_min_size(self.at(x, y), vec2(w, h) * self.unit)
     }
 }

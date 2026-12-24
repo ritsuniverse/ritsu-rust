@@ -9,7 +9,7 @@ use egui::{
     Align2, Color32, Context, FontFamily, FontId, Id, Painter, Rect, Sense, TextStyle, Ui, pos2,
     vec2,
 };
-use ritsu_framework::ui::motion::{animate, out_quint};
+use ritsu_framework::ui::motion::{animate, out_quint, reduced};
 
 const PANEL: Color32 = Color32::from_rgb(26, 26, 54);
 const SIDE: Color32 = Color32::from_rgb(35, 34, 45);
@@ -186,6 +186,9 @@ impl SettingsPanel {
 
 impl Motion {
     pub fn dismiss(&mut self, ctx: &Context, width: f32) {
+        if reduced(ctx) {
+            return;
+        }
         let at = ctx.input(|i| i.time);
         // No texture handles from the underlying scene are held here.
         self.exit = ctx.graphics(|g| {
@@ -217,7 +220,10 @@ impl Shell {
         let u = unit(ctx);
         let now = ctx.input(|i| i.time);
         let focus = motion.start.is_none();
-        let t = (now - *motion.start.get_or_insert(now)) / DURATION;
+        let mut t = (now - *motion.start.get_or_insert(now)) / DURATION;
+        if reduced(ctx) {
+            t = 1.;
+        }
         if t < 1. {
             ctx.request_repaint();
         }

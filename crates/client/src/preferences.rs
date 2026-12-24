@@ -401,6 +401,12 @@ impl Local {
                 part(ui, "Cursor & menus", |ui| {
                     crate::settings::toggle_default(
                         ui,
+                        &mut s.reduce_motion,
+                        Settings::default().reduce_motion,
+                        "Reduce animations",
+                    );
+                    crate::settings::toggle_default(
+                        ui,
                         &mut s.menu_parallax,
                         Settings::default().menu_parallax,
                         "Parallax",

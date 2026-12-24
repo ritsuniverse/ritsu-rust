@@ -10,7 +10,7 @@ use std::ops::Range;
 
 mod paint;
 mod thumbnails;
-pub(super) use paint::star_color;
+pub(super) use paint::{STARS, star_color};
 
 const SET: f32 = 62.;
 const DIFF: f32 = 43.;
@@ -365,7 +365,7 @@ impl Carousel {
                 .clamp(0., (height * scale + 2. * margin - bounds.height()).max(0.));
             // Do not fly through a whole library on a random or filtered jump.
             if changed
-                || (stable && !view.settings.menu_motion)
+                || (stable && !view.settings.menu_moves())
                 || (self.offset - target).abs() > bounds.height() * 2.
             {
                 self.offset = target;
@@ -427,7 +427,7 @@ impl Carousel {
                     _ => ui.id().with((row.is_set(), row.panel_id())),
                 };
                 let current = row.map_id() == Some(view.selected);
-                let selected = if stable && !view.settings.menu_motion {
+                let selected = if stable && !view.settings.menu_moves() {
                     f32::from(current)
                 } else {
                     animate(
@@ -489,7 +489,7 @@ impl Carousel {
                 if stable && hovered {
                     self.hovered_y = Some(y);
                 }
-                let hover = if stable && !view.settings.menu_motion {
+                let hover = if stable && !view.settings.menu_moves() {
                     f32::from(hovered)
                 } else {
                     animate(
@@ -552,7 +552,7 @@ impl Carousel {
                     self.clicked = Some((id, ui.input(|i| i.time)));
                     action = activate();
                 }
-                if view.settings.menu_motion
+                if view.settings.menu_moves()
                     && let Some((hit, when)) = self.clicked
                     && hit == id
                 {

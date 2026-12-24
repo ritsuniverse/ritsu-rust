@@ -239,9 +239,8 @@ impl SearchIndex {
         // Stable has no star there: it shows under the mouse or keyboard focus only.
         let shown =
             !stable || button.has_focus() || ui.rect_contains_pointer(anchor.rect.union(star));
-        let alpha = ui
-            .ctx()
-            .animate_bool_with_time(button.id.with("shown"), shown, 0.15);
+        let alpha =
+            ritsu_framework::ui::motion::toggle(ui.ctx(), button.id.with("shown"), shown, 0.15);
         if alpha > 0. {
             let color = if blank {
                 TEXT.gamma_multiply(0.35)

@@ -1,0 +1,451 @@
+use super::number::{Entry, Format};
+use super::*;
+use crate::ui::escape;
+use crate::ui::press::tests::{Hands, down};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2};
+
+const U: f32 = 10.;
+
+fn at(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    Rect::from_min_size(pos2(x, y), vec2(w, h))
+}
+
+/// Tab until this control has the focus.
+fn reach<R>(hands: &mut Hands, id: Id, mut run: impl FnMut(&Ui) -> R) {
+    hands.frame(vec![], &mut run);
+    for _ in 0..12 {
+        hands.key(Key::Tab, &mut run);
+        hands.frame(vec![], &mut run);
+        if hands.ctx.memory(|m| m.has_focus(id)) {
+            hands.frame(vec![], &mut run);
+            return;
+        }
+    }
+    panic!("Tab never reached the control");
+}
+
+#[test]
+fn typed_numbers_are_read_rounded_and_limited() {
+    let format = Format {
+        min: -10.,
+        max: 152.,
+        decimals: 2,
+        suffix: " mm",
+    };
+    for (text, value) in [
+        ("76,25", Some(76.25)),
+        ("1.005", Some(1.01)),
+        ("999", Some(152.)),
+        ("-99", Some(-10.)),
+        ("1.2.3", Some(1.2)),
+        (" + ", None),
+        ("", None),
+    ] {
+        assert_eq!(format.parse(text), value, "{text}");
+    }
+    assert_eq!(format.show(-0.001), "0.00 mm");
+    assert_eq!(format.show(-1.5), "\u{2212}1.50 mm");
+}
+
+#[test]
+fn a_number_field_edits_like_any_text_field() {
+    let mut e = Entry::new("120".into());
+    // Everything starts selected, so typing replaces.
+    e.insert("4a5");
+    assert_eq!(e.text, "45");
+    e.key(Key::ArrowLeft, Modifiers::NONE);
+    e.key(Key::Backspace, Modifiers::NONE);
+    assert_eq!(e.text, "5");
+    e.key(Key::A, Modifiers::COMMAND);
+    e.insert("\u{2212}12,5 px");
+    assert_eq!(e.text, "-12,5");
+    e.key(Key::Home, Modifiers::NONE);
+    e.key(Key::ArrowRight, Modifiers::SHIFT);
+    e.key(Key::Delete, Modifiers::NONE);
+    assert_eq!(e.text, "12,5");
+    e.insert("999999999999");
+    assert_eq!(e.text.len(), 9);
+}
+
+#[test]
+fn a_switch_reacts_anywhere_on_its_row() {
+    let mut hands = Hands::new();
+    let mut on = false;
+    let id = Id::new("s");
+    let mut run = |ui: &Ui| {
+        Switch::new("Vertical sync").usual(false).show(
+            ui,
+            id,
+            at(100., 100., 400., 50.),
+            U,
+            &mut on,
+        )
+    };
+    assert!(hands.click(pos2(120., 125.), &mut run));
+    reach(&mut hands, id, &mut run);
+    assert!(hands.key(Key::Space, &mut run));
+    assert!(hands.key(Key::Space, &mut run));
+    assert!(hands.key(Key::Delete, &mut run));
+    assert!(!on);
+}
+
+#[test]
+fn choices_follow_clicks_and_arrows() {
+    let mut hands = Hands::new();
+    let mut chosen = 0;
+    let id = Id::new("c");
+    let mut run = |ui: &Ui| {
+        Choice::new(&["Slanted", "Classic", "Compact"]).show(
+            ui,
+            id,
+            at(100., 100., 300., 40.),
+            U,
+            &mut chosen,
+        );
+        chosen
+    };
+    assert_eq!(hands.click(pos2(250., 120.), &mut run), 1);
+    reach(&mut hands, id, &mut run);
+    assert_eq!(hands.key(Key::ArrowRight, &mut run), 2);
+    assert_eq!(hands.key(Key::ArrowRight, &mut run), 2);
+    assert_eq!(hands.key(Key::ArrowLeft, &mut run), 1);
+}
+
+const ROW: Rect = Rect {
+    min: Pos2 { x: 100., y: 100. },
+    max: Pos2 { x: 500., y: 160. },
+};
+/// Middle of the line inside the row.
+const LINE: f32 = 145.;
+
+fn slider(ui: &Ui, value: &mut f64) {
+    Slider::new("Dim", 0., 1., 0.01)
+        .percent()
+        .usual(0.7)
+        .show(ui, Id::new("dim"), ROW, U, value);
+}
+
+#[test]
+fn dragging_follows_the_pointer_and_pressing_the_handle_does_not_move_it() {
+    let mut hands = Hands::new();
+    let mut v = 0.5;
+    // Handle centre at one half. Press beside its centre: nothing moves.
+    hands.click(pos2(308., LINE), |ui| slider(ui, &mut v));
+    assert_eq!(v, 0.5);
+    let press = hands.button(true, PointerButton::Primary);
+    hands.frame(press, |ui| slider(ui, &mut v));
+    let move_to = hands.point(pos2(900., LINE));
+    hands.frame(move_to, |ui| slider(ui, &mut v));
+    assert_eq!(v, 1.);
+    let move_to = hands.point(pos2(308., LINE));
+    hands.frame(move_to, |ui| slider(ui, &mut v));
+    assert!((v - 0.5).abs() < 0.011, "{v}");
+}
+
+#[test]
+fn double_click_restores_only_on_the_handle() {
+    let mut hands = Hands::new();
+    let mut v = 0.5;
+    let here = pos2(300., LINE);
+    hands.click(here, |ui| slider(ui, &mut v));
+    hands.click(here, |ui| slider(ui, &mut v));
+    assert_eq!(v, 0.7);
+    // The first click on the line brings the handle under the pointer.
+    hands.time += 1.;
+    let far = pos2(150., LINE);
+    hands.click(far, |ui| slider(ui, &mut v));
+    let moved = v;
+    assert!(moved < 0.2);
+    hands.click(far, |ui| slider(ui, &mut v));
+    assert_eq!(v, moved);
+}
+
+#[test]
+fn a_click_on_the_number_types_it_and_escape_gives_up() {
+    let mut hands = Hands::new();
+    let mut v = 0.5;
+    let number = pos2(470., 120.);
+    hands.click(number, |ui| slider(ui, &mut v));
+    hands.text("33", |ui| slider(ui, &mut v));
+    let behind = hands.key(Key::Enter, |ui| {
+        slider(ui, &mut v);
+        ui.input(|i| i.key_pressed(Key::Enter))
+    });
+    assert!(!behind);
+    assert_eq!(v, 0.33);
+    // Opened with the pointer: the screen gets Enter back.
+    hands.frame(vec![], |ui| slider(ui, &mut v));
+    assert!(hands.ctx.memory(|m| m.focused().is_none()));
+
+    hands.time += 1.;
+    let screen = Id::new("screen");
+    hands.frame(vec![], |ui| escape(ui.ctx(), screen));
+    hands.click(number, |ui| {
+        escape(ui.ctx(), screen);
+        slider(ui, &mut v);
+    });
+    hands.text("90", |ui| {
+        escape(ui.ctx(), screen);
+        slider(ui, &mut v);
+    });
+    let closed = hands.key(Key::Escape, |ui| {
+        let closed = escape(ui.ctx(), screen);
+        slider(ui, &mut v);
+        closed
+    });
+    assert!(!closed);
+    assert_eq!(v, 0.33);
+    assert!(hands.key(Key::Escape, |ui| escape(ui.ctx(), screen)));
+
+    // A click elsewhere keeps what was typed, limited to the range.
+    hands.time += 1.;
+    hands.click(number, |ui| slider(ui, &mut v));
+    hands.text("250", |ui| slider(ui, &mut v));
+    hands.click(pos2(800., 500.), |ui| slider(ui, &mut v));
+    assert_eq!(v, 1.);
+}
+
+#[test]
+fn untouched_text_keeps_hidden_decimals() {
+    let mut hands = Hands::new();
+    let mut v = 0.33333;
+    hands.click(pos2(470., 120.), |ui| slider(ui, &mut v));
+    hands.key(Key::Enter, |ui| slider(ui, &mut v));
+    assert_eq!(v, 0.33333);
+}
+
+#[test]
+fn arrows_move_by_steps_and_enter_types() {
+    let mut hands = Hands::new();
+    let mut v = 0.505;
+    let id = Id::new("dim");
+    reach(&mut hands, id, |ui| slider(ui, &mut v));
+    hands.key(Key::ArrowRight, |ui| slider(ui, &mut v));
+    assert_eq!(v, 0.51);
+    hands.key(Key::ArrowLeft, |ui| slider(ui, &mut v));
+    assert_eq!(v, 0.5);
+    hands.key(Key::End, |ui| slider(ui, &mut v));
+    assert_eq!(v, 1.);
+    hands.key(Key::Enter, |ui| slider(ui, &mut v));
+    hands.text("12", |ui| slider(ui, &mut v));
+    hands.key(Key::Enter, |ui| slider(ui, &mut v));
+    assert_eq!(v, 0.12);
+    hands.frame(vec![], |ui| slider(ui, &mut v));
+    assert!(hands.ctx.memory(|m| m.has_focus(id)));
+    hands.key(Key::Delete, |ui| slider(ui, &mut v));
+    assert_eq!(v, 0.7);
+}
+
+const BAR: Rect = Rect {
+    min: Pos2 { x: 100., y: 100. },
+    max: Pos2 { x: 509., y: 132. },
+};
+
+fn stars(ui: &Ui, value: &mut [f64; 2]) {
+    let fill = [(0., PINK), (1., BLUE)];
+    Range::new(0., 10., 0.1, &fill)
+        .decimals(1)
+        .endless()
+        .show(ui, Id::new("stars"), BAR, U, value);
+}
+
+#[test]
+fn each_number_of_a_range_opens_its_own_field() {
+    let mut hands = Hands::new();
+    let mut v = [0., 10.];
+    // Twice on the left number: same field, everything selected again.
+    let left = pos2(126., 116.);
+    hands.click(left, |ui| stars(ui, &mut v));
+    hands.click(left, |ui| stars(ui, &mut v));
+    hands.text("3.5", |ui| stars(ui, &mut v));
+    hands.key(Key::Enter, |ui| stars(ui, &mut v));
+    assert_eq!(v, [3.5, 10.]);
+    hands.time += 1.;
+    hands.click(pos2(482., 116.), |ui| stars(ui, &mut v));
+    hands.text("2", |ui| stars(ui, &mut v));
+    hands.key(Key::Enter, |ui| stars(ui, &mut v));
+    assert_eq!(v, [3.5, 3.5]);
+}
+
+#[test]
+fn range_handles_stop_at_each_other_and_reset_on_double_click() {
+    let mut hands = Hands::new();
+    let mut v = [2., 6.];
+    let x = |value: f32| 104.5 + 40. * value;
+    let start = hands.point(pos2(x(2.), 116.));
+    hands.frame(start, |ui| stars(ui, &mut v));
+    let press = hands.button(true, PointerButton::Primary);
+    hands.frame(press, |ui| stars(ui, &mut v));
+    let far = hands.point(pos2(x(9.), 116.));
+    hands.frame(far, |ui| stars(ui, &mut v));
+    assert_eq!(v, [6., 6.]);
+    let release = hands.button(false, PointerButton::Primary);
+    hands.frame(release, |ui| stars(ui, &mut v));
+    hands.time += 1.;
+    // Both at six: the one on top is the lowest, which can still move.
+    for _ in 0..2 {
+        hands.click(pos2(x(6.), 116.), |ui| stars(ui, &mut v));
+    }
+    assert_eq!(v, [0., 6.]);
+    hands.time += 1.;
+    for _ in 0..2 {
+        hands.click(pos2(x(6.), 116.), |ui| stars(ui, &mut v));
+    }
+    assert_eq!(v, [0., 10.]);
+}
+
+const NAMES: [&str; 5] = ["Title", "Artist", "Added", "Stars", "Length"];
+
+fn sort(ui: &Ui, value: &mut usize) {
+    Select::new(&NAMES).disabled(&[2]).show(
+        ui,
+        Id::new("sort"),
+        at(100., 100., 200., 36.),
+        U,
+        value,
+    );
+}
+
+#[test]
+fn a_list_opens_and_chooses_with_the_pointer() {
+    let mut hands = Hands::new();
+    let mut v = 0;
+    let head = pos2(200., 118.);
+    hands.click(head, |ui| sort(ui, &mut v));
+    hands.frame(vec![], |ui| sort(ui, &mut v));
+    // Rows start 6 + 5 points under the control and are 34 points high.
+    let row = |i: f32| pos2(150., 136. + 11. + 34. * (i + 0.5));
+    hands.click(row(2.), |ui| sort(ui, &mut v));
+    assert_eq!(v, 0, "a disabled entry does nothing");
+    hands.click(row(3.), |ui| sort(ui, &mut v));
+    assert_eq!(v, 3);
+    // Closed: the same place no longer chooses.
+    hands.frame(vec![], |ui| sort(ui, &mut v));
+    hands.time += 1.;
+    hands.click(row(1.), |ui| sort(ui, &mut v));
+    assert_eq!(v, 3);
+}
+
+#[test]
+fn a_list_is_usable_from_the_keyboard_alone() {
+    let mut hands = Hands::new();
+    let mut v = 1;
+    let id = Id::new("sort");
+    reach(&mut hands, id, |ui| sort(ui, &mut v));
+    hands.key(Key::Enter, |ui| sort(ui, &mut v));
+    hands.frame(vec![], |ui| sort(ui, &mut v));
+    // The disabled entry is skipped, and the page does not see the arrows.
+    let seen = hands.key(Key::ArrowDown, |ui| {
+        sort(ui, &mut v);
+        ui.input(|i| i.key_pressed(Key::ArrowDown))
+    });
+    assert!(!seen);
+    assert_eq!(v, 1, "nothing is chosen before Enter");
+    hands.key(Key::Enter, |ui| sort(ui, &mut v));
+    assert_eq!(v, 3);
+    hands.frame(vec![], |ui| sort(ui, &mut v));
+    assert!(hands.ctx.memory(|m| m.has_focus(id)));
+
+    hands.key(Key::Enter, |ui| sort(ui, &mut v));
+    hands.frame(vec![], |ui| sort(ui, &mut v));
+    hands.text("l", |ui| sort(ui, &mut v));
+    hands.key(Key::Enter, |ui| sort(ui, &mut v));
+    assert_eq!(v, 4);
+
+    let screen = Id::new("screen");
+    hands.frame(vec![], |ui| {
+        escape(ui.ctx(), screen);
+        sort(ui, &mut v);
+    });
+    for key in [Key::Enter, Key::Home] {
+        hands.key(key, |ui| {
+            escape(ui.ctx(), screen);
+            sort(ui, &mut v);
+        });
+    }
+    let close = |hands: &mut Hands, v: &mut usize| {
+        hands.key(Key::Escape, |ui| {
+            let closed = escape(ui.ctx(), screen);
+            sort(ui, v);
+            closed
+        })
+    };
+    assert!(!close(&mut hands, &mut v));
+    assert_eq!(v, 4);
+    assert!(close(&mut hands, &mut v));
+}
+
+#[test]
+fn a_long_list_draws_only_what_is_visible() {
+    let mut hands = Hands::new();
+    let id = Id::new("rows");
+    let rect = at(100., 100., 400., 300.);
+    let mut selected = 0;
+    let mut show = |hands: &mut Hands, events: Vec<Event>| {
+        hands.frame(events, |ui| {
+            let mut ui = Ui::new(
+                ui.ctx().clone(),
+                Id::new("list-ui"),
+                egui::UiBuilder::new().max_rect(rect),
+            );
+            let mut drawn = Vec::new();
+            let picked = List::new(10_000, 40., 10.).show(
+                &mut ui,
+                id,
+                rect,
+                U,
+                &mut selected,
+                |_, row, item| drawn.push((item.index, row)),
+            );
+            (drawn, picked, selected)
+        })
+    };
+    let (drawn, ..) = show(&mut hands, vec![]);
+    assert_eq!(drawn.len(), 6);
+    motion::set_reduced(&hands.ctx, true);
+    for _ in 0..3 {
+        show(&mut hands, vec![down(Key::Tab, Modifiers::NONE)]);
+    }
+    show(&mut hands, vec![]);
+    let (.., at_end) = show(&mut hands, vec![down(Key::End, Modifiers::NONE)]);
+    assert_eq!(at_end, 9_999);
+    let (drawn, ..) = show(&mut hands, vec![]);
+    assert!(drawn.len() <= 7);
+    assert!((drawn.last().unwrap().1.bottom() - rect.bottom()).abs() < 0.1);
+    let (_, picked, _) = show(&mut hands, vec![down(Key::Enter, Modifiers::NONE)]);
+    assert_eq!(picked.opened, Some(9_999));
+}
+
+#[test]
+fn tips_stay_in_the_window_and_wrap() {
+    let screen = at(0., 0., 1280., 720.);
+    let size = vec2(300., 60.);
+    let low = super::tip::place(screen, at(1200., 680., 60., 30.), size, U);
+    assert!(screen.contains_rect(low) && low.bottom() < 680.);
+    let high = super::tip::place(screen, at(0., 10., 60., 30.), size, U);
+    assert!(screen.contains_rect(high) && high.top() > 40.);
+    let lines = super::tip::wrap("one two three four\nfive", |s| s.len() <= 9);
+    assert_eq!(lines, ["one two", "three", "four", "five"]);
+}
+
+#[test]
+fn a_tip_waits_for_the_pointer_and_leaves_on_a_click() {
+    let mut hands = Hands::new();
+    let rect = at(100., 100., 120., 40.);
+    let run = |ui: &Ui| {
+        let hit = Button::new("Save", Kind::Primary).show(ui, Id::new("b"), rect, U);
+        tip(ui, &hit, U, "Saves the skin");
+        ui.ctx().graphics(|g| {
+            let layer = egui::LayerId::new(egui::Order::Tooltip, Id::new("ritsu-tip"));
+            g.get(layer).is_some_and(|l| !l.is_empty())
+        })
+    };
+    let over = hands.point(rect.center());
+    hands.frame(over, run);
+    assert!(!hands.frame(vec![], run));
+    hands.time += 0.6;
+    assert!(hands.frame(vec![], run));
+    hands.click(rect.center(), run);
+    hands.time += 1.;
+    assert!(!hands.frame(vec![], run));
+}

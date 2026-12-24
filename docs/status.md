@@ -11,7 +11,11 @@
 - Galerie : `cargo run --release -p ritsu-client --example gallery`. Vulkan et Direct3D 11 donnent la même image à 1280 × 800, écart maximal de 3 sur 255 par canal (RTX 3060 portable).
 - `Label` dessine le texte avec Nunito et Noto Sans JP, intégrées à l’exécutable. `cosmic-text` 0.19 met en forme, choisit la graisse et la police de secours. egui 0.31 ne règle pas la graisse d’une police variable et `parley` 0.14 n’a pas été essayé. Glyphes posés au pixel dans des textures de 1024 px, lignes gardées d’une image à l’autre. Mesure sur ce PC : 3 ms pour la première ligne, polices comprises, puis environ 0,08 ms par nouvelle ligne et 0,01 ms par ligne connue.
 - Pour une écriture absente des deux polices (coréen, symboles, emoji), les polices de Windows sont lues au premier besoin.
-- Aucun écran du jeu n’est refait, ils gardent leur police. Reste dans 4.1 : la navigation au clavier, les listes, curseurs et panneaux de maps définitifs.
+- Aucun écran du jeu n’est refait, ils gardent leur police. Les composants sont prêts pour le menu (4.2).
+- `press` réunit le survol, le clic sur la forme visible, l’anneau de focus au clavier et Échap, qui ferme un seul élément à la fois.
+- « Reduce animations » (Settings › Menus, désactivé par défaut) supprime les mouvements et fondus de l’interface actuelle et des nouveaux composants. Le jeu lui-même n’est pas concerné. Le réglage d’animation de Windows n’est pas lu.
+- `kit` fournit bouton, choix visibles, liste déroulante, longue liste, interrupteur, curseur avec nombre à taper, intervalle et infobulle. `map_panel` dessine sets, difficultés et groupes en Slanted et Classic. Aucun n’est encore utilisé par un écran du jeu.
+- Tests sans fenêtre pour la souris et le clavier. Galerie capturée sous Vulkan et DX11 à 1280 × 800, écart de 4 sur 255 au plus. Pas encore essayé à la main ni avec un lecteur d’écran.
 
 ## Retours Song Select · 24 décembre 2026
 

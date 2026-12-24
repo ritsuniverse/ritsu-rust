@@ -653,9 +653,8 @@ pub(super) fn toggle(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Resp
     }
     let top = row.left_center() - vec2(0., galley.size().y / 2.);
     ui.painter().galley(top, galley, ink);
-    let t = ui
-        .ctx()
-        .animate_bool_with_time(response.id.with("enabled"), *current, 0.12);
+    let t =
+        ritsu_framework::ui::motion::toggle(ui.ctx(), response.id.with("enabled"), *current, 0.12);
     // osu!'s switch: a wide solid pill when on, a shorter outline when off.
     let track = Rect::from_center_size(
         row.right_center() - vec2(28. * u, 0.),

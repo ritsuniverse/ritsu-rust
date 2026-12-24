@@ -177,6 +177,9 @@ fn legacy_profile_and_new_controls_round_trip() {
     s.precalc_workers = ritsu_contracts::MAX_PRECALC_WORKERS;
     assert_eq!(s.playfield_scale, 100);
     assert!(!s.tablet.enabled);
+    assert!(!s.reduce_motion && s.menu_moves());
+    s.reduce_motion = true;
+    assert!(!s.menu_moves());
     assert!(s.shortcuts.is_empty() && s.audio_output.is_none());
     s.tablet.enabled = true;
     s.tablet.rotation = 90;

@@ -244,6 +244,7 @@ impl Wizard {
                     }
                 });
                 ui.checkbox(&mut draft.menu_motion, "Menu animations");
+                ui.checkbox(&mut draft.reduce_motion, "Reduce animations");
                 ui.checkbox(&mut draft.menu_parallax, "Menu parallax");
                 ui.checkbox(&mut draft.numbers, "Show hit circle numbers");
                 ui.add_space(10.);

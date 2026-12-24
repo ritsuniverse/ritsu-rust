@@ -153,7 +153,9 @@ impl Menu {
         let previous = self.page;
         let choice = self.activate(click, key);
         if previous != self.page {
-            self.transition = (choice == Choice::None).then(|| (previous, ctx.input(|i| i.time)));
+            let moves = !ritsu_framework::ui::motion::reduced(ctx);
+            self.transition =
+                (moves && choice == Choice::None).then(|| (previous, ctx.input(|i| i.time)));
             self.hovered = None;
             ctx.request_repaint();
         }

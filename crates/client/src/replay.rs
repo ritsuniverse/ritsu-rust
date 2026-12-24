@@ -62,7 +62,7 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
         *open = (*open && held) || pointer.is_some_and(|p| p.x >= threshold && p.y < bar.top());
         *open
     });
-    let f = ctx.animate_bool_with_time(id.with("expand"), open, 0.18);
+    let f = ritsu_framework::ui::motion::toggle(ctx, id.with("expand"), open, 0.18);
     let origin = screen.right_top() + vec2(-365. * f, 116.) * s;
     let gear = Rect::from_min_size(origin - vec2(53., 0.) * s, vec2(48., 48.) * s);
     Area::new(id.with("area"))

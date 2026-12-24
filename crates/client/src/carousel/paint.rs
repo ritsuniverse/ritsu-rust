@@ -4,26 +4,27 @@ use egui::{Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, Stroke, StrokeKin
 use ritsu_contracts::View;
 
 // osu.Game/Graphics/OsuColour.cs, STAR_DIFFICULTY_SPECTRUM
+pub(crate) const STARS: &[(f64, u32)] = &[
+    (0.1, 0x4290fb),
+    (1.25, 0x4fc0ff),
+    (2., 0x4fffd5),
+    (2.5, 0x7cff4f),
+    (3.3, 0xf6f05c),
+    (4.2, 0xff8068),
+    (4.9, 0xff4e6f),
+    (5.8, 0xc645b8),
+    (6.7, 0x6563de),
+    (7.7, 0x18158e),
+    (9., 0),
+];
+
 pub(crate) fn star_color(stars: f64) -> Color32 {
-    const COLORS: &[(f64, u32)] = &[
-        (0.1, 0x4290fb),
-        (1.25, 0x4fc0ff),
-        (2., 0x4fffd5),
-        (2.5, 0x7cff4f),
-        (3.3, 0xf6f05c),
-        (4.2, 0xff8068),
-        (4.9, 0xff4e6f),
-        (5.8, 0xc645b8),
-        (6.7, 0x6563de),
-        (7.7, 0x18158e),
-        (9., 0),
-    ];
     let stars = (stars * 100.).round() / 100.;
     if stars < 0.1 || !stars.is_finite() {
         return Color32::from_gray(170);
     }
     let color = |hex: u32| Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8);
-    for pair in COLORS.windows(2) {
+    for pair in STARS.windows(2) {
         let (a, c) = pair[0];
         let (b, d) = pair[1];
         if stars <= b {

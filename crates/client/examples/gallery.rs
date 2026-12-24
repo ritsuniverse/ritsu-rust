@@ -1,61 +1,41 @@
 //! Shared components on one page, to compare with the approved 4.0 preview.
 //!
 //! cargo run --release -p ritsu-client --example gallery
-//! Set RITSU_RENDERER=dx11 or auto to choose the renderer, and pass a PNG path
-//! to save the page and quit.
+//! Set RITSU_RENDERER=dx11 or auto to choose the renderer. A PNG path saves the
+//! page and quits. After it, "list", "typing" or "focus" opens that state first.
 use egui::{
-    Align2, Color32, ColorImage, Event, Pos2, Rect, Sense, TextureHandle, Ui, Vec2,
-    ViewportCommand, pos2, vec2,
+    Align2, Color32, ColorImage, Context, Event, Id, Key, Modifiers, Pos2, Rect, TextureHandle, Ui,
+    Vec2, ViewportCommand, pos2, vec2,
 };
+use ritsu_client::map_panel::{self, Difficulty, Group, Set, Shape, star_spectrum};
+use ritsu_contracts::profiles::Ruleset;
 use ritsu_framework::ui::{
-    Gradient, Label, Panel, Picture, Region, SLANT,
+    Gradient, Grid, Label, Panel, Picture, Press, Region,
     colors::*,
     controls::{Icon, icon_scaled},
-    motion::{animate, out_quint},
+    kit::{Button, Choice, Kind, List, Range, Select, Slider, Switch, tip},
+    motion,
     paint::{backdrop, configure},
+    press,
 };
-
-const INK: Color32 = Color32::from_rgb(43, 6, 22);
-const HOVER: Color32 = Color32::from_rgb(74, 70, 102);
-const LILAC: Color32 = Color32::from_rgb(205, 176, 251);
-
-/// The preview is laid out on a 192 by 108 grid. Same units here.
-#[derive(Clone, Copy)]
-struct Grid {
-    origin: Pos2,
-    unit: f32,
-}
-
-impl Grid {
-    fn new(screen: Rect) -> Self {
-        let unit = (screen.width() / 192.).min(screen.height() / 108.);
-        Self {
-            origin: screen.min,
-            unit,
-        }
-    }
-    fn at(self, x: f32, y: f32) -> Pos2 {
-        self.origin + vec2(x, y) * self.unit
-    }
-    fn rect(self, x: f32, y: f32, w: f32, h: f32) -> Rect {
-        Rect::from_min_size(self.at(x, y), vec2(w, h) * self.unit)
-    }
-}
 
 struct Gallery {
     cover: Option<TextureHandle>,
-    choice: usize,
+    shape: usize,
+    sort: usize,
     selected: usize,
-    enabled: bool,
+    open: usize,
+    queued: usize,
+    vsync: bool,
+    reduce: bool,
+    dim: f64,
+    tablet: f64,
+    speed: f64,
+    stars: [f64; 2],
 }
 
 fn label(ui: &Ui, at: Pos2, value: &str, size: f32, color: Color32) {
     Label::new(size, color).at(ui.painter(), at, Align2::LEFT_CENTER, value);
-}
-
-/// Names of buttons, modules and badges are a little heavier than plain text.
-fn text(p: &egui::Painter, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) {
-    Label::new(size, color).bold().at(p, at, align, value);
 }
 
 fn title(ui: &Ui, at: Pos2, value: &str, size: f32) {
@@ -64,411 +44,291 @@ fn title(ui: &Ui, at: Pos2, value: &str, size: f32) {
         .at(ui.painter(), at, Align2::LEFT_CENTER, value);
 }
 
-/// Hover fades in, and slanted corners do not react to the pointer.
-fn press(ui: &Ui, id: &str, panel: Panel, rect: Rect) -> (f32, bool) {
-    let response = ui.interact(rect, ui.id().with(id), Sense::click());
-    let inside = ui
-        .ctx()
-        .pointer_latest_pos()
-        .is_some_and(|p| panel.contains(Region::new(rect), p));
-    let over = (response.hovered() && inside) || response.has_focus();
-    let t = animate(
-        ui.ctx(),
-        response.id.with("hover"),
-        f32::from(over),
-        0.,
-        0.15,
-        out_quint,
-    );
-    (t, response.clicked() && (inside || response.has_focus()))
+fn text(p: &egui::Painter, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) {
+    Label::new(size, color).bold().at(p, at, align, value);
 }
 
-fn button(ui: &Ui, g: Grid, rect: Rect, name: &str, fill: Color32, over: Color32, ink: Color32) {
-    let shape = Panel::new(fill).rounded(0.8 * g.unit);
-    let (t, _) = press(ui, name, shape, rect);
-    Panel::new(fill.lerp_to_gamma(over, t))
-        .rounded(0.8 * g.unit)
-        .paint(ui.painter(), Region::new(rect));
-    text(
-        ui.painter(),
-        rect.center(),
-        Align2::CENTER_CENTER,
-        name,
-        1.7 * g.unit,
-        ink,
-    );
+fn hit(ui: &Ui, id: &str, panel: Panel, rect: Rect) -> Press {
+    press(ui, Id::new(id), &panel, rect)
 }
+
+const SONGS: [(&str, &str, &str); 5] = [
+    ("Red Marble", "Insane", "3:42"),
+    ("終電の海", "Extra", "4:21"),
+    (
+        "The Long Way Home (feat. everyone we met on the road)",
+        "Hard",
+        "3:07",
+    ),
+    ("Kaleido Rain", "Normal", "2:58"),
+    ("Umbrella Season", "Expert", "5:16"),
+];
 
 impl Gallery {
-    fn show(&mut self, ui: &Ui) {
+    fn show(&mut self, ui: &mut Ui) {
+        motion::set_reduced(ui.ctx(), self.reduce);
         let screen = ui.max_rect();
         let g = Grid::new(screen);
-        let p = ui.painter();
-        backdrop(p, screen);
+        backdrop(ui.painter(), screen);
         title(ui, g.at(4., 5.), "Components", 3. * g.unit);
         self.controls(ui, g);
-        self.floating(ui, g);
-        self.maps(ui, g, 92., false);
-        self.maps(ui, g, 142., true);
+        self.maps(ui, g, 67., Shape::Slanted);
+        self.maps(ui, g, 119., Shape::Classic);
+        self.queue(ui, g);
         footer(ui, g, screen);
     }
 
     fn controls(&mut self, ui: &Ui, g: Grid) {
         let u = g.unit;
-        let p = ui.painter();
-        label(ui, g.at(4., 11.), "Buttons", 1.5 * u, SECONDARY);
-        button(
-            ui,
-            g,
-            g.rect(4., 13., 18., 4.4),
-            "Normal",
-            CONTROL,
-            HOVER,
-            TEXT,
-        );
-        let pink = Color32::from_rgb(255, 133, 188);
-        button(
-            ui,
-            g,
-            g.rect(23., 13., 18., 4.4),
-            "Primary",
-            PINK,
-            pink,
-            INK,
-        );
-        let red = Color32::from_rgb(184, 50, 79);
-        button(ui, g, g.rect(42., 13., 18., 4.4), "Delete", red, RED, TEXT);
-
-        label(ui, g.at(4., 22.), "Choices", 1.5 * u, SECONDARY);
-        let names = ["Slanted", "Classic", "Compact"];
-        let row = g.rect(4., 24., 42., 4.4);
-        let shape = Panel::new(CONTROL).rounded(0.8 * u);
-        shape.paint(p, Region::new(row));
-        for (i, name) in names.into_iter().enumerate() {
-            let w = row.width() / names.len() as f32;
-            let cell = Rect::from_min_size(row.min + vec2(w * i as f32, 0.), vec2(w, row.height()));
-            let r = 0.8 * u;
-            let corners = match i {
-                0 => [r, 0., 0., r],
-                2 => [0., r, r, 0.],
-                _ => [0.; 4],
-            };
-            let (t, clicked) = press(ui, name, Panel::new(PINK).corners(corners), cell);
-            if clicked {
-                self.choice = i;
+        let section = |y: f32, name: &str| label(ui, g.at(4., y), name, 1.5 * u, SECONDARY);
+        section(11., "Buttons");
+        let kinds = [Kind::Normal, Kind::Primary, Kind::Danger, Kind::Normal];
+        let names = ["Normal", "Primary", "Delete", "Unavailable"];
+        for (i, (name, kind)) in names.into_iter().zip(kinds).enumerate() {
+            let rect = g.rect(4. + 14.2 * i as f32, 13., 13.4, 4.4);
+            let hit = Button::new(name, kind)
+                .enabled(i < 3)
+                .show(ui, Id::new(name), rect, u);
+            if i == 3 {
+                tip(ui, &hit, u, "A button that cannot be used says why here");
             }
-            let active = self.choice == i;
-            let fill = if active {
-                PINK
-            } else {
-                CONTROL.lerp_to_gamma(HOVER, t)
-            };
-            Panel::new(fill)
-                .corners(corners)
-                .paint(p, Region::new(cell));
-            let ink = if active { INK } else { TEXT };
-            text(p, cell.center(), Align2::CENTER_CENTER, name, 1.6 * u, ink);
         }
 
-        let track = g.rect(50., 25.1, 4.8, 2.2);
-        let shape = Panel::new(LILAC).rounded(1.1 * u);
-        let (_, clicked) = press(ui, "switch", shape, track);
-        self.enabled ^= clicked;
-        let id = ui.id().with("switch-position");
-        let t = animate(ui.ctx(), id, f32::from(self.enabled), 0., 0.2, out_quint);
-        Panel::new(LILAC.gamma_multiply(t))
-            .rounded(1.1 * u)
-            .border(0.3 * u, LILAC)
-            .paint(p, Region::new(track));
+        section(20.5, "Choices and list");
+        let shapes = ["Slanted", "Classic", "Compact"];
+        let rect = g.rect(4., 22.5, 33., 4.4);
+        Choice::new(&shapes).show(ui, Id::new("shape"), rect, u, &mut self.shape);
+        let sorts = [
+            "Title",
+            "Artist",
+            "Star rating",
+            "Length",
+            "Last played",
+            "Date added",
+        ];
+        let rect = g.rect(39., 22.5, 21., 4.4);
+        Select::new(&sorts)
+            .disabled(&[4])
+            .show(ui, Id::new("sort"), rect, u, &mut self.sort);
 
-        label(ui, g.at(4., 33.), "Mods and status", 1.5 * u, SECONDARY);
-        let chips = [("HD", 1), ("HR", 0), ("DT", 0), ("EZ", 2)];
+        section(30., "Settings");
+        let row = |y: f32, h: f32| g.rect(4., y, 56., h);
+        Switch::new("Vertical sync").usual(false).show(
+            ui,
+            Id::new("vsync"),
+            row(32., 5.),
+            u,
+            &mut self.vsync,
+        );
+        Switch::new("Reduce animations").usual(false).show(
+            ui,
+            Id::new("reduce"),
+            row(37.6, 5.),
+            u,
+            &mut self.reduce,
+        );
+        Slider::new("Background dim", 0., 1., 0.01)
+            .percent()
+            .usual(0.7)
+            .show(ui, Id::new("dim"), row(43.2, 6.2), u, &mut self.dim);
+        Slider::new("Tablet area width", 1., 152., 0.5)
+            .decimals(2)
+            .suffix(" mm")
+            .usual(152.)
+            .show(ui, Id::new("tablet"), row(50., 6.2), u, &mut self.tablet);
+        Slider::new("Speed", 0.5, 2., 0.05)
+            .decimals(2)
+            .suffix("x")
+            .usual(1.)
+            .log()
+            .show(ui, Id::new("speed"), row(56.8, 3.8), u, &mut self.speed);
+
+        section(64., "Star rating");
+        let rect = g.rect(4., 66., 56., 3.2);
+        Range::new(0., 10., 0.1, &star_spectrum())
+            .decimals(1)
+            .endless()
+            .show(ui, Id::new("stars"), rect, u, &mut self.stars);
+
+        section(73., "Mods");
         let hues = [
             Color32::from_rgb(255, 102, 102),
             Color32::from_rgb(255, 178, 102),
             Color32::from_rgb(178, 255, 102),
         ];
-        for (i, (name, hue)) in chips.into_iter().enumerate() {
-            let chip = g.rect(4. + 5. * i as f32, 35., 4.4, 2.4);
+        for (i, (name, hue)) in [("HD", 1), ("HR", 0), ("DT", 0), ("EZ", 2)]
+            .into_iter()
+            .enumerate()
+        {
+            let chip = g.rect(4. + 5. * i as f32, 75., 4.4, 2.4);
+            let p = ui.painter();
             Panel::new(hues[hue])
                 .slanted()
                 .rounded(0.6 * u)
                 .paint(p, Region::new(chip));
             text(p, chip.center(), Align2::CENTER_CENTER, name, 1.4 * u, INK);
         }
-        status(ui, g.rect(26., 35.2, 7.6, 1.9), u);
     }
 
-    fn floating(&self, ui: &Ui, g: Grid) {
+    fn maps(&mut self, ui: &Ui, g: Grid, x: f32, shape: Shape) {
         let u = g.unit;
-        let p = ui.painter();
-        let panel = g.rect(4., 44., 56., 40.);
+        let id = |name: &str| Id::new((name, x as u32));
+        let name = format!("{shape:?}");
+        label(ui, g.at(x, 11.), &name, 1.5 * u, SECONDARY);
+        let cover = self.cover.as_ref().map(|c| (c.id(), c.size_vec2()));
+        let sets = [
+            ("Umbrella Season", "mizu/iro", Some(1)),
+            ("終電の海", "夜行列車", Some(4)),
+        ];
+        let mut y = 13.;
+        shape.group(
+            ui,
+            id("group"),
+            g.rect(x, y, 48., map_panel::GROUP),
+            u,
+            true,
+            &Group {
+                name: "4 to 5 stars",
+                sets: 128,
+            },
+        );
+        y += map_panel::GROUP + 0.8;
+        let levels = [
+            ("Easy", "mizu", Ruleset::Osu, 1.6, Some("SS")),
+            ("Kiki's Oni", "Kiki", Ruleset::Taiko, 3.5, None),
+            ("Insane", "Aoi", Ruleset::Catch, 4.6, Some("A")),
+            ("Last Stop", "Aoi", Ruleset::Mania, 7.42, None),
+        ];
+        let stars = levels.map(|l| l.3);
+        for (i, (title, artist, status)) in sets.into_iter().enumerate() {
+            let set = Set {
+                title,
+                artist,
+                status,
+                stars: &stars,
+                cover,
+            };
+            let rect = g.rect(x, y, 48., map_panel::SET);
+            let hit = shape.set(ui, id(title), rect, u, self.open == i, &set);
+            if hit.clicked {
+                self.open = i;
+            }
+            y += map_panel::SET + 1.;
+        }
+        for (i, (name, mapper, mode, stars, grade)) in levels.into_iter().enumerate() {
+            let map = Difficulty {
+                name,
+                mapper,
+                mode,
+                stars: Some(stars),
+                grade,
+            };
+            let rect = g.rect(x + 3., y, 45., map_panel::DIFFICULTY);
+            let hit = shape.difficulty(ui, id(name), rect, u, self.selected == i, &map);
+            if hit.clicked {
+                self.selected = i;
+            }
+            y += map_panel::DIFFICULTY + 0.7;
+        }
+    }
+
+    fn queue(&mut self, ui: &mut Ui, g: Grid) {
+        let u = g.unit;
+        let panel = g.rect(67., 62., 56., 34.);
         Panel::new(BACKGROUND)
             .rounded(1.4 * u)
             .shadow(vec2(0., 1.2 * u), 3.6 * u, Color32::from_black_alpha(170))
-            .paint(p, Region::new(panel));
-        title(ui, g.at(7., 48.), "Play queue", 2.2 * u);
-        label(ui, g.at(20., 48.1), "3 maps", 1.5 * u, SECONDARY);
-        for (i, (name, detail)) in [
-            ("Red Marble", "Insane"),
-            ("終電の海", "Extra"),
-            (
-                "The Long Way Home (feat. everyone we met on the road)",
-                "Hard",
-            ),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let row = g.rect(6.5, 52. + 8. * i as f32, 51., 7.);
-            let mut shape = Panel::new(SURFACE).rounded(0.9 * u);
-            if i == 0 {
-                shape = shape.border(0.25 * u, PINK);
-            }
-            shape.paint(p, Region::new(row));
-            if let Some(cover) = &self.cover {
-                let thumb = Rect::from_min_size(row.min + vec2(4.4, 0.9) * u, vec2(8.6, 5.2) * u);
-                Panel::new(RAISED)
-                    .rounded(0.7 * u)
-                    .picture(Picture {
-                        texture: cover.id(),
-                        size: cover.size_vec2(),
-                        tint: Gradient::horizontal(Color32::WHITE, Color32::WHITE),
-                    })
-                    .paint(p, Region::new(thumb));
-            }
-            let x = row.left();
-            let y = row.center().y;
-            let number = (i + 1).to_string();
-            label(ui, pos2(x + 1.8 * u, y), &number, 1.6 * u, SECONDARY);
-            let cell = Rect::from_min_max(
-                pos2(x + 14.5 * u, row.top()),
-                pos2(row.right() - 8. * u, y + 1.4 * u),
-            );
-            Label::new(1.8 * u, TEXT)
-                .bold()
-                .paint(p, Region::new(cell), Align2::LEFT_CENTER, name);
-            let time = Rect::from_center_size(pos2(row.right() - 4. * u, y), vec2(6., 3.) * u);
-            Label::new(1.5 * u, SECONDARY).tabular().paint(
-                p,
-                Region::new(time),
-                Align2::CENTER_CENTER,
-                ["3:42", "4:21"][i % 2],
-            );
-            label(
-                ui,
-                pos2(x + 14.5 * u, y + 1.5 * u),
-                detail,
-                1.4 * u,
-                SECONDARY,
-            );
-        }
-        let start = g.rect(6.5, 77.5, 51., 4.4);
-        let blue = Color32::from_rgb(102, 204, 255);
-        let shape = Panel::new(blue).slanted().rounded(0.7 * u);
-        let (t, _) = press(ui, "Start queue", shape, start);
-        Panel::new(blue.lerp_to_gamma(Color32::from_rgb(140, 218, 255), t))
-            .slanted()
-            .rounded(0.7 * u)
-            .paint(p, Region::new(start));
-        let ink = Color32::from_rgb(6, 32, 44);
-        text(
-            p,
-            start.center(),
-            Align2::CENTER_CENTER,
-            "Start queue",
-            1.7 * u,
-            ink,
-        );
-    }
-
-    fn maps(&mut self, ui: &Ui, g: Grid, x: f32, classic: bool) {
-        let u = g.unit;
-        let title = if classic { "Classic" } else { "Slanted" };
-        label(ui, g.at(x - 25., 11.), title, 1.5 * u, SECONDARY);
-        let x = x - 25.;
-        self.set(
+            .paint(ui.painter(), Region::new(panel));
+        title(ui, g.at(70., 65.5), "Play queue", 2.2 * u);
+        label(ui, g.at(83., 65.6), "40 maps", 1.5 * u, SECONDARY);
+        let cover = self.cover.clone();
+        List::new(40, 6.2 * u, 0.7 * u).show(
             ui,
-            g,
-            g.rect(x, 13., 46., 8.),
-            classic,
-            false,
-            "Umbrella Season",
-        );
-        self.set(
-            ui,
-            g,
-            g.rect(x, 22.5, 46., 8.),
-            classic,
-            true,
-            "Kaleido Rain",
-        );
-        let levels = [
-            ("Easy", "1.60", Color32::from_rgb(79, 158, 251)),
-            ("Hard", "3.50", Color32::from_rgb(140, 255, 97)),
-            ("Insane", "4.60", Color32::from_rgb(255, 170, 91)),
-        ];
-        for (i, (name, stars, hue)) in levels.into_iter().enumerate() {
-            let on = self.selected == i;
-            let rect = g.rect(x + 3., 31.8 + 5.7 * i as f32, 43., 5.);
-            let id = format!("{name}{classic}");
-            let (t, clicked) = press(ui, &id, Panel::new(hue).rounded(u), rect);
-            if clicked {
-                self.selected = i;
-            }
-            difficulty(ui, u, rect, classic, on, t, (name, stars, hue));
-        }
-    }
-
-    fn set(&self, ui: &Ui, g: Grid, rect: Rect, classic: bool, open: bool, name: &str) {
-        let u = g.unit;
-        let p = ui.painter();
-        let blue = Color32::from_rgb(143, 192, 251);
-        let mut base = Panel::new(if classic && open { TEXT } else { BACKGROUND }).rounded(u);
-        base = match (classic, open) {
-            (_, false) => base.shadow(vec2(0., 0.1 * u), 0.6 * u, Color32::from_black_alpha(110)),
-            (true, true) => base
-                .shadow(Vec2::ZERO, u, Color32::from_white_alpha(100))
-                .outline(0.2 * u, TEXT),
-            (false, true) => base
-                .shadow(Vec2::ZERO, 2.4 * u, blue.gamma_multiply(0.55))
-                .outline(0.3 * u, TEXT),
-        };
-        let mut face = rect;
-        let mut art = base;
-        if classic {
-            base.paint(p, Region::new(rect));
-            if open {
-                face.min.x += 2. * u;
-                icon_scaled(
-                    p,
-                    pos2(rect.left() + u, rect.center().y),
-                    Icon::Down,
-                    BACKGROUND,
-                    0.1 * u,
+            Id::new("queue"),
+            g.rect(69.5, 68.5, 51., 20.),
+            u,
+            &mut self.queued,
+            |ui, row, item| {
+                let p = ui.painter();
+                let fill = if item.hovered { RAISED } else { SURFACE };
+                let mut shape = Panel::new(fill).rounded(0.9 * u);
+                if item.selected {
+                    shape = shape.border(0.25 * u, PINK);
+                }
+                shape.paint(p, Region::new(row));
+                if let Some(cover) = &cover {
+                    let at = row.min + vec2(4.4, 0.8) * u;
+                    Panel::new(RAISED)
+                        .rounded(0.7 * u)
+                        .picture(Picture {
+                            texture: cover.id(),
+                            size: cover.size_vec2(),
+                            tint: Gradient::horizontal(Color32::WHITE, Color32::WHITE),
+                        })
+                        .paint(p, Region::new(Rect::from_min_size(at, vec2(7.6, 4.6) * u)));
+                }
+                let (name, level, time) = SONGS[item.index % SONGS.len()];
+                let y = row.center().y;
+                let number = (item.index + 1).to_string();
+                label(
+                    ui,
+                    pos2(row.left() + 1.4 * u, y),
+                    &number,
+                    1.6 * u,
+                    SECONDARY,
                 );
-            }
-            art = Panel::new(RAISED).rounded(1.1 * u);
-        } else {
-            art = art.slanted();
-        }
-        if let Some(cover) = &self.cover {
-            let tint = if classic {
-                Gradient::horizontal(Color32::from_gray(90), Color32::from_gray(210))
-            } else {
-                Gradient::horizontal(TEXT, TEXT).stops(&[
-                    (0., Color32::from_white_alpha(38)),
-                    (0.75, Color32::from_white_alpha(191)),
-                ])
-            };
-            art = art.picture(Picture {
-                texture: cover.id(),
-                size: cover.size_vec2(),
-                tint,
-            });
-        }
-        art.paint(p, Region::new(face));
-        let left = face.left() + 2.6 * u;
-        title(ui, pos2(left, rect.top() + 2. * u), name, 2. * u);
-        label(
-            ui,
-            pos2(left, rect.top() + 4.1 * u),
-            "mizu/iro",
-            1.5 * u,
-            TEXT,
+                let cell = Rect::from_min_max(
+                    pos2(row.left() + 13.4 * u, row.top()),
+                    pos2(row.right() - 8. * u, y + 0.9 * u),
+                );
+                Label::new(1.8 * u, TEXT).bold().paint(
+                    p,
+                    Region::new(cell),
+                    Align2::LEFT_CENTER,
+                    name,
+                );
+                let at = pos2(row.left() + 13.4 * u, y + 1.5 * u);
+                label(ui, at, level, 1.4 * u, SECONDARY);
+                let time_cell =
+                    Rect::from_center_size(pos2(row.right() - 4. * u, y), vec2(6., 3.) * u);
+                Label::new(1.5 * u, SECONDARY).tabular().paint(
+                    p,
+                    Region::new(time_cell),
+                    Align2::CENTER_CENTER,
+                    time,
+                );
+            },
         );
-        let pill = Rect::from_min_size(pos2(left, rect.top() + 5.4 * u), vec2(6.4, 1.6) * u);
-        status(ui, pill, u);
-        for (i, hue) in [BLUE, CYAN, LIME, PINK].into_iter().enumerate() {
-            let at = pill.right_top() + vec2(1. + 1.1 * i as f32, 0.) * u;
-            Panel::new(hue)
-                .rounded(0.35 * u)
-                .paint(p, Region::new(Rect::from_min_size(at, vec2(0.7, 1.5) * u)));
-        }
-    }
-}
-
-fn status(ui: &Ui, rect: Rect, u: f32) {
-    Panel::new(Color32::from_rgb(179, 255, 102))
-        .rounded(rect.height() * 0.5)
-        .paint(ui.painter(), Region::new(rect));
-    let ink = Color32::from_rgb(21, 36, 10);
-    text(
-        ui.painter(),
-        rect.center(),
-        Align2::CENTER_CENTER,
-        "RANKED",
-        1.15 * u,
-        ink,
-    );
-}
-
-fn difficulty(
-    ui: &Ui,
-    u: f32,
-    rect: Rect,
-    classic: bool,
-    on: bool,
-    hover: f32,
-    (name, stars, hue): (&str, &str, Color32),
-) {
-    let p = ui.painter();
-    let region = Region::new(rect);
-    let mut left = rect.left() + 2.6 * u;
-    if classic {
-        if on {
-            Panel::new(BACKGROUND)
-                .rounded(1.1 * u)
-                .shadow(Vec2::ZERO, 0.9 * u, hue.gamma_multiply(0.5))
-                .outline(0.2 * u, hue)
-                .paint(p, region);
-        }
-        // Stop the strip under the face, or its colour shows around the far edge.
-        Panel::new(hue)
-            .corners([1.1 * u, 0., 0., 1.1 * u])
-            .paint(p, Region::new(rect.with_max_x(rect.left() + 2.6 * u)));
-        let face = rect.with_min_x(rect.left() + 1.5 * u);
-        let from = CONTROL.lerp_to_gamma(hue, 0.27 + 0.1 * hover);
-        Panel::new(RAISED)
-            .gradient(Gradient::horizontal(from, RAISED).stops(&[(0., from), (0.85, RAISED)]))
-            .rounded(1.1 * u)
-            .paint(p, Region::new(face));
-    } else {
-        let run = rect.width() - rect.height() * SLANT;
-        let edge = 0.8 * u / run;
-        let (from, to) = if on {
-            (
-                Color32::from_rgb(70, 65, 122),
-                Color32::from_rgb(43, 41, 71),
-            )
-        } else {
-            let fill = SURFACE.lerp_to_gamma(CONTROL, hover);
-            (fill, fill)
-        };
-        let bands = [(0., hue), (edge, hue), (edge, from), (1., to)];
-        let mut shape = Panel::new(SURFACE)
-            .gradient(Gradient::horizontal(hue, to).stops(&bands))
+        let blue = Color32::from_rgb(102, 204, 255);
+        Button::new("Start queue", Kind::Primary)
+            .color(blue, Color32::from_rgb(6, 32, 44))
             .slanted()
-            .rounded(u);
-        if on {
-            shape = shape.outline(0.3 * u, PINK);
-        }
-        shape.paint(p, region);
-        left += 0.8 * u;
+            .show(ui, Id::new("start"), g.rect(69.5, 90.2, 51., 4.2), u);
     }
-    title(ui, pos2(left, rect.top() + 1.6 * u), name, 1.6 * u);
-    let badge = Rect::from_min_size(pos2(left, rect.top() + 2.8 * u), vec2(4.2, 1.6) * u);
-    Panel::new(hue)
-        .rounded(0.8 * u)
-        .paint(p, Region::new(badge));
-    text(
-        p,
-        badge.center(),
-        Align2::CENTER_CENTER,
-        stars,
-        1.25 * u,
-        BACKGROUND,
-    );
+}
+
+/// Opens one state for a capture, through the same path as the keyboard.
+fn stage(ctx: &Context, state: Option<&str>, frame: u32) {
+    let id = match state {
+        Some("list") => "sort",
+        Some("typing") => "tablet",
+        Some("focus") => "dim",
+        _ => return,
+    };
+    let key = |key| Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    if frame == 6 {
+        ctx.memory_mut(|m| m.request_focus(Id::new(id)));
+        ctx.input_mut(|i| i.events.push(key(Key::Tab)));
+    }
+    if frame == 9 && id != "dim" {
+        ctx.input_mut(|i| i.events.push(key(Key::Enter)));
+    }
 }
 
 fn footer(ui: &Ui, g: Grid, screen: Rect) {
@@ -480,7 +340,8 @@ fn footer(ui: &Ui, g: Grid, screen: Rect) {
         pos2(g.at(29.3, 0.).x, bottom - u),
     );
     let shape = Panel::new(PINK).slanted().rounded(u);
-    let (t, _) = press(ui, "Back", shape, back);
+    let hit_back = hit(ui, "Back", shape, back);
+    let t = hit_back.hover;
     let light = |c: Color32| c.lerp_to_gamma(Color32::WHITE, 0.15 * t);
     Panel::new(PINK)
         .gradient(Gradient::horizontal(
@@ -505,6 +366,8 @@ fn footer(ui: &Ui, g: Grid, screen: Rect) {
         2. * u,
         TEXT,
     );
+    hit_back.ring(p, shape, back, u);
+    tip(ui, &hit_back, u, "Escape goes back too");
     let modules = [
         ("Queue", Icon::List, Color32::from_rgb(255, 217, 102)),
         ("Library", Icon::Library, Color32::from_rgb(255, 154, 118)),
@@ -514,7 +377,7 @@ fn footer(ui: &Ui, g: Grid, screen: Rect) {
         let x = g.at(31. + 15.4 * i as f32, 0.).x;
         let shape = Panel::new(RAISED).slanted().corners([u, u, 0., 0.]);
         let full = Rect::from_min_max(pos2(x, bottom - 9.2 * u), pos2(x + 16.4 * u, bottom));
-        let (t, _) = press(ui, name, shape, full);
+        let t = hit(ui, name, shape, full).hover;
         let rect = full.with_min_y(bottom - (8.4 + 0.8 * t) * u);
         // The colour line is a hard stop at the bottom of the same surface.
         let line = 1. - 0.6 * u / rect.height();
@@ -542,10 +405,19 @@ fn main() -> Result<(), String> {
     let output = std::env::args_os().nth(1).map(std::path::PathBuf::from);
     let mut gallery = Gallery {
         cover: None,
-        choice: 0,
+        shape: 0,
+        sort: 2,
         selected: 2,
-        enabled: true,
+        open: 1,
+        queued: 0,
+        vsync: true,
+        reduce: false,
+        dim: 0.7,
+        tablet: 76.25,
+        speed: 1.,
+        stars: [2.3, 7.],
     };
+    let state = std::env::args().nth(2);
     let mut frame = 0;
     let options = ritsu_framework::RunOptions::default();
     ritsu_framework::run_with_options(options, move |ctx, _| {
@@ -560,12 +432,13 @@ fn main() -> Result<(), String> {
             let image = ColorImage::from_rgba_unmultiplied(size, &image);
             gallery.cover = Some(ctx.load_texture("cover", image, Default::default()));
         }
+        stage(ctx, state.as_deref(), frame);
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| gallery.show(ui));
         let Some(output) = &output else { return };
         ctx.request_repaint();
-        if frame == 30 {
+        if frame == 40 {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
         }
         let shot = ctx.input(|i| {

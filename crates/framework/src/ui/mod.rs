@@ -12,16 +12,19 @@
 //! ```
 
 pub mod controls;
+pub mod kit;
 mod label;
 mod layout;
 pub mod motion;
 pub mod paint;
 mod panel;
+mod press;
 mod text;
 
 pub use label::Label;
-pub use layout::{Region, Track, space};
+pub use layout::{Grid, Region, Track, space};
 pub use panel::{Gradient, Panel, Picture, SLANT};
+pub use press::{Press, escape, keyboard, press, press_with};
 pub use text::Text;
 
 /// Ritsu queue and collection palette, shared with the menu theme.
@@ -39,6 +42,14 @@ pub mod colors {
     pub const RED: Color32 = Color32::from_rgb(246, 113, 127);
     pub const CYAN: Color32 = Color32::from_rgb(122, 233, 201);
     pub const BLUE: Color32 = Color32::from_rgb(118, 191, 255);
+    pub const LILAC: Color32 = Color32::from_rgb(205, 176, 251);
+    pub const GOLD: Color32 = Color32::from_rgb(255, 217, 102);
+    /// A control under the pointer.
+    pub const HOVER: Color32 = Color32::from_rgb(74, 70, 102);
+    /// Text and icons on pink.
+    pub const INK: Color32 = Color32::from_rgb(43, 6, 22);
+    /// Behind typed text.
+    pub const FIELD: Color32 = Color32::from_rgb(15, 14, 22);
 }
 
 #[cfg(test)]

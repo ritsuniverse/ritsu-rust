@@ -270,7 +270,7 @@ pub(crate) fn with_panel(
                 .hover_pos()
                 .is_some_and(|p| p.y < resting.bottom())
         });
-    let slide = ctx.animate_bool_with_time(Id::new("hide-toolbar"), hidden, 0.2);
+    let slide = ritsu_framework::ui::motion::toggle(ctx, Id::new("hide-toolbar"), hidden, 0.2);
     let bounds = resting.translate(vec2(0., -slide * (resting.bottom() - screen.top())));
     let clock_width = [124., 98., 82., 40.][state.clock.mode];
     let mut anchor = bounds.right();
@@ -341,8 +341,12 @@ pub(crate) fn with_panel(
                         p.rect_filled(chip.with_min_y(chip.bottom() - 2.5 * s), s, PINK);
                     }
                     let active = selected || state.popup == Some(button);
-                    let highlight =
-                        ctx.animate_bool_with_time(id.with("hover"), hovered || active, 0.16);
+                    let highlight = ritsu_framework::ui::motion::toggle(
+                        ctx,
+                        id.with("hover"),
+                        hovered || active,
+                        0.16,
+                    );
                     if button != Clock {
                         for i in 1..=3 {
                             p.rect_filled(

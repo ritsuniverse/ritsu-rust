@@ -14,8 +14,11 @@ Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guid
 | Espacement, grille, jauge, texte ancré | [Region, Track, Text et colors](../../../crates/framework/src/ui/mod.rs) | [HUD](../../../crates/client/src/gameplay/hud.rs) |
 | Texte des écrans 4.0 : graisse, japonais, coupe avec « … », chiffres fixes | [Label](../../../crates/framework/src/ui/label.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Surface droite ou inclinée, dégradé, image, contour, ombre, clic sur la forme | [Panel, Gradient, Picture](../../../crates/framework/src/ui/panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
+| Bouton, choix visibles, liste déroulante, longue liste, interrupteur, curseur, intervalle, infobulle des écrans 4.0 | [kit](../../../crates/framework/src/ui/kit.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
+| Clic, survol, anneau de focus, Échap | [press](../../../crates/framework/src/ui/press.rs) | [kit](../../../crates/framework/src/ui/kit/button.rs) |
+| Set, difficulté et groupe, en Slanted ou Classic | [map_panel](../../../crates/client/src/map_panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Animation qui reprend en cours de route | [motion](../../../crates/framework/src/ui/motion.rs) | [Menu](../../../crates/client/src/menu.rs) |
-| Bouton, onglet, recherche, liste déroulante, pied de page | [controls](../../../crates/framework/src/ui/controls.rs) et [paint](../../../crates/framework/src/ui/paint.rs) | [Skin Workshop](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
+| Mêmes besoins dans les écrans d’avant 4.0 | [controls](../../../crates/framework/src/ui/controls.rs) et [paint](../../../crates/framework/src/ui/paint.rs) | [Skin Workshop](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
 | Fond, texture ou arbre de drawables | [scene](../../../crates/framework/src/scene.rs), adaptateur scene_egui | [Scène du client](../../../crates/client/src/scene.rs) |
 | Liste de maps, sélection, regroupement | [Carousel](../../../crates/client/src/carousel.rs), puis [paint](../../../crates/client/src/carousel/paint.rs) | presentation/lazer.rs et presentation/stable.rs dans crates/client/src |
 | Navigation, paramètres et actions | [Client](../../../crates/client/src/lib.rs), [contrats](../../../crates/contracts/src/lib.rs) | [Top bar](../../../crates/client/src/topbar.rs), [desktop](../../../crates/desktop/src/main.rs) |
@@ -31,7 +34,17 @@ Conserver les règles de jeu dans core. Ensuite, une seule question : ce code sa
 
 Un composant du framework reçoit des textes, des couleurs et des nombres, jamais `MapInfo` ni `Settings`. Dessiner toute surface avec Panel, sans nouveau maillage dans un écran. `slanted()` donne l’angle de Ritsu, et le rectangle comprend l’inclinaison. Tester le clic avec `Panel::contains`.
 
-Écrire les nouveaux écrans avec `Label` (Nunito, SemiBold par défaut, `bold()` pour les titres et les boutons). `Text` et `paint::text` gardent la police d’egui pour les écrans actuels et disparaîtront avec eux. Donner à `Label::paint` la cellule du texte : un nom trop long se coupe tout seul. Employer `tabular()` pour un nombre qui change sur place. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
+Écrire les nouveaux écrans avec `Label` (Nunito, SemiBold par défaut, `bold()` pour les titres et les boutons). `Text` et `paint::text` gardent la police d’egui pour les écrans actuels et disparaîtront avec eux. Donner à `Label::paint` la cellule du texte : un nom trop long se coupe tout seul. Employer `tabular()` pour un nombre qui change sur place.
+
+Règles communes aux contrôles de `kit` :
+
+- Donner un `Id` stable, le rectangle et l’unité de `Grid` (192 × 108). Un réglage se déclare avec `usual(..)` : flèche dorée, Suppr et double clic sur la poignée y reviennent.
+- Un nombre se tape en cliquant dessus, ou avec Entrée sur son curseur. Entrée, Tab, haut, bas et un clic ailleurs valident. Échap annule.
+- L’anneau lilas n’apparaît qu’au clavier. Après un clic, Entrée et Espace reviennent à l’écran.
+- Appeler `escape(ctx, id)` à chaque image pour tout ce qui est ouvert, écran compris. Une pression ferme seulement l’élément ouvert en dernier. Ne pas lire Échap directement dans un nouvel écran.
+- Animer avec `motion::animate` ou `motion::toggle`, qui suivent « Reduce animations ». Pour une animation calculée avec l’heure, tester `motion::reduced`.
+- Dans une liste, passer `Sense::CLICK` à `press_with` : les lignes ne deviennent pas des arrêts de Tab.
+- Ne pas appeler le contexte egui dans une fermeture `memory_mut`, `data_mut` ou `input_mut` : l’application se bloque. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
 
 ## Composer et brancher
 
@@ -59,7 +72,7 @@ if crate::controls::tab_at(ui, ranking.rect, "Ranking", !*show_details).clicked(
 
 ## Vérifier et enrichir
 
-Comparer un composant avec l’aperçu 4.0 dans la galerie : `cargo run --release -p ritsu-client --example gallery`. Ajouter un chemin PNG enregistre la page et quitte. `RITSU_RENDERER=auto` ou `dx11` choisit le moteur : vérifier les deux.
+Comparer un composant avec l’aperçu 4.0 dans la galerie : `cargo run --release -p ritsu-client --example gallery`. Ajouter un chemin PNG enregistre la page et quitte. Ajouter ensuite `list`, `typing` ou `focus` ouvre cet état avant la capture. `RITSU_RENDERER=auto` ou `dx11` choisit le moteur : vérifier les deux.
 
 Tester le composant puis son usage. Pour le carrousel, commencer par `cargo test --release --locked -p ritsu-client carousel`. Pour un changement de routage, vérifier également ritsu-desktop. Faire `cargo fmt --all -- --check` et suivre les contrôles du README. Distinguer tests automatisés et observation en jeu. Selon la surface touchée, contrôler fenêtre étroite et plein écran, clavier et souris, liste vide et chargée, Stable et Lazer, skin intégré et skin importé.
 

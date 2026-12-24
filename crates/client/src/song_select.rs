@@ -81,10 +81,10 @@ impl Client {
                     ui,
                     r,
                     view.settings.select_blur,
-                    view.settings.menu_motion,
+                    view.settings.menu_moves(),
                 );
                 if stable {
-                    classic::motion::begin(ctx, view.settings.menu_motion);
+                    classic::motion::begin(ctx, view.settings.menu_moves());
                     let age = classic::motion::age(
                         ctx,
                         ui.id().with("stable-return"),

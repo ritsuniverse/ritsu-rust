@@ -117,7 +117,9 @@ pub fn pause_menu(
         .min(screen.width() / 600.)
         .max(0.01);
     let mut p = crate::screen_overlay(ctx);
-    p.set_opacity((t / 0.2).clamp(0., 1.).powi(2));
+    if !ritsu_framework::ui::motion::reduced(ctx) {
+        p.set_opacity((t / 0.2).clamp(0., 1.).powi(2));
+    }
     p.rect_filled(screen, 0., Color32::from_black_alpha(191));
     let mut content = screen;
     if failed {

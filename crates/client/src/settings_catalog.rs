@@ -207,7 +207,7 @@ impl Category {
             Self::Menus => (
                 "LOOK & SOUND",
                 "Menus",
-                "parallax auto-hide toolbar menu tips background animation random selection algorithm song select background blur show converted beatmaps expand all groups",
+                "reduce animations motion parallax auto-hide toolbar menu tips background animation random selection algorithm song select background blur show converted beatmaps expand all groups",
                 &[
                     (
                         "Cursor & menus",

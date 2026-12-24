@@ -1,0 +1,55 @@
+use super::super::{Panel, colors::*, motion, press};
+use super::{reset, row};
+use egui::{Align2, Id, Key, Modifiers, Rect, Ui, vec2};
+
+/// On or off. The whole row reacts, not just the small shape.
+#[must_use]
+pub struct Switch<'a> {
+    name: &'a str,
+    usual: Option<bool>,
+}
+
+impl<'a> Switch<'a> {
+    pub const fn new(name: &'a str) -> Self {
+        Self { name, usual: None }
+    }
+
+    /// Shows a reset arrow when the value differs.
+    pub const fn usual(mut self, value: bool) -> Self {
+        self.usual = Some(value);
+        self
+    }
+
+    pub fn show(self, ui: &Ui, id: Id, rect: Rect, u: f32, value: &mut bool) -> bool {
+        let before = *value;
+        let shape = Panel::new(SURFACE).rounded(0.8 * u);
+        let hit = press(ui, id, &shape, rect);
+        *value ^= hit.clicked;
+        let free = row(ui, id, rect, u, self.name);
+        let track = free.anchor(Align2::RIGHT_CENTER, vec2(4.8, 2.2) * u);
+        if let Some(usual) = self.usual
+            && *value != usual
+        {
+            let delete =
+                hit.focused && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Delete));
+            if reset(ui, id, track.rect.left_center() - vec2(0.8 * u, 0.), u) || delete {
+                *value = usual;
+            }
+        }
+        let on = motion::animate(
+            ui.ctx(),
+            id.with("on"),
+            f32::from(*value),
+            0.,
+            0.2,
+            motion::out_quint,
+        );
+        let edge = LILAC.lerp_to_gamma(TEXT, 0.35 * hit.hover);
+        Panel::new(edge.gamma_multiply(on))
+            .rounded(1.1 * u)
+            .border(0.3 * u, edge)
+            .paint(ui.painter(), track);
+        hit.ring(ui.painter(), shape, rect, u);
+        *value != before
+    }
+}

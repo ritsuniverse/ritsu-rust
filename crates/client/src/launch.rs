@@ -108,7 +108,8 @@ pub(crate) fn show(
             if !active {
                 ui.disable();
             }
-            let preview = ctx.animate_bool_with_time(
+            let preview = ritsu_framework::ui::motion::toggle(
+                ctx,
                 ui.id().with("launch-preview"),
                 result.visual_hover,
                 0.2,
@@ -240,9 +241,8 @@ fn metadata(
     let radius = (15. * s) as u8;
     p.rect_filled(banner, radius, RAISED);
     heading.draw_loading_cover(p, banner, 0., radius);
-    let pause = ui
-        .ctx()
-        .animate_bool_with_time(ui.id().with("launch-paused"), paused, 0.12);
+    let pause =
+        ritsu_framework::ui::motion::toggle(ui.ctx(), ui.id().with("launch-paused"), paused, 0.12);
     if pause > 0. {
         let mut overlay = p.clone();
         overlay.multiply_opacity(pause);
@@ -420,7 +420,7 @@ impl Panel<'_> {
             if r.hovered() || r.has_focus() {
                 ink = WHITE;
             }
-            let fill = self.ui.ctx().animate_bool_with_time(r.id, *v, 0.12);
+            let fill = ritsu_framework::ui::motion::toggle(self.ui.ctx(), r.id, *v, 0.12);
             p.rect_filled(body, 10. * self.s, ink.gamma_multiply(fill));
         } else {
             ink = GOLD.gamma_multiply(0.55);
