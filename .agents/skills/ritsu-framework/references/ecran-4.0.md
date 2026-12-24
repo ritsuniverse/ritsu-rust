@@ -139,7 +139,7 @@ Aucun texte affiché ne s’écrit dans le code d’un écran 4.0. Chaque langue
 - Écrire la clé en toutes lettres dans l’appel : le test `every_text_asked_by_the_code_exists` la cherche dans le code.
 - Demander le texte à chaque image. Un texte gardé en mémoire reste dans l’ancienne langue.
 - Ne pas dériver un `Id` egui d’un texte traduit. Mettre une majuscule avec `chars()`, « é » occupe deux octets.
-- En français, mettre une espace insécable avant « ? », « : » et « % ».
+- En français, tutoyer le joueur (« ta dernière partie », « Dépose… »), choix de Nathan du 24 décembre 2026. Cela vaut pour tous les écrans et les guides. Le test `french_speaks_to_the_player_as_tu` le vérifie. Mettre une espace insécable avant « ? », « : » et « % ».
 - Garder en anglais les noms des mods, pp, combo et les noms d’écrans pas encore traduits.
 - Vérifier que chaque langue tient, comme `every_language_fits_on_the_buttons`, et que rien ne passe sous un élément voisin, comme `no_name_goes_behind_the_logo`. Regarder aussi une capture en français : c’est elle qui a révélé ce second cas. Dans un test, choisir la langue avec `ritsu_lang::with("fr", || …)` et jamais avec `set`, qui changerait les tests voisins.
 - Pour une nouvelle langue, déposer `texts/<code>.json` avec `language.name` et `language.plural` (`one`, `zero-one`, `none`, `east-slavic`, `polish` ou `czech`). Elle apparaît seule dans Settings → General → Language. Une langue dont les pluriels suivent une autre règle demande une ligne dans `form`.

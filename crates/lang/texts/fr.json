@@ -55,18 +55,18 @@
     "title": "Une astuce",
     "settings": "*{key}* ouvre les réglages depuis la plupart des écrans.",
     "music": "*{key}* ouvre le lecteur de musique.",
-    "continue": "*{key}* relance votre dernière partie, avec les mêmes mods.",
+    "continue": "*{key}* relance ta dernière partie, avec les mêmes mods.",
     "random": "*{key}* choisit une beatmap au hasard dans Song Select.",
     "previous_random": "*{key}* revient à la beatmap d’avant le tirage au hasard.",
-    "pause": "*{key}* met un replay en pause. Faites glisser sa barre pour vous déplacer dedans.",
+    "pause": "*{key}* met un replay en pause. Fais glisser sa barre pour te déplacer dedans.",
     "stats": "*{key}* montre si Ritsu tourne bien.",
     "search": "*{key}* trouve une beatmap, un écran ou une commande.",
     "volume": "La molette règle le volume sur le menu principal.",
-    "last_play": "Un clic droit sur votre dernière partie propose d’autres actions.",
-    "presets": "Enregistrez dans un preset les mods que vous utilisez souvent ensemble.",
-    "drop": "Déposez des beatmaps, des skins ou des replays sur la fenêtre pour les importer.",
+    "last_play": "Un clic droit sur ta dernière partie propose d’autres actions.",
+    "presets": "Enregistre dans un preset les mods que tu utilises souvent ensemble.",
+    "drop": "Dépose des beatmaps, des skins ou des replays sur la fenêtre pour les importer.",
     "shortcuts": "Presque tous les raccourcis se changent dans les réglages.",
-    "scaling": "Interface trop grande ou trop petite ? Changez « UI scaling » dans les réglages.",
-    "stacked": "Les boutons du menu peuvent aussi s’empiler. Cherchez « Menus » dans les réglages."
+    "scaling": "Interface trop grande ou trop petite ? Change « UI scaling » dans les réglages.",
+    "stacked": "Les boutons du menu peuvent aussi s’empiler. Cherche « Menus » dans les réglages."
   }
 }

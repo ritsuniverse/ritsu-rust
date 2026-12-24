@@ -9,7 +9,7 @@
 - Nouvelle crate `ritsu-lang` : un fichier par langue dans `crates/lang/texts`, l’anglais en secours pour chaque texte manquant. Déposer un fichier suffit pour ajouter une langue dont la règle de pluriel est déjà connue.
 - Réglage `language`, dans Settings → General → Language. Anglais par défaut, y compris pour les anciens profils. Un code inconnu affiche l’anglais. La langue de Windows n’est pas lue.
 - Seul le menu principal est traduit, en français. Le reste de l’interface garde ses textes anglais dans le code, à sortir au portage de chaque écran.
-- Traductions écrites pour Ritsu, aucune reprise d’osu!lazer. À relire par Nathan.
+- Traductions écrites pour Ritsu, aucune reprise d’osu!lazer. Tutoiement, choix de Nathan. Noms d’écrans traduits à confirmer.
 - 726 tests réussis, 14 ignorés, Clippy strict et format validés. Menu capturé en français sous Vulkan, en 1920 × 1080 et 1024 × 768.
 - Non vérifié : polices pour le coréen et le chinois, langues de droite à gauche. Les nombres gardent le point décimal et les touches leur nom anglais.
 

@@ -122,6 +122,19 @@ fn every_file_matches_the_english_one() {
     }
 }
 
+#[test]
+fn french_speaks_to_the_player_as_tu() {
+    let french = LANGUAGES.iter().find(|l| l.code == "fr").unwrap();
+    for (key, text) in &french.texts {
+        for word in text.split(|c: char| !c.is_alphabetic()) {
+            let word = word.to_lowercase();
+            let formal = ["vous", "votre", "vos", "vôtre"].contains(&word.as_str())
+                || word.ends_with("ez") && !["chez", "assez", "nez"].contains(&word.as_str());
+            assert!(!formal, "{key}: {word}");
+        }
+    }
+}
+
 /// Keys written in the code: `tr("…")`, `fill("…")` and `count("…")`.
 fn keys(folder: &Path, found: &mut Vec<(bool, String)>) {
     for entry in fs::read_dir(folder).unwrap() {
