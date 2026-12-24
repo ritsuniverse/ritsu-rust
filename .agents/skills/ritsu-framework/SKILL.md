@@ -7,6 +7,8 @@ description: Concevoir, implémenter ou revoir des composants visuels dans Ritsu
 
 Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guide [ritsu-ui](../../../../ritsu/skills/ritsu-ui/SKILL.md) du dépôt C# voisin fournit les références approuvées. Traduire leur comportement avec les primitives Rust ci-dessous. Si le dépôt voisin manque, utiliser les captures fournies et signaler les choix visuels à valider.
 
+Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 4.0](references/ecran-4.0.md) : rangement des fichiers, exemple complet, branchement, pièges et captures, d’après le menu principal validé.
+
 ## Choisir le bon niveau
 
 | Besoin | Point de départ | Exemple en production |
@@ -15,6 +17,9 @@ Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guid
 | Texte des écrans 4.0 : graisse, japonais, coupe avec « … », chiffres fixes | [Label](../../../crates/framework/src/ui/label.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Surface droite ou inclinée, dégradé, image, contour, ombre, clic sur la forme | [Panel, Gradient, Picture](../../../crates/framework/src/ui/panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Bouton, choix visibles, liste déroulante, longue liste, interrupteur, curseur, intervalle, infobulle des écrans 4.0 | [kit](../../../crates/framework/src/ui/kit.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
+| Dessin au trait repris d’un SVG de l’aperçu | [Drawing](../../../crates/framework/src/ui/drawing.rs) | [Boutons du menu](../../../crates/client/src/menu/draw.rs) |
+| Menu d’actions au clic droit | [kit::Menu, Entry](../../../crates/framework/src/ui/kit/menu.rs) | [Cartes du menu](../../../crates/client/src/menu.rs) |
+| Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
 | Clic, survol, anneau de focus, Échap | [press](../../../crates/framework/src/ui/press.rs) | [kit](../../../crates/framework/src/ui/kit/button.rs) |
 | Set, difficulté et groupe, en Slanted ou Classic | [map_panel](../../../crates/client/src/map_panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Animation qui reprend en cours de route | [motion](../../../crates/framework/src/ui/motion.rs) | [Menu](../../../crates/client/src/menu.rs) |
@@ -63,7 +68,7 @@ if crate::controls::tab_at(ui, ranking.rect, "Ranking", !*show_details).clicked(
 ```
 
 - Ici show_details est un &mut bool détenu par l’écran. Garder l’état au-delà de la frame. Pour les lignes réordonnées, dériver les identifiants egui de la difficulté ou du groupe. Employer le même rectangle transformé pour le rendu et le clic.
-- Pour Home, suivre Page → Action → Choice dans [menu.rs](../../../crates/client/src/menu.rs), puis Destination dans Client. Workshop ouvre les deux ateliers dans son sous-menu vert. La recherche de maps appartient à la barre supérieure (Button → Destination dans topbar.rs). Tester clic, raccourcis et retour de sous-menu.
+- Pour le menu principal, suivre View → Item → Choice dans [menu.rs](../../../crates/client/src/menu.rs), puis Destination ou Action dans Client. Create ouvre l’éditeur, les deux ateliers et Mapperatorinator. La recherche de maps appartient à la barre supérieure (Button → Destination dans topbar.rs). Tester clic, raccourcis et retour de Create.
 - Dans presentation/lazer.rs, utiliser star_ink pour le cercle de la difficulté et le texte du badge. star_color sert au fond et à la bordure. Vérifier une difficulté claire et une autre au-dessus de 10 étoiles.
 - Pour une action de navigation, vérifier la résolution dans Client. Si elle touche les données, suivre Action jusqu’au dispatcher desktop et vérifier aussi mode_browser.rs. Préserver les raccourcis et le retour Échap. Un overlay doit capter l’entrée avant l’écran de fond. Voir underlay dans client/src/lib.rs.
 - Pour une préférence persistante, vérifier Settings et ses valeurs par défaut dans contracts, preferences.rs, le référencement dans settings_catalog.rs et le consommateur effectif. Tester le chargement d’un ancien profil.

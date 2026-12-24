@@ -1,0 +1,164 @@
+# Porter ou créer un écran 4.0
+
+Modèle validé par Nathan le 24 décembre 2026 : le menu principal. Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu » du guide ritsu-ui.
+
+## Ranger le code
+
+Créer dans `client/src` un module `<écran>.rs` et un dossier `<écran>/`. Séparer ce qui se calcule de ce qui se dessine : les deux premiers fichiers se testent sans fenêtre.
+
+| Fichier du menu | Contient | Ne contient pas |
+| --- | --- | --- |
+| [state.rs](../../../../crates/client/src/menu/state.rs) | Vues (`View`), éléments (`Item`), ordre et déplacement au clavier (`walk`, `tab`) | Aucun rectangle ni dessin |
+| [layout.rs](../../../../crates/client/src/menu/layout.rs) | `Frame` : rectangles et tailles pour toute fenêtre | Aucun dessin, aucun état |
+| [draw.rs](../../../../crates/client/src/menu/draw.rs) | Dessin d’un bouton ou d’une carte, à partir d’un rectangle et d’une valeur de survol | Aucune décision |
+| [menu.rs](../../../../crates/client/src/menu.rs) | État entre deux images, touches, survol, ordre du dessin, `Choice` renvoyé | Aucun fichier ni réseau |
+| [tests.rs](../../../../crates/client/src/menu/tests.rs) | `Player`, un joueur simulé | |
+
+Ce que l’écran affiche arrive dans une structure empruntée (`Home`). Ce que le joueur demande sort dans un `Choice`. L’écran n’appelle jamais desktop.
+
+## Exemple complet
+
+Un bouton incliné avec dessin, infobulle, menu au clic droit et Échap. `ui` couvre l’écran, `active` vaut faux quand une fenêtre est ouverte par-dessus.
+
+```rust
+use egui::{Align2, Id, Rect, Ui, vec2};
+use ritsu_framework::ui::{
+    Grid, Label, Panel, Region,
+    colors::*,
+    drawing, escape,
+    kit::{self, Entry, Menu},
+    press,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Choice {
+    None,
+    Back,
+    Play,
+    Remove,
+}
+
+/// Où tout se place. Rien n'est dessiné ici, donc testable à toutes les tailles.
+struct Frame {
+    u: f32,
+    play: Rect,
+}
+impl Frame {
+    fn new(screen: Rect) -> Self {
+        let u = Grid::new(screen).unit;
+        let play = Rect::from_center_size(screen.center(), vec2(36., 9.) * u);
+        Self { u, play }
+    }
+}
+
+fn show(ui: &Ui, active: bool) -> Choice {
+    let id = Id::new("example-screen");
+    let Frame { u, play } = Frame::new(ui.max_rect());
+    // L'écran d'abord : un menu ouvert ensuite prendra Échap avant lui.
+    let back = escape(ui.ctx(), id);
+
+    let shape = Panel::new(SURFACE).rounded(u).slanted();
+    let hit = press(ui, id.with("play"), &shape, play);
+    let p = ui.painter();
+    Panel::new(SURFACE.lerp_to_gamma(RAISED, hit.hover))
+        .rounded(u)
+        .slanted()
+        .paint(p, Region::new(play));
+    drawing::PLAY.paint(
+        p,
+        play.left_center() + vec2(5. * u, 0.),
+        4. * u,
+        1.7,
+        TEXT,
+        0.,
+    );
+    let cell = Region::new(play.with_min_x(play.left() + 9. * u)).pad_xy(2. * u, 0.);
+    Label::new(2. * u, TEXT)
+        .bold()
+        .paint(p, cell, Align2::LEFT_CENTER, "Play it again");
+    hit.ring(p, shape, play, u);
+    kit::tip(ui, &hit, u, "Play it again  R");
+
+    let menu = id.with("menu");
+    if hit.secondary {
+        Menu::open(
+            ui.ctx(),
+            menu,
+            ui.input(|i| i.pointer.latest_pos())
+                .unwrap_or(play.center()),
+        );
+    }
+    // À chaque image, même fermé : il rend l'entrée choisie une seule fois.
+    let entries = [
+        Entry::new("Play", drawing::PLAY),
+        Entry::new("Remove", drawing::TRASH).danger(),
+    ];
+    match Menu::show(ui, menu, u, &entries) {
+        Some(0) => return Choice::Play,
+        Some(_) => return Choice::Remove,
+        None => {}
+    }
+    if !active || Menu::is_open(ui.ctx()) {
+        Choice::None
+    } else if back {
+        Choice::Back
+    } else if hit.clicked {
+        Choice::Play
+    } else {
+        Choice::None
+    }
+}
+```
+
+## Outils ajoutés avec le menu
+
+| Besoin | Appel | À savoir |
+| --- | --- | --- |
+| Petit dessin au trait | `drawing::GEAR.paint(p, centre, taille, 1.7, TEXT, angle)` | L’épaisseur est dans l’unité du carré de 24, elle suit la taille |
+| Nouveau dessin | `pub const NOM: Drawing = Drawing("M6 6l12 12")` dans [drawing.rs](../../../../crates/framework/src/ui/drawing.rs) | Copier le `path` SVG de l’aperçu. Commandes lues : M L H V C S A Z, en majuscules et minuscules. Pas de Q ni T |
+| Actions au clic droit | `Menu::open`, puis `Menu::show` à chaque image | Un seul menu à la fois. `danger()` : rouge, sous un trait. Tester `Menu::is_open` avant de lire les touches de l’écran |
+| Suivre le rythme | `Chart::beat(ms)` renvoie `Beat { index, phase, length_ms, kiai }` | Règle dans [pulse.rs](../../../../crates/core/src/pulse.rs). `None` sans tempo utilisable |
+| Volume par bande | `PreviewPlayer::levels(&mut [f32])`, de 0 à 1, du grave à l’aigu | Zéro en pause. Desktop le lit, l’écran le reçoit |
+| Ranger la barre du haut | `topbar::tuck(ctx, bool)` | L’appeler à chaque image. La barre reste visible si l’une de ses fenêtres est ouverte |
+| Molette = volume sur un écran | `wheel_sets_volume(ctx)`, lu par desktop | Vrai seulement si l’écran l’a déclaré à cette image |
+| Afficher ce qui tient | `fit` dans [draw.rs](../../../../crates/client/src/menu/draw.rs) | Compter le reste avec « +n », ne jamais déborder. Propre au menu : le sortir dans un module partagé dès qu’un second écran en a besoin |
+
+Couleurs, étoiles et mods : reprendre `star_color`, `star_ink`, `map_panel::pill` et les couleurs de mods de `mod_picker`.
+
+## Brancher une action
+
+Pour Continue, dans l’ordre :
+
+1. `Choice::Continue(Resume)` renvoyé par l’écran.
+2. `Client` le transforme en `Action::Continue` dans [lib.rs](../../../../crates/client/src/lib.rs). Une simple navigation s’arrête là.
+3. `App::command` dans [main.rs](../../../../crates/desktop/src/main.rs) appelle `continue_play` de [home.rs](../../../../crates/desktop/src/home.rs).
+4. `home_frame` prépare les données et les donne à `Client` avec `set_home` et `set_music`.
+
+Garder en cache ce qui parcourt la bibliothèque ou l’historique, avec une clé qui change quand la source change (`last_play`). Un fichier de profil abîmé est ignoré et laissé en place.
+
+Pour une touche, ajouter une `Command` dans [shortcuts.rs](../../../../crates/client/src/settings/shortcuts.rs) et la lire avec `consume`. Une touche déjà choisie par le joueur garde la priorité. Afficher `Command::active(ctx).label()` dans l’infobulle, pour qu’elle suive la touche du joueur.
+
+## Pièges rencontrés
+
+- `slanted()` peint dans le rectangle donné. Pour des boutons qui se touchent, élargir le rectangle peint avec `layout::slanted` et utiliser ce même rectangle pour `Panel::contains`.
+- Demander une nouvelle image tant que quelque chose bouge. Pour une attente, utiliser `request_repaint_after`, comme le retour au logo seul après six secondes.
+- Avec « Reduce animations », ne pas seulement figer : vider aussi les particules et ignorer le rythme.
+- Les crates client et framework sont en édition 2024, contracts, core et desktop en 2021 : pas de `if let … && let …` dans ces trois-là.
+- Ne pas redimensionner une texture par à-coups pour un petit logo : prévoir une petite image (`small_circle`).
+
+## Tester et capturer
+
+Écrire d’abord le test qui échoue. `Player` dans [tests.rs](../../../../crates/client/src/menu/tests.rs) avance de 20 ms par image avec un vrai `Context` : `press`, `click`, `move_to`, `wait`. Il active `reduce_motion`, donc une seule image suffit pour voir la position finale. À couvrir pour tout écran :
+
+- chaque élément au clic et au clavier, dans chaque disposition ;
+- tout dans la fenêtre, de la plus étroite à la plus large (`every_button_and_card_stays_in_the_window`) ;
+- les mesures de l’aperçu en 1920 × 1080 (`full_hd_matches_the_approved_measures`) ;
+- écran vide, texte trop long, saisie en cours ailleurs, fenêtre ouverte par-dessus.
+
+Pour les captures, suivre [menu_check.rs](../../../../crates/desktop/src/menu_check.rs) : profil temporaire, son coupé, souris et clavier du joueur ignorés, arrêt après 55 s. Le dossier de sortie doit être nouveau.
+
+```powershell
+.\target\release\ritsu-desktop.exe --self-test-menu "$env:APPDATA\osu" .\target\menu 1920 1080
+```
+
+Faire une passe en Vulkan, une avec `RITSU_RENDERER=dx11` et une en 1024 × 768, puis comparer chaque image avec l’aperçu. Pour le menu, la préparation d’une image reste sous 2 ms en médiane. Les captures ne vérifient ni le son, ni la souris, ni la fermeture : le dire à Nathan.
