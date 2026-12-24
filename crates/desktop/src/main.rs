@@ -324,7 +324,7 @@ impl App {
                 let row = self.score_map(play)?;
                 if matches!(action, Action::QueueScore(_)) {
                     self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![row]), audio)?;
-                    self.ui.notify("Added to queue".into());
+                    self.ui.notify(ritsu_lang::tr("continue.added").into());
                 } else {
                     self.command(Action::Select(row), audio)?;
                     self.ui.reveal_difficulty(row);

@@ -441,6 +441,8 @@ pub struct Settings {
     pub hitsound_volume: f32,
     #[serde(skip)]
     pub map_offset_ms: i32,
+    /// Code of a file of `ritsu-lang`. An unknown one shows English.
+    pub language: String,
     pub clock_24h: bool,
     pub menu_parallax: bool,
     pub hide_toolbar: bool,
@@ -611,6 +613,7 @@ impl Default for Settings {
             beatmap_hitsounds: true,
             hitsound_volume: 1.,
             map_offset_ms: 0,
+            language: "en".into(),
             clock_24h: true,
             menu_parallax: false,
             hide_toolbar: false,

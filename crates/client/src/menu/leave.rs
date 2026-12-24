@@ -6,6 +6,7 @@ use egui::{
     vec2,
 };
 use ritsu_framework::ui::{Gradient, Label, Panel, Picture, Region, motion, press_with};
+use ritsu_lang::{count, tr};
 
 const FADE: f32 = 1.4;
 /// Downloads named in the question.
@@ -171,16 +172,12 @@ impl Leave {
                     p,
                     Region::new(line(3.8)),
                     Align2::CENTER_CENTER,
-                    "Leave Ritsu?",
+                    tr("leave.title"),
                 );
                 line(2.2);
                 if named > 0 {
                     let text = Label::new(1.65 * u, Color32::from_rgb(220, 216, 236));
-                    let first = if downloads.len() == 1 {
-                        "This download will stop".to_owned()
-                    } else {
-                        format!("These {} downloads will stop", downloads.len())
-                    };
+                    let first = count("leave.downloads", downloads.len());
                     text.paint(p, Region::new(line(2.2)), Align2::LEFT_CENTER, &first);
                     line(0.8);
                     let field = line(1.6 + 2.7 * named as f32);
@@ -201,7 +198,7 @@ impl Leave {
                         );
                     }
                     if more > 0 {
-                        let rest = format!("and {more} more");
+                        let rest = count("leave.more", more);
                         Label::new(1.65 * u, SECONDARY).paint(
                             p,
                             Region::new(line(3.)),
@@ -213,13 +210,14 @@ impl Leave {
                 }
                 let red = Color32::from_rgb(210, 64, 92);
                 let bright = Color32::from_rgb(224, 92, 118);
-                for (leaves, name, fill, over) in
-                    [(false, "Stay", CONTROL, HOVER), (true, "Exit", red, bright)]
-                {
+                for (leaves, name, fill, over) in [
+                    (false, tr("leave.stay"), CONTROL, HOVER),
+                    (true, tr("leave.exit"), red, bright),
+                ] {
                     let rect = line(4.2);
                     line(1.2);
                     let shape = Panel::new(fill).rounded(0.8 * u);
-                    let hit = press_with(ui, ui.id().with(name), &shape, rect, Sense::CLICK);
+                    let hit = press_with(ui, ui.id().with(leaves), &shape, rect, Sense::CLICK);
                     let fill = fill.lerp_to_gamma(over, hit.hover);
                     let shape = Panel::new(fill).rounded(0.8 * u);
                     shape.paint(p, Region::new(rect));

@@ -27,6 +27,7 @@ use ritsu_framework::ui::{
     drawing, kit,
     motion::{self, animate, out_elastic, out_expo, out_quint},
 };
+use ritsu_lang::tr;
 use state::{Item, View};
 
 /// Bars around the logo.
@@ -666,16 +667,11 @@ impl Menu {
                 for (item, name, kind, rect) in [
                     (
                         Item::Catalogue,
-                        "Get beatmaps",
+                        tr("empty.get"),
                         kit::Kind::Primary,
                         rects[0],
                     ),
-                    (
-                        Item::Link,
-                        "Link an osu!lazer folder",
-                        kit::Kind::Normal,
-                        rects[1],
-                    ),
+                    (Item::Link, tr("empty.link"), kit::Kind::Normal, rects[1]),
                 ] {
                     let usable = active && self.view == View::Top;
                     let hit = kit::Button::new(name, kind)
@@ -826,9 +822,9 @@ impl Menu {
         use kit::Entry;
         let owner = |item: Item| id.with((item, "menu"));
         let resume = [
-            Entry::new("Play", drawing::PLAY),
-            Entry::new("Show in Song Select", drawing::NOTE),
-            Entry::new("Add to the queue", drawing::QUEUE),
+            Entry::new(tr("continue.play"), drawing::PLAY),
+            Entry::new(tr("continue.show"), drawing::NOTE),
+            Entry::new(tr("continue.add"), drawing::QUEUE),
         ];
         match kit::Menu::show(ui, owner(Item::Resume), u, &resume) {
             Some(0) => return Choice::Continue(Resume::Play),
@@ -837,9 +833,9 @@ impl Menu {
             None => {}
         }
         let queue = [
-            Entry::new("Play the next one", drawing::PLAY),
-            Entry::new("Show the queue", drawing::QUEUE),
-            Entry::new("Clear the queue", drawing::TRASH).danger(),
+            Entry::new(tr("queue.play_next"), drawing::PLAY),
+            Entry::new(tr("queue.show"), drawing::QUEUE),
+            Entry::new(tr("queue.clear"), drawing::TRASH).danger(),
         ];
         match kit::Menu::show(ui, owner(Item::Queue), u, &queue) {
             Some(0) => Choice::PlayQueue,

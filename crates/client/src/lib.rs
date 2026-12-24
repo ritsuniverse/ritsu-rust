@@ -464,7 +464,7 @@ impl Client {
     }
 
     pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
-        ritsu_framework::ui::motion::set_reduced(ctx, view.settings.reduce_motion);
+        follow(ctx, view.settings);
         self.heading.reset_stats();
         if !self.themed {
             configure(ctx);
@@ -518,7 +518,7 @@ impl Client {
     }
 
     pub fn settings_layer(&mut self, ctx: &Context, view: &View<'_>, manage: bool) -> Action {
-        ritsu_framework::ui::motion::set_reduced(ctx, view.settings.reduce_motion);
+        follow(ctx, view.settings);
         self.settings.can_manage = manage && !view.lazer_busy;
         self.settings.local.manage = manage && !view.lazer_busy;
         self.settings.local.busy = self.settings.status.active.is_some()
@@ -754,6 +754,12 @@ pub fn replay_destination() -> Option<std::path::PathBuf> {
     Some(path)
 }
 
+/// What applies to every screen, once a frame before drawing.
+fn follow(ctx: &Context, settings: &ritsu_contracts::Settings) {
+    ritsu_framework::ui::motion::set_reduced(ctx, settings.reduce_motion);
+    ritsu_lang::set(&settings.language);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -767,6 +773,51 @@ mod tests {
             assert!((area.width() / area.height() - 4.0 / 3.0).abs() < 0.001);
             assert!(point(area, 256.0, 192.0).distance(screen.center()) < 0.001);
         }
+    }
+
+    #[test]
+    fn the_interface_follows_the_language_of_the_profile() {
+        let ctx = Context::default();
+        let mut settings = ritsu_contracts::Settings::default();
+        ritsu_lang::with("en", || {
+            for (code, play) in [("fr", "jouer"), ("gone", "play"), ("en", "play")] {
+                settings.language = code.into();
+                follow(&ctx, &settings);
+                assert_eq!(ritsu_lang::tr("menu.play"), play, "{code}");
+            }
+        });
+    }
+
+    #[test]
+    fn choosing_a_language_changes_the_settings() {
+        let ctx = Context::default();
+        let mut settings = ritsu_contracts::Settings::default();
+        let mut at = None;
+        for step in 0..4 {
+            let mut events = vec![];
+            if let Some(pos) = at {
+                events.push(egui::Event::PointerMoved(pos));
+                if step > 1 {
+                    events.push(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed: step == 2,
+                        modifiers: Default::default(),
+                    });
+                }
+            }
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let choices = preferences::language(ui, &mut settings);
+                    at = choices.iter().find(|c| c.0 == "fr").map(|c| c.1.center());
+                });
+            });
+        }
+        assert_eq!(settings.language, "fr");
     }
 
     #[test]

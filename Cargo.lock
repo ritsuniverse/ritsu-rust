@@ -3052,6 +3052,7 @@ dependencies = [
  "rfd",
  "ritsu-contracts",
  "ritsu-framework",
+ "ritsu-lang",
  "serde",
  "serde_json",
  "tempfile",
@@ -3094,6 +3095,7 @@ dependencies = [
  "ritsu-contracts",
  "ritsu-core",
  "ritsu-framework",
+ "ritsu-lang",
  "rosu-map",
  "rosu-pp",
  "rustls",
@@ -3126,6 +3128,13 @@ dependencies = [
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
+]
+
+[[package]]
+name = "ritsu-lang"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

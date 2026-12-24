@@ -389,6 +389,7 @@ impl Local {
                     ui.label("Local report with renderer preferences, library size and frame limit. No filenames or account data.");
                 });
                 part(ui, "Language", |ui| {
+                    language(ui, s);
                     crate::settings::toggle_default(
                         ui,
                         &mut s.clock_24h,
@@ -697,4 +698,24 @@ impl Local {
             _ => {}
         }
     }
+}
+
+/// One choice per file of `ritsu-lang`. Returns their codes and places.
+pub(crate) fn language(ui: &mut Ui, s: &mut Settings) -> Vec<(&'static str, egui::Rect)> {
+    let usual = Settings::default().language;
+    crate::settings::setting_label(ui, "Language", &mut s.language, usual);
+    let choices = ui
+        .horizontal_wrapped(|ui| {
+            let choice = |(code, name): (&'static str, &'static str)| {
+                let shown = ui.selectable_label(s.language == code, name);
+                if shown.clicked() {
+                    s.language = code.into();
+                }
+                (code, shown.rect)
+            };
+            ritsu_lang::all().map(choice).collect()
+        })
+        .inner;
+    ui.label("Only the main menu is translated so far. The rest stays in English.");
+    choices
 }

@@ -1398,6 +1398,8 @@ mod tests {
             .is_some()
         );
         assert!(!super::Category::Display.matches("device audio"));
+        assert!(super::Category::General.live_matches("language"));
+        assert!(super::Category::General.live_matches("langue"));
     }
     use super::*;
     fn panel_clicks() -> impl Fn(&mut SettingsPanel, &str) -> Action {

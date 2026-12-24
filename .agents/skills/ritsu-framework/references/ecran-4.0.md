@@ -18,7 +18,7 @@ Ce que l’écran affiche arrive dans une structure empruntée (`Home`). Ce que 
 
 ## Exemple complet
 
-Un bouton incliné avec dessin, infobulle, menu au clic droit et Échap. `ui` couvre l’écran, `active` vaut faux quand une fenêtre est ouverte par-dessus.
+Un bouton incliné avec dessin, infobulle, menu au clic droit et Échap. Ses textes sont en dur pour rester court : dans un écran, utiliser `tr`. `ui` couvre l’écran, `active` vaut faux quand une fenêtre est ouverte par-dessus.
 
 ```rust
 use egui::{Align2, Id, Rect, Ui, vec2};
@@ -125,6 +125,25 @@ fn show(ui: &Ui, active: bool) -> Choice {
 
 Couleurs, étoiles et mods : reprendre `star_color`, `star_ink`, `map_panel::pill` et les couleurs de mods de `mod_picker`.
 
+## Écrire les textes
+
+Aucun texte affiché ne s’écrit dans le code d’un écran 4.0. Chaque langue a un fichier dans [crates/lang/texts](../../../../crates/lang/texts), et l’anglais (`en.json`) est la référence. Un texte absent d’une autre langue s’affiche en anglais.
+
+| Texte | Appel | Dans le fichier |
+| --- | --- | --- |
+| Fixe | `tr("menu.play")` | `"play": "jouer"` |
+| Avec une valeur | `fill("queue.next", &[("title", &map.title)])` | `"next": "Ensuite : {title}"` |
+| Selon un nombre | `count("queue.beatmaps", n)` | `"beatmaps": { "one": "{n} beatmap", "other": "{n} beatmaps" }` |
+
+- Ranger les clés par écran ou par objet (`menu`, `queue`, `tip`). Écrire la phrase entière dans le fichier, jamais des morceaux à coller : l’ordre des mots change d’une langue à l’autre.
+- Écrire la clé en toutes lettres dans l’appel : le test `every_text_asked_by_the_code_exists` la cherche dans le code.
+- Demander le texte à chaque image. Un texte gardé en mémoire reste dans l’ancienne langue.
+- Ne pas dériver un `Id` egui d’un texte traduit. Mettre une majuscule avec `chars()`, « é » occupe deux octets.
+- En français, mettre une espace insécable avant « ? », « : » et « % ».
+- Garder en anglais les noms des mods, pp, combo et les noms d’écrans pas encore traduits.
+- Vérifier que chaque langue tient, comme `every_language_fits_on_the_buttons`, et que rien ne passe sous un élément voisin, comme `no_name_goes_behind_the_logo`. Regarder aussi une capture en français : c’est elle qui a révélé ce second cas. Dans un test, choisir la langue avec `ritsu_lang::with("fr", || …)` et jamais avec `set`, qui changerait les tests voisins.
+- Pour une nouvelle langue, déposer `texts/<code>.json` avec `language.name` et `language.plural` (`one`, `zero-one`, `none`, `east-slavic`, `polish` ou `czech`). Elle apparaît seule dans Settings → General → Language. Une langue dont les pluriels suivent une autre règle demande une ligne dans `form`.
+
 ## Brancher une action
 
 Pour Continue, dans l’ordre :
@@ -143,7 +162,7 @@ Pour une touche, ajouter une `Command` dans [shortcuts.rs](../../../../crates/cl
 - `slanted()` peint dans le rectangle donné. Pour des boutons qui se touchent, élargir le rectangle peint avec `layout::slanted` et utiliser ce même rectangle pour `Panel::contains`.
 - Demander une nouvelle image tant que quelque chose bouge. Pour une attente, utiliser `request_repaint_after`, comme le retour au logo seul après six secondes.
 - Avec « Reduce animations », ne pas seulement figer : vider aussi les particules et ignorer le rythme.
-- Les crates client et framework sont en édition 2024, contracts, core et desktop en 2021 : pas de `if let … && let …` dans ces trois-là.
+- Les crates client, framework et lang sont en édition 2024, contracts, core et desktop en 2021 : pas de `if let … && let …` dans ces trois-là.
 - Ne pas redimensionner une texture par à-coups pour un petit logo : prévoir une petite image (`small_circle`).
 
 ## Tester et capturer
@@ -155,10 +174,10 @@ Pour une touche, ajouter une `Command` dans [shortcuts.rs](../../../../crates/cl
 - les mesures de l’aperçu en 1920 × 1080 (`full_hd_matches_the_approved_measures`) ;
 - écran vide, texte trop long, saisie en cours ailleurs, fenêtre ouverte par-dessus.
 
-Pour les captures, suivre [menu_check.rs](../../../../crates/desktop/src/menu_check.rs) : profil temporaire, son coupé, souris et clavier du joueur ignorés, arrêt après 55 s. Le dossier de sortie doit être nouveau.
+Pour les captures, suivre [menu_check.rs](../../../../crates/desktop/src/menu_check.rs) : profil temporaire, son coupé, souris et clavier du joueur ignorés, arrêt après 55 s. Le dossier de sortie doit être nouveau. La langue suit la taille, anglais par défaut.
 
 ```powershell
-.\target\release\ritsu-desktop.exe --self-test-menu "$env:APPDATA\osu" .\target\menu 1920 1080
+.\target\release\ritsu-desktop.exe --self-test-menu "$env:APPDATA\osu" .\target\menu 1920 1080 fr
 ```
 
 Faire une passe en Vulkan, une avec `RITSU_RENDERER=dx11` et une en 1024 × 768, puis comparer chaque image avec l’aperçu. Pour le menu, la préparation d’une image reste sous 2 ms en médiane. Les captures ne vérifient ni le son, ni la souris, ni la fermeture : le dire à Nathan.

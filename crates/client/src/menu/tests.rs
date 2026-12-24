@@ -774,3 +774,98 @@ fn tab_goes_through_buttons_and_cards_both_ways() {
     assert_eq!(tab(None, true, row, &[Resume]), Some(Resume));
     assert_eq!(tab(Some(Settings), true, row, &[]), Some(Exit));
 }
+
+#[test]
+fn the_menu_speaks_the_chosen_language() {
+    ritsu_lang::with("fr", || {
+        assert_eq!(cards::outcome(Outcome::Failed(43)), "Échoué à 43\u{a0}%");
+        assert_eq!(cards::outcome(Outcome::Left), "Pas terminé");
+        assert_eq!(cards::ago(12 * 60), "il y a 12 min");
+        assert_eq!(cards::ago(9 * 86400), "il y a 9 jours");
+        let ctx = Context::default();
+        crate::shortcuts::install(&ctx, &Settings::default());
+        // The first letter may be more than one byte.
+        assert_eq!(draw::hint(&ctx, Item::Play), "Jouer  P");
+        assert!(draw::hint(&ctx, Item::Editor).starts_with("Éditeur de beatmaps  "));
+        let tips = tips::all(&ctx);
+        assert!(tips.iter().any(|tip| tip.contains("ouvre les réglages")));
+        assert!(tips.iter().all(|tip| tip.matches('*').count() % 2 == 0));
+    });
+}
+
+#[test]
+fn every_language_fits_on_the_buttons() {
+    let ctx = Context::default();
+    let _ = ctx.run(RawInput::default(), |_| {});
+    for (code, _) in ritsu_lang::all() {
+        ritsu_lang::with(code, || {
+            for size in WINDOWS {
+                let screen = Rect::from_min_size(Pos2::ZERO, size.into());
+                for stacked in [false, true] {
+                    let frame = Frame::new(screen, stacked);
+                    let label =
+                        ritsu_framework::ui::Label::new(frame.text(), Color32::WHITE).bold();
+                    for view in [View::Top, View::Create] {
+                        for &item in view.buttons(stacked) {
+                            let room = draw::room(&frame, view, item);
+                            let lines = draw::lines(&ctx, &frame, view, item);
+                            assert!(lines.len() <= 3, "{code} {size:?} {lines:?}");
+                            for line in lines {
+                                let width = label.measure(&ctx, &line).x;
+                                assert!(width <= room, "{code} {size:?} {line}: {width} > {room}");
+                            }
+                        }
+                    }
+                }
+                let u = Frame::new(screen, false).u;
+                let label = ritsu_framework::ui::Label::new(1.7 * u, Color32::WHITE).bold();
+                let card = Frame::new(screen, false).empty(screen.center());
+                let texts = ["empty.get", "empty.link"].map(ritsu_lang::tr);
+                for (rect, text) in draw::choices(&ctx, u, card).into_iter().zip(texts) {
+                    let width = label.measure(&ctx, text).x;
+                    assert!(width <= rect.width() - 2.4 * u, "{code} {size:?} {text}");
+                }
+            }
+        });
+    }
+}
+
+#[test]
+fn english_keeps_its_approved_single_line_in_full_hd() {
+    let ctx = Context::default();
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let frame = Frame::new(Rect::from_min_size(Pos2::ZERO, vec2(1920., 1080.)), false);
+    for view in [View::Top, View::Create] {
+        for &item in view.buttons(false) {
+            assert_eq!(draw::lines(&ctx, &frame, view, item).len(), 1, "{item:?}");
+        }
+    }
+}
+
+#[test]
+fn no_name_goes_behind_the_logo() {
+    let ctx = Context::default();
+    let _ = ctx.run(RawInput::default(), |_| {});
+    for (code, _) in ritsu_lang::all() {
+        ritsu_lang::with(code, || {
+            for size in WINDOWS {
+                let frame = Frame::new(Rect::from_min_size(Pos2::ZERO, size.into()), false);
+                let (center, side) = frame.logo(true);
+                let label = ritsu_framework::ui::Label::new(frame.text(), Color32::WHITE).bold();
+                for shown in [View::Top, View::Create] {
+                    // The other row is folded.
+                    let width = |v, i| f32::from(v == shown) * frame.width(v, i, false);
+                    let boxes = frame.buttons(center, width);
+                    for (view, item, rect) in boxes.into_iter().filter(|b| b.0 == shown) {
+                        let middle = draw::visible(&frame, item, rect).center().x;
+                        for line in draw::lines(&ctx, &frame, view, item) {
+                            let half = label.measure(&ctx, &line).x * 0.5;
+                            let gap = (middle - center.x).abs() - half - side * 0.5;
+                            assert!(gap >= 0., "{code} {size:?} {line}: {gap}");
+                        }
+                    }
+                }
+            }
+        });
+    }
+}

@@ -1,0 +1,72 @@
+{
+  "language": { "name": "English", "plural": "one" },
+  "menu": {
+    "settings": "settings",
+    "play": "play",
+    "library": "library",
+    "create": "create",
+    "exit": "exit",
+    "back": "back",
+    "editor": "beatmap editor",
+    "skin_workshop": "skin workshop",
+    "interface_workshop": "interface workshop",
+    "mapperatorinator": "mapperatorinator"
+  },
+  "continue": {
+    "title": "Continue",
+    "again": "Play it again",
+    "failed": "Failed",
+    "failed_at": "Failed at {percent}%",
+    "left": "Not finished",
+    "play": "Play",
+    "show": "Show in Song Select",
+    "add": "Add to the queue",
+    "added": "Added to queue",
+    "missing": "This beatmap is no longer in the library"
+  },
+  "ago": {
+    "now": "just now",
+    "minutes": { "one": "{n} min ago", "other": "{n} min ago" },
+    "hours": { "one": "{n} h ago", "other": "{n} h ago" },
+    "yesterday": "yesterday",
+    "days": { "one": "{n} day ago", "other": "{n} days ago" }
+  },
+  "queue": {
+    "title": "Play queue",
+    "beatmaps": { "one": "{n} beatmap", "other": "{n} beatmaps" },
+    "next": "Next: {title}",
+    "play_next": "Play the next one",
+    "show": "Show the queue",
+    "clear": "Clear the queue"
+  },
+  "empty": {
+    "title": "No beatmaps yet",
+    "get": "Get beatmaps",
+    "link": "Link an osu!lazer folder"
+  },
+  "leave": {
+    "title": "Leave Ritsu?",
+    "downloads": { "one": "This download will stop", "other": "These {n} downloads will stop" },
+    "more": { "one": "and {n} more", "other": "and {n} more" },
+    "stay": "Stay",
+    "exit": "Exit"
+  },
+  "tip": {
+    "title": "A tip for you",
+    "settings": "*{key}* opens the settings from most screens.",
+    "music": "*{key}* opens the music player.",
+    "continue": "*{key}* starts your last play again, with the same mods.",
+    "random": "*{key}* picks a random beatmap in Song Select.",
+    "previous_random": "*{key}* goes back to the beatmap you had before a random one.",
+    "pause": "*{key}* pauses a replay. Drag its progress bar to move through it.",
+    "stats": "*{key}* shows how smoothly Ritsu is running.",
+    "search": "*{key}* finds any beatmap, screen or command.",
+    "volume": "Scroll over the main menu to change the volume.",
+    "last_play": "Right-click your last play for more actions.",
+    "presets": "Save the mods you often use together as a preset.",
+    "drop": "Drop beatmaps, skins or replays on the window to import them.",
+    "shortcuts": "Nearly every shortcut can be changed in the settings.",
+    "scaling": "Interface too large or too small? Change the UI scaling in the settings.",
+    "stacked": "The main menu buttons can also be stacked. Look for Menus in the settings."
+  }
+}

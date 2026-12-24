@@ -1,45 +1,28 @@
 //! One piece of advice each time the player comes back to the menu.
 use crate::shortcuts::Command as Cmd;
 use egui::Context;
+use ritsu_lang::{fill, tr};
 
 /// Text between asterisks is a key, drawn in white.
 pub(super) fn all(ctx: &Context) -> Vec<String> {
     let key = |command: Cmd| command.active(ctx).label();
-    let mut tips: Vec<String> = [
-        (Cmd::Settings, "opens the settings from most screens."),
-        (Cmd::Music, "opens the music player."),
-        (
-            Cmd::Continue,
-            "starts your last play again, with the same mods.",
-        ),
-        (Cmd::Random, "picks a random beatmap in Song Select."),
-        (
-            Cmd::PreviousRandom,
-            "goes back to the beatmap you had before a random one.",
-        ),
-        (
-            Cmd::Toggle,
-            "pauses a replay. Drag its progress bar to move through it.",
-        ),
-        (Cmd::Stats, "shows how smoothly Ritsu is running."),
+    vec![
+        fill("tip.settings", &[("key", &key(Cmd::Settings))]),
+        fill("tip.music", &[("key", &key(Cmd::Music))]),
+        fill("tip.continue", &[("key", &key(Cmd::Continue))]),
+        fill("tip.random", &[("key", &key(Cmd::Random))]),
+        fill("tip.previous_random", &[("key", &key(Cmd::PreviousRandom))]),
+        fill("tip.pause", &[("key", &key(Cmd::Toggle))]),
+        fill("tip.stats", &[("key", &key(Cmd::Stats))]),
+        fill("tip.search", &[("key", &"Ctrl+Shift+P")]),
+        tr("tip.volume").into(),
+        tr("tip.last_play").into(),
+        tr("tip.presets").into(),
+        tr("tip.drop").into(),
+        tr("tip.shortcuts").into(),
+        tr("tip.scaling").into(),
+        tr("tip.stacked").into(),
     ]
-    .into_iter()
-    .map(|(command, text)| format!("*{}* {text}", key(command)))
-    .collect();
-    tips.extend(
-        [
-            "*Ctrl+Shift+P* finds any beatmap, screen or command.",
-            "Scroll over the main menu to change the volume.",
-            "Right-click your last play for more actions.",
-            "Save the mods you often use together as a preset.",
-            "Drop beatmaps, skins or replays on the window to import them.",
-            "Nearly every shortcut can be changed in the settings.",
-            "Interface too large or too small? Change the UI scaling in the settings.",
-            "The main menu buttons can also be stacked. Look for Menus in the settings.",
-        ]
-        .map(String::from),
-    );
-    tips
 }
 
 /// Any tip but the last one.

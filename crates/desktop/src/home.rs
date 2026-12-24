@@ -155,10 +155,10 @@ impl App {
     pub(super) fn continue_play(&mut self, what: Resume, audio: &mut Audio) -> Result<(), String> {
         let last = self
             .last_play()
-            .ok_or("This beatmap is no longer in the library")?;
+            .ok_or_else(|| ritsu_lang::tr("continue.missing"))?;
         if what == Resume::Queue {
             self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![last.row]), audio)?;
-            self.ui.notify("Added to queue".into());
+            self.ui.notify(ritsu_lang::tr("continue.added").into());
             return Ok(());
         }
         self.command(Action::Select(last.row), audio)?;
@@ -373,6 +373,7 @@ mod tests {
         std::fs::write(dir.path().join("settings.json"), b"{}").unwrap();
         let old = settings::load(dir.path()).unwrap();
         assert_eq!((old.menu_stacked, old.exit_hold_ms), (false, 200));
+        assert_eq!(old.language, "en");
         for (ms, valid) in [(0, true), (500, true), (2000, false)] {
             let settings = Settings {
                 exit_hold_ms: ms,

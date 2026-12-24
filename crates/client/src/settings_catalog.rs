@@ -47,12 +47,12 @@ impl Category {
             Self::General => (
                 "YOU",
                 "General",
-                "prefer 24-hour time display clock export diagnostics run setup wizard skins folder",
+                "language langue english français french prefer 24-hour time display clock export diagnostics run setup wizard skins folder",
                 &[
                     ("Quick actions", &["Export logs"]),
                     (
                         "Language",
-                        &["Language", "Prefer metadata in original language"],
+                        &["Prefer metadata in original language"],
                     ),
                     (
                         "Updates",

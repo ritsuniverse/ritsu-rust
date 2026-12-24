@@ -19,20 +19,22 @@ use ritsu_framework::ui::{
     drawing::{self, Drawing},
 };
 
+use ritsu_lang::{fill, tr};
+
 const LINE: Color32 = Color32::from_rgb(217, 212, 238);
 
 pub(super) fn name(item: Item) -> &'static str {
     match item {
-        Item::Settings => "settings",
-        Item::Play => "play",
-        Item::Library => "library",
-        Item::Create => "create",
-        Item::Exit => "exit",
-        Item::Back => "back",
-        Item::Editor => "beatmap editor",
-        Item::SkinWorkshop => "skin workshop",
-        Item::InterfaceWorkshop => "interface workshop",
-        Item::Mapperatorinator => "mapperatorinator",
+        Item::Settings => tr("menu.settings"),
+        Item::Play => tr("menu.play"),
+        Item::Library => tr("menu.library"),
+        Item::Create => tr("menu.create"),
+        Item::Exit => tr("menu.exit"),
+        Item::Back => tr("menu.back"),
+        Item::Editor => tr("menu.editor"),
+        Item::SkinWorkshop => tr("menu.skin_workshop"),
+        Item::InterfaceWorkshop => tr("menu.interface_workshop"),
+        Item::Mapperatorinator => tr("menu.mapperatorinator"),
         _ => "",
     }
 }
@@ -82,15 +84,16 @@ pub(super) fn hint(ctx: &Context, item: Item) -> String {
         Item::SkinWorkshop => "S".into(),
         Item::InterfaceWorkshop => "I".into(),
         Item::Mapperatorinator => "M".into(),
-        Item::Queue => return "Play the next one".into(),
+        Item::Queue => return tr("queue.play_next").into(),
         _ => return String::new(),
     };
-    let mut text = match item {
-        Item::Resume => "Play it again".to_owned(),
-        _ => name(item).to_owned(),
+    let text = match item {
+        Item::Resume => tr("continue.again"),
+        _ => name(item),
     };
-    text[..1].make_ascii_uppercase();
-    format!("{text}  {key}")
+    let mut letters = text.chars();
+    let first = letters.next().into_iter().flat_map(char::to_uppercase);
+    format!("{}{}  {key}", first.collect::<String>(), letters.as_str())
 }
 
 /// The shape of a button, for drawing and for the pointer.
@@ -133,37 +136,22 @@ impl Button<'_> {
         };
         if frame.stacked {
             let h = rect.height();
+            let picture_room = icon_room(self.item) * h;
+            let right = rect.right() - 5. * u - picture_room;
             let left = rect.left() + frame.logo(true).1 * 0.5 + 4. * u;
-            let room = if self.item == Item::Play { 0.62 } else { 0.48 } * h;
-            let right = rect.right() - 5. * u - room;
             let cell =
                 Rect::from_min_max(pos2(left, rect.top()), pos2(right - 1.4 * u, rect.bottom()));
             label.paint(&p, Region::new(cell), Align2::LEFT_CENTER, name(self.item));
             picture(
-                pos2(right + room * 0.5, rect.center().y),
+                pos2(right + picture_room * 0.5, rect.center().y),
                 0.48 * h,
                 0.62 * h,
             );
             return;
         }
-        // The logo hides the inner end of its two neighbours.
-        let hidden = if frame.small() { 12. } else { 14. } * u;
-        let mut inner = rect;
-        match self.item {
-            Item::Settings | Item::Back => inner.max.x -= hidden,
-            Item::Play | Item::Editor => inner.min.x += hidden,
-            _ => {}
-        }
+        let inner = visible(frame, self.item, rect);
         let size = if self.item == Item::Play { 5.6 } else { 4.2 } * u;
-        let room = frame.width(self.view, Item::Library, false)
-            - if frame.small() { 0.6 } else { 1.6 } * u;
-        let lines = if frame.narrow {
-            wrap(name(self.item), |line| {
-                label.measure(p.ctx(), line).x <= room
-            })
-        } else {
-            vec![name(self.item).to_owned()]
-        };
+        let lines = lines(p.ctx(), frame, self.view, self.item);
         let line = 1.15 * frame.text();
         let height = size + u + line * lines.len() as f32;
         let top = rect.center().y - height * 0.5;
@@ -174,6 +162,59 @@ impl Button<'_> {
             label.at(&p, pos2(x, y), Align2::CENTER_CENTER, text);
         }
     }
+}
+
+/// Height of the icon of a stacked button, compared with the button.
+fn icon_room(item: Item) -> f32 {
+    if item == Item::Play { 0.62 } else { 0.48 }
+}
+
+/// The part of a button in the row that its content is centred on. The logo
+/// hides the inner end of its two neighbours.
+pub(super) fn visible(frame: &Frame, item: Item, rect: Rect) -> Rect {
+    let hidden = hidden(frame);
+    match item {
+        Item::Settings | Item::Back => rect.with_max_x(rect.right() - hidden),
+        Item::Play | Item::Editor => rect.with_min_x(rect.left() + hidden),
+        _ => rect,
+    }
+}
+fn hidden(frame: &Frame) -> f32 {
+    if frame.small() {
+        12. * frame.u
+    } else {
+        14. * frame.u
+    }
+}
+
+/// Width for the name of a button that is not under the pointer.
+pub(super) fn room(frame: &Frame, view: View, item: Item) -> f32 {
+    let u = frame.u;
+    if frame.stacked {
+        let logo = frame.logo(true).1 * 0.5 + 4. * u;
+        let icon = icon_room(item) * frame.height() + 6.4 * u;
+        return frame.width(view, item, false) - logo - icon;
+    }
+    let usual = frame.width(view, Item::Library, false) - if frame.small() { 0.6 } else { 1.6 } * u;
+    if !matches!(
+        item,
+        Item::Settings | Item::Back | Item::Play | Item::Editor
+    ) {
+        return usual;
+    }
+    // The logo is wider than the part left out by `visible`.
+    let logo = frame.logo(true).1 * 0.5 + 0.3 * u;
+    usual.min(frame.width(view, item, false) + hidden(frame) - 2. * logo)
+}
+
+/// The name of a button, on as many lines as its language needs.
+pub(super) fn lines(ctx: &Context, frame: &Frame, view: View, item: Item) -> Vec<String> {
+    if frame.stacked {
+        return vec![name(item).to_owned()];
+    }
+    let room = room(frame, view, item);
+    let label = Label::new(frame.text(), TEXT).bold();
+    wrap(name(item), |line| label.measure(ctx, line).x <= room)
 }
 
 fn wrap(text: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
@@ -251,7 +292,7 @@ pub(super) fn resume(
     ring(p, shape, rect, u, lit);
     let left = rect.left() + 3.4 * u;
     let start = Align2::LEFT_CENTER;
-    Label::new(1.45 * u, SECONDARY).paint(p, cell(rect, u, left, 2.3), start, "Continue");
+    Label::new(1.45 * u, SECONDARY).paint(p, cell(rect, u, left, 2.3), start, tr("continue.title"));
     Label::new(2.1 * u, TEXT)
         .bold()
         .paint(p, cell(rect, u, left, 4.5), start, &map.title);
@@ -346,8 +387,8 @@ pub(super) fn queue(p: &Painter, u: f32, rect: Rect, lit: f32, home: &Home<'_>) 
     let left = rect.left() + 3.4 * u;
     let start = Align2::LEFT_CENTER;
     let count = home.queue.len();
-    let title = format!("{count} beatmap{}", if count == 1 { "" } else { "s" });
-    Label::new(1.45 * u, SECONDARY).paint(p, cell(rect, u, left, 2.4), start, "Play queue");
+    let title = ritsu_lang::count("queue.beatmaps", count);
+    Label::new(1.45 * u, SECONDARY).paint(p, cell(rect, u, left, 2.4), start, tr("queue.title"));
     Label::new(2.1 * u, TEXT)
         .bold()
         .paint(p, cell(rect, u, left, 4.6), start, &title);
@@ -357,7 +398,7 @@ pub(super) fn queue(p: &Painter, u: f32, rect: Rect, lit: f32, home: &Home<'_>) 
         .flatten()
         .find_map(|&row| home.maps.get(row));
     if let Some(map) = next {
-        let next = format!("Next: {}", map.title);
+        let next = fill("queue.next", &[("title", &map.title)]);
         Label::new(1.55 * u, LINE).paint(p, cell(rect, u, left, 6.9), start, &next);
     }
 }
@@ -369,10 +410,18 @@ pub(super) fn nothing(p: &Painter, u: f32, rect: Rect) -> [Rect; 2] {
         p,
         cell(rect, u, left, 3.2),
         Align2::LEFT_CENTER,
-        "No beatmaps yet",
+        tr("empty.title"),
     );
+    choices(p.ctx(), u, rect)
+}
+
+/// The two ways to get beatmaps. The first is as wide as its text needs.
+pub(super) fn choices(ctx: &Context, u: f32, rect: Rect) -> [Rect; 2] {
+    let left = rect.left() + 3.4 * u;
     let room = rect.width() - 6. * u;
-    let first = (16.5 * u).min(room * 0.38);
+    let label = Label::new(1.7 * u, TEXT).bold();
+    let needed = label.measure(ctx, tr("empty.get")).x + 2.4 * u;
+    let first = (16.5 * u).min(room * 0.38).max(needed.ceil());
     let second = (27. * u).min(room - first - u);
     let button = |x: f32, width: f32| {
         Rect::from_min_size(pos2(x, rect.top() + 5.7 * u), vec2(width, 4. * u))
@@ -380,11 +429,15 @@ pub(super) fn nothing(p: &Painter, u: f32, rect: Rect) -> [Rect; 2] {
     [button(left, first), button(left + first + u, second)]
 }
 
-/// Words of a tip, with the keys apart: "*F6* opens" becomes F6 in bold.
+/// Words of a tip, a non-breaking space being part of one, with the keys apart: "*F6* opens" becomes F6 in bold.
 fn words(text: &str) -> Vec<(&str, bool)> {
     text.split('*')
         .enumerate()
-        .flat_map(|(i, part)| part.split_whitespace().map(move |word| (word, i % 2 == 1)))
+        .flat_map(|(i, part)| {
+            part.split(' ')
+                .filter(|word| !word.is_empty())
+                .map(move |word| (word, i % 2 == 1))
+        })
         .collect()
 }
 
@@ -412,7 +465,7 @@ pub(super) fn tip(p: &Painter, screen: Rect, u: f32, scale: f32, text: &str) {
         }
     }
     let title = Label::new(1.5 * grown, Color32::from_rgb(255, 159, 201)).bold();
-    let head = title.measure(p.ctx(), "A tip for you").x + 2.3 * grown;
+    let head = title.measure(p.ctx(), tr("tip.title")).x + 2.3 * grown;
     let width = lines.iter().map(|l| l.1).fold(head, f32::max) + 4.4 * grown;
     let height = (1. + 2.2 + 2.2 * lines.len() as f32 + 1.1) * grown;
     let bottom = screen.bottom() - 2.4 * u - (1. - scale) * 3. * u;
@@ -437,7 +490,7 @@ pub(super) fn tip(p: &Painter, screen: Rect, u: f32, scale: f32, text: &str) {
         p,
         pos2(left + 2.3 * grown, middle),
         Align2::LEFT_CENTER,
-        "A tip for you",
+        tr("tip.title"),
     );
     for (i, (words, width)) in lines.iter().enumerate() {
         let y = rect.top() + (4.3 + 2.2 * i as f32) * grown;

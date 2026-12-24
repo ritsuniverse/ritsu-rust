@@ -1,5 +1,5 @@
 //! Capture the main menu with the real music of a read-only lazer library, muted,
-//! in a fresh profile.
+//! in a fresh profile. The code of a language may follow the size.
 use super::{lazer, live, settings, App};
 use egui::{Event, Key, Modifiers, ViewportCommand};
 use ritsu_contracts::{mods, profiles::PlayConfig, QueueAction};
@@ -85,6 +85,8 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let mut waiting_list = Some(queue.to_vec());
     app.settings.master = 0.;
+    let language = std::env::args().nth(6).unwrap_or_else(|| "en".into());
+    app.settings.language.clone_from(&language);
     app.ui.home();
     // Only the bundled beatmaps.
     let mut newcomer = Some(App::new(temp.path().join("two"), None)?);
@@ -187,6 +189,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                     "empty" => {
                         app = newcomer.take().unwrap();
                         app.settings.master = 0.;
+                        app.settings.language.clone_from(&language);
                         app.ui.open_menu();
                     }
                     _ => {}

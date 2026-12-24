@@ -17,6 +17,7 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Texte des écrans 4.0 : graisse, japonais, coupe avec « … », chiffres fixes | [Label](../../../crates/framework/src/ui/label.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Surface droite ou inclinée, dégradé, image, contour, ombre, clic sur la forme | [Panel, Gradient, Picture](../../../crates/framework/src/ui/panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Bouton, choix visibles, liste déroulante, longue liste, interrupteur, curseur, intervalle, infobulle des écrans 4.0 | [kit](../../../crates/framework/src/ui/kit.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
+| Texte affiché, valeur insérée, pluriel | [ritsu-lang](../../../crates/lang/src/lib.rs) et ses [fichiers par langue](../../../crates/lang/texts) | [Menu](../../../crates/client/src/menu/draw.rs) |
 | Dessin au trait repris d’un SVG de l’aperçu | [Drawing](../../../crates/framework/src/ui/drawing.rs) | [Boutons du menu](../../../crates/client/src/menu/draw.rs) |
 | Menu d’actions au clic droit | [kit::Menu, Entry](../../../crates/framework/src/ui/kit/menu.rs) | [Cartes du menu](../../../crates/client/src/menu.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
@@ -36,6 +37,7 @@ Conserver les règles de jeu dans core. Ensuite, une seule question : ce code sa
 | Oui, et plusieurs écrans l’utilisent : panneau de map, étoiles, mod, ligne de score, ligne de file | client, composant partagé |
 | Oui, un seul écran | client, module de cet écran |
 | Fichiers, profil sur disque, réseau | desktop |
+| Phrase lue par le joueur | lang, un fichier par langue |
 
 Un composant du framework reçoit des textes, des couleurs et des nombres, jamais `MapInfo` ni `Settings`. Dessiner toute surface avec Panel, sans nouveau maillage dans un écran. `slanted()` donne l’angle de Ritsu, et le rectangle comprend l’inclinaison. Tester le clic avec `Panel::contains`.
 
