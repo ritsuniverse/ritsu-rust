@@ -2,6 +2,21 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Barre du haut · 25 décembre 2026
+
+> Auteur : claude
+
+- Barre 4.0 portée depuis l’aperçu validé, commune au menu, à Song Select et au catalogue : modes de jeu, champ de recherche, musique, horloge, notifications, profil. Textes en anglais et en français. Le champ ouvre la palette de commandes actuelle, la recherche globale reste à porter.
+- Musique : couverture, position, morceau précédent et suivant, lecture aléatoire, playlist avec recherche et collection, volume et sourdine.
+- Notifications : ce qui demande une action, ce qui est en cours, ce qui est fini. Téléchargements avec avancement, annulation et nouvel essai. Au démarrage, la relecture des maps déjà présentes n’est plus annoncée.
+- Clic droit sur le profil : profils, nouveau profil, Ranked local. Alt+haut et Alt+bas règlent le volume, Ctrl+F4 coupe le son.
+- `client/src/topbar`, `media` et `notices` contiennent la barre. `desktop` garde le réseau, les fichiers et le volume. Réglage `bar` (horloge, lecture aléatoire, playlist), les anciens profils se chargent.
+- Corrigé au passage : un premier import pouvait afficher une fausse erreur quand le dossier des téléchargements était encore vide.
+- Pas repris : bouton d’aide « ? », conseil de décalage audio dans les notifications. Library n’étant pas portée, les actions mènent à Song Select.
+- Capturé avec `--self-test-bar` : Vulkan et DX11 en 1920 × 1080, Vulkan en 1024 × 768, français et anglais. Comparé à l’œil avec l’aperçu. Préparer une image prend 0,2 à 1,4 ms en médiane, 2,3 ms au plus pour 99 % des images (RTX 3060 portable, Vulkan, 1920 × 1080).
+- 772 tests réussis, 14 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
+- Pas encore essayé à la main : souris, son audible, vrai téléchargement avec avancement et annulation. Les autres affichages de l’horloge ne sont vus qu’en test sans fenêtre. En attente de validation par Nathan.
+
 ## 4.2 · Langues · 24 décembre 2026
 
 > Auteur : claude

@@ -205,6 +205,8 @@ Sous les boutons, **Continue** (R) relance la dernière partie du profil avec se
 
 Pour fermer Ritsu, cliquer sur **Exit** ou garder Échap appuyé depuis le logo seul. Q ou un appui bref demandent confirmation, comme un téléchargement en cours. **Settings → Menus** règle la durée de l’appui, la disposition des boutons (Side by side ou Stacked), les astuces, la parallaxe et l’animation du fond.
 
+Pour capturer la barre du haut et ses panneaux, exécuter `ritsu-desktop.exe --self-test-bar <dossier-lazer> <nouveau-dossier-captures> [largeur hauteur] [langue]`. Mêmes règles que pour le menu ci-dessous. Aucun accès au réseau, le téléchargement affiché est simulé.
+
 Pour capturer les états du menu dans un profil temporaire, exécuter `ritsu-desktop.exe --self-test-menu <dossier-lazer> <nouveau-dossier-captures> [largeur hauteur]`. Le dossier lazer est lu sans modification et le son est coupé. Garder la fenêtre visible. La taille est en pixels physiques, par défaut 1920 × 1080.
 
 La barre commune à l’accueil, à la sélection et à l’atelier permet de revenir à l’accueil ou à la bibliothèque, d’ouvrir les paramètres (Ctrl+O) et de consulter la piste sélectionnée (F6) ou le profil hors ligne (Ctrl+P). Le bouton de l’horloge change le format de l’heure. Les autres modes de jeu et les services de compte ne sont pas disponibles.
