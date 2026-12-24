@@ -175,3 +175,22 @@ fn text_cost() {
         eprintln!("{label}: {:?}", start.elapsed());
     }
 }
+
+#[test]
+fn the_edges_of_letters_are_not_brighter_than_their_coverage() {
+    let ctx = Context::default();
+    let (_, output) = frame(&ctx, |p| {
+        TEXT.at(p, pos2(20., 20.), Align2::LEFT_TOP, "Search")
+    });
+    let mut soft = 0;
+    for (_, delta) in &output.textures_delta.set {
+        let egui::ImageData::Color(image) = &delta.image else {
+            continue;
+        };
+        for c in &image.pixels {
+            assert_eq!([c.r(), c.g(), c.b()], [c.a(); 3], "an edge that glows");
+            soft += usize::from(c.a() > 0 && c.a() < 255);
+        }
+    }
+    assert!(soft > 20, "{soft}");
+}

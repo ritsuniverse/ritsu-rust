@@ -252,7 +252,7 @@ impl<'a> Select<'a> {
                 );
                 let panel = Panel::new(RAISED)
                     .rounded(u)
-                    .border(0.1 * u, Color32::from_white_alpha(31))
+                    .border(0.1 * u, Color32::from_rgba_premultiplied(31, 31, 31, 31))
                     .shadow(vec2(0., u), 3. * u, Color32::from_black_alpha(187));
                 panel.paint(ui.painter(), Region::new(area));
                 let inner = area.shrink(pad);

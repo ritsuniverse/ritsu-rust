@@ -146,7 +146,7 @@ impl Menu {
                     }
                     let ink = if entry.danger { RED } else { TEXT };
                     let at = rect.left_center() + vec2(2.15 * u, 0.);
-                    entry.drawing.paint(p, at, 1.9 * u, 2., ink, 0.);
+                    entry.drawing.paint(p, at, 1.9 * u, ink, 0.);
                     let cell = rect.with_min_x(rect.left() + 4.3 * u);
                     label(ink).paint(p, Region::new(cell), Align2::LEFT_CENTER, entry.name);
                 }

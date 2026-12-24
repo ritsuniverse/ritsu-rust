@@ -1,53 +1,82 @@
-//! Line drawings on a 24 unit square, written like the preview's SVG paths.
-use egui::{Color32, Painter, Pos2, Stroke, Vec2, pos2, vec2};
+//! Icons as SVG paths, drawn like letters: once, on whole pixels.
+//! Most outlines come from Lucide 0.468 (ISC, see assets/Lucide-ISC.txt).
+use super::label::engine::Engine;
+use egui::{Color32, Mesh, Painter, Pos2, Rect, Vec2, pos2, vec2};
+use zeno::{Cap, Command, Fill, Join, Mask, Stroke, Style};
 
 /// Each path starts with a move. Commands: M L H V C S A Z, in both cases.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Drawing(pub &'static str);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Drawing {
+    path: &'static str,
+    /// Strokes taken away from it.
+    cut: &'static str,
+    /// Closed shapes are filled.
+    full: bool,
+}
 
-pub const GEAR: Drawing = Drawing(
-    "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM10.6 3h2.8l.5 2.6 1.9.8 2.2-1.5 2 2-1.5 2.2.8 1.9 2.7.5v2.8l-2.7.5-.8 1.9 1.5 2.2-2 2-2.2-1.5-1.9.8-.5 2.6h-2.8l-.5-2.6-1.9-.8L6 20.4l-2-2 1.5-2.2-.8-1.9L2 13.8V11l2.7-.5.8-1.9L4 6.4l2-2 2.2 1.5 1.9-.8Z",
+pub const GEAR: Drawing = Drawing::full("M10.71 5.94L11 2.05L13 2.05L13.29 5.94L15.37 6.8L18.33 4.26L19.74 5.67L17.2 8.63L18.06 10.71L21.95 11L21.95 13L18.06 13.29L17.2 15.37L19.74 18.33L18.33 19.74L15.37 17.2L13.29 18.06L13 21.95L11 21.95L10.71 18.06L8.63 17.2L5.67 19.74L4.26 18.33L6.8 15.37L5.94 13.29L2.05 13L2.05 11L5.94 10.71L6.8 8.63L4.26 5.67L5.67 4.26L8.63 6.8Z").cut("M12 10.1a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8ZM12 11.2a0.8 0.8 0 1 0 0 1.6 0.8 0.8 0 0 0 0-1.6Z");
+pub const HOUSE: Drawing = Drawing::full("M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z").cut("M11 22v-7M13 22v-7M12 22v-7");
+pub const FOLDER: Drawing = Drawing::full(
+    "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
 );
-pub const BACK: Drawing = Drawing("M15 5l-7 7 7 7");
-pub const FOLDER: Drawing = Drawing("M3 6h6.5l2 2.5H21V19H3Z");
-pub const BRUSH: Drawing =
-    Drawing("M20 4 10 14M10 14c-3 0-4 2-4 4s-1.5 2-2.5 2c2 1.5 8 1.5 8.5-3 0-1.5-.8-2.7-2-3Z");
-pub const CROSS: Drawing = Drawing("M6 6l12 12M18 6 6 18");
-pub const PENCIL: Drawing = Drawing("M4 20l1-4.5L16.5 4 20 7.5 8.5 19ZM14 6.5l3.5 3.5");
-pub const RINGS: Drawing =
-    Drawing("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z");
-pub const WINDOW: Drawing = Drawing("M3 5h18v14H3ZM3 10h18M10 10v9");
-pub const WAND: Drawing = Drawing("M4 20 15 9M17 3v4M15 5h4M19 11v3M17.5 12.5h3M9 4v3M7.5 5.5h3");
-pub const BULB: Drawing =
-    Drawing("M9 17.5h6M10 20.5h4M9 15c-1.8-1.3-3-3-3-5.5a6 6 0 0 1 12 0c0 2.5-1.2 4.2-3 5.5Z");
-pub const PLAY: Drawing = Drawing("M7 4.5v15l12-7.5Z");
-pub const QUEUE: Drawing = Drawing("M3 6h12M3 11h12M3 16h7M15 14.5v6l5-3Z");
-pub const NOTE: Drawing = Drawing(
-    "M9 18V5l11-2v13M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0ZM20 16a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0Z",
+pub const DOWNLOAD: Drawing =
+    Drawing::full("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3");
+pub const SEARCH: Drawing = Drawing::full("M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M21 21l-6-6");
+pub const NOTE: Drawing = Drawing::full(
+    "M9 18V5l12-2v13M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM18 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
 );
-pub const TRASH: Drawing = Drawing("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13");
-pub const HOUSE: Drawing = Drawing("M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6");
-pub const DOWNLOAD: Drawing = Drawing("M12 4v11M7.5 11l4.5 4.5L16.5 11M4 20h16");
-pub const SEARCH: Drawing =
-    Drawing("M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM15.3 15.3 21 21");
-pub const BELL: Drawing = Drawing("M6 16V10.5a6 6 0 0 1 12 0V16l2 2.5H4ZM10 21h4");
+pub const BELL: Drawing = Drawing::full(
+    "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326ZM10.268 21a2 2 0 0 0 3.464 0",
+);
 pub const USER: Drawing =
-    Drawing("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21c.5-4.5 3.5-6.5 8-6.5s7.5 2 8 6.5");
-pub const CHECK: Drawing = Drawing("M4.5 12.5 10 18 20 6.5");
-pub const PLUS: Drawing = Drawing("M12 5v14M5 12h14");
-pub const GLOBE: Drawing = Drawing(
-    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9s1.2-6.4 3.8-9",
+    Drawing::full("M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2ZM12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z");
+pub const CHECK: Drawing = Drawing::full("M20 6L9 17l-5-5");
+pub const PLUS: Drawing = Drawing::full("M5 12h14M12 5v14");
+pub const GLOBE: Drawing = Drawing::full(
+    "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20",
 );
-pub const PAUSE: Drawing = Drawing("M8 5v14M16 5v14");
-pub const NEXT: Drawing = Drawing("M5 5v14l10-7ZM18.5 5v14");
-pub const PREVIOUS: Drawing = Drawing("M19 5v14L9 12ZM5.5 5v14");
-pub const SHUFFLE: Drawing =
-    Drawing("M3 7h3.5L16 17h5M18 14l3 3-3 3M3 17h3.5l2.7-2.8M13 10l3-3h5M18 4l3 3-3 3");
-pub const LIST: Drawing = Drawing("M8 6h13M8 12h13M8 18h13M3.5 6h.5M3.5 12h.5M3.5 18h.5");
-pub const SOUND: Drawing =
-    Drawing("M4 9.5v5h3.5L12 19V5L7.5 9.5ZM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11");
-pub const MUTE: Drawing = Drawing("M4 9.5v5h3.5L12 19V5L7.5 9.5ZM16 9.5l5 5M21 9.5l-5 5");
-pub const WARNING: Drawing = Drawing("M12 4 2.5 20h19ZM12 10v5M12 17.5v.1");
+pub const PLAY: Drawing =
+    Drawing::full("M6 4.6a1 1 0 0 1 1.52-.85l12 7.4a1 1 0 0 1 0 1.7l-12 7.4A1 1 0 0 1 6 19.4Z");
+pub const PAUSE: Drawing = Drawing::full(
+    "M6 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1ZM16 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z",
+);
+pub const NEXT: Drawing =
+    Drawing::full("M5 5a1 1 0 0 1 1.6-.8l9 7a1 1 0 0 1 0 1.6l-9 7A1 1 0 0 1 5 19ZM20 5v14");
+pub const PREVIOUS: Drawing =
+    Drawing::full("M19 5a1 1 0 0 0-1.6-.8l-9 7a1 1 0 0 0 0 1.6l9 7A1 1 0 0 0 19 19ZM4 5v14");
+pub const SHUFFLE: Drawing = Drawing::full(
+    "M18 14l4 4-4 4M18 2l4 4-4 4M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22M2 6h1.972a4 4 0 0 1 3.6 2.2M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45",
+);
+pub const LIST: Drawing =
+    Drawing::full("M21 15V6M18.5 13a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM12 12H3M16 6H3M12 18H3");
+pub const SOUND: Drawing = Drawing::full(
+    "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298ZM16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728",
+);
+pub const MUTE: Drawing = Drawing::full(
+    "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298ZM22 9l-6 6M16 9l6 6",
+);
+pub const WARNING: Drawing =
+    Drawing::full("M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z")
+        .cut("M12 9v4M12 16.7a0.3 0.3 0 1 0 0 0.6 0.3 0.3 0 0 0 0-0.6Z");
+pub const QUEUE: Drawing = Drawing::full("M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6");
+pub const TRASH: Drawing = Drawing::full(
+    "M3 6h18M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6Z",
+)
+.cut("M10 11v6M14 11v6");
+pub const BACK: Drawing = Drawing::full("M15 18l-6-6 6-6");
+pub const CROSS: Drawing = Drawing::full("M18 6L6 18M6 6l12 12");
+pub const BRUSH: Drawing = Drawing::full(
+    "M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08ZM7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02Z",
+);
+pub const PENCIL: Drawing = Drawing::full("M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497Z").cut("M14 4l6 6");
+pub const RINGS: Drawing = Drawing::full("M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z").cut("M13.5 6.1a0.4 0.4 0 1 0 0 0.8 0.4 0.4 0 0 0 0-0.8ZM17.5 10.1a0.4 0.4 0 1 0 0 0.8 0.4 0.4 0 0 0 0-0.8ZM8.5 7.1a0.4 0.4 0 1 0 0 0.8 0.4 0.4 0 0 0 0-0.8ZM6.5 12.1a0.4 0.4 0 1 0 0 0.8 0.4 0.4 0 0 0 0-0.8Z");
+pub const WINDOW: Drawing = Drawing::full(
+    "M4 3h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1ZM15 3h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1ZM15 12h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1ZM4 16h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z",
+);
+pub const WAND: Drawing = Drawing::full("M21.64 3.64l-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72ZM5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9").cut("M13 6l5 5");
+pub const BULB: Drawing = Drawing::full(
+    "M9 14c-.2-1-.8-1.8-1.5-2.5C6.2 10.2 6 9 6 8a6 6 0 0 1 12 0c0 1.3-.5 2.6-1.5 3.5-.8.7-1.3 1.5-1.5 2.5ZM9 18h6M10 22h4",
+);
 #[cfg(test)]
 const ALL: &[Drawing] = &[
     GEAR, BACK, FOLDER, BRUSH, CROSS, PENCIL, RINGS, WINDOW, WAND, BULB, PLAY, QUEUE, NOTE, TRASH,
@@ -56,101 +85,263 @@ const ALL: &[Drawing] = &[
 ];
 
 impl Drawing {
-    /// Centred on a point and turned by an angle in radians. The stroke width is
-    /// in units of the 24 unit square.
-    pub fn paint(self, p: &Painter, at: Pos2, size: f32, width: f32, color: Color32, turn: f32) {
-        let scale = size / 24.;
-        let pen = Stroke::new(width * scale, color);
-        let (sin, cos) = turn.sin_cos();
-        for line in self.lines() {
-            let points: Vec<_> = line
-                .into_iter()
-                .map(|q| {
-                    let v = (q - pos2(12., 12.)) * scale;
-                    at + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
-                })
-                .collect();
-            // Round joints and ends.
-            for (i, &q) in points.iter().enumerate() {
-                let bend = match (i.checked_sub(1).map(|j| points[j]), points.get(i + 1)) {
-                    (Some(a), Some(&b)) => (q - a).normalized().dot((b - q).normalized()),
-                    _ => -1.,
-                };
-                if bend < 0.9 {
-                    p.circle_filled(q, 0.5 * pen.width, color);
-                }
-            }
-            p.add(egui::Shape::line(points, pen));
+    /// Drawn with a round pen, two units wide.
+    pub const fn line(path: &'static str) -> Self {
+        Self {
+            path,
+            cut: "",
+            full: false,
         }
     }
-
-    fn lines(self) -> Vec<Vec<Pos2>> {
-        let mut read = Reader(self.0);
-        let mut lines: Vec<Vec<Pos2>> = vec![];
-        let (mut pen, mut start) = (Pos2::ZERO, Pos2::ZERO);
-        let mut control = None;
-        let mut command = 'M';
-        while let Some(next) = read.command(command) {
-            command = next;
-            let base = if command.is_ascii_lowercase() {
-                pen.to_vec2()
-            } else {
-                Vec2::ZERO
-            };
-            let previous = control.take();
-            let kind = command.to_ascii_uppercase();
-            if kind == 'M' {
-                pen = read.point() + base;
-                start = pen;
-                lines.push(vec![pen]);
-                // Further pairs after a move are lines.
-                command = if command == 'm' { 'l' } else { 'L' };
-                continue;
-            }
-            let Some(line) = lines.last_mut() else { break };
-            match kind {
-                'L' => pen = read.point() + base,
-                'H' => pen.x = read.number() + base.x,
-                'V' => pen.y = read.number() + base.y,
-                'Z' => pen = start,
-                'C' | 'S' => {
-                    let a = if kind == 'C' {
-                        read.point() + base
-                    } else {
-                        previous.map_or(pen, |c| pen + (pen - c))
-                    };
-                    let b = read.point() + base;
-                    let end = read.point() + base;
-                    let from = pen;
-                    line.extend((1..STEPS).map(|i| {
-                        let t = i as f32 / STEPS as f32;
-                        let s = 1. - t;
-                        (from.to_vec2() * s * s * s
-                            + a.to_vec2() * 3. * s * s * t
-                            + b.to_vec2() * 3. * s * t * t
-                            + end.to_vec2() * t * t * t)
-                            .to_pos2()
-                    }));
-                    control = Some(b);
-                    pen = end;
-                }
-                'A' => {
-                    let radius = read.point().to_vec2();
-                    let _rotation = read.number();
-                    let (large, sweep) = (read.flag(), read.flag());
-                    let end = read.point() + base;
-                    arc(line, pen, end, radius, large, sweep);
-                    pen = end;
-                }
-                _ => break,
-            }
-            line.push(pen);
+    /// The same, with its closed shapes filled.
+    pub const fn full(path: &'static str) -> Self {
+        Self {
+            path,
+            cut: "",
+            full: true,
         }
-        lines
+    }
+    /// The pen takes these strokes away.
+    pub const fn cut(self, cut: &'static str) -> Self {
+        Self { cut, ..self }
+    }
+
+    /// Centred on a point and turned by an angle in radians. Upright, it sits on
+    /// whole pixels like the text.
+    pub fn paint(self, p: &Painter, at: Pos2, size: f32, color: Color32, turn: f32) {
+        let dpi = p.pixels_per_point();
+        let grid = Grid::new(size * dpi);
+        if !p.is_visible() || grid.side == 0 {
+            return;
+        }
+        let picture = Engine::with(p.ctx(), |e| {
+            e.picture(p.ctx(), (self, grid.side), || self.mask(&grid))
+        });
+        let Some(picture) = picture else { return };
+        let size = vec2(picture.size[0] as f32, picture.size[1] as f32);
+        let mut min = at.to_vec2() * dpi - size * 0.5;
+        if turn == 0. {
+            min = min.round();
+        }
+        let rect = Rect::from_min_size((min / dpi).to_pos2(), size / dpi);
+        let mut mesh = Mesh::with_texture(picture.texture);
+        mesh.add_rect_with_uv(rect, picture.uv, color);
+        if turn != 0. {
+            mesh.rotate(egui::emath::Rot2::from_angle(turn), rect.center());
+        }
+        p.add(egui::Shape::mesh(mesh));
+    }
+
+    /// Coverage of each pixel, with an empty border for turned drawings.
+    fn mask(self, grid: &Grid) -> ([usize; 2], Vec<u8>) {
+        let mut lines = strokes(self.path);
+        let drawn = lines.len();
+        lines.extend(strokes(self.cut));
+        for q in lines.iter_mut().flat_map(|(line, _)| line) {
+            *q = ((*q - Pos2::ZERO) * (grid.size / 24.)).to_pos2();
+        }
+        let fit = [0, 1].map(|axis| grid.fit(&lines, axis));
+        let side = grid.side + 2 * grid.border();
+        let render = |lines: &[(Vec<Pos2>, bool)], style: Style| {
+            let commands = commands(lines, &fit, side as f32 * 0.5);
+            let mut mask = Mask::new(commands.as_slice());
+            mask.style(style).size(side, side).render().0
+        };
+        let mut pen = Stroke::new(grid.pen);
+        let pen = *pen.join(Join::Round).cap(Cap::Round);
+        let (lines, cuts) = lines.split_at(drawn);
+        let mut pixels = render(lines, pen.into());
+        if self.full {
+            let closed: Vec<_> = lines
+                .iter()
+                .filter(|(_, closed)| *closed)
+                .cloned()
+                .collect();
+            for (a, b) in pixels.iter_mut().zip(render(&closed, Fill::NonZero.into())) {
+                *a = (*a).max(b);
+            }
+        }
+        if !cuts.is_empty() {
+            for (a, b) in pixels.iter_mut().zip(render(cuts, pen.into())) {
+                *a = (*a).min(255 - b);
+            }
+        }
+        ([side as usize; 2], pixels)
     }
 }
 
+fn commands(lines: &[(Vec<Pos2>, bool)], [x, y]: &[Fit; 2], center: f32) -> Vec<Command> {
+    let mut commands = vec![];
+    for (line, closed) in lines {
+        for (i, q) in line.iter().enumerate() {
+            let at = zeno::Vector::new(center + x.at(q.x), center + y.at(q.y));
+            commands.push(if i == 0 {
+                Command::MoveTo(at)
+            } else {
+                Command::LineTo(at)
+            });
+        }
+        if *closed {
+            commands.push(Command::Close);
+        }
+    }
+    commands
+}
+
+/// Points of each stroke, and whether it is closed.
+fn strokes(path: &'static str) -> Vec<(Vec<Pos2>, bool)> {
+    let mut read = Reader(path);
+    let mut lines: Vec<(Vec<Pos2>, bool)> = vec![];
+    let (mut pen, mut start) = (Pos2::ZERO, Pos2::ZERO);
+    let mut control = None;
+    let mut command = 'M';
+    while let Some(next) = read.command(command) {
+        command = next;
+        let base = if command.is_ascii_lowercase() {
+            pen.to_vec2()
+        } else {
+            Vec2::ZERO
+        };
+        let previous = control.take();
+        let kind = command.to_ascii_uppercase();
+        if kind == 'M' {
+            pen = read.point() + base;
+            start = pen;
+            lines.push((vec![pen], false));
+            // Further pairs after a move are lines.
+            command = if command == 'm' { 'l' } else { 'L' };
+            continue;
+        }
+        // A closed stroke goes on from its start.
+        if kind != 'Z' && lines.last().is_some_and(|(_, closed)| *closed) {
+            lines.push((vec![pen], false));
+        }
+        let Some((line, closed)) = lines.last_mut() else {
+            break;
+        };
+        match kind {
+            'L' => pen = read.point() + base,
+            'H' => pen.x = read.number() + base.x,
+            'V' => pen.y = read.number() + base.y,
+            'Z' => {
+                pen = start;
+                *closed = true;
+                // Back at its start already, by a curve.
+                if line.len() > 1 && line.last().is_some_and(|q| q.distance(start) < 0.001) {
+                    line.pop();
+                }
+                continue;
+            }
+            'C' | 'S' => {
+                let a = if kind == 'C' {
+                    read.point() + base
+                } else {
+                    previous.map_or(pen, |c| pen + (pen - c))
+                };
+                let b = read.point() + base;
+                let end = read.point() + base;
+                let from = pen;
+                line.extend((1..STEPS).map(|i| {
+                    let t = i as f32 / STEPS as f32;
+                    let s = 1. - t;
+                    (from.to_vec2() * s * s * s
+                        + a.to_vec2() * 3. * s * s * t
+                        + b.to_vec2() * 3. * s * t * t
+                        + end.to_vec2() * t * t * t)
+                        .to_pos2()
+                }));
+                control = Some(b);
+                pen = end;
+            }
+            'A' => {
+                let radius = read.point().to_vec2();
+                let _rotation = read.number();
+                let (large, sweep) = (read.flag(), read.flag());
+                let end = read.point() + base;
+                arc(line, pen, end, radius, large, sweep);
+                pen = end;
+            }
+            _ => break,
+        }
+        line.push(pen);
+    }
+    lines.retain(|(line, _)| line.len() > 1);
+    lines
+}
+
 const STEPS: usize = 10;
+
+/// The pixels of a drawing. Straight strokes are moved onto whole pixels, on both
+/// sides of the middle alike, and what is between them follows.
+struct Grid {
+    size: f32,
+    /// In whole pixels, with its middle where strokes can sit.
+    side: u32,
+    /// Width of the pen.
+    pen: f32,
+}
+
+impl Grid {
+    fn new(size: f32) -> Self {
+        let size = (size.clamp(0., 400.) * 2.).round() * 0.5;
+        let pen = (size / 12.).round().max(1.);
+        // An odd pen is centred on a pixel, an even one between two.
+        let odd = pen as u32 % 2;
+        let side = ((size as u32 + 1 - odd) / 2) * 2 + odd;
+        Self {
+            size,
+            side: if size < 1. { 0 } else { side },
+            pen,
+        }
+    }
+    fn border(&self) -> u32 {
+        (self.pen * 0.5).ceil() as u32 + 1
+    }
+
+    /// Along one axis, where each coordinate goes from the middle.
+    fn fit(&self, lines: &[(Vec<Pos2>, bool)], axis: usize) -> Fit {
+        let half = self.size * 0.5;
+        let mut keys: Vec<f32> = vec![];
+        for (line, closed) in lines {
+            let ends = line.iter().map(|q| q[axis]);
+            keys.extend(ends.clone().reduce(f32::min));
+            keys.extend(ends.reduce(f32::max));
+            let back = closed.then(|| (line[line.len() - 1], line[0]));
+            let sides = line.windows(2).map(|w| (w[0], w[1])).chain(back);
+            for (a, b) in sides {
+                let (off, along) = ((a[axis] - b[axis]).abs(), (a[1 - axis] - b[1 - axis]).abs());
+                if off < 0.02 && along > 0.08 * self.size {
+                    keys.push(a[axis]);
+                }
+            }
+        }
+        // From the middle to each side: the first of close neighbours decides.
+        keys.sort_by(|a, b| (a - half).abs().total_cmp(&(b - half).abs()));
+        let mut stops: Vec<(f32, f32)> = vec![];
+        for key in keys {
+            // Halves go out on both sides, whatever the last digits say.
+            let away = (key - half).abs();
+            if stops.iter().all(|(from, _)| (from - key).abs() > 0.4) {
+                stops.push((key, (away + 0.01).round().copysign(key - half)));
+            }
+        }
+        stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Fit(stops)
+    }
+}
+
+/// Coordinates before and after, in order.
+struct Fit(Vec<(f32, f32)>);
+impl Fit {
+    fn at(&self, value: f32) -> f32 {
+        let after = self.0.partition_point(|(from, _)| *from <= value);
+        match (after.checked_sub(1).map(|i| self.0[i]), self.0.get(after)) {
+            (Some((a, x)), Some(&(b, y))) => x + (value - a) / (b - a) * (y - x),
+            (Some((a, x)), None) | (None, Some(&(a, x))) => x + value - a,
+            (None, None) => value,
+        }
+    }
+}
 
 /// Points between two ends of an upright ellipse, both ends excluded.
 fn arc(line: &mut Vec<Pos2>, from: Pos2, to: Pos2, radius: Vec2, large: bool, sweep: bool) {
@@ -168,7 +359,8 @@ fn arc(line: &mut Vec<Pos2>, from: Pos2, to: Pos2, radius: Vec2, large: bool, sw
     } else if !sweep && turn > 0. {
         turn -= full;
     }
-    let steps = (turn.abs() * STEPS as f32 / 1.6).ceil() as usize + 1;
+    // Even, so that half a circle reaches its far side.
+    let steps = (turn.abs() * STEPS as f32 / 3.2).ceil() as usize * 2;
     line.extend((1..steps).map(|i| {
         let angle = first + turn * i as f32 / steps as f32;
         ((center + Vec2::angled(angle)) * radius).to_pos2()
@@ -229,7 +421,7 @@ mod tests {
 
     #[test]
     fn straight_commands_follow_the_pen() {
-        let lines = Drawing("M3 6h6.500l2 2.500H21V19H3Z").lines();
+        let lines = strokes("M3 6h6.500l2 2.500H21V19H3Z");
         let want = [
             (3., 6.),
             (9.5, 6.),
@@ -237,47 +429,122 @@ mod tests {
             (21., 8.5),
             (21., 19.),
             (3., 19.),
-            (3., 6.),
         ];
-        assert_eq!(lines, [want.map(|(x, y)| pos2(x, y)).to_vec()]);
+        assert_eq!(lines, [(want.map(|(x, y)| pos2(x, y)).to_vec(), true)]);
     }
 
     #[test]
     fn numbers_may_touch_and_moves_repeat_as_lines() {
-        let lines = Drawing("M6 6l12 12M18 6 6 18m1-1.5.5.5").lines();
+        let lines = strokes("M6 6l12 12M18 6 6 18m1-1.5.5.5");
         assert_eq!(lines.len(), 3);
-        assert_eq!(lines[1], [pos2(18., 6.), pos2(6., 18.)]);
-        assert_eq!(lines[2], [pos2(7., 16.5), pos2(7.5, 17.)]);
+        assert_eq!(lines[1].0, [pos2(18., 6.), pos2(6., 18.)]);
+        assert_eq!(lines[2].0, [pos2(7., 16.5), pos2(7.5, 17.)]);
     }
 
     #[test]
     fn arcs_stay_on_their_circle_and_close_it() {
-        let lines = Drawing("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z").lines();
+        let lines = strokes("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z");
         let c = pos2(12., 12.);
-        assert!(lines[0].len() > 16);
-        assert!(lines[0].iter().all(|p| (p.distance(c) - 8.).abs() < 0.02));
-        assert!(near(lines[0][0], *lines[0].last().unwrap()));
+        assert!(lines[0].0.len() > 16 && lines[0].1);
+        assert!(lines[0].0.iter().all(|p| (p.distance(c) - 8.).abs() < 0.02));
         // Both halves: the drawing reaches the left and the right side.
         for x in [4., 20.] {
-            assert!(lines[0].iter().any(|p| p.distance(pos2(x, 12.)) < 0.8));
+            assert!(lines[0].0.iter().any(|p| p.distance(pos2(x, 12.)) < 0.8));
         }
     }
 
     #[test]
     fn curves_end_where_written() {
-        let lines = Drawing("M20 4 10 14M10 14c-3 0-4 2-4 4s-1.500 2-2.500 2").lines();
-        assert!(near(*lines[1].last().unwrap(), pos2(3.5, 20.)));
-        assert!(lines[1].iter().any(|&p| near(p, pos2(6., 18.))));
+        let lines = strokes("M20 4 10 14M10 14c-3 0-4 2-4 4s-1.500 2-2.500 2");
+        assert!(near(*lines[1].0.last().unwrap(), pos2(3.5, 20.)));
+        assert!(lines[1].0.iter().any(|&p| near(p, pos2(6., 18.))));
     }
 
     #[test]
     fn every_bundled_drawing_stays_in_its_square() {
         for drawing in ALL {
-            let lines = drawing.lines();
+            let mut lines = strokes(drawing.path);
             assert!(!lines.is_empty(), "{drawing:?}");
-            for p in lines.iter().flatten() {
-                assert!(p.x >= 0. && p.x <= 24. && p.y >= 0. && p.y <= 24., "{p:?}");
+            lines.extend(strokes(drawing.cut));
+            // The pen goes one unit further.
+            let side = 1. ..=23.;
+            for p in lines.iter().flat_map(|(line, _)| line) {
+                assert!(
+                    side.contains(&p.x) && side.contains(&p.y),
+                    "{drawing:?} {p:?}"
+                );
             }
+        }
+    }
+
+    /// Rows of the picture at this size.
+    fn rows(drawing: Drawing, size: f32) -> Vec<Vec<u8>> {
+        let ([width, _], pixels) = drawing.mask(&Grid::new(size));
+        pixels.chunks(width).map(<[u8]>::to_vec).collect()
+    }
+
+    #[test]
+    fn straight_strokes_fill_whole_pixels_at_any_size() {
+        let line = Drawing::line("M4 5.5H20V18H4Z");
+        let full = Drawing::full("M4 5.5H20V18H4Z").cut("M8 18V8h8v10");
+        for drawing in [line, full] {
+            for size in 12..70 {
+                let rows = rows(drawing, size as f32 * 0.5 + 6.);
+                let middle = rows.len() / 2;
+                let across = rows[middle].iter().copied();
+                let down = rows.iter().map(|row| row[middle]);
+                for c in across.chain(down) {
+                    assert!(c == 0 || c == 255, "{c} at {size}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn both_sides_stay_alike() {
+        let ring = Drawing::line("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 8v8M7 12h10");
+        for size in [15., 19., 20., 21., 26.7, 40.] {
+            let rows = rows(ring, size);
+            for row in &rows {
+                for (a, b) in row.iter().zip(row.iter().rev()) {
+                    assert!(a.abs_diff(*b) < 24, "{a} {b} at {size}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_circle_stays_round() {
+        let ring = Drawing::line("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18");
+        for size in 24..80 {
+            let rows = rows(ring, size as f32 * 0.5);
+            for (y, row) in rows.iter().enumerate() {
+                for (x, c) in row.iter().enumerate() {
+                    assert!(c.abs_diff(rows[x][y]) < 24, "{x} {y} at {size}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_drawing_is_painted_once_on_whole_pixels() {
+        let ctx = egui::Context::default();
+        let mut raw = egui::RawInput::default();
+        raw.viewports
+            .entry(raw.viewport_id)
+            .or_default()
+            .native_pixels_per_point = Some(1.25);
+        let output = ctx.run(raw, |ctx| {
+            let p = ctx.layer_painter(egui::LayerId::background());
+            GEAR.paint(&p, pos2(33.3, 41.7), 20., Color32::WHITE, 0.);
+        });
+        assert_eq!(output.shapes.len(), 1);
+        let egui::Shape::Mesh(mesh) = &output.shapes[0].shape else {
+            panic!("{:?}", output.shapes[0].shape);
+        };
+        for v in &mesh.vertices {
+            let at = v.pos.to_vec2() * 1.25;
+            assert!((at - at.round()).length() < 0.01, "{at:?}");
         }
     }
 }

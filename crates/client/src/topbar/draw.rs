@@ -19,8 +19,6 @@ const FILL: Color32 = Color32::from_rgba_premultiplied(18, 17, 25, 217);
 const fn white(alpha: u8) -> Color32 {
     Color32::from_rgba_premultiplied(alpha, alpha, alpha, alpha)
 }
-/// Lines of a drawing, in its square of 24.
-const LINE: f32 = 1.7;
 /// Buttons that cannot be used from here.
 const OFF: f32 = 0.35;
 const MODES: [Ruleset; 4] = [Ruleset::Osu, Ruleset::Taiko, Ruleset::Catch, Ruleset::Mania];
@@ -82,7 +80,7 @@ impl Bar<'_> {
     }
     fn icon(&self, drawing: Drawing, at: Pos2, on: bool) {
         let ink = if on { TEXT } else { TEXT.gamma_multiply(OFF) };
-        drawing.paint(self.ui.painter(), at, 2.1 * self.u, LINE, ink, 0.);
+        drawing.paint(self.ui.painter(), at, 2.1 * self.u, ink, 0.);
     }
 }
 
@@ -247,7 +245,7 @@ fn find(bar: &Bar<'_>, frame: &Frame, on: bool, hit: &mut Hit) {
     press.ring(p, shape, rect, u);
     let ink = SECONDARY.lerp_to_gamma(TEXT, 0.35).gamma_multiply(fade);
     let icon = rect.left_center() + vec2(2.4 * u, 0.);
-    drawing::SEARCH.paint(p, icon, 1.9 * u, LINE, ink, 0.);
+    drawing::SEARCH.paint(p, icon, 1.9 * u, ink, 0.);
     let key = Label::new(1.35 * u, SECONDARY.gamma_multiply(fade)).bold();
     let label = Cmd::Find.active(ctx).label().replace('+', " ");
     let end = rect.right() - 1.3 * u;
@@ -281,7 +279,7 @@ fn music(bar: &Bar<'_>, frame: &Frame, state: &State, on: bool, hit: &mut Hit) {
     };
     let ink = TEXT.gamma_multiply(fade);
     let icon = pos2(start, rect.center().y);
-    drawing::NOTE.paint(p, icon, 2.1 * u, LINE, ink, 0.);
+    drawing::NOTE.paint(p, icon, 2.1 * u, ink, 0.);
     if let Some((left, right)) = frame.title {
         let cell = Region::new(rect.with_min_x(left).with_max_x(right + 0.05 * u));
         let ink = SECONDARY.lerp_to_gamma(TEXT, fade);
@@ -396,27 +394,25 @@ fn bell(bar: &Bar<'_>, frame: &Frame, state: &State, on: bool, hit: &mut Hit) {
     label.at(p, badge.center(), Align2::CENTER_CENTER, &count);
 }
 
+const OSU: Drawing =
+    Drawing::full("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z");
+const TAIKO: Drawing =
+    Drawing::full("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z")
+        .cut("M12 8v8");
+const CATCH: Drawing = Drawing::full(
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 7.4a0.9 0.9 0 1 0 0 1.8 0.9 0.9 0 0 0 0-1.8ZM15.3 11.1a0.9 0.9 0 1 0 0 1.8 0.9 0.9 0 0 0 0-1.8ZM9.5 14.8a0.9 0.9 0 1 0 0 1.8 0.9 0.9 0 0 0 0-1.8Z",
+);
+const MANIA: Drawing = Drawing::full("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 10v4M12 7.5v9M16 10v4");
+
 /// The ruleset in one drawing, around a point.
 pub(super) fn mode(p: &Painter, center: Pos2, size: f32, mode: Ruleset, ink: Color32) {
-    let part = size / 24.;
-    let stroke = Stroke::new(LINE * part, ink);
-    p.circle_stroke(center, 8.5 * part, stroke);
-    let bars = match mode {
-        Ruleset::Osu => {
-            p.circle_filled(center, 4. * part, ink);
-            return;
-        }
-        Ruleset::Catch => {
-            for (x, y) in [(9.5, 8.8), (14.5, 12.), (9.5, 15.2)] {
-                let at = center + vec2(x - 12., y - 12.) * part;
-                p.circle_filled(at, 1.6 * part, ink);
-            }
-            return;
-        }
-        Ruleset::Taiko => "M12 7.5v9M8 9.5v5M16 9.5v5",
-        Ruleset::Mania => "M8.5 9v6M12 7v10M15.5 9v6",
+    let drawing = match mode {
+        Ruleset::Osu => OSU,
+        Ruleset::Taiko => TAIKO,
+        Ruleset::Catch => CATCH,
+        Ruleset::Mania => MANIA,
     };
-    Drawing(bars).paint(p, center, size, LINE, ink, 0.);
+    drawing.paint(p, center, size, ink, 0.);
 }
 
 /// The volume in words, under the music button or at the top of the window.

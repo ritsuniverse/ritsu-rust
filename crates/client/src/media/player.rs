@@ -435,8 +435,7 @@ impl Tool {
         } else {
             ink.gamma_multiply(0.35)
         };
-        self.drawing
-            .paint(p, self.center, self.size * u, 1.7, ink, 0.);
+        self.drawing.paint(p, self.center, self.size * u, ink, 0.);
         if self.on {
             kit::tip(ui, &hit, u, tip);
         }

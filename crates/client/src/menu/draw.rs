@@ -130,7 +130,7 @@ impl Button<'_> {
         let picture = |at: egui::Pos2, size: f32, logo: f32| {
             let at = at - vec2(0., hop * u);
             match icon(self.item) {
-                Some(drawing) => drawing.paint(&p, at, size, 1.7, TEXT, turn),
+                Some(drawing) => drawing.paint(&p, at, size, TEXT, turn),
                 None => super::art::sprite(&p, self.logo, at, logo, turn, Color32::WHITE),
             }
         };
@@ -478,14 +478,7 @@ pub(super) fn tip(p: &Painter, screen: Rect, u: f32, scale: f32, text: &str) {
         .paint(p, Region::new(rect));
     let middle = rect.top() + 2.1 * grown;
     let left = rect.center().x - head * 0.5;
-    drawing::BULB.paint(
-        p,
-        pos2(left + 0.85 * grown, middle),
-        1.7 * grown,
-        2.,
-        PINK,
-        0.,
-    );
+    drawing::BULB.paint(p, pos2(left + 0.85 * grown, middle), 1.7 * grown, PINK, 0.);
     title.at(
         p,
         pos2(left + 2.3 * grown, middle),

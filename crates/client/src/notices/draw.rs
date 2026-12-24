@@ -226,7 +226,7 @@ impl Laid {
             p.rect_filled(bar, 0.2 * u, PINK);
         }
         let icon = rect.min + vec2(2.5, 2.3) * u;
-        face.icon.paint(p, icon, 2.2 * u, 1.7, face.ink, 0.);
+        face.icon.paint(p, icon, 2.2 * u, face.ink, 0.);
         let left = rect.left() + TEXTS * u;
         let cross = face.cross.is_some();
         let right = rect.right() - if cross { RIGHT * u } else { u };
@@ -269,7 +269,7 @@ impl Laid {
             let shape = Panel::new(CONTROL).rounded(0.5 * u);
             let press = press_with(ui, id.with("cross"), &shape, place, Sense::click());
             let ink = TEXT.gamma_multiply(0.6 + 0.4 * press.hover);
-            drawing::CROSS.paint(p, place.center(), 1.5 * u, 1.7, ink, 0.);
+            drawing::CROSS.paint(p, place.center(), 1.5 * u, ink, 0.);
             press.ring(p, shape, place, u);
             kit::tip(ui, &press, u, name);
             focused |= press.focused;

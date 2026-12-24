@@ -2,6 +2,16 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Netteté et icônes · 25 décembre 2026
+
+> Auteur : claude
+
+- Texte : les bords des lettres étaient trop éclaircis (`Color32::from_white_alpha` attend une lumière linéaire). La couverture est maintenant posée telle quelle.
+- Icônes : `ui::drawing` dessine chaque icône une seule fois, dans l’atlas du texte, avec les traits droits posés sur des pixels entiers. `Drawing::line` au trait, `Drawing::full` rempli, `cut` pour les creux.
+- Nouvelles icônes pleines, tracés Lucide (ISC) adaptés. En attente de validation par Nathan.
+- 777 tests réussis, 14 ignorés, Clippy strict et format validés. Menu capturé en 1600 × 900. La barre a été vue en 1920 × 1080 sur l’accueil et le lecteur, avant la retouche de la loupe et de Taiko. DX11 et 1024 × 768 non revus.
+- À examiner : `--self-test-menu` a débordé de la pile une fois avec une version compilée sans optimisation. La version normale passe.
+
 ## 4.2 · Barre du haut · 25 décembre 2026
 
 > Auteur : claude

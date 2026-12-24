@@ -2,7 +2,7 @@
 //! ellipsis when a name is too long. Glyphs are drawn at whole physical pixels
 //! from a shared atlas. egui only receives textured triangles.
 mod atlas;
-mod engine;
+pub(super) mod engine;
 
 use super::Region;
 use egui::{Align2, Color32, Context, Painter, Pos2, Rect, Shape, Vec2, pos2, vec2};

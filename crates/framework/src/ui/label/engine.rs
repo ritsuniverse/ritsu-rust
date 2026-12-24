@@ -89,6 +89,24 @@ struct Cached {
     used: u64,
 }
 
+/// Coverage as it is: `Color32::from_white_alpha` takes it as linear light, and
+/// every soft edge would glow.
+const fn white(alpha: u8) -> Color32 {
+    Color32::from_rgba_premultiplied(alpha, alpha, alpha, alpha)
+}
+
+/// What a picture shows, and its size in physical pixels.
+pub(in crate::ui) type PictureKey = (crate::ui::drawing::Drawing, u32);
+
+/// A drawing kept beside the letters.
+#[derive(Clone, Copy)]
+pub(in crate::ui) struct Picture {
+    pub texture: egui::TextureId,
+    pub uv: Rect,
+    /// In physical pixels.
+    pub size: [usize; 2],
+}
+
 struct Glyph {
     slot: Slot,
     offset: [i32; 2],
@@ -96,11 +114,12 @@ struct Glyph {
     coloured: bool,
 }
 
-pub(super) struct Engine {
+pub(in crate::ui) struct Engine {
     fonts: FontSystem,
     raster: SwashCache,
     atlas: Atlas,
     glyphs: HashMap<CacheKey, Option<Glyph>>,
+    pictures: HashMap<PictureKey, Option<(Slot, [usize; 2])>>,
     lines: HashMap<(Style, Option<u32>), HashMap<Box<str>, Cached>>,
     pass: u64,
     system_fonts: bool,
@@ -117,6 +136,7 @@ impl Engine {
             raster: SwashCache::new(),
             atlas: Atlas::default(),
             glyphs: HashMap::new(),
+            pictures: HashMap::new(),
             lines: HashMap::new(),
             pass: 0,
             system_fonts: false,
@@ -124,7 +144,7 @@ impl Engine {
     }
 
     /// One engine per egui context, shared by every screen.
-    pub fn with<R>(ctx: &Context, run: impl FnOnce(&mut Self) -> R) -> R {
+    pub(in crate::ui) fn with<R>(ctx: &Context, run: impl FnOnce(&mut Self) -> R) -> R {
         let id = Id::new("ritsu-text-engine");
         let shared = ctx.data_mut(|d| {
             d.get_temp_mut_or_insert_with(id, || Arc::new(Mutex::new(Self::new())))
@@ -144,6 +164,7 @@ impl Engine {
         if self.atlas.pages() > MAX_PAGES {
             self.atlas = Atlas::default();
             self.glyphs.clear();
+            self.pictures.clear();
         }
         if pass.is_multiple_of(KEEP) {
             self.lines.retain(|_, texts| {
@@ -153,7 +174,7 @@ impl Engine {
         }
     }
 
-    pub fn line(&mut self, text: &str, style: Style, limit: Option<u32>) -> Arc<Line> {
+    pub(super) fn line(&mut self, text: &str, style: Style, limit: Option<u32>) -> Arc<Line> {
         let pass = self.pass;
         if let Some(cached) = self
             .lines
@@ -260,7 +281,7 @@ impl Engine {
                         .collect()
                 } else {
                     let mask = image.data.iter();
-                    mask.map(|&a| Color32::from_white_alpha(a)).collect()
+                    mask.map(|&a| white(a)).collect()
                 };
                 let size = [p.width as usize, p.height as usize];
                 Some(Glyph {
@@ -273,8 +294,30 @@ impl Engine {
             .as_ref()
     }
 
+    /// `make` gives the coverage of each pixel, the first time only.
+    pub fn picture(
+        &mut self,
+        ctx: &Context,
+        key: PictureKey,
+        make: impl FnOnce() -> ([usize; 2], Vec<u8>),
+    ) -> Option<Picture> {
+        let Self {
+            pictures, atlas, ..
+        } = self;
+        let found = pictures.entry(key).or_insert_with(|| {
+            let (size, mask) = make();
+            let pixels = mask.into_iter().map(white).collect();
+            Some((atlas.insert(ctx, ColorImage { size, pixels })?, size))
+        });
+        found.map(|(slot, size)| Picture {
+            texture: atlas.texture(slot.page),
+            uv: slot.uv,
+            size,
+        })
+    }
+
     /// Origin is the left end of the baseline, in physical pixels.
-    pub fn meshes(
+    pub(super) fn meshes(
         &mut self,
         ctx: &Context,
         line: &Line,
@@ -294,11 +337,7 @@ impl Engine {
                 (place.y + g.offset[1]) as f32,
             );
             let rect = Rect::from_min_size(min, vec2(g.size[0] as f32, g.size[1] as f32));
-            let tint = if g.coloured {
-                Color32::from_white_alpha(color.a())
-            } else {
-                color
-            };
+            let tint = if g.coloured { white(color.a()) } else { color };
             let Slot { page, uv } = g.slot;
             if meshes.last().is_none_or(|(p, _)| *p != page) {
                 meshes.push((page, Mesh::with_texture(self.atlas.texture(page))));

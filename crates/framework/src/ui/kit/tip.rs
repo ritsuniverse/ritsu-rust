@@ -73,7 +73,7 @@ fn show(ui: &Ui, response: &Response, focused: bool, u: f32, text: &str) {
     p.set_opacity(fade);
     Panel::new(RAISED)
         .rounded(0.7 * u)
-        .border(0.1 * u, Color32::from_white_alpha(31))
+        .border(0.1 * u, Color32::from_rgba_premultiplied(31, 31, 31, 31))
         .shadow(vec2(0., 0.6 * u), 1.6 * u, Color32::from_black_alpha(150))
         .paint(&p, Region::new(rect));
     for (i, line) in lines.iter().enumerate() {
