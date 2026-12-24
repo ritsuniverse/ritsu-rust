@@ -12,6 +12,7 @@ Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guid
 | Besoin | Point de départ | Exemple en production |
 | --- | --- | --- |
 | Espacement, grille, jauge, texte ancré | [Region, Track, Text et colors](../../../crates/framework/src/ui/mod.rs) | [HUD](../../../crates/client/src/gameplay/hud.rs) |
+| Texte des écrans 4.0 : graisse, japonais, coupe avec « … », chiffres fixes | [Label](../../../crates/framework/src/ui/label.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Surface droite ou inclinée, dégradé, image, contour, ombre, clic sur la forme | [Panel, Gradient, Picture](../../../crates/framework/src/ui/panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Animation qui reprend en cours de route | [motion](../../../crates/framework/src/ui/motion.rs) | [Menu](../../../crates/client/src/menu.rs) |
 | Bouton, onglet, recherche, liste déroulante, pied de page | [controls](../../../crates/framework/src/ui/controls.rs) et [paint](../../../crates/framework/src/ui/paint.rs) | [Skin Workshop](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
@@ -28,7 +29,9 @@ Conserver les règles de jeu dans core. Ensuite, une seule question : ce code sa
 | Oui, un seul écran | client, module de cet écran |
 | Fichiers, profil sur disque, réseau | desktop |
 
-Un composant du framework reçoit des textes, des couleurs et des nombres, jamais `MapInfo` ni `Settings`. Dessiner toute surface avec Panel, sans nouveau maillage dans un écran. `slanted()` donne l’angle de Ritsu, et le rectangle comprend l’inclinaison. Tester le clic avec `Panel::contains`. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
+Un composant du framework reçoit des textes, des couleurs et des nombres, jamais `MapInfo` ni `Settings`. Dessiner toute surface avec Panel, sans nouveau maillage dans un écran. `slanted()` donne l’angle de Ritsu, et le rectangle comprend l’inclinaison. Tester le clic avec `Panel::contains`.
+
+Écrire les nouveaux écrans avec `Label` (Nunito, SemiBold par défaut, `bold()` pour les titres et les boutons). `Text` et `paint::text` gardent la police d’egui pour les écrans actuels et disparaîtront avec eux. Donner à `Label::paint` la cellule du texte : un nom trop long se coupe tout seul. Employer `tabular()` pour un nombre qui change sur place. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
 
 ## Composer et brancher
 

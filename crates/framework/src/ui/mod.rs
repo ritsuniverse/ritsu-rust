@@ -12,12 +12,14 @@
 //! ```
 
 pub mod controls;
+mod label;
 mod layout;
 pub mod motion;
 pub mod paint;
 mod panel;
 mod text;
 
+pub use label::Label;
 pub use layout::{Region, Track, space};
 pub use panel::{Gradient, Panel, Picture, SLANT};
 pub use text::Text;

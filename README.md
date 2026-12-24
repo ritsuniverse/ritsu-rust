@@ -446,4 +446,6 @@ Pour contrôler visuellement un virage et un croisement, lancer `./ritsu-desktop
 
 Le logo et le fond Silk proviennent du client C# de Ritsu. [Crédits et licence du menu](crates/client/assets/menu/LICENCE.txt).
 
+Polices : [Nunito](crates/framework/assets/fonts/Nunito-OFL.txt), The Nunito Project Authors, et [Noto Sans JP](crates/framework/assets/fonts/NotoSansJP-OFL.txt), Adobe, sous SIL Open Font License 1.1. Fichiers d’origine de Google Fonts, sans modification.
+
 Références de conception et règles issues du travail de ppy, osu!framework, du fork Torii et de Ritsu. Voir [la licence de la référence](docs/LICENCE-ppy.txt). Le morceau de démonstration et ses sons sont générés localement. Les dépendances et leurs versions sont répertoriées dans Cargo.lock. Vérifier les licences et mentions de chaque dépendance avant toute distribution publique.

@@ -8,11 +8,11 @@ use egui::{
     ViewportCommand, pos2, vec2,
 };
 use ritsu_framework::ui::{
-    Gradient, Panel, Picture, Region, SLANT,
+    Gradient, Label, Panel, Picture, Region, SLANT,
     colors::*,
     controls::{Icon, icon_scaled},
     motion::{animate, out_quint},
-    paint::{backdrop, configure, text},
+    paint::{backdrop, configure},
 };
 
 const INK: Color32 = Color32::from_rgb(43, 6, 22);
@@ -50,7 +50,18 @@ struct Gallery {
 }
 
 fn label(ui: &Ui, at: Pos2, value: &str, size: f32, color: Color32) {
-    text(ui.painter(), at, Align2::LEFT_CENTER, value, size, color);
+    Label::new(size, color).at(ui.painter(), at, Align2::LEFT_CENTER, value);
+}
+
+/// Names of buttons, modules and badges are a little heavier than plain text.
+fn text(p: &egui::Painter, at: Pos2, align: Align2, value: &str, size: f32, color: Color32) {
+    Label::new(size, color).bold().at(p, at, align, value);
+}
+
+fn title(ui: &Ui, at: Pos2, value: &str, size: f32) {
+    Label::new(size, TEXT)
+        .bold()
+        .at(ui.painter(), at, Align2::LEFT_CENTER, value);
 }
 
 /// Hover fades in, and slanted corners do not react to the pointer.
@@ -94,7 +105,7 @@ impl Gallery {
         let g = Grid::new(screen);
         let p = ui.painter();
         backdrop(p, screen);
-        label(ui, g.at(4., 5.), "Components", 3. * g.unit, TEXT);
+        title(ui, g.at(4., 5.), "Components", 3. * g.unit);
         self.controls(ui, g);
         self.floating(ui, g);
         self.maps(ui, g, 92., false);
@@ -196,11 +207,15 @@ impl Gallery {
             .rounded(1.4 * u)
             .shadow(vec2(0., 1.2 * u), 3.6 * u, Color32::from_black_alpha(170))
             .paint(p, Region::new(panel));
-        label(ui, g.at(7., 48.), "Play queue", 2.2 * u, TEXT);
-        label(ui, g.at(20., 48.1), "2 maps", 1.5 * u, SECONDARY);
+        title(ui, g.at(7., 48.), "Play queue", 2.2 * u);
+        label(ui, g.at(20., 48.1), "3 maps", 1.5 * u, SECONDARY);
         for (i, (name, detail)) in [
             ("Red Marble", "Insane"),
-            ("終電の海 · Last Train Sea", "Extra"),
+            ("終電の海", "Extra"),
+            (
+                "The Long Way Home (feat. everyone we met on the road)",
+                "Hard",
+            ),
         ]
         .into_iter()
         .enumerate()
@@ -226,7 +241,20 @@ impl Gallery {
             let y = row.center().y;
             let number = (i + 1).to_string();
             label(ui, pos2(x + 1.8 * u, y), &number, 1.6 * u, SECONDARY);
-            label(ui, pos2(x + 14.5 * u, y - 1.2 * u), name, 1.8 * u, TEXT);
+            let cell = Rect::from_min_max(
+                pos2(x + 14.5 * u, row.top()),
+                pos2(row.right() - 8. * u, y + 1.4 * u),
+            );
+            Label::new(1.8 * u, TEXT)
+                .bold()
+                .paint(p, Region::new(cell), Align2::LEFT_CENTER, name);
+            let time = Rect::from_center_size(pos2(row.right() - 4. * u, y), vec2(6., 3.) * u);
+            Label::new(1.5 * u, SECONDARY).tabular().paint(
+                p,
+                Region::new(time),
+                Align2::CENTER_CENTER,
+                ["3:42", "4:21"][i % 2],
+            );
             label(
                 ui,
                 pos2(x + 14.5 * u, y + 1.5 * u),
@@ -341,7 +369,7 @@ impl Gallery {
         }
         art.paint(p, Region::new(face));
         let left = face.left() + 2.6 * u;
-        label(ui, pos2(left, rect.top() + 2. * u), name, 2. * u, TEXT);
+        title(ui, pos2(left, rect.top() + 2. * u), name, 2. * u);
         label(
             ui,
             pos2(left, rect.top() + 4.1 * u),
@@ -428,7 +456,7 @@ fn difficulty(
         shape.paint(p, region);
         left += 0.8 * u;
     }
-    label(ui, pos2(left, rect.top() + 1.6 * u), name, 1.6 * u, TEXT);
+    title(ui, pos2(left, rect.top() + 1.6 * u), name, 1.6 * u);
     let badge = Rect::from_min_size(pos2(left, rect.top() + 2.8 * u), vec2(4.2, 1.6) * u);
     Panel::new(hue)
         .rounded(0.8 * u)

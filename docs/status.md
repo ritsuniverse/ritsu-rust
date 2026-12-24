@@ -9,7 +9,9 @@
 - Le code visuel sans donnée de jeu quitte client pour `framework/src/ui` : layout, panel, text, controls, paint, motion. `client/src/theme.rs` ne garde que le terrain de jeu.
 - `Panel` dessine toutes les surfaces : coins par angle, inclinaison, dégradé à quatre repères, image recadrée, contour intérieur ou extérieur, ombre. Triangles à bord adouci, sans shader propre à un moteur. Les plaques inclinées existantes passent aussi par lui.
 - Galerie : `cargo run --release -p ritsu-client --example gallery`. Vulkan et Direct3D 11 donnent la même image à 1280 × 800, écart maximal de 3 sur 255 par canal (RTX 3060 portable).
-- Aucun écran du jeu n’est refait. Reste dans 4.1 : la police Nunito et le japonais (carrés vides dans la galerie), la navigation au clavier, les listes, curseurs et panneaux de maps définitifs.
+- `Label` dessine le texte avec Nunito et Noto Sans JP, intégrées à l’exécutable. `cosmic-text` 0.19 met en forme, choisit la graisse et la police de secours. egui 0.31 ne règle pas la graisse d’une police variable et `parley` 0.14 n’a pas été essayé. Glyphes posés au pixel dans des textures de 1024 px, lignes gardées d’une image à l’autre. Mesure sur ce PC : 3 ms pour la première ligne, polices comprises, puis environ 0,08 ms par nouvelle ligne et 0,01 ms par ligne connue.
+- Pour une écriture absente des deux polices (coréen, symboles, emoji), les polices de Windows sont lues au premier besoin.
+- Aucun écran du jeu n’est refait, ils gardent leur police. Reste dans 4.1 : la navigation au clavier, les listes, curseurs et panneaux de maps définitifs.
 
 ## Retours Song Select · 24 décembre 2026
 

@@ -38,7 +38,7 @@ try {
     if (!$blocked) { throw 'Overwrote modified package' }
     # Exercise packaging in a scratch repository with two local compiler stand-ins.
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'package-windows.ps1') -Destination $tools.FullName
-    foreach ($file in 'README.md','docs/rendering.md','Cargo.lock','docs/LICENCE-ppy.txt','crates/client/assets/menu/LICENCE.txt','vendor/egui-wgpu/LICENSE.APACHE','vendor/egui-wgpu/NOTICE') {
+    foreach ($file in 'README.md','docs/rendering.md','Cargo.lock','docs/LICENCE-ppy.txt','crates/client/assets/menu/LICENCE.txt','crates/framework/assets/fonts/Nunito-OFL.txt','crates/framework/assets/fonts/NotoSansJP-OFL.txt','vendor/egui-wgpu/LICENSE.APACHE','vendor/egui-wgpu/NOTICE') {
         New-Item -Path (Join-Path $root $file) -ItemType File -Force | Out-Null
     }
     function cargo { New-Item -ItemType File -Path target/release/ritsu-desktop.exe -Force | Out-Null }
@@ -50,7 +50,7 @@ try {
     $archive=[IO.Compression.ZipFile]::OpenRead((Join-Path $package 'Ritsu-Windows-5.1.zip'))
     try {
         $names=$archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') }
-        foreach ($file in 'ritsu-desktop.exe','lazer/Ritsu.Lazer.exe','LICENCE-menu.txt') {
+        foreach ($file in 'ritsu-desktop.exe','lazer/Ritsu.Lazer.exe','LICENCE-menu.txt','Nunito-OFL.txt','NotoSansJP-OFL.txt') {
             if ($file -notin $names) { throw "Missing $file inside package" }
         }
     } finally { $archive.Dispose() }
