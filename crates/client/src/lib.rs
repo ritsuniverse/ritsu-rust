@@ -90,10 +90,11 @@ mod status;
 mod theme;
 mod topbar;
 pub use media::{Transport, next_track};
+pub use menu::BARS;
 pub use theme::{field, game_field};
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Ui, vec2};
-use ritsu_contracts::{Action, MapInfo, Screen, View};
+use ritsu_contracts::{Action, MapInfo, QueueAction, Screen, View};
 use theme::*;
 
 #[derive(Default)]
@@ -103,6 +104,8 @@ pub struct Client {
     ranked: ranked::Panel,
     menu: menu::Menu,
     home: bool,
+    last_play: Option<ritsu_contracts::home::LastPlay>,
+    empty_library: bool,
     search: String,
     collections: collections::Manager,
     result_collections: results::Picker,
@@ -119,6 +122,16 @@ pub struct Client {
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
     heading: scene::LibraryHeading,
+}
+
+/// Whether the wheel changes the volume without Alt: over the main menu.
+pub fn wheel_sets_volume(ctx: &Context) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<u64>(wheel_id()))
+        .is_some_and(|seen| seen + 1 >= pass)
+}
+fn wheel_id() -> egui::Id {
+    egui::Id::new("ritsu-menu-wheel")
 }
 
 impl Client {
@@ -182,6 +195,16 @@ impl Client {
     pub fn home(&mut self) {
         self.home = true;
     }
+    /// With the buttons out, not the logo alone.
+    pub fn open_menu(&mut self) {
+        self.home = true;
+        self.menu.open();
+    }
+    /// What the main menu offers besides its buttons.
+    pub fn set_home(&mut self, last: Option<ritsu_contracts::home::LastPlay>, empty: bool) {
+        self.last_play = last;
+        self.empty_library = empty;
+    }
     pub fn leave_workshop(
         &mut self,
         panel: &workshop::Panel,
@@ -228,15 +251,14 @@ impl Client {
             self.settings.local.profile_name(),
             self.profile_summary(),
         );
-        self.menu.motion = view.settings.menu_moves();
-        self.menu.tips = view.settings.menu_tips;
-        self.menu.parallax = view.settings.menu_parallax;
         let blocked = self.settings_open()
             || self.queue.open
             || self.song.modal()
             || self.data_source.open
             || self.menu.confirming_exit();
         let popup = topbar::is_open(ctx);
+        let covered = self.settings_open() || self.data_source.open;
+        topbar::tuck(ctx, self.menu.alone() && !covered);
         self.observe_error(view.error);
         self.observe_music(view);
         let mut player_action = Action::None;
@@ -258,17 +280,49 @@ impl Client {
                 && !popup
                 && !topbar::is_open(ctx)
                 && next == Destination::None;
-            match self.menu.show(ctx, enabled) {
-                menu::Choice::SkinWorkshop => next = Destination::Workshop,
-                menu::Choice::InterfaceWorkshop => next = Destination::InterfaceEditor,
-                menu::Choice::Queue => next = Destination::Queue,
-                menu::Choice::Collections => next = Destination::Collections,
-                menu::Choice::Catalogue => next = Destination::Catalogue,
+            if enabled {
+                let pass = ctx.cumulative_pass_nr();
+                ctx.data_mut(|d| d.insert_temp(wheel_id(), pass));
+            }
+            let playing = view.maps.get(view.selected);
+            let choice = self.menu.show(
+                ctx,
+                enabled,
+                &menu::Home {
+                    settings: view.settings,
+                    maps: view.maps,
+                    revision: view.library_revision as u32,
+                    last: self.last_play.as_ref().filter(|p| p.row < view.maps.len()),
+                    queue: &self.queue.items,
+                    empty: self.empty_library,
+                    song: playing.map_or(("", ""), |m| (&m.title, &m.artist)),
+                    beat: self.media.beat,
+                    levels: &self.media.levels.0,
+                    downloads: self.catalogue.downloads(),
+                },
+            );
+            match choice {
+                menu::Choice::None => {}
                 menu::Choice::Settings => next = Destination::Settings,
                 menu::Choice::Play => next = Destination::Select,
-
+                menu::Choice::Library => next = Destination::Collections,
+                menu::Choice::Catalogue => next = Destination::Catalogue,
+                menu::Choice::Link => self.data_source.open(),
+                menu::Choice::ShowQueue => next = Destination::Queue,
+                // The panel says what is missing when nothing can be played.
+                menu::Choice::PlayQueue if self.queue.items.iter().flatten().next().is_none() => {
+                    next = Destination::Queue
+                }
+                menu::Choice::PlayQueue => {
+                    self.home = false;
+                    *action = Action::Queue(QueueAction::Start)
+                }
+                menu::Choice::ClearQueue => *action = Action::Queue(QueueAction::Clear),
+                menu::Choice::Continue(what) => *action = Action::Continue(what),
                 menu::Choice::Editor => *action = Action::BeatmapEditor,
-                menu::Choice::None => {}
+                menu::Choice::Mapperatorinator => *action = Action::Mapperatorinator,
+                menu::Choice::SkinWorkshop => next = Destination::Workshop,
+                menu::Choice::InterfaceWorkshop => next = Destination::InterfaceEditor,
             }
             if let Some(error) = view.error {
                 text(
@@ -301,7 +355,10 @@ impl Client {
             Destination::Collections => self.open_collections(),
             Destination::Catalogue => self.open_catalogue(),
             Destination::Profiles => *action = Action::PlayerProfile,
-            Destination::Home => self.home = true,
+            Destination::Home => {
+                self.home = true;
+                self.menu.open();
+            }
             Destination::Select => self.home = false,
             Destination::Standard => {
                 self.home = false;

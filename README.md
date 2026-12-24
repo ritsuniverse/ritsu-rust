@@ -6,7 +6,7 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 
 - Le groupe de la difficulté sélectionnée reste ouvert. Settings → Menus → Expand all groups in Song Select rétablit l’affichage complet. Le tri ou regroupement par difficulté affiche directement les difficultés. Les cartes Lazer visibles utilisent aussi le cache de miniatures.
 - Dans Ranking, Current profile affiche le profil actif et All profiles le meilleur score de chaque profil local. Global reste indisponible hors ligne.
-- La recherche de beatmaps reste dans la barre supérieure. Depuis Home, Workshop (W) ouvre Skin Workshop (W ou S) et Interface Workshop (I). Play conserve Solo et Retour. Les raccourcis du menu passent en infobulle.
+- La recherche de beatmaps reste dans la barre supérieure. Depuis le menu principal, **Create** (C) ouvre l’éditeur de beatmaps (E), Skin Workshop (S ou W), Interface Workshop (I) et Mapperatorinator. Les raccourcis du menu sont dans les infobulles.
 - Le changement de mode conserve la piste si le chemin audio reste identique. Pendant le recalcul, les anciennes lignes sont temporairement en lecture seule. Le décodage prend aussi en charge MP4/AAC et FLAC.
 - Cliquer sur Skip intro ou utiliser Ctrl+Entrée pour les longs départs. Skip break respecte les préférences de confirmation. Les intervalles vides de 10 s ou plus entre objets complètent les pauses déclarées. Le curseur suit le pointeur pendant la transition vers la simulation.
 - Vérification interactive à faire sur les quatre modes. Guide de développement [ritsu-framework](.agents/skills/ritsu-framework/SKILL.md).
@@ -89,11 +89,11 @@ Depuis le menu ou Song Select, **Ctrl+Maj+P** ouvre la palette. Chercher par mot
 - **/queue add**, **/queue next**, **/queue up**, **/queue down**, **/queue remove** gèrent la file. **/mods** recherche un préréglage. **/profiler continuous** démarre une capture et **/profiler stop** l’arrête.
 - **/import replay** reprend l’import de dossier JSON Ritsu. **/watch replay** ouvre un fichier OSR ou ORR. **/map find** recherche un titre ou un identifiant de set dans la bibliothèque.
 - Dans la recherche, **Ctrl+Alt gauche** ouvre les suggestions de filtres. Essayer `lastplayed<7d`. Les menus de tri, de groupe et de collection proposent les épingles et l’ordre manuel, alphabétique ou par fréquence.
-- **Alt + molette** règle le volume général du profil. Le premier cran agit immédiatement. Ctrl + molette et AltGr ne changent pas le volume.
+- **Alt + molette** règle le volume général du profil. Sur le menu principal, la molette seule suffit. Le premier cran agit immédiatement. Ctrl + molette et AltGr ne changent pas le volume.
 
 ## Phase 3.11 · Création locale
 
-Ouvrir **Edit** depuis le menu principal (E), ou **Edit beatmap** dans les options de Song Select. **New from audio** crée une difficulté standard. **Copy selected standard map** en copie une avec son audio et son fond dans le profil courant. Les fichiers sources restent intacts. Les storyboards et les sons personnalisés de la map sont exclus.
+Ouvrir **Create → Beatmap editor** depuis le menu principal (C puis E, ou E), ou **Edit beatmap** dans les options de Song Select. **New from audio** crée une difficulté standard. **Copy selected standard map** en copie une avec son audio et son fond dans le profil courant. Les fichiers sources restent intacts. Les storyboards et les sons personnalisés de la map sont exclus.
 
 Utiliser la timeline pour se déplacer et la grille temporelle pour placer les objets. **Ctrl+S** enregistre le brouillon dans `editor` sous le profil actif. **F5** teste l’état courant dans un profil temporaire. Revenir depuis la pause ou les résultats pour poursuivre les modifications. **Export .osz** demande un nouveau nom de fichier. Déposer ensuite le fichier sur Song Select pour l’importer.
 
@@ -139,7 +139,7 @@ Classic propose le verrouillage des notes, le jugement des sliders selon les par
 
 ## Phase 3.6 · Bibliothèque et profils
 
-Dans **Play**, utiliser Solo, Playlists (Q), Collections (C) ou Beatmap Search (B). Les trois derniers sont aussi accessibles depuis le lecteur musical (F6) et les options de Solo.
+Playlists, Collections et Beatmap Search s’ouvrent depuis le lecteur musical (F6) et les options de Song Select. **Library** (L) du menu principal ouvre Collections.
 
 - **Collections** gère les dossiers et les difficultés du profil. Ajouter la difficulté ou le set, filtrer la liste, glisser une entrée, annuler la dernière modification ou envoyer une collection dans la file.
 - **Playlists** ouvre la file de jeu (Tab depuis Solo). Ajouter à la fin ou placer en tête, glisser, mélanger, lancer, arrêter ou enregistrer une liste. L’enregistrement est explicite. La file courante est temporaire. Le retour depuis les résultats sélectionne la prochaine difficulté disponible, à lancer manuellement. La préécoute musicale conserve sa boucle.
@@ -199,7 +199,13 @@ Ouvrir les paramètres avec Ctrl+O par défaut. Les raccourcis indiqués dans ce
 
 Avec Rust stable MSVC et les outils de compilation Visual Studio installés, exécuter `cargo run --locked --release -p ritsu-desktop`. Le binaire Windows se trouve dans `target/release/ritsu-desktop.exe`. Une sortie audio et un pilote graphique compatible wgpu sont nécessaires.
 
-Sans argument, le client ouvre l’accueil. **Play → Solo** (P puis P) ouvre la sélection, **Settings** ou O les réglages, **Settings → Appearance → Open workshop** l’atelier de la difficulté sélectionnée. Échap remonte d’un niveau. Échap revient de la sélection à l’accueil. Si aucune map n’est disponible, choisir un dossier ou lier lazer dans la sélection. Un chemin de dossier passé au démarrage ouvre directement la sélection. Le bouton d’édition de beatmap est indisponible.
+Sans argument, le client ouvre l’accueil. Le logo est seul au départ. Un clic ou n’importe quelle touche montre les boutons, puis **Play** (P), le logo ou Entrée ouvre la sélection et **Settings** (O) les réglages. **Settings → Appearance → Open workshop** ouvre l’atelier de la difficulté sélectionnée. Échap remonte d’un niveau et revient de la sélection à l’accueil. Sans action pendant six secondes, le logo reste seul. Si aucune map n’est disponible, choisir un dossier ou lier lazer dans la sélection. Un chemin de dossier passé au démarrage ouvre directement la sélection.
+
+Sous les boutons, **Continue** (R) relance la dernière partie du profil avec ses mods, même ratée ou quittée. **Play queue** lance la file. Un clic droit propose les autres actions. Les parties des autres modes que standard n’y figurent pas. Sans autre map que celles fournies, deux boutons proposent d’en trouver ou de lier osu!lazer.
+
+Pour fermer Ritsu, cliquer sur **Exit** ou garder Échap appuyé depuis le logo seul. Q ou un appui bref demandent confirmation, comme un téléchargement en cours. **Settings → Menus** règle la durée de l’appui, la disposition des boutons (Side by side ou Stacked), les astuces, la parallaxe et l’animation du fond.
+
+Pour capturer les états du menu dans un profil temporaire, exécuter `ritsu-desktop.exe --self-test-menu <dossier-lazer> <nouveau-dossier-captures> [largeur hauteur]`. Le dossier lazer est lu sans modification et le son est coupé. Garder la fenêtre visible. La taille est en pixels physiques, par défaut 1920 × 1080.
 
 La barre commune à l’accueil, à la sélection et à l’atelier permet de revenir à l’accueil ou à la bibliothèque, d’ouvrir les paramètres (Ctrl+O) et de consulter la piste sélectionnée (F6) ou le profil hors ligne (Ctrl+P). Le bouton de l’horloge change le format de l’heure. Les autres modes de jeu et les services de compte ne sont pas disponibles.
 

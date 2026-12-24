@@ -207,7 +207,7 @@ impl Category {
             Self::Menus => (
                 "LOOK & SOUND",
                 "Menus",
-                "reduce animations motion parallax auto-hide toolbar menu tips background animation random selection algorithm song select background blur show converted beatmaps expand all groups",
+                "reduce animations motion parallax auto-hide toolbar menu tips main menu buttons side by side stacked hold escape to exit confirm background animation random selection algorithm song select background blur show converted beatmaps expand all groups",
                 &[
                     (
                         "Cursor & menus",
@@ -216,7 +216,6 @@ impl Category {
                             "Menu cursor size",
                             "Menu cursor style",
                             "Parallax during gameplay",
-                            "Hold-to-confirm activation time",
                         ],
                     ),
                     (

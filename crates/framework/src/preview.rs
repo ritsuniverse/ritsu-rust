@@ -10,8 +10,19 @@ pub struct PreviewPlayer {
     device: std::sync::Weak<()>,
     start: f64,
     duration: f64,
+    /// Shares the samples with the mixer.
+    music: SamplesBuffer,
 }
 impl PreviewPlayer {
+    /// Loudness of each band right now, from low to high notes, between 0 and 1.
+    pub fn levels(&self, out: &mut [f32]) {
+        let (seconds, _, paused) = self.position();
+        if paused {
+            out.fill(0.);
+        } else {
+            crate::spectrum::levels(&self.music, seconds, out);
+        }
+    }
     pub fn position(&self) -> (f64, f64, bool) {
         (
             (self.start + self.player.get_pos().as_secs_f64()) % self.duration,
@@ -89,6 +100,7 @@ impl Audio {
             device: Arc::downgrade(&self.output.generation),
             start,
             duration,
+            music: music.clone(),
         }
     }
 }

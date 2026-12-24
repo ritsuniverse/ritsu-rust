@@ -120,6 +120,10 @@ pub(super) fn preferences(
         )
     });
 }
+/// Puts the bar away while the logo is alone, even under the pointer.
+pub(crate) fn tuck(ctx: &Context, tucked: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("topbar-tucked"), tucked));
+}
 impl Clock {
     fn tick(&mut self, ctx: &Context) {
         let elapsed = ctx.input(|i| i.time) as u64;
@@ -260,16 +264,17 @@ pub(crate) fn with_panel(
         h / 38.
     };
     let resting = bar_rect(screen, h, placement);
-    let hidden = enabled
+    let tucked = current == Destination::Home
+        && ctx.data(|d| d.get_temp::<bool>(Id::new("topbar-tucked")) == Some(true));
+    let away = enabled
         && current != Destination::Workshop
         && prefs.as_ref().is_some_and(|p| p.hide)
-        && state.popup.is_none()
-        && pressed.is_none()
         && !ctx.input(|i| {
             i.pointer
                 .hover_pos()
                 .is_some_and(|p| p.y < resting.bottom())
         });
+    let hidden = (tucked || away) && state.popup.is_none() && pressed.is_none();
     let slide = ritsu_framework::ui::motion::toggle(ctx, Id::new("hide-toolbar"), hidden, 0.2);
     let bounds = resting.translate(vec2(0., -slide * (resting.bottom() - screen.top())));
     let clock_width = [124., 98., 82., 40.][state.clock.mode];
@@ -620,6 +625,42 @@ mod tests {
         assert!(!press(Key::Escape, Modifiers::NONE, true).1);
         assert!(!is_open(&ctx));
         assert!(press(Key::Escape, Modifiers::NONE, false).1);
+    }
+
+    #[test]
+    fn a_tucked_bar_ignores_the_pointer_but_keeps_its_shortcuts() {
+        let ctx = Context::default();
+        let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1280., 720.));
+        // The settings button, at the left end.
+        let at = egui::pos2(20., 15.);
+        let mut time = 0.;
+        let mut click = |tucked| {
+            let mut result = Destination::None;
+            for pressed in [None, None, Some(true), Some(false)] {
+                time += 0.5;
+                let mut events = vec![Event::PointerMoved(at)];
+                events.extend(pressed.map(|pressed| Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }));
+                let raw = RawInput {
+                    screen_rect: Some(screen),
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                };
+                let _ = ctx.run(raw, |ctx| {
+                    tuck(ctx, tucked);
+                    result = show(ctx, Destination::Home, "Pulse", true);
+                });
+            }
+            result
+        };
+        assert_eq!(click(false), Destination::Settings);
+        assert_eq!(click(true), Destination::None);
+        assert_eq!(click(false), Destination::Settings);
     }
 
     #[test]

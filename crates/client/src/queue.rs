@@ -4,7 +4,7 @@ pub(crate) use ritsu_contracts::QueueAction as Command;
 #[derive(Default)]
 pub(super) struct State {
     pub open: bool,
-    items: Vec<Option<usize>>,
+    pub items: Vec<Option<usize>>,
     running: bool,
     playlists: Vec<(String, usize)>,
     message: String,

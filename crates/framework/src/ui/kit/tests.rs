@@ -449,3 +449,73 @@ fn a_tip_waits_for_the_pointer_and_leaves_on_a_click() {
     hands.time += 1.;
     assert!(!hands.frame(vec![], run));
 }
+
+mod context_menu {
+    use super::super::super::drawing::{PLAY, TRASH};
+    use super::super::{Entry, Menu};
+    use crate::ui::press::tests::Hands;
+    use egui::{Id, Key, Pos2, pos2};
+
+    const ENTRIES: [Entry<'_>; 3] = [
+        Entry::new("Play", PLAY),
+        Entry::new("Show", PLAY),
+        Entry::new("Remove", TRASH).danger(),
+    ];
+
+    fn opened(at: Pos2) -> Hands {
+        let mut hands = Hands::new();
+        hands.frame(vec![], |ui| Menu::open(ui.ctx(), Id::new("card"), at));
+        for _ in 0..2 {
+            assert_eq!(hands.frame(vec![], show), None);
+        }
+        assert!(Menu::is_open(&hands.ctx));
+        hands
+    }
+    fn show(ui: &egui::Ui) -> Option<usize> {
+        Menu::show(ui, Id::new("card"), 10., &ENTRIES)
+    }
+
+    #[test]
+    fn click_picks_the_entry_under_the_pointer_and_closes() {
+        let mut hands = opened(pos2(100., 100.));
+        assert_eq!(hands.click(pos2(160., 165.), show), Some(1));
+        assert!(!Menu::is_open(&hands.ctx));
+        assert_eq!(hands.frame(vec![], show), None);
+    }
+
+    #[test]
+    fn click_outside_or_escape_closes_without_choosing() {
+        let mut hands = opened(pos2(100., 100.));
+        assert_eq!(hands.click(pos2(900., 600.), show), None);
+        assert!(!Menu::is_open(&hands.ctx));
+        let mut hands = opened(pos2(100., 100.));
+        assert_eq!(hands.key(Key::Escape, show), None);
+        assert!(!Menu::is_open(&hands.ctx));
+    }
+
+    #[test]
+    fn arrows_and_enter_choose_and_wrap_around() {
+        let mut hands = opened(pos2(100., 100.));
+        hands.key(Key::ArrowUp, show);
+        assert_eq!(hands.key(Key::Enter, show), Some(2));
+        let mut hands = opened(pos2(100., 100.));
+        hands.key(Key::ArrowDown, show);
+        hands.key(Key::ArrowDown, show);
+        assert_eq!(hands.key(Key::Enter, show), Some(1));
+    }
+
+    #[test]
+    fn menus_opened_at_a_corner_stay_in_the_window() {
+        let mut hands = opened(pos2(1275., 715.));
+        // The last entry ends just above the bottom edge.
+        assert_eq!(hands.click(pos2(1200., 685.), show), Some(2));
+    }
+
+    #[test]
+    fn another_owner_does_not_draw_or_steal_it() {
+        let mut hands = opened(pos2(100., 100.));
+        let other = |ui: &egui::Ui| Menu::show(ui, Id::new("other"), 10., &ENTRIES);
+        assert_eq!(hands.key(Key::Enter, other), None);
+        assert!(Menu::is_open(&hands.ctx));
+    }
+}

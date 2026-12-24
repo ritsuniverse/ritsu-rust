@@ -239,6 +239,11 @@ impl Loader {
         Some((self.cue.path.get()?, music, *offset))
     }
 
+    /// The map whose song is offered, once it is ready.
+    pub(super) fn chart(&self) -> Option<&Arc<Chart>> {
+        Some(&self.cache.as_ref()?.chart)
+    }
+
     pub fn pending(&self) -> bool {
         self.request.is_some()
     }

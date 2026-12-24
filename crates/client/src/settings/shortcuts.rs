@@ -29,9 +29,11 @@ Primary, "MAIN MENU", "Confirm", 1, Enter, 0;
 PrimaryAlt, "MAIN MENU", "Confirm (alternate)", 1, Space, 0;
 Options, "MAIN MENU", "Settings", 1, O, 0;
 OptionsAlt, "MAIN MENU", "Settings (alternate)", 1, S, 0;
-Play, "MAIN MENU", "Play / Solo", 1, P, 0;
-PlayAlt, "MAIN MENU", "Play (alternate)", 1, M, 0;
-PlayThird, "MAIN MENU", "Play (third)", 1, L, 0;
+Play, "MAIN MENU", "Play", 1, P, 0;
+OpenLibrary, "MAIN MENU", "Library", 1, L, 0;
+Create, "MAIN MENU", "Create", 1, C, 0;
+EditBeatmap, "MAIN MENU", "Beatmap editor", 1, E, 0;
+Continue, "MAIN MENU", "Continue the last play", 1, R, 0;
 Exit, "MAIN MENU", "Exit", 1, Q, 0;
 Search, "SONG SELECT", "Search", 2, F, 1;
 Mods, "SONG SELECT", "Mods", 2, F1, 0;
@@ -143,10 +145,17 @@ impl Command {
             Self::Retry => crate::retry_key(s),
             _ => chord.0,
         };
-        // Older profiles may already use the newly added footer keys.
+        // Older profiles may already use the keys of newly added commands.
         if matches!(
             self,
-            Self::RefreshMaps | Self::LimitFrames | Self::ChatInfo | Self::PreviousRandom
+            Self::RefreshMaps
+                | Self::LimitFrames
+                | Self::ChatInfo
+                | Self::PreviousRandom
+                | Self::OpenLibrary
+                | Self::Create
+                | Self::EditBeatmap
+                | Self::Continue
         ) {
             for flags in [chord.1, 2, 1, 3, 4, 5, 6, 7] {
                 chord.1 = flags;
@@ -399,6 +408,19 @@ mod tests {
             assert_eq!(Chord::parse(&chord.label()), Some(chord));
             assert_eq!(check(&s, cmd, chord), Ok(()), "{cmd:?}");
         }
+    }
+    #[test]
+    fn keys_chosen_before_the_new_menu_commands_keep_working() {
+        let mut s = Settings::default();
+        s.shortcuts.insert("Options".into(), "C".into());
+        s.shortcuts.insert("Exit".into(), "R".into());
+        // Commands that no longer exist are ignored.
+        s.shortcuts.insert("PlayAlt".into(), "L".into());
+        assert_eq!(validate(&s), Ok(()));
+        assert_eq!(Command::Options.binding(&s), Chord(Key::C, 0));
+        assert_ne!(Command::Create.binding(&s), Chord(Key::C, 0));
+        assert_ne!(Command::Continue.binding(&s), Chord(Key::R, 0));
+        assert_eq!(Command::OpenLibrary.binding(&s), Chord(Key::L, 0));
     }
     #[test]
     fn contexts_overlap_only_on_shared_screens() {

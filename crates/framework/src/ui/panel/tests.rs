@@ -216,7 +216,7 @@ fn outline_stays_outside_and_keeps_the_fill_visible() {
 #[test]
 fn long_spectrums_keep_every_colour() {
     let stops: Vec<_> = (0..STOPS + 2)
-        .map(|i| (i as f32 / 11., C::from_gray(20 * i as u8)))
+        .map(|i| (i as f32 / 11., C::from_gray((20 * i).min(255) as u8)))
         .collect();
     let panel = Panel::new(C::RED).gradient(Gradient::horizontal(C::RED, C::RED).stops(&stops));
     let r = rect(330., 32.);

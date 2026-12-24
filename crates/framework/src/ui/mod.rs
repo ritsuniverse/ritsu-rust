@@ -12,6 +12,7 @@
 //! ```
 
 pub mod controls;
+pub mod drawing;
 pub mod kit;
 mod label;
 mod layout;

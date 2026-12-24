@@ -55,7 +55,7 @@ impl Worker {
     }
 }
 #[derive(Default)]
-pub(super) struct Cache {
+pub(crate) struct Cache {
     worker: Option<Worker>,
     revision: u32,
     pending: HashSet<PathBuf>,

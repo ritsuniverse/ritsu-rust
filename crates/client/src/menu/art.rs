@@ -7,7 +7,7 @@ pub(super) struct Artwork {
     pub circle: TextureHandle,
     pub small_circle: TextureHandle,
     pub logo: TextureHandle,
-    silk: TextureHandle,
+    pub silk: TextureHandle,
 }
 
 impl Artwork {
@@ -93,95 +93,23 @@ fn flow(uv: Pos2, t: f32) -> Vec2 {
     )
 }
 
-pub fn sprite(p: &Painter, image: &TextureHandle, center: Pos2, side: f32) {
-    p.image(
-        image.id(),
+/// The tint multiplies the image. Without alpha, it lights up what is behind.
+pub fn sprite(
+    p: &Painter,
+    image: &TextureHandle,
+    center: Pos2,
+    side: f32,
+    turn: f32,
+    tint: Color32,
+) {
+    let mut mesh = Mesh::with_texture(image.id());
+    mesh.add_rect_with_uv(
         Rect::from_center_size(center, Vec2::splat(side)),
         Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-        Color32::WHITE,
+        tint,
     );
-}
-
-pub fn symbol(p: &Painter, c: Pos2, s: f32, action: super::Action, logo: &TextureHandle) {
-    use super::Action::*;
-    use egui::{Shape, Stroke};
-    let pt = |x, y| c + vec2(x, y) * s;
-    let pen = Stroke::new(1.75 * s, Color32::WHITE);
-    let path = |points| {
-        p.add(Shape::closed_line(points, pen));
-    };
-    match action {
-        Play => sprite(p, logo, c, 52. * s),
-        Settings => {
-            path(
-                (0..32)
-                    .map(|i| {
-                        let r = if matches!(i % 4, 0 | 1) { 12. } else { 9.3 };
-                        c + Vec2::angled((i as f32 - 0.5) * std::f32::consts::TAU / 32.) * r * s
-                    })
-                    .collect(),
-            );
-            p.circle_stroke(c, 4.2 * s, pen);
-        }
-        Catalogue => {
-            p.circle_stroke(pt(-3., -3.), 9. * s, pen);
-            p.line_segment([pt(4., 4.), pt(13., 13.)], pen);
-        }
-        Collections => {
-            path(vec![
-                pt(-14., -10.),
-                pt(-4., -10.),
-                pt(0., -6.),
-                pt(14., -6.),
-                pt(14., 10.),
-                pt(-14., 10.),
-            ]);
-            p.line_segment([pt(-14., -2.), pt(14., -2.)], pen);
-        }
-        Queue => {
-            for y in [-8., 0., 8.] {
-                p.line_segment([pt(-14., y), pt(1., y)], pen);
-            }
-            path(vec![pt(6., -6.), pt(14., 0.), pt(6., 6.)]);
-        }
-        Workshop | SkinWorkshop | InterfaceWorkshop => {
-            let icon = if action == InterfaceWorkshop {
-                crate::controls::Icon::Layers
-            } else {
-                crate::controls::Icon::Brush
-            };
-            crate::controls::icon_scaled(p, c, icon, Color32::WHITE, 1.35 * s);
-        }
-        Edit => {
-            p.circle_stroke(c, 12.4 * s, pen);
-            crate::controls::icon_scaled(
-                p,
-                c,
-                crate::controls::Icon::Brush,
-                Color32::WHITE,
-                0.93 * s,
-            );
-        }
-        Back => {
-            p.circle_stroke(c, 12. * s, pen);
-            p.add(Shape::line(vec![pt(2., -5.), pt(-3., 0.), pt(2., 5.)], pen));
-        }
-        Solo => {
-            p.circle_stroke(pt(0., -5.), 5. * s, pen);
-            path(vec![
-                pt(-10., 10.),
-                pt(-9., 6.),
-                pt(-6., 3.),
-                pt(6., 3.),
-                pt(9., 6.),
-                pt(10., 10.),
-            ]);
-        }
-        Exit => {
-            p.circle_stroke(c, 12. * s, pen);
-            for d in [-4., 4.] {
-                p.line_segment([pt(-4., d), pt(4., -d)], pen);
-            }
-        }
+    if turn != 0. {
+        mesh.rotate(egui::emath::Rot2::from_angle(turn), center);
     }
+    p.add(mesh);
 }

@@ -357,7 +357,15 @@ impl Shape {
 }
 
 /// Rounded label starting at a point. Returns its right side.
-fn pill(p: &Painter, at: Pos2, u: f32, text: &str, size: f32, fill: Color32, ink: Color32) -> f32 {
+pub(crate) fn pill(
+    p: &Painter,
+    at: Pos2,
+    u: f32,
+    text: &str,
+    size: f32,
+    fill: Color32,
+    ink: Color32,
+) -> f32 {
     let label = Label::new(size * u, ink).weight(800).tabular();
     let width = label.measure(p.ctx(), text).x + 1.7 * u;
     let height = (size + 0.45) * u;

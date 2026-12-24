@@ -431,6 +431,30 @@ impl Local {
                         Settings::default().menu_tips,
                         "Menu tips",
                     );
+                    crate::settings::setting_label(
+                        ui,
+                        "Main menu buttons",
+                        &mut s.menu_stacked,
+                        Settings::default().menu_stacked,
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.selectable_value(&mut s.menu_stacked, false, "Side by side");
+                        ui.selectable_value(&mut s.menu_stacked, true, "Stacked");
+                    });
+                    crate::settings::setting_label(
+                        ui,
+                        "Hold Escape to exit",
+                        &mut s.exit_hold_ms,
+                        Settings::default().exit_hold_ms,
+                    );
+                    ui.add(
+                        egui::Slider::new(&mut s.exit_hold_ms, 0..=500)
+                            .step_by(50.)
+                            .custom_formatter(|ms, _| match ms as u16 {
+                                0 => "Always ask".into(),
+                                ms => format!("{ms} ms"),
+                            }),
+                    );
                 });
                 part(ui, "Song select", |ui| {
                     crate::settings::toggle_default(

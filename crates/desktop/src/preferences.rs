@@ -281,7 +281,7 @@ impl App {
                     .notify(format!("Switched to {}", next.ui.player_name()));
             }
         } else {
-            next.ui.home();
+            next.ui.open_menu();
         }
         audio.stop();
         settings::apply(&next.settings, audio);

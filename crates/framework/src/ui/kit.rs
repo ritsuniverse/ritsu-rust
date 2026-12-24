@@ -4,6 +4,7 @@
 mod button;
 mod choice;
 mod list;
+mod menu;
 mod number;
 mod scroll;
 mod select;
@@ -14,6 +15,7 @@ mod tip;
 pub use button::{Button, Kind};
 pub use choice::Choice;
 pub use list::{List, Listed, Picked};
+pub use menu::{Entry, Menu};
 pub use select::Select;
 pub use slider::{Range, Slider};
 pub use switch::Switch;

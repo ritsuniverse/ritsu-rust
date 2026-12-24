@@ -2,6 +2,21 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Menu principal · 24 décembre 2026
+
+> Auteur : claude
+
+- Premier écran 4.0 porté depuis l’aperçu validé. La barre du haut et la recherche gardent leur ancien aspect et restent à porter.
+- Logo seul, boutons, Create, dispositions Side by side et Stacked, cartes Continue et Play queue, bibliothèque vide, astuces, question de sortie, trajet du logo vers Song Select.
+- `client/src/menu/` contient l’écran, `desktop/src/home.rs` ses données. `framework` gagne `spectrum`, `ui::drawing` et le menu contextuel `kit::Menu`. `core::pulse` donne le temps et les refrains d’une map.
+- Une partie quittée ou ratée est notée dans `last-attempt.json` du profil. Le menu montre la plus récente entre elle et l’historique standard. Un fichier abîmé est ignoré, jamais supprimé avant la tentative suivante.
+- Sur le menu, un morceau qui se termine laisse la place au suivant et la molette seule règle le volume.
+- Nouveaux réglages `menu_stacked` et `exit_hold_ms` (0 à 500 ms). Les anciens profils se chargent. Une touche déjà choisie par le joueur garde la priorité sur L, C, E et R.
+- Pas repris : choix de la source du fond, fonds saisonniers, séquence d’introduction, Show in Library, pourcentage des téléchargements dans la question de sortie, parties des autres modes dans Continue. Library ouvre l’écran Collections actuel.
+- Capturé avec `--self-test-menu`, son coupé, bibliothèque lazer réelle et profil temporaire : Vulkan et DX11 en 1920 × 1080, Vulkan en 1024 × 768. Comparé à l’œil avec l’aperçu. Préparer une image prend 0,5 à 1,7 ms en médiane, 2,8 ms au plus pour 99 % des images hors changement d’écran (RTX 3060 portable).
+- 711 tests réussis, 14 ignorés, Clippy strict et format validés.
+- Pas encore essayé à la main : souris, son audible, molette, refrain et fermeture de la vraie fenêtre. Ces cas sont couverts par des tests sans fenêtre.
+
 ## 4.1 · Composants communs · 24 décembre 2026
 
 > Auteur : claude

@@ -10,6 +10,7 @@ pub mod render;
 pub mod scene;
 pub mod scene_egui;
 mod sounds;
+mod spectrum;
 mod tempo;
 pub mod ui;
 

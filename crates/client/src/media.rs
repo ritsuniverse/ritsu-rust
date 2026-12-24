@@ -6,9 +6,17 @@ pub enum Transport {
     Toggle,
     Seek(f64),
 }
+pub(crate) struct Levels(pub [f32; crate::BARS]);
+impl Default for Levels {
+    fn default() -> Self {
+        Self([0.; crate::BARS])
+    }
+}
 #[derive(Default)]
 pub(crate) struct Media {
     status: Option<(f64, f64, bool)>,
+    pub(crate) beat: Option<ritsu_contracts::home::Beat>,
+    pub(crate) levels: Levels,
     request: Option<Transport>,
     entries: std::collections::VecDeque<String>,
     last_error: Option<String>,
@@ -77,6 +85,15 @@ impl crate::Client {
     }
     pub fn set_transport(&mut self, status: Option<(f64, f64, bool)>) {
         self.media.status = status;
+    }
+    /// Beat and loudness of the song playing now, for the main menu.
+    pub fn set_music(
+        &mut self,
+        beat: Option<ritsu_contracts::home::Beat>,
+        levels: [f32; crate::BARS],
+    ) {
+        self.media.beat = beat;
+        self.media.levels.0 = levels;
     }
     pub fn take_transport(&mut self) -> Option<Transport> {
         self.media.request.take()

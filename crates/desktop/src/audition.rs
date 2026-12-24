@@ -83,6 +83,16 @@ impl Preview {
         self.player = Some(audio.preview_music(music, cue)?);
         Ok(())
     }
+    /// The next song starts from its beginning.
+    pub(super) fn play_from_start(&mut self) {
+        self.full = true;
+    }
+    pub(super) fn levels(&self, out: &mut [f32]) {
+        match &self.player {
+            Some(player) => player.levels(out),
+            None => out.fill(0.),
+        }
+    }
     pub fn status(&self) -> Option<(f64, f64, bool)> {
         self.player.as_ref().map(PreviewPlayer::position)
     }

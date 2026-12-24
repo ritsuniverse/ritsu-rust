@@ -1,0 +1,258 @@
+//! Closing Ritsu: Escape held on the logo, the question, then the fade.
+use super::art::Artwork;
+use crate::theme::{BACKGROUND, CONTROL, HOVER, LILAC, SECONDARY, TEXT};
+use egui::{
+    Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Rect, Sense, ViewportCommand, pos2,
+    vec2,
+};
+use ritsu_framework::ui::{Gradient, Label, Panel, Picture, Region, motion, press_with};
+
+const FADE: f32 = 1.4;
+/// Downloads named in the question.
+const NAMED: usize = 10;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Step {
+    #[default]
+    Idle,
+    /// Escape is held.
+    Hold(f64),
+    /// Stay or exit, whichever is selected.
+    Ask {
+        exit: bool,
+    },
+    Closing {
+        since: f64,
+        sent: Option<f64>,
+    },
+}
+
+#[derive(Default)]
+pub(super) struct Leave {
+    step: Step,
+}
+
+impl Leave {
+    /// The question is open, or Ritsu is closing.
+    pub fn busy(&self) -> bool {
+        matches!(self.step, Step::Ask { .. } | Step::Closing { .. })
+    }
+    pub fn ask(&mut self) {
+        self.step = Step::Ask { exit: false };
+    }
+    /// Closes at once, unless that would stop a download.
+    pub fn close(&mut self, now: f64, downloads: &[String]) {
+        if downloads.is_empty() {
+            self.step = Step::Closing {
+                since: now,
+                sent: None,
+            };
+        } else {
+            self.ask();
+        }
+    }
+    pub fn hold(&mut self, now: f64) {
+        self.step = Step::Hold(now);
+    }
+
+    pub fn update(&mut self, ctx: &Context, now: f64, enabled: bool, ms: u16, busy: &[String]) {
+        match self.step {
+            Step::Hold(since) => {
+                let (focused, held) = ctx.input(|i| (i.focused, i.key_down(Key::Escape)));
+                if !enabled || !focused {
+                    self.step = Step::Idle;
+                } else if !held || ms == 0 {
+                    self.ask();
+                } else if now - since >= f64::from(ms) / 1000. {
+                    self.close(now, busy);
+                }
+                ctx.request_repaint();
+            }
+            Step::Closing { since, sent } => {
+                let wait = if motion::reduced(ctx) { 0.05 } else { 1.5 };
+                match sent {
+                    None if now - since >= wait => {
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                        self.step = Step::Closing {
+                            since,
+                            sent: Some(now),
+                        };
+                    }
+                    // Something refused to close: give the screen back.
+                    Some(sent) if now - sent > 2. => self.step = Step::Idle,
+                    _ => {}
+                }
+                ctx.request_repaint();
+            }
+            Step::Idle | Step::Ask { .. } => {}
+        }
+    }
+
+    /// Opacity of the black over the menu.
+    pub fn darkness(&self, ctx: &Context, now: f64, ms: u16) -> f32 {
+        match self.step {
+            Step::Hold(since) => {
+                0.75 * ((now - since) as f32 * 1000. / f32::from(ms.max(1))).min(1.)
+            }
+            Step::Closing { .. } if motion::reduced(ctx) => 1.,
+            Step::Closing { since, .. } => (((now - since) as f32) / FADE).min(1.).powi(2),
+            _ => 0.,
+        }
+    }
+
+    pub fn show(&mut self, ctx: &Context, now: f64, u: f32, art: &Artwork, downloads: &[String]) {
+        let Step::Ask { mut exit } = self.step else {
+            return;
+        };
+        let mut answer = None;
+        ctx.input_mut(|i| {
+            for key in [
+                Key::ArrowUp,
+                Key::ArrowDown,
+                Key::ArrowLeft,
+                Key::ArrowRight,
+                Key::Tab,
+            ] {
+                if i.consume_key(Modifiers::NONE, key) || i.consume_key(Modifiers::SHIFT, key) {
+                    exit = !exit;
+                }
+            }
+            for key in [Key::Enter, Key::Space] {
+                if i.consume_key(Modifiers::NONE, key) {
+                    answer = Some(exit);
+                }
+            }
+            if i.consume_key(Modifiers::NONE, Key::Escape) {
+                answer = Some(false);
+            }
+        });
+        let named = downloads.len().min(NAMED);
+        let more = downloads.len() - named;
+        let list = if named == 0 {
+            0.
+        } else {
+            2.2 + 0.8 + 1.6 + 2.7 * named as f32 + if more > 0 { 3. } else { 0. } + 0.8
+        };
+        let screen = ctx.screen_rect();
+        let size = vec2(44., 3. + 4.8 + 1.2 + list + 4.2 + 1.2 + 4.2 + 3.) * u;
+        let card = Rect::from_center_size(screen.center(), size);
+        Area::new(Id::new("ritsu-exit"))
+            .order(Order::Foreground)
+            .fixed_pos(screen.min)
+            .constrain(false)
+            .fade_in(false)
+            .show(ctx, |ui| {
+                let behind = ui.allocate_rect(screen, Sense::click());
+                let p = ui.painter();
+                p.rect_filled(screen, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 166));
+                let shape = Panel::new(BACKGROUND).rounded(1.4 * u);
+                shape
+                    .shadow(vec2(0., u), 4. * u, Color32::from_black_alpha(170))
+                    .picture(Picture {
+                        texture: art.silk.id(),
+                        size: art.silk.size_vec2(),
+                        tint: Gradient::vertical(Color32::WHITE, Color32::WHITE),
+                    })
+                    .paint(p, Region::new(card));
+                let [top, bottom] =
+                    [204, 242].map(|a| Color32::from_rgba_unmultiplied(25, 24, 34, a));
+                shape
+                    .gradient(Gradient::vertical(top, bottom))
+                    .paint(p, Region::new(card));
+                let inner = card.shrink(3. * u);
+                let mut y = inner.top();
+                let mut line = |height: f32| {
+                    let rect =
+                        Rect::from_min_size(pos2(inner.left(), y), vec2(inner.width(), height * u));
+                    y = rect.bottom();
+                    rect
+                };
+                Label::new(2.8 * u, TEXT).bold().paint(
+                    p,
+                    Region::new(line(3.8)),
+                    Align2::CENTER_CENTER,
+                    "Leave Ritsu?",
+                );
+                line(2.2);
+                if named > 0 {
+                    let text = Label::new(1.65 * u, Color32::from_rgb(220, 216, 236));
+                    let first = if downloads.len() == 1 {
+                        "This download will stop".to_owned()
+                    } else {
+                        format!("These {} downloads will stop", downloads.len())
+                    };
+                    text.paint(p, Region::new(line(2.2)), Align2::LEFT_CENTER, &first);
+                    line(0.8);
+                    let field = line(1.6 + 2.7 * named as f32);
+                    Panel::new(Color32::from_rgba_unmultiplied(15, 14, 22, 153))
+                        .rounded(0.8 * u)
+                        .paint(p, Region::new(field));
+                    for (i, name) in downloads.iter().take(named).enumerate() {
+                        let top = field.top() + (0.8 + 2.7 * i as f32) * u;
+                        let cell = Rect::from_min_max(
+                            pos2(field.left() + 1.4 * u, top),
+                            pos2(field.right() - 1.4 * u, top + 2.7 * u),
+                        );
+                        Label::new(1.65 * u, TEXT).paint(
+                            p,
+                            Region::new(cell),
+                            Align2::LEFT_CENTER,
+                            name,
+                        );
+                    }
+                    if more > 0 {
+                        let rest = format!("and {more} more");
+                        Label::new(1.65 * u, SECONDARY).paint(
+                            p,
+                            Region::new(line(3.)),
+                            Align2::LEFT_CENTER,
+                            &rest,
+                        );
+                    }
+                    line(0.8);
+                }
+                let red = Color32::from_rgb(210, 64, 92);
+                let bright = Color32::from_rgb(224, 92, 118);
+                for (leaves, name, fill, over) in
+                    [(false, "Stay", CONTROL, HOVER), (true, "Exit", red, bright)]
+                {
+                    let rect = line(4.2);
+                    line(1.2);
+                    let shape = Panel::new(fill).rounded(0.8 * u);
+                    let hit = press_with(ui, ui.id().with(name), &shape, rect, Sense::CLICK);
+                    let fill = fill.lerp_to_gamma(over, hit.hover);
+                    let shape = Panel::new(fill).rounded(0.8 * u);
+                    shape.paint(p, Region::new(rect));
+                    if exit == leaves {
+                        shape.ring(0.25 * u, LILAC).paint(p, Region::new(rect));
+                    }
+                    Label::new(1.7 * u, TEXT).bold().paint(
+                        p,
+                        Region::new(rect),
+                        Align2::CENTER_CENTER,
+                        name,
+                    );
+                    if hit.clicked {
+                        answer = Some(leaves);
+                    }
+                }
+                let outside = behind
+                    .interact_pointer_pos()
+                    .is_some_and(|q| !card.contains(q));
+                if behind.clicked() && outside {
+                    answer = Some(false);
+                }
+            });
+        self.step = match answer {
+            Some(true) => Step::Closing {
+                since: now,
+                sent: None,
+            },
+            Some(false) => Step::Idle,
+            None => Step::Ask { exit },
+        };
+        if answer.is_some() {
+            ctx.request_repaint();
+        }
+    }
+}

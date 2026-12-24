@@ -60,6 +60,7 @@ use std::path::PathBuf;
 
 mod editor;
 mod editor_flow;
+mod home;
 mod player;
 mod playtime;
 mod score_admin;
@@ -78,6 +79,7 @@ struct App {
     sessions: sessions::Dialog,
     analysis: Option<analysis::Panel>,
     volume: volume::Wheel,
+    home: home::Home,
     editor: Option<editor::Editor>,
     playtest: Option<Box<editor_flow::Playtest>>,
     practice: Option<native_hub::Hub<taiko::Game, 4>>,
@@ -224,6 +226,7 @@ impl App {
             sessions: Default::default(),
             analysis: None,
             volume: Default::default(),
+            home: Default::default(),
             editor: None,
             playtest: None,
             catch: None,
@@ -274,6 +277,7 @@ impl App {
                 | Action::UnlinkLazer
                 | Action::Skin(_)
                 | Action::BeatmapEditor
+                | Action::Mapperatorinator
                 | Action::Workshop
         ) || matches!(action, Action::Select(i) if i != self.selected)
         {
@@ -471,6 +475,13 @@ impl App {
                     self.editor = Some(editor::Editor::open(&self.lib.dir));
                 }
             }
+            Action::Mapperatorinator => {
+                self.command(Action::BeatmapEditor, audio)?;
+                if let Some(editor) = &mut self.editor {
+                    editor.open_mapper();
+                }
+            }
+            Action::Continue(what) => self.continue_play(what, audio)?,
             Action::Workshop => {
                 self.workshop = Some(workshop::Session::open(self)?);
                 self.error = None;
@@ -551,6 +562,7 @@ impl App {
                 }
             }
             Action::Back => {
+                self.note_attempt();
                 let advance = self.screen == Screen::Results
                     && self.playback.is_none()
                     && self.launch.is_none();
@@ -1096,6 +1108,9 @@ impl App {
                 .preview(self.link.revision, self.selected)
                 .and_then(|_| self.preview.status()),
         );
+        if self.screen == Screen::Select && self.ui.is_home() {
+            self.home_frame(audio, enabled);
+        }
         if let Some(session) = &mut self.workshop {
             if self.ui.settings_open() {
                 ritsu_client::underlay(ctx, || {
@@ -1193,6 +1208,8 @@ impl App {
                         | Action::LinkLazer(_)
                         | Action::Skin(_)
                         | Action::BeatmapEditor
+                        | Action::Mapperatorinator
+                        | Action::Continue(_)
                         | Action::Workshop
                 ) || self.ui.settings_open()
                     || (self.screen == Screen::Select && !self.ui.in_selection())
@@ -1346,6 +1363,7 @@ impl App {
         self.error = Some(e);
     }
 }
+mod menu_check;
 mod select_check;
 fn main() -> Result<(), String> {
     let mut launch_args = std::env::args_os().skip(1);
@@ -1356,6 +1374,13 @@ fn main() -> Result<(), String> {
             launch_args.next().ok_or("missing root")?.into(),
             launch_args.next().ok_or("missing output")?.into(),
             replay_check,
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-menu") {
+        return menu_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
         );
     }
     let mut args = std::env::args_os().skip(1);

@@ -20,6 +20,7 @@ pub(super) struct Panel {
     page: Option<Page>,
     history: Vec<Page>,
     loading: Option<String>,
+    arriving: Option<u64>,
     message: String,
     installed: std::collections::HashMap<u64, usize>,
     revision: Option<u64>,
@@ -36,6 +37,7 @@ impl super::Client {
     }
     pub fn catalogue_notice(&mut self, message: String) {
         self.catalogue.loading = None;
+        self.catalogue.arriving = None;
         self.catalogue.message = message;
     }
     pub fn open_catalogue(&mut self) {
@@ -58,6 +60,7 @@ impl super::Client {
     pub fn catalogue_result(&mut self, result: Result<Option<Page>, String>) {
         let panel = &mut self.catalogue;
         panel.loading = None;
+        panel.arriving = None;
         match result {
             Ok(Some(page)) if page.query.ruleset != panel.query.ruleset => {}
             Ok(Some(page)) => {
@@ -85,6 +88,26 @@ impl super::Client {
     }
 }
 impl Panel {
+    /// Names of the sets still coming in, the current one first.
+    pub(super) fn downloads(&self) -> Vec<String> {
+        self.arriving
+            .iter()
+            .copied()
+            .chain(self.pending.iter().filter_map(|r| match r {
+                Request::Download(_, id) | Request::DownloadVideo(_, id) => Some(*id),
+                _ => None,
+            }))
+            .map(|id| {
+                self.page
+                    .iter()
+                    .chain(&self.history)
+                    .flat_map(|page| &page.sets)
+                    .find(|set| set.id == id)
+                    .map_or_else(|| format!("Set {id}"), |set| set.title.clone())
+            })
+            .collect()
+    }
+
     fn close(&mut self) {
         self.open = false;
         self.selected.clear();
@@ -352,6 +375,10 @@ impl Panel {
                 }
                 if let Some(req) = request {
                     self.next = matches!(req, Request::Search(_, Some(_)));
+                    self.arriving = match &req {
+                        Request::Download(_, id) | Request::DownloadVideo(_, id) => Some(*id),
+                        _ => None,
+                    };
                     self.loading = Some(match &req {
                         Request::Similar => "Reading beatmap ID…".into(),
                         Request::Download(_, id) | Request::DownloadVideo(_, id) => format!("Downloading set {id}…"),
@@ -401,4 +428,30 @@ fn prefilled_search_and_batch_leave_network_idle_until_requested() {
         .push_back(Request::Download(Source::Auto, 42));
     client.catalogue.close();
     assert!(client.catalogue.pending.is_empty());
+}
+
+#[test]
+fn downloads_are_named_until_they_end() {
+    let mut client = crate::Client::default();
+    let panel = &mut client.catalogue;
+    assert!(panel.downloads().is_empty());
+    panel.page = Some(Page {
+        query: Default::default(),
+        source: Source::Torii,
+        sets: vec![ritsu_contracts::catalogue::Set {
+            id: 7,
+            title: "Glass Harbor".into(),
+            artist: String::new(),
+            creator: String::new(),
+            status: String::new(),
+            difficulties: vec![],
+        }],
+        next: None,
+        total: None,
+    });
+    panel.arriving = Some(7);
+    panel.pending = [Request::Similar, Request::Download(Source::Auto, 42)].into();
+    assert_eq!(panel.downloads(), ["Glass Harbor", "Set 42"]);
+    client.catalogue_result(Err("offline".into()));
+    assert!(client.catalogue.downloads().is_empty());
 }

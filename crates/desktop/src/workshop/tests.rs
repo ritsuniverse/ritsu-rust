@@ -336,9 +336,14 @@ fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
         );
         action
     };
+    // The logo is alone at first, then P goes straight to song selection.
     assert!(matches!(menu(&mut app, Key::P), Action::None));
+    assert!(app.ui.is_home());
     assert!(matches!(menu(&mut app, Key::P), Action::None));
-    assert!(matches!(menu(&mut app, Key::Escape), Action::None));
+    assert!(!app.ui.is_home());
+    app.ui.home();
+    assert!(matches!(menu(&mut app, Key::P), Action::None));
+    app.ui.open_menu();
     assert!(matches!(menu(&mut app, Key::W), Action::None));
     assert!(matches!(menu(&mut app, Key::W), Action::Workshop));
     let path = root.path().join("Donor");

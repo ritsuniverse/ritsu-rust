@@ -155,19 +155,21 @@ impl App {
     }
 
     pub(super) fn score_map(&self, p: &Play) -> Result<usize, String> {
-        let row = self
-            .lib
+        self.map_row(&p.map, &p.source)
+            .ok_or_else(|| "Open the library containing this difficulty".into())
+    }
+    /// By content, or by file name for a difficulty that is not indexed yet.
+    pub(super) fn map_row(&self, id: &str, source: &str) -> Option<usize> {
+        self.lib
             .ids
             .iter()
-            .position(|id| id == &p.map && !id.is_empty())
+            .position(|known| known == id && !known.is_empty())
             .or_else(|| {
                 self.lib.files.iter().enumerate().position(|(i, f)| {
                     self.lib.ids[i].is_empty()
-                        && f.file_name().and_then(|s| s.to_str()) == Some(&p.source)
+                        && f.file_name().and_then(|s| s.to_str()) == Some(source)
                 })
             })
-            .ok_or("Open the library containing this difficulty")?;
-        Ok(row)
     }
     pub(super) fn replay_score(&mut self, index: usize, audio: &mut Audio) -> Result<(), String> {
         if self.screen != Screen::Select || self.loader.pending() || self.link.busy() {

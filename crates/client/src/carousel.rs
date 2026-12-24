@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 mod paint;
-mod thumbnails;
+pub(crate) mod thumbnails;
 pub(super) use paint::{STARS, star_color};
 
 const SET: f32 = 62.;

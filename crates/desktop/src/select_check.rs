@@ -567,7 +567,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                         }
                     }
                 } else {
-                    // P opens Play, the next P chooses Solo. Exercise the actual menu.
+                    // P brings the buttons out, the next P goes to song selection.
                     ctx.input_mut(|input| {
                         input.events.push(Event::Key {
                             key: Key::P,

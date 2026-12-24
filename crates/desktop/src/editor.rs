@@ -125,6 +125,10 @@ impl Editor {
         }
         self.drafts.sort();
     }
+    /// Straight to the beatmap generator.
+    pub fn open_mapper(&mut self) {
+        self.mapper.open = true;
+    }
     pub fn back(&mut self) -> bool {
         if self.mapper.open {
             self.mapper.back();

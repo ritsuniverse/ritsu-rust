@@ -65,11 +65,13 @@ fn samples(items: &[HitSampleInfo]) -> Vec<Sample> {
         .collect()
 }
 mod breaks;
+mod pulse;
 pub use breaks::Breaks;
 pub struct Chart {
     pub skips: Breaks,
     pub sound_banks: Vec<(f64, String)>,
     pub beats: Vec<(f64, f64)>,
+    kiai: Vec<(f64, f64)>,
     pub config: PlayConfig,
     legacy_lock: bool,
     legacy_judgement: bool,
@@ -94,6 +96,10 @@ pub struct Chart {
 }
 
 impl Chart {
+    /// At a time of the song. None without usable timing.
+    pub fn beat(&self, ms: f64) -> Option<ritsu_contracts::home::Beat> {
+        pulse::beat_at(&self.beats, &self.kiai, ms)
+    }
     pub fn windows(&self) -> [f64; 3] {
         [
             (80. - 6. * self.od).floor() - 0.5,
@@ -508,6 +514,12 @@ impl Chart {
                 .iter()
                 .map(|p| (p.time, p.beat_len))
                 .collect(),
+            kiai: pulse::sections(
+                map.control_points
+                    .effect_points
+                    .iter()
+                    .map(|p| (p.time, p.kiai)),
+            ),
             config: config.clone(),
             legacy_lock: config.active("CL") && config.value("CL", "classic_note_lock") > 0.,
             legacy_judgement: config.active("CL")

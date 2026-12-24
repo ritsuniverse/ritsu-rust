@@ -3,6 +3,7 @@ pub mod automation;
 pub mod catalogue;
 pub mod challenges;
 pub mod collections;
+pub mod home;
 pub mod interface;
 pub mod mania_keys;
 pub mod mods;
@@ -205,6 +206,10 @@ pub enum Action {
     ManiaPractice,
     BeatmapEditor,
     Catalogue(catalogue::Request),
+    /// The last play, from the main menu.
+    Continue(home::Resume),
+    /// Straight to the local beatmap generator.
+    Mapperatorinator,
     Queue(QueueAction),
     #[default]
     None,
@@ -443,6 +448,10 @@ pub struct Settings {
     /// Movements and fades of the interface end at once. Gameplay is unchanged.
     pub reduce_motion: bool,
     pub menu_tips: bool,
+    /// Main menu buttons one under the other instead of side by side.
+    pub menu_stacked: bool,
+    /// How long Escape is held to close Ritsu. Zero always asks.
+    pub exit_hold_ms: u16,
     pub select_blur: f32,
     pub random_sets: bool,
     pub cycle_pinned_skins: bool,
@@ -608,6 +617,8 @@ impl Default for Settings {
             menu_motion: true,
             reduce_motion: false,
             menu_tips: true,
+            menu_stacked: false,
+            exit_hold_ms: 200,
             select_blur: 0.,
             random_sets: false,
             cycle_pinned_skins: false,

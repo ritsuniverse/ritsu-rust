@@ -1,109 +1,126 @@
-//! Local main menu, based on the Ritsu C# ButtonSystem and OsuLogo.
+//! Main menu: the logo, its buttons side by side or stacked, the last play and
+//! the queue. Based on the Ritsu C# ButtonSystem and OsuLogo.
 //! See assets/menu/LICENCE.txt for artwork and implementation credits.
 mod art;
+mod cards;
+mod draw;
+mod layout;
+mod leave;
+mod music;
+mod state;
+#[cfg(test)]
+mod tests;
+mod tips;
 
-use crate::theme;
-use egui::{Align2, Color32, Context, CursorIcon, Key, Pos2, Rect, Sense, Ui, vec2};
-use ritsu_framework::ui::motion::{animate, out_elastic, out_expo, out_quint};
+use crate::carousel::thumbnails::Cache;
+use egui::{
+    Color32, Context, CursorIcon, Event, Key, Modifiers, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2,
+};
+use layout::Frame;
+use ritsu_contracts::{
+    MapInfo, Settings,
+    home::{Beat, LastPlay, Resume},
+};
+use ritsu_framework::ui::{
+    Panel, Press, Region,
+    colors::LILAC,
+    drawing, kit,
+    motion::{self, animate, out_elastic, out_expo, out_quint},
+};
+use state::{Item, View};
+
+/// Bars around the logo.
+pub const BARS: usize = 100;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Choice {
-    SkinWorkshop,
-    InterfaceWorkshop,
-    Editor,
-    Queue,
-    Catalogue,
-    Collections,
     None,
     Settings,
     Play,
+    Library,
+    Editor,
+    Mapperatorinator,
+    SkinWorkshop,
+    InterfaceWorkshop,
+    Catalogue,
+    Link,
+    Continue(Resume),
+    PlayQueue,
+    ShowQueue,
+    ClearQueue,
+}
+
+/// What the client knows and the menu shows.
+pub(crate) struct Home<'a> {
+    pub settings: &'a Settings,
+    pub maps: &'a [MapInfo],
+    pub revision: u32,
+    pub last: Option<&'a LastPlay>,
+    pub queue: &'a [Option<usize>],
+    /// Nothing but the bundled beatmaps.
+    pub empty: bool,
+    /// Playing now: title and artist.
+    pub song: (&'a str, &'a str),
+    pub beat: Option<Beat>,
+    pub levels: &'a [f32; BARS],
+    /// Still coming in. Closing Ritsu would stop them.
+    pub downloads: Vec<String>,
+}
+
+const IDLE: f64 = 6.;
+const TRAVEL: f32 = 0.52;
+const SONG: f32 = 5.2;
+
+/// The logo as last drawn, here or in Song Select.
+#[derive(Clone, Copy)]
+struct Logo {
+    home: bool,
+    at: Pos2,
+    side: f32,
+    pass: u64,
+}
+
+struct Tip {
+    text: String,
+    start: f64,
 }
 
 #[derive(Default)]
 pub(crate) struct Menu {
-    pub(super) motion: bool,
-    pub(super) parallax: bool,
-    pub(super) tips: bool,
     artwork: Option<art::Artwork>,
-    collapsed: bool,
-    page: Page,
-    transition: Option<(Page, f64)>,
-    exit: bool,
-    hovered: Option<Action>,
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-enum Action {
-    Settings,
-    Play,
-    Back,
-    Solo,
-    Queue,
-    Catalogue,
-    Collections,
-    Edit,
-    Workshop,
-    SkinWorkshop,
-    InterfaceWorkshop,
-    Exit,
-}
-use Action::*;
-
-#[derive(Copy, Clone, Default, PartialEq, Eq, Debug)]
-enum Page {
-    #[default]
-    Main,
-    Play,
-    Workshops,
-}
-
-const BACK: (Action, &str, Color32) = (Back, "back", Color32::from_rgb(51, 58, 94));
-const BUTTONS: [(Action, &str, Color32); 5] = [
-    (Settings, "settings", Color32::from_gray(85)),
-    (Play, "play", Color32::from_rgb(102, 68, 204)),
-    (Edit, "edit beatmap", Color32::from_rgb(238, 170, 0)),
-    (Workshop, "workshop", Color32::from_rgb(165, 204, 0)),
-    (Exit, "exit", Color32::from_rgb(238, 51, 153)),
-];
-
-impl Page {
-    fn buttons(self) -> &'static [(Action, &'static str, Color32)] {
-        const WORKSHOPS: &[(Action, &str, Color32)] = &[
-            BACK,
-            (
-                SkinWorkshop,
-                "skin workshop",
-                Color32::from_rgb(165, 204, 0),
-            ),
-            (
-                InterfaceWorkshop,
-                "interface workshop",
-                Color32::from_rgb(140, 180, 0),
-            ),
-        ];
-        const SOLO: &[(Action, &str, Color32)] =
-            &[BACK, (Solo, "solo", Color32::from_rgb(102, 68, 204))];
-        match self {
-            Self::Main => &BUTTONS,
-            Self::Play => SOLO,
-            Self::Workshops => WORKSHOPS,
-        }
-    }
-
-    fn primary(self) -> Action {
-        match self {
-            Self::Main => Play,
-            Self::Play => Solo,
-            Self::Workshops => SkinWorkshop,
-        }
-    }
+    covers: Cache,
+    view: View,
+    /// Reached with the keyboard.
+    focus: Option<Item>,
+    /// Under the pointer.
+    over: Option<Item>,
+    leave: leave::Leave,
+    music: music::Music,
+    /// Last frame shown: its number and time.
+    seen: Option<(u64, f64)>,
+    /// Last sign of the player, and where the pointer was.
+    touched: f64,
+    pointer: Option<Pos2>,
+    /// When the buttons last came out.
+    opened: Option<f64>,
+    tip: Option<Tip>,
+    last_tip: Option<usize>,
+    song: (String, String),
+    song_start: Option<f64>,
+    /// Smoothed position of the pointer, from -1 to 1.
+    lean: Vec2,
+    /// Where the logo is held, how far it follows, and when it was let go.
+    grab: Option<Pos2>,
+    pull: Vec2,
+    released: Option<f64>,
+    logo: Option<Logo>,
+    travel: Option<(Logo, f64)>,
 }
 
 impl Menu {
     /// The caller supplies the full square, including the part beyond the footer.
     pub(super) fn select_logo(&mut self, ui: &mut Ui, rect: Rect, enabled: bool) -> bool {
         let ctx = ui.ctx();
-        let art = self.artwork.get_or_insert_with(|| art::Artwork::load(ctx));
         let id = ui.id().with("select-logo");
         let side = rect.size().min_elem();
         let response = ui.interact(rect, id, Sense::click());
@@ -112,530 +129,760 @@ impl Menu {
                 .hover_pos()
                 .is_some_and(|p| p.distance(rect.center()) <= side * 0.488);
         let zoom = animate(ctx, id, f32::from(over), 0., 0.2, out_quint);
-        art::sprite(
-            ui.painter(),
-            if side * ctx.pixels_per_point() <= 130. {
-                &art.small_circle
-            } else {
-                &art.circle
-            },
-            rect.center(),
-            side * (1. + 0.1 * zoom),
-        );
+        let (at, side) = self.travel(ctx, false, rect.center(), side * (1. + 0.1 * zoom));
+        let art = self.artwork.get_or_insert_with(|| art::Artwork::load(ctx));
+        let image = if side * ctx.pixels_per_point() <= 130. {
+            &art.small_circle
+        } else {
+            &art.circle
+        };
+        let mut p = ui.painter().clone();
+        if self.travel.is_some() {
+            p.set_clip_rect(ctx.screen_rect());
+        }
+        art::sprite(&p, image, at, side, 0., Color32::WHITE);
         if over {
             ctx.set_cursor_icon(CursorIcon::PointingHand);
         }
         over && response.clicked()
     }
 
-    pub(crate) fn confirming_exit(&self) -> bool {
-        self.exit
+    /// Between the menu and Song Select, the logo flies from one place to the other.
+    fn travel(&mut self, ctx: &Context, home: bool, at: Pos2, side: f32) -> (Pos2, f32) {
+        let now = ctx.input(|i| i.time);
+        let pass = ctx.cumulative_pass_nr();
+        if let Some(old) = self.logo
+            && old.home != home
+            && old.pass + 3 >= pass
+            && !motion::reduced(ctx)
+        {
+            self.travel = Some((old, now));
+        }
+        let mut place = (at, side);
+        if let Some((from, start)) = self.travel {
+            let t = (now - start) as f32 / TRAVEL;
+            if t >= 1. || motion::reduced(ctx) {
+                self.travel = None;
+            } else {
+                let t = out_expo(t.max(0.));
+                place = (from.at.lerp(at, t), from.side + (side - from.side) * t);
+                ctx.request_repaint();
+            }
+        }
+        self.logo = Some(Logo {
+            home,
+            at: place.0,
+            side: place.1,
+            pass,
+        });
+        place
     }
 
-    pub(crate) fn show(&mut self, ctx: &Context, enabled: bool) -> Choice {
-        let active = enabled && !self.exit;
-        let click = egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| self.draw(ui, active))
-            .inner;
-        if !enabled {
-            return Choice::None;
+    /// The question or the closing itself: nothing else may open.
+    pub(crate) fn confirming_exit(&self) -> bool {
+        self.leave.busy()
+    }
+    /// The top bar makes room for the logo.
+    pub(crate) fn alone(&self) -> bool {
+        self.view == View::Closed
+    }
+    /// Shows the buttons, whatever was there before.
+    pub(crate) fn open(&mut self) {
+        self.view = View::Top;
+        self.focus = None;
+    }
+
+    pub(crate) fn show(&mut self, ctx: &Context, enabled: bool, home: &Home<'_>) -> Choice {
+        let now = ctx.input(|i| i.time);
+        let pass = ctx.cumulative_pass_nr();
+        let first = self.seen.is_none();
+        if self.seen.is_none_or(|(seen, _)| seen + 1 < pass) {
+            self.arrive(ctx, now, first, home);
         }
-        if self.exit {
-            self.exit = !exit_dialog(ctx);
-            return Choice::None;
-        }
-        let key = if ctx.wants_keyboard_input() {
-            None
+        let elapsed = self.seen.map_or(0., |(_, then)| (now - then) as f32);
+        self.seen = Some((pass, now));
+        self.covers.poll(ctx, home.revision);
+        self.follow(ctx, now, elapsed, home);
+        let settings = home.settings;
+        self.leave
+            .update(ctx, now, enabled, settings.exit_hold_ms, &home.downloads);
+
+        let active = enabled && !self.leave.busy() && !kit::Menu::is_open(ctx);
+        self.rest(ctx, now, active);
+        let mut item = if active && !ctx.wants_keyboard_input() {
+            self.keys(ctx, now, home)
         } else {
-            shortcut(ctx)
+            None
         };
-        let previous = self.page;
-        let choice = self.activate(click, key);
-        if previous != self.page {
-            let moves = !ritsu_framework::ui::motion::reduced(ctx);
-            self.transition =
-                (moves && choice == Choice::None).then(|| (previous, ctx.input(|i| i.time)));
-            self.hovered = None;
+        let mut choice = Choice::None;
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ctx, |ui| {
+                if ui.max_rect().is_positive() {
+                    let (click, chosen) = self.draw(ui, now, active, home);
+                    item = item.or(click);
+                    choice = chosen;
+                }
+            });
+        if let Some(art) = &self.artwork {
+            let u = Frame::new(ctx.screen_rect(), false).u;
+            self.leave.show(ctx, now, u, art, &home.downloads);
+        }
+        if let Some(item) = item {
+            choice = self.activate(now, item, home);
             ctx.request_repaint();
         }
         choice
     }
 
-    fn activate(&mut self, click: Option<Action>, key: Option<Key>) -> Choice {
-        if key == Some(Key::Escape) || click == Some(Back) {
-            if self.page != Page::Main {
-                self.page = Page::Main;
-            } else {
-                self.exit = self.collapsed;
-                self.collapsed = true;
-            }
-        } else if self.collapsed {
-            if click.is_some() || key.is_some() {
-                self.collapsed = false;
-            }
+    /// The menu appears: at launch, or back from another screen.
+    fn arrive(&mut self, ctx: &Context, now: f64, first: bool, home: &Home<'_>) {
+        if first {
+            self.opened = Some(now - 0.2);
+            self.song_start = self.title_visible(home).then_some(now);
         } else {
-            let action = click.or_else(|| match (self.page, key?) {
-                (_, Key::Enter | Key::Space) => Some(self.page.primary()),
-                (Page::Main, Key::O | Key::S) => Some(Settings),
-                (Page::Main, Key::P | Key::M | Key::L) => Some(Play),
-                (Page::Main, Key::Q) => Some(Exit),
-                (Page::Play, Key::P) => Some(Solo),
-                (Page::Play, Key::Q) => Some(Queue),
-                (Page::Play, Key::C) => Some(Collections),
-                (Page::Main, Key::E | Key::B) => Some(Edit),
-                (Page::Main, Key::W) => Some(Workshop),
-                (Page::Workshops, Key::W | Key::S) => Some(SkinWorkshop),
-                (Page::Workshops, Key::I) => Some(InterfaceWorkshop),
-                (Page::Play, Key::B) => Some(Catalogue),
-                _ => None,
-            });
-            match action {
-                Some(Edit) => return Choice::Editor,
-                Some(Workshop) => self.page = Page::Workshops,
-                Some(which @ (SkinWorkshop | InterfaceWorkshop)) => {
-                    self.page = Page::Main;
-                    return if which == SkinWorkshop {
-                        Choice::SkinWorkshop
-                    } else {
-                        Choice::InterfaceWorkshop
-                    };
-                }
-                Some(Queue) => return Choice::Queue,
-                Some(Collections) => return Choice::Collections,
-                Some(Catalogue) => return Choice::Catalogue,
-                Some(Settings) => return Choice::Settings,
-                Some(Play) => self.page = Page::Play,
-                Some(Solo) => {
-                    self.page = Page::Main;
-                    return Choice::Play;
-                }
-                Some(Exit) => self.exit = true,
-                _ => {}
-            }
+            self.view = View::Top;
         }
-        Choice::None
+        self.song = (home.song.0.into(), home.song.1.into());
+        self.focus = None;
+        self.over = None;
+        self.grab = None;
+        self.pull = Vec2::ZERO;
+        self.touched = now;
+        self.seen = None;
+        self.music = music::Music::default();
+        self.tip = home.settings.menu_tips.then(|| {
+            let mut tips = tips::all(ctx);
+            let random = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |t| u64::from(t.subsec_nanos()) / 100);
+            let index = tips::pick(tips.len(), self.last_tip, random);
+            self.last_tip = Some(index);
+            Tip {
+                text: tips.swap_remove(index),
+                start: now,
+            }
+        });
     }
 
-    fn draw(&mut self, ui: &mut Ui, active: bool) -> Option<Action> {
-        let ctx = ui.ctx();
-        let art = self.artwork.get_or_insert_with(|| art::Artwork::load(ctx));
-        let p = ui.painter();
-        let screen = ui.max_rect();
-        if !screen.is_positive() {
+    /// The top bar would cover the title of the song.
+    fn title_visible(&self, home: &Home<'_>) -> bool {
+        self.alone() || home.settings.hide_toolbar
+    }
+
+    /// Music, pointer and song title, once a frame.
+    fn follow(&mut self, ctx: &Context, now: f64, elapsed: f32, home: &Home<'_>) {
+        let still = motion::reduced(ctx);
+        if still {
+            self.music = music::Music::default();
+        } else {
+            self.music.update(elapsed, home.beat, home.levels);
+        }
+        if home.beat.is_some() && !still || self.music.moving() {
+            ctx.request_repaint();
+        }
+        if (self.song.0.as_str(), self.song.1.as_str()) != home.song {
+            self.song = (home.song.0.into(), home.song.1.into());
+            self.song_start = self.title_visible(home).then_some(now);
+        }
+        let screen = ctx.screen_rect();
+        let target = if home.settings.menu_parallax && !still && screen.is_positive() {
+            let pointer = ctx.input(|i| i.pointer.latest_pos());
+            let away = pointer.map_or(Vec2::ZERO, |p| (p - screen.center()) * 2. / screen.size());
+            away.clamp(Vec2::splat(-1.), Vec2::splat(1.))
+        } else {
+            Vec2::ZERO
+        };
+        let near = 1. - 0.92_f32.powf(elapsed.clamp(0., 0.1) * 60.);
+        self.lean += (target - self.lean) * near;
+        if (target - self.lean).length() > 0.002 {
+            ctx.request_repaint();
+        } else {
+            self.lean = target;
+        }
+    }
+
+    /// Six seconds without the player leave the logo alone.
+    fn rest(&mut self, ctx: &Context, now: f64, active: bool) {
+        let (pointer, input) = ctx.input(|i| {
+            let input = i.events.iter().any(|event| {
+                matches!(
+                    event,
+                    Event::Key { .. }
+                        | Event::Text(_)
+                        | Event::PointerButton { .. }
+                        | Event::MouseWheel { .. }
+                        | Event::Touch { .. }
+                )
+            });
+            (i.pointer.latest_pos(), input)
+        });
+        if input || !active || pointer != self.pointer {
+            self.touched = now;
+        }
+        self.pointer = pointer;
+        if self.view == View::Closed {
+            return;
+        }
+        let left = IDLE - (now - self.touched);
+        if left <= 0. {
+            self.view = View::Closed;
+            self.focus = None;
+        } else {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        }
+    }
+
+    fn reopen(&mut self, now: f64) {
+        self.open();
+        self.opened = Some(now);
+        self.song_start = None;
+    }
+
+    fn cards(&self, home: &Home<'_>) -> Vec<Item> {
+        if self.view != View::Top {
+            vec![]
+        } else if home.empty {
+            vec![Item::Catalogue, Item::Link]
+        } else {
+            let last = home.last.map(|_| Item::Resume);
+            let queue = (!home.queue.is_empty()).then_some(Item::Queue);
+            last.into_iter().chain(queue).collect()
+        }
+    }
+
+    fn keys(&mut self, ctx: &Context, now: f64, home: &Home<'_>) -> Option<Item> {
+        use crate::shortcuts::{Command as Cmd, consume};
+        let escape = once(ctx, Key::Escape);
+        if self.view == View::Closed {
+            if escape {
+                self.leave.hold(now);
+                ctx.request_repaint();
+            } else if any_key(ctx) {
+                self.reopen(now);
+            }
             return None;
         }
-        let scale = menu_scale(screen);
-        let ribbon = ui.id().with("ribbon");
-        let (open, logo) = if self.collapsed {
-            (
-                animate(ctx, ribbon, 0., 0., 0.5, out_expo),
-                animate(ctx, ribbon.with("position"), 0., 0.15, 0.8, out_expo),
-            )
-        } else {
-            (
-                animate(ctx, ribbon, 1., 0.15, 0.5, out_expo),
-                animate(ctx, ribbon.with("position"), 1., 0., 0.2, |t| t * t),
-            )
-        };
-        let bg = if self.parallax {
-            let offset = ctx
-                .input(|i| i.pointer.hover_pos())
-                .unwrap_or(screen.center())
-                - screen.center();
-            screen
-                .expand(18. * scale)
-                .translate((-offset * 0.02).clamp(vec2(-16., -16.) * scale, vec2(16., 16.) * scale))
-        } else {
-            screen
-        };
-        art.background(p, bg, open, self.motion);
-        let center = screen.center() + vec2(-140.25, 19.) * scale * logo;
-        let side = (454. - 227. * logo) * scale;
-        let response = ui.interact(screen, ui.id().with("menu-input"), Sense::CLICK);
-        let pointer = response.hover_pos().filter(|_| active);
-        let on_logo = pointer.is_some_and(|pos| pos.distance(center) <= side * 0.488);
-        let mut target = on_logo.then_some(self.page.primary());
-        let mut hovered = None;
-        if open > 0. {
-            let bar = Rect::from_center_size(
-                egui::pos2(screen.center().x, center.y),
-                vec2(screen.width(), 89. * scale),
-            );
-            p.rect_filled(bar, 0, Color32::from_gray(50).gamma_multiply(open));
-            // MainMenuButton expands in 500 ms. Moving deeper blows the
-            // previous row outwards, Back contracts it towards the logo.
-            let mut layers = [(self.page, 1., 1., true), (self.page, 0., 0., false)];
-            if let Some((previous, start)) = self.transition {
-                let elapsed = (ctx.input(|i| i.time) - start) as f32;
-                if elapsed < 0.5 {
-                    let expand = |duration| 1. - 2_f32.powf(-10. * elapsed / duration);
-                    layers[0] = (self.page, expand(0.5), (elapsed * 12.).min(1.), true);
-                    layers[1] = if previous == Page::Main {
-                        (previous, 1. + expand(0.2), 1. - elapsed / 0.15, false)
-                    } else {
-                        (previous, 1. - expand(0.5), 1. - elapsed / 0.5, false)
-                    };
-                    ctx.request_repaint();
-                } else {
-                    self.transition = None;
-                }
-            }
-            for (page, stretch, opacity, current) in layers {
-                if opacity <= 0. {
-                    continue;
-                }
-                let mut end = 93.;
-                for &(action, label, color) in page.buttons() {
-                    let id = ui.id().with(label);
-                    let over = f32::from(self.hovered == Some(action));
-                    let highlight = animate(ctx, id, over, 0., 1., out_quint);
-                    let expansion = animate(ctx, id.with("width"), over, 0., 0.5, out_elastic);
-                    let width = (124.5 + 62.25 * expansion) * stretch;
-                    let x = if matches!(action, Settings | Back) {
-                        -93. - width * 0.5
-                    } else {
-                        let x = end + width * 0.5;
-                        end += width;
-                        x
-                    };
-                    let mid = center + vec2(x * scale * open, 0.);
-                    let rect = Rect::from_center_size(mid, vec2(width * open + 18.5, 89.) * scale);
-                    let mut panel = p.clone();
-                    panel.set_opacity(open * opacity);
-                    for i in [5., 3., 1.] {
-                        theme::sheared(
-                            &panel,
-                            rect.expand(i * scale),
-                            Color32::from_black_alpha(20),
-                            18. * scale,
-                        );
-                    }
-                    theme::sheared(&panel, rect, color, 18. * scale);
-                    if highlight > 0. {
-                        theme::sheared(
-                            &panel,
-                            rect,
-                            Color32::from_white_alpha((25. * highlight) as u8),
-                            18. * scale,
-                        );
-                    }
-                    if open * stretch > 0.5 {
-                        panel.set_opacity(opacity * ((open * stretch - 0.5) / 0.3).min(1.));
-                        art::symbol(
-                            &panel,
-                            mid - vec2(0., 2. * scale),
-                            scale * (1. + 0.2 * highlight),
-                            action,
-                            &art.logo,
-                        );
-                        theme::text(
-                            &panel,
-                            mid + vec2(0., 32.) * scale,
-                            Align2::CENTER_CENTER,
-                            label,
-                            12.5 * scale,
-                            Color32::WHITE,
-                        );
-                    }
-                    if current
-                        && !self.collapsed
-                        && !on_logo
-                        && open * stretch > 0.8
-                        && pointer.is_some_and(|pos| inside(rect, pos, scale))
-                    {
-                        hovered = Some(action);
-                        target = hovered;
-                    }
-                }
+        if escape {
+            self.focus = None;
+            self.view = match self.view {
+                View::Create => View::Top,
+                _ => View::Closed,
+            };
+            return None;
+        }
+        let stacked = home.settings.menu_stacked;
+        let buttons = self.view.buttons(stacked);
+        let cards = self.cards(home);
+        let mut moved = false;
+        for key in [
+            Key::ArrowLeft,
+            Key::ArrowRight,
+            Key::ArrowUp,
+            Key::ArrowDown,
+        ] {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
+                self.focus = state::walk(self.focus, key, buttons, &cards, stacked);
+                moved = true;
             }
         }
-        self.hovered = hovered;
-        let zoom = animate(
+        for (modifiers, back) in [(Modifiers::SHIFT, true), (Modifiers::NONE, false)] {
+            if ctx.input_mut(|i| i.consume_key(modifiers, Key::Tab)) {
+                self.focus = state::tab(self.focus, back, buttons, &cards);
+                moved = true;
+            }
+        }
+        let other = ctx.memory(|m| m.focused());
+        if let Some(id) = other.filter(|_| moved) {
+            ctx.memory_mut(|m| m.surrender_focus(id));
+        }
+        // Enter belongs to whatever else has the keyboard.
+        if (moved || other.is_none())
+            && (consume(ctx, Cmd::Primary) || consume(ctx, Cmd::PrimaryAlt))
+        {
+            return Some(self.focus.unwrap_or(Item::Logo));
+        }
+        if self.view == View::Create {
+            return if consume(ctx, Cmd::EditBeatmap) || once(ctx, Key::E) || once(ctx, Key::B) {
+                Some(Item::Editor)
+            } else if once(ctx, Key::S) || once(ctx, Key::W) {
+                Some(Item::SkinWorkshop)
+            } else if once(ctx, Key::I) {
+                Some(Item::InterfaceWorkshop)
+            } else if once(ctx, Key::M) {
+                Some(Item::Mapperatorinator)
+            } else {
+                None
+            };
+        }
+        let command = [
+            (Cmd::Options, Item::Settings),
+            (Cmd::OptionsAlt, Item::Settings),
+            (Cmd::Play, Item::Play),
+            (Cmd::OpenLibrary, Item::Library),
+            (Cmd::Create, Item::Create),
+            (Cmd::EditBeatmap, Item::Editor),
+            (Cmd::Continue, Item::Resume),
+        ]
+        .into_iter()
+        .find_map(|(command, item)| consume(ctx, command).then_some(item));
+        if command.is_some() {
+            return command;
+        }
+        if consume(ctx, Cmd::Exit) {
+            self.leave.ask();
+            return None;
+        }
+        [(Key::W, Item::Create), (Key::B, Item::Editor)]
+            .into_iter()
+            .find_map(|(key, item)| once(ctx, key).then_some(item))
+    }
+
+    fn activate(&mut self, now: f64, item: Item, home: &Home<'_>) -> Choice {
+        let view = self.view;
+        self.focus = None;
+        self.over = None;
+        match item {
+            Item::Logo if view == View::Closed => self.reopen(now),
+            Item::Create => self.view = View::Create,
+            Item::Exit => self.leave.close(now, &home.downloads),
+            _ => self.view = View::Top,
+        }
+        match item {
+            Item::Logo if view == View::Top => Choice::Play,
+            Item::Logo if view == View::Create => Choice::Editor,
+            Item::Logo | Item::Create | Item::Exit | Item::Back => Choice::None,
+            Item::Settings => Choice::Settings,
+            Item::Play => Choice::Play,
+            Item::Library => Choice::Library,
+            Item::Editor => Choice::Editor,
+            Item::SkinWorkshop => Choice::SkinWorkshop,
+            Item::InterfaceWorkshop => Choice::InterfaceWorkshop,
+            Item::Mapperatorinator => Choice::Mapperatorinator,
+            Item::Resume if home.last.is_some() => Choice::Continue(Resume::Play),
+            Item::Resume => Choice::Play,
+            Item::Queue => Choice::PlayQueue,
+            Item::Catalogue => Choice::Catalogue,
+            Item::Link => Choice::Link,
+        }
+    }
+
+    /// The logo follows the pointer that holds it, less and less, then springs back.
+    fn drag(&mut self, ctx: &Context, now: f64, over: bool, u: f32) -> Vec2 {
+        let (pressed, down, pointer) = ctx.input(|i| {
+            (
+                i.pointer.primary_pressed(),
+                i.pointer.primary_down(),
+                i.pointer.latest_pos(),
+            )
+        });
+        if pressed && over {
+            self.grab = pointer;
+        }
+        if let (Some(from), Some(to), true) = (self.grab, pointer, down) {
+            // The curve was tuned in pixels at 1080p.
+            let far = (to - from) * 10. / u;
+            self.pull = if far.length() > 3. {
+                far * far.length().powf(-0.4) * u * 0.1
+            } else {
+                Vec2::ZERO
+            };
+            self.released = Some(now);
+            return self.pull;
+        }
+        self.grab = None;
+        let age = self.released.map_or(1., |at| (now - at) as f32 / 0.8);
+        if self.pull == Vec2::ZERO || age >= 1. || motion::reduced(ctx) {
+            self.pull = Vec2::ZERO;
+            return Vec2::ZERO;
+        }
+        ctx.request_repaint();
+        self.pull * (1. - out_elastic(age))
+    }
+
+    fn draw(
+        &mut self,
+        ui: &mut Ui,
+        now: f64,
+        active: bool,
+        home: &Home<'_>,
+    ) -> (Option<Item>, Choice) {
+        let ctx = ui.ctx().clone();
+        let ctx = &ctx;
+        let screen = ui.max_rect();
+        let settings = home.settings;
+        let frame = Frame::new(screen, settings.menu_stacked);
+        let u = frame.u;
+        let id = ui.id().with("menu");
+        let still = motion::reduced(ctx);
+        let response = ui.interact(screen, id, Sense::CLICK);
+        let pointer = response.hover_pos().filter(|_| active);
+
+        // One number carries the logo from the middle to its place by the buttons.
+        let unfolded = self.view != View::Closed;
+        let time = if unfolded { 0.5 } else { 0.8 };
+        let open = animate(
             ctx,
-            ui.id().with("logo"),
-            f32::from(on_logo),
+            id.with("open"),
+            f32::from(unfolded),
             0.,
-            0.2,
-            out_quint,
+            time,
+            out_expo,
         );
-        art::sprite(p, &art.circle, center, side * (1. + zoom * 0.1));
-        if target.is_some() {
+        let ((lone, large), (near, small)) = (frame.logo(false), frame.logo(true));
+        let shift = self.lean * vec2(0.9, 0.5) * u;
+        let center = lone.lerp(near, open) + shift;
+        let rest = large + (small - large) * open;
+
+        let on_logo = pointer.is_some_and(|q| q.distance(center) <= rest * 0.488);
+        let pull = self.drag(ctx, now, on_logo, u);
+        let held = self.grab.is_some();
+
+        let widths = |view: View, item: Item| {
+            let shown = view == self.view;
+            let over = shown && self.lit(item);
+            let target = if shown {
+                frame.width(view, item, over) / u
+            } else {
+                0.
+            };
+            let place = view.buttons(true).iter().position(|&i| i == item);
+            let delay = if shown && !over && frame.stacked {
+                place.unwrap_or(0) as f32 * 0.025
+            } else {
+                0.
+            };
+            u * animate(ctx, id.with((view, item)), target, delay, 0.45, out_expo)
+        };
+        let boxes = frame.buttons(center, widths);
+        let cards = self.cards(home);
+        let show_cards = motion::toggle(ctx, id.with("cards"), self.view == View::Top, 0.3);
+        let slide = vec2(-2. * u * (1. - out_quint(show_cards)), 0.);
+        let [resume, queue] = frame.cards(
+            center + slide,
+            !home.empty && home.last.is_some(),
+            !home.empty && !home.queue.is_empty(),
+        );
+        let places = [(Item::Resume, resume), (Item::Queue, queue)];
+
+        // What is under the pointer, now that everything has its place.
+        let shape = draw::button_shape(&frame);
+        let inside = |rect: Rect| {
+            pointer.is_some_and(|q| shape.contains(Region::new(layout::slanted(rect)), q))
+        };
+        let over =
+            if on_logo {
+                Some(Item::Logo)
+            } else if let Some(found) = boxes.iter().rev().find(|(view, _, rect)| {
+                *view == self.view && rect.width() > 8. * u && inside(*rect)
+            }) {
+                Some(found.1)
+            } else {
+                places
+                    .iter()
+                    .find(|(item, rect)| cards.contains(item) && rect.is_some_and(inside))
+                    .map(|(item, _)| *item)
+            };
+        if over != self.over {
+            ctx.request_repaint();
+            if over.is_some() {
+                self.focus = None;
+            }
+        }
+        self.over = over;
+        if over.is_some() {
             ctx.set_cursor_icon(CursorIcon::PointingHand);
         }
-        if self.tips
-            && !self.collapsed
-            && let Some(item) = target
-        {
-            use crate::shortcuts::Command as Cmd;
-            let hint = match item {
-                Play | Solo => format!(
-                    "{} · {}",
-                    Cmd::Play.active(ctx).label(),
-                    if item == Solo { "Solo" } else { "Play" }
-                ),
-                Workshop => "W · Workshop".to_owned(),
-                SkinWorkshop => "W / S · Skin Workshop".to_owned(),
-                InterfaceWorkshop => "I · Interface Workshop".to_owned(),
-                Settings => format!("{} · Settings", Cmd::Settings.active(ctx).label()),
-                Back => "Esc · Back".to_owned(),
-                _ => String::new(),
-            };
-            if !hint.is_empty() {
-                response.clone().on_hover_text(hint);
+
+        let p = ui.painter().clone();
+        let art = self.artwork.get_or_insert_with(|| art::Artwork::load(ctx));
+        let back = if settings.menu_parallax {
+            screen
+                .expand(2.5 * u)
+                .translate(self.lean * vec2(1.9, 1.1) * u)
+        } else {
+            screen
+        };
+        art.background(&p, back, open, settings.menu_moves());
+        self.music.edges(&p, screen, u);
+        let opened = self.opened.map_or(9., |at| (now - at) as f32);
+        if !still {
+            if opened < 0.6 {
+                ctx.request_repaint();
+            }
+            self.music.around(&p, center + pull, rest, now, opened);
+        }
+        if !frame.stacked && open > 0. {
+            let band = Rect::from_center_size(
+                pos2(screen.center().x, center.y),
+                vec2(screen.width(), layout::BAND * u * open),
+            );
+            let gray = Color32::from_gray(50);
+            p.rect_filled(band, 0., gray.gamma_multiply((open * 1.6).min(1.)));
+        }
+        let (turn, hop) = match home.beat.filter(|_| !still) {
+            Some(beat) => {
+                let t = ((beat.index.rem_euclid(2)) as f32 + beat.phase) * std::f32::consts::PI;
+                (t.cos() * 6_f32.to_radians(), t.sin().abs() * 1.1)
+            }
+            None => (0., 0.),
+        };
+        for &(view, item, rect) in &boxes {
+            let shown = view == self.view;
+            let opacity = motion::toggle(ctx, id.with((view, item, "fade")), shown, 0.25);
+            if opacity <= 0. || rect.width() < 1. {
+                continue;
+            }
+            let lit = shown && (self.over == Some(item) || self.focus == Some(item));
+            let light = motion::toggle(ctx, id.with((view, item, "light")), lit, 0.15);
+            let mut p = p.clone();
+            p.set_opacity(opacity);
+            draw::Button {
+                view,
+                item,
+                rect,
+                light,
+                dance: if lit { (turn, hop) } else { (0., 0.) },
+                logo: &art.logo,
+            }
+            .paint(&p, &frame);
+        }
+        let mut click = None;
+        if show_cards > 0. {
+            let mut p = p.clone();
+            p.set_opacity(show_cards);
+            for (item, rect) in places {
+                let Some(rect) = rect else { continue };
+                let lit = self.over == Some(item) || self.focus == Some(item);
+                let light = motion::toggle(ctx, id.with((item, "light")), lit, 0.15);
+                if item == Item::Resume {
+                    draw::resume(&p, &frame, rect, light, home, &mut self.covers);
+                } else {
+                    draw::queue(&p, u, rect, light, home);
+                }
+            }
+            if home.empty {
+                let rects = draw::nothing(&p, u, frame.empty(center + slide));
+                for (item, name, kind, rect) in [
+                    (
+                        Item::Catalogue,
+                        "Get beatmaps",
+                        kit::Kind::Primary,
+                        rects[0],
+                    ),
+                    (
+                        Item::Link,
+                        "Link an osu!lazer folder",
+                        kit::Kind::Normal,
+                        rects[1],
+                    ),
+                ] {
+                    let usable = active && self.view == View::Top;
+                    let hit = kit::Button::new(name, kind)
+                        .enabled(usable || show_cards < 1.)
+                        .show(ui, id.with(item), rect, u);
+                    if hit.clicked && usable {
+                        click = Some(item);
+                    }
+                    if self.focus == Some(item) {
+                        Panel::new(Color32::WHITE)
+                            .rounded(0.8 * u)
+                            .ring(0.25 * u, LILAC)
+                            .paint(&p, Region::new(rect));
+                    }
+                }
             }
         }
-        target.filter(|_| response.clicked())
-    }
-}
 
-fn inside(rect: Rect, pos: Pos2, scale: f32) -> bool {
-    let v = pos - rect.center();
-    v.y.abs() <= rect.height() * 0.5
-        && (v.x + v.y * 18. / 89.).abs() <= rect.width() * 0.5 - scale * 9.
-}
-
-fn menu_scale(screen: Rect) -> f32 {
-    (screen.height() / 720.).min(screen.width() / 1100.)
-}
-
-fn shortcut(ctx: &Context) -> Option<Key> {
-    use crate::shortcuts::{Command as Cmd, consume};
-    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
-        return Some(Key::Escape);
-    }
-    for key in [Key::C, Key::B, Key::E, Key::W, Key::I] {
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key)) {
-            return Some(key);
-        }
-    }
-    [
-        Cmd::Primary,
-        Cmd::PrimaryAlt,
-        Cmd::Options,
-        Cmd::OptionsAlt,
-        Cmd::Play,
-        Cmd::PlayAlt,
-        Cmd::PlayThird,
-        Cmd::Exit,
-    ]
-    .into_iter()
-    .find_map(|cmd| consume(ctx, cmd).then(|| cmd.original_key()))
-}
-
-fn exit_dialog(ctx: &Context) -> bool {
-    let mut back = false;
-    let mut exit = false;
-    let modal = egui::Modal::new("ritsu-exit".into())
-        .frame(
-            egui::Frame::NONE
-                .fill(theme::SURFACE)
-                .corner_radius(10)
-                .inner_margin(24),
-        )
-        .show(ctx, |ui| {
-            ui.heading("Exit Ritsu?");
-            ui.add_space(12.);
-            ui.horizontal(|ui| {
-                back = theme::action(ui, "Back", false).clicked();
-                exit = ui
-                    .add(
-                        egui::Button::new("Exit")
-                            .fill(Color32::from_rgb(185, 44, 78))
-                            .min_size(vec2(90., 38.)),
-                    )
-                    .clicked();
-            });
-        });
-    if modal.should_close() || back {
-        return true;
-    }
-    if exit || shortcut(ctx) == Some(Key::Enter) {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        return true;
-    }
-    false
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn interrupted_motion_restarts_at_last_visible_position() {
-        let ctx = Context::default();
-        let sample = |time, target| {
-            let input = egui::RawInput {
-                time: Some(time),
-                ..Default::default()
-            };
-            let mut value = 0.;
-            let _ = ctx.run(input, |ctx| {
-                value = animate(ctx, egui::Id::new("row"), target, 0., 0.4, out_quint);
-            });
-            value
+        // The logo, over everything it touches.
+        let swell = if held {
+            animate(ctx, id.with("swell"), 0.93, 0., 1., out_quint)
+        } else {
+            let target = if on_logo { 1.07 } else { 1. };
+            animate(ctx, id.with("swell"), target, 0., 0.6, out_elastic)
         };
-        assert_eq!(sample(0., 0.), 0.);
-        assert_eq!(sample(0.1, 1.), 0.);
-        let mid = sample(0.3, 1.);
-        assert!((mid - 0.96875).abs() < 0.001);
-        assert_eq!(sample(0.31, 0.), mid);
-        assert_eq!(sample(0.72, 0.), 0.);
-        assert!(out_elastic(0.15) > 1.);
-    }
-
-    #[test]
-    fn overlay_escape_and_modified_keys_never_activate_the_menu() {
-        let ctx = Context::default();
-        let mut menu = Menu::default();
-        let mut frame = |key, modifiers, enabled| {
-            let input = egui::RawInput {
-                events: [true, false]
-                    .map(|pressed| egui::Event::Key {
-                        key,
-                        physical_key: None,
-                        pressed,
-                        repeat: false,
-                        modifiers,
-                    })
-                    .to_vec(),
-                ..Default::default()
-            };
-            let mut choice = Choice::None;
-            let _ = ctx.run(input, |ctx| choice = menu.show(ctx, enabled));
-            choice
+        let pulse = match home.beat.filter(|_| !still) {
+            Some(beat) => 1. + 0.022 * (1. - beat.phase.clamp(0., 1.)).powi(2),
+            None => 1.,
         };
-        assert_eq!(
-            frame(Key::Escape, egui::Modifiers::NONE, false),
-            Choice::None
-        );
-        assert_eq!(frame(Key::W, egui::Modifiers::CTRL, true), Choice::None);
-        assert_eq!(frame(Key::P, egui::Modifiers::NONE, true), Choice::None);
-        assert_eq!(
-            frame(Key::Escape, egui::Modifiers::NONE, false),
-            Choice::None
-        );
-        assert_eq!(frame(Key::P, egui::Modifiers::NONE, true), Choice::Play);
-    }
-
-    #[test]
-    fn back_collapses_then_asks_and_logo_reopens() {
-        let mut menu = Menu::default();
-        assert_eq!(menu.activate(None, Some(Key::Escape)), Choice::None);
-        assert!(menu.collapsed && !menu.confirming_exit());
-        assert_eq!(menu.activate(Some(Play), None), Choice::None);
-        assert_eq!(menu.activate(Some(Play), None), Choice::None);
-        assert_eq!(menu.page, Page::Play);
-        assert_eq!(menu.activate(Some(Solo), None), Choice::Play);
-        assert_eq!(menu.page, Page::Main);
-        menu.activate(None, Some(Key::Escape));
-        menu.activate(None, Some(Key::Escape));
-        assert!(menu.confirming_exit());
-    }
-
-    #[test]
-    fn workshops_open_from_home_and_settings_stay_available() {
-        let mut menu = Menu::default();
-        assert_eq!(menu.activate(Some(Edit), None), Choice::Editor);
-        assert_eq!(menu.activate(None, Some(Key::W)), Choice::None);
-        assert_eq!(menu.page, Page::Workshops);
-        assert_eq!(menu.activate(None, Some(Key::I)), Choice::InterfaceWorkshop);
-        assert_eq!(menu.page, Page::Main);
-        for key in [Key::W, Key::S] {
-            menu.activate(Some(Workshop), None);
-            assert_eq!(menu.activate(None, Some(key)), Choice::SkinWorkshop);
+        let swell = if still { 1. } else { swell * pulse };
+        let glow = motion::toggle(ctx, id.with("glow"), on_logo, 0.2);
+        let (at, side) = self.travel(ctx, true, center + pull, rest * swell);
+        let art = self.artwork.as_ref().expect("loaded above");
+        let disc = Rect::from_center_size(at, Vec2::splat(side * 0.97));
+        let shadow = Color32::from_black_alpha(119)
+            .lerp_to_gamma(Color32::from_rgba_unmultiplied(205, 176, 251, 136), glow);
+        Panel::new(Color32::from_rgb(33, 28, 48))
+            .rounded(disc.width() * 0.5)
+            .shadow(vec2(0., 0.6 * u * (1. - glow)), 2.4 * u, shadow)
+            .paint(&p, Region::new(disc));
+        art::sprite(&p, &art.circle, at, side, 0., Color32::WHITE);
+        let light = (self.music.glow * 0.16 + glow * 0.04) * 255.;
+        if light >= 1. {
+            let light = light as u8;
+            let tint = Color32::from_rgba_premultiplied(light, light, light, 0);
+            art::sprite(&p, &art.circle, at, side, 0., tint);
         }
-        menu.activate(Some(Workshop), None);
-        menu.activate(Some(Back), None);
-        assert_eq!(menu.page, Page::Main);
-        assert_eq!(menu.activate(None, Some(Key::S)), Choice::Settings);
-        assert_eq!(menu.activate(None, Some(Key::P)), Choice::None);
-        assert_eq!(menu.activate(None, Some(Key::Enter)), Choice::Play);
-        assert_eq!(menu.activate(None, Some(Key::Q)), Choice::None);
-        assert!(menu.confirming_exit());
-    }
 
-    #[test]
-    fn submenu_back_does_not_collapse_or_exit() {
-        let mut menu = Menu::default();
-        menu.activate(Some(Play), None);
-        menu.activate(None, Some(Key::Escape));
-        assert_eq!(menu.page, Page::Main);
-        assert!(!menu.collapsed && !menu.exit);
-        menu.activate(Some(Play), None);
-        menu.activate(Some(Back), None);
-        assert_eq!(menu.page, Page::Main);
-        assert!(!menu.collapsed && !menu.exit);
-    }
-
-    #[test]
-    fn play_submenu_opens_local_services() {
-        for (key, choice) in [
-            (Key::C, Choice::Collections),
-            (Key::Q, Choice::Queue),
-            (Key::B, Choice::Catalogue),
-        ] {
-            let mut menu = Menu::default();
-            menu.activate(Some(Play), None);
-            assert_eq!(menu.activate(None, Some(key)), choice);
+        self.words(&p, now, screen, u, home);
+        if !still {
+            self.music.fountains(&p, screen);
         }
-    }
-
-    #[test]
-    fn select_logo_ignores_disabled_clicks_and_transparent_corners() {
-        let ctx = Context::default();
-        let mut menu = Menu::default();
-        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.));
-        let logo = Rect::from_center_size(egui::pos2(1213., 689.), vec2(180., 180.));
-        let mut frame = |pos, pressed, enabled| {
-            let input = egui::RawInput {
-                screen_rect: Some(screen),
-                events: vec![
-                    egui::Event::PointerMoved(pos),
-                    egui::Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Primary,
-                        pressed,
-                        modifiers: egui::Modifiers::NONE,
-                    },
-                ],
-                ..Default::default()
-            };
-            let mut selected = false;
-            let _ = ctx.run(input, |ctx| {
-                egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE)
-                    .show(ctx, |ui| {
-                        selected = menu.select_logo(ui, logo, enabled);
-                    });
-            });
-            selected
-        };
-        frame(logo.center(), false, true);
-        for (pos, enabled, expected) in [
-            (logo.left_top() + vec2(3., 3.), true, false),
-            (logo.center(), false, false),
-            (logo.center(), true, true),
-        ] {
-            assert!(!frame(pos, true, enabled));
-            assert_eq!(frame(pos, false, enabled), expected);
-        }
-    }
-
-    #[test]
-    fn narrow_and_wide_windows_keep_slanted_hit_regions() {
-        for size in [vec2(640., 480.), vec2(1280., 720.), vec2(3440., 1440.)] {
-            let screen = Rect::from_min_size(egui::pos2(48., 21.), size);
-            let scale = menu_scale(screen);
-            let mid = screen.center() + vec2(-358., 19.) * scale;
-            let rect = Rect::from_center_size(mid, vec2(143., 89.) * scale);
-            assert!(screen.contains(rect.left_top() - vec2(48. * scale, 0.)));
-            assert!(!inside(rect, rect.left_top(), scale));
-            assert!(inside(rect, mid, scale));
-            assert!(inside(
-                rect,
-                rect.left_bottom() + vec2(4., -4.) * scale,
-                scale
+        let dark = self.leave.darkness(ctx, now, settings.exit_hold_ms);
+        if dark > 0. {
+            let cover = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Foreground,
+                egui::Id::new("ritsu-leaving"),
             ));
+            cover.rect_filled(ctx.screen_rect(), 0., Color32::BLACK.gamma_multiply(dark));
+        }
+
+        if let Some(item) = self.over.filter(|i| *i != Item::Logo) {
+            let rect = boxes
+                .iter()
+                .find(|b| b.0 == self.view && b.1 == item)
+                .map(|b| b.2)
+                .or_else(|| places.iter().find(|p| p.0 == item).and_then(|p| p.1));
+            if let Some(rect) = rect {
+                self.hint(ui, id.with((item, "hint")), rect, u, item);
+            }
+        }
+        let secondary = response.secondary_clicked();
+        if let Some(q) = pointer.filter(|_| secondary)
+            && let Some(item @ (Item::Resume | Item::Queue)) = self.over
+        {
+            kit::Menu::open(ctx, id.with((item, "menu")), q);
+            self.focus = None;
+        }
+        if response.clicked() && active {
+            click = click.or(match self.over {
+                None if self.view == View::Closed => Some(Item::Logo),
+                over => over,
+            });
+        }
+        (click, self.actions(ui, id, u))
+    }
+
+    fn lit(&self, item: Item) -> bool {
+        self.over == Some(item) || self.focus == Some(item)
+    }
+
+    /// The tip, and the title of a new song.
+    fn words(&mut self, p: &egui::Painter, now: f64, screen: Rect, u: f32, home: &Home<'_>) {
+        let ctx = p.ctx();
+        if !home.settings.menu_tips {
+            self.tip = None;
+        }
+        if let Some(tip) = &self.tip {
+            let age = (now - tip.start) as f32;
+            let letters = tip.text.chars().filter(|c| *c != '*').count();
+            let opacity = tips::opacity(age, letters);
+            if opacity > 0. {
+                let mut p = p.clone();
+                p.set_opacity(opacity);
+                let scale = if motion::reduced(ctx) {
+                    1.
+                } else {
+                    0.9 + 0.1 * tips::rise(age)
+                };
+                draw::tip(&p, screen, u, scale, &tip.text);
+            }
+            if tips::over(age, letters) {
+                self.tip = None;
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(
+                    if opacity > 0. && opacity < 1. { 0 } else { 100 },
+                ));
+            }
+        }
+        if let Some(start) = self.song_start {
+            let t = (now - start) as f32 / SONG;
+            if t >= 1. {
+                self.song_start = None;
+            } else {
+                let mut p = p.clone();
+                p.set_opacity((t / 0.08).min((1. - t) / 0.16).clamp(0., 1.));
+                draw::song(&p, screen, u, home.song);
+                ctx.request_repaint();
+            }
         }
     }
+
+    fn hint(&self, ui: &Ui, id: egui::Id, rect: Rect, u: f32, item: Item) {
+        let text = draw::hint(ui.ctx(), item);
+        let hit = Press {
+            response: ui.interact(rect, id, Sense::hover()),
+            hover: 0.,
+            held: 0.,
+            clicked: false,
+            secondary: false,
+            focused: false,
+        };
+        kit::tip(ui, &hit, u, &text);
+    }
+
+    /// What a right click on a card offers.
+    fn actions(&self, ui: &Ui, id: egui::Id, u: f32) -> Choice {
+        use kit::Entry;
+        let owner = |item: Item| id.with((item, "menu"));
+        let resume = [
+            Entry::new("Play", drawing::PLAY),
+            Entry::new("Show in Song Select", drawing::NOTE),
+            Entry::new("Add to the queue", drawing::QUEUE),
+        ];
+        match kit::Menu::show(ui, owner(Item::Resume), u, &resume) {
+            Some(0) => return Choice::Continue(Resume::Play),
+            Some(1) => return Choice::Continue(Resume::Reveal),
+            Some(_) => return Choice::Continue(Resume::Queue),
+            None => {}
+        }
+        let queue = [
+            Entry::new("Play the next one", drawing::PLAY),
+            Entry::new("Show the queue", drawing::QUEUE),
+            Entry::new("Clear the queue", drawing::TRASH).danger(),
+        ];
+        match kit::Menu::show(ui, owner(Item::Queue), u, &queue) {
+            Some(0) => Choice::PlayQueue,
+            Some(1) => Choice::ShowQueue,
+            Some(_) => Choice::ClearQueue,
+            None => Choice::None,
+        }
+    }
+}
+
+/// A key pressed once, not held, without modifiers.
+fn once(ctx: &Context, key: Key) -> bool {
+    ctx.input_mut(|i| {
+        let pressed = i.events.iter().any(|event| {
+            matches!(event, Event::Key { key: k, pressed: true, repeat: false, modifiers, .. }
+                if *k == key && modifiers.is_none())
+        });
+        pressed && i.consume_key(Modifiers::NONE, key)
+    })
+}
+
+/// Any key but the ones that already do something everywhere. It is used up.
+fn any_key(ctx: &Context) -> bool {
+    ctx.input_mut(|i| {
+        let mut found = false;
+        i.events.retain(|event| match event {
+            Event::Key {
+                key,
+                pressed: true,
+                repeat: false,
+                modifiers,
+                ..
+            } if !modifiers.alt && !modifiers.ctrl && !modifiers.command => {
+                let name = key.name();
+                let function = name.len() > 1
+                    && name.starts_with('F')
+                    && name[1..].chars().all(|c| c.is_ascii_digit());
+                let plain = !function && *key != Key::Escape;
+                found |= plain;
+                !plain
+            }
+            _ => true,
+        });
+        found
+    })
 }

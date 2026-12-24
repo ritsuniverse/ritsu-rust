@@ -1,4 +1,5 @@
-//! Only Alt+wheel controls master volume. Preserve Ctrl+wheel and AltGr for the UI.
+//! Alt+wheel controls master volume, and the wheel alone over the main menu.
+//! Preserve Ctrl+wheel and AltGr for the UI.
 use super::{atomic, settings, App, Audio, Context};
 use egui::{Event, Id, MouseWheelUnit};
 use std::{
@@ -15,6 +16,7 @@ pub(super) fn capture(ctx: &Context, input: &mut egui::RawInput) {
         return;
     }
     let mut steps = Vec::new();
+    let menu = ritsu_client::wheel_sets_volume(ctx);
     input.events.retain(|e| {
         let Event::MouseWheel {
             unit,
@@ -24,7 +26,13 @@ pub(super) fn capture(ctx: &Context, input: &mut egui::RawInput) {
         else {
             return true;
         };
-        if m.shift || m.mac_cmd || m.ctrl || !m.alt || !delta.y.is_finite() || delta.y == 0. {
+        if m.shift
+            || m.mac_cmd
+            || m.ctrl
+            || !(m.alt || menu)
+            || !delta.y.is_finite()
+            || delta.y == 0.
+        {
             return true;
         }
         steps.push(match unit {
@@ -194,6 +202,45 @@ mod tests {
         assert!((v - 0.972).abs() < 0.0001);
         assert!((w.adjust(v, vec![1.], now + Duration::from_millis(151)) - 0.982).abs() < 0.0001);
         assert_eq!(w.adjust(v, vec![100.], now + Duration::from_secs(1)), 1.);
+    }
+    #[test]
+    fn plain_wheel_over_the_main_menu_changes_the_volume() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().into(), None).unwrap();
+        app.ui.home();
+        let ctx = Context::default();
+        let wheel = |ctx: &Context| {
+            let mut raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280., 720.),
+                )),
+                ..Default::default()
+            };
+            raw.events.push(Event::MouseWheel {
+                unit: MouseWheelUnit::Line,
+                delta: egui::vec2(0., 1.),
+                modifiers: egui::Modifiers::NONE,
+            });
+            capture(ctx, &mut raw);
+            raw
+        };
+        for _ in 0..2 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                app.draw(ctx);
+            });
+        }
+        assert!(wheel(&ctx).events.is_empty());
+        assert!(ctx.data_mut(|d| d.remove_temp::<Vec<f32>>(id())).is_some());
+        // Lists keep their wheel everywhere else.
+        app.ui.reveal_map();
+        for _ in 0..2 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                app.draw(ctx);
+            });
+        }
+        assert_eq!(wheel(&ctx).events.len(), 1);
+        assert!(ctx.data_mut(|d| d.remove_temp::<Vec<f32>>(id())).is_none());
     }
     #[test]
     fn master_preserves_other_saved_preferences_on_close() {

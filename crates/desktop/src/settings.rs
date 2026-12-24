@@ -47,6 +47,7 @@ pub fn validate(s: &Settings) -> Result<(), String> {
         || s.keys.iter().any(|k| !ritsu_framework::keyboard::valid(*k))
         || !(1..=50).contains(&s.key_debounce_ms)
         || !(-300..=300).contains(&s.offset_ms)
+        || s.exit_hold_ms > 500
         || !(0.25..=3.).contains(&s.sensitivity)
         || !(50..=100).contains(&s.playfield_scale)
         || !(0.0..=1.).contains(&s.hitsound_separation)
