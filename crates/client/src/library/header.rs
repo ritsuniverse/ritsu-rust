@@ -123,7 +123,7 @@ impl SearchIndex {
                 more.id.with("focus"),
                 f32::from(active || more.hovered()),
                 0.12,
-                crate::menu::out_quint,
+                ritsu_framework::ui::motion::out_quint,
             );
             if chrome.is_some_and(Chrome::printed_more) {
                 if intensity > 0. {

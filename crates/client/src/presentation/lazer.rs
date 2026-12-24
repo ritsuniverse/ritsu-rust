@@ -5,13 +5,13 @@
 //! osu! unit measures 0.889. `s` converts them to points.
 use crate::carousel::star_color;
 use crate::controls::{self, Icon, plate};
-use crate::menu::{animate, out_quint};
 use egui::epaint::{Mesh, TextureId, Vertex};
 use egui::{
     Align2, Color32, Context, FontFamily, FontId, Id, Painter, Pos2, Rect, Response, Sense, Stroke,
     StrokeKind, TextureHandle, Ui, Vec2, pos2, vec2,
 };
 use ritsu_contracts::MapInfo;
+use ritsu_framework::ui::motion::{animate, out_quint};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 // OverlayColourProvider, Blue scheme (hue 200).

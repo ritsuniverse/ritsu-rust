@@ -91,7 +91,9 @@ impl Client {
                         egui::Id::new("stable"),
                         0.3,
                     );
-                    ui.multiply_opacity(crate::menu::out_quint(age / 0.3).max(0.001));
+                    ui.multiply_opacity(
+                        ritsu_framework::ui::motion::out_quint(age / 0.3).max(0.001),
+                    );
                 }
                 if blocked {
                     ui.disable();
@@ -686,7 +688,7 @@ impl Client {
                         response.id,
                         f32::from(response.hovered()),
                         0.13,
-                        crate::menu::out_quint,
+                        ritsu_framework::ui::motion::out_quint,
                     );
                     let row = row.translate(vec2(12. * scale * t, 0.));
                     let p = ui.painter();
@@ -1207,7 +1209,9 @@ impl Client {
                 0.6,
             );
             let mut score_p = p.clone();
-            score_p.multiply_opacity(crate::menu::out_quint((elapsed / 0.2).min(1.)));
+            score_p.multiply_opacity(ritsu_framework::ui::motion::out_quint(
+                (elapsed / 0.2).min(1.),
+            ));
             let shift = 30. * u * (classic::motion::out_back((elapsed / 0.4).min(1.)) - 1.);
             let row = row.translate(vec2(shift, 0.));
             if shown {
@@ -1220,8 +1224,10 @@ impl Client {
                 classic::score(&score_p, &kind, row, u, "No records yet!", "");
             } else {
                 let mut empty = p.clone();
-                empty.multiply_opacity(crate::menu::out_quint((elapsed / 0.3).min(1.)));
-                let zoom = 0.9 + 0.1 * crate::menu::out_quint(elapsed / 0.6);
+                empty.multiply_opacity(ritsu_framework::ui::motion::out_quint(
+                    (elapsed / 0.3).min(1.),
+                ));
+                let zoom = 0.9 + 0.1 * ritsu_framework::ui::motion::out_quint(elapsed / 0.6);
                 classic::no_records(&empty, &kind, panel, u, zoom, "No records set!");
             }
             if !shown && map.best > 0 {
@@ -1244,7 +1250,7 @@ impl Client {
                     ui.id().with("score-hover"),
                     f32::from(hovered),
                     if hovered { 0.1 } else { 0.25 },
-                    crate::menu::out_quint,
+                    ritsu_framework::ui::motion::out_quint,
                 );
                 score_p.rect_filled(row, 2. * u, Color32::from_white_alpha((25. * glow) as u8));
             }

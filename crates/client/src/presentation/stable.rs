@@ -8,13 +8,13 @@
 pub(crate) mod motion;
 use super::lazer::{self, Cover, Motion, Type, line, over, strip};
 use crate::controls::{self, Icon, plate};
-use crate::menu::{out_elastic, out_quint};
 use crate::select_skin::{Button, Image, Part, Sources};
 use egui::{
     Align2, Color32, Context, FontId, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui,
     Vec2, pos2, vec2,
 };
 use ritsu_contracts::MapInfo;
+use ritsu_framework::ui::motion::{out_elastic, out_quint};
 
 // StableCarouselPanel.
 const NOT_PLAYED: Color32 = Color32::from_rgb(235, 73, 153);

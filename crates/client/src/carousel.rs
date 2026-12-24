@@ -1,10 +1,10 @@
 //! Song Select. Only the open set contributes variable-height content.
 //! Keep collapsed coordinates so changing selection never rebuilds the list.
 use crate::library::SearchIndex;
-use crate::menu::{animate, out_quint};
 use crate::presentation::stable::motion as classic;
 use egui::{Key, Rect, Ui, pos2, vec2};
 use ritsu_contracts::{Action, MapInfo, View};
+use ritsu_framework::ui::motion::{animate, out_quint};
 use std::collections::HashMap;
 use std::ops::Range;
 

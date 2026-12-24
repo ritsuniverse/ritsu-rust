@@ -2,12 +2,12 @@
 //! FormCheckBox and RoundedButton (MIT).
 use super::overlay::{self, ROW, SOFT, font, line, unit};
 use crate::controls::{Icon, icon_scaled};
-use crate::menu::{animate, out_quint};
 use crate::theme::TEXT;
 use egui::{
     Color32, CursorIcon, Id, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui,
     WidgetInfo, WidgetType, pos2, vec2,
 };
+use ritsu_framework::ui::motion::{animate, out_quint};
 
 const CARD: Color32 = Color32::from_rgb(57, 51, 77);
 const CARD_HOVER: Color32 = Color32::from_rgb(61, 46, 107);

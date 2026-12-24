@@ -260,13 +260,13 @@ impl SettingsPanel {
                 }
                 let u = overlay::unit(ui.ctx());
                 // The editor slides in from the right, the settings return from the left.
-                let t = crate::menu::animate(
+                let t = ritsu_framework::ui::motion::animate(
                     ui.ctx(),
                     egui::Id::new("settings-pane"),
                     if self.pane { 1. } else { 0. },
                     0.,
                     0.3,
-                    crate::menu::out_quint,
+                    ritsu_framework::ui::motion::out_quint,
                 );
                 let (shift, opacity) = if self.pane { (1. - t, t) } else { (-t, 1. - t) };
                 let area = body.translate(egui::vec2(shift * 60. * u, 0.));

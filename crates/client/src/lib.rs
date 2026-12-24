@@ -55,7 +55,7 @@ pub use skin::{
 };
 mod carousel;
 mod collections;
-pub mod controls;
+pub use ritsu_framework::ui::controls;
 mod intermission;
 pub mod native_play;
 pub use intermission::pause_menu;

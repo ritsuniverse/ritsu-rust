@@ -1,6 +1,6 @@
 //! Shared controls for Ritsu's desktop editors. Based on Ritsu's C#
 //! WorkshopListRow, WorkshopCategoryList and Argon footer (MIT).
-use crate::theme::*;
+use super::{Gradient, Panel, Region, colors::*, paint::*};
 use egui::{
     Align2, Color32, CursorIcon, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2,
     vec2,
@@ -273,75 +273,14 @@ pub fn caption(ui: &Ui, r: Rect, label: &str, size: f32, color: Color32) {
 /// A rounded parallelogram. Only the plate is transformed, keeping text upright.
 /// The rect includes the slant, so adjacent controls never overlap.
 pub fn plate(p: &egui::Painter, r: Rect, top: Color32, bottom: Color32) {
-    if !r.is_positive() {
-        return;
+    let mut panel = Panel::new(top);
+    if top != bottom {
+        panel = panel.gradient(Gradient::vertical(top, bottom));
     }
-    p.add(egui::Shape::mesh(plate_mesh(
-        r,
-        top,
-        bottom,
-        p.pixels_per_point(),
-    )));
-}
-
-fn plate_mesh(r: Rect, top: Color32, bottom: Color32, dpi: f32) -> egui::Mesh {
-    let dx = (r.height() * 0.18).min(r.width() * 0.3);
-    let shear = dx / r.height();
-    let feather = (1. / dpi).min(r.height()).min(r.width() - dx);
-    let radius = (r.height() * 0.15)
-        .max(feather * 0.65)
-        .min((r.width() - dx).min(r.height()) * 0.5);
-    let inner = r.with_max_x(r.right() - dx).shrink(radius);
-    let steps = ((radius * dpi).sqrt() * 2.).ceil().clamp(2., 16.) as usize;
-    let mut path = egui::epaint::tessellator::Path::default();
-    path.reserve(4 * (steps + 1));
-    for (i, c) in [
-        inner.left_top(),
-        inner.right_top(),
-        inner.right_bottom(),
-        inner.left_bottom(),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        for j in 0..=steps {
-            let a = std::f32::consts::FRAC_PI_2 * (i as f32 + 2. + j as f32 / steps as f32);
-            let d = egui::Vec2::angled(a);
-            let mut v = c + d * radius;
-            v.x += shear * (r.bottom() - v.y);
-            // Inverse transpose of the shear keeps the coverage ramp perpendicular.
-            path.add_point(v, vec2(d.x, d.y + shear * d.x).normalized());
-        }
-    }
-    let mut mesh = egui::Mesh::default();
-    path.fill(feather, Color32::WHITE, &mut mesh);
-    for vertex in &mut mesh.vertices {
-        if vertex.color != Color32::TRANSPARENT {
-            let t = ((vertex.pos.y - r.top()) / r.height()).clamp(0., 1.);
-            vertex.color = top.lerp_to_gamma(bottom, t);
-        }
-    }
-    mesh
-}
-
-#[test]
-fn slanted_controls_have_one_physical_pixel_of_coverage() {
-    for dpi in [1., 1.25, 2.] {
-        let r = Rect::from_min_size(Pos2::ZERO, vec2(120., 34.));
-        let mesh = plate_mesh(r, PINK, TEXT, dpi);
-        let edge = mesh
-            .vertices
-            .iter()
-            .find(|v| v.color == Color32::TRANSPARENT)
-            .unwrap();
-        let distance = mesh
-            .vertices
-            .iter()
-            .filter(|v| v.color.a() > 0)
-            .map(|v| v.pos.distance(edge.pos))
-            .fold(f32::INFINITY, f32::min);
-        assert!((distance * dpi - 1.).abs() < 0.001);
-    }
+    panel
+        .sheared((r.height() * 0.18).min(r.width() * 0.3))
+        .rounded(r.height() * 0.15)
+        .paint(p, Region::new(r));
 }
 
 pub fn heading(ui: &mut Ui, title: &str, summary: &str, symbol: Icon, accent: Color32) {

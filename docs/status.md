@@ -2,6 +2,15 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.1 · Composants communs · 24 décembre 2026
+
+> Auteur : claude
+
+- Le code visuel sans donnée de jeu quitte client pour `framework/src/ui` : layout, panel, text, controls, paint, motion. `client/src/theme.rs` ne garde que le terrain de jeu.
+- `Panel` dessine toutes les surfaces : coins par angle, inclinaison, dégradé à quatre repères, image recadrée, contour intérieur ou extérieur, ombre. Triangles à bord adouci, sans shader propre à un moteur. Les plaques inclinées existantes passent aussi par lui.
+- Galerie : `cargo run --release -p ritsu-client --example gallery`. Vulkan et Direct3D 11 donnent la même image à 1280 × 800, écart maximal de 3 sur 255 par canal (RTX 3060 portable).
+- Aucun écran du jeu n’est refait. Reste dans 4.1 : la police Nunito et le japonais (carrés vides dans la galerie), la navigation au clavier, les listes, curseurs et panneaux de maps définitifs.
+
 ## Retours Song Select · 24 décembre 2026
 
 - Le groupe de la difficulté sélectionnée reste ouvert. Settings → Menus → Expand all groups in Song Select rétablit l’affichage complet. Le tri ou regroupement par difficulté affiche directement les difficultés. Les cartes Lazer visibles utilisent aussi le cache de miniatures.

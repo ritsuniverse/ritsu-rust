@@ -1,8 +1,8 @@
 //! Timing of Ritsu's StableCarouselPanel, LegacyLeaderboard and LegacyGroupTabs.
 //! Coordinates are logical pixels. The caller scales the moving rect once, for
 //! both painting and pointer input.
-use crate::menu::{animate, out_expo, out_quint};
 use egui::{Context, Id};
+use ritsu_framework::ui::motion::{animate, out_expo, out_quint};
 
 pub(crate) fn begin(ctx: &Context, enabled: bool) {
     ctx.data_mut(|d| d.insert_temp(Id::new("stable-motion"), enabled));

@@ -3,13 +3,13 @@
 //! Its lengths are in a 768-unit-high space, converted to points by `unit`.
 use super::{Category, SettingsPanel};
 use crate::controls::{self, Icon};
-use crate::menu::{animate, out_quint};
 use crate::presentation::lazer::{BOLD, REGULAR};
 use crate::theme::TEXT;
 use egui::{
     Align2, Color32, Context, FontFamily, FontId, Id, Painter, Rect, Sense, TextStyle, Ui, pos2,
     vec2,
 };
+use ritsu_framework::ui::motion::{animate, out_quint};
 
 const PANEL: Color32 = Color32::from_rgb(26, 26, 54);
 const SIDE: Color32 = Color32::from_rgb(35, 34, 45);

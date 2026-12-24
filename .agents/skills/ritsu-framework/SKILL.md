@@ -11,13 +11,24 @@ Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guid
 
 | Besoin | Point de départ | Exemple en production |
 | --- | --- | --- |
-| Espacement, grille, jauge, texte ancré | [Region, Track, Panel, Text et colors](../../../crates/framework/src/ui.rs) | [HUD](../../../crates/client/src/gameplay/hud.rs) |
-| Bouton, onglet, recherche, liste déroulante, pied de page | [controls](../../../crates/client/src/controls.rs) et [theme](../../../crates/client/src/theme.rs) | [Galerie](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
+| Espacement, grille, jauge, texte ancré | [Region, Track, Text et colors](../../../crates/framework/src/ui/mod.rs) | [HUD](../../../crates/client/src/gameplay/hud.rs) |
+| Surface droite ou inclinée, dégradé, image, contour, ombre, clic sur la forme | [Panel, Gradient, Picture](../../../crates/framework/src/ui/panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
+| Animation qui reprend en cours de route | [motion](../../../crates/framework/src/ui/motion.rs) | [Menu](../../../crates/client/src/menu.rs) |
+| Bouton, onglet, recherche, liste déroulante, pied de page | [controls](../../../crates/framework/src/ui/controls.rs) et [paint](../../../crates/framework/src/ui/paint.rs) | [Skin Workshop](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
 | Fond, texture ou arbre de drawables | [scene](../../../crates/framework/src/scene.rs), adaptateur scene_egui | [Scène du client](../../../crates/client/src/scene.rs) |
 | Liste de maps, sélection, regroupement | [Carousel](../../../crates/client/src/carousel.rs), puis [paint](../../../crates/client/src/carousel/paint.rs) | presentation/lazer.rs et presentation/stable.rs dans crates/client/src |
 | Navigation, paramètres et actions | [Client](../../../crates/client/src/lib.rs), [contrats](../../../crates/contracts/src/lib.rs) | [Top bar](../../../crates/client/src/topbar.rs), [desktop](../../../crates/desktop/src/main.rs) |
 
-Conserver les règles de jeu dans core. Placer une variante commune à plusieurs écrans dans controls ou theme. Extraire dans framework une primitive indépendante des beatmaps, des profils et des skins Ritsu. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
+Conserver les règles de jeu dans core. Ensuite, une seule question : ce code sait-il ce qu’est une beatmap, un profil, un score ou un skin ?
+
+| Réponse | Place |
+| --- | --- |
+| Non : forme, texte, couleur, animation, bouton, liste, curseur, fenêtre flottante | framework, sous `ui` |
+| Oui, et plusieurs écrans l’utilisent : panneau de map, étoiles, mod, ligne de score, ligne de file | client, composant partagé |
+| Oui, un seul écran | client, module de cet écran |
+| Fichiers, profil sur disque, réseau | desktop |
+
+Un composant du framework reçoit des textes, des couleurs et des nombres, jamais `MapInfo` ni `Settings`. Dessiner toute surface avec Panel, sans nouveau maillage dans un écran. `slanted()` donne l’angle de Ritsu, et le rectangle comprend l’inclinaison. Tester le clic avec `Panel::contains`. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
 
 ## Composer et brancher
 
@@ -44,6 +55,8 @@ if crate::controls::tab_at(ui, ranking.rect, "Ranking", !*show_details).clicked(
 - Pour une transition, examiner menu.rs avant d’ajouter une animation. Vérifier la reprise en cours de mouvement, la réduction des animations et le survol dans les dimensions finales. Changer de présentation ou de filtre ne doit pas redémarrer une piste inchangée.
 
 ## Vérifier et enrichir
+
+Comparer un composant avec l’aperçu 4.0 dans la galerie : `cargo run --release -p ritsu-client --example gallery`. Ajouter un chemin PNG enregistre la page et quitte. `RITSU_RENDERER=auto` ou `dx11` choisit le moteur : vérifier les deux.
 
 Tester le composant puis son usage. Pour le carrousel, commencer par `cargo test --release --locked -p ritsu-client carousel`. Pour un changement de routage, vérifier également ritsu-desktop. Faire `cargo fmt --all -- --check` et suivre les contrôles du README. Distinguer tests automatisés et observation en jeu. Selon la surface touchée, contrôler fenêtre étroite et plein écran, clavier et souris, liste vide et chargée, Stable et Lazer, skin intégré et skin importé.
 
