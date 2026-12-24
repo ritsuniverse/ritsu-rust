@@ -29,19 +29,10 @@ impl Replay {
                 (chart, frames, None)
             }
             [map, replay] => {
-                let chart = Chart::load_with_media(map, Some((PathBuf::new(), None)))?;
-                let file = std::fs::File::open(replay).map_err(|e| e.to_string())?;
-                if file.metadata().map_err(|e| e.to_string())?.len() > 96_000_000 {
-                    return Err("Replay too large".into());
-                }
-                let record: Record = serde_json::from_reader(std::io::BufReader::new(file))
-                    .map_err(|e| e.to_string())?;
-                if record.map != chart.id || record.version != 2 {
-                    return Err("Expected a matching Ritsu v2 replay".into());
-                }
+                let (chart, record) = Record::load_chart(map, replay)?;
                 (chart, record.frames, Some(record.last))
             }
-            _ => return Err("Expected a map and an optional v2 replay".into()),
+            _ => return Err("Expected a map and an optional v2/v3 replay".into()),
         };
         if frames.is_empty()
             || frames.windows(2).any(|p| p[0].ms > p[1].ms)
@@ -219,8 +210,9 @@ pub fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(2);
     let (renderer, backend) = match args.next().as_deref().and_then(|s| s.to_str()) {
         Some("vulkan") => (RendererPreference::Vulkan, "Vulkan"),
+        Some("dx11") => (RendererPreference::DirectX11, "Dx11"),
         Some("dx12") => (RendererPreference::DirectX12, "Dx12"),
-        _ => return Err("Expected vulkan or dx12".into()),
+        _ => return Err("Expected vulkan, dx11 or dx12".into()),
     };
     let output = PathBuf::from(args.next().ok_or("Missing output file")?);
     let cap = if std::env::args_os()
@@ -337,7 +329,7 @@ pub fn run() -> Result<(), String> {
         if diagnostics.is_some() {
             focused = ctx.input(|i| i.focused);
         }
-        replay.app.game.sounds.clear();
+        replay.app.game.clear_sounds();
         replay.app.advance_replay(ms.min(replay.end_ms));
         if start.is_some() && ms >= replay.end_ms {
             return finish(samples.report(&replay, size, diagnostics.as_ref()));
@@ -445,7 +437,7 @@ pub fn capture() -> Result<(), String> {
             }
             if !pending {
                 let ms = (f64::from(index) * 1000. / 30.).min(replay.end_ms);
-                replay.app.game.sounds.clear();
+                replay.app.game.clear_sounds();
                 replay.app.advance_replay(ms);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
                 requested = Instant::now();
@@ -477,6 +469,8 @@ mod tests {
         Replay::load(dir.path(), std::slice::from_ref(&map)).unwrap();
         let mut record = Record {
             version: 2,
+            mods: Some(0),
+            config: None,
             map: run.app.chart.unwrap().id.clone(),
             best: 0,
             last: run.expected.stats.score,

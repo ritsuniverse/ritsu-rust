@@ -77,6 +77,9 @@ impl Panel {
         let Some(editor) = p.editor.as_deref_mut() else {
             section(ui, "Scorebar");
             ui.label(p.editor_error);
+            if self.export_revision.is_some() {
+                ui.add_enabled_ui(!self.original, |ui| self.legacy_copy(ui, intent));
+            }
             return;
         };
         ui.add_enabled_ui(!self.original, |ui| {
@@ -96,16 +99,20 @@ impl Panel {
                     p.sources.progress_group = linked.then_some(g.id());
                 }
             }
-            section(ui, "Legacy copy");
-            ui.text_edit_singleline(&mut self.export_name);
-            if button(ui, "Open exports folder", false).clicked() {
-                *intent = Intent::OutputFolder;
-            }
-            ui.colored_label(
-                SECONDARY,
-                "Only the artwork is baked into the copy. HUD transforms and links stay in Ritsu.",
-            );
+            self.legacy_copy(ui, intent);
         });
+    }
+
+    fn legacy_copy(&mut self, ui: &mut Ui, intent: &mut Intent) {
+        section(ui, "Legacy copy");
+        ui.text_edit_singleline(&mut self.export_name);
+        if button(ui, "Open exports folder", false).clicked() {
+            *intent = Intent::OutputFolder;
+        }
+        ui.colored_label(
+                SECONDARY,
+                "Exports artwork, images, fonts and sounds. Animations use the skin’s frame rate. HUD edits, links and C# edits stay in Ritsu.",
+            );
     }
 
     pub(super) fn interact_art(

@@ -10,15 +10,20 @@ pub enum Intro {
     Running {
         anchor: Instant,
         start: f64,
+        rate: f64,
     },
-    Paused(f64),
+    Paused(f64, f64),
 }
 
 impl Intro {
     pub fn new(chart: &Chart, now: Instant) -> Self {
         let start = (chart.objects[0].start - chart.preempt.max(2000.)).min(0.);
         if start < 0. {
-            Self::Running { anchor: now, start }
+            Self::Running {
+                anchor: now,
+                start,
+                rate: chart.config.rate(),
+            }
         } else {
             Self::Off
         }
@@ -29,25 +34,38 @@ impl Intro {
     }
 
     pub fn pause(&mut self, now: Instant) {
-        if let Self::Running { anchor, start } = *self {
+        if let Self::Running {
+            anchor,
+            start,
+            rate,
+        } = *self
+        {
             // If pause arrives just before the handoff frame, keep audio
             // stopped and perform the handoff on the first resumed tick.
-            *self = Self::Paused((start + elapsed(anchor, now)).min(0.));
+            *self = Self::Paused((start + elapsed(anchor, now) * rate).min(0.), rate);
         }
     }
 
     pub fn resume(&mut self, now: Instant) {
-        if let Self::Paused(start) = *self {
-            *self = Self::Running { anchor: now, start };
+        if let Self::Paused(start, rate) = *self {
+            *self = Self::Running {
+                anchor: now,
+                start,
+                rate,
+            };
         }
     }
 
     pub fn tick(&mut self, now: Instant) -> Option<f64> {
         match *self {
             Self::Off => None,
-            Self::Paused(ms) => Some(ms),
-            Self::Running { anchor, start } => {
-                let ms = start + elapsed(anchor, now);
+            Self::Paused(ms, _) => Some(ms),
+            Self::Running {
+                anchor,
+                start,
+                rate,
+            } => {
+                let ms = start + elapsed(anchor, now) * rate;
                 if ms < 0. {
                     Some(ms)
                 } else {
@@ -80,6 +98,7 @@ mod tests {
         let at = |ms| base + Duration::from_millis(ms);
         assert!(!Intro::new(&chart, base).active());
         chart.objects[0].start = 300.;
+        chart.objects[0].combo_start = 300.;
         chart.preempt = 1200.;
         let mut intro = Intro::new(&chart, base);
         let mut game = Game::prepared(&chart);
@@ -101,7 +120,7 @@ mod tests {
                 ..Default::default()
             };
             assert_eq!(
-                crate::live::time(&settings, 0., 5000.),
+                crate::live::time(&settings, 0., &chart, 1.),
                 (-offset_ms).max(0) as f64
             );
         }
@@ -113,5 +132,12 @@ mod tests {
         assert_eq!(retry.tick(at(7100)), None);
         chart.preempt = 2500.;
         assert_eq!(Intro::new(&chart, base).tick(base), Some(-2200.));
+        chart.config.mods = ritsu_contracts::mods::DT;
+        let mut fast = Intro::new(&chart, base);
+        fast.pause(at(400));
+        fast.resume(at(900));
+        assert_eq!(fast.tick(at(1000)), Some(-1450.));
+        chart.config.mods = ritsu_contracts::mods::HT;
+        assert_eq!(Intro::new(&chart, base).tick(at(1000)), Some(-1450.));
     }
 }

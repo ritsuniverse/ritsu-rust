@@ -2,6 +2,135 @@
 
 > Auteur : codex · 2026-12-20
 
+## Retours Song Select · 24 décembre 2026
+
+- Le groupe de la difficulté sélectionnée reste ouvert. Settings → Menus → Expand all groups in Song Select rétablit l’affichage complet. Le tri ou regroupement par difficulté affiche directement les difficultés. Les cartes Lazer visibles utilisent aussi le cache de miniatures.
+- Dans Ranking, Current profile affiche le profil actif et All profiles le meilleur score de chaque profil local. Global reste indisponible hors ligne.
+- La recherche de beatmaps reste dans la barre supérieure. Depuis Home, Workshop (W) ouvre Skin Workshop (W ou S) et Interface Workshop (I). Play conserve Solo et Retour. Les raccourcis du menu passent en infobulle.
+- Le changement de mode conserve la piste si le chemin audio reste identique. Pendant le recalcul, les anciennes lignes sont temporairement en lecture seule. Le décodage prend aussi en charge MP4/AAC et FLAC.
+- Cliquer sur Skip intro ou utiliser Ctrl+Entrée pour les longs départs. Skip break respecte les préférences de confirmation. Les intervalles vides de 10 s ou plus entre objets complètent les pauses déclarées. Le curseur suit le pointeur pendant la transition vers la simulation.
+- Vérification interactive à faire sur les quatre modes. Guide de développement [ritsu-framework](../.agents/skills/ritsu-framework/SKILL.md).
+
+## 3.16 · Fin de portage du MVP local
+
+- Settings → Library → Import files accepte plusieurs .osu, .osz, .osk, .osr et .orr. Fermer Settings pour ouvrir les fichiers. Même file que le glisser-déposer, replays après les autres fichiers. Quitter une lecture pour traiter la suivante.
+- Settings → Menus règle la visibilité initiale des conversions. Les filtres explicites de Song Select et les mods Mania exigeant une conversion restent prioritaires. Dans la palette, `/hide` masque la difficulté sélectionnée pour ce profil et ce mode. `/restore maps` ou Maintenance réaffiche toutes les difficultés du profil. La file, les collections et les fichiers source restent intacts.
+- Settings → Gameplay permet de demander une seconde activation de Retry ou Quit dans le menu après 60 secondes de map depuis le premier objet. Fenêtre de 5 secondes. Désactivé par défaut. Les raccourcis directs restent immédiats.
+- Durant une pause musicale déclarée, cliquer sur Skip break ou appuyer sur Ctrl + Entrée. Confirmer dans les 2,5 secondes sauf si la confirmation simple est activée. Par défaut, garder deux secondes de reprise adaptées à la vitesse et exiger plus de deux secondes de gain. Le saut direct vise la fin de la pause. Réservé au jeu hors replay, avec un intervalle sans objet et au moins 300 ms avant le prochain objet. La relecture garde le temps original de la map.
+- Settings → Local profiles → Local profile playtime method choisit la longueur jouable ou la durée hors pauses. Profile → Statistics → Calculate playtime vérifie les fichiers accessibles, tient compte de la vitesse constante et signale les scores impossibles à résoudre. Estimation de la durée des maps enregistrées, indépendante du temps réel passé en pause, des retries ou des sauts.
+
+[Inventaire C# et parcours de validation](audit-mvp-316.md)
+
+## 3.15 · Intégrations et ateliers
+
+- Dans la palette, `/recommend` propose des difficultés standard non jouées proches du niveau moyen des parties du profil. Depuis le catalogue, « Look for similar » ouvre BoBERT avec l’identifiant public de la difficulté sélectionnée.
+- Le catalogue partage le choix de source, de contenus explicites et de vidéo avec Library. La sélection multiple est limitée à la page. Les téléchargements se suivent, la fermeture ou une erreur interrompt la suite. Les vidéos sont stockées sans lecture.
+- Settings → Twitch active la lecture anonyme d’un canal. Après application, Tab → Twitch requests permet de valider, écarter ou chercher les demandes. Aucun téléchargement automatique, compte, réponse ou jeton.
+- Éditeur → Mapperatorinator propose une installation locale sur demande avec Python 3.10, la génération CPU dans les quatre modes et l’import du résultat OSZ. Le téléchargement de modèles est à autoriser pour la génération concernée. Les dépendances amont sont exécutées sans isolation système ni épinglage des empreintes. GPU et presets locaux restent à porter.
+- Maintenance restaure les références de skins masquées et recalcule à la demande les statistiques des quatre modes dans `statistics-report.json` sous le profil. Les scores et les dossiers liés restent intacts.
+- Skin Workshop → Sources enregistre et recharge des versions nommées par skin. Elles dépendent des fichiers source. Save applique le brouillon. Interface Workshop → Results permet de positionner, dimensionner ou masquer le titre, les jugements, la précision et les performances. Les actions de navigation restent accessibles.
+- Validation hors ligne. Connexion Twitch, téléchargements réels, installation Python, inférence et rendu en jeu restent à vérifier.
+
+## 3.14.5 · Jeu et outils multimodes
+
+- Taiko, Catch et Mania partagent un HUD, la pause, les contrôles de replay et des réglages en pause. Échap suspend la partie. Ctrl + O ouvre le panneau en pause. En replay, les touches virgule et point parcourent les événements.
+- Depuis Ctrl + Maj + P, `/bpm 180` utilise le tempo de la section choisie. Dans les trois modes supplémentaires, `/rate 1.17` choisit directement la vitesse de jeu. Le BPM cible arrondit la vitesse au centième entre 0,50× et 2,00×. `--keep-ar` reste réservé au standard. Le menu garde son aperçu musical habituel.
+- À vitesse personnalisée, l’export des trois modes supplémentaires utilise le bloc lazer `speed_change`. ORR conserve ce bloc sans évolution de format. Les temps entrants sont arrondis à la milliseconde lors de l’écriture OSR. Tests synthétiques locaux avec DT, HT et NC, dont relecture directe ORR en standard et décompression puis import sur les autres modes. Les mods sans représentation externe comme Swap Taiko restent locaux. Compatibilité externe à contrôler.
+- Dans ces modes, `/mods save Entraînement`, `/mods load`, `/mods delete`, `/mods import` et `/mods export` gèrent les presets locaux avec leur vitesse. `/simulate 98 1` détaille les jugements estimés. Un troisième argument fixe le combo en Taiko et Catch. `/nochoke` estime les PP sans miss pour un score terminé dont la difficulté est disponible. `/import replay` permet de choisir un dossier de profil Ritsu et de copier les replays locaux du mode actif après contrôle du format et des doublons. Utiliser une source de confiance.
+- Settings propose les règles de profil standard, les options de PP, le transfert JSON des presets standard, la séparation stéréo des frappes et la taille et la position de l’interface sur chaque axe. [Détails et limites](settings-parity.md).
+
+### Plan global du MVP
+
+| Lot | Couverture locale | Suite |
+|---|---|---|
+| 3.8 et 3.9 | Imports, données de partie, standard, Modosu, calculateur, replays | Vérifier les écarts sur cas réels et transformations complexes |
+| 3.10 et 3.14 | Quatre modes jouables, sélection, conversions, files, collections, Ranked, résultats, PP, commandes, sessions | Comparer les jugements, le timing et les replays sur les mêmes maps. Finaliser les options communes et les cas spécifiques aux modes |
+| 3.11 | Éditeur standard et ateliers locaux | Élargir les écrans de l’Interface Workshop et les outils d’édition |
+| 3.12 et 3.13 | Bibliothèque, profils et statistiques | Compléter les parcours locaux et la maintenance |
+| 3.15 | Recommandations, catalogue par lot, Twitch anonyme, génération CPU, statistiques et ateliers | Tester les services sur demande et comparer les parcours C# en jeu |
+| 3.16 | Inventaire local, imports, conversions, masquage, temps de jeu, confirmation et sauts | Recette interactive des quatre modes et des données après redémarrage, puis finition Stable et Lazer |
+
+Les numéros de phase ont évolué depuis le plan initial. La 3.12 locale ne clôt pas le lot intégrations. Aucun benchmark dans cette phase.
+
+## 3.14.4 · Outils locaux dans les quatre modes
+
+- Sessions par profil avec filtres de conversion et colonnes Mania, recherche et restauration du mode. Le formulaire de BPM vérifie la source et les mods au moment de valider.
+- Speedruns par mode avec lecture asynchrone des PP natifs, règles d’exclusion et sauvegarde du chronomètre. Le rang est une estimation locale.
+- Palette sur la sélection visible, attributs, graphes de difficulté, estimations, historique, épingles et comparaisons. Les rapports d’historique à la demande peuvent bloquer sur une grande bibliothèque. Hors standard, les commandes de simulation affichent un rapport simplifié. La simulation complète, les presets de mods nommés, `/nochoke` et l’import de dossier JSON restent propres au standard.
+- [Réglages et écarts connus](settings-parity.md). Pas de benchmark demandé. Validation visuelle et comparaison manuelle C# ouvertes.
+
+## 3.14.3 · Résultats et performances multimodes
+
+Écran commun de résultats taiko, catch et mania, jugements, précision, combo, grade, étoiles et estimation de PP selon disponibilité. Relecture de tentative depuis le profil actif et le classement local. La file, les collections et le précédent record sont reliés à la difficulté lorsque la sélection correspond au mode et au contenu joués.
+
+Les profils natifs calculent leurs totaux pondérés et permettent d’exclure ou de réintégrer des scores, maps et sets identifiés. Le recalcul vérifie le contenu et rejoue les entrées, avec aperçu avant validation. Les fichiers `profile-pp-*-v1.json` gardent les modifications locales. Les transferts interprofils restent standard. Pas d’histogramme temporel natif ni d’export Taiko Swap vers OSR/ORR. La parité exhaustive C# reste à établir.
+
+Direct3D 11 est disponible à titre expérimental sous Windows MSVC, y compris dans le comparateur de rendu. Voir [rendu](rendering.md).
+
+## 3.14.2 · Bibliothèque et Ranked local multimodes
+
+La file, les playlists et les collections utilisent l’identité du fichier source. Une conversion partage donc son entrée avec la difficulté standard. Le mode de jeu est choisi à la lecture. Les profils et historiques de scores restent distincts. Les résultats d’une recherche catalogue précédente ne remplacent pas ceux du nouveau mode. Les archives avec un dossier englobant utilisent la même extraction contrôlée dans le catalogue et en import local.
+
+Le cache local par profil conserve les attributs numériques, le nombre d’objets, la durée et les touches. Chaque mode supplémentaire a son fichier de 65 536 entrées maximum, de 152 octets chacune. La clé inclut la version, le contenu de la difficulté, le mode, la conversion et les mods. Le client relit les fichiers sources et l’historique à chaque reconstruction. Les entrées invalides sont recalculées. Le cache ne contient aucun score.
+
+Le classement compare les profils locaux. Une difficulté absente de l’index affiche son identifiant abrégé. Le lancement direct d’un replay depuis le classement reste réservé au standard. Le catalogue est testé sur des réponses simulées. La parité complète avec le client C# reste à vérifier.
+
+## 3.14.1 · Song Select multimode
+
+- Stable et Lazer partagent la recherche, les tris, les favoris et le lancement. Les modes supplémentaires utilisent un index temporaire qui conserve la source de chaque difficulté. Les conversions standard gardent le favori du fichier source.
+- Chaque changement de mode ou de mods reconstruit cet index en arrière-plan. Les résultats obsolètes sont ignorés. Les mods sont retenus par mode pendant la session. En mania, les mods de touches et Dual Stages limitent la liste aux conversions.
+- La lecture Realm reste dans tools/lazer du dépôt Rust. Le lecteur partage les métadonnées et le fond de chaque difficulté. Les données de jeu et records restent distincts par mode et profil.
+- Les limites de la première version sur les panneaux et le cache sont traitées en 3.14.2.
+
+## 3.13 · Profils locaux avancés
+
+- Page de profil avec avatar, bannière recadrable, ordre persistant des profils, statistiques, historique, maîtrise et comparaison sur les quatre modes. Les historiques natifs n’ont pas tous les champs du standard.
+- Speedruns standard à objectif de PP ou de rang estimé. Courbes de novembre 2026 de LocalPriorityPolicy.Profiles pour les quatre modes. Le rang reste une estimation hors ligne.
+- Gestion standard des exclusions et règles de PP, recalcul manuel par lot avec le calculateur actuel, transfert confirmé avec sauvegardes. Aucun recalcul automatique lors de l’ouverture. Pas de calculateur historique ni de total pondéré natif pour les modes secondaires.
+
+## 3.12 · Commandes et sessions
+
+Palette locale, simulation standard, rapports du profil, sessions standard par profil, BPM cible, raccourcis des menus, suggestions, dossiers repliables, navigation vers les maps et gestion de la file depuis scores et résultats. Alt + molette change le volume du client. Voir le README pour les commandes et raccourcis.
+
+Les commandes restent locales. Les recommandations utilisent les étoiles disponibles et le calcul sans miss reste une approximation. Les profils de jeu Taiko, Catch et Mania ont encore leurs écrans dédiés. La palette n’est pas disponible en partie.
+
+## 3.11 · Éditeur standard et ateliers locaux
+
+- Création depuis un audio ou copie d’une difficulté UTF-8. Métadonnées, difficulté, tempo, timeline, cercles, sliders et spinners, historique, test isolé et export OSZ. Les sliders utilisent un aperçu polygonal. Les autres modes, les storyboards et les échantillons personnalisés restent hors de cet éditeur.
+- Skin Workshop étend l’export Legacy aux images, animations à cadence globale, polices et sons. Les transformations HUD restent locales.
+- Interface Workshop ajoute calques, ancrages, origines, guides, historique, aperçu et transfert JSON. L’édition porte sur Song Select. Les résultats, le mélange des versions par composant et les images personnalisées restent à porter.
+
+## 3.10.3 · Mania local
+
+Intégration locale de `f51d3ae` avec le lecteur lazer commun et les entrées clavier sur 32 bits. Voir [Mania](mania.md).
+
+## 3.10.2 · Catch local
+
+Depuis la barre Lazer, les modes Stable ou les options du Song Select, ouvrir osu!catch. La sélection, le chargement, la recherche, la préécoute, les raccourcis de lecture et les historiques utilisent le sélecteur commun de Taiko et Catch. Le lecteur lazer fourni dans le dossier lazer voisin de l’exécutable doit prendre en charge --catch. Les dossiers locaux, OSZ, difficultés natives et conversions standard sont utilisables hors ligne.
+
+- Z et X ou flèches gauche et droite pour se déplacer. Maj gauche, Maj droite ou clic gauche pour accélérer. Les six touches clavier sont réaffectables par profil. Sous Windows, les changements d’état sont horodatés sur le temps audio. Le repli egui utilise le temps de rendu.
+- Fruits, gouttes, petites gouttes, bananes, dash, hyperdash, vie, échec, rang, précision, score, étoiles et estimation locale de PP. NF, EZ, HT, HR, SD, PF, DT, NC, HD, FL et MR. Espace pour la pause et Échap pour revenir.
+- Historique séparé dans catch-v1 du profil actif. Les fichiers .rct gardent les changements d’état et les positions. Les transferts OSR et ORR utilisent la position horizontale et le dash, avec temps arrondis à la milliseconde. Pendant la lecture les flèches déplacent de cinq secondes. Aucune inscription des lectures dans les classements.
+- Validation du 23 décembre 2026 sur profils temporaires. 19 difficultés natives × 12 variantes et 359 conversions standard sous NF. Les relectures à cadence différente reproduisent les jugements, score, combo et PP éventuels du moteur Rust. Les 276 contrôles Taiko sont également passés. La validation de l’interface et des touches physiques, les échanges avec des clients tiers et la parité C# restent ouverts. Le calibrage de la vie, la recharge immédiate EZ, les effets HD/FL et les visuels sont des approximations du MVP.
+
+## 3.10.1 · Taiko local
+
+Depuis la barre Lazer, le sélecteur de modes Stable ou les options du Song Select, ouvrir osu!taiko. Rechercher une difficulté native ou une conversion standard. Les sources sont le dossier local, les imports OSZ et la bibliothèque lazer liée (lecteur mis à jour dans le sous-dossier lazer de la Release). Les sources liées sont lues directement. Le catalogue distant reste centré sur standard.
+
+- D et K jouent le bord bleu, F et J le centre rouge. Les quatre boutons du sélecteur permettent de réaffecter les touches par profil. Espace met en pause et Échap revient à la sélection. Les entrées Windows sont horodatées sur le temps audio. Le repli egui reste dépendant du rendu.
+- Les notes doubles, roulements et crescendos participent au jeu. Le moteur gère la vie, les échecs, les jugements, le combo, le score, les étoiles et les PP locaux. Mods disponibles NF, EZ, HR, HD, SD, PF, DT, HT, NC, FL et Swap. Les mods incompatibles s’excluent. Le rendu HD et FL est approximatif, NC utilise le changement de vitesse audio.
+- Chaque partie terminée est enregistrée dans taiko-v1/<identité de la difficulté>/ du profil actif. Le fichier .rtk contient le résultat et les pressions et relâchements à précision complète. L’historique sépare les échecs et privilégie les meilleurs scores. Les PP sont estimés par rosu-pp sur les parties réussies. Les statistiques standard et le Ranked standard restent séparés.
+- Watch relit une partie sans la soumettre au profil. Les flèches gauche et droite déplacent la lecture de cinq secondes. Les transferts OSR et ORR utilisent quatre bits distincts et des temps arrondis à la milliseconde. Swap reste local. Les paramètres de mods personnalisés des replays externes ne sont pas pris en charge.
+- Tests sur profils temporaires le 23 décembre 2026. Sur 23 difficultés natives liées, 276 simulations avec et sans mods produisent des jugements et des PP, puis les mêmes scores, misses et PP après enregistrement et relecture. Le test de capture Windows passe sous DX12. Un essai Vulkan a perdu le périphérique GPU. La parité numérique C#, les replays de clients tiers et la jouabilité au clavier physique restent à contrôler. Les roulements superposés sont traités séquentiellement. Les visuels et sons du skin Taiko restent à approfondir.
+
+## 3.9.6 · Scores imparfaits et Modosu
+
+Les [tests de PP](../tools/ratings-parity/README.md) comparent un miss et un grand tick manqué à demi-combo. Les [tests de géométrie](../tools/modosu-parity/README.md) couvrent huit variantes synthétiques. Les nouvelles configurations utilisent les transformations v2 pour SA, SOT et CG. Les configurations v1 restent lisibles avec leur comportement historique.
+
+## 3.9.5 · Calculateur local osu!standard
+
+Le fork de rosu-pp utilise les formules de difficulté et de performance du client C# 20261109. Le cache a son propre répertoire versionné. Les estimations historiques restent intactes. Les [mesures de parité et de performance](../tools/ratings-parity/README.md) couvrent 359 difficultés, 36 variantes et deux scénarios de score.
+
 ## Standard NM · référence feat/mod-badges
 
 Révision C# e38ee37b38, framework Torii 25e68d530, ressources 2a516e45b. Le prototype initial c44f0e4 comptait un seul jugement par objet. Le barème actuel reprend ScoreProcessor, OsuHitWindows, les jugements de sliders et la rotation signée de SpinnerSpinHistory. Les nouveaux scores et replays utilisent le préfixe v2. Les données v1 restent sur disque, sans conversion ni mise en concurrence des deux barèmes.
@@ -33,7 +162,15 @@ Douze comparaisons réussies. Warmup ne contient aucun slider. Cette vérificati
 - Les taux de perte de vie par milliseconde correspondent à OsuHealthProcessor sur Pulse (0,000030517578125), Turns (0,0000457763671875) et Warmup (0,000034332275390625). Le test graphique sans appuis sur Pulse échoue après neuf notes manquées.
 - Un dossier de skin legacy externe a été testé en fenêtre sur Pulse, avec relecture à score identique. Un test séparé charge une archive .osk synthétique avec un sous-dossier. La variable RITSU_TEST_SKIN permet de tester un dossier local contenant curseur, cercle et sons. Aucun skin externe n’est fourni.
 
-### Liaison avec osu!lazer
+### Bibliothèques Realm et synchronisation · 23 décembre 2026
+
+- Le lecteur autonome reste en lecture seule. La détection repose sur les propriétés présentes (RealmOnlineAsset, BeatmapSet.OnlineOffset) et sur les fichiers de configuration des clients. Les libellés 52-compatible et 53+ indiquent un ensemble de champs, sans garantir le numéro de version interne ou le dernier client ayant écrit dans la base.
+- La bibliothèque propose les dossiers osu, torii et ritsu et leurs redirections storage.ini. Un dossier compatible peut aussi être choisi manuellement. Les fichiers .osu extraits et les imports .osz restent indépendants de Realm.
+- Le profil conserve les métadonnées et les empreintes des fichiers dans linked-<clé>.jsonl par chemin canonique de stockage. Le rafraîchissement échoué laisse la liste active intacte. Au redémarrage, la mention Cached indique une lecture de secours. Les fichiers sources doivent rester accessibles. Déconnecter ne supprime pas le cache.
+- Référence [FramedBeatmapClock](https://github.com/ppy/osu/blob/2026.1223.1-lazer/osu.Game/Beatmaps/FramedBeatmapClock.cs) et [OffsetCorrectionClock](https://github.com/ppy/osu/blob/2026.1223.1-lazer/osu.Game/Screens/Play/OffsetCorrectionClock.cs). Ritsu soustrait OnlineOffset × vitesse effective à la position audio et aux entrées, en plus de sa calibration locale existante. Les sauts utilisent la conversion inverse. Les frames demeurent en temps de map. Les valeurs sont relues à l’actualisation, sans surveillance de Realm en cours de partie. La simulation commence à zéro. Un saut avant le premier échantillon audio ajoute le silence nécessaire à la vitesse courante.
+- Après publication du lecteur, lancer `dotnet run --project tools/realm-check -c Release -- target/release/lazer/Ritsu.Lazer.exe`. Bases synthétiques 52 sans champ, 53 à +20 ms, 54 à −40 ms avec ajout de champ et 55 avec type incompatible. Le refus de la quatrième base est attendu. Les tests Rust couvrent aussi la reprise du cache, les entrées, DT, HT et les sauts de replay. Comparaison audio interactive interclients encore ouverte.
+
+### Liaison avec osu!lazer · contrôles antérieurs
 
 - Sur le dossier Windows de test, 359 difficultés standard visibles indexées et 359 décodées par le moteur. 357 fonds référencés et accessibles. La lecture audio et l’affichage en jeu ont été vérifiés sur une difficulté avec un skin externe. Les autres morceaux n’ont pas tous été joués.
 - Le test de liaison vérifie le rafraîchissement, le redémarrage avec la liaison et le retour à la bibliothèque locale. Empreinte de client.realm identique avant et après. Le lecteur fourni utilise Realm .NET 20.1.0, schéma dynamique et accès en lecture seule. La compatibilité avec tous les schémas reste à vérifier.
@@ -222,8 +359,74 @@ Un état de sélection commun alimente les deux dispositions. Les copies version
 
 Le module `client/src/presentation/lazer.rs` dessine les panneaux, le bloc titre, les onglets, le fondu du fond et le bas de l’écran du modèle Lazer. Les emplacements, les zones de clic, les raccourcis et le dessin de Stable sont inchangés. Rendu validé par Nathan sur captures le 23 décembre 2026, en 1280 × 720, 1920 × 1080, 1920 × 820 et 1024 × 768. Seul le set sélectionné affiche sa jaquette. Les sons de sélection, la pulsation au rythme, la police de référence et les caractères japonais restent à raccorder. Le ressenti, le son, les raccourcis remappés, le changement d’échelle en direct et les performances n’ont pas été contrôlés.
 
+### Phase 3.5-B · Sélection Stable en validation locale
+
+Les boutons utilisent les textures normales et de survol du skin à leur taille logique, alignées en bas à gauche. Les limites visibles sont mesurées au décodage. La coupure de la liste à 108 unités laisse passer la première ligne sous la bordure de recherche. Le profil du bas ouvre le volet de la barre. Le lecteur de préécoute répète le morceau depuis le début sans changer la sélection.
+
+Les tests de clic couvrent quatre formats de fenêtre avec WhiteCat 1.0, les variantes New Lite et Old Blue de WhiteCat 2.1, Rafis 2018 et une fixture synthétique. Un test du mixeur sans périphérique vérifie trois boucles après un départ décalé. L'écoute réelle reste à valider. Les légendes intégrées dans un seul PNG ne contiennent pas de description des actions. La détection des deux rangées repose sur le contraste des libellés, avec une seule rangée par défaut. Les dispositions inédites restent à essayer. F8 indique la disponibilité du chat hors ligne.
+
+### Phase 3.5-B9 · Configuration et mouvements Stable
+
+Dans General, Quick actions ouvre un assistant de cinq étapes. La première propose de garder la bibliothèque ou de choisir une autre installation. Le dossier Skins d’osu!stable peut être indexé séparément, même avec une bibliothèque lazer liée. Les chemins sont enregistrés pour le profil sur demande. L’assistant laisse le skin actif intact. Il n’extrait pas les skins de la base Realm et ne migre aucun score. Voir le [parcours de configuration](../README.md#assistant-de-configuration).
+
+Pour Song Select Stable, le mouvement latéral suit StableCarouselPanel du client C# avec 65 unités au survol et une interpolation exponentielle sur 1 400 ms. Les lignes voisines s’écartent avec une demi-vie de 50 ms. Les zones de clic suivent le dessin. Les pochettes, les scores, les onglets, les menus déroulants et le retour à l’écran ont des transitions distinctes. Menu animations permet de couper ces mouvements. Le fondu du fond est partagé avec Lazer. Le bouton More conserve les filtres locaux. L’image du skin tient lieu de libellé lorsque le décodage repère les traits du texte entre Group et Sort. Cette détection dépend du contraste de l’image.
+
+La pause, l’échec, les contrôles de replay, la barre haute et les statistiques sont dessinés sous le volet des paramètres. Les tests de régression contrôlent l’ordre des textes, les clics et le retour à la pause et à l’échec. La comparaison native avec WhiteCat et le parcours de configuration utilisent des profils temporaires. La correspondance avec toutes les animations C# reste à valider, notamment les transitions entre écrans et l’historique de recherche.
+
+### Phase 3.5-B10 · Sélection, préécoute et échec
+
+- La liste laisse centrer ses extrémités, avec ascenseur à droite et éclair de sélection si les animations sont actives. Stable retire le contour du titre sélectionné et les onglets Details et Ranking. Le bouton de détails bascule entre les deux vues.
+- Le bouton de mode garde son image au survol et présente les quatre modes. Seul osu! fonctionne. Le sélecteur utilise les images individuelles compatibles ou un dessin intégré quand le skin fournit une composition indivisible.
+- Préécoute après 45 ms de sélection stable et préparation audio, sans attendre le fond. PreviewTime ou 40 % par défaut, continuité si la piste est identique.
+- Gameplay permet les ticks intermédiaires (désactivés par défaut) et le son à la première rupture de combo. Les autres ruptures sonnent au-delà de 20. Chute, rotation et fondu individuels à l’échec.
+- Validation locale Windows, Contrôles après redimensionnement sur WhiteCat 1.0, Lite, Old Blue et Rafis réussis. 291 tests release, Clippy, captures Vulkan WhiteCat 1.0 et 2.1 Lite. Synchronisation perçue et ressenti de l’échec à confirmer en jeu.
+
+### Phase 3.5-B11 · Ancrage du cercle de progression
+
+Le HUD legacy réserve les dimensions du score initial et de 100,00 % avec les métriques du skin. Le cercle reste fixe quand les compteurs changent, avant application des transformations du Workshop.
+
+### Phase 3.6-B1 · Bibliothèque, file et profils
+
+- Le sous-menu Play, le lecteur et les options de Solo ouvrent Collections, Playlists et Beatmap Search. Le profil de la barre et de la carte Stable donne accès aux profils locaux.
+- Collections hiérarchiques du profil, ajout de difficultés ou sets, déplacement, filtre, suppression confirmée, dernière modification annulable. Une collection peut alimenter la file.
+- Tab ouvre la file de jeu. Déplacement par glisser-déposer, dédoublonnage par difficulté, mélange, lecture, arrêt, sauvegarde et ajout de playlists. Le retour des résultats sélectionne la prochaine difficulté disponible. La file courante reste temporaire.
+- Recherche à la demande sur Torii et Hinai, sans authentification. Pagination, filtres, import dans downloads du profil, ouverture en Solo. Le lien lazer reste en lecture seule. Standard sans vidéo, fichiers à la racine uniquement.
+- Statistiques des nouvelles parties standard réussies sans mods. Meilleure performance par difficulté, bonus et pondération, historique, exclusions, rang estimé sur la courbe Ritsu de septembre 2026. Image locale, pays, renommage et archivage confirmé des profils supplémentaires inactifs.
+- Aucun transfert implicite de données du C#. La sélection multiple, le transfert des scores entre profils, les règles de profils par mod et les requêtes Twitch dans la file restent à porter. La parité du calcul de PP avec C# sur une même partie reste à mesurer.
+
+### Phase 3.7-B1 · compétition locale
+
+- F1 combine neuf mods standard. Le moteur, le calcul local des PP et les replays utilisent les mods de la partie. Les réglages du joueur sont conservés à la sortie du replay.
+- Les résultats présentent le score, les jugements, le timing et la progression locale. Les nouvelles parties réussies conservent leurs détails et leur replay par tentative dans le profil.
+- Ranked local regroupe les meilleurs scores par difficulté et par profil sur ce PC. Les classements distants restent désactivés.
+- Limites actuelles. Nightcore sans percussions, Perfect sans redémarrage automatique, archives individuelles hors export v2. La comparaison des scores et des PP avec le C# reste à faire.
+
+### Phase 3.8-B1 · imports et bibliothèque
+
+Import .osz manuel par profil, compatible avec une bibliothèque liée. Lecteur v2 et enregistrements v3 avec configuration vérifiée. Historique local, favoris de recherche, épingles avec filtres, tri inversé, sélections multiples, annulation et collections intelligentes. Ajout aux collections manuelles depuis les résultats. Voir README.md pour les limites.
+
+### Phase 3.9.1-B1 · mods standard
+
+Le sélecteur F1, les presets JSON par profil et les replays v3 partagent PlayConfig. La préparation audio et le cache de cartes incluent cette configuration. Le score sauvegarde le multiplicateur effectif de la partie, y compris Difficulty Adjust. Aucun import automatique des presets C#.
+
+Les variantes Modosu sont des adaptations locales. Random V2 ne reproduit ni les motifs avancés ni le générateur du client C#. Espacement sur courbes échantillonnées, DA limitée à 0–10, Flashlight approximatif, seuil manuel pour Miss Challenge, échec sans redémarrage automatique. La compatibilité des fichiers et la parité de jeu avec le client C# restent à tester.
+
+### Phase 3.9.2-B1 · standard
+
+Dix choix supplémentaires. RX, AP, AT et CN sont réservés à l’entraînement. Les trajectoires générées diffèrent du client de référence, en particulier lors des chevauchements. CN montre le fond sans vidéo. CL reprend les seuils de jugement des sliders et un verrouillage simplifié. Le drain classique, le calcul intégral du combo legacy et le fondu des têtes de slider restent à comparer. BL ouvre les panneaux au début des pauses. NS masque progressivement le curseur. HFR divise l’AR après application des autres mods. RD est déterministe dans Rust. CG emploie une subdivision fixe, compte les cercles et s’arrête au dernier départ de note. Les motifs et les placements restent à comparer au client C#.
+
+### Phase 3.9.3-B1 · fichiers, analyse et mods standard
+
+Codec ORR de ritsuniverse/ritsu-server, lecture 0 à 5. Export et ouverture OSR/ORR depuis le client sans écriture de score externe. L’API distante utilise toujours OSR. Recherche de la difficulté par MD5 dans la bibliothèque, en tâche de fond. Pas de correction de timing pour les beatmaps antérieures à v5. Une touche et un clic du même côté simultanés peuvent fusionner à l’export.
+
+F1 ajoute les effets visuels et de mouvement AD, SI, WG, TR, BM, DP, MG, RP, DCY, BU, BR, FR et SY, les mods audio ME, MU et HS, les variantes DFK et TP et un réglage Hidden. Le métronome suppose quatre temps par mesure. DFK est expérimental, les leurres utilisent Argon. TP et WG utilisent des générateurs locaux. Les trajectoires, couleurs, hitsounds, effets et jugements restent à comparer au client C#. Les mods internes non sélectionnables côté C# ne sont pas ajoutés au menu.
+
 ### Suite proposée
+
+Valider en interaction les parcours Catch, Taiko, Mania et création locale et vérifier les commandes et les sessions au clavier. Reporter les retouches purement visuelles.
+
+### Vérifications différées
 
 1. Rejouer les mêmes positions de curseur et états de touches dans les deux clients. Comparer les captures aux mêmes instants sur plusieurs skins, avec des seuils séparés par élément.
 2. Distinguer les mises à jour de textures des sliders, du HUD et des polices. Comparer les API à cadence plafonnée et à état thermique stable.
-3. Affiner les présentations Lazer et Stable, raccorder les autres composants aux ressources du skin et comparer les transitions et les sons au C#. Les écrans de lancement et de résultats gardent leur présentation actuelle.
+3. Affiner les présentations Lazer et Stable, raccorder les autres composants aux ressources du skin et comparer les transitions et les sons au C#. Comparer également le lancement et les résultats.

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Realms;
+using Realms.Schema;
 
 return LazerCatalog.Run(args);
 
@@ -12,15 +13,24 @@ internal static class LazerCatalog
     public static int Run(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
-        if (args.Length != 1)
+        var mode = args switch
         {
-            Console.Error.WriteLine("Usage: Ritsu.Lazer.exe <osu!lazer data directory>");
+            [_] => "osu",
+            [_, "--taiko"] => "taiko",
+            [_, "--catch"] => "fruits",
+            [_, "--mania"] => "mania",
+            _ => null,
+        };
+        if (mode == null)
+        {
+            Console.Error.WriteLine("Usage: Ritsu.Lazer.exe <osu!lazer data directory> [--taiko|--catch|--mania]");
             return 2;
         }
 
         try
         {
             var root = Path.GetFullPath(args[0]);
+
             var realmPath = Path.Combine(root, "client.realm");
             var storage = Path.Combine(root, "files");
             if (!File.Exists(realmPath) || !Directory.Exists(storage))
@@ -35,13 +45,23 @@ internal static class LazerCatalog
                 ShouldDeleteIfMigrationNeeded = false,
             });
 
+            // Read capabilities, not RealmConfiguration.SchemaVersion (the requested
+            // version, not the version on disk). Forks may backport individual fields.
+            var sets = realm.Schema.Single(s => s.Name == "BeatmapSet");
+            var hasOffset = sets.Any(p => p.Name == "OnlineOffset");
+            if (hasOffset && sets.Single(p => p.Name == "OnlineOffset").Type != PropertyType.Int)
+                throw new InvalidDataException("Unsupported BeatmapSet.OnlineOffset type.");
+            var layout = hasOffset ? "53+" : realm.Schema.Any(s => s.Name == "RealmOnlineAsset") ? "52-compatible" : "legacy";
+            Console.WriteLine(JsonSerializer.Serialize(new { layout, hasOffset, mode }));
+
             foreach (IRealmObjectBase set in realm.DynamicApi.All("BeatmapSet"))
             {
                 if (set.DynamicApi.Get<bool>("DeletePending"))
                     continue;
 
+                short offset = hasOffset ? checked((short)set.DynamicApi.Get<long>("OnlineOffset")) : (short)0;
                 var difficulties = set.DynamicApi.GetList<IRealmObjectBase>("Beatmaps")
-                    .Where(IsVisibleStandard).ToList();
+                    .Where(map => IsVisible(map, mode)).ToList();
                 if (difficulties.Count == 0)
                     continue;
 
@@ -69,7 +89,7 @@ internal static class LazerCatalog
                     .ToDictionary(pair => pair.Key.ToLowerInvariant(), pair => pair.Value);
                 foreach (var beatmap in difficulties)
                 {
-                    var entry = ReadEntry(beatmap, files, hitHashes, samples, storage, Status(set), set.DynamicApi.Get<Guid>("ID"));
+                    var entry = ReadEntry(beatmap, files, hitHashes, samples, storage, Status(set), set.DynamicApi.Get<Guid>("ID"), offset);
                     if (entry != null)
                         Console.WriteLine(JsonSerializer.Serialize(entry));
                 }
@@ -84,11 +104,11 @@ internal static class LazerCatalog
         }
     }
 
-    private static bool IsVisibleStandard(IRealmObjectBase beatmap)
+    private static bool IsVisible(IRealmObjectBase beatmap, string mode)
     {
         var ruleset = beatmap.DynamicApi.Get<IRealmObjectBase>("Ruleset");
         return ruleset != null
-            && ruleset.DynamicApi.Get<string>("ShortName") == "osu"
+            && ruleset.DynamicApi.Get<string>("ShortName") == mode
             && !beatmap.DynamicApi.Get<bool>("Hidden");
     }
 
@@ -101,7 +121,7 @@ internal static class LazerCatalog
         Dictionary<string, string> files,
         string?[] hitHashes,
         Dictionary<string,string> samples,
-        string storage, int? setStatus, Guid setId)
+        string storage, int? setStatus, Guid setId, short online_offset_ms)
     {
         var fields = beatmap.DynamicApi;
         var metadata = fields.Get<IRealmObjectBase>("Metadata");
@@ -130,7 +150,7 @@ internal static class LazerCatalog
             map,
             audio,
             ResolveFile(files, meta.Get<string>("BackgroundFile"), storage),
-            hitHashes, samples, Status(beatmap), setStatus, setId);
+            hitHashes, samples, Status(beatmap), setStatus, setId, online_offset_ms);
     }
 
     private static string? ResolveFile(Dictionary<string, string> files, string? name, string storage)
@@ -156,5 +176,5 @@ internal static class LazerCatalog
         string map,
         string audio,
         string? background,
-        string?[] hits, Dictionary<string,string> samples, int? status, int? setStatus, Guid setId);
+        string?[] hits, Dictionary<string,string> samples, int? status, int? setStatus, Guid setId, short online_offset_ms);
 }

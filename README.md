@@ -2,6 +2,152 @@
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
+## Retours Song Select · 24 décembre 2026
+
+- Le groupe de la difficulté sélectionnée reste ouvert. Settings → Menus → Expand all groups in Song Select rétablit l’affichage complet. Le tri ou regroupement par difficulté affiche directement les difficultés. Les cartes Lazer visibles utilisent aussi le cache de miniatures.
+- Dans Ranking, Current profile affiche le profil actif et All profiles le meilleur score de chaque profil local. Global reste indisponible hors ligne.
+- La recherche de beatmaps reste dans la barre supérieure. Depuis Home, Workshop (W) ouvre Skin Workshop (W ou S) et Interface Workshop (I). Play conserve Solo et Retour. Les raccourcis du menu passent en infobulle.
+- Le changement de mode conserve la piste si le chemin audio reste identique. Pendant le recalcul, les anciennes lignes sont temporairement en lecture seule. Le décodage prend aussi en charge MP4/AAC et FLAC.
+- Cliquer sur Skip intro ou utiliser Ctrl+Entrée pour les longs départs. Skip break respecte les préférences de confirmation. Les intervalles vides de 10 s ou plus entre objets complètent les pauses déclarées. Le curseur suit le pointeur pendant la transition vers la simulation.
+- Vérification interactive à faire sur les quatre modes. Guide de développement [ritsu-framework](.agents/skills/ritsu-framework/SKILL.md).
+
+## 3.16 · Fin de portage du MVP local
+
+- Settings → Library → Import files accepte plusieurs .osu, .osz, .osk, .osr et .orr. Fermer Settings pour ouvrir les fichiers. Même file que le glisser-déposer, replays après les autres fichiers. Quitter une lecture pour traiter la suivante.
+- Settings → Menus règle la visibilité initiale des conversions. Les filtres explicites de Song Select et les mods Mania exigeant une conversion restent prioritaires. Dans la palette, `/hide` masque la difficulté sélectionnée pour ce profil et ce mode. `/restore maps` ou Maintenance réaffiche toutes les difficultés du profil. La file, les collections et les fichiers source restent intacts.
+- Settings → Gameplay permet de demander une seconde activation de Retry ou Quit dans le menu après 60 secondes de map depuis le premier objet. Fenêtre de 5 secondes. Désactivé par défaut. Les raccourcis directs restent immédiats.
+- Durant une pause musicale déclarée, cliquer sur Skip break ou appuyer sur Ctrl + Entrée. Confirmer dans les 2,5 secondes sauf si la confirmation simple est activée. Par défaut, garder deux secondes de reprise adaptées à la vitesse et exiger plus de deux secondes de gain. Le saut direct vise la fin de la pause. Réservé au jeu hors replay, avec un intervalle sans objet et au moins 300 ms avant le prochain objet. La relecture garde le temps original de la map.
+- Settings → Local profiles → Local profile playtime method choisit la longueur jouable ou la durée hors pauses. Profile → Statistics → Calculate playtime vérifie les fichiers accessibles, tient compte de la vitesse constante et signale les scores impossibles à résoudre. Estimation de la durée des maps enregistrées, indépendante du temps réel passé en pause, des retries ou des sauts.
+
+[Inventaire C# et parcours de validation](docs/audit-mvp-316.md)
+
+## 3.15 · Intégrations et ateliers
+
+- Dans la palette, `/recommend` propose des difficultés standard non jouées proches du niveau moyen des parties du profil. Depuis le catalogue, « Look for similar » ouvre BoBERT avec l’identifiant public de la difficulté sélectionnée.
+- Le catalogue partage le choix de source, de contenus explicites et de vidéo avec Library. La sélection multiple est limitée à la page. Les téléchargements se suivent, la fermeture ou une erreur interrompt la suite. Les vidéos sont stockées sans lecture.
+- Settings → Twitch active la lecture anonyme d’un canal. Après application, Tab → Twitch requests permet de valider, écarter ou chercher les demandes. Aucun téléchargement automatique, compte, réponse ou jeton.
+- Éditeur → Mapperatorinator propose une installation locale sur demande avec Python 3.10, la génération CPU dans les quatre modes et l’import du résultat OSZ. Le téléchargement de modèles est à autoriser pour la génération concernée. Les dépendances amont sont exécutées sans isolation système ni épinglage des empreintes. GPU et presets locaux restent à porter.
+- Maintenance restaure les références de skins masquées et recalcule à la demande les statistiques des quatre modes dans `statistics-report.json` sous le profil. Les scores et les dossiers liés restent intacts.
+- Skin Workshop → Sources enregistre et recharge des versions nommées par skin. Elles dépendent des fichiers source. Save applique le brouillon. Interface Workshop → Results permet de positionner, dimensionner ou masquer le titre, les jugements, la précision et les performances. Les actions de navigation restent accessibles.
+- Validation hors ligne. Connexion Twitch, téléchargements réels, installation Python, inférence et rendu en jeu restent à vérifier.
+
+## Phase 3.14.5 · Jeu et outils multimodes
+
+- Taiko, Catch et Mania partagent un HUD, la pause, les contrôles de replay et des réglages en pause. Échap suspend la partie. Ctrl + O ouvre le panneau en pause. En replay, les touches virgule et point parcourent les événements.
+- Depuis Ctrl + Maj + P, `/bpm 180` utilise le tempo de la section choisie. Dans les trois modes supplémentaires, `/rate 1.17` choisit directement la vitesse de jeu. Le BPM cible arrondit la vitesse au centième entre 0,50× et 2,00×. `--keep-ar` reste réservé au standard. Le menu garde son aperçu musical habituel.
+- À vitesse personnalisée, l’export des trois modes supplémentaires utilise le bloc lazer `speed_change`. ORR conserve ce bloc sans évolution de format. Les temps entrants sont arrondis à la milliseconde lors de l’écriture OSR. Tests synthétiques locaux avec DT, HT et NC, dont relecture directe ORR en standard et décompression puis import sur les autres modes. Les mods sans représentation externe comme Swap Taiko restent locaux. Compatibilité externe à contrôler.
+- Dans ces modes, `/mods save Entraînement`, `/mods load`, `/mods delete`, `/mods import` et `/mods export` gèrent les presets locaux avec leur vitesse. `/simulate 98 1` détaille les jugements estimés. Un troisième argument fixe le combo en Taiko et Catch. `/nochoke` estime les PP sans miss pour un score terminé dont la difficulté est disponible. `/import replay` permet de choisir un dossier de profil Ritsu et de copier les replays locaux du mode actif après contrôle du format et des doublons. Utiliser une source de confiance.
+- Settings propose les règles de profil standard, les options de PP, le transfert JSON des presets standard, la séparation stéréo des frappes et la taille et la position de l’interface sur chaque axe. [Détails et limites](docs/settings-parity.md).
+
+## Phase 3.14.4 · Sessions, commandes et réglages multimodes
+
+Depuis le Song Select, ouvrir la palette avec Ctrl + Maj + P. Les sessions du profil conservent le mode, les mods, les filtres de recherche, le skin, le HUD et l’affichage des touches. Les anciennes sessions standard restent lisibles. Utiliser `/session save Entraînement`, `/session load` ou `/session delete`. Le speedrun vise les PP ou le rang estimé du mode choisi.
+
+En Taiko, Catch et Mania, `/mods HD DT` applique une combinaison, `/mods NM` la retire. `/bpm` utilise une section de la map et les vitesses 0,75×, 1× ou 1,5×. Les vitesses personnalisées et `--keep-ar` restent propres au standard. `/map`, `/strains`, `/simulate 98 1` et les rapports locaux utilisent le mode actif. Les simulations sont des estimations. Les lignes de scores ouvrent le replay au clic et se marquent au clic droit.
+
+Les réglages par mode partagent les touches des écrans avancés. Mania permet de régler le sens, la vitesse et les couleurs rythmiques. Taiko permet de régler l’animation de frappe. Le verrouillage d’Alt + molette en jeu est optionnel. Voir [l’inventaire des réglages](docs/settings-parity.md).
+
+## Phase 3.14.3 · Résultats, scores, replays et DirectX 11
+
+- En taiko, catch et mania, consulter le détail des jugements après la partie, relancer ou revoir la tentative. Les actions de file et collections dépendent de la correspondance entre le mode et la difficulté affichés et ceux de la partie.
+- Dans la palette Ctrl+Maj+P, utiliser `/profile`, `/profile compare` ou `/scores manage`. Les historiques sont séparés par mode. Les règles de PP, exclusions et recalculs volontaires sont enregistrés dans le profil sans réécriture des replays.
+- Depuis le profil actif et Ranked local, lire ou exporter une tentative compatible en OSR ou ORR. Taiko Swap reste au format local. Les transferts de scores entre profils sont réservés au standard.
+
+## Phase 3.14.2 · Bibliothèque multimode
+
+- Dans Song Select, choisir le mode puis ouvrir la file avec Tab. Une playlist peut mélanger les difficultés natives et les sources standard. Le client sélectionne la prochaine difficulté disponible dans le mode actif après une partie terminée.
+- Les collections manuelles conservent leurs entrées hors du mode courant. Les collections intelligentes et la recherche locale acceptent par exemple `mode=mania keys>=4 native=yes` ou `converted=yes`. Le catalogue demande les maps natives du mode actif au fournisseur sélectionné.
+- Ctrl+Maj+P propose notamment `/map find`, `/queue add`, `/queue next` et les favoris dans les modes supplémentaires.
+- Ranked local regroupe les scores par mode et profil. Ouvrir une difficulté installée pour la retrouver dans Song Select. Pour les replays taiko, catch et mania, utiliser le panneau avancé du mode.
+- Les données calculées des modes supplémentaires sont réutilisées par contenu et mods. L’effacement du cache de précalcul couvre aussi ces modes.
+
+## Phase 3.14.1 · Song Select commun
+
+Choisir osu!, taiko, catch ou mania depuis la barre supérieure ou le sélecteur Stable. Les trois modes supplémentaires proposent les difficultés natives et les conversions standard compatibles, avec filtre par origine et par nombre de touches en mania. F1 ouvre les mods du mode. Jouer lance la difficulté directement. Les touches et replays restent accessibles dans le panneau avancé du mode.
+
+Le lecteur lazer Windows fourni avec ce dépôt expose le même schéma par difficulté pour les quatre modes. Republier ce lecteur avec la Release en cas de mise à jour. Les scores restent locaux et les conversions se font en mémoire.
+
+## Phase 3.13 · Profils, speedrun et statistiques
+
+Ouvrir **View and manage local profiles** dans le menu du profil, ou utiliser **Ctrl+Maj+P** avec **/profile**, **/profile compare**, **/scores manage** ou **/speedrun**. Le panneau se trouve aussi dans **Settings → Local profiles**. **Manage profiles** ramène aux réglages de nom, de pays, de création et d’archivage. Les flèches dans **Switch profile** enregistrent l’ordre des profils, indépendamment de leurs noms.
+
+**Change banner** importe une image PNG ou JPEG de 16 Mio maximum. Déplacer l’image et régler le zoom de 1 à 4, puis choisir **Save banner**. Le fichier du profil garde l’image et le cadrage. **Reframe** reprend ce cadrage et **Remove banner** enlève la copie du profil. L’image source reste intacte.
+
+- **New speedrun** crée un profil standard vide avec un objectif entier de PP ou de rang estimé, par exemple `1500` ou `#10000`. Le temps du profil actif est enregistré chaque minute, au changement de profil et à la fermeture normale. Un objectif atteint arrête le chrono. Le rang est une estimation locale basée sur l’échantillon Ritsu du 5 novembre 2026.
+- **Statistics and comparisons** regroupe les statistiques, l’activité hebdomadaire et mensuelle en UTC, la maîtrise des mods, les scores et la comparaison avec un second profil. Les modes secondaires utilisent les historiques disponibles, avec des identifiants abrégés pour les difficultés sans titre. Le total pondéré de PP du profil et les speedruns concernent le standard.
+- **Scores and PP** filtre les parties standard et gère les exclusions par score, difficulté ou set. Les nouvelles règles de classement sont facultatives. Le recalcul travaille sur les fichiers locaux, présente un aperçu et exige une confirmation. Un historique modifié depuis l’aperçu impose un nouveau calcul. Les résultats incompatibles, les estimations d’une version plus récente et les maps manquantes sont conservés.
+- **Transfer score** déplace une entrée d’historique entre profils ordinaires après confirmation. Chaque profil conserve une sauvegarde de son historique avant transfert. Le replay est copié si disponible. Le fichier de replay original et le record local de la map restent sur le profil source. Aucune opération sur les scores de l’installation lazer liée.
+
+## Phase 3.12 · Commandes et sessions locales
+
+Depuis le menu ou Song Select, **Ctrl+Maj+P** ouvre la palette. Chercher par mot-clé ou saisir une commande. Les flèches sélectionnent, Tab complète, Entrée lance et Échap revient en arrière. Les commandes de session ciblent le mode standard.
+
+- **/session save Entraînement** enregistre les mods, le skin, la visibilité du HUD, les touches affichées et la recherche avec ses filtres dans le profil. **/session load** propose les sessions. **/session delete** demande confirmation. La file de lecture est indépendante.
+- **/bpm 180 --keep-ar** prépare une vitesse à partir du tempo choisi. Valider le réglage pour l’appliquer. La plage est de 0,50× à 2,00×. La conservation de l’AR passe par Difficulty Adjust dans la plage 0–10.
+- **/map**, **/simulate**, **/compare**, **/strains** ouvrent les informations de la difficulté, les PP simulés, les scores locaux et les courbes d’effort. La simulation utilise les mods actuels. Cliquer sur un score dans le comparateur reprend sa précision, son combo et ses misses.
+- **/recent**, **/top**, **/history**, **/whatif 250**, **/reach 5000** interrogent les parties locales ou estiment les PP du profil. Clic droit sur un score de la palette pour le retrouver avec **/pinned**. **/recommend** utilise la proximité des étoiles connues localement.
+- **/queue add**, **/queue next**, **/queue up**, **/queue down**, **/queue remove** gèrent la file. **/mods** recherche un préréglage. **/profiler continuous** démarre une capture et **/profiler stop** l’arrête.
+- **/import replay** reprend l’import de dossier JSON Ritsu. **/watch replay** ouvre un fichier OSR ou ORR. **/map find** recherche un titre ou un identifiant de set dans la bibliothèque.
+- Dans la recherche, **Ctrl+Alt gauche** ouvre les suggestions de filtres. Essayer `lastplayed<7d`. Les menus de tri, de groupe et de collection proposent les épingles et l’ordre manuel, alphabétique ou par fréquence.
+- **Alt + molette** règle le volume général du profil. Le premier cran agit immédiatement. Ctrl + molette et AltGr ne changent pas le volume.
+
+## Phase 3.11 · Création locale
+
+Ouvrir **Edit** depuis le menu principal (E), ou **Edit beatmap** dans les options de Song Select. **New from audio** crée une difficulté standard. **Copy selected standard map** en copie une avec son audio et son fond dans le profil courant. Les fichiers sources restent intacts. Les storyboards et les sons personnalisés de la map sont exclus.
+
+Utiliser la timeline pour se déplacer et la grille temporelle pour placer les objets. **Ctrl+S** enregistre le brouillon dans `editor` sous le profil actif. **F5** teste l’état courant dans un profil temporaire. Revenir depuis la pause ou les résultats pour poursuivre les modifications. **Export .osz** demande un nouveau nom de fichier. Déposer ensuite le fichier sur Song Select pour l’importer.
+
+Dans **Interface Workshop**, **Layers** sélectionne un composant. Les flèches déplacent de 1 unité ou de 10 avec Maj. Alt suspend l’aimantation aux guides. Ctrl+Z et Ctrl+Y annulent et rétablissent. F3 compare avec la disposition enregistrée et F4 agrandit l’aperçu. Le transfert JSON concerne une disposition à la fois.
+
+## Phase 3.10.3 · osu!mania local
+
+Ouvrir **osu!mania** dans la barre Lazer, le menu des modes Stable ou les options de Song Select. Rechercher une difficulté native ou une conversion standard. La sélection démarre la préécoute. Régler les mods et cliquer sur les touches pour changer l’affectation du profil actif. En 4K, les touches initiales sont **D F J K**. Maintenir les notes longues jusqu’au passage de leur extrémité sur la ligne de jugement.
+
+**Échap** met en pause et reprend la partie. **Back** revient au sélecteur. **Watch** relit un score, avec recherche de cinq secondes par flèche gauche ou droite. Déposer les fichiers .osu, .osz, .osr ou .orr sur le Song Select principal. Le lecteur lazer de cette version doit accompagner l’exécutable dans le sous-dossier `lazer`. Voir [validation, limites et intégration](docs/mania.md).
+
+## Phase 3.9.3 · Replays et dépôt de fichiers
+
+Déposer les fichiers sur la fenêtre du menu ou de Song Select. Pendant une partie, la file attend le retour à la sélection. Les archives sources sont conservées.
+
+- Un skin .osk ou son dossier avec skin.ini devient le skin actif. Conserver la source pour les prochains lancements.
+- Une archive .osz est installée localement dans le profil et ouvre la première difficulté disponible. Un .osu est ouvert sur place pour la session. Conserver ses médias à côté.
+- Un .osr ou .orr standard est lu si la difficulté exacte est installée. Les maps d’un même dépôt sont traitées avant les replays. F3 propose aussi Open replay. La lecture externe ne modifie aucun record du profil. Les JSON de préréglages restent dans F1.
+- Le détail d’un score enregistré et le volet Review proposent Export replay. Donner un nouveau nom en .osr ou .orr. Le même format conserve les octets du replay externe. Le changement de format utilise le codec de ritsu-server. Le flux LZMA peut différer après décompression ORR.
+- Review accepte des secondes, m:ss.s ou #numéro. Boucle A/B de 100 ms minimum, sauts entre objets, erreurs et repères de session, tracé du curseur et points de clic.
+
+Les replays locaux restent en v3. Les transferts externes sont limités à 32 Mio et deux millions de frames. Les réglages de mods inconnus sont refusés. L’export des parties Rust arrondit les temps à la milliseconde. Échanges avec les autres clients à vérifier. Le protocole réseau du serveur reste inchangé.
+
+## Phase 3.9.2 · Entraînement et variantes standard
+
+Dans **F1**, les touches Z et V permettent de sélectionner Relax et de parcourir Autoplay et Cinema. Entrée applique la sélection, Retour arrière réinitialise le brouillon. Avec Relax, viser et tourner. Avec Autopilot, appuyer et maintenir au rythme des objets. Les quatre assistances RX, AP, AT et CN ne sauvegardent ni score ni replay. Cinema montre le fond fixe.
+
+Classic propose le verrouillage des notes, le jugement des sliders selon les parties touchées, le son de fin et le fondu anticipé. La vie et le calcul des points restent ceux du moteur Rust. Blinds, One Eye et No Scope affectent la visibilité. Random (RD) utilise une graine distincte du choix de version RDV2. Circle Generation (CG) construit un exercice en mémoire. Les configurations prennent part au transfert de préréglages sur le sous-ensemble supporté.
+
+## Phase 3.9.1 · Mods et préréglages
+
+- **F1** dans Song Select ouvre le sélecteur commun. Sélectionner les mods, ajuster les paramètres puis appliquer. DT, NC, HT et Daycore acceptent une vitesse personnalisée. Flashlight, Spun Out, Traceable, Strict Tracking, Alternate, Single Tap, Grow, Deflate et les défis de précision et de misses sont jouables.
+- Difficulty Adjust, Mirror, Streamline, Reversed Sliders, No Sliding, Spacing Adjust, Spacing Overtime et Random V2 transforment la map en mémoire. La graine de Random V2 est conservée. Le tracé est propre à Rust, ses motifs et son générateur diffèrent du C#.
+- Les préréglages sont locaux au profil. Import JSON explicite, entrées incompatibles ou en double comptées et ignorées, export vers un nouveau fichier. Le format vise le sous-ensemble C# pris en charge.
+- **Use mods** dans le détail du score restaure la configuration. Les étoiles restent indicatives pour les transformations géométriques. Les configurations non couvertes par le calculateur restent dans l’historique sans PP. Le Ranked local applique en plus ses propres exclusions.
+
+## Phase 3.8 · Imports et données de partie
+
+- Dans Song Select, **F3 → Import .osz** ou **Settings → Library → Import .osz** installe une archive standard dans le dossier downloads du profil. Les sources lazer restent en lecture seule. La cloche affiche le résultat. Une archive de 256 Mio maximum peut contenir ses maps à la racine ou dans un dossier commun. Les sets identiques sont détectés sur le contenu des difficultés jouables. Une map lazer jamais sélectionnée peut ne pas avoir encore d’identifiant local.
+- Cliquer dans la recherche pour rappeler une requête, enregistrer une épingle avec ses filtres ou vider les recherches récentes. L’étoile gère les favoris. Le profil conserve 30 recherches après 1,5 s de stabilité. **F3 → Reverse sort order** inverse le tri dans les groupes.
+- Dans **Manage collections**, créer une collection intelligente à partir du texte recherché. Elle conserve une copie du texte, indépendante des filtres visuels et de l’épingle. La sélection multiple utilise Ctrl, Maj ou Ctrl+A. Ctrl+Z annule jusqu’à 16 modifications pendant la session. Le bouton Collections des résultats permet de classer la difficulté dans les collections manuelles.
+- Les nouveaux replays v3 enregistrent les modes source et joué, les mods et la version de transformation. Depuis la 3.9.1, les paramètres et la graine sont aussi enregistrés. La lecture refuse les configurations inconnues. Les v2 restent en place, le v3 est prioritaire pour la même difficulté.
+
+## Phase 3.6 · Bibliothèque et profils
+
+Dans **Play**, utiliser Solo, Playlists (Q), Collections (C) ou Beatmap Search (B). Les trois derniers sont aussi accessibles depuis le lecteur musical (F6) et les options de Solo.
+
+- **Collections** gère les dossiers et les difficultés du profil. Ajouter la difficulté ou le set, filtrer la liste, glisser une entrée, annuler la dernière modification ou envoyer une collection dans la file.
+- **Playlists** ouvre la file de jeu (Tab depuis Solo). Ajouter à la fin ou placer en tête, glisser, mélanger, lancer, arrêter ou enregistrer une liste. L’enregistrement est explicite. La file courante est temporaire. Le retour depuis les résultats sélectionne la prochaine difficulté disponible, à lancer manuellement. La préécoute musicale conserve sa boucle.
+- **Beatmap Search** interroge Torii ou Hinai sur demande, sans compte. Auto essaie Torii puis Hinai. Les téléchargements standard sans vidéo sont extraits dans le dossier downloads du profil, y compris si lazer est lié. Les fichiers d’origine restent intacts. Revenir au résultat après actualisation et cliquer sur Open in Solo. Seuls les fichiers pris en charge à la racine d’une archive sont extraits.
+- **Ctrl+P → View and manage local profiles** ou **Settings → Local profiles**. Chaque profil garde ses scores, réglages, collections et listes. Historique des nouvelles parties standard réussies avec ou sans mods. Meilleure performance par difficulté, pondération de 95 %, bonus, exclusions et évolution des PP. Le rang estimé utilise la courbe historique de septembre 2026 du client C#, sans classement en ligne. Aucun import de scores depuis un autre client. L’archivage conserve les données des profils supplémentaires inactifs.
+
+Le contrôle visuel local utilise la variante **--services** de la commande de capture ci-dessous avec un profil temporaire. Le test Rust live_catalogue est désactivé par défaut et contacte les deux fournisseurs pour vérifier recherche, pagination et téléchargement dans un dossier temporaire.
+
 ## Interfaces 3.5
 
 Depuis Song Select, ouvrir **Settings → Appearance → Interface Workshop**. Choisir Lazer ou Stable dans la liste. L’aperçu sous le panneau suit le brouillon. Apply enregistre le choix pour ce profil. Back ou Échap annule. Le menu principal conserve sa propre présentation.
@@ -12,7 +158,33 @@ Les neuf éléments sont la recherche, la liste, les informations de la map, le 
 
 Le modèle Stable utilise par défaut `menu-button-background` du skin. Sur une copie de chaque modèle, cette priorité est réglable. Les images absentes utilisent le dessin natif. La présentation Stable reste provisoire, notamment la recherche à droite et les boutons du bas. L’éditeur concerne la sélection musicale. Il ne modifie ni le HUD ni le dossier du skin.
 
-Pour reproduire le contrôle Windows avec un profil temporaire, exécuter `ritsu-desktop.exe --self-test-select <dossier-lazer> <nouveau-dossier-captures> --interfaces [chemin-skin]`. Le test ouvre le menu et la sélection, change le modèle, crée une copie temporaire, ouvre l’éditeur puis revient à Lazer. Il vérifie la sélection et l’état de préécoute, sans mesurer la continuité sonore.
+Pour reproduire le contrôle Windows avec un profil temporaire, exécuter `ritsu-desktop.exe --self-test-select <dossier-lazer> <nouveau-dossier-captures> --interfaces [chemin-skin] [titre] [difficulté] [largeur hauteur]`. Le test ouvre le menu et la sélection, change le modèle, crée une copie temporaire, ouvre l’éditeur puis revient à Lazer. Il vérifie la sélection et l’état de préécoute, sans mesurer la continuité sonore. La taille est exprimée en pixels physiques, par défaut 1280 × 720. La fenêtre doit tenir sur le bureau. Vérifier le titre sur les captures, car le test utilise une autre map lisible si la difficulté demandée manque.
+
+En sélection Stable, les skins composites gardent le bandeau en haut et les commandes en bas. Au-delà du format 1366 × 768, la zone interactive reste centrée sur le fond. Les fenêtres très étroites passent à des commandes natives empilées. F3 propose les actions de la difficulté sélectionnée et les raccourcis de réglages. Le lecteur garde les 64 dernières pistes de la session pour le bouton Previous. Un changement de bibliothèque réinitialise cet historique.
+
+Le lecteur du menu et de Song Select boucle sur la piste courante. L’extrait ou le déplacement dans la piste détermine le premier départ. Les passages suivants reprennent à zéro. **Previous** et **Next** restent manuels. **Maj+F2** revient sur les tirages de F2 encore visibles dans la recherche. Cet historique de 64 tirages est distinct de celui du lecteur.
+
+Sous Stable, la carte du profil ouvre le même volet que la barre haute. **More** donne accès aux étoiles et aux filtres de collection. **Clear filters** les réinitialise en conservant la recherche, le tri et le regroupement. Quand le skin contient déjà le libellé More, la zone reste transparente et un trait bleu signale les filtres actifs. Les autres skins utilisent un bouton natif.
+
+**Menu animations** contrôle notamment le glissement des lignes et l’écartement de leurs voisines, le fondu des pochettes, l’arrivée des scores et le mouvement des commandes de sélection Stable.
+
+Pour vérifier les boutons sans toucher au profil, remplacer `--interfaces` par `--hover` dans le test ci-dessus. Donner un dossier ou une archive de skin, ou `-` pour le rendu natif. Le test enregistre le survol des boutons, trois étapes du mouvement du carrousel et l’ouverture puis la fermeture de More sur le bandeau Stable. Sur une disposition différente, certains de ces points peuvent tomber à côté du bouton.
+
+### Sélection et sons de jeu
+
+Le bouton de mode à gauche des mods ouvre le choix de mode Stable. Seul osu! standard est jouable. Le point d’exclamation bascule entre les informations et le classement. Les deux extrémités de la liste de maps gardent une marge de défilement. Le clic éclaire la ligne avec Menu animations.
+
+La préécoute attend 45 ms de sélection stable avant la préparation. Elle lit PreviewTime dans la map, ou démarre à 40 % si le repère est absent ou invalide. Changer de difficulté avec le même fichier audio conserve la lecture. Le temps de décodage reste dépendant du fichier.
+
+Dans Gameplay, **Slider tick sounds** réactive les sons intermédiaires. Le départ, les retours et la fin conservent leurs sons. **Always play first combo break sound** joue le son de la première rupture même pour un combo court. Les autres ruptures sont audibles au-delà de 20. Un miss à combo nul ne joue aucun son.
+
+## Assistant de configuration
+
+L’assistant se relance dans **Settings → General → Quick actions → Run setup wizard**. Les cinq étapes sont Library, Display, Beatmaps, Skins et Behaviour. Garder la bibliothèque en cours avec Keep library and continue, ou choisir explicitement une autre source. Le lien avec osu!lazer lit les maps dans leur dossier d’origine. Les scores du profil restent locaux.
+
+À l’étape **Skins**, vérifier le chemin détecté ou choisir l’installation osu!stable ou son dossier Skins. **Add skins now** enregistre les chemins des skins pour le profil, sans copie et sans changer de skin actif. Les skins contenus dans la base de données de lazer ne sont pas extraits. Dans **Appearance → Current skin**, choisir le skin puis **Apply**. Garder les dossiers d’origine accessibles.
+
+Les changements de source et les ajouts de skins sont immédiats, même en quittant l’assistant. Les autres préférences sont validées par Finish au premier lancement ou Apply depuis les réglages. Pour contrôler le parcours sans importer, utiliser `--setup` au lieu de `--interfaces` dans le test de capture. Avec `--pause-settings`, le test ouvre Input au-dessus de la pause puis de l’échec et contrôle le retour par Échap dans un profil temporaire.
 
 ## Réglages 3.4.5
 
@@ -37,9 +209,16 @@ Trois difficultés originales de First Light sont fournies. Warmup propose des c
 
 - Sous l’artiste figure le statut du set. La fiche de gauche montre celui de la difficulté. Survoler son badge pour lire les deux valeurs d’origine. Les filtres `status=ranked`, `status:loved` et `status!=approved` utilisent le libellé local de la difficulté. Le mode local Ritsu affiche Approved pour les valeurs None, Unranked ou Blacklisted. Un fichier sans métadonnées de classement reste sans badge.
 - Ctrl+F place le curseur dans la recherche. Combiner du texte et des filtres, par exemple `mapper:helloisuck stars>=5 bpm<210 length<3:00`. Glisser les deux bornes de la plage d’étoiles, clic droit pour réinitialiser. Les comparaisons utilisent la valeur non arrondie. Les valeurs en attente sont exclues des filtres numériques correspondants.
+- **Sort → Max PP** ou **Farmability** classe les difficultés par potentiel décroissant. Les recherches `pp>=200` et `farm>90` ignorent les valeurs absentes. Le calcul utilise un jeu parfait lazer et les mods actifs pris en charge. La farmabilité est égale à 1 000 × PP maximum / durée en secondes à la vitesse choisie / étoiles².
+- **Settings → Maintenance → Max PP** propose la configuration active seule, 8 combinaisons automatiques par défaut ou 36 combinaisons. Choisir Auto pour utiliser un quart des processeurs logiques, arrondi au supérieur, ou sélectionner de 1 à 16 threads dans la limite de la machine. **Apply** enregistre ces deux réglages. Les variables de grille et de threads sont réservées au benchmark.
+- Le lancement ponctuel de la grille complète, la pause, la reprise et la suppression confirmée du cache agissent immédiatement. La progression compte les difficultés traitées. Les mods actifs restent calculés pendant une pause et peuvent donc réécrire des entrées après un effacement. En quittant le menu pour jouer, la file est annulée. Les calculs déjà entrés dans une grille peuvent terminer leur calcul en cours. Les entrées enregistrées sont réutilisées au retour.
+- La bibliothèque locale contient le cache `ratings-ritsu-20261109-v1` par contenu et configuration. Le client relit le fichier pour contrôler son contenu et retrouve les scores séparément. Le cache renouvelle chacun de ses 64 fichiers à 4 096 résultats. La grille optimisée utilise le calculateur Ritsu 20261109. Les nouvelles estimations des parties enregistrées portent le champ pp_version. Les anciens scores conservent leurs estimations, le profil peut donc agréger plusieurs versions. Voir les [comparaisons et benchmarks](tools/ratings-parity/README.md).
+- Pour mesurer les workers en release, définir `RITSU_RATINGS_FILES` avec le chemin d’un manifeste UTF-8 contenant un chemin absolu de difficulté osu!standard par ligne et lancer `cargo test --release --locked -p ritsu-desktop benchmark_local_ratings -- --ignored --nocapture`. Le test utilise un cache temporaire et compare la première passe à deux relectures.
 - Trier et grouper la liste dans **Sort** et **Group**. **Collection** filtre les favoris et les scores locaux positifs. Le cœur ou le clic droit modifie les favoris dans `favorites.json` du profil Rust, indexés par chemin de difficulté.
 - Naviguer avec les flèches, Page précédente/suivante, Début et Fin. Cliquer sur la difficulté active, sur le logo ou presser Entrée pour jouer. **Mute** coupe la préécoute. **Ranking** présente le meilleur score local. **Watch replay** relit la dernière partie enregistrée.
-- F1 ouvre les mods d’entraînement. Easy réduit les statistiques sans vies supplémentaires. Hard Rock augmente les statistiques et inverse verticalement la map. Avec un mod, les scores et replays ne sont pas enregistrés. Désactiver les mods pour relire un replay.
+- La sélection F1 inclut les mods classiques. No Fail, Easy, Hidden, Hard Rock, Sudden Death, Double Time, Half Time, Nightcore et Perfect sont combinables avec gestion des incompatibilités. Easy autorise deux récupérations de vie. Nightcore change la hauteur sans ajouter de percussions. Perfect utilise l’écran d’échec.
+- Dans Song Select, ouvrir **Options → Ranked · Local** pour comparer les profils de ce PC. Le total additionne le meilleur score admissible de chaque difficulté. Les PP du profil sont calculés séparément. Aucune soumission en ligne.
+- En fin de partie, consulter les jugements, le timing, les PP disponibles et le classement personnel. Ouvrir une tentative depuis le profil ou le record de la difficulté pour consulter les autres scores et choisir un replay. L’historique antérieur ne contient pas nécessairement les jugements ou les entrées. L’export ne reprend que le dernier replay de chaque difficulté.
 - F2 choisit une difficulté parmi les résultats. F3 ouvre les options et le choix du skin. La gestion de la bibliothèque se trouve dans **Settings → Library**.
 
 **Options → Open folder** lit des fichiers .osu standard extraits et leur audio local MP3, WAV ou Ogg Vorbis. Utiliser un petit dossier de confiance. Analyse synchrone jusqu’à cinq niveaux. Un chemin de dossier peut aussi être passé comme premier argument. Les données propres au prototype sont dans `%LOCALAPPDATA%/RitsuRust/local-001`. Ce profil neuf conserve le dossier choisi, le meilleur score et le dernier replay interne de chaque difficulté. Les fichiers sources restent en lecture seule.
@@ -54,7 +233,7 @@ En pause, utiliser les flèches et Entrée ou cliquer sur Continue, Retry, Quit 
 
 ### Revoir une partie
 
-Choisir **Watch replay** sur la difficulté ou dans les résultats. Le client relit la dernière partie terminée et enregistrée localement au format Ritsu Rust v2, avec les mods d’entraînement désactivés. Le lancement reprend les réglages de la map. Une interaction suspend le départ. Un replay peut démarrer et continuer en arrière-plan.
+Choisir **Watch replay** sur la difficulté ou dans les résultats. Le client relit la dernière partie terminée et enregistrée localement au format Ritsu Rust v2 ou v3, avec les mods de la partie enregistrée. Le lancement reprend les réglages de la map. Une interaction suspend le départ. Un replay peut démarrer et continuer en arrière-plan.
 
 | Commande | Effet |
 | --- | --- |
@@ -76,7 +255,7 @@ La barre de lecture accepte le glisser-déposer, les sauts de 1 et 10 secondes e
 Ouvrir **Settings** avec **Ctrl+O** ou la roue dentée. Le volet se superpose au menu, à la sélection, au Workshop, au lancement ou à la pause. **Apply** enregistre les réglages dans `settings.json` du profil Rust. **Reset** rétablit les valeurs du brouillon. Hors capture, Échap, **Back**, **Ctrl+O** ou un clic à l’extérieur annulent le brouillon. Les actions explicites telles que changer de skin, exporter ou ouvrir un dossier prennent effet immédiatement.
 
 - **Local profiles** crée ou active un profil séparé. Le premier conserve son dossier `local-001`. Les autres ont un identifiant interne indépendant du nom. Le profil actif est mémorisé dans `%LOCALAPPDATA%\RitsuRust\active-profile.txt`. Un profil neuf démarre sans scores et sans liaison. Pour reprendre la même bibliothèque, choisir la source dans **Library**. Les profils ne fusionnent pas leurs scores.
-- **Replays** permet un import explicite des fichiers `v2-<identifiant>.json` d’un dossier, sans écraser d’enregistrement existant. Le contrôle de format ne certifie pas les scores. La vérification contre la map a lieu à la lecture. L’export prend toutes les dernières parties par difficulté ou les 50 meilleurs scores parmi celles-ci, sans classement PP.
+- **Replays** permet un import explicite des fichiers v2 ou v3 au format JSON d’un dossier, sans écraser d’enregistrement existant. Le contrôle de format ne certifie pas les scores. La vérification contre la map a lieu à la lecture. L’export prend toutes les dernières parties par difficulté ou les 50 meilleurs scores parmi celles-ci, sans classement PP.
 - **General** écrit un diagnostic local sans identifiants. **Menus** contrôle l’animation du fond, la parallaxe de l’accueil, les conseils, la barre automatique, le flou de sélection et le tirage aléatoire par difficulté ou set.
 - **Maintenance** relance le calcul des difficultés. Après confirmation, la réinitialisation des offsets déplace les fichiers du profil dans une sauvegarde locale. Le dossier lié reste en lecture seule.
 - **Audio** propose volume général, volume hors focus et aperçu des morceaux. **Graphics** propose l’échelle de l’interface et la résolution de fenêtre. La disponibilité du confinement du curseur dépend de la plateforme.
@@ -90,7 +269,7 @@ Le panneau suit les groupes You, Game, Look & sound et System. La recherche filt
 - **Audio** sépare musique et effets. Les samples de map ont priorité sur le skin. Les banques normal, soft et drum, les suffixes, les fichiers personnalisés et les volumes par objet sont pris en charge pour les frappes et les points de slider. Les boucles continues restent à compléter.
 - **Input → Key debounce** permet de filtrer les nouveaux appuis trop proches du dernier relâchement de la même touche (1 à 50 ms, désactivé par défaut). Le filtre peut aussi écarter des frappes rapides légitimes. Les clics souris et la lecture des replays existants restent indépendants.
 - **Gameplay → HUD** affiche ou masque les indicateurs de jeu. Dans **osu!**, choisir les animations de jugement et la bordure du terrain.
-- **Graphics → Renderer** propose Automatic et, sous Windows, Vulkan ou DirectX 12 via wgpu. Appliquer et redémarrer. Le libellé affiche le backend actif. Le choix reste une préférence en cas d’absence d’adaptateur compatible. DirectX 11 est indisponible.
+- **Graphics → Renderer** propose Automatic, Vulkan et DirectX 12 avec wgpu sous Windows. **DirectX 11 (native · experimental)** est un moteur indépendant sur Windows MSVC. Appliquer et redémarrer. En cas de problème, définir `$env:RITSU_RENDERER='auto'` dans PowerShell puis lancer le client depuis cette console et rétablir Automatic. La variable force le choix au démarrage sans modifier le profil.
 - **Graphics** propose plein écran et limite de 30 à 1 000 FPS ou illimitée. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows. Le limiteur vise une période moyenne. Il compense les petits retards sur les images suivantes, avec une réduction maximale de 12,5 % de la période par intervalle. Il abandonne le rattrapage si un intervalle atteint deux périodes. Un intervalle isolé peut donc être plus court que la période visée. À 1 000 FPS sans VSync, **Precise 1000 FPS limiter** réserve jusqu’à 600 µs à la fin de chaque image en partie pour une attente active au lieu de 300 µs. Désactivé par défaut, il peut améliorer la régularité au prix de davantage de temps CPU et de chaleur. Le mode illimité reste inchangé.
 
 ### Mesurer les performances
@@ -119,16 +298,16 @@ Choisir **Stop continuous recording** (ou **Stop and save**), puis **Open profil
 
 Les fichiers `summary.json`, `timeline.jsonl` et les segments CSV compressés servent à l’analyse. Les métadonnées incluent les noms des maps et des skins. Aucun contenu de touche, envoi réseau ou import dans osu!lazer. Les écritures et la compression sont déportées, les pertes éventuelles signalées. Un bilan intermédiaire est actualisé chaque minute. Les intervalles couvrent la boucle complète entre deux préparations d’image. Le temps CPU exclut le rendu GPU. Les mesures NVIDIA sont approximatives à la seconde et concernent tout le GPU. Les créations de textures comptent les chargements du client, hors atlas des polices et caches internes au pilote.
 
-### Comparer Vulkan et DirectX 12 sous Windows
+### Comparer Vulkan, DirectX 12 et DirectX 11 sous Windows
 
-Dans **Settings → Debug → Renderer benchmark**, choisir la démo ou **Use selected difficulty**. Le second mode lit directement la difficulté sélectionnée, y compris dans le dossier lié. Les entrées sont générées depuis la map. Avec **Use last local replay**, le test utilise le dernier replay Ritsu v2 correspondant. Un replay incompatible ou incomplet interrompt la comparaison. Le skin enregistré est repris. Le test utilise ses propres options de jeu et un profil temporaire, sans écrire de score.
+Dans **Settings → Debug → Renderer benchmark**, choisir la démo ou **Use selected difficulty**. Le second mode lit directement la difficulté sélectionnée, y compris dans le dossier lié. Les entrées sont générées depuis la map. Avec **Use last local replay**, le test utilise le dernier replay Ritsu v2 ou v3 correspondant. Un replay incompatible ou incomplet interrompt la comparaison. Le skin enregistré est repris. Le test utilise ses propres options de jeu et un profil temporaire, sans écrire de score.
 
-**Compare renderers** lance deux fenêtres successives en plein écran. **Repeat in reverse order** donne Vulkan → DX12 → DX12 → Vulkan. Chaque passage chauffe deux secondes puis reprend au début, sans audio ni fond de map, sans plafond ni VSync. Échap dans la fenêtre de test annule la série. Garder la fenêtre au premier plan. La simulation vérifie les jugements, le score et le combo. Le nombre d’images dessinées varie avec la cadence.
+**Compare renderers** lance Vulkan, DX12 puis DX11 en plein écran sous Windows MSVC. **Repeat in reverse order** ajoute les trois passages inverses. En ligne de commande, ajouter `--dx11` pour inclure le troisième moteur. Chaque passage chauffe deux secondes puis reprend au début, sans audio ni fond de map, sans plafond ni VSync. Échap dans la fenêtre de test annule la série. Garder la fenêtre au premier plan. La simulation vérifie les jugements, le score et le combo. Le nombre d’images dessinées varie avec la cadence.
 
 **Open benchmark folder** ouvre le dossier du dernier succès de la session. Le fichier `report.html` se consulte hors ligne. Les JSON et journaux sont conservés dans `%LOCALAPPDATA%\RitsuRust\local-001\profiles\benchmark\Compare-…` pour le profil par défaut. Les relevés facultatifs NVIDIA concernent le GPU 0 entier. Comparer les temps p99 et le 1 % low en tenant compte des fréquences, de la puissance et des limitations thermiques.
 
 ```powershell
-./ritsu-desktop.exe --compare-renderers ./benchmarks --repeat --nvidia
+./ritsu-desktop.exe --compare-renderers ./benchmarks --dx11 --repeat --nvidia
 ./ritsu-desktop.exe --compare-renderers ./benchmarks --map "map.osu" --skin "skin.osk"
 ./ritsu-desktop.exe --compare-renderers ./benchmarks --replay "map.osu" "v2-….json"
 ```
@@ -173,7 +352,7 @@ Depuis la racine du dépôt, ces commandes produisent un fichier JSON par passag
 ./target/release/ritsu-desktop.exe --pacing-worker vulkan target/precise.json 1000 --precise fixtures/turns.osu
 ```
 
-Accepte `dx12` ou `vulkan`, une cible de 30 à 1 000, `--precise` uniquement à 1 000, puis une map et éventuellement son replay v2. La variable `RITSU_BENCH_SKIN` choisit un skin local. Comparer les mêmes dimensions et les mêmes `replay_id` avec `verified` actif. Examiner les intervalles p01, médian et p99 en plus de la cadence moyenne. Dans chaque seconde du rapport, `pacing.wait_ms` mesure la durée moyenne dans le limiteur, sommeil et réveil tardif compris. `outside_wait_ms` regroupe le reste de l’intervalle, dont la présentation et les délais de planification. `over_budget_frames` compte les intervalles dont cette partie atteint déjà la période cible. Le test mesure les passages du rendu côté application, sans mesure du rafraîchissement physique de l’écran.
+Accepte `dx12` ou `vulkan`, une cible de 30 à 1 000, `--precise` uniquement à 1 000, puis une map et éventuellement son replay v2 ou v3. La variable `RITSU_BENCH_SKIN` choisit un skin local. Comparer les mêmes dimensions et les mêmes `replay_id` avec `verified` actif. Examiner les intervalles p01, médian et p99 en plus de la cadence moyenne. Dans chaque seconde du rapport, `pacing.wait_ms` mesure la durée moyenne dans le limiteur, sommeil et réveil tardif compris. `outside_wait_ms` regroupe le reste de l’intervalle, dont la présentation et les délais de planification. `over_budget_frames` compte les intervalles dont cette partie atteint déjà la période cible. Le test mesure les passages du rendu côté application, sans mesure du rafraîchissement physique de l’écran.
 
 ### Comparer deux exécutables Windows
 
@@ -186,7 +365,7 @@ cargo build --release --locked -p ritsu-desktop
 ./tools/compare-builds.ps1 -Before target/before.exe -After target/release/ritsu-desktop.exe -Output target/mesure-01 -Modes precise,standard,unlimited -Nvidia
 ```
 
-Le script lance quatre processus successifs par mode, dans l’ordre avant, après, après, avant. Il vérifie la carte, les entrées du replay, les résultats, le backend, le GPU et la taille par mode. Par défaut, il utilise Turns et sa trace parfaite, Argon et Vulkan, en mode précis puis illimité. Les options comprennent `-Map`, `-Replay` (enregistrement v2 de cette map), `-Skin` (chemin), `-Backend dx12`. Le mode standard et le mode précis ciblent 1 000 FPS en fenêtre. L’illimité utilise le plein écran. Comparer les versions **au sein d’un mode**.
+Le script lance quatre processus successifs par mode, dans l’ordre avant, après, après, avant. Il vérifie la carte, les entrées du replay, les résultats, le backend, le GPU et la taille par mode. Par défaut, il utilise Turns et sa trace parfaite, Argon et Vulkan, en mode précis puis illimité. Les options comprennent `-Map`, `-Replay` (enregistrement v2 ou v3 de cette map), `-Skin` (chemin), `-Backend dx12`. Le mode standard et le mode précis ciblent 1 000 FPS en fenêtre. L’illimité utilise le plein écran. Comparer les versions **au sein d’un mode**.
 
 Ouvrir `index.html` dans le dossier de sortie. Le rapport fonctionne hors ligne. Choisir la métrique et le passage pour voir les variations par seconde. Les liens du tableau ouvrent les JSON bruts. `runs.json` contient les empreintes des binaires et les relevés matériels. Retirer `-Nvidia` sans nvidia-smi. Cette option échantillonne le GPU 0 entier toutes les 500 ms environ, en parallèle des deux versions. Les horodatages du pilote sont rapprochés du lancement du processus et du début de la mesure. La résolution temporelle ne permet pas d’attribuer un pic à une image donnée. Ajouter `-CheckFocus` pour savoir si la fenêtre du test est au premier plan lors des relevés espacés de 500 ms. Seuls le temps relatif et un booléen sont conservés. Une perte de focus émet un avertissement et le passage reste dans le rapport.
 
@@ -210,7 +389,7 @@ Pour isoler une optimisation en jeu, donner le même binaire récent à `-Before
 
 ### Atelier de gameplay
 
-Sélectionner une difficulté, puis **Settings → Appearance → Open workshop**. L’atelier reprend le dernier replay local v2 s’il existe, sinon une visée générée. La lecture reste muette et indépendante de la partie. **Classic / Studio** essaie deux palettes de l’atelier pour la session. Le gameplay reste habillé par le skin.
+Sélectionner une difficulté, puis **Settings → Appearance → Open workshop**. L’atelier reprend le dernier replay local v2 ou v3 s’il existe, sinon une visée générée. La lecture reste muette et indépendante de la partie. **Classic / Studio** essaie deux palettes de l’atelier pour la session. Le gameplay reste habillé par le skin.
 
 - **Play** ou Espace lance la lecture. Déplacer le curseur temporel pour s’arrêter à un instant. **Two views** ouvre un deuxième aperçu. **Sync** recale B sur A. Choisir 16:9, 4:3 ou 21:9 pour voir les limites du canevas Legacy. F4 affiche la vue A sur toute la fenêtre. F4 ou Échap ramène aux outils.
 - **… → Source report** permet de chercher les ressources résolues, les dimensions, les fournisseurs et les avertissements. Dans **Sources**, **Open layout** accepte un ensemble d’interfaces C#, un document de gameplay ou son fichier active.json. **Prefer skin layout** donne la priorité aux zones définies par le skin. **Open C# edits** lit un fichier de retouches v1 et les médias associés. Les références aux fichiers restent locales. Les graphismes de map se prévisualisent depuis un dossier extrait. Le lien lazer conserve le fond, les données de jeu et les couleurs de la map.
@@ -220,7 +399,7 @@ Sélectionner une difficulté, puis **Settings → Appearance → Open workshop*
 - **Anchor** choisit le point de référence et **Origin** le pivot sur l’élément. Le changement de repère conserve la position à l’écran. **Closest anchor** choisit le point le plus proche. Les champs permettent le réglage précis de la position, de chaque axe d’échelle, de l’angle et de l’opacité.
 - **Elements**, avec la bibliothèque fermée, agit sur les morceaux d’un décor fixe `scorebar-bg.png`. **Ungroup** sépare les parties compatibles entre SD et HD. Ctrl ou Maj + clic puis **Group** les réunit. Les déplacer dans l’aperçu A ou la miniature. **Move progress with group** lie la jauge ronde du HUD Legacy par défaut à ce morceau. Elle suit aussi la transformation du calque de vie et reste derrière le décor par défaut. Les dispositions personnalisées conservent leurs propres positions.
 - **Ctrl+Z / Ctrl+Y** annule ou rétablit une opération. **F2** réinitialise le composant graphique actif, la banque de retouches sonores, le décor ou les transformations du HUD selon la vue et **F3** montre l’original. **Ctrl+S** ou **Save** active les changements dans ce profil. Les groupes, transformations et liens sont associés à leur skin. La disposition importée est commune au profil. Le document local est `%LOCALAPPDATA%\RitsuRust\local-001\workshop-v1.json`. Les sources restent en lecture seule. La sauvegarde refuse un changement concurrent du document ou des fichiers d’un décor ouvert. Utiliser la version 3.4 ou ultérieure pour rouvrir les nouvelles retouches.
-- Dans **Elements**, **… → Export .osk** produit une copie nommée dans le sous-dossier `exports` du profil. **Open exports folder** ouvre ce dossier. Le nom interne vient du champ au-dessus du bouton. La copie inclut les déplacements du décor dans les PNG SD/HD disponibles. Les composants copiés, sons, groupes, transformations du HUD, liens dynamiques, dispositions et retouches C# externes restent propres à Ritsu. Une fois la copie sélectionnée, le client recalcule la position de la jauge selon sa propre disposition.
+- **… → Export .osk** crée une archive dans `exports` pour tout skin Legacy ouvert, même sans décor de scorebar. Saisir le nom dans **Elements**. La copie inclut les images et animations du brouillon à la cadence globale du skin, les polices et leur espacement, les sons et les déplacements non masqués du décor. Groupes, transformations du HUD, liens dynamiques, dispositions et retouches C# externes restent propres à Ritsu. Régler l’espacement dans **Numbers** et comparer le son original dans l’inspecteur.
 
 Pour les morceaux du décor, les déplacements restent entiers dans le canevas original. L’export refuse un chevauchement de pixels visibles, une correspondance SD/HD ambiguë ou un skin.ini sans nom unique dans [General] en UTF-8. La découpe automatique vise les décors fixes, jusqu’à 512 composantes et 4 millions de pixels par image. Une image prévue pour le 16:9 peut déborder en 4:3. Les recherches temporelles reconstruisent l’historique à 120 Hz et peuvent prendre du temps sur une longue difficulté. Limite de l’aperçu, une heure.
 
@@ -230,7 +409,7 @@ Pour reproduire les contrôles GPU dans un profil temporaire, exécuter `./ritsu
 
 Le terrain reprend le style Argon avec fonds PNG/JPEG locaux assombris, couleurs de combo, animations des jugements, traînée, indicateurs de précision, sliders et spinners. La musique pilote une horloge interpolée via rodio. Les sons normal-hitnormal, normal-hitwhistle, normal-hitfinish et normal-hitclap du dossier peuvent remplacer les quatre effets intégrés.
 
-Le score standardisé tient compte de la précision pondérée, du combo, des ticks, des fins de sliders et des bonus. Les fichiers v2 utilisent ce barème. Les scores et replays v1 restent intacts et ne sont plus affichés. Sous Windows en partie au premier plan, un thread Raw Input reçoit le clavier et la souris. Les événements sont replacés sur l’horloge audio puis traités dans l’ordre avec une simulation au pas de 1 ms entre les changements. Un thread de simulation traite les entrées natives et lance les effets entre deux images. La boucle graphique et la simulation synchronisent leur accès à la partie. Les replays sont avancés depuis la boucle graphique. Si la capture native est indisponible, le chemin egui conserve une précision à l’image. Le jeu reste en standard sans mods. La parité complète avec le client C#, les PP, les replays .osr, et les archives .osz restent à réaliser.
+Le score standardisé tient compte de la précision pondérée, du combo, des ticks, des fins de sliders et des bonus. Les fichiers v2 et v3 utilisent ce barème. Les scores et replays v1 restent intacts et ne sont plus affichés. Sous Windows en partie au premier plan, un thread Raw Input reçoit le clavier et la souris. Les événements sont replacés sur l’horloge audio puis traités dans l’ordre avec une simulation au pas de 1 ms entre les changements. Un thread de simulation traite les entrées natives et lance les effets entre deux images. La boucle graphique et la simulation synchronisent leur accès à la partie. Les replays sont avancés depuis la boucle graphique. Si la capture native est indisponible, le chemin egui conserve une précision à l’image. Seul le mode standard est jouable. La parité complète avec le client C# et la lecture des replays .osr restent à réaliser.
 
 ## Vérifier
 
@@ -247,7 +426,7 @@ Pour vérifier la liaison avec un profil temporaire, exécuter `./builds/Ritsu-W
 
 ### Comparaison objet par objet
 
-Depuis le dépôt, avec les DLL de référence compilées (voir docs/status.md), exécuter `./tools/compare.ps1`. Le script teste trois difficultés sur quatre séquences générées. Pour une partie enregistrée dans le profil Rust, utiliser `./tools/compare.ps1 -Map 'chemin/vers/map.osu' -Trace 'chemin/vers/v2-….json'`. Le chemin du fichier sans extension de lazer est accepté. Le contenu de la map doit correspondre au replay v2.
+Depuis le dépôt, avec les DLL de référence compilées (voir docs/status.md), exécuter `./tools/compare.ps1`. Le script teste trois difficultés sur quatre séquences générées. Pour une partie enregistrée dans le profil Rust, utiliser `./tools/compare.ps1 -Map 'chemin/vers/map.osu' -Trace 'chemin/vers/v2-….json'`. Le chemin du fichier sans extension de lazer est accepté. Le contenu de la map doit correspondre au replay v2 ou v3.
 
 Les deux moteurs reçoivent les mêmes événements. L’adaptateur C# sans fenêtre s’appuie sur les DLL Ritsu pour les trajectoires, fenêtres de frappe, rotations, score et santé. Il simule lui-même le routage des touches et le suivi. Un écart donne l’objet, son sous-index (0 pour une tête, un cercle ou un spinner), le jugement, le temps, la vie et le score. Le script échoue si une différence est détectée. Les limites de cet essai sont détaillées dans le suivi.
 

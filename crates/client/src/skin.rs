@@ -385,7 +385,13 @@ impl Skin {
         if !matches!(slot, NumberSlot::Circle(_))
             && *crate::disabled_cache() == crate::DisabledCache::Hud
         {
-            let fixed = matches!(slot, NumberSlot::Score | NumberSlot::Accuracy);
+            let fixed = matches!(
+                slot,
+                NumberSlot::Score
+                    | NumberSlot::Accuracy
+                    | NumberSlot::InitialScore
+                    | NumberSlot::FullAccuracy
+            );
             return self
                 .prepare_number(value, prefix, overlap, fixed)
                 .map(Arc::new);
@@ -396,7 +402,9 @@ impl Skin {
             NumberSlot::Score => 0,
             NumberSlot::Accuracy => 1,
             NumberSlot::Combo => 2,
-            NumberSlot::Circle(n) => 3 + n % 32,
+            NumberSlot::InitialScore => 3,
+            NumberSlot::FullAccuracy => 4,
+            NumberSlot::Circle(n) => 5 + n % 32,
         };
         let mut entries = self.numbers.lock().unwrap();
         if entries.len() <= index {
@@ -410,7 +418,13 @@ impl Skin {
         {
             return hit.prepared.clone();
         }
-        let fixed = matches!(slot, NumberSlot::Score | NumberSlot::Accuracy);
+        let fixed = matches!(
+            slot,
+            NumberSlot::Score
+                | NumberSlot::Accuracy
+                | NumberSlot::InitialScore
+                | NumberSlot::FullAccuracy
+        );
         let prepared = self
             .prepare_number(value, prefix, overlap, fixed)
             .map(Arc::new);
@@ -516,6 +530,8 @@ impl Skin {
 }
 
 pub(crate) enum NumberSlot {
+    InitialScore,
+    FullAccuracy,
     Score,
     Accuracy,
     Combo,
@@ -682,7 +698,7 @@ mod tests {
         for n in 0..100 {
             skin.cached_number(NumberSlot::Circle(n), &n.to_string(), "score", 0.);
         }
-        assert_eq!(skin.numbers.lock().unwrap().len(), 35);
+        assert_eq!(skin.numbers.lock().unwrap().len(), 37);
         assert!(Arc::ptr_eq(&uploaded, &score(&skin)));
         let combo = skin
             .cached_number(NumberSlot::Combo, "11", "score", 2.)

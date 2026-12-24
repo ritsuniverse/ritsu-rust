@@ -13,11 +13,14 @@ pub(super) struct Launch {
     path: PathBuf,
 }
 impl Launch {
+    pub(super) fn sync_master(&mut self, value: f32) {
+        self.draft.master = value;
+    }
     pub fn new(app: &App) -> Result<Self, String> {
         let i = app.selected;
         let file = app.lib.files.get(i).ok_or("Select a difficulty")?;
         // Linked files are content addressed. Their local replay id may not be ready yet.
-        let key = if app.lib.linked.is_some() {
+        let key = if app.lib.linked_for(i).is_some() {
             file.file_name()
                 .and_then(|n| n.to_str())
                 .ok_or("Missing map hash")?
@@ -188,7 +191,10 @@ mod tests {
         page.draft.offset_ms = 12;
         page.draft.blur = 0.4;
         page.save(&mut app, &mut Audio::default()).unwrap();
-        assert_eq!(live::time(&app.settings, 100., 1000.), 122.);
+        assert_eq!(
+            live::time(&app.settings, 100., &app.lib.load_chart(0).unwrap(), 1.),
+            122.
+        );
         assert_eq!(settings::load(dir.path()).unwrap().map_offset_ms, 0);
         assert_eq!(Launch::new(&app).unwrap().offset, -34);
         app.selected = 1;

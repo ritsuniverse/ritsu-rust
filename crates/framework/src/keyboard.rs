@@ -1,5 +1,6 @@
 //! Windows virtual keys. Keep keypad Enter distinct from Return.
 use egui::Key;
+pub use ritsu_contracts::mania_keys::ManiaKeys;
 use std::cell::Cell;
 thread_local! {
     static ARMED: Cell<bool> = const { Cell::new(false) };
@@ -17,35 +18,37 @@ pub fn take() -> Option<u16> {
 
 #[cfg(windows)]
 pub(crate) fn install(options: &mut eframe::NativeOptions) {
+    options.event_loop_builder = Some(Box::new(install_hook));
+}
+#[cfg(windows)]
+pub(crate) fn install_hook<T>(builder: &mut winit::event_loop::EventLoopBuilder<T>) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetForegroundWindow, MSG, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
     };
     use winit::platform::windows::EventLoopBuilderExtWindows;
-    options.event_loop_builder = Some(Box::new(|builder| {
-        builder.with_msg_hook(|ptr| {
-            // winit passes a borrowed Win32 MSG on the window thread.
-            let m = unsafe { &*ptr.cast::<MSG>() };
-            crate::input::pen_message(m);
-            if ARMED.get() {
-                // Some keyboards report Print Screen on release only.
-                if ((matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN) && m.lParam & (1 << 30) == 0)
-                    || (m.message == WM_KEYUP && m.wParam == 44))
-                    && !m.hwnd.is_null()
-                    && m.hwnd == unsafe { GetForegroundWindow() }
-                {
-                    let key = normalize(
-                        m.wParam as u16,
-                        ((m.lParam >> 16) & 255) as u16,
-                        m.lParam & (1 << 24) != 0,
-                    );
-                    if valid(key) && PENDING.get().is_none() {
-                        PENDING.set(Some(key));
-                    }
+    builder.with_msg_hook(|ptr| {
+        // winit passes a borrowed Win32 MSG on the window thread.
+        let m = unsafe { &*ptr.cast::<MSG>() };
+        crate::input::pen_message(m);
+        if ARMED.get() {
+            // Some keyboards report Print Screen on release only.
+            if ((matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN) && m.lParam & (1 << 30) == 0)
+                || (m.message == WM_KEYUP && m.wParam == 44))
+                && !m.hwnd.is_null()
+                && m.hwnd == unsafe { GetForegroundWindow() }
+            {
+                let key = normalize(
+                    m.wParam as u16,
+                    ((m.lParam >> 16) & 255) as u16,
+                    m.lParam & (1 << 24) != 0,
+                );
+                if valid(key) && PENDING.get().is_none() {
+                    PENDING.set(Some(key));
                 }
             }
-            false
-        });
-    }));
+        }
+        false
+    });
 }
 
 pub fn valid(code: u16) -> bool {

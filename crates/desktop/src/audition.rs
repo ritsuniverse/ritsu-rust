@@ -1,44 +1,92 @@
-//! Consume the existing selection worker's debounced, validated music cache.
 use crate::loading::Loader;
+use ritsu_client::Transport;
 use ritsu_framework::{preview::PreviewPlayer, Audio};
-
 #[derive(Default)]
 pub(super) struct Preview {
-    key: Option<(u64, usize, f64)>,
+    path: Option<std::path::PathBuf>,
     player: Option<PreviewPlayer>,
+    revision: u64,
+    full: bool,
 }
-
 impl Preview {
     pub(super) fn tick(
         &mut self,
         audio: &mut Audio,
         loader: &Loader,
-        revision: u64,
-        selected: usize,
-        enabled: bool,
-        preview_ms: f64,
-    ) {
-        let Some(prepared) = loader.preview(revision, selected).filter(|_| enabled) else {
+        key: (u64, usize),
+        cmd: Option<Transport>,
+    ) -> Result<(), String> {
+        if self.revision != key.0 {
             self.stop();
-            return;
-        };
-        let offset = if preview_ms.is_finite() {
-            preview_ms.max(-1.)
-        } else {
-            -1.
-        };
-        let key = (revision, selected, offset);
-        // Retry device failures only on a fresh selection or re-entry.
-        if self.key == Some(key) && !self.player.as_ref().is_some_and(PreviewPlayer::finished) {
-            return;
+            self.revision = key.0;
         }
-        self.stop();
-        self.key = Some(key);
-        self.player = audio.preview_music(prepared, offset).ok();
+        if matches!(cmd, Some(Transport::Start)) {
+            self.full = true;
+        }
+        let Some((path, music, offset)) = loader.preview(key.0, key.1) else {
+            // Different difficulties sharing one audio file must never interrupt it.
+            if loader
+                .upcoming(key)
+                .zip(self.path.as_deref())
+                .is_some_and(|(next, old)| next != old)
+            {
+                self.player = None;
+                self.path = None;
+            }
+            return Ok(());
+        };
+        self.track(audio, path, music, offset, cmd)
     }
-
-    pub(super) fn stop(&mut self) {
+    pub(super) fn track(
+        &mut self,
+        audio: &mut Audio,
+        path: &std::path::Path,
+        music: &ritsu_framework::PreparedAudio,
+        offset: f64,
+        cmd: Option<Transport>,
+    ) -> Result<(), String> {
+        if matches!(cmd, Some(Transport::Start)) {
+            self.full = true;
+        }
+        let same = self.path.as_deref() == Some(path);
+        if let (true, Some(p)) = (same && !self.full, &self.player) {
+            if p.finished() {
+                // The device was replaced. Natural track ends loop inside the mixer.
+                self.player = Some(audio.preview_music(music, offset)?);
+                return Ok(());
+            }
+            match cmd {
+                Some(Transport::Toggle) => p.toggle(),
+                Some(Transport::Seek(sec)) => {
+                    let (_, len, paused) = p.position();
+                    let next =
+                        audio.preview_music(music, sec.clamp(0., (len - 0.01).max(0.)) * 1000.)?;
+                    if paused {
+                        next.toggle()
+                    }
+                    self.player = Some(next);
+                }
+                _ => {}
+            }
+            return Ok(());
+        }
+        if same && !self.full {
+            return Ok(());
+        }
+        self.path = Some(path.to_owned());
         self.player = None;
-        self.key = None;
+        let cue = if std::mem::take(&mut self.full) {
+            0.
+        } else {
+            offset
+        };
+        self.player = Some(audio.preview_music(music, cue)?);
+        Ok(())
+    }
+    pub fn status(&self) -> Option<(f64, f64, bool)> {
+        self.player.as_ref().map(PreviewPlayer::position)
+    }
+    pub(super) fn stop(&mut self) {
+        *self = Self::default();
     }
 }

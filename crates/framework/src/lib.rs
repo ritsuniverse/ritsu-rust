@@ -1,4 +1,7 @@
+mod balance;
 mod clock;
+#[cfg(all(windows, target_env = "msvc"))]
+mod dx11;
 mod input;
 pub mod keyboard;
 pub mod output;
@@ -7,6 +10,7 @@ pub mod render;
 pub mod scene;
 pub mod scene_egui;
 mod sounds;
+mod tempo;
 pub mod ui;
 
 pub use input::{GameplayInput, GameplayInputKind, tablet_status};
@@ -18,12 +22,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use clock::PlaybackClock;
+use input::Bindings;
 use rodio::{MixerDeviceSink, Player, Source, buffer::SamplesBuffer};
 
 /// Immutable decoded buffers, shared by the loader, live output and retries.
 /// No device, input capture, playback cursor or user settings are transferred.
 #[derive(Clone)]
 pub struct PreparedAudio {
+    tempo_music: Option<SamplesBuffer>,
     music: SamplesBuffer,
     skin_sounds: [SamplesBuffer; 4],
     hit_sounds: [SamplesBuffer; 4],
@@ -40,7 +46,11 @@ impl PreparedAudio {
             .chain(&self.hit_sounds)
             .map(|s| s.len())
             .sum();
-        (self.music.len() + self.sample_count + effects) * std::mem::size_of::<f32>()
+        (self.music.len()
+            + self.tempo_music.as_ref().map_or(0, ExactSizeIterator::len)
+            + self.sample_count
+            + effects)
+            * std::mem::size_of::<f32>()
     }
 }
 
@@ -71,7 +81,7 @@ pub struct Audio {
     gameplay_keys: [u16; 2],
     #[cfg(windows)]
     capture: Option<input::Capture>,
-    input_enabled: bool,
+    input_bindings: Option<Bindings>,
     input_mapping: input::InputTimeMapping,
     input_scale: f32,
 }
@@ -88,6 +98,8 @@ struct Mix {
 }
 #[derive(Default)]
 struct WindowPreferences {
+    layout: Option<([u8; 2], [u8; 2])>,
+    separation: f32,
     confine: ritsu_contracts::MouseConfinement,
     grabbed: bool,
     minimise: bool,
@@ -167,7 +179,7 @@ impl Default for Audio {
             gameplay_keys: [90, 88],
             #[cfg(windows)]
             capture: None,
-            input_enabled: false,
+            input_bindings: None,
             input_mapping: input::InputTimeMapping::default(),
             input_scale: 1.0,
         }
@@ -217,6 +229,7 @@ impl Audio {
 
     pub fn into_prepared(self) -> Result<PreparedAudio, String> {
         Ok(PreparedAudio {
+            tempo_music: None,
             music: self.prepared_music.ok_or("Music has not been prepared.")?,
             skin_sounds: self.skin_sounds,
             hit_sounds: self.hit_sounds,
@@ -234,6 +247,13 @@ impl Audio {
     }
 
     /// Open output before replacing any live state. No file reads or decoding.
+    /// Play the unmodified track even if the cached standard chart has tempo mods.
+    pub fn play_original(&mut self, prepared: &PreparedAudio) -> Result<(), String> {
+        let mut original = prepared.clone();
+        original.tempo_music = None;
+        self.play_prepared(&original, false)
+    }
+
     pub fn play_prepared(&mut self, prepared: &PreparedAudio, paused: bool) -> Result<(), String> {
         let player = self.open_player()?;
         self.install_prepared(player, prepared, paused);
@@ -246,7 +266,15 @@ impl Audio {
         self.hits_dir = None;
         self.samples = prepared.samples.clone();
         self.sample_count = prepared.sample_count;
-        self.start_player(player, prepared.music.clone(), paused);
+        self.start_player(
+            player,
+            prepared
+                .tempo_music
+                .as_ref()
+                .unwrap_or(&prepared.music)
+                .clone(),
+            paused,
+        );
     }
 
     fn start_player(&mut self, music: Player, samples: SamplesBuffer, paused: bool) {
@@ -277,13 +305,20 @@ impl Audio {
             && let Some(playback) = &mut self.playback
         {
             playback.speed = speed;
-            self.seek_ms(self.position_ms());
+            self.seek_with_lead_in(self.position_ms());
         }
     }
 
     /// Seek in audio milliseconds, preserving the current pause state.
     /// A target beyond the file continues silently through the post-roll.
     pub fn seek_ms(&mut self, ms: f64) {
+        if ms.is_finite() {
+            self.seek_with_lead_in(ms.max(0.));
+        }
+    }
+
+    /// A signed track position lets chart time advance before audio sample zero.
+    pub fn seek_with_lead_in(&mut self, ms: f64) {
         let Some(playback) = &self.playback else {
             return;
         };
@@ -295,7 +330,7 @@ impl Audio {
                 .as_ref()
                 .map(|device| Player::connect_new(device.mixer()))
         });
-        self.cue(player, ms.max(0.), self.clock.get().tick.is_none());
+        self.cue(player, ms, self.clock.get().tick.is_none());
     }
 
     fn cue(&mut self, player: Option<Player>, ms: f64, paused: bool) {
@@ -308,7 +343,7 @@ impl Audio {
         playback.remaining_ms = 0.;
         self.clock.set(PlaybackClock::default());
         if let (Some(music), Some(mut samples)) = (player, playback.samples.clone())
-            && let Ok(offset) = Duration::try_from_secs_f64(ms / 1000.)
+            && let Ok(offset) = Duration::try_from_secs_f64(ms.max(0.) / 1000.)
             && offset < samples.total_duration().unwrap_or_default()
             && samples.try_seek(offset).is_ok()
             && samples.len() > 0
@@ -325,7 +360,16 @@ impl Audio {
             playback.rate = hz / f64::from(original_rate);
             playback.remaining_ms =
                 source.len() as f64 * 1000. / hz / f64::from(source.channels().get());
-            music.append(source);
+            if ms < 0. {
+                // Rodio truncates the number of interleaved samples. Round
+                // to whole frames so stereo channels cannot switch places.
+                let frames = (-ms * f64::from(original_rate) / 1000.).round();
+                let nanos = (frames * 1e9 / hz).ceil() as u64;
+                playback.remaining_ms += frames * 1000. / hz;
+                music.append(source.delay(Duration::from_nanos(nanos)));
+            } else {
+                music.append(source);
+            }
             self.music = Some(music);
         }
         if !paused {
@@ -441,39 +485,109 @@ impl Audio {
     /// Enable foreground-only gameplay capture while the player is actively
     /// playing. Pausing, restarting or stopping audio disables this capture.
     pub fn set_gameplay_input(&mut self, enabled: bool) {
-        if self.input_enabled != enabled {
-            self.input_enabled = enabled;
-            let ms = self.position_ms();
-            self.input_mapping.reset(Instant::now(), ms);
-            #[cfg(windows)]
-            if let Some(capture) = &mut self.capture {
-                capture.set_enabled(enabled);
-            }
+        self.set_input(enabled.then_some(Bindings::Standard(self.gameplay_keys)));
+    }
+
+    /// Foreground keyboard capture. Four distinct Windows virtual keys in
+    /// lane order (by default D, F, J, K). None stops capture.
+    pub fn set_taiko_input(&mut self, keys: Option<[u16; 4]>) {
+        if let Some(keys) = keys
+            && keys
+                .iter()
+                .enumerate()
+                .any(|(i, key)| !keyboard::valid(*key) || keys[..i].contains(key))
+        {
+            return;
+        }
+        self.set_input(keys.map(Bindings::Taiko));
+    }
+
+    /// Primary and secondary left/right/dash keys. Left mouse uses mask 64.
+    pub fn set_catch_input(&mut self, keys: Option<[u16; 6]>) {
+        if keys.is_some_and(|k| {
+            k.iter()
+                .enumerate()
+                .any(|(i, key)| !keyboard::valid(*key) || k[..i].contains(key))
+        }) {
+            return;
+        }
+        self.set_input(keys.map(Bindings::Catch));
+    }
+    pub fn drain_catch_input(&mut self) -> Option<Vec<GameplayInput>> {
+        if !matches!(self.input_bindings, Some(Bindings::Catch(_))) {
+            return None;
+        }
+        self.drain_input()
+    }
+    /// One key per column, left to right. Inactive slots never match a keyboard event.
+    pub fn set_mania_input(&mut self, keys: Option<&[u16]>) {
+        let Some(keys) = keys else {
+            return self.set_input(None);
+        };
+        if !keyboard::ManiaKeys::valid(keys) {
+            return;
+        }
+        let mut slots = [0; ritsu_contracts::mania_keys::MAX_COLUMNS];
+        slots[..keys.len()].copy_from_slice(keys);
+        self.set_input(Some(Bindings::Mania(slots)));
+    }
+    pub fn drain_mania_input(&mut self) -> Option<Vec<GameplayInput>> {
+        if !matches!(self.input_bindings, Some(Bindings::Mania(_))) {
+            return None;
+        }
+        self.drain_input()
+    }
+
+    fn set_input(&mut self, bindings: Option<Bindings>) {
+        if self.input_bindings == bindings {
+            return;
+        }
+        self.input_bindings = bindings;
+        let ms = self.position_ms();
+        self.input_mapping.reset(Instant::now(), ms);
+        #[cfg(windows)]
+        if let Some(capture) = &mut self.capture {
+            capture.set_bindings(bindings);
         }
     }
 
     /// Drain independently received gameplay events with map-clock timestamps.
     /// None selects the existing egui input path (including self-test).
     pub fn drain_gameplay_input(&mut self) -> Option<Vec<GameplayInput>> {
+        if !matches!(self.input_bindings, Some(Bindings::Standard(_))) {
+            return None;
+        }
+        self.drain_input()
+    }
+
+    /// Button edges in audio-clock milliseconds, with masks 1, 2, 4, 8
+    /// respectively. None means independent capture is unavailable.
+    pub fn drain_taiko_input(&mut self) -> Option<Vec<GameplayInput>> {
+        if !matches!(self.input_bindings, Some(Bindings::Taiko(_))) {
+            return None;
+        }
+        self.drain_input()
+    }
+
+    fn drain_input(&mut self) -> Option<Vec<GameplayInput>> {
         #[cfg(windows)]
         {
-            if self.input_enabled {
-                let events = self.capture.as_mut()?.drain()?;
-                self.counters.native = true;
-                self.counters.events += events.len();
-                if let Some(first) = events.first() {
-                    self.counters.oldest_input.get_or_insert(first.at);
-                    let age = first.at.elapsed().as_secs_f64() * 1000.;
-                    self.counters.queue_max =
-                        Some(self.counters.queue_max.unwrap_or_default().max(age));
-                }
-                let ms = self.position_ms();
-                return Some(
-                    self.input_mapping
-                        .map(events, Instant::now(), ms, self.input_scale),
-                );
+            let events = self.capture.as_mut()?.drain()?;
+            self.counters.native = true;
+            self.counters.events += events.len();
+            if let Some(first) = events.first() {
+                self.counters.oldest_input.get_or_insert(first.at);
+                let age = first.at.elapsed().as_secs_f64() * 1000.;
+                self.counters.queue_max =
+                    Some(self.counters.queue_max.unwrap_or_default().max(age));
             }
+            let ms = self.position_ms();
+            Some(
+                self.input_mapping
+                    .map(events, Instant::now(), ms, self.input_scale),
+            )
         }
+        #[cfg(not(windows))]
         None
     }
 
@@ -525,6 +639,10 @@ impl Audio {
         let w = &mut self.window;
         w.minimise = settings.fullscreen && settings.minimise_unfocused;
         w.confine = settings.confine_mouse;
+        w.layout = settings
+            .screen_scaling
+            .then_some((settings.screen_size, settings.screen_anchor));
+        w.separation = settings.hitsound_separation;
         w.ui_scale = Some(settings.ui_scale);
         w.pending = !settings.fullscreen
             && settings.window_size.is_some()
@@ -567,7 +685,7 @@ impl Audio {
         let grab = focused
             && match w.confine {
                 Never => false,
-                DuringGameplay => self.input_enabled,
+                DuringGameplay => self.input_bindings.is_some(),
                 Always => true,
             };
         if grab != w.grabbed {
@@ -613,10 +731,6 @@ impl Audio {
             return;
         }
         self.gameplay_keys = keys;
-        #[cfg(windows)]
-        if let Some(capture) = &mut self.capture {
-            capture.set_keys(keys);
-        }
     }
 
     pub fn clear_samples(&mut self) {
@@ -649,6 +763,9 @@ impl Audio {
         self.cache_sample(name, decoded)
     }
 
+    pub fn prepare_break_fallback(&mut self, path: &Path) {
+        let _ = self.cache_sample(path, sounds::stock(4));
+    }
     fn cache_sample(&mut self, path: &Path, decoded: SamplesBuffer) -> Result<(), String> {
         // Bounded 64 MiB total, with immutable predecoded samples shared
         // by playback. Never open a file from the judgement path.
@@ -661,10 +778,15 @@ impl Audio {
     }
 
     pub fn hit_file(&mut self, path: &Path, volume: f32) -> bool {
+        self.hit_file_at(path, volume, 0.)
+    }
+    pub fn hit_file_at(&mut self, path: &Path, volume: f32, pan: f32) -> bool {
         if let (Some(device), Some(sample)) = (&self.device, self.samples.get(path)) {
-            device
-                .mixer()
-                .add(sample.clone().amplify(self.effects_volume * gain(volume)));
+            device.mixer().add(balance::Balanced::new(
+                sample.clone(),
+                self.effects_volume * gain(volume),
+                pan * self.window.separation,
+            ));
             true
         } else {
             false
@@ -672,17 +794,27 @@ impl Audio {
     }
 
     pub fn hit_skin(&mut self, index: usize, volume: f32) {
+        self.hit_skin_at(index, volume, 0.)
+    }
+    pub fn hit_skin_at(&mut self, index: usize, volume: f32, pan: f32) {
         if let (Some(device), Some(sample)) = (&self.device, self.skin_sounds.get(index)) {
-            device
-                .mixer()
-                .add(sample.clone().amplify(self.effects_volume * gain(volume)));
+            device.mixer().add(balance::Balanced::new(
+                sample.clone(),
+                self.effects_volume * gain(volume),
+                pan * self.window.separation,
+            ));
         }
     }
     pub fn hit_layer(&mut self, index: usize, volume: f32) {
+        self.hit_layer_at(index, volume, 0.)
+    }
+    pub fn hit_layer_at(&mut self, index: usize, volume: f32, pan: f32) {
         if let (Some(device), Some(sample)) = (&self.device, self.hit_sounds.get(index)) {
-            device
-                .mixer()
-                .add(sample.clone().amplify(self.effects_volume * gain(volume)));
+            device.mixer().add(balance::Balanced::new(
+                sample.clone(),
+                self.effects_volume * gain(volume),
+                pan * self.window.separation,
+            ));
         }
     }
 
@@ -697,13 +829,21 @@ impl Audio {
     }
 
     pub fn hit_sample_volume(&mut self, bits: u8, volume: f32) {
+        self.hit_sample_at(bits, volume, 0.);
+    }
+    pub fn hit_sample_at(&mut self, bits: u8, volume: f32, pan: f32) {
+        let pan = pan * self.window.separation;
         let volume = self.effects_volume * gain(volume);
         if let Some(device) = &self.device {
             let mixer = device.mixer();
-            mixer.add(self.hit_sounds[0].clone().amplify(volume));
+            mixer.add(balance::Balanced::new(
+                self.hit_sounds[0].clone(),
+                volume,
+                pan,
+            ));
             for (index, sample) in self.hit_sounds.iter().enumerate().skip(1) {
                 if bits & (1 << index) != 0 {
-                    mixer.add(sample.clone().amplify(volume));
+                    mixer.add(balance::Balanced::new(sample.clone(), volume, pan));
                 }
             }
         }
@@ -797,8 +937,11 @@ impl FramePacer {
         self.observe(Instant::now(), fps, period);
     }
 }
+type InputHook = fn(&egui::Context, &mut egui::RawInput);
+
 struct Application<F> {
     callback: F,
+    input_hook: Option<InputHook>,
     audio: Arc<Mutex<Audio>>,
     pacer: FramePacer,
     precise_without_audio: bool,
@@ -818,11 +961,61 @@ impl<F> eframe::App for Application<F>
 where
     F: FnMut(&egui::Context, &Arc<Mutex<Audio>>),
 {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        self.apply_screen_layout(input);
+        if let Some(hook) = self.input_hook {
+            hook(ctx, input);
+        }
+    }
+
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
         [0., 0., 0., 1.]
     }
 
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
+        self.tick(context);
+    }
+}
+#[cfg(windows)]
+impl Audio {
+    fn attach_capture(&mut self, hwnd: isize) {
+        if !std::env::args_os().any(|a| {
+            a == "--self-test"
+                || a == "--benchmark-worker"
+                || a == "--pacing-worker"
+                || a == "--capture-replay"
+        }) {
+            self.capture = input::Capture::start(hwnd);
+        }
+    }
+}
+impl<F> Application<F>
+where
+    F: FnMut(&egui::Context, &Arc<Mutex<Audio>>),
+{
+    fn new(
+        settings: RunOptions,
+        callback: F,
+        input_hook: Option<InputHook>,
+        smoke_frames: Option<u32>,
+    ) -> Self {
+        let mut audio = Audio::default();
+        audio.set_fps_limit(settings.fps_limit);
+        if settings.fullscreen {
+            audio.set_fullscreen(true);
+        }
+        Self {
+            callback,
+            input_hook,
+            audio: Arc::new(Mutex::new(audio)),
+            pacer: Default::default(),
+            precise_without_audio: settings.precise_without_audio,
+            smoke_frames,
+            last_frame: None,
+            frame_intervals: Vec::new(),
+        }
+    }
+    fn tick(&mut self, context: &egui::Context) {
         let (limit, precise) = {
             let mut audio = self.audio.lock().unwrap();
             audio.poll_output(context);
@@ -899,6 +1092,16 @@ pub fn run_shared(
     settings: RunOptions,
     app: impl FnMut(&egui::Context, &Arc<Mutex<Audio>>) + 'static,
 ) -> Result<(), String> {
+    run_shared_with_input(settings, app, None)
+}
+
+/// UI capture harnesses can supply deterministic pointer events before hit testing.
+/// The normal game entry point installs no hook.
+pub fn run_shared_with_input(
+    settings: RunOptions,
+    app: impl FnMut(&egui::Context, &Arc<Mutex<Audio>>) + 'static,
+    input_hook: Option<InputHook>,
+) -> Result<(), String> {
     let smoke_frames = std::env::var("RITSU_SMOKE").ok().map(|value| {
         value
             .parse::<u32>()
@@ -926,6 +1129,21 @@ pub fn run_shared(
             .with_min_inner_size([800.0, 600.0]),
         ..Default::default()
     };
+    use ritsu_contracts::RendererPreference as Api;
+    let mut settings = settings;
+    if !std::env::args_os().any(|a| a == "--benchmark-worker" || a == "--pacing-worker") {
+        settings.renderer = match std::env::var("RITSU_RENDERER").as_deref() {
+            Ok("auto") => Api::Automatic,
+            Ok("dx11") => Api::DirectX11,
+            Ok("dx12") => Api::DirectX12,
+            Ok("vulkan") => Api::Vulkan,
+            _ => settings.renderer,
+        };
+    }
+    #[cfg(all(windows, target_env = "msvc"))]
+    if settings.renderer == Api::DirectX11 {
+        return dx11::run(settings, app, input_hook, smoke_frames, options.viewport);
+    }
     render::configure(&mut options.wgpu_options, settings.renderer);
     // Keep VSync while limiting how many completed frames can queue for presentation.
     options.wgpu_options.desired_maximum_frame_latency = Some(1);
@@ -945,45 +1163,72 @@ pub fn run_shared(
                 let info = state.adapter.get_info();
                 eprintln!("Renderer {} {:?}", info.name, info.backend);
             }
-            let mut audio = Audio::default();
-            audio.set_fps_limit(settings.fps_limit);
-            if settings.fullscreen {
-                audio.set_fullscreen(true);
-            }
+            let app = Application::new(settings, app, input_hook, smoke_frames);
             #[cfg(windows)]
             {
                 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-                // The automated desktop demo drives its existing synthetic
-                // egui events. It must not be affected by native devices.
-                if !std::env::args_os().any(|arg| {
-                    arg == "--self-test"
-                        || arg == "--benchmark-worker"
-                        || arg == "--pacing-worker"
-                        || arg == "--capture-replay"
-                }) && let Ok(handle) = creation.window_handle()
-                    && let RawWindowHandle::Win32(handle) = handle.as_raw()
+                if let Ok(handle) = creation.window_handle()
+                    && let RawWindowHandle::Win32(win) = handle.as_raw()
                 {
-                    audio.capture = input::Capture::start(handle.hwnd.get());
+                    app.audio.lock().unwrap().attach_capture(win.hwnd.get());
                 }
             }
-            Ok(Box::new(Application {
-                callback: app,
-                audio: Arc::new(Mutex::new(audio)),
-                pacer: FramePacer::default(),
-                precise_without_audio: settings.precise_without_audio,
-                smoke_frames,
-                last_frame: None,
-                frame_intervals: Vec::new(),
-            }))
+            Ok(Box::new(app))
         }),
     )
     .map_err(|error| error.to_string())
 }
 
-pub use eframe::egui_wgpu::profiling_gpu::collect as render_metrics;
+pub fn render_metrics(enabled: bool) -> (u64, u64, Option<f64>) {
+    let counters = eframe::egui_wgpu::profiling_gpu::collect(enabled);
+    #[cfg(all(windows, target_env = "msvc"))]
+    if render::active_backend() == "Dx11" {
+        return (counters.0, counters.1, dx11::GPU.take().filter(|_| enabled));
+    }
+    counters
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mania_capture_is_exclusive_and_cleared_on_pause_or_stop() {
+        let keys = keyboard::ManiaKeys::default();
+        let mut audio = Audio::default();
+        audio.set_mania_input(Some(keys.keys(18)));
+        let bindings = audio.input_bindings;
+        assert!(matches!(bindings, Some(Bindings::Mania(_))));
+        audio.set_mania_input(Some(&[68, 68]));
+        assert_eq!(audio.input_bindings, bindings);
+        assert!(audio.drain_taiko_input().is_none());
+        assert!(audio.drain_gameplay_input().is_none());
+        audio.pause();
+        assert_eq!(audio.input_bindings, None);
+        audio.set_mania_input(Some(keys.keys(4)));
+        audio.stop();
+        assert_eq!(audio.input_bindings, None);
+    }
+
+    #[test]
+    fn taiko_capture_is_exclusive_and_cleared_on_pause_or_stop() {
+        let mut audio = Audio::default();
+        audio.set_gameplay_keys([65, 66]);
+        audio.set_gameplay_input(true);
+        let keys = [68, 70, 74, 75];
+        audio.set_taiko_input(Some(keys));
+        audio.set_taiko_input(Some([68, 70, 74, 68]));
+        audio.set_taiko_input(Some([0, 70, 74, 75]));
+        assert_eq!(audio.input_bindings, Some(Bindings::Taiko(keys)));
+        assert!(audio.drain_taiko_input().is_none()); // No native window.
+        audio.pause();
+        assert_eq!(audio.input_bindings, None);
+        audio.set_taiko_input(Some(keys));
+        audio.set_gameplay_input(true);
+        assert_eq!(audio.input_bindings, Some(Bindings::Standard([65, 66])));
+        audio.set_taiko_input(Some(keys));
+        audio.stop();
+        assert_eq!(audio.input_bindings, None);
+    }
 
     #[test]
     fn silent_replay_preserves_pause_rate_and_position_across_seeks() {
@@ -1044,6 +1289,12 @@ mod tests {
         audio.cue(Some(player), 200., false);
         assert_eq!(audio.submitted_audio_position_ms(), Some(200.));
         assert!(output.by_ref().take(100).any(|s| s < 0.));
+        let (player, mut output) = Player::new();
+        audio.cue(Some(player), -20., false);
+        assert_eq!(audio.submitted_audio_position_ms(), Some(-20.));
+        // At half speed, 20 chart ms are 40 real ms (20 samples at 500 Hz).
+        assert!(output.by_ref().take(20).all(|s| s == 0.));
+        assert!(output.next().unwrap() < 0.);
     }
 
     #[test]
@@ -1190,4 +1441,27 @@ mod tests {
         assert_eq!(FramePacer::spin_window(1000, false).as_micros(), 300);
         assert_eq!(FramePacer::spin_window(900, true).as_micros(), 300);
     }
+}
+
+fn screen_layout(rect: egui::Rect, size: [u8; 2], anchor: [u8; 2]) -> egui::Rect {
+    let extent = rect.size() * egui::vec2(size[0] as f32, size[1] as f32) / 100.;
+    let offset = (rect.size() - extent) * egui::vec2(anchor[0] as f32, anchor[1] as f32) / 100.;
+    egui::Rect::from_min_size(rect.min + offset, extent)
+}
+impl<F> Application<F> {
+    fn apply_screen_layout(&self, input: &mut egui::RawInput) {
+        if let Some(rect) = input.screen_rect
+            && let Some((size, anchor)) = self.audio.lock().unwrap().window.layout
+        {
+            input.screen_rect = Some(screen_layout(rect, size, anchor));
+        }
+    }
+}
+#[test]
+fn screen_layout_independent_axes() {
+    let full = egui::Rect::from_min_size(egui::pos2(5., 10.), egui::vec2(1000., 800.));
+    assert_eq!(screen_layout(full, [100, 100], [0, 0]), full);
+    let scaled = screen_layout(full, [80, 50], [100, 50]);
+    assert_eq!(scaled.min, egui::pos2(205., 210.));
+    assert_eq!(scaled.size(), egui::vec2(800., 400.));
 }

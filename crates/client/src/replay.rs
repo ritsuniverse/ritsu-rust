@@ -6,17 +6,18 @@ use crate::{
     theme::{BACKGROUND, CONTROL, PINK, RAISED, SURFACE, TEXT, text},
 };
 use egui::{Align2, Area, Context, CursorIcon, Id, Order, Rect, Sense, Ui, pos2, vec2};
-use ritsu_contracts::{Action, Screen, View};
+use ritsu_contracts::{Action, ReviewCommand, Screen, View};
 
 #[derive(Clone, Copy)]
-struct Playback {
-    paused: bool,
-    position: f64,
-    end: f64,
-    rate: f64,
+pub struct Playback {
+    pub paused: bool,
+    pub position: f64,
+    pub end: f64,
+    pub rate: f64,
 }
 
 pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) {
+    draw_analysis(ctx, view);
     let hidden = ctx.data_mut(|d| {
         let id = Id::new("replay-hidden");
         let pref = id.with("default");
@@ -65,7 +66,7 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
     let origin = screen.right_top() + vec2(-365. * f, 116.) * s;
     let gear = Rect::from_min_size(origin - vec2(53., 0.) * s, vec2(48., 48.) * s);
     Area::new(id.with("area"))
-        .order(Order::Foreground)
+        .order(Order::Middle)
         .fixed_pos(gear.min)
         .constrain(false)
         .default_size(vec2(418., 656.) * s)
@@ -102,6 +103,22 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
                     *action = Action::ReplayStep(i == 1);
                 }
             }
+            let tab_id = ui.id().with("review-tab");
+            let mut review = ui.data_mut(|d| *d.get_temp_mut_or_default::<bool>(tab_id));
+            for (i, title) in ["Settings", "Review"].into_iter().enumerate() {
+                let r = Rect::from_min_size(
+                    origin + vec2(132. + i as f32 * 111., 4.) * s,
+                    vec2(107., 33.) * s,
+                );
+                if crate::controls::tab_at(ui, r, title, review == (i == 1)).clicked() {
+                    review = i == 1;
+                    ui.data_mut(|d| d.insert_temp(tab_id, review));
+                }
+            }
+            if review {
+                review_panel(ui, origin, s, view, action);
+                return;
+            }
             let mut draft = view.settings.clone();
             crate::launch::replay_options(ui, origin + vec2(0., 103.) * s, s, &mut draft);
             if draft != *view.settings {
@@ -110,6 +127,203 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
         });
 }
 
+#[derive(Default, Clone, Copy)]
+struct Analysis {
+    clicks: bool,
+    path: bool,
+    frames: bool,
+}
+
+fn draw_analysis(ctx: &Context, view: &View<'_>) {
+    let opts = ctx.data_mut(|d| *d.get_temp_mut_or_default::<Analysis>(Id::new("analysis")));
+    if !opts.clicks && !opts.path && !opts.frames {
+        return;
+    }
+    let field = crate::game_field(ctx.screen_rect(), view.settings);
+    let p = ctx.layer_painter(egui::LayerId::background());
+    let samples = &view.review.samples;
+    let end = samples.partition_point(|f| f.ms <= view.time_ms);
+    let start = samples[..end].partition_point(|f| f.ms < view.time_ms - 800.);
+    let mut previous = None;
+    for sample in &samples[start..end] {
+        let [x, y] = sample.pos;
+        let pos = crate::theme::point(field, x, y);
+        let fade = (1. - (view.time_ms - sample.ms) / 800.) as f32;
+        let colour = TEXT.gamma_multiply(fade);
+        if opts.path
+            && let Some(from) = previous
+        {
+            p.line_segment([from, pos], (1.5, colour));
+        }
+        if opts.frames {
+            p.circle_filled(pos, 2.5, colour);
+        }
+        if opts.clicks && sample.pressed != 0 {
+            p.circle_stroke(pos, 9., (2.5, PINK.gamma_multiply(fade)));
+        }
+        previous = Some(pos);
+    }
+}
+
+fn jump_target(input: &str, starts: &[f64], end: f64) -> Option<f64> {
+    let input = input.trim();
+    if let Some(number) = input.strip_prefix('#') {
+        return starts
+            .get(number.parse::<usize>().ok()?.checked_sub(1)?)
+            .copied();
+    }
+    let seconds = if let Some((minutes, seconds)) = input.split_once(':') {
+        let seconds = seconds.parse::<f64>().ok()?;
+        if !(0.0..60.).contains(&seconds) {
+            return None;
+        }
+        f64::from(minutes.parse::<u32>().ok()?) * 60. + seconds
+    } else {
+        input.parse::<f64>().ok()?
+    };
+    let ms = seconds * 1000.;
+    (0.0..=end).contains(&ms).then_some(ms)
+}
+
+fn review_panel(ui: &mut Ui, origin: egui::Pos2, s: f32, view: &View<'_>, action: &mut Action) {
+    use crate::controls::tab_at;
+    use ReviewCommand::*;
+    let r = |x, y, w| Rect::from_min_size(origin + vec2(x, y) * s, vec2(w, 36.) * s);
+    let review = view.review;
+    let now = view.time_ms.max(0.);
+    let input_id = ui.id().with("jump");
+    let mut input = ui.data_mut(|d| d.get_temp::<String>(input_id).unwrap_or_default());
+    let response = ui.put(
+        r(17., 104., 236.),
+        egui::TextEdit::singleline(&mut input).hint_text("m:ss.s / seconds / #object"),
+    );
+    let target = jump_target(&input, &review.starts, view.replay_duration_ms);
+    if response.changed() {
+        ui.data_mut(|d| d.insert_temp(input_id, input));
+    }
+    if (tab_at(ui, r(260., 104., 82.), "Go", target.is_some()).clicked()
+        || response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+        && let Some(ms) = target
+    {
+        *action = Action::ReplayReview(Jump(ms));
+    }
+    for (i, (name, times)) in [
+        ("Object", &review.starts),
+        ("Miss", &review.misses),
+        ("Mark", &review.bookmarks),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 152. + 44. * i as f32;
+        let left = times.partition_point(|&ms| ms < now);
+        let right = times.partition_point(|&ms| ms <= now);
+        for (x, label, index) in [
+            (17., format!("< {name}"), left.wrapping_sub(1)),
+            (237., format!("{name} >"), right),
+        ] {
+            if tab_at(ui, r(x, y, 105.), &label, false).clicked()
+                && let Some(&ms) = times.get(index)
+            {
+                *action = Action::ReplayReview(Jump(ms));
+            }
+        }
+        text(
+            ui.painter(),
+            r(122., y, 115.).center(),
+            Align2::CENTER_CENTER,
+            format!("{right} / {}", times.len()),
+            14. * s,
+            TEXT,
+        );
+    }
+    let marked = review.bookmarks.iter().any(|&ms| (ms - now).abs() <= 100.);
+    if tab_at(
+        ui,
+        r(17., 287., 325.),
+        if marked {
+            "Remove bookmark"
+        } else {
+            "Add session bookmark"
+        },
+        marked,
+    )
+    .clicked()
+    {
+        *action = Action::ReplayReview(ToggleBookmark);
+    }
+    for (i, (label, cmd, active)) in [
+        ("Set A", SetA, review.loop_a.is_some()),
+        ("Set B", SetB, review.loop_b.is_some()),
+        ("Clear", ClearLoop, false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if tab_at(ui, r(17. + i as f32 * 110., 336., 105.), label, active).clicked() {
+            *action = Action::ReplayReview(cmd);
+        }
+    }
+    let status = match (review.loop_a, review.loop_b) {
+        (Some(a), Some(b)) => format!("Loop   {:.3}s  –  {:.3}s", a / 1000., b / 1000.),
+        (Some(a), None) => format!("A   {:.3}s     Set B at least 0.1s later", a / 1000.),
+        _ => "Set A then B to loop a section".into(),
+    };
+    text(
+        ui.painter(),
+        r(17., 375., 325.).center(),
+        Align2::CENTER_CENTER,
+        status,
+        15. * s,
+        TEXT,
+    );
+    text(
+        ui.painter(),
+        r(17., 420., 325.).left_center(),
+        Align2::LEFT_CENTER,
+        "ANALYSIS   /   last 800 ms",
+        16. * s,
+        TEXT,
+    );
+    let id = Id::new("analysis");
+    let mut opts = ui.data_mut(|d| *d.get_temp_mut_or_default::<Analysis>(id));
+    for (i, (name, enabled)) in [
+        ("Clicks", &mut opts.clicks),
+        ("Path", &mut opts.path),
+        ("Points", &mut opts.frames),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if tab_at(ui, r(17. + i as f32 * 110., 461., 105.), name, *enabled).clicked() {
+            *enabled = !*enabled;
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(id, opts));
+    text(
+        ui.painter(),
+        r(17., 511., 325.).center(),
+        Align2::CENTER_CENTER,
+        format!("Chart time   {:.3}s", now / 1000.),
+        16. * s,
+        TEXT,
+    );
+    if tab_at(ui, r(17., 585., 325.), "Export replay", false).clicked() {
+        *action = Action::ExportReplay(None);
+    }
+}
+
+#[test]
+fn jumps_accept_chart_time_and_one_based_objects() {
+    let starts = [1200., 3400.];
+    let jump = |value| jump_target(value, &starts, 90000.);
+    assert_eq!(jump("#2"), Some(3400.));
+    assert_eq!(jump("1:20.25"), Some(80250.));
+    assert_eq!(jump("5"), Some(5000.));
+    for invalid in ["#0", "#3", "NaN", "-5", "1:60", "91"] {
+        assert_eq!(jump(invalid), None);
+    }
+}
 fn layout(screen: Rect) -> (Rect, f32, bool) {
     let s = (screen.height() / 760.)
         .clamp(0.9, 1.6)
@@ -124,9 +338,59 @@ fn layout(screen: Rect) -> (Rect, f32, bool) {
 }
 
 impl Playback {
+    pub fn shortcut(
+        self,
+        input: &egui::InputState,
+        settings: &ritsu_contracts::Settings,
+    ) -> Action {
+        use crate::shortcuts::Command::*;
+        use egui::{Key, PointerButton};
+        let pressed = |cmd: crate::shortcuts::Command| cmd.binding(settings).pressed(input);
+        let once = |cmd: crate::shortcuts::Command| cmd.binding(settings).once(input);
+        if input.key_pressed(Key::Escape) {
+            Action::Back
+        } else if pressed(StepBack) || pressed(Step) {
+            Action::ReplayStep(pressed(Step))
+        } else if once(Toggle) || input.pointer.button_clicked(PointerButton::Middle) {
+            if self.paused {
+                Action::Resume
+            } else {
+                Action::Pause
+            }
+        } else if pressed(Rewind) || pressed(Forward) {
+            let step = if pressed(Rewind) { -5000. } else { 5000. };
+            Action::ReplaySeek(self.position + step * self.rate)
+        } else if pressed(Faster) || pressed(Slower) {
+            let step = if pressed(Faster) { 0.1 } else { -0.1 };
+            Action::ReplaySpeed(self.rate + step)
+        } else if once(Restart) || once(RestartAlt) {
+            Action::ReplaySeek(0.)
+        } else if once(Finish) {
+            Action::ReplaySeek(self.end)
+        } else {
+            Action::None
+        }
+    }
+
     fn draw(self, ctx: &Context, action: &mut Action) {
+        self.draw_at(ctx, action, layout(ctx.screen_rect()));
+    }
+
+    /// Keep the catch line and mania receptors clear even in short windows.
+    pub fn draw_scrolling(self, ctx: &Context, action: &mut Action) {
+        let screen = ctx.screen_rect();
+        let s = (screen.width() / 770.)
+            .min(screen.height() / 500.)
+            .clamp(0.01, 1.6);
+        let panel = Rect::from_center_size(
+            screen.center_bottom() - vec2(0., 46. * s),
+            vec2(740., 80.) * s,
+        );
+        self.draw_at(ctx, action, (panel, s, false));
+    }
+
+    fn draw_at(self, ctx: &Context, action: &mut Action, (panel, s, compact): (Rect, f32, bool)) {
         let id = Id::new("replay-playback");
-        let (panel, s, compact) = layout(ctx.screen_rect());
         let pass = ctx.cumulative_pass_nr();
         let (now, active) = ctx.input(|i| {
             let pointer = &i.pointer;
@@ -157,7 +421,7 @@ impl Playback {
             return;
         }
         Area::new(id)
-            .order(Order::Foreground)
+            .order(Order::Middle)
             .fixed_pos(panel.min)
             .default_size(panel.size())
             .fade_in(false)

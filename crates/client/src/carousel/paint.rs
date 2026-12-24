@@ -76,7 +76,8 @@ fn line(p: &Painter, at: Pos2, text: &str, size: f32, color: Color32) -> f32 {
 pub(super) enum Row<'a> {
     Set(usize, &'a [usize]),
     Difficulty(usize),
-    Group(&'a str),
+    /// Name and number of maps.
+    Group(&'a str, usize),
 }
 impl Row<'_> {
     pub fn map_id(self) -> Option<usize> {
@@ -97,7 +98,7 @@ impl Row<'_> {
     pub fn height(self) -> f32 {
         match self {
             Self::Set(..) => SET,
-            Self::Group(_) => GROUP,
+            Self::Group(..) => GROUP,
             Self::Difficulty(_) => DIFF,
         }
     }
@@ -120,6 +121,7 @@ impl Row<'_> {
         s: f32,
         cover: Option<crate::presentation::lazer::Cover>,
         motion: crate::presentation::lazer::Motion,
+        individual: bool,
     ) {
         use crate::presentation::lazer;
         let p = ui.painter();
@@ -128,13 +130,51 @@ impl Row<'_> {
                 let stars = ids
                     .iter()
                     .map(|&i| view.maps[i].difficulty.map(|d| d.stars));
-                let cover = cover.filter(|_| motion.current);
-                lazer::set_panel(p, kind, r, s, &view.maps[id], stars, cover, motion);
+                lazer::set_panel(
+                    p,
+                    kind,
+                    r,
+                    s,
+                    &view.maps[id],
+                    stars,
+                    cover,
+                    motion,
+                    individual,
+                );
             }
             Self::Difficulty(id) => {
                 lazer::difficulty_panel(p, kind, r, s, &view.maps[id], motion);
             }
-            Self::Group(name) => lazer::group_panel(p, kind, r, s, name),
+            Self::Group(name, _) => lazer::group_panel(p, kind, r, s, name, false),
+        }
+    }
+    /// `motion` is absent for headings, which have no state.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paint_stable(
+        self,
+        p: &Painter,
+        kind: &crate::presentation::lazer::Type,
+        view: &View<'_>,
+        r: Rect,
+        s: f32,
+        cover: Option<crate::presentation::lazer::Cover>,
+        background: Option<&crate::select_skin::Image>,
+        motion: Option<crate::presentation::lazer::Motion>,
+    ) {
+        use crate::presentation::stable;
+        match (self, motion) {
+            (Self::Set(id, ids), Some(motion)) => {
+                let played = ids.iter().any(|&i| view.maps[i].best > 0);
+                let map = &view.maps[id];
+                stable::set_panel(p, kind, r, s, map, played, cover, background, motion);
+            }
+            (Self::Difficulty(id), Some(motion)) => {
+                stable::difficulty_panel(p, kind, r, s, &view.maps[id], background, motion, cover);
+            }
+            (Self::Group(name, maps), _) => {
+                stable::group_panel(p, kind, r, s, name, maps, background);
+            }
+            _ => {}
         }
     }
     pub fn paint(
@@ -150,7 +190,7 @@ impl Row<'_> {
         let p = ui.painter();
         let radius = (13. * s).round() as u8;
         let Some(id) = self.map_id() else {
-            if let Self::Group(name) = self {
+            if let Self::Group(name, _) = self {
                 theme::sheared(p, r, SURFACE, 6. * s);
                 line(p, r.left_center() + vec2(15. * s, 0.), name, 15. * s, PINK);
             }

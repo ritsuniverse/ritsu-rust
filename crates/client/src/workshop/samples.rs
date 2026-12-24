@@ -57,6 +57,26 @@ impl SoundEdits {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+    pub(crate) fn bake(
+        &self,
+        prefix: &str,
+        files: &mut BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), String> {
+        let mut skin = Skin::default();
+        self.install(&mut skin)?;
+        for (name, bytes) in skin.sounds {
+            let stem = name.split_once('.').ok_or("Missing sample extension")?.0;
+            Audition::decode(&bytes, Path::new(&name))?;
+            files.retain(|path, _| {
+                !EXTS
+                    .iter()
+                    .any(|ext| path.eq_ignore_ascii_case(&format!("{prefix}{stem}.{ext}")))
+            });
+            files.insert(format!("{prefix}{name}"), bytes);
+        }
+        Ok(())
+    }
+
     pub(super) fn install(&self, skin: &mut Skin) -> Result<(), String> {
         for (stem, sample) in &self.0 {
             if !BANKS
@@ -106,6 +126,17 @@ impl Library {
         &self.files[path]
     }
 }
+fn original_sample(path: &Path, stem: &str) -> Result<Audition, String> {
+    let mut source = SkinArchive::open(path)?;
+    for ext in EXTS {
+        let file = format!("{stem}.{ext}");
+        if let Some(bytes) = source.read_relative(&file, LIMIT)? {
+            return Audition::decode(&bytes, Path::new(&file));
+        }
+    }
+    Err(format!("No custom {stem} in the original skin."))
+}
+
 fn from_skin(path: &Path, name: &str) -> Result<Sample, String> {
     let bytes = SkinArchive::open(path)?
         .read_relative(name, LIMIT)?
@@ -299,6 +330,17 @@ impl Panel {
                 section(ui, "Files");
                 let stem = self.samples.stem();
                 ui.label(&stem);
+                if let Some(path) = p.active_skin
+                    && button(ui, "Play original", false).clicked()
+                {
+                    match original_sample(path, &stem) {
+                        Ok(audio) => {
+                            self.audition = Some(audio);
+                            self.message.clear();
+                        }
+                        Err(error) => self.message = error,
+                    }
+                }
                 ui.add_enabled_ui(!self.original, |ui| {
                     if let Some(sample) = p.sources.sounds.0.get(&stem) {
                         ui.add(egui::Label::new(&sample.file).truncate());
@@ -342,6 +384,96 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exported_draft_roundtrips_without_scorebar_or_donor() {
+        use crate::{Component, ComponentData};
+        use std::fs;
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path().join("base");
+        fs::create_dir(&base).unwrap();
+        let donor = tempfile::tempdir().unwrap();
+        let ini=b"[General]\r\nName: Original\r\n[Fonts]\r\nScorePrefix: score\r\nComboPrefix: score\r\n[Colours]\r\nCombo1: 1,2,3\r\n";
+        fs::write(base.join("skin.ini"), ini).unwrap();
+        fs::write(base.join("NORMAL-HITNORMAL.ogg"), b"superseded").unwrap();
+        fs::write(donor.path().join("skin.ini"), "[Fonts]\nScoreOverlap: 5").unwrap();
+        for name in [
+            "score-0.png",
+            "score-1.png",
+            "SliderB0@2x.png",
+            "sliderb1.png",
+            "hitcircle1.png",
+        ] {
+            image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255]))
+                .save(base.join(name))
+                .unwrap();
+        }
+        for name in ["score-1@2x.png", "sliderb.png", "hitcircle.png"] {
+            image::RgbaImage::from_pixel(12, 12, image::Rgba([4, 5, 6, 255]))
+                .save(donor.path().join(name))
+                .unwrap();
+        }
+        let mut panel = Panel::default();
+        panel.remember_source(&base);
+        panel.export_name = "New skin".into();
+        let mut edits = Sources::default();
+        for c in [
+            Component::ScoreNumbers,
+            Component::SliderBall,
+            Component::HitCircle,
+        ] {
+            edits
+                .components
+                .apply(&ComponentData::read(donor.path(), c).unwrap())
+                .unwrap();
+        }
+        let wav=b"RIFF,\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x08\0\0\0\0\0\0\x20\0\xe0\0\0";
+        edits.sounds.0.insert(
+            "normal-hitnormal".into(),
+            Arc::new(Sample::new("pick.wav".into(), wav).unwrap()),
+        );
+        donor.close().unwrap();
+        let draft: Sources = serde_json::from_slice(&serde_json::to_vec(&edits).unwrap()).unwrap();
+        let dest = temp.path().join("copy.osk");
+        panel.export_legacy(&base, None, &draft, &dest).unwrap();
+        let mut archive = SkinArchive::open(&dest).unwrap();
+        assert_eq!(
+            archive
+                .read_relative("normal-hitnormal.wav", 1024)
+                .unwrap()
+                .unwrap(),
+            wav
+        );
+        for obsolete in [
+            "normal-hitnormal.ogg",
+            "sliderb0@2x.png",
+            "sliderb1.png",
+            "hitcircle1.png",
+        ] {
+            assert!(archive.read_relative(obsolete, 1024).unwrap().is_none());
+        }
+        assert!(original_sample(&dest, "normal-hitnormal").is_ok());
+        assert!(original_sample(&dest, "drum-hitclap").is_err());
+        let restored = Skin::load(&dest).unwrap();
+        assert_eq!(restored.name, "New skin");
+        assert_eq!(restored.score_overlap, 5.);
+        assert_eq!(restored.combo_prefix, "score");
+        assert_ne!(restored.combo_prefix, restored.score_prefix);
+        let score = ComponentData::read(&dest, Component::ScoreNumbers).unwrap();
+        assert!(score.files().iter().any(|file| file.ends_with("-0.png")));
+        assert!(score.files().iter().any(|file| file.ends_with("-1@2x.png")));
+        assert!(
+            draft
+                .components
+                .matches(&ComponentData::read(&dest, Component::SliderBall).unwrap())
+        );
+        assert_eq!(fs::read(base.join("skin.ini")).unwrap(), ini);
+        assert!(panel.export_legacy(&base, None, &draft, &dest).is_err());
+        fs::write(base.join("change.txt"), b"changed").unwrap();
+        let stale = temp.path().join("stale.osk");
+        assert!(panel.export_legacy(&base, None, &draft, &stale).is_err());
+        assert!(!stale.exists());
+    }
+
     #[test]
     fn rejects_invalid_sample_and_slot() {
         assert!(Sample::new("bad.wav".into(), b"noise").is_err());

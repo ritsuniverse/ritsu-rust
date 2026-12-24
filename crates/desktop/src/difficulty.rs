@@ -1,8 +1,14 @@
 //! Background standard difficulty for song select. No audio or score loading.
+pub(crate) mod cache;
 use crate::library::Library;
-use ritsu_contracts::Difficulty;
+use cache::Cache;
+use ritsu_contracts::{Difficulty, PrecalcAction, PrecalcMode, PrecalcStatus, MAX_PRECALC_WORKERS};
 use rosu_map::section::general::General;
 use rosu_pp::{any::DifficultyAttributes, Beatmap};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
 use std::{
     collections::HashMap,
     io::Read,
@@ -10,24 +16,98 @@ use std::{
     thread,
 };
 
-fn calculate(bytes: &[u8], mods: u32) -> Option<Difficulty> {
-    let map = Beatmap::from_bytes(bytes).ok()?;
-    if map.hit_objects.is_empty() {
+use ritsu_contracts::profiles::PlayConfig;
+
+#[cfg(test)]
+fn calculate(bytes: &[u8], bits: u32) -> Option<Difficulty> {
+    rating(bytes, &PlayConfig::standard(bits))
+}
+
+pub(super) fn apply_stats(map: &mut Beatmap, config: &PlayConfig) {
+    if config.active("DA") {
+        for (key, field) in [
+            ("AR", &mut map.ar),
+            ("CS", &mut map.cs),
+            ("OD", &mut map.od),
+            ("HP", &mut map.hp),
+        ] {
+            let value = config.value("DA", key);
+            if value >= 0. {
+                *field = value as f32;
+            }
+        }
+    }
+    if config.active("HFR") {
+        // rosu-pp applies HR/EZ later. Mirror the game's post-clamp halving.
+        let factor = match config.mods & (ritsu_contracts::mods::HR | ritsu_contracts::mods::EZ) {
+            ritsu_contracts::mods::HR => 1.4,
+            ritsu_contracts::mods::EZ => 0.5,
+            _ => 1.,
+        };
+        map.ar = (map.ar * factor).clamp(0., 10.) * 0.5 / factor;
+    }
+}
+
+#[cfg(test)]
+fn rating(bytes: &[u8], config: &PlayConfig) -> Option<Difficulty> {
+    let mut map = Beatmap::from_bytes(bytes).ok()?;
+    apply_stats(&mut map, config);
+    rate_map(&map, config, preview(bytes))
+}
+
+fn preview(bytes: &[u8]) -> f64 {
+    rosu_map::from_bytes::<General>(bytes).map_or(-1., |g| g.preview_time as f64)
+}
+
+fn rate_map(map: &Beatmap, config: &PlayConfig, preview_ms: f64) -> Option<Difficulty> {
+    let mods = config.mods;
+    if !ritsu_contracts::mods::valid(mods) || map.hit_objects.is_empty() {
         return None;
     }
     let DifficultyAttributes::Osu(stars) = rosu_pp::Difficulty::new()
         .mods(mods)
-        .checked_calculate(&map)
+        .clock_rate(config.rate())
+        .checked_calculate(map)
         .ok()?
     else {
         return None;
     };
-    let attributes = map.attributes().mods(mods).build();
+    from_attributes(map, config, preview_ms, stars)
+}
+
+pub(super) fn from_attributes(
+    map: &Beatmap,
+    config: &PlayConfig,
+    preview_ms: f64,
+    stars: rosu_pp::osu::OsuDifficultyAttributes,
+) -> Option<Difficulty> {
+    let mods = config.mods;
+    let attributes = map
+        .attributes()
+        .mods(mods)
+        .clock_rate(config.rate())
+        .build();
     let adjusted = attributes.apply_clock_rate();
     // PreviewTime addresses the original audio, even when playback is faster.
-    let preview_ms = rosu_map::from_bytes::<General>(bytes).map_or(-1., |g| g.preview_time as f64);
     let bpm = map.bpm() * attributes.clock_rate();
+    let max_pp = if config.supports_pp() {
+        stars
+            .clone()
+            .performance()
+            .mods(mods)
+            .clock_rate(config.rate())
+            .lazer(true)
+            .calculate()
+            .ok()
+            .map(|a| a.pp)
+            .filter(|v| v.is_finite())
+    } else {
+        None
+    };
     stars.stars.is_finite().then_some(Difficulty {
+        max_pp,
+        max_combo: stars.max_combo,
+        clock_rate: attributes.clock_rate(),
         stars: stars.stars,
         cs: adjusted.cs.into(),
         ar: adjusted.ar,
@@ -41,33 +121,125 @@ fn calculate(bytes: &[u8], mods: u32) -> Option<Difficulty> {
     })
 }
 
-fn load(row: &Library, mods: u32) -> Option<(Difficulty, u64)> {
+fn variants(n: usize) -> Vec<PlayConfig> {
+    use ritsu_contracts::mods::*;
+    let mut out = Vec::new();
+    if n == 8 || n == 36 {
+        for speed in [0, DT, HT] {
+            for stats in [0, HR, EZ] {
+                for sight in [0, HD, FL, HD | FL] {
+                    let bits = speed | stats | sight;
+                    if n == 36 || bits & (HT | EZ | FL) == 0 {
+                        out.push(PlayConfig::standard(bits));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn load(
+    row: &Library,
+    db: &Cache,
+    grid: &[PlayConfig],
+    stop: &AtomicBool,
+    config: &PlayConfig,
+) -> Option<(Difficulty, u64, Option<std::time::SystemTime>)> {
     const LIMIT: u64 = 8_000_000;
     let file = std::fs::File::open(row.source(0).ok()?).ok()?;
     let mut bytes = vec![];
     file.take(LIMIT + 1).read_to_end(&mut bytes).ok()?;
-    if bytes.len() as u64 > LIMIT
-        || (!row.ids[0].is_empty() && blake3::hash(&bytes).to_hex().as_str() != row.ids[0])
-    {
+    if bytes.len() as u64 > LIMIT {
         return None;
     }
-    let rating = calculate(&bytes, mods)?;
+    let hash = blake3::hash(&bytes);
+    if !row.ids[0].is_empty() && hash.to_hex().as_str() != row.ids[0] {
+        return None;
+    }
+    let active = Cache::key(hash, config);
+    let mut rating = db.get(active);
+    let mut missing = Vec::with_capacity(grid.len());
+    let mut active_in_grid = false;
+    for preset in grid {
+        let key = Cache::key(hash, preset);
+        if key == active {
+            active_in_grid = true;
+        }
+        if db.get(key).is_none() {
+            missing.push((preset, key));
+        }
+    }
+    if rating.is_none() || !missing.is_empty() {
+        let mut map = Beatmap::from_bytes(&bytes).ok()?;
+        if map.hit_objects.is_empty() {
+            return None;
+        }
+        let ms = preview(&bytes);
+        if !missing.is_empty() && !stop.load(Ordering::Relaxed) {
+            let mods: Vec<_> = missing
+                .iter()
+                .map(|(cfg, _)| (cfg.mods, cfg.rate()))
+                .collect();
+            // The batch uses only stock presets. DA and other custom stats are applied afterwards.
+            #[cfg(test)]
+            let scalar = std::env::var_os("RITSU_RATINGS_SCALAR").is_some();
+            #[cfg(not(test))]
+            let scalar = false;
+            let batch = if scalar {
+                None
+            } else {
+                rosu_pp::osu::checked_difficulty_grid(&map, &mods).ok()
+            };
+            let mut attrs = batch.map(Vec::into_iter);
+            for (preset, key) in missing {
+                if stop.load(Ordering::Relaxed) {
+                    return None;
+                }
+                let value = match attrs.as_mut() {
+                    Some(values) => from_attributes(&map, preset, ms, values.next()?),
+                    None => rate_map(&map, preset, ms),
+                };
+                if let Some(value) = value {
+                    db.put(key, value);
+                    if key == active {
+                        rating = Some(value);
+                    }
+                }
+            }
+        }
+        if rating.is_none() && !stop.load(Ordering::Relaxed) {
+            if active_in_grid {
+                rating = db.get(active);
+            }
+            if rating.is_none() {
+                apply_stats(&mut map, config);
+                let value = rate_map(&map, config, ms)?;
+                db.put(active, value);
+                rating = Some(value);
+            }
+        }
+    }
+    let rating = rating?;
     // Linked rows do not have a replay key until the file has been read.
-    let best = if row.ids[0].is_empty() {
-        let id = blake3::hash(&bytes).to_hex();
+    let (best, played) = if row.ids[0].is_empty() {
+        let id = hash.to_hex();
         row.read_id(id.as_str(), row.maps[0].duration_ms)
-            .map_or(0, |r| r.best)
+            .map_or((0, None), |r| (r.best, row.played_at(id.as_str())))
     } else {
-        row.maps[0].best
+        (row.maps[0].best, row.played_at(&row.ids[0]))
     };
-    Some((rating, best))
+    Some((rating, best, played))
 }
-type RatingResult = (usize, Option<(Difficulty, u64)>);
+type RatingResult = (
+    usize,
+    Option<(Difficulty, u64, Option<std::time::SystemTime>)>,
+);
 
 // Lazer's content-addressed filename stays stable when selection fills in the
 // initially empty replay ID. Extracted maps have their content ID at scan time.
 fn key(lib: &Library, index: usize) -> &str {
-    if lib.linked.is_some() {
+    if lib.linked_for(index).is_some() {
         lib.files[index].file_name().unwrap().to_str().unwrap()
     } else {
         &lib.ids[index]
@@ -75,40 +247,87 @@ fn key(lib: &Library, index: usize) -> &str {
 }
 
 struct Queue {
+    stop: Arc<AtomicBool>,
     jobs: Sender<(usize, Library)>,
     results: Receiver<RatingResult>,
     submitted: Vec<bool>,
     next: usize,
     pending: usize,
+    width: usize,
 }
 
+impl Drop for Queue {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+fn workers(request: usize) -> usize {
+    let available = thread::available_parallelism().map_or(1, usize::from);
+    let count = if request == 0 {
+        available.div_ceil(4)
+    } else {
+        request
+    };
+    count.clamp(1, available.min(MAX_PRECALC_WORKERS))
+}
 impl Queue {
-    fn start(mods: u32, submitted: Vec<bool>) -> Option<Self> {
+    fn start(
+        config: PlayConfig,
+        submitted: Vec<bool>,
+        db: Arc<Cache>,
+        n: usize,
+        width: usize,
+    ) -> Option<Self> {
         let (jobs, input) = mpsc::channel::<(usize, Library)>();
+        let input = Arc::new(Mutex::new(input));
         let (output, results) = mpsc::channel();
-        thread::Builder::new()
-            .name("song-ratings".into())
-            .spawn(move || {
-                for (index, row) in input {
-                    let rating = std::panic::catch_unwind(|| load(&row, mods)).unwrap_or_default();
-                    if output.send((index, rating)).is_err() {
-                        break;
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut started_count = 0;
+        for id in 0..width.min(submitted.len()) {
+            let (rx, tx, db, cfg, cancel) = (
+                input.clone(),
+                output.clone(),
+                db.clone(),
+                config.clone(),
+                stop.clone(),
+            );
+            let started = thread::Builder::new()
+                .name(format!("song-ratings-{id}"))
+                .spawn(move || {
+                    let grid = variants(n);
+                    loop {
+                        let job = rx.lock().unwrap().recv();
+                        let Ok((index, row)) = job else { break };
+                        if cancel.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        let rating =
+                            std::panic::catch_unwind(|| load(&row, &db, &grid, &cancel, &cfg))
+                                .unwrap_or_default();
+                        if tx.send((index, rating)).is_err() {
+                            break;
+                        }
                     }
-                }
-            })
-            .ok()?;
+                });
+            started_count += usize::from(started.is_ok());
+            if started.is_err() && id == 0 {
+                return None;
+            }
+        }
         Some(Self {
+            stop,
             jobs,
             results,
             submitted,
             next: 0,
             pending: 0,
+            width: started_count,
         })
     }
 
     fn fill(&mut self, lib: &Library, selected: usize) {
         // Bound both the work per frame and how long a new selection must wait.
-        while self.pending < 8 {
+        while self.pending < self.width.max(8) {
             let index = if self.submitted.get(selected) == Some(&false) {
                 selected
             } else {
@@ -134,38 +353,189 @@ impl Queue {
 
 #[derive(Default)]
 pub(super) struct Ratings {
-    current: Option<(u64, u32)>,
-    cache: HashMap<u32, HashMap<String, Difficulty>>,
+    disk: Option<Arc<Cache>>,
+    options: Option<(PrecalcMode, usize)>,
+    manual: bool,
+    paused: bool,
+    refresh: bool,
+    coverage: Vec<u8>,
+    completed: usize,
+    failures: usize,
+    grid: usize,
+    error: Option<String>,
+    recent: std::collections::VecDeque<PlayConfig>,
+    current: Option<(u64, PlayConfig)>,
+    cache: HashMap<PlayConfig, HashMap<String, Difficulty>>,
     queue: Option<Queue>,
 }
 
 impl Ratings {
-    pub(super) fn tick(
+    pub(super) fn configure(&mut self, mode: PrecalcMode, request: usize) {
+        if self.options != Some((mode, request)) {
+            self.options = Some((mode, request));
+            self.manual = false;
+            self.refresh = true;
+        }
+    }
+
+    pub(super) fn background(&self) -> bool {
+        self.manual
+            || self.queue.is_some()
+            || (!self.paused && self.options.is_some_and(|(m, _)| m != PrecalcMode::Active))
+    }
+    pub(super) fn suspend(&mut self) {
+        if self.queue.take().is_some() {
+            self.refresh = true;
+        }
+    }
+    pub(super) fn action(
+        &mut self,
+        action: PrecalcAction,
+        dir: &std::path::Path,
+    ) -> Result<(), String> {
+        self.suspend();
+        self.refresh = true;
+        self.error = None;
+        match action {
+            PrecalcAction::Start => {
+                self.manual = true;
+                self.paused = false;
+                self.coverage.fill(0);
+                self.completed = 0;
+            }
+            PrecalcAction::Pause => self.paused = true,
+            PrecalcAction::Resume => self.paused = false,
+            PrecalcAction::Clear => {
+                self.manual = false;
+                self.paused = true;
+                self.coverage.fill(0);
+                self.completed = 0;
+                self.cache.clear();
+                self.recent.clear();
+                self.current = None;
+                let db = self
+                    .disk
+                    .take()
+                    .filter(|db| db.root.parent() == Some(dir))
+                    .unwrap_or_else(|| Arc::new(Cache::new(dir)));
+                db.clear()
+                    .map_err(|e| format!("Could not clear rating cache: {e}"))?;
+            }
+        }
+        Ok(())
+    }
+    pub(super) fn status(&self, total: usize, blocked: bool) -> PrecalcStatus {
+        let running = self.queue.is_some() && self.grid > 1 && !self.paused && !blocked;
+        let message = if let Some(error) = &self.error {
+            error.clone()
+        } else if blocked {
+            "Waiting for menu".into()
+        } else if self.paused {
+            "Precalculation paused".into()
+        } else if self.failures > 0 {
+            format!("{} unavailable", self.failures)
+        } else if self.grid <= 1 {
+            "Active mods only".into()
+        } else {
+            format!("{} variants per beatmap", self.grid)
+        };
+        PrecalcStatus {
+            running,
+            paused: self.paused,
+            done: self.completed.min(total),
+            total,
+            workers: self.queue.as_ref().map_or(0, |q| q.width),
+            message,
+        }
+    }
+
+    pub(super) fn settled(&self) -> bool {
+        self.queue.is_none()
+    }
+
+    #[cfg(test)]
+    fn tick(&mut self, lib: &mut Library, revision: u64, bits: u32, selected: usize) -> bool {
+        self.tick_config(lib, revision, &PlayConfig::standard(bits), selected)
+    }
+    pub(super) fn tick_config(
         &mut self,
         lib: &mut Library,
         revision: u64,
-        mods: u32,
+        mods: &PlayConfig,
         selected: usize,
     ) -> bool {
         let mut changed = false;
-        if self.current != Some((revision, mods)) {
-            if self.current.is_none_or(|(old, _)| old != revision)
-                || (self.cache.len() >= 4 && !self.cache.contains_key(&mods))
+        if self.refresh
+            || self
+                .current
+                .as_ref()
+                .is_none_or(|(rev, old)| *rev != revision || old != mods)
+        {
+            if self
+                .current
+                .as_ref()
+                .is_none_or(|(old, _)| *old != revision)
             {
                 self.cache.clear();
+                self.recent.clear();
+                self.coverage = vec![0; lib.maps.len()];
             }
-            self.current = Some((revision, mods));
-            let cached = self.cache.entry(mods).or_default();
+            self.suspend();
+            self.refresh = false;
+            self.error = None;
+            self.failures = 0;
+            let (mode, threads) = self.options.unwrap_or((PrecalcMode::Active, 0));
+            self.grid = if self.paused {
+                1
+            } else if self.manual {
+                36
+            } else {
+                match mode {
+                    PrecalcMode::Active => 1,
+                    PrecalcMode::Auto => 8,
+                    PrecalcMode::Full => 36,
+                }
+            };
+            self.recent.retain(|entry| entry != mods);
+            self.recent.push_back(mods.clone());
+            if self.recent.len() > 4 {
+                if let Some(old) = self.recent.pop_front() {
+                    self.cache.remove(&old);
+                }
+            }
+            self.current = Some((revision, mods.clone()));
+            let cached = self.cache.entry(mods.clone()).or_default();
             let mut submitted = Vec::with_capacity(lib.maps.len());
             for index in 0..lib.maps.len() {
                 let rating = cached.get(key(lib, index)).copied();
                 changed |= lib.maps[index].difficulty != rating;
                 lib.maps[index].difficulty = rating;
-                submitted.push(rating.is_some());
+                submitted.push(
+                    rating.is_some() && (self.grid <= 1 || self.coverage[index] >= self.grid as u8),
+                );
+            }
+            if !self.paused {
+                self.completed = submitted.iter().filter(|v| **v).count();
             }
             // Dropping the old receiver makes stale replies unreachable.
             self.queue = if submitted.contains(&false) {
-                Queue::start(mods, submitted)
+                let db = self
+                    .disk
+                    .get_or_insert_with(|| Arc::new(Cache::new(&lib.dir)));
+                if db.root.parent() != Some(lib.dir.as_path()) {
+                    *db = Arc::new(Cache::new(&lib.dir));
+                }
+                let queue = Queue::start(
+                    mods.clone(),
+                    submitted,
+                    db.clone(),
+                    self.grid,
+                    workers(threads),
+                );
+                if queue.is_none() {
+                    self.error = Some("Could not start rating workers".into());
+                }
+                queue
             } else {
                 None
             };
@@ -173,11 +543,21 @@ impl Ratings {
         if let Some(queue) = &mut self.queue {
             for (index, rating) in queue.results.try_iter() {
                 queue.pending -= 1;
-                if let Some((value, best)) = rating {
+                if !self.paused {
+                    self.completed += 1;
+                }
+                if rating.is_none() {
+                    self.failures += 1;
+                } else {
+                    self.coverage[index] = self.coverage[index].max(self.grid as u8);
+                }
+                if let Some((value, best, played)) = rating {
+                    lib.maps[index].catalogue.last_played =
+                        lib.maps[index].catalogue.last_played.max(played);
                     lib.maps[index].best = lib.maps[index].best.max(best);
                     self.cache
-                        .entry(mods)
-                        .or_default()
+                        .get_mut(mods)
+                        .expect("current ratings")
                         .insert(key(lib, index).to_owned(), value);
                     lib.maps[index].difficulty = Some(value);
                     changed = true;
@@ -186,6 +566,9 @@ impl Ratings {
             queue.fill(lib, selected);
             if queue.pending == 0 {
                 self.queue = None;
+                if !self.paused {
+                    self.manual = false;
+                }
             }
         }
         changed
@@ -206,7 +589,238 @@ mod tests {
         lib.save(0, 123, vec![crate::Frame::default()]).unwrap();
         lib.ids[0].clear();
         lib.maps[0].best = 0;
-        assert_eq!(load(&lib.selection(0).unwrap(), 0).unwrap().1, 123);
+        assert_eq!(
+            load(
+                &lib.selection(0).unwrap(),
+                &Cache::new(dir.path()),
+                &[],
+                &AtomicBool::new(false),
+                &PlayConfig::standard(0)
+            )
+            .unwrap()
+            .1,
+            123
+        );
+    }
+    #[test]
+    fn grids_reuse_parse_without_leaking_custom_stats() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut lib = Library::new(dir.path().into());
+        lib.scan(&crate::library::demo(dir.path()).unwrap())
+            .unwrap();
+        let row = lib.selection(0).unwrap();
+        let raw = std::fs::read(row.source(0).unwrap()).unwrap();
+        let hash = blake3::hash(&raw);
+        let mut custom = PlayConfig::standard(0);
+        custom.toggle("DA");
+        custom.set_value("DA", "CS", 7.);
+        let db = Cache::new(dir.path());
+        let all = variants(36);
+        assert_eq!(all.len(), 36);
+        assert_eq!(variants(8).len(), 8);
+        assert!(variants(8).iter().all(|c| all.contains(c)));
+        let v = load(&row, &db, &all, &AtomicBool::new(false), &custom)
+            .unwrap()
+            .0;
+        assert_eq!(v.cs, 7.);
+        let db = Cache::new(dir.path());
+        for cfg in all {
+            let expected = rating(&raw, &cfg).unwrap();
+            assert!(expected.max_pp.is_some_and(|p| p > 0.) && expected.max_combo > 0);
+            assert_eq!(db.get(Cache::key(hash, &cfg)), Some(expected));
+            let exact = rosu_pp::osu::OsuPerformance::new(Beatmap::from_bytes(&raw).unwrap())
+                .mods(cfg.mods)
+                .clock_rate(cfg.rate())
+                .lazer(true)
+                .checked_calculate()
+                .unwrap()
+                .pp;
+            assert_eq!(expected.max_pp, Some(exact));
+        }
+    }
+
+    #[test]
+    fn precalc_controls_resume_cancel_and_reset_only_the_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut lib = Library::new(dir.path().into());
+        lib.scan(&crate::library::demo(dir.path()).unwrap())
+            .unwrap();
+        let mut ratings = Ratings::default();
+        ratings.configure(PrecalcMode::Active, 1);
+        let settle = |r: &mut Ratings, lib: &mut Library| {
+            let start = Instant::now();
+            loop {
+                r.tick(lib, 0, 0, 0);
+                if r.settled() {
+                    break;
+                }
+                assert!(start.elapsed() < Duration::from_secs(5));
+                thread::sleep(Duration::from_millis(1));
+            }
+        };
+        settle(&mut ratings, &mut lib);
+        assert!(ratings.coverage.iter().all(|n| *n == 1));
+        ratings.action(PrecalcAction::Start, dir.path()).unwrap();
+        ratings.tick(&mut lib, 0, 0, 0);
+        assert!(ratings.status(3, false).running);
+        ratings.suspend();
+        assert!(ratings.settled());
+        ratings.action(PrecalcAction::Pause, dir.path()).unwrap();
+        settle(&mut ratings, &mut lib);
+        assert!(ratings.status(3, false).paused);
+        ratings.action(PrecalcAction::Resume, dir.path()).unwrap();
+        settle(&mut ratings, &mut lib);
+        assert_eq!(ratings.status(3, false).done, 3);
+        assert_eq!(ratings.coverage, vec![36; 3]);
+        let db = ratings.disk.clone().unwrap();
+        let unrelated = db.root.join("keep.txt");
+        std::fs::write(&unrelated, b"keep").unwrap();
+        ratings.action(PrecalcAction::Clear, dir.path()).unwrap();
+        db.put([0; 32], Difficulty::default());
+        assert_eq!(std::fs::read_dir(&db.root).unwrap().count(), 1);
+        assert!(unrelated.is_file());
+        assert!(ratings.cache.is_empty());
+        ratings.action(PrecalcAction::Resume, dir.path()).unwrap();
+        ratings.configure(PrecalcMode::Auto, 1);
+        settle(&mut ratings, &mut lib);
+        assert_eq!(ratings.coverage, vec![8; 3]);
+    }
+
+    #[test]
+    #[ignore = "Set RITSU_RATINGS_FILES and RITSU_RATINGS_TSV for the parity corpus"]
+    fn export_rating_grid() {
+        use std::io::Write;
+        let paths = std::fs::read_to_string(std::env::var("RITSU_RATINGS_FILES").unwrap()).unwrap();
+        let mut out = std::io::BufWriter::new(
+            std::fs::File::create_new(std::env::var("RITSU_RATINGS_TSV").unwrap()).unwrap(),
+        );
+        writeln!(out, "index\tmods\tstars\tpp\tcombo\taim\tspeed\treading\tflashlight\tpp_aim\tpp_speed\tpp_reading\tpp_acc\tone_ok\tone_miss\tslider_break").unwrap();
+        let grid = variants(36);
+        let mods: Vec<_> = grid.iter().map(|cfg| (cfg.mods, cfg.rate())).collect();
+        for (i, path) in paths.trim_start_matches('\u{feff}').lines().enumerate() {
+            let bytes = std::fs::read(path).unwrap();
+            let map = Beatmap::from_bytes(&bytes).unwrap();
+            let results = rosu_pp::osu::checked_difficulty_grid(&map, &mods).unwrap();
+            assert_eq!(results.len(), grid.len());
+            for (cfg, attrs) in grid.iter().zip(results) {
+                let perf = attrs
+                    .clone()
+                    .performance()
+                    .mods(cfg.mods)
+                    .clock_rate(cfg.rate())
+                    .lazer(true);
+                let pp = perf.clone().calculate().unwrap();
+                let miss = perf
+                    .clone()
+                    .combo(attrs.max_combo / 2)
+                    .misses(1)
+                    .n300(attrs.n_objects() - 1)
+                    .calculate()
+                    .unwrap();
+                let slider_break = if attrs.n_large_ticks == 0 {
+                    pp.pp
+                } else {
+                    perf.clone()
+                        .combo(attrs.max_combo / 2)
+                        .large_tick_hits(attrs.n_large_ticks - 1)
+                        .n300(attrs.n_objects())
+                        .calculate()
+                        .unwrap()
+                        .pp
+                };
+                let imperfect = perf
+                    .clone()
+                    .n100(1)
+                    .n300(attrs.n_objects() - 1)
+                    .calculate()
+                    .unwrap();
+                writeln!(
+                    out,
+                    "{i}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                    cfg.mods,
+                    attrs.stars,
+                    pp.pp,
+                    attrs.max_combo,
+                    attrs.aim,
+                    attrs.speed,
+                    attrs.reading,
+                    attrs.flashlight,
+                    pp.pp_aim,
+                    pp.pp_speed,
+                    pp.pp_reading,
+                    pp.pp_acc,
+                    imperfect.pp,
+                    miss.pp,
+                    slider_break
+                )
+                .unwrap();
+            }
+        }
+        out.flush().unwrap();
+    }
+    #[test]
+    #[ignore = "Set RITSU_RATINGS_FILES to a UTF-8 manifest of local standard map paths"]
+    fn benchmark_local_ratings() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut lib = Library::new(dir.path().into());
+        lib.scan(&crate::library::demo(dir.path()).unwrap())
+            .unwrap();
+        let template = lib.selection(0).unwrap();
+        let paths = std::fs::read_to_string(std::env::var("RITSU_RATINGS_FILES").unwrap()).unwrap();
+        let rows: Vec<_> = paths
+            .trim_start_matches('\u{feff}')
+            .lines()
+            .map(|line| {
+                let mut row = template.selection(0).unwrap();
+                row.files[0] = std::fs::canonicalize(line).unwrap();
+                row.ids[0] = blake3::hash(&std::fs::read(&row.files[0]).unwrap())
+                    .to_hex()
+                    .to_string();
+                row
+            })
+            .collect();
+        assert!(!rows.is_empty());
+        let mut reference = None;
+        for pass in ["cold", "restart", "restart2"] {
+            let db = Arc::new(Cache::new(dir.path()));
+            let start = Instant::now();
+            let n = std::env::var("RITSU_RATINGS_VARIANTS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1);
+            let width = workers(
+                std::env::var("RITSU_RATINGS_THREADS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0),
+            );
+            let queue = Queue::start(
+                PlayConfig::standard(0),
+                vec![false; rows.len()],
+                db,
+                n,
+                width,
+            )
+            .unwrap();
+            for (i, row) in rows.iter().enumerate() {
+                queue.jobs.send((i, row.selection(0).unwrap())).unwrap();
+            }
+            let mut results = vec![None; rows.len()];
+            for _ in &rows {
+                let (i, r) = queue.results.recv_timeout(Duration::from_secs(30)).unwrap();
+                results[i] = Some(r.unwrap().0);
+            }
+            println!(
+                "ratings {pass}: {} maps {} threads {:.2} ms",
+                rows.len(),
+                width,
+                start.elapsed().as_secs_f64() * 1000.
+            );
+            if let Some(ref expected) = reference {
+                assert_eq!(expected, &results);
+            }
+            reference = Some(results);
+        }
     }
     #[test]
     fn standard_attributes_follow_legacy_mod_bits() {
@@ -221,6 +835,35 @@ mod tests {
         let dt = calculate(map.as_bytes(), 64).unwrap();
         assert!(dt.stars > nm.stars && nm.stars > 0.);
         assert_eq!((dt.bpm, dt.preview_ms), (180., 1234.));
+        use ritsu_contracts::mods::*;
+        let mut tuned = PlayConfig::standard(DT);
+        tuned.toggle("DA");
+        tuned.set_value("DA", "CS", 6.);
+        tuned.set_value("DT", "speed_change", 1.25);
+        let adjusted = rating(map.as_bytes(), &tuned).unwrap();
+        assert_eq!(
+            (adjusted.bpm, adjusted.cs, adjusted.preview_ms),
+            (150., 6., 1234.)
+        );
+        let mut eye = PlayConfig::standard(HR);
+        eye.toggle("HFR");
+        let half = rating(map.as_bytes(), &eye).unwrap();
+        assert!((half.ar - hr.ar * 0.5).abs() < 0.01);
+        let nc = calculate(map.as_bytes(), NC).unwrap();
+        assert_eq!(nc, dt);
+        let hash = blake3::hash(map.as_bytes());
+        assert_eq!(
+            Cache::key(hash, &PlayConfig::standard(NC)),
+            Cache::key(hash, &PlayConfig::standard(DT))
+        );
+        assert_ne!(
+            Cache::key(hash, &tuned),
+            Cache::key(hash, &PlayConfig::standard(DT))
+        );
+        let slow = calculate(map.as_bytes(), HT | EZ | HD).unwrap();
+        assert_eq!((slow.bpm, slow.cs), (90., 2.));
+        assert!(slow.od < nm.od && slow.ar < nm.ar);
+        assert!(calculate(map.as_bytes(), HT | DT).is_none());
         assert!(calculate(b"", 0).is_none());
     }
 
@@ -246,6 +889,6 @@ mod tests {
         lib = Library::new(dir.path().to_owned());
         assert!(!ratings.tick(&mut lib, 1, 16, 0));
         assert!(ratings.queue.is_none());
-        assert!(ratings.cache[&16].is_empty());
+        assert!(ratings.cache[&PlayConfig::standard(16)].is_empty());
     }
 }

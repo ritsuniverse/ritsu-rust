@@ -113,7 +113,11 @@ pub(crate) fn pen_message(m: &MSG) {
         .then_some(pen.pressure.min(1024) as f32 * (100. / 1024.));
     STATUS.set(Some((ratio, pressure)));
     let mut state = shared.lock().unwrap();
-    if !state.active || !state.tablet.enabled || state.pen.is_some_and(|p| p != id) {
+    if !state.active
+        || state.keyboard_only
+        || !state.tablet.enabled
+        || state.pen.is_some_and(|p| p != id)
+    {
         return;
     }
     let point = [

@@ -12,10 +12,19 @@ pub struct Drain {
     start: f64,
     end: f64,
     breaks: Vec<(f64, f64)>,
+    input_breaks: Vec<(f64, f64)>,
     pub gains: Vec<Vec<f64>>,
 }
 
 impl Drain {
+    // InputBlockingMod resets on the actual break, until the next hit window opens.
+    pub(super) fn unrestricted(&self, ms: f64, window: f64) -> bool {
+        if ms < self.start - window {
+            return true;
+        }
+        let idx = self.input_breaks.partition_point(|&(start, _)| start <= ms);
+        idx > 0 && ms < self.input_breaks[idx - 1].1 - window
+    }
     /// A short transition at either end keeps the playfield readable when a break ends.
     pub fn break_progress(&self, ms: f64) -> f32 {
         let next = self.breaks.partition_point(|&(_, end)| end <= ms);
@@ -82,6 +91,7 @@ impl Drain {
         }
         // Drain pauses for the full inter-object gap around a break.
         let mut intervals: Vec<(f64, f64)> = Vec::new();
+        let mut input_breaks = Vec::new();
         for (a, b) in breaks {
             let left = objects.partition_point(|o| o.start <= a);
             let from = objects[..left]
@@ -91,6 +101,7 @@ impl Drain {
                 .map_or(start, |o| o.end);
             let right = objects.partition_point(|o| o.start < b);
             let to = objects.get(right).map_or(end, |o| o.start);
+            input_breaks.push((a, to));
             if let Some(last) = intervals.last_mut().filter(|last| last.1 >= from) {
                 last.1 = last.1.max(to);
             } else if to > from {
@@ -103,6 +114,7 @@ impl Drain {
             start,
             end,
             breaks: intervals,
+            input_breaks,
             gains,
         }
     }
@@ -128,6 +140,7 @@ pub struct Health {
     pub value: f64,
     pub failed: bool,
     quality: u8,
+    lives_used: u8,
 }
 impl Default for Health {
     fn default() -> Self {
@@ -135,10 +148,28 @@ impl Default for Health {
             value: 1.,
             failed: false,
             quality: 2,
+            lives_used: 0,
         }
     }
 }
 impl Health {
+    /// Apply failure overrides immediately, before the next nested judgement.
+    pub(super) fn check_mods(&mut self, bits: u32, value: u32, max: u32) {
+        use ritsu_contracts::mods;
+        if bits & mods::NF != 0 {
+            self.failed = false;
+        } else if (mods::selected(bits, mods::PF) && value != max)
+            || (bits & mods::SD != 0 && value == 0 && max != 150)
+        {
+            // Default Sudden Death exempts slider tails. Perfect does not.
+            self.failed = true;
+        } else if self.failed && bits & mods::EZ != 0 && self.lives_used < 2 {
+            self.lives_used += 1;
+            self.value = 1.;
+            self.failed = false;
+        }
+    }
+
     pub fn advance(&mut self, drain: &Drain, from: f64, to: f64) {
         self.value = (self.value - drain.active_ms(from, to) * drain.rate).max(0.);
     }
@@ -191,4 +222,29 @@ impl Health {
     pub fn combo_bonus(&self) -> f64 {
         [0.03, 0.05, 0.07][self.quality as usize]
     }
+}
+
+#[test]
+fn failure_overrides_are_per_attempt() {
+    use ritsu_contracts::mods::*;
+    let mut health = Health::default();
+    for _ in 0..2 {
+        health.apply(-1.);
+        health.check_mods(EZ, 0, 300);
+        assert!(!health.failed);
+        assert_eq!(health.value, 1.);
+    }
+    health.apply(-1.);
+    health.check_mods(EZ, 0, 300);
+    assert!(health.failed);
+    health.check_mods(NF, 0, 300);
+    assert!(!health.failed);
+    let mut health = Health::default();
+    health.check_mods(SD, 0, 150);
+    assert!(!health.failed);
+    health.check_mods(SD, 0, 30);
+    assert!(health.failed);
+    let mut health = Health::default();
+    health.check_mods(PF, 0, 150);
+    assert!(health.failed);
 }

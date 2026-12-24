@@ -208,7 +208,18 @@ impl LibraryHeading {
         Some((source, texture.clone()))
     }
 
-    pub(crate) fn draw_lazer_cover(&mut self, ui: &egui::Ui, bounds: egui::Rect, blur: f32) {
+    pub(crate) fn draw_selection_cover(
+        &mut self,
+        ui: &mut egui::Ui,
+        bounds: egui::Rect,
+        blur: f32,
+        animate: bool,
+    ) {
+        if !animate {
+            self.backdrop.clear();
+            self.draw_cover(ui, bounds, blur);
+            return;
+        }
         let latest = self.cover(blur);
         if latest.is_none() && self.cover.attempted && self.cover.worker.is_none() {
             self.backdrop.clear();

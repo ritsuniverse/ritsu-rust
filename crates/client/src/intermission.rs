@@ -31,9 +31,24 @@ struct Menu {
     selected: Option<usize>,
     pressed: Option<usize>,
     hover: [f32; 4],
+    armed: Option<(Choice, f64)>,
 }
 
 impl Menu {
+    fn confirm(&mut self, choice: Choice, elapsed: f64, now: f64) -> bool {
+        if elapsed < 60000.
+            || !matches!(choice, Choice::Retry | Choice::Quit)
+            || self
+                .armed
+                .is_some_and(|(previous, until)| previous == choice && now < until)
+        {
+            self.armed = None;
+            true
+        } else {
+            self.armed = Some((choice, now + 5.));
+            false
+        }
+    }
     fn navigate(&mut self, count: usize, forward: bool) {
         self.selected = Some(if forward {
             self.selected.map_or(0, |i| (i + 1) % count)
@@ -52,7 +67,40 @@ fn progress(now: f64, start: f64, end: f64) -> u32 {
 
 /// Desktop handles the bound pause and retry keys, even before an overlay is visible.
 pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool {
-    let id = Id::new(("intermission", view.failed));
+    // The object slice only spans the current approach window.
+    let end = view
+        .maps
+        .get(view.selected)
+        .map_or(0., |map| map.duration_ms);
+    let percent = progress(view.time_ms, view.first_hit_ms, end);
+    let info = format!(
+        "Retry count: {}\nSong progress: {percent}%\nAccuracy: {:.2}%",
+        view.retries,
+        view.stats.accuracy()
+    );
+    pause_menu(
+        ctx,
+        view.settings,
+        view.failed,
+        if view.replay {
+            0.
+        } else {
+            view.time_ms - view.first_hit_ms
+        },
+        info,
+        action,
+    )
+}
+
+pub fn pause_menu(
+    ctx: &Context,
+    settings: &ritsu_contracts::Settings,
+    failed: bool,
+    elapsed: f64,
+    info: String,
+    action: &mut Action,
+) -> bool {
+    let id = Id::new(("intermission", failed));
     let now = ctx.input(|i| i.time);
     let pass = ctx.cumulative_pass_nr();
     let mut menu = ctx
@@ -68,11 +116,11 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool 
     let s = (screen.height() / 768.)
         .min(screen.width() / 600.)
         .max(0.01);
-    let mut p = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, id));
+    let mut p = crate::screen_overlay(ctx);
     p.set_opacity((t / 0.2).clamp(0., 1.).powi(2));
     p.rect_filled(screen, 0., Color32::from_black_alpha(191));
     let mut content = screen;
-    if view.failed {
+    if failed {
         content.max.y -= 50. * s;
         let footer = Rect::from_min_max(content.left_bottom(), screen.right_bottom());
         p.rect_filled(footer, 0., Color32::from_gray(51));
@@ -89,19 +137,19 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool 
         );
     }
 
-    let choices = options(view.failed);
+    let choices = options(failed);
     let rows = choices.len() - 1;
     let block = Rect::from_center_size(
         content.center(),
         vec2(content.width() - 100. * s, (82. * rows as f32 - 2.) * s),
     );
-    let settings = Rect::from_center_size(
+    let settings_rect = Rect::from_center_size(
         content.right_bottom() - vec2(89., 35.) * s,
         vec2(140., 44.) * s,
     );
     let bounds = |i: usize| {
         if i == rows {
-            settings
+            settings_rect
         } else {
             Rect::from_min_size(
                 block.min + vec2(0., 82. * i as f32 * s),
@@ -126,21 +174,27 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool 
         }
         {
             use crate::shortcuts::Command::*;
-            if Below.binding(view.settings).pressed(input) {
+            if Below.binding(settings).pressed(input) {
                 menu.navigate(choices.len(), true);
-            } else if Above.binding(view.settings).pressed(input) {
+            } else if Above.binding(settings).pressed(input) {
                 menu.navigate(choices.len(), false);
-            } else if Choose.binding(view.settings).pressed(input) {
+            } else if Choose.binding(settings).pressed(input) {
                 return menu.selected;
             }
         }
         None
     });
+    menu.armed = menu
+        .armed
+        .filter(|&(_, until)| settings.confirm_long_attempts && now < until);
+    let picked = picked
+        .map(|i| choices[i])
+        .filter(|&choice| !settings.confirm_long_attempts || menu.confirm(choice, elapsed, now));
     let head = content.center_top().lerp(block.center_top(), 0.5);
     label(
         &p,
         head,
-        if view.failed { "failed" } else { "paused" },
+        if failed { "failed" } else { "paused" },
         48. * s,
         5. * s,
         Color32::from_rgb(255, 204, 34),
@@ -177,6 +231,11 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool 
                 continue;
             }
         };
+        let title = match menu.armed {
+            Some((Choice::Retry, _)) if choice == Choice::Retry => "Confirm retry?",
+            Some((Choice::Quit, _)) if choice == Choice::Quit => "Confirm quit?",
+            _ => title,
+        };
         let width = if menu.pressed == Some(i) {
             0.882
         } else {
@@ -195,17 +254,6 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool 
         );
     }
 
-    // The object slice only spans the current approach window.
-    let end = view
-        .maps
-        .get(view.selected)
-        .map_or(0., |map| map.duration_ms);
-    let percent = progress(view.time_ms, view.first_hit_ms, end);
-    let info = format!(
-        "Retry count: {}\nSong progress: {percent}%\nAccuracy: {:.2}%",
-        view.retries,
-        view.stats.accuracy()
-    );
     text(
         &p,
         block.center_bottom().lerp(content.center_bottom(), 0.5),
@@ -216,7 +264,7 @@ pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) -> bool 
     );
     ctx.request_repaint();
     ctx.data_mut(|d| d.insert_temp(id, menu));
-    match picked.map(|i| choices[i]) {
+    match picked {
         Some(Choice::Continue) => *action = Action::Resume,
         Some(Choice::Retry) => *action = Action::Retry,
         Some(Choice::Quit) => *action = Action::Back,
@@ -294,4 +342,17 @@ mod tests {
         assert_eq!(progress(160., 50., 150.), 100);
         assert_eq!(progress(150., 50., 50.), 0);
     }
+}
+
+#[test]
+fn long_attempt_needs_same_action_inside_window() {
+    let mut m = Menu::default();
+    assert!(m.confirm(Choice::Retry, 59999., 1.));
+    assert!(!m.confirm(Choice::Retry, 60000., 2.));
+    assert!(!m.confirm(Choice::Quit, 60000., 3.));
+    assert!(!m.confirm(Choice::Quit, 60000., 8.));
+    assert!(m.confirm(Choice::Quit, 60000., 9.));
+    assert!(!m.confirm(Choice::Retry, 60000., 10.));
+    assert!(m.confirm(Choice::Continue, 60000., 11.));
+    assert!(!m.confirm(Choice::Retry, 60000., 12.));
 }

@@ -73,8 +73,12 @@ impl Gallery {
     fn current(&mut self, ui: &Ui, p: &Project<'_>, c: Component, original: bool) -> Option<Entry> {
         let edits = &p.sources.components;
         let draft = if original { None } else { edits.fingerprint(c) };
-        self.cache
-            .get(ui.ctx(), Key::new(p.active_skin, c, draft), edits, false)
+        self.cache.get(
+            ui.ctx(),
+            Key::new(p.active_skin, c, draft),
+            edits,
+            c.layers().is_empty(),
+        )
     }
 
     fn apply_pick(&mut self, ui: &Ui, edits: &mut ComponentEdits, message: &mut String) {
@@ -401,8 +405,27 @@ impl Panel {
                         self.gallery.reset(self.category, edits);
                     }
                 });
-                controls::section(ui, "Files");
+                // Keep the drag active while its new thumbnail loads asynchronously.
                 let draft = edits.draft(c);
+                let cached = current.as_ref().and_then(|r| r.as_ref().ok()).and_then(|pic| pic.data.as_deref());
+                let font = if self.original { cached } else { draft.as_ref().or(cached) };
+                if let Some(data) = font
+                    && let Some(mut overlap) = data.overlap()
+                {
+                    ui.add_enabled_ui(!self.original, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Digit overlap");
+                            if ui.add(egui::DragValue::new(&mut overlap).speed(0.25).range(-128.0..=128.0).suffix(" px"))
+                                .on_hover_text("Positive values bring digits closer. Check the spacing in gameplay preview.")
+                                .changed()
+                            {
+                                self.gallery.pending=None;
+                                self.message=edits.set_overlap(data,overlap).err().unwrap_or_default();
+                            }
+                        });
+                    });
+                }
+                controls::section(ui, "Files");
                 for &layer in c.layers() {
                     let changed = draft.as_ref().is_some_and(|d| d.has_layer(layer));
                     let name = layer.replace('-', " ");

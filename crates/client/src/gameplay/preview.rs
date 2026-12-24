@@ -20,6 +20,8 @@ pub(super) fn snapshot<'a>(
     t: f64,
 ) -> GameplaySnapshot<'a> {
     GameplaySnapshot {
+        mods: 0,
+        config: &ritsu_contracts::advanced::NONE,
         settings,
         stats,
         objects,
@@ -78,6 +80,10 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
     };
     let notes = [
         Object {
+            index: 0,
+            combo_start: 0.,
+            decoy: None,
+            flick: None,
             pos: [40., 125.],
             start: 100.,
             end: 100.,
@@ -87,6 +93,10 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
             kind: Kind::Circle,
         },
         Object {
+            index: 0,
+            combo_start: 0.,
+            decoy: None,
+            flick: None,
             pos: [160., 125.],
             start: 200.,
             end: 1000.,
@@ -211,6 +221,10 @@ fn slider_projection_tracks_curve_identity_field_and_lifetime() {
         state.slider_metrics()
     };
     let mut notes = [Object {
+        index: 0,
+        combo_start: 0.,
+        decoy: None,
+        flick: None,
         pos: [40., 125.],
         start: 100.,
         end: 1000.,
@@ -259,6 +273,10 @@ fn first_circle_renders_during_negative_approach_time() {
     };
     let stats = Stats::default();
     let notes = [Object {
+        index: 0,
+        combo_start: 0.,
+        decoy: None,
+        flick: None,
         pos: [256., 192.],
         start: 100.,
         end: 100.,
@@ -282,4 +300,100 @@ fn first_circle_renders_during_negative_approach_time() {
     let empty = draw(&[], -351.);
     assert!(draw(&notes, -200.) > empty);
     assert!(draw(&notes, 0.) > empty);
+}
+
+#[test]
+fn visibility_mods_render_with_approach_and_flashlight() {
+    use ritsu_contracts::profiles::PlayConfig;
+    let ctx = Context::default();
+    let recorder = Arc::new(Recorder::default());
+    set_renderer(&ctx, Some(recorder.clone()));
+    let settings = Settings {
+        show_hud: false,
+        playfield_border: false,
+        ..Default::default()
+    };
+    let stats = Stats::default();
+    let notes = [Object {
+        index: 0,
+        combo_start: 0.,
+        decoy: None,
+        flick: None,
+        pos: [256., 192.],
+        start: 1000.,
+        end: 1000.,
+        number: 2,
+        combo_index: 1,
+        map_colour: None,
+        kind: Kind::Circle,
+    }];
+    let draw = |code: &str, time: f64| {
+        let mut game = Gameplay::default();
+        let mut c = PlayConfig::standard(0);
+        c.toggle(code);
+        let mut notes = notes.clone();
+        if code == "DFK" {
+            notes[0].flick = Some(ritsu_contracts::visual_mods::Flick {
+                direction: [0., 1.],
+                rejected_at: Some(760.),
+            });
+        }
+        let mut view = snapshot(&settings, &stats, &notes, time);
+        view.show_cursor = false;
+        view.config = &c;
+        view.mods = c.mods;
+        if code == "BU" {
+            view.hits = &[([130., 130.], 300, 500.)];
+        }
+        let amount = visibility::scale(&view, &notes[0]).unwrap_or(1.);
+        let _ = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+        let vertices = recorder
+            .0
+            .lock()
+            .unwrap()
+            .drain(..)
+            .map(|frame| frame.vertices.len())
+            .sum::<usize>();
+        (vertices, amount)
+    };
+    let normal = draw("", 775.).0;
+    assert!(draw("BU", 775.).0 > normal);
+    assert_eq!(draw("TP", 775.).1, 0.75);
+    assert!(draw("DFK", 775.).0 > 0);
+    for code in ["BR", "FR", "SY", "SI", "AD", "TR", "DP", "WG", "MG", "RP"] {
+        assert!(draw(code, 775.).0 > 0, "{code}");
+    }
+    let trace = draw("TC", 775.).0;
+    assert!(trace > 0 && trace < normal);
+    assert!(draw("FL", 775.).0 > normal);
+    assert!(draw("GR", 775.).1 < 1.);
+    assert!(draw("DF", 775.).1 > 1.);
+    assert_eq!(draw("DF", 1000.).1, 1.);
+}
+
+#[test]
+fn cinema_only_renders_the_background() {
+    let ctx = Context::default();
+    let recorder = Arc::new(Recorder::default());
+    set_renderer(&ctx, Some(recorder.clone()));
+    let mut game = Gameplay::default();
+    let settings = Settings::default();
+    let stats = Stats::default();
+    let mut config = ritsu_contracts::profiles::PlayConfig::standard(0);
+    config.toggle("CN");
+    let mut view = snapshot(&settings, &stats, &[], 100.);
+    view.config = &config;
+    let output = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+    assert!(game.player.trail.is_empty());
+    assert!(output.shapes.len() <= 1);
+    assert!(
+        recorder
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|f| f.vertices.len())
+            .sum::<usize>()
+            <= 4
+    );
 }

@@ -1,24 +1,40 @@
 //! Shared local toolbar, based on the Ritsu / ppy toolbar (MIT).
 mod icons;
 use ritsu_contracts::interface::{Placement, Slot};
+use ritsu_contracts::profiles::Ruleset;
 
 use crate::theme::{BACKGROUND, CONTROL, PINK, SECONDARY, TEXT};
 use egui::{Align2, Area, Color32, Context, FontId, Id, Key, Modifiers, Order, Rect, Sense, vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Destination {
+    Ranked,
+    Profiles,
+    Queue,
+    Collections,
+    Catalogue,
     None,
     Home,
     Settings,
     Select,
+    Standard,
+    Taiko,
+    Catch,
+    Mania,
     Workshop,
+    InterfaceEditor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Button {
+    SearchMaps,
+    Ranked,
     Settings,
     Home,
     Standard,
+    Taiko,
+    Catch,
+    Mania,
     Music,
     Clock,
     Notifications,
@@ -28,10 +44,15 @@ enum Button {
 impl Button {
     fn hint(self) -> (&'static str, &'static str, &'static str) {
         match self {
+            Self::SearchMaps => ("beatmap search", "browse the beatmap catalogue", ""),
+            Self::Ranked => ("ranked", "compare local profiles and scores", ""),
             Self::Home => ("home", "return to the main menu", ""),
             Self::Settings => ("settings", "change the way Ritsu works", "Ctrl+O"),
             Self::Standard => ("osu!standard", "play a local beatmap", ""),
-            Self::Music => ("current track", "view the selected beatmap", "F6"),
+            Self::Catch => ("osu!catch", "open Catch song select", ""),
+            Self::Mania => ("osu!mania", "open Mania song select", ""),
+            Self::Taiko => ("osu!taiko", "open Taiko song select", ""),
+            Self::Music => ("current track", "playback and queue", "F6"),
             Self::Clock => ("clock", "click to cycle display modes", ""),
             Self::Notifications => ("notifications", "view local notifications", ""),
             Self::Profile => ("local profile", "view your offline profile", "Ctrl+P"),
@@ -75,11 +96,17 @@ struct Preferences {
     hide: bool,
     placement: Placement,
     profile: String,
+    summary: (f64, f64, usize),
 }
 fn preferences_id() -> egui::Id {
     egui::Id::new("topbar-preferences")
 }
-pub(super) fn preferences(ctx: &Context, s: &ritsu_contracts::Settings, name: &str) {
+pub(super) fn preferences(
+    ctx: &Context,
+    s: &ritsu_contracts::Settings,
+    name: &str,
+    summary: (f64, f64, usize),
+) {
     ctx.data_mut(|d| {
         d.insert_temp(
             preferences_id(),
@@ -88,6 +115,7 @@ pub(super) fn preferences(ctx: &Context, s: &ritsu_contracts::Settings, name: &s
                 hide: s.hide_toolbar,
                 placement: s.interface.placement(Slot::TopBar),
                 profile: name.to_owned(),
+                summary,
             },
         )
     });
@@ -127,6 +155,15 @@ struct State {
 
 fn state_id() -> Id {
     Id::new("ritsu-topbar-state")
+}
+
+/// The embedded Stable profile card shares the toolbar's popup, even when hidden.
+pub(crate) fn open_profile(ctx: &Context) {
+    ctx.data_mut(|d| {
+        let state = d.get_temp_mut_or_default::<State>(state_id());
+        state.popup = Some(Button::Profile);
+    });
+    ctx.request_repaint();
 }
 
 pub(crate) fn is_open(ctx: &Context) -> bool {
@@ -174,6 +211,16 @@ fn shortcut(ctx: &Context) -> Option<Button> {
 }
 
 pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bool) -> Destination {
+    with_panel(ctx, current, title, enabled, None, Ruleset::Osu)
+}
+pub(crate) fn with_panel(
+    ctx: &Context,
+    current: Destination,
+    title: &str,
+    enabled: bool,
+    mut panel: Option<crate::media::Panel<'_, '_>>,
+    mode: Ruleset,
+) -> Destination {
     use Button::*;
     let mut state = ctx.data_mut(|d| d.get_temp::<State>(state_id()).unwrap_or_default());
     if !enabled || state.screen != Some(current) {
@@ -198,7 +245,7 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
         Placement::default()
     };
     let h = selection_height(ctx, placement);
-    if h == 0. {
+    if h == 0. && !matches!(pressed, Some(Music | Profile)) && state.popup.is_none() {
         state.popup = None;
         ctx.data_mut(|d| d.insert_temp(state_id(), state));
         return if pressed == Some(Settings) {
@@ -207,7 +254,11 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
             Destination::None
         };
     }
-    let s = h / 38.;
+    let s = if h == 0. {
+        (screen.height() / 720.).clamp(0.8, 2.)
+    } else {
+        h / 38.
+    };
     let resting = bar_rect(screen, h, placement);
     let hidden = enabled
         && current != Destination::Workshop
@@ -223,94 +274,124 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
     let bounds = resting.translate(vec2(0., -slide * (resting.bottom() - screen.top())));
     let clock_width = [124., 98., 82., 40.][state.clock.mode];
     let mut anchor = bounds.right();
-    Area::new(Id::new("ritsu-topbar"))
-        .order(Order::Foreground)
-        .fixed_pos(bounds.min)
-        .constrain(false)
-        .default_size(bounds.size())
-        .fade_in(false)
-        .sense(Sense::hover())
-        .show(ctx, |ui| {
-            ui.set_min_size(bounds.size());
-            let p = ui.painter();
-            p.rect_filled(bounds, 0, Color32::from_rgba_unmultiplied(25, 25, 32, 78));
-            let mut left = bounds.left();
-            let mut right = bounds.right();
-            for (button, width, from_right) in [
-                (Settings, 52.5, false),
-                (Home, 52.5, false),
-                (Standard, 37.5, false),
-                (Profile, 92., true),
-                (Notifications, 38., true),
-                (Clock, clock_width, true),
-                (Music, 59., true),
-            ] {
-                let w = width * s;
-                let x = if from_right {
-                    right -= w;
-                    right
-                } else {
-                    left += w;
-                    left - w
-                };
-                let rect = Rect::from_min_size(egui::pos2(x, bounds.top()), vec2(w, h));
-                let chip = rect.shrink(5. * s);
-                let id = ui.id().with(button);
-                let response = ui.interact(
-                    rect,
-                    id,
-                    if enabled {
-                        Sense::click()
+    if h > 0. {
+        Area::new(Id::new("ritsu-topbar"))
+            .order(Order::Middle)
+            .fixed_pos(bounds.min)
+            .constrain(false)
+            .default_size(bounds.size())
+            .fade_in(false)
+            .sense(Sense::hover())
+            .show(ctx, |ui| {
+                ui.set_min_size(bounds.size());
+                let p = ui.painter();
+                p.rect_filled(bounds, 0, Color32::from_rgba_unmultiplied(25, 25, 32, 78));
+                let mut left = bounds.left();
+                let mut right = bounds.right();
+                for (button, width, from_right) in [
+                    (Settings, 52.5, false),
+                    (Home, 52.5, false),
+                    (Standard, 37.5, false),
+                    (Taiko, 37.5, false),
+                    (Catch, 37.5, false),
+                    (Mania, 37.5, false),
+                    (Profile, 92., true),
+                    (Notifications, 38., true),
+                    (Clock, clock_width, true),
+                    (Music, 59., true),
+                    (SearchMaps, 41., true),
+                    (Ranked, 41., true),
+                ] {
+                    if (matches!(button, Ranked | Taiko | Catch | Mania | SearchMaps)
+                        && panel.is_none())
+                        || (from_right && right - left < width * s)
+                    {
+                        continue;
+                    }
+                    let w = width * s;
+                    let x = if from_right {
+                        right -= w;
+                        right
                     } else {
-                        Sense::hover()
-                    },
-                );
-                let hovered = enabled && response.hovered();
-                let active = state.popup == Some(button);
-                let highlight =
-                    ctx.animate_bool_with_time(id.with("hover"), hovered || active, 0.16);
-                if button != Clock {
-                    for i in 1..=3 {
+                        left += w;
+                        left - w
+                    };
+                    let rect = Rect::from_min_size(egui::pos2(x, bounds.top()), vec2(w, h));
+                    let chip = rect.shrink(5. * s);
+                    let id = ui.id().with(button);
+                    let response = ui.interact(
+                        rect,
+                        id,
+                        if enabled {
+                            Sense::click()
+                        } else {
+                            Sense::hover()
+                        },
+                    );
+                    let hovered = enabled && response.hovered();
+                    let selected = panel.is_some()
+                        && button
+                            == match mode {
+                                Ruleset::Osu => Standard,
+                                Ruleset::Taiko => Taiko,
+                                Ruleset::Catch => Catch,
+                                Ruleset::Mania => Mania,
+                            };
+                    if selected {
+                        p.rect_filled(chip.with_min_y(chip.bottom() - 2.5 * s), s, PINK);
+                    }
+                    let active = selected || state.popup == Some(button);
+                    let highlight =
+                        ctx.animate_bool_with_time(id.with("hover"), hovered || active, 0.16);
+                    if button != Clock {
+                        for i in 1..=3 {
+                            p.rect_filled(
+                                chip.expand(i as f32 * s),
+                                (9. + i as f32) * s,
+                                Color32::from_black_alpha(12),
+                            );
+                        }
+                        p.rect_filled(chip, 9. * s, Color32::from_black_alpha(110));
+                    }
+                    if highlight > 0. {
                         p.rect_filled(
-                            chip.expand(i as f32 * s),
-                            (9. + i as f32) * s,
-                            Color32::from_black_alpha(12),
+                            chip,
+                            9. * s,
+                            Color32::from_white_alpha((56. * highlight) as u8),
                         );
                     }
-                    p.rect_filled(chip, 9. * s, Color32::from_black_alpha(110));
-                }
-                if highlight > 0. {
-                    p.rect_filled(
+                    icons::paint(
+                        p,
                         chip,
-                        9. * s,
-                        Color32::from_white_alpha((56. * highlight) as u8),
+                        s,
+                        button,
+                        &state.clock,
+                        prefs.as_ref().map_or("Local", |p| p.profile.as_str()),
                     );
+                    if response.clicked() && enabled {
+                        pressed = Some(button);
+                    }
+                    if pressed.or(state.popup) == Some(button) {
+                        anchor = chip.right();
+                    }
+                    if hovered && state.popup.is_none() {
+                        hint(ctx, chip, button, from_right, s);
+                    }
                 }
-                icons::paint(
-                    p,
-                    chip,
-                    s,
-                    button,
-                    &state.clock,
-                    prefs.as_ref().map_or("Local", |p| p.profile.as_str()),
-                );
-                if response.clicked() && enabled {
-                    pressed = Some(button);
-                }
-                if pressed.or(state.popup) == Some(button) {
-                    anchor = chip.right();
-                }
-                if hovered && state.popup.is_none() {
-                    hint(ctx, chip, button, from_right, s);
-                }
-            }
-        });
+            });
+    }
     let mut result = Destination::None;
     if let Some(button) = pressed {
         result = match button {
             Home => Destination::Home,
             Settings => Destination::Settings,
+            Standard if panel.is_some() => Destination::Standard,
             Standard => Destination::Select,
+            Taiko => Destination::Taiko,
+            Catch => Destination::Catch,
+            Mania => Destination::Mania,
+            SearchMaps => Destination::Catalogue,
+            Ranked => Destination::Ranked,
             Clock => {
                 state.clock.mode = (state.clock.mode + 1) % 4;
                 Destination::None
@@ -326,10 +407,16 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
         ctx.request_repaint();
     }
     if let Some(item) = state.popup {
-        let width = 300. * s;
+        let drawer = item == Notifications;
+        let width = ((if drawer { 350. } else { 310. }) * s).min(screen.width());
+        let x = if drawer || h == 0. {
+            screen.right() - width
+        } else {
+            anchor - width
+        };
         let popup = Area::new(Id::new("toolbar-panel").with(item))
-            .order(Order::Foreground)
-            .fixed_pos(egui::pos2(anchor - width, bounds.bottom() + 4. * s))
+            .order(Order::Middle)
+            .fixed_pos(egui::pos2(x, bounds.bottom() + 4. * s))
             .default_width(width)
             .show(ctx, |ui| {
                 egui::Frame::NONE
@@ -345,6 +432,39 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
                                 .strong()
                                 .color(PINK),
                         );
+                        if let Some(panel) = &mut panel {
+                            if drawer {
+                                ui.set_min_height((screen.height() - h - 70. * s).max(0.));
+                                panel.notifications(ui);
+                                return;
+                            }
+                            if item == Music {
+                                panel.music(ui, s);
+                                ui.separator();
+                                for (label, to) in [
+                                    ("Play queue & playlists   ·   Tab", Destination::Queue),
+                                    ("Manage collections", Destination::Collections),
+                                ] {
+                                    if mode != Ruleset::Osu
+                                        && matches!(
+                                            to,
+                                            Destination::Queue | Destination::Collections
+                                        )
+                                    {
+                                        continue;
+                                    }
+                                    if ui.button(label).clicked() {
+                                        result = to;
+                                    }
+                                }
+                                if current != Destination::Select
+                                    && ui.button("Browse beatmaps").clicked()
+                                {
+                                    result = Destination::Select;
+                                }
+                                return;
+                            }
+                        }
                         let profile_label = format!(
                             "{}  ·  Offline\nScores and replays are stored on this device.",
                             prefs.as_ref().map_or("Local", |p| p.profile.as_str())
@@ -362,6 +482,21 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
                             )
                             .wrap(),
                         );
+                        if item == Profile
+                            && let Some(prefs) = &prefs
+                        {
+                            let (pp, accuracy, plays) = prefs.summary;
+                            ui.colored_label(
+                                PINK,
+                                format!("{pp:.2} pp   ·   {accuracy:.2}%   ·   {plays} plays"),
+                            );
+                        }
+                        if item == Profile
+                            && panel.is_some()
+                            && ui.button("View and manage local profiles").clicked()
+                        {
+                            result = Destination::Profiles;
+                        }
                         if item == Music && ui.button("Browse beatmaps").clicked() {
                             result = Destination::Select;
                         }

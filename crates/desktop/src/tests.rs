@@ -70,6 +70,165 @@ fn settings_capture_shortcuts_and_preserve_pending_launch_and_pause() {
 }
 
 #[test]
+fn settings_above_pause_and_failure_block_clicks_and_restore_the_underlay() {
+    for failed in [false, true] {
+        let (_dir, mut app) = map();
+        let ctx = Context::default();
+        let mut audio = Audio::default();
+        app.chart = Some(Chart::load(&app.lib.files[0]).unwrap().into());
+        app.game = Game::prepared(app.chart.as_ref().unwrap());
+        app.screen = Screen::Paused;
+        app.game.health.failed = failed;
+        let mut frame = |app: &mut App, time: f64, events: Vec<Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280., 768.),
+                )),
+                focused: true,
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let output = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
+            assert!(
+                app.screen == Screen::Paused && !app.loader.pending() && app.resuming.is_none()
+            );
+            output
+                .shapes
+                .into_iter()
+                .filter_map(|s| match s.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        frame(&mut app, 0., vec![]);
+        app.ui.open_settings(&app.settings);
+        assert!(app.ui.select_settings_category("Input"));
+        frame(&mut app, 0.3, vec![]);
+        let labels = frame(&mut app, 1., vec![]);
+        let pause = labels.iter().rposition(|label| label == "Quit").unwrap();
+        let drawer = labels.iter().position(|label| label == "Apply").unwrap();
+        assert!(
+            pause < drawer,
+            "Settings must be painted last, got {labels:?}"
+        );
+        // First button overlaps the settings rail/content. Outside the drawer
+        // the same click may dismiss settings but must not trigger gameplay.
+        for (i, x) in [230., 840.].into_iter().enumerate() {
+            let pos = egui::pos2(x, if failed { 318. } else { 302. });
+            for pressed in [true, false] {
+                frame(
+                    &mut app,
+                    1.1 + i as f64 * 0.2 + if pressed { 0. } else { 0.05 },
+                    vec![
+                        Event::PointerMoved(pos),
+                        Event::PointerButton {
+                            pos,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ],
+                );
+            }
+            assert_eq!(app.ui.settings_open(), i == 0);
+        }
+        let restored = frame(&mut app, 1.9, vec![]);
+        assert!(restored.iter().any(|label| label == "Quit"));
+        assert!(!restored.iter().any(|label| label == "Apply"));
+    }
+}
+
+#[test]
+fn setup_from_general_returns_to_appearance_and_preserves_selection() {
+    let (_dir, mut app) = map();
+    let selected = app.selected;
+    let ctx = Context::default();
+    let mut audio = Audio::default();
+    app.ui.open_settings(&app.settings);
+    assert!(app.ui.select_settings_category("General"));
+    let mut time = 0.;
+    let mut frame = |app: &mut App, events: Vec<Event>| {
+        time += 0.35;
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280., 800.),
+            )),
+            focused: true,
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let output = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
+        assert!(app.ui.settings_open() && app.screen == Screen::Select);
+        assert_eq!(app.selected, selected);
+        output
+            .shapes
+            .into_iter()
+            .filter_map(|s| match s.shape {
+                egui::Shape::Text(t) => {
+                    Some((t.galley.text().to_owned(), t.pos + t.galley.size() * 0.5))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut click = |app: &mut App, label: &str| {
+        for _ in 0..3 {
+            frame(app, vec![]);
+        }
+        let labels = frame(app, vec![]);
+        let pos = labels
+            .iter()
+            .find(|(text, _)| text == label)
+            .unwrap_or_else(|| panic!("Missing {label} from {labels:?}"))
+            .1;
+        for pressed in [true, false] {
+            frame(
+                app,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+    };
+    click(&mut app, "Run setup wizard");
+    click(&mut app, "Keep library and continue");
+    click(&mut app, "Continue");
+    click(&mut app, "Continue");
+    // Only opt into the actual stable install on a developer machine.
+    // The test profile is disposable and never changes the active skin.
+    if std::env::var_os("RITSU_TEST_DETECTED_SKINS").is_some() {
+        click(&mut app, "Add skins now");
+        let choices = workshop::choices(&app.lib.dir, None);
+        assert!(!choices.is_empty());
+        eprintln!(
+            "Detected {} Stable skins in the temporary profile",
+            choices.len()
+        );
+    }
+    click(&mut app, "Continue");
+    click(&mut app, "Return to settings");
+    frame(&mut app, vec![]);
+    let labels = frame(&mut app, vec![]);
+    assert!(
+        labels.iter().any(|(s, _)| s == "Skin Workshop"),
+        "{labels:?}"
+    );
+    assert!(app.skin_source.is_none());
+    assert!(app.link.root.is_none());
+}
+
+#[test]
 fn hit_windows_and_new_presses() {
     let (_dir, app) = map();
     let c = Chart::load(&app.lib.files[0]).unwrap();
@@ -708,7 +867,8 @@ fn settings_persist_and_invalid_edits_preserve_previous_values() {
 #[test]
 fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     let (_dir, mut app) = map();
-    let chart = Chart::load(&app.lib.files[0]).unwrap();
+    let mut chart = Chart::load(&app.lib.files[0]).unwrap();
+    chart.info.catalogue.online_offset_ms = -20;
     app.settings.offset_ms = 55;
     app.settings.sensitivity = 2.;
     app.settings.mouse_buttons = false;
@@ -717,7 +877,7 @@ fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     let events = [4, 1]
         .into_iter()
         .map(|mask| ritsu_framework::GameplayInput {
-            ms: 2055.,
+            ms: 2035.,
             pos: [(pos[0] + 256.) / 2., (pos[1] + 192.) / 2.],
             kind: ritsu_framework::GameplayInputKind::Button {
                 mask,
@@ -733,7 +893,10 @@ fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     let f = app.frames.last().unwrap();
     assert_eq!((f.ms, f.pos, f.keys), (2000., pos, 1));
     assert_eq!(app.game.stats.n300, 1);
-    assert_eq!(live::time(&app.settings, 12., 3000.), 0.);
+    assert_eq!(
+        live::time(&app.settings, 12., app.chart.as_ref().unwrap(), 1.),
+        0.
+    );
 }
 
 #[test]
@@ -792,4 +955,65 @@ fn final_note_has_no_unearned_combo_health_bonus() {
         );
     }
     assert!((game.health.value - 0.95234).abs() < 0.00001);
+}
+
+#[test]
+fn palette_opens_simulation_via_keyboard_and_returns_to_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::new(dir.path().to_owned(), None).unwrap();
+    let mut audio = Audio::default();
+    let ctx = Context::default();
+    let mut frame =
+        |app: &mut App, key: Option<egui::Key>, modifiers: egui::Modifiers, text: &str| {
+            let mut raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(720., 540.),
+                )),
+                modifiers,
+                ..Default::default()
+            };
+            if let Some(key) = key {
+                for pressed in [true, false] {
+                    raw.events.push(egui::Event::Key {
+                        key,
+                        physical_key: Some(key),
+                        pressed,
+                        repeat: false,
+                        modifiers,
+                    });
+                }
+            }
+            if !text.is_empty() {
+                raw.events.push(egui::Event::Text(text.into()));
+            }
+            let _ = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
+        };
+    frame(
+        &mut app,
+        Some(egui::Key::P),
+        egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        "",
+    );
+    frame(&mut app, None, egui::Modifiers::NONE, "/simulate");
+    frame(&mut app, Some(egui::Key::Enter), egui::Modifiers::NONE, "");
+    assert!(app.analysis.is_some());
+    frame(&mut app, Some(egui::Key::Escape), egui::Modifiers::NONE, "");
+    assert!(app.analysis.is_none());
+    assert!(app.screen == Screen::Select);
+}
+
+#[test]
+fn session_survives_restart_without_applying_to_another_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local-001");
+    let mut app = App::new(path.clone(), None).unwrap();
+    app.config.toggle("HD");
+    app.session_command("save", "Restart").unwrap();
+    drop(app);
+    let mut second = App::new(dir.path().join("local-002"), None).unwrap();
+    assert!(second.session_command("load", "Restart").is_err());
+    let mut first = App::new(path, None).unwrap();
+    first.session_command("load", "Restart").unwrap();
+    assert!(first.config.active("HD"));
 }

@@ -115,7 +115,7 @@ pub(super) fn load_skin<'a>(
 /// finish and clap additions. All samples fade in and out at the boundaries.
 pub(super) fn stock(index: usize) -> SamplesBuffer {
     const RATE: u32 = 44_100;
-    let length = [0.075, 0.095, 0.13, 0.09][index];
+    let length = [0.075, 0.095, 0.13, 0.09, 0.32][index];
     let mut random = 0x7f4a_7c15u32;
     let mut previous_noise = 0.0;
     let samples = (0..(RATE as f32 * length) as u32)
@@ -134,6 +134,9 @@ pub(super) fn stock(index: usize) -> SamplesBuffer {
             let value = match index {
                 0 => 0.17 * sine(510.0) * envelope(95.0) + 0.12 * high_noise * envelope(140.0),
                 1 => 0.10 * sine(2000.0) * envelope(50.0) + 0.05 * sine(2800.0) * envelope(55.0),
+                4 => {
+                    0.22 * sine(470. - 690. * t) * envelope(11.) + 0.08 * high_noise * envelope(45.)
+                }
                 2 => 0.14 * sine(210.0) * envelope(24.0) + 0.08 * sine(610.0) * envelope(35.0),
                 _ => {
                     0.12 * high_noise * (envelope(80.0) + (-(t - 0.014).abs() * 200.0).exp() * 0.6)
@@ -251,4 +254,15 @@ mod tests {
             assert_eq!(sample.collect::<Vec<_>>(), stock(index).collect::<Vec<_>>());
         }
     }
+}
+
+#[test]
+fn fragmented_library_audio() {
+    let Some(file) = std::env::var_os("RITSU_TEST_FRAGMENTED_MP4") else {
+        return;
+    };
+    let samples = decode(Path::new(&file), 60_000_000).unwrap();
+    let seconds = samples.total_duration().unwrap().as_secs_f64();
+    eprintln!("Decoded {seconds:.2} seconds");
+    assert!((186.0..190.0).contains(&seconds));
 }

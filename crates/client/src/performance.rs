@@ -29,10 +29,7 @@ const PINK: Color = Color(255, 104, 174, 255);
 const BG: Color = Color(21, 19, 32, 237);
 
 pub fn show(ctx: &egui::Context, mode: Performance, v: &PerformanceView) {
-    let painter = ctx.layer_painter(egui::LayerId::new(
-        egui::Order::Tooltip,
-        egui::Id::new("performance"),
-    ));
+    let painter = crate::screen_overlay(ctx);
     let cache = TextureCache::default();
     let mut renderer = EguiRenderer::new(&painter, &cache);
     let bounds = ctx.screen_rect();

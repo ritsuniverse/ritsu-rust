@@ -1,8 +1,31 @@
+pub mod advanced;
+pub mod automation;
+pub mod catalogue;
+pub mod challenges;
+pub mod collections;
 pub mod interface;
+pub mod mania_keys;
+pub mod mods;
+pub mod presets;
+pub mod profiles;
+pub mod ranked;
+pub mod twitch;
+pub mod variants;
+pub mod visual_mods;
 
 use std::path::PathBuf;
+#[derive(Clone, Debug)]
+pub struct SkinChoice {
+    pub path: PathBuf,
+    pub name: String,
+    pub active: bool,
+    pub pinned: bool,
+}
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Difficulty {
+    pub max_pp: Option<f64>,
+    pub max_combo: u32,
+    pub clock_rate: f64,
     pub stars: f64,
     pub cs: f64,
     pub ar: f64,
@@ -14,9 +37,27 @@ pub struct Difficulty {
     pub spinners: usize,
     pub preview_ms: f64,
 }
+impl Difficulty {
+    pub fn farmability(&self, duration_ms: f64) -> Option<f64> {
+        if duration_ms <= 0. || self.stars <= 0. || self.clock_rate <= 0. {
+            return None;
+        }
+        let value =
+            1000. * self.max_pp? / (duration_ms / 1000. / self.clock_rate) / self.stars.powi(2);
+        (value.is_finite() && value > 0.).then_some(value)
+    }
+}
 /// Original Realm values, independent of Ritsu's local presentation and PP policy.
 #[derive(Clone, Debug, Default)]
 pub struct Catalogue {
+    pub converted: bool,
+    pub keys: Option<u8>,
+    /// Real milliseconds from the linked beatmap set. Never part of score identity.
+    pub online_offset_ms: i16,
+    pub linked_library: Option<std::sync::Arc<str>>,
+    pub thumbnail: Option<PathBuf>,
+    pub media_root: Option<PathBuf>,
+    pub last_played: Option<std::time::SystemTime>,
     pub set_id: Option<String>,
     pub status: Option<i32>,
     pub set_status: Option<i32>,
@@ -50,6 +91,34 @@ pub enum CaptureMode {
     Spikes,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PrecalcMode {
+    Active,
+    #[default]
+    Auto,
+    Full,
+}
+
+pub const MAX_PRECALC_WORKERS: usize = 16;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrecalcAction {
+    Start,
+    Pause,
+    Resume,
+    Clear,
+}
+
+#[derive(Default, Debug, Clone, PartialEq, Eq)]
+pub struct PrecalcStatus {
+    pub running: bool,
+    pub paused: bool,
+    pub done: usize,
+    pub total: usize,
+    pub workers: usize,
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum ProfileAction {
     Compare {
@@ -80,40 +149,101 @@ pub struct ProfileStatus {
 #[derive(Debug)]
 pub enum LocalAction {
     Open,
+    IndexSkins(PathBuf),
     Diagnostics,
     ExportReplays,
     ExportTop,
     ImportReplays(PathBuf),
     Switch(String),
     Create(String),
+    RenameProfile(String),
+    ProfilePicture(PathBuf),
+    ArchiveProfile(String),
+    ProfileEdit(profiles::Edit),
+    CreateTarget(String),
+    ImportPresets(PathBuf),
+    ExportPresets(PathBuf),
+    RestorePresets,
+    ImportFiles(Vec<PathBuf>),
+    RestoreSkins,
+    RestoreDifficulties,
+    RebuildStatistics,
     Ratings,
     Offsets,
 }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum QueueAction {
+    Close,
+    Add,
+    AddMany(Vec<usize>),
+    Next,
+    Play(usize),
+    Reveal(usize),
+    Remove(usize),
+    Move(usize, usize),
+    Clear,
+    Shuffle,
+    Start,
+    Stop,
+    Save(String),
+    Load(usize),
+    Delete(usize),
+    Append(usize),
+}
 #[derive(Debug, Default)]
 pub enum Action {
+    ChooseMode(profiles::Ruleset),
+    ModeMod(u32),
+    ModeAdvanced,
+    TaikoPractice,
+    Catch,
+    ManiaPractice,
+    BeatmapEditor,
+    Catalogue(catalogue::Request),
+    Queue(QueueAction),
     #[default]
     None,
     Settings(Settings),
     Local(LocalAction),
+    Twitch(twitch::Command),
     Profile(ProfileAction),
+    PlayerProfile,
+    Speedrun,
+    Precalc(PrecalcAction),
     Folder(PathBuf),
+    ImportOsz(PathBuf),
     LinkLazer(PathBuf),
     RefreshLazer,
     UnlinkLazer,
     Skin(Option<PathBuf>),
+    RenameSkin(String),
+    PinSkin,
+    ExportSkin(PathBuf),
+    RemoveSkin,
     Workshop,
     Select(usize),
     Mods(u32),
+    ApplyMods(profiles::PlayConfig),
+    Preset(presets::Edit),
     Favorite(usize),
+    Collection(collections::Edit),
     Play,
     Retry,
     Resume,
     Pause,
     Back,
     Replay,
+    ReplayScore(usize),
+    /// Ruleset, difficulty ID, immutable filename in the active profile, export instead of watch.
+    NativeReplay(profiles::Ruleset, String, String, bool),
+    RevealScore(usize),
+    QueueScore(usize),
+    ExportReplay(Option<usize>),
+    OpenReplay(PathBuf),
     ReplaySeek(f64),
     ReplaySpeed(f64),
     ReplayStep(bool),
+    ReplayReview(ReviewCommand),
     ReplayOptions(Settings),
 }
 #[derive(Clone, Debug)]
@@ -129,6 +259,10 @@ pub enum Kind {
 }
 #[derive(Clone, Debug)]
 pub struct Object {
+    pub index: usize,
+    pub combo_start: f64,
+    pub decoy: Option<[f32; 2]>,
+    pub flick: Option<visual_mods::Flick>,
     pub pos: [f32; 2],
     pub start: f64,
     pub end: f64,
@@ -137,7 +271,17 @@ pub struct Object {
     pub combo_index: usize,
     pub map_colour: Option<[u8; 3]>,
 }
-#[derive(Default, Debug, Clone, PartialEq)]
+#[derive(Default, Debug, Clone, Copy)]
+pub struct ResultReport {
+    pub pp: Option<f64>,
+    pub pp_delta: f64,
+    pub best: bool,
+    pub rank: usize,
+    pub attempts: usize,
+    pub previous_best: u64,
+}
+#[derive(Default, Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Stats {
     pub score: u64,
     pub combo: u32,
@@ -181,12 +325,46 @@ pub struct AudioOutput {
     pub name: String,
 }
 
+/// Native key files stay separate so existing advanced setups are shared.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NativeKeys {
+    pub taiko: [u16; 4],
+    pub catch: [u16; 6],
+    pub mania: mania_keys::ManiaKeys,
+}
+impl Default for NativeKeys {
+    fn default() -> Self {
+        Self {
+            taiko: [68, 70, 74, 75],
+            catch: [90, 88, 160, 37, 39, 161],
+            mania: Default::default(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    #[serde(skip)]
+    pub native_keys: NativeKeys,
+    pub automatic_profile: bool,
+    pub notify_profile: bool,
+    pub profile_rules: Vec<profiles::SwitchRule>,
+    pub gray_excluded: bool,
+    pub show_hit_accuracy: bool,
+    pub mania_scroll_speed: f32,
+    pub mania_scroll_up: bool,
+    pub mania_timing_colours: bool,
+    pub taiko_hit_animations: bool,
+    pub taiko_rate_adjusted: bool,
     pub interface: interface::InterfaceSettings,
     pub audio_output: Option<AudioOutput>,
+    pub twitch: twitch::Settings,
     pub audio_buffer: u32,
+    pub hitsound_separation: f32,
+    pub screen_scaling: bool,
+    pub screen_size: [u8; 2],
+    pub screen_anchor: [u8; 2],
     pub renderer: RendererPreference,
     pub performance: Performance,
     #[serde(deserialize_with = "read_bindings")]
@@ -204,7 +382,16 @@ pub struct Settings {
     pub show_keys: bool,
     pub hit_lighting: bool,
     pub low_health_red: bool,
+    pub drain_playtime: bool,
+    pub skip_breaks: bool,
+    pub skip_once: bool,
+    pub skip_to_end: bool,
+    pub confirm_long_attempts: bool,
+    pub expand_all_groups: bool,
+    pub show_converted: bool,
     pub lighten_breaks: bool,
+    pub slider_tick_sounds: bool,
+    pub first_combo_break: bool,
     pub constant_hitsounds: bool,
     pub master: f32,
     pub inactive_master: f32,
@@ -213,6 +400,12 @@ pub struct Settings {
     pub ui_scale: f32,
     pub minimise_unfocused: bool,
     pub fps: u32,
+    pub catalogue_source: catalogue::Source,
+    pub catalogue_video: bool,
+    pub catalogue_explicit: bool,
+    pub precalc_mode: PrecalcMode,
+    /// Zero selects the automatic worker count.
+    pub precalc_workers: usize,
     pub precise_limiter: bool,
     pub trail: bool,
     pub numbers: bool,
@@ -223,6 +416,7 @@ pub struct Settings {
     pub music: f32,
     pub effects: f32,
     pub mouse_buttons: bool,
+    pub disable_gameplay_volume_wheel: bool,
     pub key_debounce: bool,
     pub key_debounce_ms: u32,
     pub show_hud: bool,
@@ -244,6 +438,7 @@ pub struct Settings {
     pub menu_tips: bool,
     pub select_blur: f32,
     pub random_sets: bool,
+    pub cycle_pinned_skins: bool,
     pub playfield_scale: u8,
     pub playfield_x: u8,
     pub playfield_y: u8,
@@ -254,6 +449,7 @@ pub enum RendererPreference {
     Automatic,
     Vulkan,
     DirectX12,
+    DirectX11,
 }
 impl RendererPreference {
     pub fn label(self) -> &'static str {
@@ -261,6 +457,7 @@ impl RendererPreference {
             Self::Automatic => "Automatic",
             Self::Vulkan => "Vulkan",
             Self::DirectX12 => "DirectX 12",
+            Self::DirectX11 => "DirectX 11 (native · experimental)",
         }
     }
 }
@@ -319,6 +516,17 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             interface: interface::InterfaceSettings::default(),
+            native_keys: Default::default(),
+            automatic_profile: false,
+            notify_profile: true,
+            profile_rules: Vec::new(),
+            gray_excluded: true,
+            show_hit_accuracy: false,
+            mania_scroll_speed: 8.,
+            mania_scroll_up: false,
+            mania_timing_colours: false,
+            taiko_hit_animations: true,
+            taiko_rate_adjusted: true,
             keys: [90, 88],
             shortcuts: Default::default(),
             offset_ms: 0,
@@ -333,10 +541,24 @@ impl Default for Settings {
             show_keys: false,
             hit_lighting: false,
             low_health_red: false,
+            drain_playtime: false,
+            skip_breaks: true,
+            skip_once: false,
+            skip_to_end: false,
+            confirm_long_attempts: false,
+            expand_all_groups: false,
+            show_converted: true,
             lighten_breaks: false,
+            slider_tick_sounds: false,
+            first_combo_break: true,
             constant_hitsounds: false,
             audio_output: None,
+            twitch: Default::default(),
             audio_buffer: 512,
+            hitsound_separation: 0.2,
+            screen_scaling: false,
+            screen_size: [100; 2],
+            screen_anchor: [50; 2],
             master: 1.,
             inactive_master: 1.,
             preview_volume: 1.,
@@ -344,6 +566,11 @@ impl Default for Settings {
             ui_scale: 1.,
             minimise_unfocused: false,
             fps: 0,
+            catalogue_source: catalogue::Source::Auto,
+            catalogue_video: false,
+            catalogue_explicit: false,
+            precalc_mode: PrecalcMode::default(),
+            precalc_workers: 0,
             precise_limiter: false,
             trail: true,
             numbers: true,
@@ -354,6 +581,7 @@ impl Default for Settings {
             music: 1.,
             effects: 1.,
             mouse_buttons: true,
+            disable_gameplay_volume_wheel: false,
             key_debounce: false,
             key_debounce_ms: 15,
             show_hud: true,
@@ -374,6 +602,7 @@ impl Default for Settings {
             menu_tips: true,
             select_blur: 0.,
             random_sets: false,
+            cycle_pinned_skins: false,
             playfield_scale: 100,
             playfield_x: 50,
             playfield_y: 50,
@@ -389,6 +618,32 @@ pub enum Performance {
     Fps,
     Basic,
     Advanced,
+}
+
+/// Session-only replay controls. No markers are written into the recording.
+#[derive(Default)]
+pub struct ReplayReview {
+    pub loop_a: Option<f64>,
+    pub loop_b: Option<f64>,
+    pub bookmarks: Vec<f64>,
+    pub misses: Vec<f64>,
+    pub starts: Vec<f64>,
+    pub samples: Vec<ReplaySample>,
+}
+
+pub struct ReplaySample {
+    pub ms: f64,
+    pub pos: [f32; 2],
+    pub pressed: u8,
+}
+
+#[derive(Debug)]
+pub enum ReviewCommand {
+    SetA,
+    SetB,
+    ClearLoop,
+    ToggleBookmark,
+    Jump(f64),
 }
 
 pub struct View<'a> {
@@ -407,8 +662,11 @@ pub struct View<'a> {
     pub replay: bool,
     pub can_replay: bool,
     pub replay_speed: f64,
+    pub review: &'a ReplayReview,
     pub replay_duration_ms: f64,
     pub mods: u32,
+    pub config: &'a profiles::PlayConfig,
+    pub score_multiplier: f64,
     pub error: Option<&'a str>,
     pub time_ms: f64,
     pub first_hit_ms: f64,
@@ -435,6 +693,8 @@ pub struct View<'a> {
 /// access to the menu, player profile, audio or input services.
 #[derive(Clone, Copy)]
 pub struct GameplaySnapshot<'a> {
+    pub mods: u32,
+    pub config: &'a profiles::PlayConfig,
     pub settings: &'a Settings,
     pub stats: &'a Stats,
     pub replay: bool,
@@ -464,6 +724,8 @@ pub struct GameplaySnapshot<'a> {
 impl<'a> View<'a> {
     pub fn gameplay(&self) -> GameplaySnapshot<'a> {
         GameplaySnapshot {
+            mods: self.mods,
+            config: self.config,
             settings: self.settings,
             stats: self.stats,
             replay: self.replay,

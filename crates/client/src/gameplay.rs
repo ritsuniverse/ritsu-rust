@@ -3,7 +3,7 @@
 use crate::layout::{HudLayout, PieceSkins};
 use crate::{duration, skin::Skin, theme::*};
 use egui::{Align2, Color32, Context, Pos2, Rect, Stroke, Vec2, vec2};
-use ritsu_contracts::{GameplaySnapshot, Kind, Object};
+use ritsu_contracts::{GameplaySnapshot, Kind, Object, mods};
 use ritsu_framework::render::Painter;
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
@@ -104,9 +104,15 @@ pub struct GameplayState {
     previous_first: Option<Object>,
     previous_note: Option<Object>,
     cursor_expansion: f32,
+    flashlight: Option<visibility::Flashlight>,
+    blinds: masks::Blinds,
+    cursor_alpha: Option<f32>,
     ripple_keys: u8,
     ripples: VecDeque<(f64, [f32; 2])>,
 }
+
+mod masks;
+mod visibility;
 
 impl GameplayState {
     pub fn slider_metrics(&self) -> SliderMetrics {
@@ -138,6 +144,16 @@ impl GameplayState {
         if self.last_time.is_some_and(|last| view.time_ms < last) {
             self.reset();
         }
+        if view.config.active("CN") {
+            return;
+        }
+        if view.config.active("BL") {
+            self.blinds.advance(view, self.last_time);
+        }
+        self.cursor_alpha = view
+            .config
+            .active("NS")
+            .then(|| masks::no_scope(view, self.cursor_alpha, self.last_time));
         if let Some(first) = view.objects.first() {
             if let Some(previous) = &self.previous_first
                 && previous.start < first.start
@@ -160,6 +176,15 @@ impl GameplayState {
             let field_scale = game_field(screen, view.settings).width() / 512.;
             self.advance_cursor(skin, field_scale, view);
         }
+        self.flashlight = if view.mods & mods::FL != 0 {
+            Some(visibility::Flashlight::advance(
+                self.flashlight,
+                view,
+                self.last_time,
+            ))
+        } else {
+            None
+        };
         self.last_time = Some(view.time_ms);
     }
 
@@ -181,7 +206,10 @@ impl GameplayState {
         let scale = field.width() / 512.0;
         let radius = view.radius * scale;
         // The swapchain clears to black. Avoid a second full-screen layer under opaque maps.
-        let dim = if view.settings.lighten_breaks {
+        let cinema = view.config.active("CN");
+        let dim = if cinema {
+            0.
+        } else if view.settings.lighten_breaks {
             view.settings.dim * (1. - view.break_progress * 0.5)
         } else {
             view.settings.dim
@@ -199,7 +227,10 @@ impl GameplayState {
             );
         }
         if (brightness > 0 || !assets.background.opaque)
-            && let Some(bg) = assets.background.blurred_texture(view.settings.blur)
+            && let Some(bg) =
+                assets
+                    .background
+                    .blurred_texture(if cinema { 0. } else { view.settings.blur })
         {
             let size = bg.size_vec2();
             let factor = (screen.width() / size.x).max(screen.height() / size.y);
@@ -211,12 +242,25 @@ impl GameplayState {
             );
         }
 
+        if cinema {
+            return;
+        }
+        if let Some(t) = self.failure {
+            painter.rect_filled(
+                screen,
+                0,
+                Color32::from_black_alpha((178. * (t * 2.5 / 0.06).min(1.)) as u8),
+            );
+        }
         if view.settings.low_health_red && view.health < 0.3 {
             let opacity = ((0.3 - view.health) / 0.3).clamp(0., 1.);
             painter.rect_filled(
                 screen,
                 0,
-                alpha(Color32::from_rgb(149, 6, 33), opacity * 0.55),
+                alpha(
+                    Color32::from_rgb(149, 6, 33),
+                    opacity * 0.55 * self.failure.map_or(1., |t| (1. - 2.5 * t).max(0.)),
+                ),
             );
         }
         // Mirror FailAnimationContainer on presentation geometry only. Keep the HUD and clock stable.
@@ -226,14 +270,23 @@ impl GameplayState {
             let x = Vec2::angled(eased.to_radians()) * scale;
             let y = vec2(-x.y, x.x);
             let center = field.center();
-            painter.transformed(
-                center - x * center.x - y * center.y + vec2(0., 400. * t * field.width() / 512.),
+            painter.transformed_faded(
+                center - x * center.x - y * center.y,
                 x,
                 y,
+                (1. - 2. * t).max(0.),
             )
         });
         let base = &painter;
         let painter = falling.as_ref().unwrap_or(base);
+        let barrel = ritsu_contracts::visual_mods::Roll::at(view.config, view.time_ms);
+        let rolled = barrel.map(|roll| {
+            let x = Vec2::angled(roll.angle) * ritsu_contracts::visual_mods::Roll::SCALE;
+            let y = vec2(-x.y, x.x);
+            let center = field.center();
+            painter.transformed(center - x * center.x - y * center.y, x, y)
+        });
+        let painter = rolled.as_ref().unwrap_or(painter);
         painter.set_layer(Layer::Gameplay);
         if view.settings.playfield_border {
             painter.rect_stroke(
@@ -245,37 +298,94 @@ impl GameplayState {
         }
         // Follow points are behind objects (including the connection to the last
         // judged object, retained only for the lifetime of those points).
-        if let (Some(first), Some(previous)) = (view.objects.first(), &self.previous_note) {
-            follow_points(
-                painter,
-                skin,
-                field,
-                previous,
-                first,
-                view.time_ms,
-                view.preempt_ms,
-            );
+        if !["MG", "RP", "DP"].iter().any(|m| view.config.active(m)) {
+            if let (Some(first), Some(previous)) = (view.objects.first(), &self.previous_note) {
+                follow_points(
+                    painter,
+                    skin,
+                    field,
+                    previous,
+                    first,
+                    view.time_ms,
+                    view.preempt_ms,
+                );
+            }
+            for pair in view.objects.windows(2) {
+                follow_points(
+                    painter,
+                    skin,
+                    field,
+                    &pair[0],
+                    &pair[1],
+                    view.time_ms,
+                    view.preempt_ms,
+                );
+            }
         }
-        for pair in view.objects.windows(2) {
-            follow_points(
-                painter,
-                skin,
-                field,
-                &pair[0],
-                &pair[1],
-                view.time_ms,
-                view.preempt_ms,
-            );
-        }
+        let drop_object = |object: &Object| {
+            self.failure.filter(|&t| t < 1.).map(|t| {
+                let pivot = point(field, object.pos[0], object.pos[1]);
+                // A stable seed keeps the rotation identical across frames and replays.
+                let seed = (object.start as u32).wrapping_mul(2654435761);
+                let angle = (seed as f32 / u32::MAX as f32 - 0.5) * std::f32::consts::PI * t;
+                let x = Vec2::angled(angle) * (1. - 0.5 * t);
+                let y = vec2(-x.y, x.x);
+                painter.transformed(
+                    pivot - x * pivot.x - y * pivot.y + vec2(0., 400. * scale * t),
+                    x,
+                    y,
+                )
+            })
+        };
         for object in view.objects.iter().rev() {
             if matches!(object.kind, Kind::Spinner) {
+                let falling_object = drop_object(object);
+                let painter = falling_object.as_ref().unwrap_or(painter);
                 spinner(painter, skin, field, object, view);
             }
         }
         for object in view.objects.iter().rev() {
             if !matches!(object.kind, Kind::Spinner) {
+                let falling_object = drop_object(object);
+                let painter = falling_object.as_ref().unwrap_or(painter);
+                let scaled = visibility::transform(painter, view, field, object);
+                if let Some([x, y]) = object.decoy {
+                    let center = point(field, x, y);
+                    let elapsed = view.time_ms - visibility::appearance_reference(view, object)
+                        + view.preempt_ms;
+                    let opacity = if view.config.active("HD")
+                        && view.config.value("HD", "only_fade_approach_circles") == 0.
+                    {
+                        hidden_circle(elapsed, view.preempt_ms)
+                    } else {
+                        (elapsed / fade_time(view.preempt_ms)).clamp(0., 1.) as f32
+                    };
+                    let color = if view.config.value("DCY", "style") == 1. {
+                        Color32::GRAY
+                    } else {
+                        combo_colour(skin, object, view)
+                    };
+                    let number = view.config.value("DCY", "number");
+                    hit_circle(
+                        painter,
+                        center,
+                        radius,
+                        color,
+                        opacity,
+                        (number >= 0.).then_some(number as usize),
+                    );
+                    if number < 0. {
+                        for sign in [-1., 1.] {
+                            let d = vec2(1., sign) * radius * 0.34;
+                            painter.line_segment(
+                                [center - d, center + d],
+                                Stroke::new(radius * 0.1, alpha(WHITE, opacity)),
+                            );
+                        }
+                    }
+                }
                 draw_object(
-                    painter,
+                    scaled.as_ref().unwrap_or(painter),
                     skin,
                     field,
                     object,
@@ -288,8 +398,23 @@ impl GameplayState {
         self.sliders.finish_frame();
         // Approach circles are proxied above all hit objects in the C# client.
         for object in view.objects.iter().rev() {
-            if !matches!(object.kind, Kind::Spinner) && object.start > view.time_ms {
-                let elapsed = view.time_ms - object.start + view.preempt_ms;
+            if !matches!(object.kind, Kind::Spinner)
+                && object.start > view.time_ms
+                && (!view.config.active("DP")
+                    || view.config.value("DP", "show_approach_circles") > 0.)
+                && (object.start == view.first_hit_ms
+                    || (view.mods & mods::HD == 0
+                        && !view.config.active("TP")
+                        && !view.config.active("SI")
+                        && !view.config.active("GR")
+                        && !view.config.active("DF")))
+            {
+                let falling_object = drop_object(object);
+                let painter = falling_object.as_ref().unwrap_or(painter);
+                let projected = visibility::transform(painter, view, field, object);
+                let painter = projected.as_ref().unwrap_or(painter);
+                let elapsed =
+                    view.time_ms - visibility::appearance_reference(view, object) + view.preempt_ms;
                 let opacity = (elapsed
                     / (2.0 * fade_time(view.preempt_ms))
                         .min(view.preempt_ms)
@@ -299,18 +424,26 @@ impl GameplayState {
                 let approach =
                     ((object.start - view.time_ms) / view.preempt_ms.max(1.0)).clamp(0., 1.) as f32;
                 let center = point(field, object.pos[0], object.pos[1]);
-                let colour = alpha(combo_colour(skin, object, view.settings), opacity);
+                let approach = if view.config.active("FR") {
+                    let duration = view.preempt_ms + object.start - object.combo_start;
+                    1. + (4. * duration / view.preempt_ms.max(1.) - 1.) as f32
+                        * ((object.start - view.time_ms) / duration.max(1.)).clamp(0., 1.) as f32
+                } else {
+                    visibility::approach_scale(view.config, approach)
+                };
+                if let Some([x, y]) = object.decoy {
+                    painter.circle_stroke(
+                        point(field, x, y),
+                        radius * approach,
+                        Stroke::new(radius * 0.055, alpha(WHITE, opacity)),
+                    );
+                }
+                let colour = alpha(combo_colour(skin, object, view), opacity);
                 let name = skin.variant("approachcircle", object.combo_index);
-                if !skin.draw(
-                    painter,
-                    name,
-                    center,
-                    radius / 64.0 * (1.0 + 3.0 * approach),
-                    colour,
-                ) {
+                if !skin.draw(painter, name, center, radius / 64.0 * approach, colour) {
                     painter.circle_stroke(
                         center,
-                        radius * (1.0 + 3.0 * approach),
+                        radius * approach,
                         Stroke::new(radius * 0.055, colour),
                     );
                 }
@@ -345,7 +478,9 @@ impl GameplayState {
                 }
             }
         }
-        if view.settings.hit_animations {
+        if view.config.active("BU") {
+            visibility::bubbles(painter, view, field, radius);
+        } else if view.settings.hit_animations {
             for &(position, result, when) in view.hits {
                 judgement(
                     painter,
@@ -358,14 +493,14 @@ impl GameplayState {
                 );
             }
         }
+        drop(rolled);
         drop(falling);
         let painter = base;
-        if let Some(t) = self.failure {
-            painter.rect_filled(
-                screen,
-                0,
-                Color32::from_black_alpha((180. * (t * 2.).min(1.)) as u8),
-            );
+        if let Some(light) = self.flashlight {
+            light.draw(painter, field, screen, view.tracking);
+        }
+        if view.config.active("BL") {
+            self.blinds.draw(painter, field, screen);
         }
         painter.set_layer(Layer::Hud);
         if view.settings.show_hud {
@@ -383,9 +518,12 @@ impl GameplayState {
             );
         }
 
-        if view.show_cursor {
+        let cursor_alpha = self.cursor_alpha.unwrap_or(1.);
+        if view.show_cursor && cursor_alpha > 0.001 {
             painter.set_layer(Layer::Cursor);
-            self.draw_cursor(skin, painter, field, view);
+            let faded = (cursor_alpha < 1.)
+                .then(|| painter.transformed_faded(Pos2::ZERO, Vec2::X, Vec2::Y, cursor_alpha));
+            self.draw_cursor(skin, faded.as_ref().unwrap_or(painter), field, view);
         }
     }
 
@@ -470,6 +608,15 @@ impl GameplayState {
         let elapsed = self
             .last_time
             .map_or(100.0, |previous| (view.time_ms - previous).max(0.0));
+        let target = if view.config.active("BM") && view.break_progress == 0. {
+            let max = view.config.value("BM", "max_cursor_size");
+            target
+                * (max * f64::from(view.stats.combo)
+                    / view.config.value("BM", "max_size_combo_count"))
+                .clamp(1., max) as f32
+        } else {
+            target
+        };
         if self.cursor_expansion == 0.0 {
             self.cursor_expansion = 1.0;
         }
@@ -562,7 +709,15 @@ impl GameplayState {
             );
             return;
         }
-        let radius = 12.0 * scale * if view.pressed { 1.14 } else { 1.0 };
+        let radius = 12.0
+            * scale
+            * if view.config.active("BM") {
+                self.cursor_expansion
+            } else if view.pressed {
+                1.14
+            } else {
+                1.0
+            };
         radial_disk(
             painter,
             center,
@@ -617,7 +772,13 @@ fn trail_style(skin: &Skin) -> (bool, bool, f64) {
     (legacy, disjoint, fade)
 }
 
-fn combo_colour(skin: &Skin, object: &Object, settings: &ritsu_contracts::Settings) -> Color32 {
+fn combo_colour(skin: &Skin, object: &Object, view: &GameplaySnapshot<'_>) -> Color32 {
+    if view.config.active("SY")
+        && let Some([r, g, b]) = object.map_colour
+    {
+        return Color32::from_rgb(r, g, b);
+    }
+    let settings = view.settings;
     let colour = skin
         .combo_colour(
             object.map_colour,
@@ -665,6 +826,22 @@ fn normalisation_preserves_original_or_targets_hsp_brightness() {
         normalise_combo(Color32::BLACK, 0.5),
         Color32::from_gray(111)
     );
+}
+
+// OsuModHidden (ppy Pty Ltd, MIT). The head and tail fade together.
+// The track instead fades from its usual fade-in until its final traversal.
+fn hidden_circle(elapsed: f64, preempt: f64) -> f32 {
+    let fraction = elapsed / preempt.max(1.);
+    (fraction / 0.4).min((0.7 - fraction) / 0.3).clamp(0., 1.) as f32
+}
+
+#[test]
+fn hidden_fades_before_judgement_at_any_ar() {
+    for preempt in [450., 1200., 1800.] {
+        assert_eq!(hidden_circle(0., preempt), 0.);
+        assert!((hidden_circle(preempt * 0.4, preempt) - 1.).abs() < 0.001);
+        assert_eq!(hidden_circle(preempt * 0.8, preempt), 0.);
+    }
 }
 
 fn fade_time(preempt: f64) -> f64 {
@@ -753,12 +930,21 @@ fn draw_object(
     sliders: &mut slider::Cache,
 ) {
     let time = view.time_ms;
-    let elapsed = time - object.start + view.preempt_ms;
-    let opacity = (elapsed / fade_time(view.preempt_ms)).clamp(0., 1.) as f32;
+    let elapsed = time - visibility::appearance_reference(view, object) + view.preempt_ms;
+    let hidden =
+        view.mods & mods::HD != 0 && view.config.value("HD", "only_fade_approach_circles") == 0.;
+    let traceable = object.start != view.first_hit_ms && view.config.active("TC");
+    let fade = fade_time(view.preempt_ms);
+    let opacity = (elapsed / fade).clamp(0., 1.) as f32;
+    let head = if hidden {
+        hidden_circle(elapsed, view.preempt_ms)
+    } else {
+        opacity
+    };
     if opacity == 0.0 {
         return;
     }
-    let color = combo_colour(skin, object, view.settings);
+    let color = combo_colour(skin, object, view);
     let center = point(field, object.pos[0], object.pos[1]);
 
     if let Kind::Slider {
@@ -809,14 +995,21 @@ fn draw_object(
         } else {
             slider::Cut::Full
         };
-        let points = slider.draw(
-            painter,
-            slider::Style::new(skin, radius, color),
-            cut,
-            opacity,
-        );
+        let body = if hidden {
+            let duration = object.end - object.start + view.preempt_ms - fade;
+            opacity * (1. - ((elapsed - fade) / duration.max(1.)).clamp(0., 1.) as f32).powi(2)
+        } else {
+            opacity
+        };
+        let style = if traceable {
+            slider::Style::outline(radius, color)
+        } else {
+            slider::Style::new(skin, radius, color)
+        };
+        let points = slider.draw(painter, style, cut, body);
         let last = points.len() - 1;
         for tick in tick_positions {
+            let opacity = body;
             let pos = point(field, tick[0], tick[1]);
             if (reveal < 1. || retract)
                 && !points.windows(2).any(|line| {
@@ -864,8 +1057,9 @@ fn draw_object(
                     alpha(WHITE, opacity),
                 );
             }
-        } else {
+        } else if !traceable {
             let endpoint = if forward { points[last] } else { points[0] };
+            let opacity = head;
             let base = skin.variant("sliderendcircle", object.combo_index);
             if skin.draw(
                 painter,
@@ -946,6 +1140,28 @@ fn draw_object(
             return;
         }
     }
+    let arrow_painter = painter;
+    let upright = ritsu_contracts::visual_mods::Roll::at(view.config, time).map(|roll| {
+        let x = Vec2::angled(-roll.angle);
+        let y = vec2(-x.y, x.x);
+        painter.transformed(center - x * center.x - y * center.y, x, y)
+    });
+    let painter = upright.as_ref().unwrap_or(painter);
+    let opacity = if !hidden
+        && time > object.start
+        && view.config.active("CL")
+        && view.config.value("CL", "fade_hit_circle_early") > 0.
+    {
+        head * masks::classic_fade(time - object.start, view.windows)
+    } else {
+        head
+    };
+    if traceable && let Some(flick) = object.flick {
+        flick_arrow(arrow_painter, center, flick, radius, opacity, time);
+    }
+    if traceable || opacity == 0. {
+        return;
+    }
     let base = if matches!(object.kind, Kind::Slider { .. })
         && skin.has(skin.variant("sliderstartcircle", object.combo_index))
     {
@@ -978,7 +1194,8 @@ fn draw_object(
                 alpha(WHITE, opacity),
             );
         }
-        if view.settings.numbers
+        if object.flick.is_none()
+            && view.settings.numbers
             && !skin.digits(painter, object.number, center, radius / 64.0 * 0.8, opacity)
         {
             text(
@@ -1006,8 +1223,45 @@ fn draw_object(
             radius,
             color,
             opacity,
-            view.settings.numbers.then_some(object.number),
+            (object.flick.is_none() && view.settings.numbers).then_some(object.number),
         );
+    }
+    if let Some(flick) = object.flick {
+        flick_arrow(arrow_painter, center, flick, radius, opacity, time);
+    }
+}
+
+fn flick_arrow(
+    painter: &Painter,
+    center: Pos2,
+    flick: ritsu_contracts::visual_mods::Flick,
+    radius: f32,
+    opacity: f32,
+    time: f64,
+) {
+    let direction = vec2(flick.direction[0], flick.direction[1]);
+    let side = vec2(-direction.y, direction.x);
+    let shake = flick.rejected_at.map_or(0., |stamp| {
+        let t = ((time - stamp) / 180.).clamp(0., 1.) as f32;
+        (TAU * 3. * t).sin() * (1. - t) * radius * 0.18
+    });
+    let center = center + side * shake;
+    let tip = center + direction * radius * 0.48;
+    let shoulder = center + direction * radius * 0.08;
+    for (width, colour) in [
+        (0.245, Color32::BLACK),
+        (0.14, Color32::from_rgb(0, 255, 255)),
+    ] {
+        let stroke = Stroke::new(width * radius, alpha(colour, opacity));
+        painter.line_segment([center - direction * radius * 0.49, tip], stroke);
+        painter.add(egui::Shape::line(
+            vec![
+                shoulder + side * radius * 0.36,
+                tip,
+                shoulder - side * radius * 0.36,
+            ],
+            stroke,
+        ));
     }
 }
 
@@ -1104,7 +1358,7 @@ fn spinner(
     object: &Object,
     view: &GameplaySnapshot<'_>,
 ) {
-    let elapsed = view.time_ms - object.start + view.preempt_ms;
+    let elapsed = view.time_ms - visibility::appearance_reference(view, object) + view.preempt_ms;
     let opacity = (elapsed / fade_time(view.preempt_ms)).clamp(0., 1.) as f32;
     if opacity == 0.0 {
         return;
@@ -1187,13 +1441,15 @@ fn spinner(
         }
         let timer = ((object.end - view.time_ms) / (object.end - object.start).max(1.))
             .clamp(0., 1.) as f32;
-        skin.draw(
-            painter,
-            "spinner-approachcircle",
-            center,
-            unit * (0.1 + 1.76 * timer),
-            tint,
-        );
+        if view.mods & mods::HD == 0 {
+            skin.draw(
+                painter,
+                "spinner-approachcircle",
+                center,
+                unit * (0.1 + 1.76 * timer),
+                tint,
+            );
+        }
         if complete {
             skin.draw(
                 painter,

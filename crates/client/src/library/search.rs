@@ -1,9 +1,10 @@
 //! Local subset of Ritsu's FilterCriteria and RitsuSearchCompletion (MIT).
-use ritsu_contracts::MapInfo;
+use ritsu_contracts::{MapInfo, profiles::Ruleset};
 use std::ops::Range;
 
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Sort {
+    LastPlayed,
     #[default]
     Title,
     Artist,
@@ -11,10 +12,12 @@ pub(super) enum Sort {
     Difficulty,
     Length,
     Bpm,
+    MaxPp,
+    Farmability,
     Score,
 }
 
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Group {
     #[default]
     None,
@@ -26,18 +29,21 @@ pub(super) enum Group {
     Played,
 }
 
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Collection {
     #[default]
     All,
     Favorites,
     Played,
     Unplayed,
+    Named(u64),
+    Manage,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Filters {
     pub sort: Sort,
+    pub reverse: bool,
     pub group: Group,
     pub collection: Collection,
     // Tenths of a star. The last upper stop means no upper limit.
@@ -48,6 +54,7 @@ impl Default for Filters {
     fn default() -> Self {
         Self {
             sort: Sort::Title,
+            reverse: false,
             group: Group::None,
             collection: Collection::All,
             stars: [0, 100],
@@ -56,9 +63,16 @@ impl Default for Filters {
 }
 
 impl Filters {
-    fn accepts(self, m: &MapInfo) -> bool {
+    fn accepts(
+        self,
+        m: &MapInfo,
+        index: usize,
+        members: Option<&std::collections::BTreeSet<usize>>,
+    ) -> bool {
         let included = match self.collection {
             Collection::All => true,
+            Collection::Named(_) => members.is_some_and(|s| s.contains(&index)),
+            Collection::Manage => false,
             Collection::Favorites => m.favorite,
             Collection::Played => m.best > 0,
             Collection::Unplayed => m.best == 0,
@@ -76,6 +90,12 @@ type Metadata = [String; 4];
 
 #[derive(Default)]
 pub(crate) struct SearchIndex {
+    pub(super) saved: super::SavedSearches,
+    pub(crate) mode_filter: crate::mode_select::ModeFilter,
+    applied_mode: crate::mode_select::ModeFilter,
+    pub(crate) named: Vec<ritsu_contracts::collections::Row>,
+    pub(crate) manage: bool,
+    dirty: bool,
     revision: Option<u64>,
     generation: u64,
     query: String,
@@ -83,15 +103,60 @@ pub(crate) struct SearchIndex {
     positions: Vec<usize>,
     groups: Vec<(String, Range<usize>)>,
     pub matches: Vec<usize>,
+    hidden: std::collections::BTreeSet<usize>,
     pub(super) filters: Filters,
     applied: Filters,
     pub(super) active_handle: usize,
     pub(super) suggestion: usize,
+    age_refresh: Option<std::time::Instant>,
 }
 
 impl SearchIndex {
+    pub(crate) fn saved_queries(&self) -> impl Iterator<Item = &str> {
+        self.saved.queries()
+    }
+    pub(crate) fn show_all(&mut self) {
+        self.mode_filter.clear();
+        self.filters.stars = [0, 100];
+        self.filters.collection = Collection::All;
+    }
+    pub(crate) fn set_named(&mut self, rows: Vec<ritsu_contracts::collections::Row>, reset: bool) {
+        if let Collection::Named(id) = self.filters.collection
+            && (reset || !rows.iter().any(|r| r.id == id))
+        {
+            self.filters.collection = Collection::All;
+        }
+        self.named = rows;
+        self.dirty = true;
+    }
+    pub(crate) fn filter(&mut self, id: Option<u64>) {
+        self.filters.collection = id.map_or(Collection::All, Collection::Named);
+    }
+    pub(crate) fn current(&self) -> Option<u64> {
+        match self.filters.collection {
+            Collection::Named(id) => Some(id),
+            _ => None,
+        }
+    }
     pub fn groups(&self) -> &[(String, Range<usize>)] {
         &self.groups
+    }
+    pub(crate) fn individual(&self) -> bool {
+        matches!(
+            self.filters.sort,
+            Sort::Difficulty | Sort::MaxPp | Sort::Farmability
+        ) || self.filters.group == Group::Difficulty
+            || (self.filters.sort == Sort::LastPlayed && self.filters.group == Group::Played)
+    }
+    pub(crate) fn tab(&self) -> Option<usize> {
+        match self.filters.group {
+            Group::Played => Some(1),
+            Group::Artist => Some(2),
+            Group::Difficulty => Some(3),
+            Group::None if self.filters.collection != Collection::All => Some(0),
+            Group::None => Some(4),
+            _ => None,
+        }
     }
     pub fn generation(&self) -> u64 {
         self.generation
@@ -116,21 +181,73 @@ impl SearchIndex {
         self.revision = Some(revision);
         let query = query.to_lowercase();
         let filters = self.filters;
-        if !rebuild && query == self.query && filters == self.applied {
+        let mode = self.mode_filter;
+        // Relative filters must expire even when no new score is recorded.
+        if self
+            .age_refresh
+            .is_some_and(|at| at.elapsed().as_secs() >= 60)
+        {
+            self.dirty = true;
+        }
+        // Smart collections use the same matcher, independent of the visible filters.
+        if self.dirty || rebuild || mode.ruleset() != self.applied_mode.ruleset() {
+            for row in &mut self.named {
+                let Some(query) = &row.query else { continue };
+                let query = query.to_lowercase();
+                let terms = parse(&query);
+                row.maps = maps
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, m)| {
+                        terms
+                            .iter()
+                            .all(|t| t.accepts(m, &self.metadata[*i], mode.ruleset()))
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                row.total = row.maps.len();
+            }
+        }
+        if !std::mem::take(&mut self.dirty)
+            && !rebuild
+            && query == self.query
+            && mode == self.applied_mode
+            && filters == self.applied
+        {
             return false;
         }
-        let reveal = library_changed || query != self.query || filters != self.applied;
+        let reveal = mode != self.applied_mode
+            || library_changed
+            || query != self.query
+            || filters != self.applied;
+        self.age_refresh = (query.contains("lastplayed")
+            || self.named.iter().any(|r| {
+                r.query
+                    .as_ref()
+                    .is_some_and(|q| q.to_lowercase().contains("lastplayed"))
+            }))
+        .then(std::time::Instant::now);
         self.generation = self.generation.wrapping_add(1);
+        self.applied_mode = mode;
         self.applied = filters;
         self.query = query;
         let terms = parse(&self.query);
         let keys = &self.metadata;
+        let members = self
+            .current()
+            .and_then(|id| self.named.iter().find(|row| row.id == id))
+            .map(|row| &row.maps);
         self.matches.clear();
         self.matches.extend(
             maps.iter()
                 .enumerate()
                 .filter(|(i, m)| {
-                    filters.accepts(m) && terms.iter().all(|t| t.accepts(m, &keys[*i]))
+                    !self.hidden.contains(i)
+                        && mode.accepts(m)
+                        && filters.accepts(m, *i, members)
+                        && terms
+                            .iter()
+                            .all(|t| t.accepts(m, &keys[*i], mode.ruleset()))
                 })
                 .map(|(i, _)| i),
         );
@@ -164,7 +281,22 @@ impl SearchIndex {
                 Sort::Artist => keys[a][1].cmp(&keys[b][1]),
                 Sort::Mapper => keys[a][2].cmp(&keys[b][2]),
                 Sort::Length => ma.duration_ms.total_cmp(&mb.duration_ms),
+                Sort::LastPlayed => mb.catalogue.last_played.cmp(&ma.catalogue.last_played),
                 Sort::Score => mb.best.cmp(&ma.best),
+                Sort::MaxPp | Sort::Farmability => {
+                    let value = |m: &MapInfo| {
+                        m.difficulty
+                            .and_then(|d| {
+                                if filters.sort == Sort::MaxPp {
+                                    d.max_pp
+                                } else {
+                                    d.farmability(m.duration_ms)
+                                }
+                            })
+                            .unwrap_or(f64::NEG_INFINITY)
+                    };
+                    value(mb).total_cmp(&value(ma))
+                }
                 Sort::Difficulty | Sort::Bpm => {
                     let value = |m: &MapInfo| {
                         m.difficulty.as_ref().map_or(f64::INFINITY, |d| {
@@ -182,6 +314,9 @@ impl SearchIndex {
             .then_with(|| keys[a][1].cmp(&keys[b][1]))
             .then_with(|| keys[a][2].cmp(&keys[b][2]))
         });
+        if filters.reverse {
+            self.matches.reverse();
+        }
         self.groups.clear();
         if filters.group != Group::None {
             self.matches.sort_by_cached_key(|&i| group(i));
@@ -206,15 +341,26 @@ impl SearchIndex {
 }
 
 enum Term<'a> {
+    Age(&'a str, std::time::SystemTime),
     Status(&'a str, bool),
+    Mode(Ruleset, bool),
     Text(Option<usize>, &'a str, bool),
     Flag(&'a str, bool),
     Number(&'a str, &'a str, f64),
 }
 
 impl Term<'_> {
-    fn accepts(&self, m: &MapInfo, k: &Metadata) -> bool {
+    fn accepts(&self, m: &MapInfo, k: &Metadata, mode: Ruleset) -> bool {
         match *self {
+            // Older dates have a larger age. Never-played maps sort before all dates.
+            Self::Age(op, cutoff) => match op {
+                ">" => m.catalogue.last_played < Some(cutoff),
+                ">=" => m.catalogue.last_played <= Some(cutoff),
+                "<" => m.catalogue.last_played > Some(cutoff),
+                "<=" => m.catalogue.last_played >= Some(cutoff),
+                _ => false,
+            },
+            Self::Mode(target, negate) => (mode == target) != negate,
             Self::Status(needle, negate) => {
                 crate::status::label(m.catalogue.status)
                     .is_some_and(|s| s.eq_ignore_ascii_case(needle))
@@ -227,23 +373,37 @@ impl Term<'_> {
                 ) != negate
             }
             Self::Flag(key, expected) => {
-                (if key == "played" {
-                    m.best > 0
-                } else {
-                    m.favorite
-                }) == expected
+                let value = match key {
+                    "played" => m.best > 0,
+                    "converted" => m.catalogue.converted,
+                    "native" => !m.catalogue.converted,
+                    _ => m.favorite,
+                };
+                value == expected
             }
             Self::Number(key, op, rhs) => {
                 let lhs = match key {
                     "length" => m.duration_ms / 1000.,
                     "objects" => m.count as f64,
                     "score" => m.best as f64,
+                    "keys" => match m.catalogue.keys {
+                        Some(keys) if mode == Ruleset::Mania => f64::from(keys),
+                        _ => return false,
+                    },
                     _ => {
                         let Some(d) = &m.difficulty else {
                             return false;
                         };
                         match key {
                             "stars" | "sr" => d.stars,
+                            "pp" => match d.max_pp {
+                                Some(v) => v,
+                                None => return false,
+                            },
+                            "farm" => match d.farmability(m.duration_ms) {
+                                Some(v) => v,
+                                None => return false,
+                            },
                             "cs" => d.cs,
                             "ar" => d.ar,
                             "od" => d.od,
@@ -270,11 +430,25 @@ impl Term<'_> {
 }
 
 pub(super) const NUMERIC: &[&str] = &[
-    "stars", "ar", "hp", "cs", "od", "bpm", "length", "objects", "circles", "sliders", "spinners",
+    "stars",
+    "pp",
+    "farm",
+    "ar",
+    "hp",
+    "cs",
+    "od",
+    "bpm",
+    "length",
+    "objects",
+    "circles",
+    "sliders",
+    "spinners",
     "score",
+    "keys",
+    "lastplayed",
 ];
 pub(super) const FIELDS: &[&str] = &["title", "artist", "mapper", "diff"];
-pub(super) const FLAGS: &[&str] = &["played", "favorite"];
+pub(super) const FLAGS: &[&str] = &["played", "favorite", "native", "converted"];
 
 pub(super) fn split(token: &str) -> Option<(&str, &str, &str)> {
     let i = token.find(['!', '<', '>', ':', '='])?;
@@ -296,6 +470,16 @@ fn structured(token: &str) -> Option<Term<'_>> {
         _ => key,
     };
     if matches!(op, "=" | ":" | "!=") {
+        if matches!(key, "mode" | "ruleset") {
+            let mode = match value {
+                "osu" | "standard" | "0" => Ruleset::Osu,
+                "taiko" | "1" => Ruleset::Taiko,
+                "catch" | "fruits" | "2" => Ruleset::Catch,
+                "mania" | "3" => Ruleset::Mania,
+                _ => return None,
+            };
+            return Some(Term::Mode(mode, op == "!="));
+        }
         if key == "status" {
             return Some(Term::Status(value, op == "!="));
         }
@@ -313,6 +497,24 @@ fn structured(token: &str) -> Option<Term<'_>> {
     }
     if !NUMERIC.contains(&key) {
         return None;
+    }
+    if key == "lastplayed" {
+        if !matches!(op, ">" | ">=" | "<" | "<=") {
+            return None;
+        }
+        let (amount, scale) = match value.as_bytes().last()? {
+            b'd' => (&value[..value.len() - 1], 86400.),
+            b'h' => (&value[..value.len() - 1], 3600.),
+            b'm' => (&value[..value.len() - 1], 60.),
+            b's' => (&value[..value.len() - 1], 1.),
+            _ => (value, 86400.),
+        };
+        let age =
+            std::time::Duration::try_from_secs_f64(amount.parse::<f64>().ok()? * scale).ok()?;
+        return Some(Term::Age(
+            op,
+            std::time::SystemTime::now().checked_sub(age)?,
+        ));
     }
     let number: f64 = if key == "length" {
         if let Some(minutes) = value.strip_suffix('m') {
@@ -340,4 +542,80 @@ fn parse(query: &str) -> Vec<Term<'_>> {
         .filter(|s| !s.is_empty())
         .map(|s| structured(s).unwrap_or_else(|| Term::Text(None, s.trim_matches('"'), false)))
         .collect()
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SessionSearch {
+    query: String,
+    filters: Filters,
+}
+
+impl crate::Client {
+    pub fn session_search(&self) -> Result<serde_json::Value, String> {
+        serde_json::to_value(SessionSearch {
+            query: self.search.clone(),
+            filters: self.search_index.filters,
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    /// Validate before changing the skin or settings. The returned action owns
+    /// the decoded filters so committing the session can't fail halfway through.
+    pub fn prepare_session_search(
+        &self,
+        data: serde_json::Value,
+    ) -> Result<impl FnOnce(&mut Self) + use<>, String> {
+        let SessionSearch { query, filters } =
+            serde_json::from_value(data).map_err(|e| e.to_string())?;
+        let [lo, hi] = filters.stars;
+        if lo > hi || hi > 100 || query.len() > 4096 || query.contains(char::is_control) {
+            return Err("Invalid search or star range in this session.".into());
+        }
+        match filters.collection {
+            Collection::Named(id) if !self.search_index.named.iter().any(|r| r.id == id) => {
+                return Err("The session's starting collection is unavailable.".into());
+            }
+            Collection::Manage => return Err("Invalid collection filter.".into()),
+            _ => {}
+        }
+        Ok(move |client: &mut Self| {
+            client.reveal_map();
+            client.search = query;
+            client.search_index.filters = filters;
+            client.search_index.suggestion = 0;
+            client.search_index.dirty = true;
+        })
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn session_restores_filters_and_rejects_missing_collections() {
+    let mut client = crate::Client {
+        search: "bpm>160".into(),
+        ..Default::default()
+    };
+    client.search_index.filters = Filters {
+        sort: Sort::Bpm,
+        group: Group::Artist,
+        reverse: true,
+        collection: Collection::Favorites,
+        stars: [25, 55],
+    };
+    let saved = client.session_search().unwrap();
+    client.reveal_map();
+    client.prepare_session_search(saved.clone()).unwrap()(&mut client);
+    assert_eq!(saved, client.session_search().unwrap());
+    let mut missing = saved.clone();
+    missing["filters"]["collection"] = serde_json::json!({"Named":42});
+    assert!(client.prepare_session_search(missing).is_err());
+    assert_eq!(saved, client.session_search().unwrap());
+}
+
+impl crate::Client {
+    pub fn hidden_difficulties(&mut self, rows: std::collections::BTreeSet<usize>) {
+        self.search_index.hidden = rows;
+        self.search_index.dirty = true;
+    }
 }

@@ -1,9 +1,19 @@
+mod analysis;
 mod audition;
 mod bank;
 mod benchmark;
+mod break_skip;
+mod catalogue;
+mod catch;
+mod catch_maps;
+mod catch_scores;
+mod collections;
+mod commands;
 mod comparison;
 mod difficulty;
 mod favorites;
+mod files;
+mod hidden;
 mod intro;
 mod launch_check;
 mod launch_flow;
@@ -11,13 +21,36 @@ mod lazer;
 mod library;
 mod live;
 mod loading;
+mod mania_maps;
+mod mania_playback;
+mod mania_scores;
+mod mania_ui;
+mod mode_browser;
+mod mode_cache;
+mod mode_index;
+mod mode_launch;
 mod monitor;
+mod native_hub;
+mod native_maps;
+mod osr;
 mod playback;
 mod preferences;
+mod presets;
 mod profiler;
+mod profiles;
+mod queue;
+mod ranked;
+mod replay_codec;
+mod sessions;
 mod settings;
 mod smoke;
+mod sound_mods;
+mod taiko;
+mod taiko_engine;
+mod taiko_maps;
+mod taiko_scores;
 mod trace;
+mod volume;
 mod workshop;
 use egui::{Context, Event, Key, PointerButton};
 use library::*;
@@ -25,7 +58,38 @@ use ritsu_core::*;
 use ritsu_framework::Audio;
 use std::path::PathBuf;
 
+mod editor;
+mod editor_flow;
+mod player;
+mod playtime;
+mod score_admin;
+mod score_transfer;
+mod speedrun;
+mod statistics;
+mod twitch;
 struct App {
+    modes: mode_browser::Browser,
+    player: player::Page,
+    statistics: statistics::State,
+    score_admin: score_admin::State,
+    speedrun: speedrun::State,
+    twitch: twitch::State,
+    commands: commands::Palette,
+    sessions: sessions::Dialog,
+    analysis: Option<analysis::Panel>,
+    volume: volume::Wheel,
+    editor: Option<editor::Editor>,
+    playtest: Option<Box<editor_flow::Playtest>>,
+    practice: Option<native_hub::Hub<taiko::Game, 4>>,
+    catch: Option<native_hub::Hub<catch::Game, 6>>,
+    mania: Option<mania_ui::Hub>,
+    native_folder: Option<PathBuf>,
+    files: files::Transfers,
+    sound_mods: sound_mods::Mix,
+    review: ReplayReview,
+    catalogue: catalogue::Worker,
+    ranked: ranked::Worker,
+    queue: queue::Store,
     transfer: Option<std::thread::JoinHandle<Result<String, String>>>,
     launch: Option<launch_flow::Launch>,
     failure: Option<std::time::Instant>,
@@ -34,11 +98,16 @@ struct App {
     resuming: Option<std::time::Instant>,
     ratings: difficulty::Ratings,
     preview: audition::Preview,
+    collections: collections::Store,
+    searches_readonly: bool,
+    hidden: hidden::State,
     favorites: favorites::Favorites,
-    mods: u32,
+    config: ritsu_contracts::profiles::PlayConfig,
+    presets: Vec<ritsu_contracts::presets::Preset>,
     filter_revision: u32,
     ratings_dirty: Option<std::time::Instant>,
     workshop: Option<workshop::Session>,
+    skins_ready: bool,
     skin_source: Option<PathBuf>,
     comparison: comparison::Comparison,
     monitor: monitor::Monitor,
@@ -66,6 +135,7 @@ struct App {
 }
 impl App {
     fn new(dir: PathBuf, folder: Option<PathBuf>) -> Result<Self, String> {
+        preferences::check_directory(&dir)?;
         let demo = demo(&dir)?;
         let mut lib = Library::new(dir);
         lib.scan(&demo)?;
@@ -75,7 +145,8 @@ impl App {
                 .ok()
                 .map(PathBuf::from)
         });
-        let mut error = folder.and_then(|path| lib.scan(&path).unwrap_or_else(Some));
+        let native_folder = folder.clone();
+        let mut error = folder.and_then(|path| lib.scan_folder(&path).unwrap_or_else(Some));
         let mut ui = ritsu_client::Client::default();
         let mut skin_source = None;
         let config = lib.dir.join("skin.txt");
@@ -105,7 +176,7 @@ impl App {
                 if !value.trim().is_empty() {
                     let root = PathBuf::from(value.trim());
                     link.root = Some(root.clone());
-                    link.start(lib.dir.clone(), root);
+                    link.spawn(lib.dir.clone(), root, true);
                 }
             }
         }
@@ -114,8 +185,12 @@ impl App {
             Settings::default()
         });
         Ok(Self {
+            queue: Default::default(),
+            catalogue: Default::default(),
+            ranked: Default::default(),
             transfer: None,
             workshop: None,
+            skins_ready: false,
             skin_source,
             comparison: Default::default(),
             monitor: monitor::Monitor::default(),
@@ -137,15 +212,38 @@ impl App {
             entered: None,
             resuming: None,
             ratings: Default::default(),
+            mania: None,
+            practice: None,
+            modes: Default::default(),
+            commands: Default::default(),
+            player: Default::default(),
+            statistics: Default::default(),
+            score_admin: Default::default(),
+            speedrun: Default::default(),
+            twitch: Default::default(),
+            sessions: Default::default(),
+            analysis: None,
+            volume: Default::default(),
+            editor: None,
+            playtest: None,
+            catch: None,
+            native_folder,
             preview: Default::default(),
+            collections: Default::default(),
+            searches_readonly: false,
+            hidden: Default::default(),
             favorites: Default::default(),
-            mods: 0,
+            config: ritsu_contracts::advanced::NONE.clone(),
+            presets: Vec::new(),
             filter_revision: 0,
             ratings_dirty: None,
             game: Game::default(),
             frames: vec![],
             debounce: live::KeyDebounce::default(),
             playback: None,
+            files: Default::default(),
+            sound_mods: Default::default(),
+            review: Default::default(),
             replay_speed: 1.,
             pause_held_since: None,
             replay_options: None,
@@ -157,9 +255,11 @@ impl App {
         if self.link.busy()
             && !matches!(
                 action,
-                Action::Profile(_)
+                Action::Catalogue(_)
+                    | Action::Profile(_)
                     | Action::Skin(_)
                     | Action::Settings(_)
+                    | Action::Twitch(_)
                     | Action::Local(_)
                     | Action::None
             )
@@ -173,6 +273,7 @@ impl App {
                 | Action::RefreshLazer
                 | Action::UnlinkLazer
                 | Action::Skin(_)
+                | Action::BeatmapEditor
                 | Action::Workshop
         ) || matches!(action, Action::Select(i) if i != self.selected)
         {
@@ -185,31 +286,103 @@ impl App {
             self.pause_held_since = None;
         }
         match action {
+            Action::Collection(edit) => {
+                let result = self.collections.edit(
+                    self.modes.projection.as_ref().unwrap_or(&self.lib),
+                    self.browser_revision(),
+                    edit,
+                );
+                if self.screen == Screen::Results {
+                    self.ui.results_edit_error(result.err());
+                } else {
+                    self.ui.collection_result(result);
+                }
+            }
+            Action::Queue(cmd) => {
+                if let Err(message) = self.queue_command(cmd, audio) {
+                    self.ui.queue_message(message);
+                }
+            }
+            Action::ReplayReview(cmd) => self.review_replay(audio, cmd)?,
+            Action::ExportReplay(which) => {
+                if let Err(e) = self.export_osr(which) {
+                    self.ui.notify(e)
+                }
+            }
+            Action::OpenReplay(path) => self.files.enqueue(path),
+            Action::QueueScore(index) | Action::RevealScore(index) => {
+                let play = self
+                    .ui
+                    .command_book()
+                    .plays
+                    .get(index)
+                    .ok_or("Unknown local score")?;
+                let row = self.score_map(play)?;
+                if matches!(action, Action::QueueScore(_)) {
+                    self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![row]), audio)?;
+                    self.ui.notify("Added to queue".into());
+                } else {
+                    self.command(Action::Select(row), audio)?;
+                    self.ui.reveal_difficulty(row);
+                }
+            }
+            Action::NativeReplay(mode, id, filename, export) => {
+                self.native_replay(mode, &id, &filename, export, audio)?
+            }
+            Action::ReplayScore(index) => {
+                self.replay_score(index, audio)?;
+            }
             Action::Favorite(i) => {
                 self.favorites.toggle(&mut self.lib, i)?;
                 self.filter_revision = self.filter_revision.wrapping_add(1);
             }
+            Action::Preset(edit) => self.edit_preset(edit),
             Action::Mods(bits) => {
+                return self.command(
+                    Action::ApplyMods(ritsu_contracts::profiles::PlayConfig::standard(bits)),
+                    audio,
+                )
+            }
+            Action::ApplyMods(config) => {
+                config.validate()?;
                 self.loader.invalidate();
-                self.mods = bits;
+                self.config = config;
                 self.filter_revision = self.filter_revision.wrapping_add(1);
             }
-            Action::Replay if self.mods != 0 => {
-                return Err("Turn off practice mods to watch a replay".into())
-            }
+            Action::Twitch(cmd) => self.twitch_command(cmd, audio)?,
             Action::Local(cmd) => {
                 let status = self.local_action(cmd, audio).unwrap_or_else(|e| e);
                 self.ui.settings_message(status);
             }
+            Action::ImportOsz(path) => self.import_osz(path),
+            Action::Catalogue(req) => self.catalogue_request(req),
+            Action::PlayerProfile | Action::Speedrun => {
+                if self.screen != Screen::Select || self.launch.is_some() {
+                    return Ok(());
+                }
+                if matches!(action, Action::Speedrun) {
+                    if !self.ui.can_leave_preferences(&self.settings) {
+                        self.ui.settings_message(
+                            "Apply or cancel settings before starting a speedrun.".into(),
+                        );
+                        return Ok(());
+                    }
+                    self.open_speedrun();
+                } else {
+                    self.open_player(false, false);
+                }
+            }
             Action::Profile(cmd) => self.profile_command(cmd),
+            Action::Precalc(action) => {
+                self.ratings.action(action, &self.lib.dir)?;
+                if action == ritsu_contracts::PrecalcAction::Clear {
+                    mode_cache::clear(&self.lib.dir)?;
+                    self.ui
+                        .settings_message("Local rating cache cleared".into());
+                }
+            }
             Action::Settings(s) => {
-                let persist = || {
-                    settings::validate(&s)?;
-                    atomic(
-                        &self.lib.dir.join("settings.json"),
-                        &serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?,
-                    )
-                };
+                let persist = || settings::save(&self.lib.dir, &self.settings, &s);
                 if let Err(e) = persist() {
                     self.error = Some(e);
                     return Ok(());
@@ -217,6 +390,7 @@ impl App {
                 settings::apply(&s, audio);
                 self.monitor.reset_mode();
                 self.settings = s;
+                self.ui.notify("Settings saved".into());
                 self.debounce = live::KeyDebounce::default();
                 self.error = None;
             }
@@ -244,7 +418,8 @@ impl App {
                 if self.link.root.is_some() {
                     return Err("Disconnect lazer before opening a local folder.".into());
                 }
-                self.error = self.lib.scan(&path)?;
+                self.native_folder = Some(path.clone());
+                self.error = self.lib.scan_folder(&path)?;
                 self.link.revision += 1;
                 self.selected = 0;
                 atomic(
@@ -252,19 +427,71 @@ impl App {
                     path.to_string_lossy().as_bytes(),
                 )?;
             }
+            Action::RenameSkin(_) | Action::PinSkin | Action::RemoveSkin => {
+                if let Some(source) = self.skin_source.as_deref() {
+                    if let Err(e) = workshop::edit_label(&self.lib.dir, source, &action) {
+                        self.ui.settings_message(e);
+                        return Ok(());
+                    }
+                    self.skins_ready = false;
+                    if matches!(action, Action::RemoveSkin) {
+                        self.command(Action::Skin(None), audio)?;
+                    }
+                    self.ui.settings_message("Skin library updated".into());
+                }
+            }
+            Action::ExportSkin(dest) => {
+                if let (None, Some(source)) = (&self.transfer, self.skin_source.clone()) {
+                    self.transfer = Some(std::thread::spawn(move || {
+                        ritsu_client::fragments::export_source(&source, &dest)
+                    }));
+                    self.ui.settings_message("Exporting skin…".into());
+                } else {
+                    self.ui
+                        .settings_message("Select a skin and wait for any active transfer".into());
+                }
+            }
             Action::Skin(path) => {
+                self.skins_ready = false;
                 let visuals = workshop::saved_visuals(&self.lib.dir, path.as_deref())?;
+                if let Some(p) = path.as_deref() {
+                    workshop::edit_label(&self.lib.dir, p, &Action::Skin(None))?;
+                }
                 workshop::select_skin(&self.lib.dir, path.as_deref())?;
                 self.skin_source = path;
                 self.ui.install_visuals(visuals);
+                self.ui.notify("Skin changed".into());
                 self.sounds_dirty = true;
                 self.error = None
+            }
+            Action::BeatmapEditor => {
+                if self.screen == Screen::Select && self.launch.is_none() {
+                    self.preview.stop();
+                    audio.stop();
+                    self.editor = Some(editor::Editor::open(&self.lib.dir));
+                }
             }
             Action::Workshop => {
                 self.workshop = Some(workshop::Session::open(self)?);
                 self.error = None;
             }
+            Action::ChooseMode(mode) => self.switch_mode(mode)?,
+            Action::ModeMod(bit) => self.toggle_mode_mod(bit)?,
+            Action::ModeAdvanced => self.mode_action(Action::ModeAdvanced, audio)?,
+            Action::Catch => {
+                self.catch = native_hub::Hub::new(self);
+            }
+            Action::ManiaPractice => self.start_mania(),
+            Action::TaikoPractice => {
+                if let Err(message) = self.start_taiko(audio) {
+                    self.ui.notify(message);
+                }
+            }
             Action::Play => {
+                if !self.synthetic {
+                    self.switch_for_play(audio)?;
+                }
+                self.ui.clear_result_report();
                 self.retries = 0;
                 if !self.synthetic {
                     self.launch = Some(launch_flow::Launch::new(self)?);
@@ -272,6 +499,7 @@ impl App {
                 self.start(audio, false)?;
             }
             Action::Retry => {
+                self.ui.clear_result_report();
                 if self.failure.take().is_some() {
                     audio.stop();
                 }
@@ -288,11 +516,8 @@ impl App {
             Action::ReplaySeek(ms) => self.seek_replay(audio, ms)?,
             Action::ReplaySpeed(rate) => self.speed_replay(audio, rate)?,
             Action::Replay => {
-                self.retries = 0;
-                if !self.synthetic {
-                    self.launch = Some(launch_flow::Launch::new(self)?);
-                }
-                self.start(audio, true)?;
+                let recording = self.recording().cloned().ok_or("No replay available")?;
+                self.watch(audio, recording)?;
             }
             Action::Resume if self.game.health.failed && self.playback.is_none() => return Ok(()),
             Action::Resume => {
@@ -316,7 +541,8 @@ impl App {
                         ms: live::time(
                             &self.settings,
                             audio.position_ms(),
-                            self.chart.as_ref().unwrap().info.duration_ms,
+                            self.chart.as_ref().unwrap(),
+                            self.replay_speed,
                         )
                         .max(self.game.input.ms),
                         keys: 0,
@@ -325,6 +551,9 @@ impl App {
                 }
             }
             Action::Back => {
+                let advance = self.screen == Screen::Results
+                    && self.playback.is_none()
+                    && self.launch.is_none();
                 self.failure = None;
                 self.launch = None;
                 self.resuming = None;
@@ -340,7 +569,10 @@ impl App {
                 self.playback = None;
                 self.chart = None;
                 self.game.clear_objects();
-                self.frames.clear()
+                self.frames.clear();
+                if advance {
+                    self.advance_queue(audio)?;
+                }
             }
             Action::None => {}
         }
@@ -392,9 +624,18 @@ impl App {
     fn advance(&mut self, ctx: &Context, audio: &mut Audio) {
         let duration = self.chart.as_ref().unwrap().info.duration_ms;
         let raw = audio.drain_gameplay_input();
-        let now = live::time(&self.settings, audio.position_ms(), duration).max(self.game.input.ms);
-        self.game.sounds.clear();
+        let now = live::time(
+            &self.settings,
+            audio.position_ms(),
+            self.chart.as_ref().unwrap(),
+            self.replay_speed,
+        )
+        .max(self.game.input.ms);
+        self.game.clear_sounds();
         if self.playback.is_some() {
+            if self.loop_replay(audio, now) {
+                return;
+            }
             self.advance_replay(now);
         } else if let Some(events) = raw {
             self.raw_events(
@@ -488,19 +729,11 @@ impl App {
             self.replay_options = None;
             self.screen = Screen::Results;
             if let Some((_, score)) = self.playback {
-                if score != self.game.stats.score {
+                if !self.external_playback() && score != self.game.stats.score {
                     self.error = Some("Replay score mismatch".into())
                 }
-            } else if self.mods != 0 {
-                self.frames.clear();
-            } else if let Err(e) = self.lib.save(
-                self.selected,
-                self.game.stats.score,
-                std::mem::take(&mut self.frames),
-            ) {
+            } else if let Err(e) = self.finish_play() {
                 self.error = Some(e)
-            } else {
-                self.filter_revision = self.filter_revision.wrapping_add(1);
             }
         }
     }
@@ -508,7 +741,13 @@ impl App {
         self.draw_layer(ctx, false)
     }
     fn draw_layer(&mut self, ctx: &Context, overlay_only: bool) -> Action {
+        self.refresh_ranked();
+        if self.screen == Screen::Select {
+            self.ui
+                .set_score_key(self.lib.ids.get(self.selected).map(String::as_str));
+        }
         let now = self.loader.display.unwrap_or(self.game.input.ms);
+        let can_replay = self.recording().is_some();
         let objects = match (&self.chart, self.screen) {
             (Some(chart), Screen::Playing | Screen::Paused) => {
                 if self.game.health.failed && self.playback.is_none() && self.failure.is_none() {
@@ -520,7 +759,38 @@ impl App {
             }
             _ => &[],
         };
+        let config = if self.screen == Screen::Select {
+            &self.config
+        } else {
+            self.chart
+                .as_ref()
+                .map_or(&self.config, |chart| &chart.config)
+        };
+        let projected = self.modes.active() && self.screen == Screen::Select;
+        let standard = || {
+            (
+                &self.lib.maps[..],
+                self.selected,
+                self.link.revision | (u64::from(self.filter_revision) << 32),
+                self.lib
+                    .covers
+                    .get(self.selected)
+                    .and_then(|path| path.as_deref()),
+            )
+        };
+        let (maps, selected, rev, cover) = if projected {
+            self.ui.set_score_key(None);
+            if self.modes.preparing() && !self.link.busy() && !self.ui.settings_open() {
+                self.modes.previous_view().unwrap_or_else(standard)
+            } else {
+                self.modes.view()
+            }
+        } else {
+            standard()
+        };
         let view = View {
+            score_multiplier: config.multiplier()
+                * self.chart.as_ref().map_or(1., |ch| ch.da_multiplier),
             retries: self.retries,
             failure_progress: self
                 .failure
@@ -531,32 +801,27 @@ impl App {
                         && self.playback.is_none())
                     .then_some(1.)
                 }),
-            cover: self
-                .lib
-                .covers
-                .get(self.selected)
-                .and_then(|path| path.as_deref()),
+            cover,
             settings: self.replay_options.as_ref().unwrap_or(&self.settings),
             screen: if self.resuming.is_some() {
                 Screen::Playing
             } else {
                 self.screen
             },
-            maps: &self.lib.maps,
+            maps,
             lazer_linked: self.link.root.as_deref(),
             lazer_detected: &self.link.detected,
             lazer_busy: self.link.busy(),
-            library_revision: self.link.revision | (u64::from(self.filter_revision) << 32),
-            selected: self.selected,
+            library_revision: rev,
+            selected,
             stats: &self.game.stats,
             replay: self.playback.is_some() || self.loader.pending_replay(),
+            review: &self.review,
             replay_speed: self.replay_speed,
             replay_duration_ms: self.chart.as_ref().map_or(0., |c| c.info.duration_ms),
-            mods: self.mods,
-            can_replay: (self.screen == Screen::Select
-                || (self.screen == Screen::Results && !self.game.health.failed))
-                && self.mods == 0
-                && self.lib.has(self.selected),
+            mods: config.mods,
+            config,
+            can_replay: can_replay && !projected,
             error: self.error.as_deref(),
             time_ms: now,
             first_hit_ms: self
@@ -566,7 +831,23 @@ impl App {
                 .map_or(0., |o| o.start),
             preempt_ms: self.chart.as_ref().map_or(1200., |c| c.preempt),
             radius: self.chart.as_ref().map_or(32., |c| c.radius),
-            cursor: self.game.input.pos,
+            // The lead-in is drawn before the simulation starts consuming raw input.
+            cursor: if self.screen == Screen::Playing
+                && self.playback.is_none()
+                && (self.loader.armed || self.loader.display.is_some())
+            {
+                ctx.input(|i| i.pointer.latest_pos())
+                    .map(|pos| {
+                        live::convert(
+                            [pos.x, pos.y],
+                            ritsu_client::game_field(ctx.screen_rect(), &self.settings),
+                            self.settings.sensitivity,
+                        )
+                    })
+                    .unwrap_or(self.game.input.pos)
+            } else {
+                self.game.input.pos
+            },
             objects,
             timing: if self.screen == Screen::Results {
                 &self.game.result_timing
@@ -578,12 +859,10 @@ impl App {
                 .as_ref()
                 .map_or([49.5, 99.5, 149.5], |c| c.windows()),
             health: self.game.health.value as f32,
-            break_progress: if self.settings.lighten_breaks {
+            break_progress: {
                 self.chart
                     .as_ref()
                     .map_or(0., |c| c.drain.break_progress(now))
-            } else {
-                0.
             },
             failed: self.game.health.failed && self.playback.is_none(),
             tracking: self.game.tracking,
@@ -598,12 +877,121 @@ impl App {
         if overlay_only {
             self.ui.settings_layer(ctx, &view, false)
         } else {
-            self.ui.show(ctx, &view)
+            let action = self.ui.show(ctx, &view);
+            if self.screen == Screen::Select && !self.searches_readonly {
+                if let Some(saved) = self.ui.take_search_changes() {
+                    if let Err(error) = serde_json::to_vec(saved)
+                        .map_err(|e| e.to_string())
+                        .and_then(|bytes| {
+                            library::atomic(&self.lib.dir.join("searches.json"), &bytes)
+                        })
+                    {
+                        self.ui.notify(format!("Searches not saved · {error}"));
+                    }
+                }
+            }
+            action
         }
     }
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
         use ritsu_client::shortcuts::{self, Command as Cmd};
         shortcuts::install(ctx, &self.settings);
+        let speed_dialog = self.speedrun.is_open();
+        if speed_dialog {
+            ritsu_client::underlay(ctx, || {
+                self.draw(ctx);
+            });
+        }
+        if self.screen == Screen::Select {
+            self.poll_twitch();
+        }
+        self.speedrun_frame(ctx, audio);
+        if speed_dialog || self.speedrun.is_open() {
+            return;
+        }
+        if self.screen == Screen::Select
+            && !self.player.open
+            && !self.ui.settings_open()
+            && self.launch.is_none()
+            && self.workshop.is_none()
+            && self.editor.is_none()
+            && self.practice.is_none()
+            && self.catch.is_none()
+            && self.mania.is_none()
+        {
+            if let Some(label) = self.ui.speedrun_label() {
+                egui::Area::new("active-speedrun".into())
+                    .anchor(egui::Align2::CENTER_TOP, [0., 55.])
+                    .interactable(false)
+                    .show(ctx, |ui| {
+                        egui::Frame::popup(ui.style()).show(ui, |ui| {
+                            ui.colored_label(egui::Color32::LIGHT_GREEN, label);
+                        });
+                    });
+            }
+        }
+        if self.player.open {
+            ritsu_client::underlay(ctx, || {
+                self.draw(ctx);
+            });
+            self.player_frame(ctx, audio);
+            return;
+        }
+        if self.editor.is_some() {
+            self.editor_frame(ctx, audio);
+            return;
+        }
+        if self.native_results_frame(ctx, audio) {
+            return;
+        }
+        if let Some(session) = &mut self.catch {
+            if session.frame(ctx, audio, &self.lib, &mut self.settings) {
+                if session.queue_completed {
+                    self.queue.schedule_advance();
+                }
+                ritsu_framework::keyboard::arm(false);
+                audio.stop();
+                self.catch = None;
+            }
+            return;
+        }
+        if let Some(session) = &mut self.mania {
+            if session.frame(ctx, audio, &self.lib, &mut self.settings) {
+                if session.queue_completed {
+                    self.queue.schedule_advance();
+                }
+                ritsu_framework::keyboard::arm(false);
+                audio.stop();
+                self.mania = None;
+            }
+            return;
+        }
+        if let Some(session) = &mut self.practice {
+            if session.frame(ctx, audio, &self.lib, &mut self.settings) {
+                if session.queue_completed {
+                    self.queue.schedule_advance();
+                }
+                ritsu_framework::keyboard::arm(false);
+                audio.stop();
+                self.practice = None;
+            }
+            return;
+        }
+        self.poll_files(ctx, audio);
+        if self.practice.is_some() || self.catch.is_some() || self.mania.is_some() {
+            ctx.request_repaint();
+            return;
+        }
+        self.mix_mods(audio);
+        if !self.ui.settings_open() {
+            self.skins_ready = false;
+        } else if !self.skins_ready {
+            self.ui.set_skin_choices(workshop::choices(
+                &self.lib.dir,
+                self.skin_source.as_deref(),
+            ));
+            self.skins_ready = true;
+        }
         if self.transfer.as_ref().is_some_and(|job| job.is_finished()) {
             let result = self
                 .transfer
@@ -617,17 +1005,60 @@ impl App {
         }
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
             self.loader.invalidate();
+            self.ui.notify(match &result {
+                Ok(_) => format!(
+                    "{} · {} beatmaps",
+                    self.lib.maps[0]
+                        .catalogue
+                        .linked_library
+                        .as_deref()
+                        .unwrap_or("Library"),
+                    self.lib.maps.len()
+                ),
+                Err(e) => e.clone(),
+            });
             self.error = result.err();
         }
+        if self.modes.active() && self.screen == Screen::Select && self.launch.is_none() {
+            self.mode_frame(ctx, audio);
+            return;
+        }
+        let blocked = self.screen != Screen::Select
+            || self.link.busy()
+            || self.launch.is_some()
+            || self.workshop.is_some()
+            || self.synthetic;
+        if blocked {
+            self.ratings.suspend();
+        }
+        if self.ui.settings_open() {
+            *self.ui.precalc_status() = self.ratings.status(self.lib.maps.len(), blocked);
+        }
+        if self.screen == Screen::Results && self.ui.results_picker_open() {
+            if let Some(snapshot) = self.collections.sync(&self.lib, self.link.revision) {
+                self.ui.set_collections(snapshot);
+            }
+        }
         if self.screen == Screen::Select {
+            if !self.link.busy() && self.launch.is_none() && self.workshop.is_none() {
+                self.poll_catalogue();
+            }
+            self.sync_queue();
+            self.sync_hidden();
             self.favorites.sync(&mut self.lib, self.link.revision);
-            if !self.link.busy()
-                && self.workshop.is_none()
-                && !self.synthetic
-                && self.ui.in_selection()
-                && self
-                    .ratings
-                    .tick(&mut self.lib, self.link.revision, self.mods, self.selected)
+            if let Some(snapshot) = self.collections.sync(&self.lib, self.link.revision) {
+                self.ui.set_collections(snapshot);
+            }
+            self.ratings
+                .configure(self.settings.precalc_mode, self.settings.precalc_workers);
+            if !blocked
+                && (self.ui.in_selection() || self.ui.settings_open() || self.ratings.background())
+                && self.ratings.tick_config(
+                    &mut self.lib,
+                    self.link.revision,
+                    &self.config,
+                    self.selected,
+                )
             {
                 self.ratings_dirty
                     .get_or_insert_with(std::time::Instant::now);
@@ -643,23 +1074,27 @@ impl App {
         }
         let enabled = !self.synthetic
             && self.screen == Screen::Select
+            && !self.loader.pending()
+            && !self.lib.maps.is_empty()
             && self.ui.preview_enabled()
             && self.workshop.is_none()
-            && !self.link.busy()
-            && ctx.input(|i| i.focused);
-        let offset = self
-            .lib
-            .maps
-            .get(self.selected)
-            .and_then(|m| m.difficulty)
-            .map_or(-1., |d| d.preview_ms);
-        self.preview.tick(
+            && !self.link.busy();
+        let cmd = self.ui.take_transport();
+        if !enabled {
+            self.preview.stop();
+        } else if let Err(e) = self.preview.tick(
             audio,
             &self.loader,
-            self.link.revision,
-            self.selected,
-            enabled,
-            offset,
+            (self.link.revision, self.selected),
+            cmd,
+        ) {
+            self.ui.notify(e);
+        }
+        // Do not display or seek the preceding track while the new one loads.
+        self.ui.set_transport(
+            self.loader
+                .preview(self.link.revision, self.selected)
+                .and_then(|_| self.preview.status()),
         );
         if let Some(session) = &mut self.workshop {
             if self.ui.settings_open() {
@@ -695,6 +1130,20 @@ impl App {
             }
             return;
         }
+        if self.sessions.open() || self.analysis.is_some() {
+            ritsu_client::underlay(ctx, || {
+                self.draw(ctx);
+            });
+            if self.sessions.open() {
+                self.show_session_dialog(ctx);
+            } else {
+                self.analysis_frame(ctx);
+            }
+            return;
+        }
+        if self.commands_frame(ctx, audio) {
+            return;
+        }
         if self.loader.pending() {
             self.profiler.loading = true;
             if self.launch.is_some() {
@@ -724,13 +1173,26 @@ impl App {
                 if matches!(
                     action,
                     Action::Select(_)
+                        | Action::ImportOsz(_)
+                        | Action::Catalogue(_)
+                        | Action::ChooseMode(_)
+                        | Action::PlayerProfile
+                        | Action::Speedrun
+                        | Action::QueueScore(_)
+                        | Action::RevealScore(_)
+                        | Action::ReplayScore(_)
+                        | Action::Queue(_)
+                        | Action::Collection(_)
                         | Action::Mods(_)
+                        | Action::ApplyMods(_)
+                        | Action::Preset(_)
                         | Action::Back
                         | Action::Folder(_)
                         | Action::RefreshLazer
                         | Action::UnlinkLazer
                         | Action::LinkLazer(_)
                         | Action::Skin(_)
+                        | Action::BeatmapEditor
                         | Action::Workshop
                 ) || self.ui.settings_open()
                     || (self.screen == Screen::Select && !self.ui.in_selection())
@@ -789,7 +1251,9 @@ impl App {
                     return;
                 }
             }
-            command = ctx.input(|i| self.replay_shortcut(i));
+            if !ctx.wants_keyboard_input() {
+                command = ctx.input(|i| self.replay_shortcut(i));
+            }
             if self.screen == Screen::Playing
                 && matches!(command, Action::None)
                 && !self.intro_frame(audio)
@@ -820,11 +1284,29 @@ impl App {
                     Action::Back
                 }
                 Screen::Paused => Action::Resume,
+                Screen::Results if self.ui.results_picker_open() => Action::None,
                 Screen::Results => Action::Back,
                 _ => Action::None,
             };
         }
         let action = self.draw(ctx);
+        if self.screen == Screen::Playing
+            && self.playback.is_none()
+            && !self.synthetic
+            && !self.loader.armed
+            && matches!(command, Action::None)
+        {
+            if let Some(chart) = &self.chart {
+                break_skip::offer(
+                    ctx,
+                    audio,
+                    &self.settings,
+                    &chart.skips,
+                    chart.objects.first().map_or(0., |o| o.start),
+                    live::delay(&self.settings, chart, self.replay_speed),
+                );
+            }
+        }
         self.first_draw();
         if let Some(t) = self.entered {
             let opacity = 1. - t.elapsed().as_secs_f32() / 0.20;
@@ -937,22 +1419,71 @@ fn main() -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
         .join("RitsuRust");
+    preferences::check_directory(&dir)?;
     let dir = preferences::current(&dir);
+    let first_run = !dir.exists();
     let mut app = App::new(dir, std::env::args_os().nth(1).map(PathBuf::from))?;
     app.init_profiles();
     if std::env::args_os().nth(1).is_none() {
         app.ui.home();
+        if first_run {
+            app.ui.first_run_setup(&app.settings);
+        }
     }
     let slot = live::Slot::default();
     let mut init = false;
-    ritsu_framework::run_shared(settings::options(&app.settings), move |ctx, audio| {
-        if !init {
-            settings::apply(&app.settings, &mut audio.lock().unwrap());
-            live::spawn(&slot, audio);
-            init = true
-        }
-        app.spawn_frame(ctx, audio, &slot);
-    })
+    ritsu_framework::run_shared_with_input(
+        settings::options(&app.settings),
+        move |ctx, audio| {
+            if !init {
+                settings::apply(&app.settings, &mut audio.lock().unwrap());
+                live::spawn(&slot, audio);
+                init = true
+            }
+            app.volume_frame(ctx, audio);
+            if let Some(test) = app.playtest.as_mut() {
+                test.app.spawn_frame(ctx, audio, &slot);
+                if test.app.screen == Screen::Select && !test.app.loader.pending() {
+                    let mut device = audio.lock().unwrap();
+                    device.stop();
+                    settings::apply(&app.settings, &mut device);
+                    if let Some(editor) = app.editor.as_mut() {
+                        editor.message = test
+                            .app
+                            .error
+                            .take()
+                            .unwrap_or_else(|| "Test finished".into());
+                    }
+                    app.playtest = None;
+                }
+            } else {
+                app.spawn_frame(ctx, audio, &slot);
+            }
+            app.volume.paint(ctx, app.settings.master);
+        },
+        Some(volume::capture),
+    )
 }
 #[cfg(test)]
 mod tests;
+
+fn open_browser(url: &str) -> Result<(), String> {
+    let id = url
+        .strip_prefix("https://bobert-web.pages.dev/recommendations?beatmap=")
+        .and_then(|v| v.parse::<i32>().ok())
+        .filter(|v| *v > 0)
+        .ok_or("Invalid recommendation link")?;
+    let target = format!("https://bobert-web.pages.dev/recommendations?beatmap={id}");
+    let program = if cfg!(windows) {
+        "explorer.exe"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(program)
+        .arg(target)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}

@@ -271,7 +271,7 @@ impl Panel {
         );
         if response
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text("Layout sources and map preview settings")
+            .on_hover_text("Layout sources, saved versions and map preview settings")
             .clicked()
         {
             self.configure = true;
@@ -390,7 +390,11 @@ impl Panel {
                         .button(format!("Redo   {}", Cmd::Redo.active(ui.ctx()).label()))
                         .clicked();
                 }
-                if enabled && self.art_mode && p.editor.is_some() {
+                if enabled
+                    && !self.original
+                    && p.active_skin.is_some()
+                    && (p.editor.is_some() || self.export_revision.is_some())
+                {
                     actions.export = ui.button("Export .osk").clicked();
                 }
                 if ui.button("Source report").clicked() {

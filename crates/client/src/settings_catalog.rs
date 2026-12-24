@@ -11,6 +11,7 @@ enum Category {
     Gameplay,
     Osu,
     Taiko,
+    Catch,
     Mania,
     Appearance,
     Menus,
@@ -31,6 +32,7 @@ impl Category {
         Self::Gameplay,
         Self::Osu,
         Self::Taiko,
+        Self::Catch,
         Self::Mania,
         Self::Appearance,
         Self::Menus,
@@ -45,9 +47,9 @@ impl Category {
             Self::General => (
                 "YOU",
                 "General",
-                "prefer 24-hour time display clock export diagnostics",
+                "prefer 24-hour time display clock export diagnostics run setup wizard skins folder",
                 &[
-                    ("Quick actions", &["Run setup wizard", "Export logs"]),
+                    ("Quick actions", &["Export logs"]),
                     (
                         "Language",
                         &["Language", "Prefer metadata in original language"],
@@ -65,48 +67,24 @@ impl Category {
             Self::Library => (
                 "YOU",
                 "Library",
-                "lazer data source folder beatmaps open ritsu folder extracted",
+                "lazer data source folder beatmaps open ritsu folder extracted downloads beatmap import files osr orr osz osu osk catalogue torii hinai video explicit content search results",
                 &[
-                    (
-                        "Data folders",
-                        &["Change folder location...", "Import files"],
-                    ),
-                    (
-                        "Downloads",
-                        &[
-                            "Beatmap catalogue",
-                            "Automatically download missing beatmaps",
-                            "+Prefer downloads without video",
-                            "+Show explicit content in search results",
-                        ],
-                    ),
+                    ("Data folders", &["Change folder location..."]),
+                    ("Downloads", &["Automatically download missing beatmaps"]),
                 ],
             ),
             Self::Profiles => (
                 "YOU",
                 "Local profiles",
-                "create and switch export all replays import replays from a folder export top replays 50",
+                "local profile playtime method drain length map length rename archive country best recent plays accuracy pp exclusions create and switch export all replays import replays from a folder export top replays 50 automatic switch profiles on beatmap start if rules are true notify when switching automatically mod rule count every map and play as ranked count local maps towards pp gray out scores that do not go towards pp show total hit accuracy relax autopilot unranked mods",
                 &[
                     (
                         "Profiles",
                         &[
                             "Create profiles with mod rules",
-                            "Switch profiles on beatmap start if rules are true",
-                            "Notify when switching profiles automatically",
                             "Suggest syncing plays saved under the same name",
                             "Extend SD/PF death timer to 1 minute",
                             "Reset SD/PF/SP profile count",
-                        ],
-                    ),
-                    (
-                        "Statistics & PP",
-                        &[
-                            "Local profile playtime method",
-                            "Count every map and play as ranked",
-                            "Count LOCAL maps towards PP",
-                            "Gray out scores that do not go towards PP",
-                            "Show total hit accuracy",
-                            "Rebuild play statistics from saved scores",
                         ],
                     ),
                     ("Profile colours", &["Color profile pages"]),
@@ -124,42 +102,15 @@ impl Category {
             Self::Twitch => (
                 "YOU",
                 "Twitch",
-                "",
-                &[
-                    (
-                        "Connection",
-                        &[
-                            "Read requests from Twitch chat",
-                            "Connect Twitch",
-                            "Reply in chat",
-                            "Twitch channel",
-                        ],
-                    ),
-                    (
-                        "Requests",
-                        &[
-                            "Add requests automatically",
-                            "Queue limit",
-                            "Requests per viewer",
-                            "Minimum star rating",
-                            "Maximum star rating",
-                        ],
-                    ),
-                    ("Moderation", &["Blocked viewers"]),
-                ],
+                "chat channel read anonymous requests blocked viewers queue limit stars moderation open",
+                &[],
             ),
             Self::Controls => (
                 "GAME",
                 "Input",
-                "controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity key debounce anti-chatter filter double-taps rapid trigger chatter threshold confine mouse cursor to window tablet pen pressure click tip width height rotation offset aspect ratio lock area reset stylus taps retry pause replay seek fullscreen profiler statistics navigation",
+                "disable mouse wheel adjusting volume during gameplay controls keys keyboard shortcuts bindings configure mouse disable clicks during gameplay cursor sensitivity key debounce anti-chatter filter double-taps rapid trigger chatter threshold confine mouse cursor to window tablet pen pressure click tip width height rotation offset aspect ratio lock area reset stylus taps retry pause replay seek fullscreen profiler statistics navigation",
                 &[
-                    (
-                        "Mouse",
-                        &[
-                            "High precision mouse",
-                            "Disable mouse wheel adjusting volume during gameplay",
-                        ],
-                    ),
+                    ("Mouse", &["High precision mouse"]),
                     (
                         "Devices",
                         &[
@@ -173,16 +124,9 @@ impl Category {
             Self::Gameplay => (
                 "GAME",
                 "Gameplay",
-                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud circular progress above legacy skin artwork beatmap colours background blur beatmap hitsounds hitsound volume combo colour normalisation constant hitsound volume lighten playfield during breaks fade playfield to red when health is low hit lighting adjust gameplay cursor size based on current beatmap show replay settings overlay always show key overlay require holding key to pause gameplay",
+                "universal offset audio offset background dim gameplay cursor size hud overlay visibility mode show gameplay hud circular progress above legacy skin artwork beatmap colours background blur beatmap hitsounds slider tick sounds always play first combo break sound hitsound volume combo colour normalisation constant hitsound volume lighten playfield during breaks fade playfield to red when health is low hit lighting adjust gameplay cursor size based on current beatmap show replay settings overlay always show key overlay require holding key to pause gameplay confirm retry quit on long attempts skip breaks mid-map with a single confirmation directly to the end of breaks",
                 &[
                     ("General", &["Score display mode", "Star fountains"]),
-                    (
-                        "Audio",
-                        &[
-                            "Hitsound stereo separation",
-                            "Always play first combo break sound",
-                        ],
-                    ),
                     ("Beatmap", &["Beatmap skins", "Storyboard / video"]),
                     (
                         "HUD",
@@ -206,15 +150,6 @@ impl Category {
                             "Increase first object visibility on visual impairment mods",
                         ],
                     ),
-                    (
-                        "Retries and breaks",
-                        &[
-                            "Confirm Retry/Quit on long attempts",
-                            "Skip breaks mid-map",
-                            "Skip breaks with a single confirmation",
-                            "Skip directly to the end of breaks",
-                        ],
-                    ),
                 ],
             ),
             Self::Osu => (
@@ -226,48 +161,28 @@ impl Category {
             Self::Taiko => (
                 "GAME",
                 "osu!taiko",
-                "",
-                &[(
-                    "Gameplay",
-                    &[
-                        "Touch control scheme",
-                        "Hit animations",
-                        "Rate-adjusted hit animations",
-                    ],
-                )],
+                "taiko gameplay hit animations rate-adjusted key bindings keyboard rim centre",
+                &[("Gameplay", &["Touch control scheme"])],
+            ),
+            Self::Catch => (
+                "GAME",
+                "osu!catch",
+                "catch gameplay key bindings keyboard left right dash alternate",
+                &[],
             ),
             Self::Mania => (
                 "GAME",
                 "osu!mania",
-                "",
-                &[(
-                    "Gameplay",
-                    &[
-                        "Scrolling direction",
-                        "Scroll speed",
-                        "Timing-based note colouring",
-                        "Touch overlay",
-                    ],
-                )],
+                "mania gameplay scrolling direction scroll speed timing-based note colouring key bindings keyboard columns",
+                &[("Gameplay", &["Touch overlay"])],
             ),
             Self::Appearance => (
                 "LOOK & SOUND",
                 "Appearance",
-                "current skin show hit circle numbers choose archive folder osk skin workshop interface set lazer stable song select layout placement position visibility scale priority copy duplicate modèle copie atelier",
+                "current skin show hit circle numbers choose archive folder osk import argon skin workshop editor rename export delete remove pin pinned favourites cycle through only interface set lazer stable song select layout placement position visibility scale priority copy duplicate modèle copie atelier renommer exporter épingler",
                 &[
-                    ("Workshops", &["Skin layout editor"]),
                     (
-                        "Skin",
-                        &[
-                            "Rename",
-                            "Export",
-                            "Delete",
-                            "Pin skin",
-                            "Cycle through favourites only",
-                        ],
-                    ),
-                    (
-                        "Appearance",
+                        "Theme",
                         &[
                             "Skin interfaces override the current interface when they exist",
                             "Interface style",
@@ -292,7 +207,7 @@ impl Category {
             Self::Menus => (
                 "LOOK & SOUND",
                 "Menus",
-                "parallax auto-hide toolbar menu tips background animation random selection algorithm song select background blur",
+                "parallax auto-hide toolbar menu tips background animation random selection algorithm song select background blur show converted beatmaps expand all groups",
                 &[
                     (
                         "Cursor & menus",
@@ -311,7 +226,6 @@ impl Category {
                     (
                         "Song select",
                         &[
-                            "Show converted beatmaps",
                             "Mod select hotkey style",
                             "Automatically focus search text box in mod select",
                             "Strictly vertical UI (no slant)",
@@ -323,7 +237,7 @@ impl Category {
             Self::Audio => (
                 "LOOK & SOUND",
                 "Audio",
-                "music effects volume mixer master master (window inactive) hitsound song preview output device audio buffer latency refresh speakers",
+                "hitsound stereo separation music effects volume mixer master master (window inactive) hitsound song preview output device audio buffer latency refresh speakers",
                 &[
                     (
                         "Devices",
@@ -340,20 +254,9 @@ impl Category {
             Self::Display => (
                 "LOOK & SOUND",
                 "Graphics",
-                "display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2 resolution ui scaling minimise on focus loss playfield layout scale horizontal vertical position",
+                "screen scaling horizontal vertical scale position display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2 resolution ui scaling minimise on focus loss playfield layout scale horizontal vertical position",
                 &[
-                    (
-                        "Layout",
-                        &[
-                            "Display",
-                            "Screen scaling",
-                            "Horizontal position",
-                            "Vertical position",
-                            "Horizontal scale",
-                            "Vertical scale",
-                            "Shrink game to safe area",
-                        ],
-                    ),
+                    ("Layout", &["Display", "Shrink game to safe area"]),
                     (
                         "Renderer",
                         &[
@@ -402,32 +305,10 @@ impl Category {
             Self::Maintenance => (
                 "SYSTEM",
                 "Maintenance",
-                "reset all beatmap offsets recalculate difficulty ratings",
+                "reset all beatmap offsets recalculate difficulty ratings max pp precalculate precalculation active mods automatic full grid workers threads pause resume clear cache import export mod presets from to json restore all recently deleted mod presets rebuild play statistics from saved scores restore hidden skins restore all hidden difficulties",
                 &[
                     ("General", &["Run latency certifier"]),
-                    (
-                        "Max PP",
-                        &[
-                            "Precalculate full Max PP grid",
-                            "Precalculation priority",
-                            "Clear Max PP cache",
-                        ],
-                    ),
-                    (
-                        "Beatmaps",
-                        &[
-                            "Restore all hidden difficulties",
-                            "Restore all recently deleted beatmaps",
-                        ],
-                    ),
-                    (
-                        "Mod presets",
-                        &[
-                            "Import mod presets from JSON",
-                            "Export mod presets to JSON",
-                            "Restore all recently deleted mod presets",
-                        ],
-                    ),
+                    ("Beatmaps", &["Restore all recently deleted beatmaps"]),
                     (
                         "Danger zone",
                         &[

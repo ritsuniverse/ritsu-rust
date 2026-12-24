@@ -1,17 +1,150 @@
 //! Desktop settings drawer. The screen behind it is drawn by Client with input masked.
+//! Proportions and colours follow Ritsu's C# SettingsPanel and SettingsSidebar (MIT).
+//! Its lengths are in a 768-unit-high space, converted to points by `unit`.
 use super::{Category, SettingsPanel};
 use crate::controls::{self, Icon};
-use crate::theme::{TEXT, text};
-use egui::{Align2, Color32, Context, Id, Rect, RichText, Sense, Ui, pos2, vec2};
+use crate::menu::{animate, out_quint};
+use crate::presentation::lazer::{BOLD, REGULAR};
+use crate::theme::TEXT;
+use egui::{
+    Align2, Color32, Context, FontFamily, FontId, Id, Painter, Rect, Sense, TextStyle, Ui, pos2,
+    vec2,
+};
 
-const PANEL: Color32 = Color32::from_rgb(31, 29, 39);
-const SIDE: Color32 = Color32::from_rgb(23, 22, 29);
-pub(super) const ROW: Color32 = Color32::from_rgb(43, 40, 54);
+const PANEL: Color32 = Color32::from_rgb(26, 26, 54);
+const SIDE: Color32 = Color32::from_rgb(35, 34, 45);
+const TILE: Color32 = Color32::from_rgb(40, 38, 49);
+const POPUP: Color32 = Color32::from_rgb(34, 32, 45);
+pub(super) const ROW: Color32 = Color32::from_rgb(42, 40, 49);
 pub(super) const MUTED: Color32 = Color32::from_rgb(161, 156, 180);
 pub(super) const ACCENT: Color32 = Color32::from_rgb(169, 155, 255);
 pub(super) const DANGER: Color32 = Color32::from_rgb(255, 139, 158);
-const VIOLET: Color32 = Color32::from_rgb(140, 125, 255);
+// OverlayColourProvider, Purple scheme (hue 255).
+pub(super) const VIOLET: Color32 = Color32::from_rgb(140, 102, 255);
+pub(super) const BUTTON: Color32 = Color32::from_rgb(89, 51, 204);
+pub(super) const LIGHT: Color32 = Color32::from_rgb(194, 184, 224);
+pub(super) const SOFT: Color32 = Color32::from_rgb(224, 219, 240);
+const DIMMED: Color32 = Color32::from_rgb(163, 148, 209);
+
+const WIDTH: f32 = 570.;
+const RAIL: f32 = 170.;
+const COMPACT_RAIL: f32 = 60.;
+/// Left and right margins of the settings. The right one holds the revert buttons.
+const MARGINS: [f32; 2] = [12., 22.];
+const HEADER: f32 = 50.;
+const FOOTER: f32 = 52.;
 const DURATION: f64 = 0.6;
+const STRONG: &str = "settings-strong";
+
+/// Points per C# unit: 1.406 on a 1080-point-high window.
+pub(super) fn unit(ctx: &Context) -> f32 {
+    let size = ctx.screen_rect().size();
+    (size.y / 768.).min(size.x / 760.).clamp(0.9, 2.5)
+}
+
+pub(super) fn font(ui: &Ui, size: f32, strong: bool) -> FontId {
+    let kind = if strong {
+        TextStyle::Name(STRONG.into())
+    } else {
+        TextStyle::Body
+    };
+    let family = ui
+        .style()
+        .text_styles
+        .get(&kind)
+        .map_or(FontFamily::Proportional, |f| f.family.clone());
+    FontId::new((size * unit(ui.ctx())).max(10.5), family)
+}
+
+/// One line, vertically centred in `r` and cut with an ellipsis.
+pub(super) fn line(ui: &Ui, r: Rect, label: &str, font: FontId, color: Color32) {
+    if r.width() <= 1. {
+        return;
+    }
+    // Skin names often use CJK brackets, which the default font lacks.
+    let mut label = std::borrow::Cow::Borrowed(label);
+    for (from, to) in [('《', "«"), ('》', "»"), ('『', "["), ('』', "]")] {
+        if label.contains(from) && !ui.ctx().fonts(|f| f.has_glyph(&font, from)) {
+            label = label.replace(from, to).into();
+        }
+    }
+    let mut job = egui::text::LayoutJob::simple_singleline(label.into_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(r.width());
+    let galley = ui.painter().layout_job(job);
+    let at = pos2(r.left(), r.center().y - galley.size().y * 0.5);
+    ui.painter().galley(at, galley, color);
+}
+
+/// Shared by the drawer and its popups, which start from the global style.
+pub(super) fn style(ui: &mut Ui, width: f32) {
+    let u = unit(ui.ctx());
+    let families = ui.ctx().fonts(|f| f.families());
+    let pick = |name: &'static str| {
+        let family = FontFamily::Name(name.into());
+        if families.contains(&family) {
+            family
+        } else {
+            FontFamily::Proportional
+        }
+    };
+    let (regular, bold) = (pick(REGULAR), pick(BOLD));
+    let style = ui.style_mut();
+    for (kind, size, least, family) in [
+        (TextStyle::Small, 9.5, 10., &regular),
+        (TextStyle::Body, 11.8, 12.5, &regular),
+        (TextStyle::Button, 11.8, 12.5, &regular),
+        (TextStyle::Name(STRONG.into()), 11.8, 12.5, &bold),
+    ] {
+        style
+            .text_styles
+            .insert(kind, FontId::new((size * u).max(least), family.clone()));
+    }
+    style.spacing.item_spacing = vec2(5., 5.) * u;
+    style.spacing.button_padding = vec2(9., 5.) * u;
+    style.spacing.interact_size.y = (20. * u).max(25.);
+    style.spacing.slider_width = (width - 190. * u.max(1.)).clamp(72., 230. * u.max(1.));
+    let visuals = &mut style.visuals;
+    visuals.override_text_color = Some(TEXT);
+    visuals.window_fill = POPUP;
+    visuals.selection.bg_fill = BUTTON;
+    visuals.selection.stroke = egui::Stroke::new(2_f32, TEXT);
+    visuals.extreme_bg_color = SIDE;
+    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(63, 58, 81);
+    visuals.widgets.inactive.bg_fill = Color32::from_rgb(111, 97, 180);
+    visuals.widgets.hovered.bg_fill = VIOLET;
+    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(85, 75, 135);
+    visuals.widgets.active.bg_fill = ACCENT;
+    visuals.slider_trailing_fill = true;
+}
+
+/// Static, so an open drawer does not keep the client repainting.
+fn triangles(p: &Painter, r: Rect, u: f32) {
+    const SHAPES: [(f32, f32, f32, bool); 11] = [
+        (0.64, 0.17, 100., true),
+        (0.36, 0.20, 190., false),
+        (0.97, 0.30, 120., true),
+        (0.62, 0.31, 170., false),
+        (0.12, 0.38, 90., true),
+        (0.50, 0.52, 110., true),
+        (0.55, 0.50, 240., false),
+        (0.86, 0.66, 150., false),
+        (0.20, 0.72, 160., true),
+        (0.70, 0.86, 130., true),
+        (0.30, 0.95, 210., false),
+    ];
+    let fill = Color32::from_rgba_unmultiplied(45, 44, 80, 8);
+    let edge = Color32::from_rgba_unmultiplied(58, 56, 95, 10);
+    for (x, y, size, solid) in SHAPES {
+        let c = r.min + r.size() * vec2(x, y);
+        let (w, h) = (size * u * 0.5, size * u * 0.433);
+        let points = vec![c - vec2(0., h), c + vec2(w, h), c + vec2(-w, h)];
+        p.add(if solid {
+            egui::Shape::convex_polygon(points, fill, egui::Stroke::NONE)
+        } else {
+            egui::Shape::closed_line(points, egui::Stroke::new(1.5 * u, edge))
+        });
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Motion {
@@ -68,6 +201,8 @@ pub(super) struct Shell {
     pub focus: bool,
     pub popup: bool,
     pub close: bool,
+    /// Leave the editor pane, keeping the draft and the drawer open.
+    pub back: bool,
     pub apply: bool,
     pub reset: bool,
 }
@@ -79,13 +214,14 @@ impl Shell {
         draw: impl FnOnce(&mut Ui, &mut Shell, Rect, Rect, Rect, Rect),
     ) -> Self {
         let screen = ctx.screen_rect();
+        let u = unit(ctx);
         let now = ctx.input(|i| i.time);
         let focus = motion.start.is_none();
         let t = (now - *motion.start.get_or_insert(now)) / DURATION;
         if t < 1. {
             ctx.request_repaint();
         }
-        let width = screen.width().min(648.);
+        let width = screen.width().min(WIDTH * u);
         let left = screen.left() - width * (1. - ease(t));
         let base = pos2(left, screen.top());
         let panel = Rect::from_min_size(base, vec2(width, screen.height()));
@@ -95,6 +231,7 @@ impl Shell {
             focus,
             popup: ctx.memory(|m| m.any_popup_open()),
             close: false,
+            back: false,
             apply: false,
             reset: false,
         };
@@ -122,17 +259,21 @@ impl Shell {
                         .interact(gap, Id::new("settings-dismiss"), Sense::click())
                         .clicked();
                 }
-                let rail = if width < 557. { 48. } else { 173. };
+                let rail = if width < 520. * u {
+                    COMPACT_RAIL * u
+                } else {
+                    RAIL * u
+                };
                 let sidebar = panel.with_max_x(left + rail);
                 let body = panel.with_min_x(sidebar.right());
-                let header = body.with_max_y(panel.top() + 107.);
-                let footer = body.with_min_y(body.bottom() - 66.);
+                let header = body.with_max_y(panel.top() + HEADER * u);
+                let footer = body.with_min_y(body.bottom() - FOOTER * u);
                 let content = body.with_min_y(header.bottom()).with_max_y(footer.top());
                 ui.painter().rect_filled(panel, 0, PANEL);
-                ui.painter().rect_filled(sidebar, 0, SIDE);
-                ui.painter().rect_filled(footer, 0, SIDE);
-                ui.painter()
-                    .hline(body.x_range(), header.bottom(), (1., SIDE));
+                triangles(&ui.painter().with_clip_rect(body), body, u);
+                for r in [sidebar, header, footer] {
+                    ui.painter().rect_filled(r, 0, SIDE);
+                }
                 for x in 0..10 {
                     ui.painter().vline(
                         panel.right() + x as f32,
@@ -141,60 +282,31 @@ impl Shell {
                     );
                 }
                 ui.shrink_clip_rect(panel);
-                let style = ui.style_mut();
-                style.spacing.item_spacing = vec2(7., 7.);
-                style.spacing.button_padding = vec2(10., 6.);
-                style.spacing.interact_size.y = 25.;
-                style.spacing.slider_width = (body.width() - 156.).clamp(72., 300.);
-                style.visuals.override_text_color = Some(TEXT);
-                style.visuals.selection.bg_fill = VIOLET;
-                style.visuals.selection.stroke = egui::Stroke::new(2_f32, SIDE);
-                style.visuals.extreme_bg_color = SIDE;
-                style.visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(63, 58, 81);
-                style.visuals.widgets.inactive.bg_fill = Color32::from_rgb(111, 97, 180);
-                style.visuals.widgets.hovered.bg_fill = VIOLET;
-                style.visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(85, 75, 135);
-                style.visuals.widgets.active.bg_fill = ACCENT;
-                style.visuals.slider_trailing_fill = true;
+                style(ui, body.width());
                 draw(ui, &mut state, sidebar, header, content, footer);
             });
         state
     }
 
     pub fn search(&mut self, ui: &mut Ui, bounds: Rect, query: &mut String, enabled: bool) {
-        let pad = if bounds.width() < 370. { 10. } else { 19. };
-        let at = bounds.min + vec2(pad, 29.);
-        let p = ui.painter();
-        text(p, at, Align2::LEFT_CENTER, "Settings", 27., TEXT);
-        let close = Rect::from_center_size(pos2(bounds.right() - pad - 12., at.y), vec2(29., 29.));
-        let r = ui
-            .interact(close, Id::new("settings-close"), Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text("Close settings (Esc)");
-        self.close = r.clicked();
-        let c = if r.hovered() { TEXT } else { MUTED };
-        for x in [-5., 5.] {
-            p.line_segment(
-                [close.center() - vec2(x, 5.), close.center() + vec2(x, 5.)],
-                (2., c),
-            );
-        }
-        let field = bounds
-            .shrink2(vec2(pad, 0.))
-            .with_min_y(bounds.top() + 55.)
-            .with_max_y(bounds.top() + 92.);
-        p.rect_filled(field, 7., ROW);
-        let center = field.left_center() + vec2(18., -1.);
-        p.circle_stroke(center, 5., (1.7, MUTED));
-        p.line_segment([center + vec2(4., 4.), center + vec2(8., 8.)], (1.7, MUTED));
-        let mut input = child(ui, field.shrink2(vec2(34., 6.)), "fixed-search");
+        let u = unit(ui.ctx());
+        let field = Rect::from_min_max(
+            bounds.min + vec2(MARGINS[0], 5.) * u,
+            bounds.max - vec2(MARGINS[1], 5.) * u,
+        );
+        ui.painter().rect_filled(field, 5. * u, ROW);
+        let row = Rect::from_center_size(field.center(), vec2(field.width(), 21. * u))
+            .with_min_x(field.left() + 5. * u)
+            .with_max_x(field.right() - 40. * u);
+        let mut input = child(ui, row, "fixed-search");
+        let size = font(ui, 14., false);
         let response = input.add_enabled(
             enabled,
             egui::TextEdit::singleline(query)
-                .hint_text("Search settings")
+                .hint_text(egui::RichText::new("type to search").color(MUTED))
                 .frame(false)
                 .vertical_align(egui::Align::Center)
-                .font(egui::FontId::proportional(15.))
+                .font(size)
                 .desired_width(input.available_width()),
         );
         if enabled
@@ -203,76 +315,137 @@ impl Shell {
         {
             response.request_focus();
         }
-        if !query.is_empty() {
-            let clear =
-                Rect::from_center_size(field.right_center() - vec2(18., 0.), vec2(30., 28.));
-            if ui
-                .interact(clear, Id::new("settings-clear"), Sense::click())
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .clicked()
-            {
-                query.clear();
-                response.request_focus();
-            }
-            text(
-                ui.painter(),
-                clear.center(),
-                Align2::CENTER_CENTER,
-                "×",
-                19.,
-                MUTED,
-            );
+        let end = field.right_center() - vec2(20. * u, 0.);
+        if query.is_empty() {
+            let (p, pen) = (ui.painter(), egui::Stroke::new(3. * u, TEXT));
+            let c = end - vec2(2., 2.) * u;
+            p.circle_stroke(c, 6. * u, pen);
+            p.line_segment([c + vec2(4.5, 4.5) * u, c + vec2(10., 10.) * u], pen);
+            return;
+        }
+        let r = ui
+            .interact(
+                Rect::from_center_size(end, vec2(30., 30.) * u),
+                Id::new("settings-clear"),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text("Clear search");
+        let pen = egui::Stroke::new(2. * u, if r.hovered() { TEXT } else { MUTED });
+        for x in [-5., 5.] {
+            ui.painter()
+                .line_segment([end - vec2(x, 5.) * u, end + vec2(x, 5.) * u], pen);
+        }
+        if r.clicked() {
+            query.clear();
+            response.request_focus();
         }
     }
 
-    pub fn footer(&mut self, ui: &mut Ui, bounds: Rect, changed: bool) {
-        let pad = if bounds.width() < 370. { 8. } else { 18. };
-        let row = bounds.shrink2(vec2(pad, 14.));
-        let space = (row.width() - 12.) / 3.;
+    /// Header of the editor pane, in place of the search field.
+    pub fn pane(&mut self, ui: &Ui, bounds: Rect, title: &str) {
+        let u = unit(ui.ctx());
+        let r = Rect::from_min_max(
+            bounds.min + vec2(MARGINS[0], 5.) * u,
+            bounds.max - vec2(MARGINS[1], 5.) * u,
+        );
+        let response = ui
+            .interact(r, Id::new("settings-pane-back"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text("Back to Appearance (Esc)");
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::WidgetType::Button,
+                ui.is_enabled(),
+                "Back to Appearance",
+            )
+        });
+        let lit = response.hovered() || response.has_focus();
+        let t = animate(
+            ui.ctx(),
+            response.id.with("lit"),
+            if lit { 1. } else { 0. },
+            0.,
+            0.2,
+            out_quint,
+        );
+        ui.painter()
+            .rect_filled(r, 5. * u, ROW.lerp_to_gamma(BUTTON, t));
+        controls::icon_scaled(
+            ui.painter(),
+            r.left_center() + vec2(18. - 3. * t, 0.) * u,
+            Icon::Back,
+            TEXT,
+            0.85 * u,
+        );
+        let label = r.with_min_x(r.left() + 36. * u);
+        line(ui, label, title, font(ui, 14., false), TEXT);
+        self.back |= response.clicked();
+    }
+
+    pub fn footer(&mut self, ui: &mut Ui, bounds: Rect, changed: bool, pane: bool) {
+        let u = unit(ui.ctx());
+        let row = Rect::from_min_max(
+            bounds.min + vec2(MARGINS[0], 7.) * u,
+            bounds.max - vec2(MARGINS[1], 7.) * u,
+        );
+        let space = (row.width() - 10. * u) / 3.;
         for (i, label) in ["Back", "Reset", "Apply"].into_iter().enumerate() {
             let rect = Rect::from_min_size(
-                row.min + vec2(i as f32 * (space + 6.), 0.),
+                row.min + vec2(i as f32 * (space + 5. * u), 0.),
                 vec2(space, row.height()),
             );
             let response = ui
                 .interact(rect, Id::new(("settings-action", i)), Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let fill = if i == 2 {
-                if response.hovered() { ACCENT } else { VIOLET }
-            } else if response.hovered() {
-                Color32::from_rgb(65, 59, 86)
-            } else {
-                ROW
+            let fill = match (i == 2, response.hovered()) {
+                (true, true) => VIOLET,
+                (true, false) => BUTTON,
+                (false, true) => Color32::from_rgb(65, 59, 86),
+                (false, false) => Color32::from_rgb(52, 49, 63),
             };
-            ui.painter().rect_filled(rect, 7., fill);
-            text(
-                ui.painter(),
+            ui.painter().rect_filled(rect, 5. * u, fill);
+            ui.painter().text(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 label,
-                15.,
-                if i == 2 { SIDE } else { TEXT },
+                font(ui, 13., true),
+                TEXT,
             );
             if i == 2 && changed {
                 ui.painter()
-                    .circle_filled(rect.right_center() - vec2(10., 0.), 3., SIDE);
+                    .circle_filled(rect.right_center() - vec2(10. * u, 0.), 2.5 * u, TEXT);
             }
             if response.clicked() {
                 match i {
+                    0 if pane => self.back = true,
                     0 => self.close = true,
                     1 => self.reset = true,
                     _ => self.apply = true,
                 }
             }
-            response.on_hover_text(
-                [
-                    "Discard changes",
-                    "Reset draft to defaults",
-                    "Save and close",
-                ][i],
-            );
+            response.on_hover_text(match i {
+                0 if pane => "Back to Appearance",
+                0 => "Discard changes",
+                1 => "Reset draft to defaults",
+                _ => "Save and close",
+            });
         }
     }
+}
+
+/// Scrollable area. The right margin stays inside it, for the revert buttons.
+pub(super) fn viewport(ui: &mut Ui, bounds: Rect) -> Ui {
+    let u = unit(ui.ctx());
+    child(
+        ui,
+        bounds.with_min_x(bounds.left() + MARGINS[0] * u),
+        "settings-viewport",
+    )
+}
+
+pub(super) fn content_width(ui: &Ui) -> f32 {
+    ui.available_width() - MARGINS[1] * unit(ui.ctx())
 }
 
 pub(super) fn child(ui: &mut Ui, bounds: Rect, name: &str) -> Ui {
@@ -297,6 +470,7 @@ fn icon(category: Category) -> Icon {
         Gameplay => Icon::Game,
         Osu => Icon::Circle,
         Taiko => Icon::Spinner,
+        Catch => Icon::Game,
         Mania => Icon::List,
         Appearance => Icon::Brush,
         Menus => Icon::Layers,
@@ -308,38 +482,40 @@ fn icon(category: Category) -> Icon {
     }
 }
 
-pub(super) fn nav(ui: &mut Ui, bounds: Rect, current: &mut Category, query: &str) {
+/// Returns whether an entry was chosen.
+pub(super) fn nav(ui: &mut Ui, bounds: Rect, current: &mut Category, query: &str) -> bool {
+    let u = unit(ui.ctx());
     let mut rail = child(ui, bounds, "settings-nav");
-    let compact = bounds.width() < 90.;
+    let compact = bounds.width() < 100. * u;
     rail.spacing_mut().item_spacing.y = 0.;
     let mut destination = None;
     egui::ScrollArea::vertical()
         .id_salt("sections")
         .show(&mut rail, |ui| {
-            ui.add_space(8.);
+            ui.add_space(4. * u);
             let mut last = "";
             for &c in Category::ALL.iter().filter(|c| visible(**c, query)) {
                 let group = c.info().0;
                 if last != group {
-                    if !compact {
-                        let (r, _) =
-                            ui.allocate_exact_size(vec2(ui.available_width(), 26.), Sense::hover());
-                        text(
-                            ui.painter(),
-                            r.left_center() + vec2(15., 3.),
-                            Align2::LEFT_CENTER,
-                            group,
-                            11.,
-                            MUTED,
-                        );
+                    if compact {
+                        ui.add_space(6. * u);
                     } else {
-                        ui.add_space(5.);
+                        let size = vec2(ui.available_width(), 28. * u);
+                        let (r, _) = ui.allocate_exact_size(size, Sense::hover());
+                        let r = r.with_min_x(r.left() + 20. * u);
+                        line(ui, r, group, font(ui, 9.6, true), MUTED);
                     }
                     last = group;
                 }
                 let active = c == *current;
-                let (r, response) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 36.), Sense::click());
+                let small = matches!(
+                    c,
+                    Category::Osu | Category::Taiko | Category::Catch | Category::Mania
+                );
+                let scale = if small && !compact { 0.8 } else { 1. };
+                let indent = if small && !compact { 20. } else { 0. };
+                let size = vec2(ui.available_width(), 46. * scale * u);
+                let (r, response) = ui.allocate_exact_size(size, Sense::click());
                 let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                 if active {
                     let changed = ui.data_mut(|d| {
@@ -352,36 +528,7 @@ pub(super) fn nav(ui: &mut Ui, bounds: Rect, current: &mut Category, query: &str
                         response.scroll_to_me(None);
                     }
                 }
-                if active || response.hovered() {
-                    ui.painter()
-                        .rect_filled(r, 0, if active { PANEL } else { ROW });
-                }
-                if active {
-                    ui.painter()
-                        .rect_filled(r.with_max_x(r.left() + 3.), 0, VIOLET);
-                }
-                let color = if active || response.hovered() {
-                    TEXT
-                } else {
-                    MUTED
-                };
-                controls::icon_scaled(
-                    ui.painter(),
-                    r.left_center() + vec2(23., 0.),
-                    icon(c),
-                    if active { ACCENT } else { color },
-                    0.78,
-                );
-                if !compact {
-                    text(
-                        ui.painter(),
-                        r.left_center() + vec2(43., 0.),
-                        Align2::LEFT_CENTER,
-                        c.title(),
-                        14.,
-                        color,
-                    );
-                }
+                entry(ui, r, c, &response, [active, compact], [scale, indent]);
                 if response.clicked() {
                     *current = c;
                     destination = Some(String::new());
@@ -393,36 +540,95 @@ pub(super) fn nav(ui: &mut Ui, bounds: Rect, current: &mut Category, query: &str
                     let items = ui
                         .data(|d| d.get_temp::<Vec<String>>(Id::new(("settings-parts", c))))
                         .unwrap_or_default();
+                    if items.len() < 2 {
+                        continue;
+                    }
                     for title in items {
-                        let (r, response) =
-                            ui.allocate_exact_size(vec2(ui.available_width(), 23.), Sense::click());
+                        let size = vec2(ui.available_width(), 24. * u);
+                        let (r, response) = ui.allocate_exact_size(size, Sense::click());
                         let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-                        ui.painter().rect_filled(r, 0, PANEL);
-                        let p = ui.painter().with_clip_rect(r.shrink2(vec2(5., 0.)));
-                        let label = RichText::new(&title)
-                            .size(12.)
-                            .color(if response.hovered() { ACCENT } else { MUTED });
-                        let mut line =
-                            child(ui, r.with_min_x(r.left() + 43.), &format!("sub-{title}"));
-                        line.add(
-                            egui::Label::new(label)
-                                .truncate()
-                                .selectable(false)
-                                .sense(Sense::hover()),
-                        );
-                        if response.hovered() {
-                            p.vline(r.left() + 33., r.y_range(), (1., ACCENT));
-                        }
+                        let lit = response.hovered() || response.has_focus();
+                        let label = r
+                            .with_min_x(r.left() + 50. * u)
+                            .with_max_x(r.right() - 5. * u);
+                        let ink = if lit { TEXT } else { DIMMED };
+                        line(ui, label, &title, font(ui, 10.4, false), ink);
                         if response.clicked() {
                             destination = Some(title);
                         }
                     }
                 }
             }
-            ui.add_space(20.);
+            ui.add_space(20. * u);
         });
+    let chosen = destination.is_some();
     if let Some(title) = destination {
         ui.data_mut(|d| d.insert_temp(Id::new("settings-jump"), title));
+    }
+    chosen
+}
+
+fn entry(
+    ui: &Ui,
+    r: Rect,
+    c: Category,
+    response: &egui::Response,
+    [active, compact]: [bool; 2],
+    [scale, indent]: [f32; 2],
+) {
+    if !ui.is_rect_visible(r) {
+        return;
+    }
+    let u = unit(ui.ctx());
+    let lit = response.hovered() || response.has_focus();
+    let fade = |name: &str, on: bool| {
+        animate(
+            ui.ctx(),
+            response.id.with(name),
+            if on { 1. } else { 0. },
+            0.,
+            0.3,
+            out_quint,
+        )
+    };
+    let (hover, chosen) = (fade("lit", lit), fade("active", active));
+    let tile = r.shrink2(vec2(5. + indent, 2.5 * scale) * u);
+    let p = ui.painter();
+    p.rect_filled(
+        tile,
+        5. * u,
+        TILE.lerp_to_gamma(Color32::from_rgb(58, 53, 77), hover),
+    );
+    if chosen > 0. {
+        let bar = Rect::from_center_size(
+            pos2(
+                tile.left() + if compact { 3. } else { 11. } * u,
+                r.center().y,
+            ),
+            vec2(3.5, 4. + 14. * chosen) * u,
+        );
+        p.rect_filled(bar, 1.5 * u, VIOLET.gamma_multiply(chosen));
+    }
+    let ink = DIMMED
+        .lerp_to_gamma(LIGHT, hover)
+        .lerp_to_gamma(TEXT, chosen);
+    let x = if compact {
+        r.width() * 0.5
+    } else {
+        (37. + indent) * u
+    };
+    controls::icon_scaled(
+        p,
+        pos2(r.left() + x, r.center().y),
+        icon(c),
+        ink,
+        1.05 * scale * u,
+    );
+    if !compact {
+        let label = r
+            .with_min_x(r.left() + (55. + indent) * u)
+            .with_max_x(tile.right() - 3. * u);
+        line(ui, label, c.title(), font(ui, 13.4 * scale, false), ink);
     }
 }
 

@@ -1,11 +1,34 @@
 use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Bindings {
+    Standard([u16; 2]),
+    Taiko([u16; 4]),
+    Catch([u16; 6]),
+    Mania([u16; ritsu_contracts::mania_keys::MAX_COLUMNS]),
+}
+
+impl Bindings {
+    #[cfg(any(windows, test))]
+    fn key_mask(self, code: u16) -> Option<u32> {
+        let keys: &[u16] = match &self {
+            Self::Standard(keys) => keys,
+            Self::Taiko(keys) => keys,
+            Self::Catch(keys) => keys,
+            Self::Mania(keys) => keys,
+        };
+        keys.iter()
+            .position(|key| code != 0 && *key == code)
+            .map(|i| 1 << i)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GameplayInputKind {
     Move,
     Pen { pressed: bool },
     PenLeave,
-    Button { mask: u8, pressed: bool },
+    Button { mask: u32, pressed: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,14 +99,14 @@ impl InputTimeMapping {
 /// A repeated key-down (including keyboard autorepeat) must not produce an
 /// extra hit. Beginning with held keys blocked also protects retry/resume.
 #[derive(Default)]
-pub(super) struct HeldButtons(u8);
+pub(super) struct HeldButtons(u32);
 
 impl HeldButtons {
-    pub(super) fn reset(&mut self, held: u8) {
+    pub(super) fn reset(&mut self, held: u32) {
         self.0 = held;
     }
 
-    pub(super) fn transition(&mut self, mask: u8, pressed: bool) -> Option<GameplayInputKind> {
+    pub(super) fn transition(&mut self, mask: u32, pressed: bool) -> Option<GameplayInputKind> {
         if (self.0 & mask != 0) == pressed {
             return None;
         }
@@ -113,6 +136,119 @@ pub fn tablet_status() -> Option<(f32, Option<f32>)> {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn mania_high_bits_are_independent_across_a_render_stall() {
+        let start = Instant::now();
+        let mut mapping = InputTimeMapping::default();
+        mapping.reset(start, 100.);
+        let keys = crate::keyboard::ManiaKeys::default();
+        let bindings = Bindings::Mania(keys.keys(18).try_into().unwrap());
+        let mut held = HeldButtons::default();
+        held.reset(1 << 17);
+        let events = [
+            (0, 186, true),
+            (1, 186, false),
+            (2, 81, true),
+            (2, 186, true),
+            (3, 81, false),
+            (4, 186, true),
+            (5, 186, false),
+        ]
+        .into_iter()
+        .filter_map(|(elapsed, code, pressed)| {
+            Some(RawEvent {
+                at: start + Duration::from_millis(elapsed),
+                physical_pos: [0; 2],
+                kind: held.transition(bindings.key_mask(code)?, pressed)?,
+            })
+        })
+        .collect();
+        let mapped = mapping.map(events, start + Duration::from_millis(100), 200., 1.);
+        let mut mask = 0;
+        let mut states = Vec::new();
+        for event in mapped {
+            let GameplayInputKind::Button {
+                mask: edge,
+                pressed,
+            } = event.kind
+            else {
+                panic!()
+            };
+            if pressed {
+                mask |= edge;
+            } else {
+                mask &= !edge;
+            }
+            states.push((event.ms, mask));
+        }
+        assert_eq!(
+            states,
+            [
+                (101., 0),
+                (102., 1),
+                (102., 131073),
+                (103., 131072),
+                (105., 0)
+            ]
+        );
+    }
+
+    #[test]
+    fn taiko_chord_and_repress_keep_lane_and_rate_across_audio_zero() {
+        let start = Instant::now();
+        let mut mapping = InputTimeMapping::default();
+        let mut playback = crate::Playback::new(None);
+        playback.origin_ms = -90.;
+        playback.rate = 1.5;
+        mapping.reset(start, playback.map_ms(0.));
+        let bindings = Bindings::Taiko([68, 70, 74, 75]);
+        let mut held = HeldButtons::default();
+        held.reset(8);
+        let events = [
+            (0, 75, true),
+            (10, 68, true),
+            (20, 70, true),
+            (20, 74, true),
+            (30, 70, true),
+            (40, 75, false),
+            (60, 75, true),
+            (70, 74, false),
+            (80, 74, true),
+            (100, 90, true),
+        ]
+        .into_iter()
+        .filter_map(|(elapsed, key, pressed)| {
+            Some(RawEvent {
+                at: start + Duration::from_millis(elapsed),
+                physical_pos: [0; 2],
+                kind: held.transition(bindings.key_mask(key)?, pressed)?,
+            })
+        })
+        .collect();
+        let mapped = mapping.map(
+            events,
+            start + Duration::from_millis(120),
+            playback.map_ms(120.),
+            1.,
+        );
+        let expected = [
+            (-75., 1, true),
+            (-60., 2, true),
+            (-60., 4, true),
+            (-30., 8, false),
+            (0., 8, true),
+            (15., 4, false),
+            (30., 4, true),
+        ];
+        assert_eq!(mapped.len(), expected.len());
+        for (event, (time, mask, pressed)) in mapped.iter().zip(expected) {
+            assert!((event.ms - time).abs() < 0.001);
+            assert_eq!(event.kind, GameplayInputKind::Button { mask, pressed });
+        }
+        assert_eq!(Bindings::Taiko([75, 74, 70, 68]).key_mask(68), Some(8));
+        assert_eq!(Bindings::Standard([90, 88]).key_mask(74), None);
+    }
 
     #[test]
     fn long_render_frame_preserves_press_and_release_times() {

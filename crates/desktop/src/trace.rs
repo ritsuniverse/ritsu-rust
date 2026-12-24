@@ -49,17 +49,15 @@ pub fn run() -> Result<(), String> {
     }
     let path = Path::new(&args[2]);
     // The comparator consumes geometry only, including for extensionless lazer files.
-    let chart = Chart::load_with_media(path, Some((PathBuf::new(), None)))?;
-    let frames = match args[3].to_str() {
-        Some(case @ ("clean" | "late" | "miss" | "break")) => generate(&chart, case),
+    let (chart, frames) = match args[3].to_str() {
+        Some(case @ ("clean" | "late" | "miss" | "break")) => {
+            let chart = Chart::load_with_media(path, Some((PathBuf::new(), None)))?;
+            let frames = generate(&chart, case);
+            (chart, frames)
+        }
         _ => {
-            let record: Record =
-                serde_json::from_slice(&std::fs::read(&args[3]).map_err(|e| e.to_string())?)
-                    .map_err(|e| e.to_string())?;
-            if record.version != 2 || record.map != chart.id {
-                return Err("Replay and map do not match".into());
-            }
-            record.frames
+            let (chart, record) = Record::load_chart(path, Path::new(&args[3]))?;
+            (chart, record.frames)
         }
     };
     let mut game = Game::default();

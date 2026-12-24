@@ -417,7 +417,14 @@ impl<'a> Frame<'a> {
         let mut numbers = [(Score, 0.96), (Accuracy, 0.576), (Combo, 1.28)]
             .map(|(kind, scale)| Some(legacy::Number::measure(self, kind, s * scale)));
         let [score, accuracy, combo] = numbers.each_ref().map(|n| n.as_ref().unwrap().size());
-        let bounds = legacy::bounds(self.screen, s, score, accuracy, combo);
+        let bounds = legacy::bounds(
+            self.screen,
+            s,
+            score,
+            accuracy,
+            combo,
+            legacy::Number::reference(self, s),
+        );
         let health = Rect::from_min_size(self.screen.min, self.health_size() * s);
         for kind in order {
             let part = match kind {
@@ -628,21 +635,7 @@ fn place(
 
 // ScoreProcessor and OsuScoreProcessor (ppy Pty Ltd, MIT), standard without mods.
 fn grade(accuracy: f32, misses: u32, failed: bool) -> &'static str {
-    if failed {
-        "F"
-    } else if accuracy == 100. && misses == 0 {
-        "SS"
-    } else if accuracy >= 95. && misses == 0 {
-        "S"
-    } else if accuracy >= 90. {
-        "A"
-    } else if accuracy >= 80. {
-        "B"
-    } else if accuracy >= 70. {
-        "C"
-    } else {
-        "D"
-    }
+    ritsu_contracts::profiles::grade(accuracy.into(), misses, failed)
 }
 
 fn keys(p: &Painter, rect: Rect, pressed: u8, s: f32) {
@@ -690,6 +683,7 @@ mod tests {
                 vec2(200., 40.) * s,
                 vec2(110., 24.) * s,
                 vec2(120., 48.) * s,
+                [vec2(200., 40.) * s, vec2(110., 24.) * s],
             );
             assert_eq!(score.top(), viewport.top());
             assert_eq!(combo.left(), viewport.left() + 12.8 * s);

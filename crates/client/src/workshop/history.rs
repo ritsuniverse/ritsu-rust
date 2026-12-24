@@ -14,7 +14,7 @@ impl Snapshot {
             recipe: p.editor.as_ref().map(|e| e.recipe()),
         }
     }
-    fn apply(&self, p: &mut Project<'_>) -> Result<(), String> {
+    pub(super) fn apply(&self, p: &mut Project<'_>) -> Result<(), String> {
         self.sources.edits.validate()?;
         if let (Some(recipe), Some(editor)) = (&self.recipe, &mut p.editor)
             && editor.recipe() != *recipe

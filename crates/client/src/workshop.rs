@@ -140,6 +140,9 @@ pub enum Intent {
 
 #[derive(Default)]
 pub struct Panel {
+    pub versions: std::collections::BTreeMap<String, (Sources, Option<String>)>,
+    pub save_version: Option<String>,
+    version_name: String,
     pub message: String,
     pub report: String,
     pub time: [f64; 2],
@@ -152,6 +155,7 @@ pub struct Panel {
     pub playing: bool,
     pub recorded: bool,
     pub export_name: String,
+    pub(crate) export_revision: Option<String>,
     pub art_mode: bool,
     pub canvas: Canvas,
     history: History,
@@ -379,8 +383,38 @@ impl Panel {
                 if self.configure {
                     let response =
                         egui::Modal::new(egui::Id::new("source_settings")).show(ctx, |ui| {
-                            ui.set_width(350.);
-                            self.sources(ui, &mut p);
+                            ui.set_width(350_f32.min((ctx.screen_rect().width()-48.).max(180.)));
+                            egui::ScrollArea::vertical().max_height((ctx.screen_rect().height()-110.).max(100.)).show(ui,|ui|{
+                                self.sources(ui, &mut p);
+                                ui.separator();
+                                section(ui,"Saved versions");
+                                ui.weak("Save edits for this skin and profile. Source files stay linked. Loading changes the draft only.");
+                                ui.add(egui::TextEdit::singleline(&mut self.version_name).hint_text("Version name").char_limit(48));
+                                let name=self.version_name.trim();
+                                let available=!name.is_empty() && !self.versions.keys().any(|v|v.to_lowercase()==name.to_lowercase());
+                                if ui.add_enabled(available && !self.original,egui::Button::new("Save version")).clicked(){
+                                    self.save_version=Some(name.to_owned());
+                                    self.configure=false;
+                                }
+                                for (name,(sources,recipe)) in &self.versions{
+                                    if ui.button(format!("Load · {name}")).clicked(){
+                                        let snapshot=Snapshot{sources:sources.clone(),recipe:recipe.clone()};
+                                        if recipe.is_some() && p.editor.is_none(){
+                                            self.message="This version requires the original scorebar artwork.".into();
+                                        }else if let Err(e)=snapshot.apply(&mut p){
+                                            self.message=e;
+                                        }else{
+                                            self.original=false;
+                                            self.gallery.invalidate();
+                                            self.samples.invalidate();
+                                            self.canvas.clear();
+                                            self.message=format!("Loaded {name} · Save to apply");
+                                            intent=Intent::Refresh;
+                                        }
+                                        self.configure=false;
+                                    }
+                                }
+                            });
                             if ui.button("Done").clicked() {
                                 self.configure = false;
                             }

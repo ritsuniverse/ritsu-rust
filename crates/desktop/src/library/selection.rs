@@ -35,8 +35,7 @@ impl Library {
         let map = self.maps.get(index).ok_or("Select a difficulty")?;
         Ok(Self {
             linked: self
-                .linked
-                .as_ref()
+                .linked_for(index)
                 .map(|s| s.selection(index))
                 .transpose()?,
             maps: vec![map.clone()],
@@ -49,7 +48,7 @@ impl Library {
 
     pub(crate) fn source(&self, index: usize) -> Result<PathBuf, String> {
         let path = self.files.get(index).ok_or("Select a difficulty")?;
-        if let Some(store) = &self.linked {
+        if let Some(store) = self.linked_for(index) {
             return store.resolve(path);
         }
         let resolved = path.canonicalize().map_err(|e| e.to_string())?;
@@ -64,13 +63,25 @@ impl Library {
     }
 
     pub fn load_chart_with_mods(&self, index: usize, mods: u32) -> Result<Chart, String> {
+        self.load_chart_with_config(
+            index,
+            &ritsu_contracts::profiles::PlayConfig::standard(mods),
+        )
+    }
+    pub fn load_chart_with_config(
+        &self,
+        index: usize,
+        config: &ritsu_contracts::profiles::PlayConfig,
+    ) -> Result<Chart, String> {
         let file = self.source(index)?;
-        let media = self.linked.as_ref().map(|s| s.media(index)).transpose()?;
-        Chart::load_with_mods(&file, media, mods)
+        let media = self.linked_for(index).map(|s| s.media(index)).transpose()?;
+        let mut chart = Chart::load_with_config(&file, media, config)?;
+        chart.info.catalogue.online_offset_ms = self.maps[index].catalogue.online_offset_ms;
+        Ok(chart)
     }
 
     pub fn prepare_hits(&self, index: usize, audio: &mut Audio) -> Result<(), String> {
-        if let Some(store) = &self.linked {
+        if let Some(store) = self.linked_for(index) {
             audio.prepare_linked_hits(&store.hits(index)?);
         } else {
             audio.prepare_hits(self.source(index)?.parent().ok_or("Missing folder")?);
@@ -82,10 +93,13 @@ impl Library {
     /// Re-resolve the original media references, including previously absent covers.
     pub fn matches_chart(&self, index: usize, chart: &Chart) -> Result<bool, String> {
         let file = self.source(index)?;
-        if self.ids[index] != chart.id || Chart::content_id(&file)? != chart.id {
+        if self.maps[index].catalogue.online_offset_ms != chart.info.catalogue.online_offset_ms
+            || self.ids[index] != chart.id
+            || Chart::content_id(&file)? != chart.id
+        {
             return Ok(false);
         }
-        let (audio, background) = match &self.linked {
+        let (audio, background) = match self.linked_for(index) {
             Some(store) => store.media(index)?,
             None => chart.local_media(&file)?,
         };
@@ -100,7 +114,7 @@ impl Library {
             chart.background.clone().map(FileStamp::read).transpose()?,
         ];
         let mut names = BTreeSet::new();
-        if let Some(store) = &self.linked {
+        if let Some(store) = self.linked_for(index) {
             for hit in store.hits(index)? {
                 files.push(hit.map(FileStamp::read).transpose()?);
             }
@@ -117,7 +131,7 @@ impl Library {
         }
         for name in names.into_iter().filter(|name| bank::safe(name)) {
             for candidate in bank::candidates(name) {
-                let path = match &self.linked {
+                let path = match self.linked_for(index) {
                     Some(store) => store.sample(index, &candidate),
                     None => base
                         .join(candidate)

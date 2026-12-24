@@ -36,7 +36,11 @@ Exit, "MAIN MENU", "Exit", 1, Q, 0;
 Search, "SONG SELECT", "Search", 2, F, 1;
 Mods, "SONG SELECT", "Mods", 2, F1, 0;
 Random, "SONG SELECT", "Random", 2, F2, 0;
+PreviousRandom, "SONG SELECT", "Previous random beatmap", 2, F2, 2;
 MapOptions, "SONG SELECT", "Options", 2, F3, 0;
+RefreshMaps, "SONG SELECT", "Refresh library", 2, F5, 0;
+LimitFrames, "SONG SELECT", "Cycle frame limit", 2, F7, 0;
+ChatInfo, "SONG SELECT", "Chat availability", 2, F8, 0;
 Start, "SONG SELECT", "Play", 2, Enter, 0;
 Prev, "SONG SELECT", "Previous difficulty", 2, ArrowUp, 0;
 Next, "SONG SELECT", "Next difficulty", 2, ArrowDown, 0;
@@ -87,6 +91,9 @@ fn flags(m: Modifiers) -> u8 {
     u8::from(m.ctrl || m.command) | (u8::from(m.shift) << 1) | (u8::from(m.alt) << 2)
 }
 impl Chord {
+    pub fn conflicts_with(self, keys: &[u16]) -> bool {
+        keyboard::fallback(self.0).is_some_and(|k| keys.contains(&k))
+    }
     pub fn label(self) -> String {
         let mut s = String::new();
         for (flag, prefix) in [(1, "Ctrl+"), (2, "Shift+"), (4, "Alt+")] {
@@ -136,6 +143,24 @@ impl Command {
             Self::Retry => crate::retry_key(s),
             _ => chord.0,
         };
+        // Older profiles may already use the newly added footer keys.
+        if matches!(
+            self,
+            Self::RefreshMaps | Self::LimitFrames | Self::ChatInfo | Self::PreviousRandom
+        ) {
+            for flags in [chord.1, 2, 1, 3, 4, 5, 6, 7] {
+                chord.1 = flags;
+                if !ALL.iter().any(|other| {
+                    self.overlap(*other)
+                        && s.shortcuts
+                            .get(other.spec().0)
+                            .and_then(|v| Chord::parse(v))
+                            == Some(chord)
+                }) {
+                    break;
+                }
+            }
+        }
         chord
     }
     pub fn binding(self, s: &Settings) -> Chord {
@@ -395,8 +420,8 @@ mod tests {
         let mut s = Settings::default();
         let mut error = None;
         let mut binding = Some(Command::Mods as usize + 2);
-        for key in [Key::F2, Key::Escape, Key::F7] {
-            if key == Key::F7 {
+        for key in [Key::F2, Key::F7, Key::Escape, Key::F12] {
+            if key == Key::F12 {
                 binding = Some(Command::Mods as usize + 2);
             }
             let raw = egui::RawInput {
@@ -413,12 +438,12 @@ mod tests {
                 capture(ctx, &mut s, &mut binding, &mut error);
                 assert!(!ctx.input(|i| i.key_pressed(key)));
             });
-            assert_eq!(error.is_some(), key == Key::F2);
-            assert_eq!(binding.is_some(), key == Key::F2);
+            assert_eq!(error.is_some(), matches!(key, Key::F2 | Key::F7));
+            assert_eq!(binding.is_some(), matches!(key, Key::F2 | Key::F7));
             install(&ctx, &s);
             assert_eq!(
                 Command::Mods.active(&ctx).0,
-                if key == Key::F7 { key } else { Key::F1 }
+                if key == Key::F12 { key } else { Key::F1 }
             );
         }
         s.shortcuts.clear();

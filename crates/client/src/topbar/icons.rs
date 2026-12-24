@@ -14,6 +14,26 @@ pub(super) fn paint(p: &Painter, chip: Rect, s: f32, button: Button, clock: &Clo
         ));
     };
     match button {
+        Button::SearchMaps => {
+            p.circle_stroke(at(-1.5, -1.5), 6. * s, stroke);
+            path(&[(3., 3.), (8., 8.)]);
+        }
+        Button::Ranked => {
+            path(&[
+                (-9., 8.),
+                (-9., 0.),
+                (-3., 0.),
+                (-3., -4.),
+                (3., -4.),
+                (3., 2.),
+                (9., 2.),
+                (9., 8.),
+                (-9., 8.),
+            ]);
+            path(&[(-3., 0.), (-3., 8.)]);
+            path(&[(3., 2.), (3., 8.)]);
+            p.circle_filled(at(0., -8.), 1.8 * s, PINK);
+        }
         Button::Settings => {
             let teeth = (0..8)
                 .flat_map(|i| {
@@ -48,6 +68,24 @@ pub(super) fn paint(p: &Painter, chip: Rect, s: f32, button: Button, clock: &Clo
             p.circle_filled(c, 5.7 * s, mint);
             p.circle_stroke(c, 8.5 * s, Stroke::new(2. * s, mint));
             p.line_segment([at(-7., 16.5), at(7., 16.5)], Stroke::new(2. * s, TEXT));
+        }
+        Button::Catch => {
+            let colour = Color32::from_rgb(161, 215, 192);
+            p.circle_stroke(c, 8.5 * s, Stroke::new(2. * s, colour));
+            for (x, y) in [(-3., -2.), (3., -2.), (0., 3.)] {
+                p.circle_filled(at(x, y), 1.6 * s, colour);
+            }
+        }
+        Button::Mania => {
+            for x in [-6., 0., 6.] {
+                let h = if x == 0. { 5. } else { 8. };
+                p.line_segment([at(x, -h), at(x, h)], Stroke::new(3. * s, PINK));
+            }
+        }
+        Button::Taiko => {
+            let red = Color32::from_rgb(255, 112, 103);
+            p.circle_stroke(c, 8.5 * s, Stroke::new(2. * s, red));
+            p.line_segment([at(0., -5.5), at(0., 5.5)], Stroke::new(2. * s, red));
         }
         Button::Music => {
             path(&[(-9., 4.), (-9., -5.), (0., -7.), (0., 2.)]);

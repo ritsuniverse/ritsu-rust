@@ -20,8 +20,29 @@ struct Assets {
     stamp: MediaStamp,
 }
 
+// Scoped to one job. Invalidating the selection drops both early publications.
+#[derive(Default)]
+struct Cue {
+    path: std::sync::OnceLock<PathBuf>,
+    music: std::sync::OnceLock<(PreparedAudio, f64)>,
+}
+
+#[derive(Clone, Default)]
+pub(super) enum Recording {
+    #[default]
+    Latest,
+    External(Arc<Record>, Arc<Vec<u8>>, bool),
+    Attempt {
+        key: String,
+        config: ritsu_contracts::profiles::PlayConfig,
+        score: u64,
+    },
+}
+
 struct Job {
-    mods: u32,
+    recording: Recording,
+    cue: Arc<Cue>,
+    config: ritsu_contracts::profiles::PlayConfig,
     library: Library,
     sounds: Sounds,
     prior: Option<Arc<Assets>>,
@@ -30,6 +51,7 @@ struct Job {
 }
 
 struct Ready {
+    review: ReplayReview,
     assets: Arc<Assets>,
     record: Option<Record>,
     best: u64,
@@ -53,9 +75,38 @@ impl Job {
         self.check()?;
         let lib = &self.library;
         let unindexed = lib.ids[0].is_empty();
+        // The recorded rules determine chart geometry, timing and scoring.
+        // Check the final duration against the parsed chart, not Realm's length.
+        let record = if self.launch == Some(true) {
+            let id = if unindexed {
+                Chart::content_id(&lib.source(0)?)?
+            } else {
+                lib.ids[0].clone()
+            };
+            let r = match self.recording {
+                Recording::External(ref r, _, _) => (**r).clone(),
+                Recording::Latest => lib.read_id(&id, f64::MAX)?,
+                Recording::Attempt {
+                    ref key,
+                    ref config,
+                    score,
+                } => {
+                    let r = lib.read_replay(&id, f64::MAX, Some(key))?;
+                    if r.config()? != *config || r.last != score {
+                        return Err("Replay does not match the selected score".into());
+                    }
+                    r
+                }
+            };
+            self.config = r.config()?;
+            Some(r)
+        } else {
+            None
+        };
         let prior = match self.prior.take() {
             Some(old)
-                if lib.matches_chart(0, &old.chart)?
+                if old.chart.config == self.config
+                    && lib.matches_chart(0, &old.chart)?
                     && lib.media_stamp(0, &old.chart)? == old.stamp =>
             {
                 Some(old)
@@ -68,7 +119,7 @@ impl Job {
             chart_time = start.elapsed();
             old
         } else {
-            let chart = Arc::new(lib.load_chart_with_mods(0, self.mods)?);
+            let chart = Arc::new(lib.load_chart_with_config(0, &self.config)?);
             if !lib.ids[0].is_empty() && chart.id != lib.ids[0] {
                 return Err("Map changed. Reopen its folder.".into());
             }
@@ -77,6 +128,9 @@ impl Job {
             let stamp = lib.media_stamp(0, &chart)?;
             chart_time = start.elapsed();
             self.check()?;
+            if self.launch.is_none() {
+                let _ = self.cue.path.set(chart.audio.clone());
+            }
             let sounds = || self.sounds.iter().map(|(k, v)| (k.as_str(), v.as_slice()));
             let mut temp = Audio::default();
             temp.set_skin_sounds(sounds());
@@ -85,13 +139,18 @@ impl Job {
             self.check()?;
             temp.prepare_music(&chart.audio)?;
             self.check()?;
+            let mut audio = temp.into_prepared()?;
+            if self.launch.is_none() && audio.decoded_bytes() <= 320 * 1024 * 1024 {
+                let _ = self.cue.music.set((audio.clone(), chart.preview_ms));
+            }
+            audio.prepare_tempo(&chart.config, || self.check())?;
             let background = PreparedBackground::load(chart.background.as_deref());
             if !lib.matches_chart(0, &chart)? || stamp != lib.media_stamp(0, &chart)? {
                 return Err("Map or media changed during loading. Try again.".into());
             }
             Arc::new(Assets {
                 chart,
-                audio: temp.into_prepared()?,
+                audio,
                 bank,
                 background,
                 stamp,
@@ -99,11 +158,15 @@ impl Job {
         };
         let decode_time = start.elapsed().saturating_sub(chart_time);
         self.check()?;
-        let record = if self.launch == Some(true) {
-            Some(self.library.read(&assets.chart)?)
-        } else {
-            None
-        };
+        if let Some(r) = &record {
+            if r.map != assets.chart.id
+                || r.frames
+                    .last()
+                    .is_some_and(|f| f.ms > assets.chart.info.duration_ms + 5000.)
+            {
+                return Err("Incompatible replay timeline or map".into());
+            }
+        }
         let best = if record.is_none() && unindexed && self.library.has(0) {
             self.library.read(&assets.chart).map_or(0, |r| r.best)
         } else {
@@ -113,6 +176,9 @@ impl Job {
         };
         let game = self.launch.map(|_| Game::prepared(&assets.chart));
         Ok(Ready {
+            review: record.as_ref().map_or_else(Default::default, |r| {
+                super::playback::analyse(&assets.chart, &r.frames)
+            }),
             assets,
             record,
             best,
@@ -135,10 +201,13 @@ struct Flight {
 pub(super) struct Loader {
     key: Option<(u64, usize)>,
     stable_since: Option<Instant>,
+    cue: Arc<Cue>,
     sounds: Sounds,
     cache: Option<Arc<Assets>>,
     flight: Option<Flight>,
     request: Option<(bool, Instant)>,
+    recording: Recording,
+    pub(super) result: Option<Recording>,
     ready: Option<Ready>,
     started: Option<Instant>,
     pub intro: intro::Intro,
@@ -148,12 +217,26 @@ pub(super) struct Loader {
 }
 
 impl Loader {
-    /// Only expose the PCM validated by the debounced preparation job for this row.
-    pub(super) fn preview(&self, revision: u64, selected: usize) -> Option<&PreparedAudio> {
+    pub(super) fn upcoming(&self, key: (u64, usize)) -> Option<&std::path::Path> {
+        if self.key != Some(key) || self.pending() {
+            return None;
+        }
+        self.cue.path.get().map(PathBuf::as_path)
+    }
+    /// Offer the decoded song while its background is still being prepared.
+    pub(super) fn preview(
+        &self,
+        revision: u64,
+        selected: usize,
+    ) -> Option<(&std::path::Path, &PreparedAudio, f64)> {
         if self.pending() || self.key != Some((revision, selected)) {
             return None;
         }
-        Some(&self.cache.as_ref()?.audio)
+        if let Some(assets) = self.cache.as_ref() {
+            return Some((&assets.chart.audio, &assets.audio, assets.chart.preview_ms));
+        }
+        let (music, offset) = self.cue.music.get()?;
+        Some((self.cue.path.get()?, music, *offset))
     }
 
     pub fn pending(&self) -> bool {
@@ -168,6 +251,7 @@ impl Loader {
         if let Some(job) = &self.flight {
             job.cancelled.store(true, Ordering::Relaxed);
         }
+        self.cue = Arc::default();
         self.key = None;
         self.cache = None;
         self.ready = None;
@@ -216,7 +300,9 @@ impl App {
 
     fn job(&self, launch: Option<bool>) -> Result<Job, String> {
         Ok(Job {
-            mods: self.mods,
+            recording: self.loader.recording.clone(),
+            cue: self.loader.cue.clone(),
+            config: self.config.clone(),
             library: self.lib.selection(self.selected)?,
             sounds: self.loader.sounds.clone(),
             prior: if std::env::var_os("RITSU_DISABLE_MEDIA_CACHE").is_some() {
@@ -255,6 +341,7 @@ impl App {
         self.profiler.event("load_worker", ready.elapsed);
         // Media decoding is already individually bounded. Keep one selected
         // asset set and only retain it for retries under the audio budget.
+        self.loader.cue = Arc::default();
         self.loader.cache =
             (ready.assets.audio.decoded_bytes() <= 320 * 1024 * 1024).then(|| ready.assets.clone());
         if ready.game.is_some() {
@@ -263,7 +350,32 @@ impl App {
         }
     }
 
+    pub(super) fn recording(&self) -> Option<&Recording> {
+        match self.screen {
+            Screen::Results if !self.game.health.failed => self.loader.result.as_ref(),
+            Screen::Select if self.lib.has(self.selected) => Some(&Recording::Latest),
+            _ => None,
+        }
+    }
+
+    pub(super) fn watch(&mut self, audio: &mut Audio, recording: Recording) -> Result<(), String> {
+        self.retries = 0;
+        if !self.synthetic {
+            self.launch = Some(launch_flow::Launch::new(self)?);
+        }
+        self.begin_load(audio, true, recording)
+    }
+
     pub(super) fn start(&mut self, audio: &mut Audio, replay: bool) -> Result<(), String> {
+        self.begin_load(audio, replay, Recording::Latest)
+    }
+
+    fn begin_load(
+        &mut self,
+        audio: &mut Audio,
+        replay: bool,
+        recording: Recording,
+    ) -> Result<(), String> {
         if self.loader.pending() {
             return Ok(());
         }
@@ -271,6 +383,7 @@ impl App {
         self.preview.stop();
         self.profiler.loading = true;
         self.error = None;
+        self.loader.recording = recording;
         self.loader.request = Some((replay, Instant::now()));
         if self.screen == Screen::Playing {
             self.loader.intro.pause(Instant::now());
@@ -289,7 +402,15 @@ impl App {
 
     /// Called before locking Audio. No library or device is shared with the job.
     pub(super) fn prepare_frame(&mut self, ctx: &Context) -> Result<(), String> {
-        if self.link.busy() || self.workshop.is_some() || self.synthetic {
+        if self.modes.active()
+            || self.editor.is_some()
+            || self.catch.is_some()
+            || self.mania.is_some()
+            || self.practice.is_some()
+            || self.link.busy()
+            || self.workshop.is_some()
+            || self.synthetic
+        {
             return Ok(());
         }
         if self.screen != Screen::Select && !self.loader.pending() {
@@ -307,7 +428,10 @@ impl App {
             match result {
                 Ok(ready) => self.accept(ready),
                 Err(message) if launch => return Err(message),
-                Err(_) => self.profiler.event("preload_failed", Duration::ZERO),
+                Err(_) => {
+                    self.loader.cue = Arc::default();
+                    self.profiler.event("preload_failed", Duration::ZERO);
+                }
             }
         }
         let pending = self.loader.pending();
@@ -329,7 +453,7 @@ impl App {
             let Some(since) = self.loader.stable_since else {
                 return Ok(());
             };
-            let delay = Duration::from_millis(350).saturating_sub(since.elapsed());
+            let delay = Duration::from_millis(45).saturating_sub(since.elapsed());
             if !delay.is_zero() {
                 ctx.request_repaint_after(delay);
                 return Ok(());
@@ -366,7 +490,18 @@ impl App {
             return Err("Prepared map does not match the requested playback mode".into());
         }
         let install = Instant::now();
-        audio.play_prepared(&assets.audio, !self.synthetic)?;
+        let rate = assets.chart.config.rate();
+        audio.play_prepared(&assets.audio, true)?;
+        audio.set_speed(rate as f32);
+        if assets.chart.info.catalogue.online_offset_ms < 0 {
+            let start = live::delay(&self.settings, &assets.chart, rate);
+            if start < 0. {
+                audio.seek_with_lead_in(start);
+            }
+        }
+        if self.synthetic {
+            audio.resume();
+        }
         self.profiler.event("audio_install", install.elapsed());
         self.profiler.event(
             if ready.reused {
@@ -376,10 +511,12 @@ impl App {
             },
             start.elapsed(),
         );
+        self.loader.result = replay.then(|| self.loader.recording.clone());
         self.chart = Some(assets.chart.clone());
         self.bank = assets.bank.clone();
         self.game = ready.game.take().expect("prepared simulation");
-        self.replay_speed = 1.0;
+        self.review = ready.review;
+        self.replay_speed = rate;
         self.normal_speed = None;
         self.replay_options = None;
         self.game.allow_failure_playback = replay;
@@ -441,7 +578,7 @@ mod tests {
     }
 
     #[test]
-    fn practice_mod_change_drops_preload_and_blocks_replay() {
+    fn mod_change_drops_preload_and_missing_replay_is_rejected() {
         let (_dir, mut app) = setup();
         let mut audio = Audio::default();
         let ready = app.job(None).unwrap().run().unwrap();
@@ -451,7 +588,7 @@ mod tests {
         assert!(app.loader.cache.is_none());
         assert!(app.command(crate::Action::Replay, &mut audio).is_err());
         app.command(crate::Action::Mods(0), &mut audio).unwrap();
-        assert_eq!(app.mods, 0);
+        assert_eq!(app.config.mods, 0);
     }
     #[test]
     fn fresh_game_on_reuse_and_reject_changed_files() {
@@ -478,6 +615,19 @@ mod tests {
         assert!(app.job(Some(false)).unwrap().run().is_err());
     }
 
+    #[test]
+    fn early_preview_is_scoped_to_its_selection_and_cue() {
+        let (_dir, mut app) = setup();
+        let key = (app.link.revision, app.selected);
+        let ready = app.job(None).unwrap().run().unwrap();
+        let (path, _, cue) = app.loader.preview(key.0, key.1).unwrap();
+        assert_eq!(path, ready.assets.chart.audio);
+        assert_eq!(cue, ready.assets.chart.preview_ms);
+        assert!(app.loader.preview(key.0, key.1 + 1).is_none());
+        app.loader.invalidate();
+        assert!(app.loader.preview(key.0, key.1).is_none());
+        assert!(app.loader.upcoming(key).is_none());
+    }
     #[test]
     fn late_completion_cannot_replace_the_latest_selection() {
         let (_dir, mut app) = setup();

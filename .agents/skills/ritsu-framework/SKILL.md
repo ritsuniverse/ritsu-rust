@@ -1,0 +1,50 @@
+---
+name: ritsu-framework
+description: Concevoir, implémenter ou revoir des composants visuels dans Ritsu Rust. Utiliser pour les contrôles egui, les écrans Lazer et Stable, le HUD, les overlays, les animations, le rendu des skins et le branchement des actions. Pour les choix visuels validés, consulter le guide ritsu-ui.
+---
+
+# Ritsu Framework
+
+Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guide [ritsu-ui](../../../../ritsu/skills/ritsu-ui/SKILL.md) du dépôt C# voisin fournit les références approuvées. Traduire leur comportement avec les primitives Rust ci-dessous. Si le dépôt voisin manque, utiliser les captures fournies et signaler les choix visuels à valider.
+
+## Choisir le bon niveau
+
+| Besoin | Point de départ | Exemple en production |
+| --- | --- | --- |
+| Espacement, grille, jauge, texte ancré | [Region, Track, Panel, Text et colors](../../../crates/framework/src/ui.rs) | [HUD](../../../crates/client/src/gameplay/hud.rs) |
+| Bouton, onglet, recherche, liste déroulante, pied de page | [controls](../../../crates/client/src/controls.rs) et [theme](../../../crates/client/src/theme.rs) | [Galerie](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
+| Fond, texture ou arbre de drawables | [scene](../../../crates/framework/src/scene.rs), adaptateur scene_egui | [Scène du client](../../../crates/client/src/scene.rs) |
+| Liste de maps, sélection, regroupement | [Carousel](../../../crates/client/src/carousel.rs), puis [paint](../../../crates/client/src/carousel/paint.rs) | presentation/lazer.rs et presentation/stable.rs dans crates/client/src |
+| Navigation, paramètres et actions | [Client](../../../crates/client/src/lib.rs), [contrats](../../../crates/contracts/src/lib.rs) | [Top bar](../../../crates/client/src/topbar.rs), [desktop](../../../crates/desktop/src/main.rs) |
+
+Conserver les règles de jeu dans core. Placer une variante commune à plusieurs écrans dans controls ou theme. Extraire dans framework une primitive indépendante des beatmaps, des profils et des skins Ritsu. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
+
+## Composer et brancher
+
+Exemple dans un module client avec un rectangle déjà réservé. Les unités sont des points logiques, space(2) vaut 8. Track::Fr partage la place restante après les pistes fixes et les intervalles.
+
+```rust
+use ritsu_framework::ui::{Region, Track, space};
+let [details, ranking] = Region::new(rect).pad(space(1))
+    .row(space(2), [Track::Fr(1.), Track::Fr(1.)]);
+if crate::controls::tab_at(ui, details.rect, "Details", *show_details).clicked() {
+    *show_details = true;
+}
+if crate::controls::tab_at(ui, ranking.rect, "Ranking", !*show_details).clicked() {
+    *show_details = false;
+}
+```
+
+- Ici show_details est un &mut bool détenu par l’écran. Garder l’état au-delà de la frame. Pour les lignes réordonnées, dériver les identifiants egui de la difficulté ou du groupe. Employer le même rectangle transformé pour le rendu et le clic.
+- Pour Home, suivre Page → Action → Choice dans [menu.rs](../../../crates/client/src/menu.rs), puis Destination dans Client. Workshop ouvre les deux ateliers dans son sous-menu vert. La recherche de maps appartient à la barre supérieure (Button → Destination dans topbar.rs). Tester clic, raccourcis et retour de sous-menu.
+- Dans presentation/lazer.rs, utiliser star_ink pour le cercle de la difficulté et le texte du badge. star_color sert au fond et à la bordure. Vérifier une difficulté claire et une autre au-dessus de 10 étoiles.
+- Pour une action de navigation, vérifier la résolution dans Client. Si elle touche les données, suivre Action jusqu’au dispatcher desktop et vérifier aussi mode_browser.rs. Préserver les raccourcis et le retour Échap. Un overlay doit capter l’entrée avant l’écran de fond. Voir underlay dans client/src/lib.rs.
+- Pour une préférence persistante, vérifier Settings et ses valeurs par défaut dans contracts, preferences.rs, le référencement dans settings_catalog.rs et le consommateur effectif. Tester le chargement d’un ancien profil.
+- Pour une image de liste, suivre carousel/thumbnails.rs. Limiter le travail aux lignes visibles, réutiliser les textures, ignorer les résultats périmés et prévoir le rendu sans image. Pour un élément de skin, vérifier le repli sans asset et la position avec des valeurs de largeur différente. Conserver les données de layout non reconnues.
+- Pour une transition, examiner menu.rs avant d’ajouter une animation. Vérifier la reprise en cours de mouvement, la réduction des animations et le survol dans les dimensions finales. Changer de présentation ou de filtre ne doit pas redémarrer une piste inchangée.
+
+## Vérifier et enrichir
+
+Tester le composant puis son usage. Pour le carrousel, commencer par `cargo test --release --locked -p ritsu-client carousel`. Pour un changement de routage, vérifier également ritsu-desktop. Faire `cargo fmt --all -- --check` et suivre les contrôles du README. Distinguer tests automatisés et observation en jeu. Selon la surface touchée, contrôler fenêtre étroite et plein écran, clavier et souris, liste vide et chargée, Stable et Lazer, skin intégré et skin importé.
+
+Quand une API commune change ou qu’un motif est réutilisé, corriger la ligne correspondante avec son appel réel et son test. Retirer les exemples obsolètes. Reporter les décisions visuelles dans ritsu-ui après validation de Nathan. Garder l’historique des sessions dans ai-workspace.

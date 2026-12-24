@@ -123,6 +123,35 @@ pub fn symbol(p: &Painter, c: Pos2, s: f32, action: super::Action, logo: &Textur
             );
             p.circle_stroke(c, 4.2 * s, pen);
         }
+        Catalogue => {
+            p.circle_stroke(pt(-3., -3.), 9. * s, pen);
+            p.line_segment([pt(4., 4.), pt(13., 13.)], pen);
+        }
+        Collections => {
+            path(vec![
+                pt(-14., -10.),
+                pt(-4., -10.),
+                pt(0., -6.),
+                pt(14., -6.),
+                pt(14., 10.),
+                pt(-14., 10.),
+            ]);
+            p.line_segment([pt(-14., -2.), pt(14., -2.)], pen);
+        }
+        Queue => {
+            for y in [-8., 0., 8.] {
+                p.line_segment([pt(-14., y), pt(1., y)], pen);
+            }
+            path(vec![pt(6., -6.), pt(14., 0.), pt(6., 6.)]);
+        }
+        Workshop | SkinWorkshop | InterfaceWorkshop => {
+            let icon = if action == InterfaceWorkshop {
+                crate::controls::Icon::Layers
+            } else {
+                crate::controls::Icon::Brush
+            };
+            crate::controls::icon_scaled(p, c, icon, Color32::WHITE, 1.35 * s);
+        }
         Edit => {
             p.circle_stroke(c, 12.4 * s, pen);
             crate::controls::icon_scaled(

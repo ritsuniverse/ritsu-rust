@@ -2,6 +2,7 @@
 //! The source revision and segmentation version make masks reproducible.
 //! A recipe contains no local path, image data or undo history.
 mod archive;
+pub use archive::export_source;
 mod mask;
 #[cfg(test)]
 mod tests;

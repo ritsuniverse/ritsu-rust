@@ -1,14 +1,20 @@
 //! Edits the active profile's draft. Only the settings footer persists it.
-use super::{part, toggle};
+mod guides;
+mod transfer;
+use super::{form, frame, overlay, toggle};
 use crate::{
     song_select,
     theme::{PINK, SECONDARY, TEXT},
     topbar,
 };
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
-use ritsu_contracts::interface::{InterfaceSettings, Placement, Slot};
+use ritsu_contracts::interface::{Alignment, InterfaceSettings, Slot};
 
 pub(super) struct Editor {
+    pub(super) comparing: bool,
+    full: bool,
+    results: bool,
+    file_error: Option<String>,
     slot: Slot,
     name: String,
     confirm: bool,
@@ -24,6 +30,10 @@ impl Default for Editor {
     fn default() -> Self {
         Self {
             slot: Slot::List,
+            comparing: false,
+            full: false,
+            results: false,
+            file_error: None,
             name: String::new(),
             confirm: false,
             invalid: false,
@@ -36,10 +46,8 @@ impl Default for Editor {
     }
 }
 
-fn moved(start: [f32; 2], delta: egui::Vec2, unit: f32, snap: bool) -> [f32; 2] {
-    let step = if snap { 8. } else { 1. };
-    let axis =
-        |v: f32, d: f32, limit: f32| (((v + d / unit) / step).round() * step).clamp(-limit, limit);
+fn moved(start: [f32; 2], delta: egui::Vec2, unit: f32) -> [f32; 2] {
+    let axis = |v: f32, d: f32, limit: f32| (v + d / unit).round().clamp(-limit, limit);
     [
         axis(start[0], delta.x, 1366.),
         axis(start[1], delta.y, 768.),
@@ -47,7 +55,69 @@ fn moved(start: [f32; 2], delta: egui::Vec2, unit: f32, snap: bool) -> [f32; 2] 
 }
 
 impl Editor {
+    pub(super) fn preview_input(&mut self, ctx: &egui::Context, escape: bool) -> bool {
+        use egui::Key;
+        if self.full {
+            if escape || ctx.input(|i| i.key_pressed(Key::Tab) || i.key_pressed(Key::F4)) {
+                self.full = false;
+                ctx.request_repaint();
+            }
+            return true;
+        }
+        if ctx.memory(|m| m.any_popup_open()) {
+            return false;
+        }
+        if escape && self.comparing {
+            self.comparing = false;
+            return true;
+        }
+        if escape && self.confirm {
+            self.confirm = false;
+            return true;
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::F3)) {
+            self.comparing = !self.comparing;
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::F4)) {
+            self.full = true;
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn preview_results(&self, ctx: &egui::Context, layout: &InterfaceSettings) {
+        if !self.results || !self.full {
+            return;
+        }
+        let p = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("result-layout"),
+        ));
+        let screen = ctx.screen_rect();
+        p.rect_filled(screen, 0., Color32::from_rgb(21, 19, 32));
+        for (slot, r) in crate::results::workshop_frames(screen, layout) {
+            if layout.placement(slot).visible {
+                p.rect_filled(r, 5., Color32::from_rgb(57, 49, 78));
+                p.rect_stroke(r, 5., Stroke::new(1_f32, PINK), StrokeKind::Inside);
+                p.text(
+                    r.center(),
+                    Align2::CENTER_CENTER,
+                    slot.label(),
+                    FontId::proportional(17.),
+                    TEXT,
+                );
+            }
+        }
+        p.text(
+            screen.center_bottom() - egui::vec2(0., 24.),
+            Align2::CENTER_CENTER,
+            "Results layout · Esc to return",
+            FontId::proportional(15.),
+            TEXT,
+        );
+    }
     fn clear_selection(&mut self) {
+        self.file_error = None;
         self.name.clear();
         self.invalid = false;
         self.confirm = false;
@@ -77,25 +147,82 @@ impl Editor {
         }
     }
 
-    pub(super) fn show(&mut self, ui: &mut Ui, current: &mut InterfaceSettings) {
-        part(ui, "Interface Workshop", |ui| {
-            ui.label("Song Select");
-            let mut selected = None;
-            egui::ComboBox::from_id_salt("interface-set")
-                .selected_text(current.name())
-                .width(ui.available_width())
-                .show_ui(ui, |ui| {
+    /// Interface set choice, shared by the Interface section and the editor.
+    pub(super) fn choose(&mut self, ui: &mut Ui, current: &mut InterfaceSettings) {
+        let mut selected = None;
+        let row = form::dropdown(ui, "Interface set", current.name(), |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("interface-list")
+                .max_height(230. * overlay::unit(ui.ctx()))
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
                     for name in current.names() {
-                        if ui.selectable_label(current.name() == name, name).clicked() {
+                        if form::option(ui, name, current.name() == name, false) {
                             selected = Some(name.to_owned());
                         }
                     }
                 });
+        });
+        let default = InterfaceSettings::default();
+        if current.name() != default.name() && form::revert(ui, row, "Interface set") {
+            selected = Some(default.name().to_owned());
+        }
+        if let Some(name) = selected
+            && name != current.name()
+        {
             let before = current.clone();
-            if let Some(name) = selected {
-                current.select(&name);
-                self.clear_selection();
+            current.select(&name);
+            self.clear_selection();
+            self.pending = Some(before);
+            self.checkpoint(current);
+        }
+    }
+
+    pub(super) fn show(
+        &mut self,
+        ui: &mut Ui,
+        current: &mut InterfaceSettings,
+        saved: &InterfaceSettings,
+    ) {
+        form::group(ui, "Interface Workshop");
+        ui.horizontal_wrapped(|ui| {
+            let previous = self.results;
+            ui.selectable_value(&mut self.results, false, "Song Select");
+            ui.selectable_value(&mut self.results, true, "Results");
+            if self.results != previous {
+                self.drag = None;
+                self.slot = if self.results {
+                    Slot::ResultScore
+                } else {
+                    Slot::List
+                };
             }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.toggle_value(&mut self.comparing, "Compare saved · F3");
+            if ui
+                .button("Full preview · F4")
+                .on_hover_text("Escape or Tab to return")
+                .clicked()
+            {
+                self.full = true;
+            }
+        });
+        if self.comparing {
+            ui.colored_label(SECONDARY, format!("Saved layout · {}", saved.name()));
+            self.canvas(ui, &mut saved.clone());
+            return;
+        }
+        if !ui.ctx().wants_keyboard_input() && !ui.input(|i| i.pointer.primary_down()) {
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z)) {
+                self.history(current, false);
+            } else if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)) {
+                self.history(current, true);
+            }
+        }
+        self.choose(ui, current);
+        frame(ui, |ui| {
+            let before = current.clone();
             ui.colored_label(
                 SECONDARY,
                 if current.editable() {
@@ -104,7 +231,7 @@ impl Editor {
                         current.preset().label()
                     )
                 } else {
-                    "Protected preset · Create a copy to edit it.".into()
+                    "Protected preset · Editing creates a copy.".into()
                 },
             );
             ui.add(
@@ -114,6 +241,14 @@ impl Editor {
                     .desired_width(f32::INFINITY),
             );
             ui.horizontal_wrapped(|ui| {
+                if ui.button("Import…").clicked() {
+                    let result = transfer::import(current);
+                    self.clear_selection();
+                    self.file_error = result.err();
+                }
+                if ui.button("Export…").clicked() {
+                    self.file_error = transfer::export(current).err();
+                }
                 if ui.button("Create copy").clicked() {
                     if current.create(self.name.trim()) {
                         self.clear_selection();
@@ -134,6 +269,9 @@ impl Editor {
                     }
                 }
             });
+            if let Some(error) = &self.file_error {
+                ui.colored_label(PINK, error);
+            }
             if self.confirm {
                 ui.label(format!("Remove “{}” from this profile?", current.name()));
                 ui.horizontal(|ui| {
@@ -149,17 +287,18 @@ impl Editor {
             if self.invalid {
                 ui.colored_label(PINK, "Choose a unique name of 1–40 characters.");
             }
-            if current.editable() {
+            {
                 let mut priority = current.skin_priority();
-                toggle(ui, &mut priority, "Use skin artwork for beatmap panels");
+                if !self.results {
+                    toggle(ui, &mut priority, "Use skin artwork for beatmap panels");
+                }
                 if priority != current.skin_priority() {
+                    current.make_editable();
                     current.set_skin_priority(priority);
                 }
             }
             self.canvas(ui, current);
-            if current.editable() {
-                self.inspector(ui, current);
-            }
+            self.inspector(ui, current);
             if before != *current && self.pending.is_none() {
                 self.pending = Some(before);
             }
@@ -186,16 +325,85 @@ impl Editor {
     }
 
     fn inspector(&mut self, ui: &mut Ui, current: &mut InterfaceSettings) {
-        egui::ComboBox::from_id_salt("song-slot")
-            .selected_text(self.slot.label())
-            .show_ui(ui, |ui| {
-                for slot in Slot::ALL {
-                    ui.selectable_value(&mut self.slot, slot, slot.label());
-                }
-            });
+        ui.label("Layers");
+        ui.horizontal_wrapped(|ui| {
+            for &slot in if self.results {
+                Slot::RESULTS.as_slice()
+            } else {
+                Slot::ALL.as_slice()
+            } {
+                let ink = if current.placement(slot).visible {
+                    TEXT
+                } else {
+                    overlay::MUTED
+                };
+                ui.selectable_value(
+                    &mut self.slot,
+                    slot,
+                    egui::RichText::new(slot.label()).color(ink),
+                );
+            }
+        });
+        ui.separator();
+        ui.colored_label(PINK, self.slot.label());
         let mut p = current.placement(self.slot);
+        if !ui.ctx().wants_keyboard_input() && !ui.input(|i| i.pointer.primary_down()) {
+            let delta = ui.input(|i| {
+                let pressed = |key| if i.key_pressed(key) { 1. } else { 0. };
+                let step = if i.modifiers.shift { 10. } else { 1. };
+                egui::vec2(
+                    pressed(egui::Key::ArrowRight) - pressed(egui::Key::ArrowLeft),
+                    pressed(egui::Key::ArrowDown) - pressed(egui::Key::ArrowUp),
+                ) * step
+            });
+            if delta != egui::Vec2::ZERO {
+                p.offset = moved(p.offset, delta, 1.);
+            }
+        }
         toggle(ui, &mut p.visible, "Visible");
-        toggle(ui, &mut self.snap, "Snap drag to 8 units");
+        toggle(
+            ui,
+            &mut self.snap,
+            "Snap to edges and centres · Alt to bypass",
+        );
+        if self.slot != Slot::TopBar {
+            let previous = current.alignment(self.slot);
+            let mut custom = previous.is_some();
+            toggle(ui, &mut custom, "Custom anchor and origin");
+            let mut a = previous.unwrap_or(Alignment {
+                anchor: 4,
+                origin: 4,
+            });
+            if custom {
+                ui.horizontal_wrapped(|ui| {
+                    for (title, index) in [("Anchor", &mut a.anchor), ("Origin", &mut a.origin)] {
+                        ui.vertical(|ui| {
+                            ui.label(title);
+                            egui::Grid::new(title).spacing([3., 3.]).show(ui, |ui| {
+                                for i in 0..9 {
+                                    let fill = if *index == i { PINK } else { overlay::MUTED };
+                                    if ui
+                                        .add_sized([22., 22.], egui::Button::new("").fill(fill))
+                                        .clicked()
+                                    {
+                                        *index = i;
+                                    }
+                                    if i % 3 == 2 {
+                                        ui.end_row();
+                                    }
+                                }
+                            });
+                        });
+                    }
+                });
+            }
+            let next = custom.then_some(a);
+            if previous != next {
+                current.make_editable();
+                current.set_alignment(self.slot, next);
+            }
+        }
+        ui.colored_label(SECONDARY, "Arrow keys move 1 unit · Shift moves 10");
         ui.horizontal_wrapped(|ui| {
             for (label, x, limit) in [("X", 0, 1366.), ("Y", 1, 768.)] {
                 ui.label(label);
@@ -212,13 +420,17 @@ impl Editor {
                 .step_by(0.01),
         );
         if p != current.placement(self.slot) {
+            current.make_editable();
             current.set_placement(self.slot, p);
         }
         ui.horizontal_wrapped(|ui| {
             if ui.button("Reset component").clicked() {
-                current.set_placement(self.slot, Placement::default());
+                current.reset_component(self.slot);
             }
-            if ui.button("Reset layout").clicked() {
+            if ui
+                .add_enabled(current.editable(), egui::Button::new("Reset layout"))
+                .clicked()
+            {
                 current.reset();
             }
         });
@@ -227,27 +439,31 @@ impl Editor {
     fn canvas(&mut self, ui: &mut Ui, current: &mut InterfaceSettings) {
         let screen = ui.ctx().screen_rect();
         let scale = (ui.available_width() / screen.width())
-            .min(210. / screen.height())
+            .min(270. * overlay::unit(ui.ctx()) / screen.height())
             .max(0.001);
         let (area, response) =
             ui.allocate_exact_size(screen.size() * scale, Sense::click_and_drag());
         let bar = current.placement(Slot::TopBar);
         let height = topbar::selection_height(ui.ctx(), bar);
-        let frames = song_select::frames(screen, height, current);
-        let rects = frames
-            .into_iter()
-            .chain([(Slot::TopBar, topbar::bar_rect(screen, height, bar))])
-            .map(|(slot, r)| {
-                (
-                    slot,
-                    Rect::from_min_size(area.min + (r.min - screen.min) * scale, r.size() * scale),
-                )
-            });
+        let frames = if self.results {
+            crate::results::workshop_frames(screen, current).to_vec()
+        } else {
+            let mut list = song_select::frames(screen, height, current).to_vec();
+            list.push((Slot::TopBar, topbar::bar_rect(screen, height, bar)));
+            list
+        };
+        let rects = frames.into_iter().map(|(slot, r)| {
+            (
+                slot,
+                Rect::from_min_size(area.min + (r.min - screen.min) * scale, r.size() * scale),
+            )
+        });
+        let rects: Vec<_> = rects.collect();
         let paint = ui.painter().with_clip_rect(ui.clip_rect().intersect(area));
         paint.rect_filled(area, 3., Color32::from_rgb(21, 19, 32));
         let pointer = ui.input(|i| i.pointer.press_origin());
         let mut target = None;
-        for (slot, rect) in rects {
+        for &(slot, rect) in &rects {
             if !current.placement(slot).visible {
                 continue;
             }
@@ -272,7 +488,7 @@ impl Editor {
                 );
             }
         }
-        if !current.editable() {
+        if self.comparing {
             return;
         }
         if (response.clicked() || response.drag_started())
@@ -286,13 +502,33 @@ impl Editor {
                 (self.drag, pointer, response.interact_pointer_pos())
         {
             let mut p = current.placement(self.slot);
-            p.offset = moved(
-                start,
-                pos - origin,
-                (area.width() / 1366.).min(area.height() / 768.),
-                self.snap,
-            );
-            current.set_placement(self.slot, p);
+            let unit = (area.width() / 1366.).min(area.height() / 768.).max(0.001);
+            let mut delta = pos - origin;
+            if self.snap
+                && !ui.input(|i| i.modifiers.alt)
+                && let Some((_, rect)) = rects.iter().find(|(slot, _)| *slot == self.slot)
+            {
+                let prior = egui::Vec2::from(p.offset) - egui::Vec2::from(start);
+                let moving = rect.translate(delta - prior * unit);
+                let targets = rects
+                    .iter()
+                    .filter(|(slot, _)| *slot != self.slot && current.placement(*slot).visible)
+                    .map(|(_, r)| *r);
+                let (correction, guides) =
+                    guides::snap(moving, std::iter::once(area).chain(targets));
+                delta += correction;
+                if let Some(x) = guides[0] {
+                    paint.vline(x, area.y_range(), Stroke::new(1_f32, PINK));
+                }
+                if let Some(y) = guides[1] {
+                    paint.hline(area.x_range(), y, Stroke::new(1_f32, PINK));
+                }
+            }
+            p.offset = moved(start, delta, unit);
+            if p != current.placement(self.slot) {
+                current.make_editable();
+                current.set_placement(self.slot, p);
+            }
         }
         if !response.dragged() {
             self.drag = None;
@@ -305,9 +541,41 @@ mod tests {
     use super::*;
     use egui::vec2;
     #[test]
-    fn drag_uses_reference_coordinates_and_optional_snap() {
-        assert_eq!(moved([0., 0.], vec2(5., -6.), 0.5, true), [8., -16.]);
-        assert_eq!(moved([0., 0.], vec2(5., -6.), 0.5, false), [10., -12.]);
+    fn drag_uses_reference_coordinates_and_clamps_to_limits() {
+        assert_eq!(moved([0., 0.], vec2(5., -6.), 0.5), [10., -12.]);
+        assert_eq!(moved([1365., -760.], vec2(5., -6.), 0.5), [1366., -768.]);
+    }
+
+    #[test]
+    fn full_preview_leaves_comparison_and_draft_intact_until_second_escape() {
+        let ctx = egui::Context::default();
+        let mut editor = Editor::default();
+        let frame = |editor: &mut Editor, key: egui::Key| {
+            let mut hidden = false;
+            let _ = ctx.run(
+                egui::RawInput {
+                    events: vec![egui::Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    }],
+                    ..Default::default()
+                },
+                |ctx| hidden = editor.preview_input(ctx, key == egui::Key::Escape),
+            );
+            hidden
+        };
+        assert!(!frame(&mut editor, egui::Key::F3));
+        assert!(editor.comparing);
+        assert!(frame(&mut editor, egui::Key::F4));
+        assert!(editor.full);
+        assert!(frame(&mut editor, egui::Key::Escape));
+        assert!(!editor.full && editor.comparing);
+        assert!(frame(&mut editor, egui::Key::Escape));
+        assert!(!editor.comparing);
+        assert!(!frame(&mut editor, egui::Key::Escape));
     }
 
     #[test]

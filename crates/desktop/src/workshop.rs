@@ -2,7 +2,7 @@
 //! consumes live inputs, starts audio or writes to the score store.
 pub(super) mod check;
 mod inventory;
-pub(crate) use inventory::select_skin;
+pub(crate) use inventory::{choices, edit_label, index_skins, restore_hidden, select_skin};
 #[cfg(test)]
 mod tests;
 
@@ -42,6 +42,8 @@ struct Designs {
     layout: Option<PathBuf>,
     prefer_skin: bool,
     skins: BTreeMap<String, SkinDraft>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    versions: BTreeMap<String, BTreeMap<String, (Sources, Option<String>)>>,
 }
 fn source_key(path: Option<&Path>) -> String {
     path.map_or_else(
@@ -170,6 +172,8 @@ struct Timeline {
 impl Timeline {
     fn snapshot<'a>(&'a self, game: &'a Game, objects: &'a [Object]) -> GameplaySnapshot<'a> {
         GameplaySnapshot {
+            mods: self.chart.mods,
+            config: &self.chart.config,
             settings: &self.settings,
             stats: &game.stats,
             replay: true,
@@ -254,7 +258,7 @@ impl Head {
                     ..self.game.input
                 },
             );
-            self.game.sounds.clear();
+            self.game.clear_sounds();
             if tick < target {
                 self.game.prepare_objects(chart, time);
                 visuals.advance(
@@ -316,6 +320,7 @@ impl Loaded {
             "Choose a Legacy skin with scorebar-bg.png to edit its artwork.".to_owned();
         let mut editor = skin.and_then(|p| Editor::open(p).map_err(|e| editor_error = e).ok());
         let mut panel = Panel::default();
+        panel.versions = saved.versions.get(&key).cloned().unwrap_or_default();
         if let (Some(e), Some(recipe)) = (&mut editor, saved.recipe(&key)) {
             if let Err(msg) = e.restore(recipe) {
                 panel.message = format!("{msg} Save to replace the old recipe.");
@@ -334,6 +339,9 @@ impl Loaded {
             .map(|p| p.to_string_lossy().trim().to_owned())
             .unwrap_or_else(|| "Built-in Argon".into());
         panel.export_name = "Ritsu edit".into();
+        if let Some(path) = skin.filter(|_| editor.is_none()) {
+            panel.remember_source(path);
+        }
         panel.report = visuals.diagnostic();
 
         Ok(Self {
@@ -357,22 +365,37 @@ impl Session {
             .files
             .get(index)
             .ok_or("Select a difficulty first")?;
-        let (chart, map) = if let Some(store) = &app.lib.linked {
+        let record = app
+            .lib
+            .has(index)
+            .then(|| app.lib.read_id(&app.lib.ids[index], f64::MAX))
+            .transpose()?;
+        let config = record
+            .as_ref()
+            .map(Record::config)
+            .transpose()?
+            .unwrap_or_else(|| ritsu_contracts::advanced::NONE.clone());
+        let (chart, map) = if let Some(store) = app.lib.linked_for(index) {
             (
-                Chart::load_with_media(
+                Chart::load_with_config(
                     &store.resolve(file)?,
                     Some((PathBuf::new(), app.lib.covers[index].clone())),
+                    &config,
                 )?,
                 None,
             )
         } else {
-            (Chart::load(file)?, file.parent().map(Path::to_owned))
+            (
+                Chart::load_with_config(file, None, &config)?,
+                file.parent().map(Path::to_owned),
+            )
         };
         if app.lib.ids[index] != chart.id {
             return Err("Map changed. Reopen its folder.".into());
         }
-        let recorded = if app.lib.has(index) {
-            Some(app.lib.read(&chart)?.frames)
+        let recorded = if let Some(record) = record {
+            record.validate(&chart.id, chart.info.duration_ms)?;
+            Some(record.frames)
         } else {
             None
         };
@@ -519,6 +542,42 @@ impl Session {
         Ok(v)
     }
 
+    fn save_version(&mut self, name: String) -> Result<(), String> {
+        if name.trim().is_empty()
+            || name.chars().count() > 48
+            || name.chars().any(char::is_control)
+            || self
+                .panel
+                .versions
+                .keys()
+                .any(|v| v.to_lowercase() == name.to_lowercase())
+        {
+            return Err("Choose a unique version name".into());
+        }
+        if Designs::read(&self.root)? != self.saved {
+            return Err("Workshop changed on disk. Reopen before saving.".into());
+        }
+        self.sources.edits.validate()?;
+        if let Some(editor) = &self.editor {
+            editor.verify_source()?;
+        }
+        self.build(false)?;
+        let version = (
+            self.sources.clone(),
+            self.editor.as_ref().map(|e| e.recipe()),
+        );
+        let mut document = self.saved.clone();
+        document
+            .versions
+            .entry(self.key.clone())
+            .or_default()
+            .insert(name.clone(), version.clone());
+        document.persist(&self.root)?;
+        self.saved = document;
+        self.panel.message = format!("Saved version {name}");
+        self.panel.versions.insert(name, version);
+        Ok(())
+    }
     fn save(&mut self, ui: &mut ritsu_client::Client) -> Result<(), String> {
         self.sources.edits.validate()?;
         if Designs::read(&self.root)? != self.saved {
@@ -560,10 +619,12 @@ impl Session {
                 .map_err(|e| e.to_string())?
                 .as_millis();
             let file = dir.join(format!("Ritsu-{now}.osk"));
-            self.editor
-                .as_ref()
-                .ok_or("No scorebar")?
-                .export(&file, self.panel.export_name.trim())?;
+            self.panel.export_legacy(
+                self.skin.as_deref().ok_or("Choose a Legacy skin first.")?,
+                self.editor.as_ref(),
+                &self.sources,
+                &file,
+            )?;
             self.panel.message = format!("Exported {}", file.display());
         } else {
             #[cfg(windows)]
@@ -610,6 +671,9 @@ impl Session {
                 can_drag,
             },
         );
+        if let Some(name) = self.panel.save_version.take() {
+            self.save_version(name)?;
+        }
         let switch = self.panel.switch_skin.take();
         let added = self.panel.browse_skin.take();
         if std::mem::take(&mut self.panel.refresh_skins) || added.is_some() {

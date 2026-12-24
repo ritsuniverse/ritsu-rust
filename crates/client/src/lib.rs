@@ -42,6 +42,7 @@ fn disabled_cache() -> &'static DisabledCache {
 }
 
 mod background;
+mod catalogue;
 pub use background::PreparedBackground;
 pub mod fragments;
 mod gameplay;
@@ -53,26 +54,41 @@ pub use skin::{
     Component, ComponentData, ComponentEdits, Provider, SkinArchive, SkinOptions, SkinReport,
 };
 mod carousel;
+mod collections;
 pub mod controls;
 mod intermission;
+pub mod native_play;
+pub use intermission::pause_menu;
 mod launch;
 mod library;
 pub use launch::Response as LaunchResponse;
+pub use library::SavedSearches;
+mod commands;
 mod menu;
+mod mod_picker;
 pub mod performance;
 mod preferences;
+pub use preferences::choose_profile_image;
 mod presentation;
 mod replay;
-mod results;
+pub use replay::Playback;
+pub mod results;
 mod scene;
+mod score_details;
 mod settings;
 pub use settings::shortcuts;
 mod skin;
 pub use skin::select as select_skin;
+mod media;
+mod mode_select;
+mod queue;
+mod queue_panel;
+mod ranked;
 mod song_select;
 mod status;
 mod theme;
 mod topbar;
+pub use media::{Transport, next_track};
 pub use theme::{field, game_field};
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Ui, vec2};
@@ -81,12 +97,23 @@ use theme::*;
 
 #[derive(Default)]
 pub struct Client {
+    pub(crate) mode: mode_select::ModeSelect,
+    catalogue: catalogue::Panel,
+    ranked: ranked::Panel,
     menu: menu::Menu,
     home: bool,
     search: String,
+    collections: collections::Manager,
+    result_collections: results::Picker,
     search_index: library::SearchIndex,
+    picker: mod_picker::Picker,
+    presets: Vec<ritsu_contracts::presets::Preset>,
+    preset_status: Option<String>,
     data_source: library::DataSourceDialog,
+    media: media::Media,
+    queue: queue::State,
     song: song_select::State,
+    scores: score_details::State,
     themed: bool,
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
@@ -120,6 +147,37 @@ impl Client {
             replay,
         )
     }
+    pub fn select_ruleset(
+        &mut self,
+        mode: ritsu_contracts::profiles::Ruleset,
+        mods: u32,
+        options: &'static [(u32, &'static str)],
+    ) {
+        if self.mode.ruleset != mode {
+            self.home = false;
+            self.song.changed_mode();
+            self.picker = Default::default();
+            self.close_score_details();
+        }
+        self.mode.ruleset = mode;
+        self.mode.mods = mods;
+        self.mode.options = options;
+    }
+    pub fn is_home(&self) -> bool {
+        self.home
+    }
+    pub fn player_name(&self) -> String {
+        self.settings.local.profile_name().into()
+    }
+    pub fn reveal_map(&mut self) {
+        self.home = false;
+        self.search.clear();
+        self.search_index.show_all();
+        self.queue.open = false;
+        self.data_source.open = false;
+        self.song = Default::default();
+        self.close_score_details();
+    }
     pub fn home(&mut self) {
         self.home = true;
     }
@@ -138,6 +196,22 @@ impl Client {
 
     fn browse(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         use topbar::Destination;
+        if self.ranked_open() {
+            self.show_ranked(ctx, view, action);
+            return;
+        }
+        if self.catalogue_open() {
+            self.catalogue.show(ctx, action, view);
+            if let Action::Select(index) = action {
+                self.reveal_difficulty(*index);
+            }
+            return;
+        }
+        if self.collections_open() {
+            self.selection(ctx, view, &mut Action::None);
+            self.collection_dialog(ctx, view, action);
+            return;
+        }
         let title = view
             .maps
             .get(view.selected)
@@ -147,16 +221,36 @@ impl Client {
         } else {
             Destination::Select
         };
-        topbar::preferences(ctx, view.settings, self.settings.local.profile_name());
+        topbar::preferences(
+            ctx,
+            view.settings,
+            self.settings.local.profile_name(),
+            self.profile_summary(),
+        );
         self.menu.motion = view.settings.menu_motion;
         self.menu.tips = view.settings.menu_tips;
         self.menu.parallax = view.settings.menu_parallax;
         let blocked = self.settings_open()
+            || self.queue.open
             || self.song.modal()
             || self.data_source.open
             || self.menu.confirming_exit();
         let popup = topbar::is_open(ctx);
-        let mut next = topbar::show(ctx, current, title, !blocked);
+        self.observe_error(view.error);
+        self.observe_music(view);
+        let mut player_action = Action::None;
+        let mut next = topbar::with_panel(
+            ctx,
+            current,
+            title,
+            !blocked,
+            Some(media::Panel {
+                media: &mut self.media,
+                view,
+                action: &mut player_action,
+            }),
+            self.mode.ruleset,
+        );
         if self.home {
             let enabled = !self.settings_open()
                 && !self.data_source.open
@@ -164,9 +258,15 @@ impl Client {
                 && !topbar::is_open(ctx)
                 && next == Destination::None;
             match self.menu.show(ctx, enabled) {
+                menu::Choice::SkinWorkshop => next = Destination::Workshop,
+                menu::Choice::InterfaceWorkshop => next = Destination::InterfaceEditor,
+                menu::Choice::Queue => next = Destination::Queue,
+                menu::Choice::Collections => next = Destination::Collections,
+                menu::Choice::Catalogue => next = Destination::Catalogue,
                 menu::Choice::Settings => next = Destination::Settings,
                 menu::Choice::Play => next = Destination::Select,
 
+                menu::Choice::Editor => *action = Action::BeatmapEditor,
                 menu::Choice::None => {}
             }
             if let Some(error) = view.error {
@@ -184,20 +284,49 @@ impl Client {
                 && !popup
                 && !topbar::is_open(ctx)
                 && !ctx.wants_keyboard_input()
+                && !ctx.memory(|m| m.any_popup_open())
                 && ctx.input(|i| i.key_pressed(Key::Escape))
             {
                 next = Destination::Home;
             }
             self.selection(ctx, view, action);
         }
+        if let Action::Select(index) = player_action {
+            *action = Action::Select(index);
+        }
         match next {
+            Destination::Ranked => self.open_ranked(),
+            Destination::Queue => self.open_queue(),
+            Destination::Collections => self.open_collections(),
+            Destination::Catalogue => self.open_catalogue(),
+            Destination::Profiles => *action = Action::PlayerProfile,
             Destination::Home => self.home = true,
             Destination::Select => self.home = false,
+            Destination::Standard => {
+                self.home = false;
+                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Osu);
+            }
+            Destination::Catch => {
+                self.home = false;
+                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Catch);
+            }
+            Destination::Mania => {
+                self.home = false;
+                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Mania);
+            }
+            Destination::Taiko => {
+                self.home = false;
+                *action = Action::ChooseMode(ritsu_contracts::profiles::Ruleset::Taiko);
+            }
             Destination::Settings => self.open_settings(view.settings),
             Destination::Workshop if view.lazer_busy || view.maps.get(view.selected).is_none() => {
                 self.home = false
             }
             Destination::Workshop => *action = Action::Workshop,
+            Destination::InterfaceEditor => {
+                self.open_settings(view.settings);
+                self.settings.open_interface();
+            }
             Destination::None => {}
         }
     }
@@ -241,12 +370,20 @@ impl Client {
         }
         ready
     }
+    pub fn first_run_setup(&mut self, current: &ritsu_contracts::Settings) {
+        self.open_settings(current);
+        self.settings.begin_setup(true);
+    }
+
     pub fn open_settings(&mut self, current: &ritsu_contracts::Settings) {
         self.settings.open(current);
     }
 
     pub fn profile_gpu(&self) -> bool {
         self.settings.gpu
+    }
+    pub fn precalc_status(&mut self) -> &mut ritsu_contracts::PrecalcStatus {
+        &mut self.settings.precalc
     }
     pub fn profiler_status(&mut self) -> &mut ritsu_contracts::ProfileStatus {
         &mut self.settings.status
@@ -261,6 +398,9 @@ impl Client {
     pub fn settings_transition(&mut self, ctx: &Context) {
         self.settings.closing(ctx);
     }
+    pub fn set_skin_choices(&mut self, skins: Vec<ritsu_contracts::SkinChoice>) {
+        self.settings.skins = skins;
+    }
     pub fn settings_open(&self) -> bool {
         self.settings.is_open()
     }
@@ -272,7 +412,24 @@ impl Client {
             self.themed = true;
         }
 
+        if view.screen == Screen::Results && self.result_collections.open && !self.settings_open() {
+            underlay(ctx, || self.screen(ctx, view));
+            return self
+                .result_collections
+                .show(ctx, view, &self.search_index.named);
+        }
+        if view.screen != Screen::Results {
+            self.result_collections = Default::default();
+        }
+        if view.screen == Screen::Select && self.scores.open.is_some() {
+            underlay(ctx, || self.screen(ctx, view));
+            return self.show_score_details(ctx, view);
+        }
         if self.settings_open() {
+            let home = self.home;
+            if self.settings.interface_open() {
+                self.home = false;
+            }
             underlay(ctx, || {
                 // The draft is shared for the duration of this draw only.
                 // Drop it before editing so Arc::make_mut can reuse the allocation.
@@ -291,6 +448,7 @@ impl Client {
                     self.screen(ctx, view);
                 }
             });
+            self.home = home;
             return self.settings_layer(ctx, view, view.screen == Screen::Select);
         }
         let action = self.screen(ctx, view);
@@ -314,6 +472,9 @@ impl Client {
         } else if self.settings.skin != self.game.skin.name {
             self.settings.skin.clone_from(&self.game.skin.name);
         }
+        if let Some(action) = self.settings.show_setup(ctx, view) {
+            return action;
+        }
         if self.data_source.open {
             underlay(ctx, || {
                 self.settings.show(ctx, view.settings);
@@ -323,6 +484,12 @@ impl Client {
             return action;
         }
         let action = self.settings.show(ctx, view.settings);
+        if let Some(index) = self.settings.local.details.take() {
+            self.score_details(index);
+        }
+        if std::mem::take(&mut self.settings.local.setup_requested) {
+            self.settings.begin_setup(false);
+        }
         if std::mem::take(&mut self.settings.manage) {
             self.data_source.open();
         }
@@ -334,7 +501,25 @@ impl Client {
         match view.screen {
             Screen::Select => {
                 self.game.reset();
-                self.browse(ctx, view, &mut action);
+                if !self.home
+                    && !self.settings_open()
+                    && !self.data_source.open
+                    && !self.song.modal()
+                    && !self.collections_open()
+                    && !self.catalogue_open()
+                    && !self.ranked_open()
+                    && !topbar::is_open(ctx)
+                    && !ctx.wants_keyboard_input()
+                    && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab))
+                {
+                    self.queue.open = !self.queue.open;
+                }
+                if self.queue.open {
+                    underlay(ctx, || self.browse(ctx, view, &mut Action::None));
+                    action = self.queue_panel(ctx, view);
+                } else {
+                    self.browse(ctx, view, &mut action);
+                }
             }
             Screen::Playing | Screen::Paused => {
                 if view.screen == Screen::Playing && !view.replay {
@@ -359,12 +544,34 @@ impl Client {
                 self.game.reset();
                 self.heading
                     .update_cover(ctx, view.cover, view.library_revision);
-                results::show(ctx, view, &mut action, &mut self.heading);
+                let report = self
+                    .scores
+                    .report
+                    .as_ref()
+                    .filter(|_| !view.replay && !view.failed);
+                results::show(
+                    ctx,
+                    view,
+                    &mut action,
+                    &mut self.heading,
+                    report,
+                    &mut self.result_collections.open,
+                );
             }
         }
         action
     }
 }
+/// The scene is in Background. Draw passive overlays in one ordered list
+/// above it, below the Foreground settings drawer and its popups. Within
+/// the same order egui drains unregistered painters *after* regular Areas.
+pub fn screen_overlay(ctx: &Context) -> egui::Painter {
+    ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Middle,
+        egui::Id::new("screen-overlay"),
+    ))
+}
+
 /// Keep clocks, viewport, layout and resource uploads live while routing all
 /// pointer, text, wheel and keyboard input exclusively to the overlay.
 pub fn underlay<T>(ctx: &Context, draw: impl FnOnce() -> T) -> T {
@@ -442,6 +649,51 @@ pub fn retry_key(s: &ritsu_contracts::Settings) -> Key {
     }
 }
 
+impl Client {
+    pub fn set_presets(
+        &mut self,
+        list: Vec<ritsu_contracts::presets::Preset>,
+        message: Option<String>,
+    ) {
+        self.presets = list;
+        self.preset_status = message;
+    }
+    pub fn preset_message(&mut self, message: String) {
+        self.preset_status = Some(message);
+    }
+}
+
+pub fn editor_audio_source() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new()
+        .add_filter("Audio", &["mp3", "ogg", "wav", "flac"])
+        .pick_file()
+}
+pub fn editor_export_destination() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new()
+        .add_filter("Beatmap", &["osz"])
+        .set_file_name("beatmap.osz")
+        .save_file()
+}
+pub fn ruleset_replay_source() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Watch a replay")
+        .add_filter("Replay", &["osr", "orr"])
+        .pick_file()
+}
+
+pub fn replay_destination() -> Option<std::path::PathBuf> {
+    let mut path = rfd::FileDialog::new()
+        .set_title("Export replay · choose a new .osr or .orr file")
+        .add_filter("osu! replay", &["osr"])
+        .add_filter("Optimised Ritsu Replay", &["orr"])
+        .set_file_name("replay")
+        .save_file()?;
+    if path.extension().is_none() {
+        path.set_extension("osr");
+    }
+    Some(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -474,6 +726,10 @@ mod tests {
         };
         let objects = [
             Object {
+                index: 0,
+                combo_start: 0.,
+                decoy: None,
+                flick: None,
                 pos: [100.0, 100.0],
                 start: 1000.0,
                 end: 1000.0,
@@ -483,6 +739,10 @@ mod tests {
                 kind: Kind::Circle,
             },
             Object {
+                index: 0,
+                combo_start: 0.,
+                decoy: None,
+                flick: None,
                 pos: [200.0, 200.0],
                 start: 2000.0,
                 end: 3000.0,
@@ -496,6 +756,10 @@ mod tests {
                 },
             },
             Object {
+                index: 0,
+                combo_start: 0.,
+                decoy: None,
+                flick: None,
                 pos: [256.0, 192.0],
                 start: 4000.0,
                 end: 5000.0,
@@ -536,9 +800,12 @@ mod tests {
                     stats: &stats,
                     replay: false,
                     can_replay: true,
+                    review: &Default::default(),
                     replay_speed: 1.,
                     replay_duration_ms: 5000.,
                     mods: 0,
+                    score_multiplier: 1.,
+                    config: &ritsu_contracts::advanced::NONE,
                     error: None,
                     time_ms,
                     first_hit_ms: 2000.0,

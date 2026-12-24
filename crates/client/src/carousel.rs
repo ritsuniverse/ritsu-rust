@@ -2,12 +2,14 @@
 //! Keep collapsed coordinates so changing selection never rebuilds the list.
 use crate::library::SearchIndex;
 use crate::menu::{animate, out_quint};
+use crate::presentation::stable::motion as classic;
 use egui::{Key, Rect, Ui, pos2, vec2};
 use ritsu_contracts::{Action, MapInfo, View};
 use std::collections::HashMap;
 use std::ops::Range;
 
 mod paint;
+mod thumbnails;
 pub(super) use paint::star_color;
 
 const SET: f32 = 62.;
@@ -15,6 +17,7 @@ const DIFF: f32 = 43.;
 const GROUP: f32 = 34.;
 
 struct Set {
+    folded: bool,
     y: f32,
     group: Option<usize>,
     maps: Range<usize>,
@@ -22,6 +25,7 @@ struct Set {
 
 #[derive(Default)]
 struct Layout {
+    stable: bool,
     sets: Vec<Set>,
     order: Vec<usize>,
     positions: Vec<Option<usize>>,
@@ -29,8 +33,19 @@ struct Layout {
 }
 
 impl Layout {
+    #[cfg(test)]
     fn build(maps: &[MapInfo], matches: &[usize], groups: &[(String, Range<usize>)]) -> Self {
+        Self::arrange(maps, matches, groups, false, false)
+    }
+    fn arrange(
+        maps: &[MapInfo],
+        matches: &[usize],
+        groups: &[(String, Range<usize>)],
+        stable: bool,
+        individual: bool,
+    ) -> Self {
         let mut layout = Self {
+            stable,
             positions: vec![None; maps.len()],
             ..Default::default()
         };
@@ -49,7 +64,10 @@ impl Layout {
                 .map(|_| group);
             if heading.is_some() {
                 lookup.clear();
-                layout.height += GROUP;
+                layout.height += if stable { 77. } else { GROUP };
+            }
+            if individual {
+                lookup.clear();
             }
             let m = &maps[id];
             let key = match m.catalogue.set_id.as_deref() {
@@ -64,11 +82,12 @@ impl Layout {
             let set = *lookup.entry(key).or_insert_with(|| {
                 let set = layout.sets.len();
                 layout.sets.push(Set {
+                    folded: false,
                     y: layout.height,
                     group: heading,
                     maps: 0..0,
                 });
-                layout.height += SET;
+                layout.height += if stable { 77. } else { SET };
                 set
             });
             grouped.push((set, id));
@@ -89,6 +108,32 @@ impl Layout {
         layout
     }
 
+    // Retain every original index for keyboard navigation, but represent each
+    // folded group with one header in the virtualised list.
+    fn fold(&mut self, active: Option<usize>) {
+        let pitch = if self.stable { 77. } else { SET };
+        let header = if self.stable { 77. } else { GROUP };
+        let mut current = None;
+        self.height = 0.;
+        let mut rows: Vec<Set> = Vec::new();
+        for mut set in std::mem::take(&mut self.sets) {
+            if set.group.is_some() {
+                current = set.group;
+                self.height += header;
+            }
+            set.folded = current.is_some() && current != active;
+            if set.folded && set.group.is_none() {
+                rows.last_mut().unwrap().maps.end = set.maps.end;
+                continue;
+            }
+            set.y = self.height;
+            if !set.folded {
+                self.height += pitch;
+            }
+            rows.push(set);
+        }
+        self.sets = rows;
+    }
     fn selection(&self, id: usize) -> Option<(usize, usize)> {
         let pos = (*self.positions.get(id)?)?;
         Some((self.sets.partition_point(|s| s.maps.end <= pos), pos))
@@ -134,23 +179,33 @@ impl Layout {
         }
     }
 
+    fn extra(&self, open: Option<usize>) -> f32 {
+        open.map_or(0., |i| {
+            if self.stable {
+                (self.sets[i].maps.len() - 1) as f32 * 77.
+            } else {
+                self.sets[i].maps.len() as f32 * DIFF
+            }
+        })
+    }
     fn visible(
         &self,
         open: Option<usize>,
         top: f32,
         bottom: f32,
     ) -> impl Iterator<Item = (usize, &Set, f32)> {
-        let extra = open.map_or(0., |i| self.sets[i].maps.len() as f32 * DIFF);
-        let boundary = open.map_or(f32::INFINITY, |i| self.sets[i].y + SET);
-        let start = self
-            .sets
-            .partition_point(|s| s.y + SET + if s.y + SET >= boundary { extra } else { 0. } <= top);
+        let pitch = if self.stable { 77. } else { SET };
+        let extra = self.extra(open);
+        let boundary = open.map_or(f32::INFINITY, |i| self.sets[i].y + pitch);
+        let start = self.sets.partition_point(|s| {
+            s.y + pitch + if s.y + pitch >= boundary { extra } else { 0. } <= top
+        });
         self.sets
             .iter()
             .enumerate()
             .skip(start)
             .map(move |(i, s)| (i, s, s.y + if s.y >= boundary { extra } else { 0. }))
-            .take_while(move |(_, _, y)| *y < bottom + GROUP)
+            .take_while(move |(_, _, y)| *y < bottom + if self.stable { 77. } else { GROUP })
     }
 }
 
@@ -160,11 +215,17 @@ fn rating(map: &MapInfo) -> f64 {
 
 #[derive(Default)]
 pub(crate) struct Carousel {
-    generation: Option<(u64, u64)>,
+    generation: Option<(u64, u64, bool)>,
+    active_group: Option<usize>,
+    all_groups: bool,
+    thumbs: thumbnails::Cache,
     layout: Layout,
     offset: f32,
     scale: f32,
     pending_reveal: bool,
+    hovered_y: Option<f32>,
+    clicked: Option<(usize, f64)>,
+    viewport_height: f32,
     destination: Option<f32>,
 }
 
@@ -180,11 +241,33 @@ impl Carousel {
         skin: &mut crate::skin::Skin,
         cover: Option<crate::presentation::lazer::Cover>,
     ) -> Action {
-        let version = (view.library_revision, index.generation());
-        let changed = self.generation != Some(version);
+        let stable = view.settings.interface.preset() == ritsu_contracts::interface::Preset::Stable;
+        let individual = index.individual();
+        let version = (view.library_revision, index.generation(), stable);
+        let switched = self.generation.is_none_or(|v| v.2 != stable);
+        self.thumbs.poll(ui.ctx(), view.library_revision as u32);
+        let all = view.settings.expand_all_groups;
+        let active = index.position(view.selected).and_then(|pos| {
+            let g = index.groups().partition_point(|(_, r)| r.end <= pos);
+            index.groups().get(g).map(|_| g)
+        });
+        let changed = self.generation != Some(version)
+            || self.all_groups != all
+            || (!all && self.active_group != active);
+        self.active_group = active;
+        self.all_groups = all;
         if changed {
             self.generation = Some(version);
-            self.layout = Layout::build(view.maps, &index.matches, index.groups());
+            self.layout = Layout::arrange(
+                view.maps,
+                &index.matches,
+                index.groups(),
+                stable,
+                individual,
+            );
+            if !all && !index.groups().is_empty() {
+                self.layout.fold(active);
+            }
         }
         let layout = &self.layout;
         let selected = layout.selection(view.selected);
@@ -207,10 +290,14 @@ impl Carousel {
             self.pending_reveal |= reveal;
             return keyboard(ui);
         }
-        let reveal = std::mem::take(&mut self.pending_reveal) || reveal;
-        let scale = (bounds.width() / 605.)
-            .min(bounds.height() / 510.)
-            .max(0.55);
+        let reveal = std::mem::take(&mut self.pending_reveal) || reveal || switched;
+        let scale = if stable {
+            bounds.width() / 640.
+        } else {
+            (bounds.width() / 605.)
+                .min(bounds.height() / 510.)
+                .max(0.55)
+        };
         if layout.sets.is_empty() {
             let label = if view.lazer_busy {
                 "Loading beatmaps…"
@@ -235,30 +322,52 @@ impl Carousel {
         let background = skin
             .selection(interface.skin_priority())
             .image(ui.ctx(), crate::select_skin::Part::Panel);
-        let stable = interface.preset() == ritsu_contracts::interface::Preset::Stable;
-        let kind = (!stable && background.is_none())
+
+        let kind = (stable || background.is_none())
             .then(|| crate::presentation::lazer::Type::new(ui.ctx()));
-        let open = selected.map(|(i, _)| i);
-        let height = layout.height + open.map_or(0., |i| layout.sets[i].maps.len() as f32 * DIFF);
+        let open = selected.filter(|_| !individual).map(|(i, _)| i);
+        let focus = selected.filter(|_| stable).map(|(i, pos)| {
+            let set = &layout.sets[i];
+            set.y + (pos - set.maps.start) as f32 * 77.
+        });
+        // The end rows must have the same room to centre as any other row.
+        let margin =
+            (bounds.height() * 0.5 - if stable { 38.5 } else { DIFF * 0.5 } * scale).max(0.);
+        let height = layout.height + layout.extra(open) + if focus.is_some() { 32. } else { 0. };
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt("songs")
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
             .auto_shrink([false, false]);
-        if self.scale > 0. && self.scale != scale {
+        if self.scale > 0. && (self.scale != scale || self.viewport_height != bounds.height()) {
             let ratio = scale / self.scale;
-            self.offset *= ratio;
-            self.destination = self.destination.map(|target| target * ratio);
+            self.offset =
+                (self.offset - self.viewport_height * 0.5) * ratio + bounds.height() * 0.5;
+            self.destination = self.destination.map(|target| {
+                (target - self.viewport_height * 0.5) * ratio + bounds.height() * 0.5
+            });
             scroll = scroll.vertical_scroll_offset(self.offset);
         }
         self.scale = scale;
+        self.viewport_height = bounds.height();
         if reveal {
             let center = selected.map_or(0., |(i, pos)| {
                 let set = &layout.sets[i];
-                set.y + SET + (pos - set.maps.start) as f32 * DIFF + DIFF / 2.
+                if stable {
+                    set.y + (pos - set.maps.start) as f32 * 77. + 54.5
+                } else {
+                    if individual {
+                        return set.y + SET / 2.;
+                    }
+                    set.y + SET + (pos - set.maps.start) as f32 * DIFF + DIFF / 2.
+                }
             });
-            let target = (center * scale - bounds.height() * 0.5)
-                .clamp(0., (height * scale - bounds.height()).max(0.));
+            let target = (margin + center * scale - bounds.height() * 0.5)
+                .clamp(0., (height * scale + 2. * margin - bounds.height()).max(0.));
             // Do not fly through a whole library on a random or filtered jump.
-            if changed || (self.offset - target).abs() > bounds.height() * 2. {
+            if changed
+                || (stable && !view.settings.menu_motion)
+                || (self.offset - target).abs() > bounds.height() * 2.
+            {
                 self.offset = target;
             }
             self.destination = Some(target);
@@ -278,18 +387,33 @@ impl Carousel {
             scroll = scroll.vertical_scroll_offset(self.offset);
         }
         let mut action = Action::None;
+        let mut picked_group = None;
         let mut menu = false;
-        ui.spacing_mut().scroll.handle_min_length = 52. * scale;
+        let scroll_style = &mut ui.spacing_mut().scroll;
+        scroll_style.floating = true;
+        scroll_style.dormant_handle_opacity = 0.85;
+        scroll_style.foreground_color = true;
+        scroll_style.handle_min_length = (52. * scale).min(bounds.height() * 0.5);
         ui.spacing_mut().scroll.floating_width = 7. * scale;
         ui.spacing_mut().scroll.bar_width = 16. * scale;
+        let hovered_y = self
+            .hovered_y
+            .take()
+            .filter(|_| stable && !changed && !reveal);
         let output = scroll.show_viewport(ui, |ui, viewport| {
-            ui.set_height(height * scale);
-            ui.set_clip_rect(ui.clip_rect().intersect(bounds));
-            let origin = ui.max_rect().min;
-            let top = viewport.top() / scale;
-            let bottom = viewport.bottom() / scale;
-            let mut draw = |y: f32, row: paint::Row<'_>| {
-                let h = row.height();
+            ui.set_height(height * scale + 2. * margin);
+            let mut clip = ui.clip_rect().intersect(bounds);
+            if stable {
+                // A Stable panel extends to the left on hover, including its click area.
+                clip.min.x = (clip.min.x - 48. * scale).max(ui.ctx().screen_rect().left());
+            }
+            ui.set_clip_rect(clip);
+            let origin = ui.max_rect().min + vec2(0., margin);
+            let viewport = viewport.translate(vec2(0., -margin));
+            let top = viewport.top() / scale - if stable { 70. } else { 0. };
+            let bottom = viewport.bottom() / scale + if stable { 16. } else { 0. };
+            let mut draw = |y: f32, row: paint::Row<'_>, drawing_group: Option<usize>| {
+                let h = if stable { 77. } else { row.height() };
                 if y + h <= top || y >= bottom {
                     return;
                 }
@@ -298,41 +422,85 @@ impl Carousel {
                     vec2(bounds.width(), (h - 2.) * scale),
                 );
                 // Keep the set panel stable while its selected difficulty changes.
-                let key = ui.id().with((row.is_set(), row.panel_id()));
-                let selected = animate(
-                    ui.ctx(),
-                    key.with("active"),
-                    f32::from(row.map_id() == Some(view.selected)),
-                    0.,
-                    0.4,
-                    out_quint,
-                );
-                rect.min.x += row.inset(selected, rect, bounds, scale);
+                let key = match row {
+                    paint::Row::Group(title, _) => ui.id().with(("group", title)),
+                    _ => ui.id().with((row.is_set(), row.panel_id())),
+                };
+                let current = row.map_id() == Some(view.selected);
+                let selected = if stable && !view.settings.menu_motion {
+                    f32::from(current)
+                } else {
+                    animate(
+                        ui.ctx(),
+                        key.with("active"),
+                        f32::from(current),
+                        0.,
+                        0.4,
+                        out_quint,
+                    )
+                };
+                let mut painter = ui.painter().clone();
+                if stable {
+                    let hovered =
+                        ui.is_enabled() && ui.ctx().read_response(key).is_some_and(|r| r.hovered());
+                    let open = current || !row.is_set() && !individual || row.map_id().is_none();
+                    let d = (rect.center().y - bounds.center().y) / bounds.height().max(1.);
+                    let x = classic::slide(ui.ctx(), key, open, hovered);
+                    rect.min.x += (x + 138. * d * d) * scale;
+                    rect = rect.translate(vec2(
+                        0.,
+                        classic::spread(ui.ctx(), key, y, focus, hovered_y) * scale,
+                    ));
+                    let t = classic::age(ui.ctx(), key.with("stable-entry"), key, 0.4);
+                    painter.multiply_opacity(out_quint(t / 0.4));
+                } else {
+                    rect.min.x += row.inset(selected, rect, bounds, scale);
+                }
                 let Some(id) = row.map_id() else {
-                    if let (Some(kind), paint::Row::Group(name)) = (&kind, row) {
-                        crate::presentation::lazer::group_panel(
-                            ui.painter(),
-                            kind,
-                            rect,
-                            scale,
-                            name,
-                        );
-                        return;
+                    if let Some(g) = drawing_group {
+                        let response = ui
+                            .interact(rect, key, egui::Sense::click())
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        if response.clicked() && active != Some(g) {
+                            picked_group = Some(g);
+                        }
                     }
-                    row.paint(ui, view, rect, scale, 0., None);
+                    match (&kind, row) {
+                        (Some(kind), _) if stable => {
+                            let art = background.as_ref();
+                            row.paint_stable(&painter, kind, view, rect, scale, None, art, None);
+                        }
+                        (Some(kind), paint::Row::Group(name, _)) => {
+                            crate::presentation::lazer::group_panel(
+                                ui.painter(),
+                                kind,
+                                rect,
+                                scale,
+                                name,
+                                all || drawing_group == active,
+                            );
+                        }
+                        _ => row.paint(ui, view, rect, scale, 0., None),
+                    }
                     return;
                 };
                 let response = ui.interact(rect, key, egui::Sense::click());
                 let hovered = response.hovered();
-                let hover = animate(
-                    ui.ctx(),
-                    response.id.with("light"),
-                    f32::from(hovered),
-                    0.,
-                    if hovered { 0.1 } else { 1. },
-                    out_quint,
-                );
-                let current = id == view.selected;
+                if stable && hovered {
+                    self.hovered_y = Some(y);
+                }
+                let hover = if stable && !view.settings.menu_motion {
+                    f32::from(hovered)
+                } else {
+                    animate(
+                        ui.ctx(),
+                        response.id.with("light"),
+                        f32::from(hovered),
+                        0.,
+                        if hovered { 0.1 } else { 1. },
+                        out_quint,
+                    )
+                };
                 if let Some(kind) = &kind {
                     let motion = crate::presentation::lazer::Motion {
                         id: key,
@@ -340,7 +508,36 @@ impl Carousel {
                         selected,
                         hover,
                     };
-                    row.paint_lazer(ui, kind, view, rect, scale, cover, motion);
+                    let thumb = if current { cover } else { None }
+                        .or_else(|| self.thumbs.get(ui.ctx(), &view.maps[id].catalogue));
+                    if stable {
+                        let art = background.as_ref();
+                        if individual {
+                            crate::presentation::stable::standalone_panel(
+                                &painter,
+                                kind,
+                                rect,
+                                scale,
+                                &view.maps[id],
+                                art,
+                                motion,
+                                thumb,
+                            );
+                        } else {
+                            row.paint_stable(
+                                &painter,
+                                kind,
+                                view,
+                                rect,
+                                scale,
+                                thumb,
+                                art,
+                                Some(motion),
+                            );
+                        }
+                    } else {
+                        row.paint_lazer(ui, kind, view, rect, scale, thumb, motion, individual);
+                    }
                 } else {
                     row.paint(ui, view, rect, scale, hover, background.as_ref());
                 }
@@ -352,7 +549,31 @@ impl Carousel {
                     }
                 };
                 if response.clicked() {
+                    self.clicked = Some((id, ui.input(|i| i.time)));
                     action = activate();
+                }
+                if view.settings.menu_motion
+                    && let Some((hit, when)) = self.clicked
+                    && hit == id
+                {
+                    let t = (ui.input(|i| i.time) - when) as f32 / 0.6;
+                    if t < 1. {
+                        let amount = 0.5 * (1. - out_quint(t.max(0.)));
+                        let extent = if stable {
+                            rect.with_max_x(clip.right())
+                                .with_max_y(rect.top() + 93. * scale)
+                        } else {
+                            rect
+                        };
+                        ui.painter().rect_filled(
+                            extent,
+                            5. * scale,
+                            egui::Color32::from_white_alpha((255. * amount) as u8),
+                        );
+                        ui.ctx().request_repaint();
+                    } else {
+                        self.clicked = None;
+                    }
                 }
                 response.context_menu(|ui| {
                     let map = &view.maps[id];
@@ -382,24 +603,51 @@ impl Carousel {
             };
             for (i, set, y) in layout.visible(open, top, bottom) {
                 if let Some(g) = set.group {
-                    draw(y - GROUP, paint::Row::Group(&index.groups()[g].0));
+                    let (name, maps) = &index.groups()[g];
+                    let title = if name.ends_with(" stars") {
+                        name.strip_prefix('0')
+                            .filter(|s| !s.starts_with(' '))
+                            .unwrap_or(name)
+                    } else {
+                        name
+                    };
+                    draw(
+                        y - if stable { 77. } else { GROUP },
+                        paint::Row::Group(title, maps.len()),
+                        Some(g),
+                    );
+                }
+                if set.folded {
+                    continue;
                 }
                 let ids = &layout.order[set.maps.clone()];
                 let expanded = open == Some(i);
+                if stable && (expanded || individual) {
+                    let start = ((top - y) / 77.).floor() as usize;
+                    let end = (((bottom - y) / 77.).ceil() as usize).min(ids.len());
+                    for (n, &id) in ids.iter().enumerate().take(end).skip(start) {
+                        draw(y + n as f32 * 77., paint::Row::Difficulty(id), None);
+                    }
+                    continue;
+                }
                 draw(
                     y,
                     paint::Row::Set(if expanded { view.selected } else { ids[0] }, ids),
+                    None,
                 );
                 if expanded {
                     let start = ((top - y - SET) / DIFF).floor() as usize;
                     let end = (((bottom - y - SET) / DIFF).ceil() as usize).min(ids.len());
                     for (n, &id) in ids.iter().enumerate().take(end).skip(start) {
-                        draw(y + SET + n as f32 * DIFF, paint::Row::Difficulty(id));
+                        draw(y + SET + n as f32 * DIFF, paint::Row::Difficulty(id), None);
                     }
                 }
             }
         });
         self.offset = output.state.offset.y;
+        if let Some(g) = picked_group {
+            return Action::Select(index.matches[index.groups()[g].1.start]);
+        }
         if !menu && matches!(action, Action::None) {
             return keyboard(ui);
         }
@@ -429,6 +677,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn stable_preserves_interleaved_sorts_and_replaces_open_header() {
+        let maps = [map("A", 1.), map("B", 2.), map("A", 3.)];
+        let grouped = Layout::arrange(&maps, &[0, 1, 2], &[], true, false);
+        assert_eq!(grouped.order, [0, 2, 1]);
+        assert_eq!(grouped.extra(Some(0)), 77.);
+        assert_eq!(grouped.visible(Some(0), 100., 245.).nth(1).unwrap().2, 154.);
+        let single = Layout::arrange(&maps, &[0, 1, 2], &[], true, true);
+        assert_eq!(single.order, [0, 1, 2]);
+        assert_eq!(single.sets.len(), 3);
+        assert_eq!(single.extra(None), 0.);
+    }
+
+    #[test]
+    fn single_group_retains_other_headers_and_arrow_navigation() {
+        let maps = [map("A", 1.), map("B", 1.), map("C", 2.), map("D", 3.)];
+        let groups = [("1".into(), 0..2), ("2".into(), 2..3), ("3".into(), 3..4)];
+        let mut l = Layout::arrange(&maps, &[0, 1, 2, 3], &groups, false, true);
+        l.fold(Some(1));
+        assert_eq!(l.height, 3. * GROUP + SET);
+        assert_eq!(l.sets.len(), 3);
+        assert_eq!(l.sets[0].maps, 0..2);
+        assert!(l.sets[0].folded && !l.sets[1].folded && l.sets[2].folded);
+        assert!(matches!(
+            l.navigate(l.selection(2), Key::ArrowUp),
+            Action::Select(1)
+        ));
+    }
     #[test]
     fn distinct_realm_sets_can_have_identical_titles() {
         let mut maps = [map("A", 1.), map("A", 2.)];

@@ -232,11 +232,14 @@ impl Layer {
 }
 
 pub(super) fn decode(data: &[u8]) -> Result<image::RgbaImage, String> {
+    decode_width(data, 4096)
+}
+pub(super) fn decode_width(data: &[u8], width: u32) -> Result<image::RgbaImage, String> {
     let mut reader = image::ImageReader::new(Cursor::new(data))
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(4096);
+    limits.max_image_width = Some(width);
     limits.max_image_height = Some(4096);
     limits.max_alloc = Some(64 * 1024 * 1024);
     reader.limits(limits);

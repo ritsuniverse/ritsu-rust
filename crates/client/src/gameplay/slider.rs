@@ -32,6 +32,15 @@ impl Style {
         }
     }
 
+    pub(super) fn outline(radius: f32, border: Color32) -> Self {
+        Self {
+            legacy: false,
+            radius,
+            border,
+            body: Color32::TRANSPARENT,
+        }
+    }
+
     // LegacySliderBody.ColourAt and ArgonSliderBody (ppy, MIT). Fade-in
     // is applied separately to the entire texture at draw time.
     fn palette(self) -> Vec<Color32> {

@@ -6,7 +6,34 @@ use ritsu_contracts::{Action, View};
 use std::path::PathBuf;
 
 mod header;
+mod saved;
+pub use header::saved_ui::Saved as SavedSearches;
+
+pub(crate) fn pick_osz() -> Option<Action> {
+    rfd::FileDialog::new()
+        .set_title("Import a beatmap into this Ritsu profile")
+        .add_filter("Beatmap archive", &["osz"])
+        .pick_file()
+        .map(Action::ImportOsz)
+}
 mod search;
+impl crate::Client {
+    pub(crate) fn reverse_sort(&mut self) -> &mut bool {
+        &mut self.search_index.filters.reverse
+    }
+    pub fn set_difficulty_grouping(&mut self, enabled: bool) {
+        self.search_index.filters.group = if enabled {
+            search::Group::Difficulty
+        } else {
+            search::Group::None
+        };
+        self.search_index.filters.sort = if enabled {
+            search::Sort::LastPlayed
+        } else {
+            search::Sort::Title
+        };
+    }
+}
 pub(super) use search::SearchIndex;
 
 #[derive(Default)]
@@ -35,19 +62,20 @@ impl DataSourceDialog {
                 ui.add_space(5.0);
 
                 if let Some(path) = view.lazer_linked {
-                    ui.label(RichText::new("osu!lazer linked").strong().color(LIME));
+                    let label = view.maps.iter().find_map(|m| m.catalogue.linked_library.as_deref()).unwrap_or("Linked library");
+                    ui.label(RichText::new(label).strong().color(LIME));
                     path_label(ui, path);
                 } else {
                     ui.label(RichText::new("Local beatmaps").strong());
                 }
-                ui.label("Use beatmaps directly from an existing osu!lazer data folder. The shared music and maps are read-only in Ritsu. Scores and replays are stored separately in Ritsu.");
+                ui.label("Use beatmaps directly from a lazer, Torii or compatible folder. The shared music and maps are read-only in Ritsu. Scores and replays are stored separately in Ritsu.");
                 ui.label(RichText::new("Disconnecting returns to your local extracted library without removing files.").color(SECONDARY));
                 ui.add_space(8.0);
 
                 if view.lazer_busy {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Reading osu!lazer library…");
+                        ui.label("Reading linked library…");
                     });
                 } else {
                     self.source_actions(ui, view, action);
@@ -66,7 +94,7 @@ impl DataSourceDialog {
             self.choice = None;
         }
     }
-    fn source_actions(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action) {
+    pub(crate) fn source_actions(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action) {
         if view.lazer_linked.is_some() {
             ui.horizontal_wrapped(|ui| {
                 if action_button(ui, "Refresh library", false) {
@@ -85,7 +113,7 @@ impl DataSourceDialog {
         ui.label(RichText::new("Detected folders").size(17.0).strong());
 
         if view.lazer_detected.is_empty() {
-            ui.colored_label(SECONDARY, "No osu!lazer folder detected automatically.");
+            ui.colored_label(SECONDARY, "No compatible folder detected automatically.");
         } else {
             egui::ScrollArea::vertical()
                 .max_height(140.0)
@@ -114,8 +142,8 @@ impl DataSourceDialog {
         }
 
         if action_button(ui, "Choose folder…", false) {
-            let dialog = rfd::FileDialog::new()
-                .set_title("Select the osu!lazer folder containing client.realm");
+            let dialog =
+                rfd::FileDialog::new().set_title("Select the folder containing client.realm");
             if let Some(path) = dialog.pick_folder() {
                 self.choice = Some(path);
             }
@@ -144,7 +172,7 @@ fn compact_path(path: &str) -> String {
     format!("{head}…{tail}")
 }
 
-fn path_label(ui: &mut Ui, path: &std::path::Path) {
+pub(crate) fn path_label(ui: &mut Ui, path: &std::path::Path) {
     ui.add(
         egui::Label::new(
             RichText::new(path.display().to_string())
@@ -175,6 +203,75 @@ mod tests {
     }
 
     #[test]
+    fn hiding_keeps_original_row_numbers_and_invalidates_positions() {
+        let mut client = crate::Client::default();
+        let maps = [map("A", "X"), map("B", "X"), map("C", "X")];
+        client.search_index.update(&maps, 2, "");
+        client.hidden_difficulties([1].into());
+        client.search_index.update(&maps, 2, "");
+        assert_eq!(client.search_index.matches, [0, 2]);
+        assert_eq!(client.search_index.position(1), None);
+        client.hidden_difficulties(Default::default());
+        client.search_index.update(&maps, 2, "");
+        assert_eq!(client.search_index.matches, [0, 1, 2]);
+    }
+
+    #[test]
+    fn last_played_compares_elapsed_time_and_distinguishes_unplayed_maps() {
+        let mut maps = [map("A", "X"), map("B", "X"), map("C", "X")];
+        let now = std::time::SystemTime::now();
+        maps[0].catalogue.last_played = Some(now);
+        maps[1].catalogue.last_played = Some(now - std::time::Duration::from_secs(8 * 86400));
+        let mut index = SearchIndex::default();
+        for (query, expected) in [
+            ("lastplayed<7d", vec![0]),
+            ("lastplayed>168h", vec![1, 2]),
+            ("lastplayed>=1 lastplayed<9d", vec![1]),
+        ] {
+            index.update(&maps, 1, query);
+            assert_eq!(index.matches, expected);
+        }
+    }
+
+    #[test]
+    fn reverse_sort_preserves_search_and_positions() {
+        let mut index = SearchIndex::default();
+        let maps = [map("C", "test"), map("B", "no"), map("A", "test")];
+        index.update(&maps, 1, "test");
+        assert_eq!(index.matches, [2, 0]);
+        index.filters.reverse = true;
+        assert!(index.update(&maps, 1, "test"));
+        assert_eq!(index.matches, [0, 2]);
+        assert_eq!(index.position(2), Some(1));
+        assert_eq!(index.position(1), None);
+    }
+
+    #[test]
+    fn named_collections_refresh_with_the_same_library_revision() {
+        use ritsu_contracts::collections::Row;
+        let maps = [map("A", "B"), map("X", "Y")];
+        let mut index = SearchIndex::default();
+        let rows = |i| {
+            vec![Row {
+                id: 17,
+                maps: std::collections::BTreeSet::from([i]),
+                ..Row::default()
+            }]
+        };
+        index.set_named(rows(1), true);
+        index.filter(Some(17));
+        index.update(&maps, 1, "");
+        assert_eq!(index.matches, [1]);
+        index.set_named(rows(0), false);
+        index.update(&maps, 1, "");
+        assert_eq!(index.matches, [0]);
+        index.update(&maps, 1, "X");
+        assert!(index.matches.is_empty());
+        index.set_named(rows(1), true);
+        assert_eq!(index.current(), None);
+    }
+
+    #[test]
     fn search_index_refreshes_on_identical_length_revision_and_filter() {
         let mut index = SearchIndex::default();
         let initial = [map("Alpha", "Example"), map("Beta", "MUSIC")];
@@ -191,6 +288,30 @@ mod tests {
         assert!(index.matches.is_empty());
     }
 
+    #[test]
+    fn potential_performance_sort_and_search_skip_unknown_values() {
+        let mut maps = [map("A", "X"), map("B", "X"), map("C", "X")];
+        for (i, pp, rate) in [(1, 200., 1.), (2, 180., 1.5)] {
+            maps[i].duration_ms = 100000.;
+            maps[i].difficulty = Some(ritsu_contracts::Difficulty {
+                stars: 5.,
+                max_pp: Some(pp),
+                clock_rate: rate,
+                ..Default::default()
+            });
+        }
+        let mut index = SearchIndex::default();
+        index.filters.sort = search::Sort::MaxPp;
+        index.update(&maps, 1, "");
+        assert_eq!(index.matches, [1, 2, 0]);
+        index.filters.sort = search::Sort::Farmability;
+        index.update(&maps, 1, "");
+        assert_eq!(index.matches, [2, 1, 0]);
+        index.update(&maps, 1, "pp>=180 farm>90");
+        assert_eq!(index.matches, [2]);
+        index.update(&maps, 1, "pp<250");
+        assert_eq!(index.matches, [2, 1]);
+    }
     #[test]
     fn star_limits_are_inclusive_and_missing_metadata_is_not_zero() {
         let mut maps = [map("A", "X"), map("B", "X"), map("C", "X")];
@@ -256,6 +377,26 @@ mod tests {
         index.filters.collection = search::Collection::Favorites;
         index.update(&maps, 1, "played=no");
         assert!(index.matches.is_empty());
+    }
+
+    #[test]
+    fn grouping_matches_stable_last_played_and_difficulty_modes() {
+        let mut maps = [map("A", "X"), map("B", "X")];
+        maps[1].catalogue.last_played = Some(std::time::UNIX_EPOCH);
+        let mut index = SearchIndex::default();
+        index.filters.sort = search::Sort::LastPlayed;
+        index.update(&maps, 1, "");
+        assert_eq!(index.matches, [1, 0]);
+        assert!(!index.individual());
+        index.filters.group = search::Group::Played;
+        assert!(index.individual());
+        index.filters.sort = search::Sort::Title;
+        assert!(!index.individual());
+        index.filters.group = search::Group::Difficulty;
+        assert!(index.individual());
+        index.filters.group = search::Group::None;
+        index.filters.sort = search::Sort::Difficulty;
+        assert!(index.individual());
     }
 
     #[test]

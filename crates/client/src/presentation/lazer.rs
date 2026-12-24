@@ -53,10 +53,10 @@ impl Type {
             bold: pick(BOLD),
         }
     }
-    fn body(&self, size: f32) -> FontId {
+    pub(super) fn body(&self, size: f32) -> FontId {
         FontId::new(size, self.regular.clone())
     }
-    fn strong(&self, size: f32) -> FontId {
+    pub(super) fn strong(&self, size: f32) -> FontId {
         FontId::new(size, self.bold.clone())
     }
 }
@@ -71,7 +71,7 @@ fn add(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
 }
 
-fn over(a: Color32, b: Color32, t: f32) -> Color32 {
+pub(super) fn over(a: Color32, b: Color32, t: f32) -> Color32 {
     let c = |x: u8, y: u8| (f32::from(x) * (1. - t) + f32::from(y) * t).round() as u8;
     Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
 }
@@ -111,7 +111,7 @@ fn accent(stars: Option<f64>) -> Color32 {
 
 /// A rounded strip coloured per vertex. One mesh covers flat, gradient and
 /// textured panels. `color` receives a position relative to the rect, in 0..1.
-fn strip(
+pub(super) fn strip(
     p: &Painter,
     r: Rect,
     radius: f32,
@@ -196,7 +196,14 @@ fn strip_mesh(
 }
 
 /// One line, vertically centred on `at` and cut with an ellipsis.
-fn line(p: &Painter, at: Pos2, width: f32, text: &str, font: FontId, color: Color32) -> f32 {
+pub(super) fn line(
+    p: &Painter,
+    at: Pos2,
+    width: f32,
+    text: &str,
+    font: FontId,
+    color: Color32,
+) -> f32 {
     if width <= 1. {
         return 0.;
     }
@@ -232,7 +239,7 @@ fn ruleset(p: &Painter, c: Pos2, radius: f32, color: Color32) {
 }
 
 /// Panel.Activated: a white flash, only when a row becomes current on screen.
-fn flash(ctx: &Context, id: Id, current: bool) -> f32 {
+pub(super) fn flash(ctx: &Context, id: Id, current: bool) -> f32 {
     let now = ctx.input(|i| i.time);
     let started = ctx.data_mut(|d| {
         let state = d.get_temp_mut_or_insert_with(id.with("flash"), || (current, f64::MIN));
@@ -272,7 +279,7 @@ impl Cover {
             size: texture.size_vec2(),
         }
     }
-    fn fill(self, r: Rect) -> Rect {
+    pub(super) fn fill(self, r: Rect) -> Rect {
         let scale = (r.width() / self.size.x).max(r.height() / self.size.y);
         Rect::from_center_size(pos2(0.5, 0.5), r.size() / (self.size * scale))
     }
@@ -290,7 +297,7 @@ fn cover_light(at: Vec2, aspect: f32) -> f32 {
     }
 }
 
-fn hearted(p: &Painter, r: Rect, s: f32) {
+pub(super) fn hearted(p: &Painter, r: Rect, s: f32) {
     p.text(
         r.right_center() - vec2(44. * s, 0.),
         Align2::CENTER_CENTER,
@@ -311,6 +318,7 @@ pub(crate) fn set_panel(
     stars: impl ExactSizeIterator<Item = Option<f64>>,
     cover: Option<Cover>,
     motion: Motion,
+    individual: bool,
 ) {
     let open = motion.selected;
     let radius = 9. * s;
@@ -320,7 +328,11 @@ pub(crate) fn set_panel(
         let glass = Color32::from_rgba_unmultiplied(196, 206, 212, (150. * open) as u8);
         strip(p, r, radius, None, |_| glass);
     }
-    let body = r.with_min_x(r.left() + 16. * s * open);
+    let accent = map.difficulty.map_or(HIGHLIGHT, |d| star_color(d.stars));
+    if individual {
+        strip(p, r, radius, None, |_| accent);
+    }
+    let body = r.with_min_x(r.left() + 16. * s * if individual { 1. } else { open });
     let light = motion.hover * 0.1 + flash(p.ctx(), motion.id, motion.current);
     let aspect = body.width() / body.height();
     if let Some(cover) = cover {
@@ -340,7 +352,14 @@ pub(crate) fn set_panel(
             add(add(dark, tint, 0.16 * at.x), HIGHLIGHT, light)
         });
     }
-    if open > 0. {
+    if individual {
+        ruleset(
+            p,
+            pos2(r.left() + 8. * s, r.center().y),
+            5. * s,
+            map.difficulty.map_or(SOFT, |d| star_ink(d.stars)),
+        );
+    } else if open > 0. {
         chevron(
             p,
             pos2(r.left() + 8.5 * s, r.center().y),
@@ -361,20 +380,41 @@ pub(crate) fn set_panel(
     let width = end - left;
     line(
         p,
-        pos2(left, y(14.)),
+        pos2(left, y(if individual { 10. } else { 14. })),
         width,
         &map.title,
-        kind.strong(17. * s),
+        kind.strong(if individual { 14.5 } else { 17. } * s),
         CONTENT,
     );
     line(
         p,
-        pos2(left, y(31.)),
+        pos2(left, y(if individual { 23. } else { 31. })),
         width,
         &map.artist,
-        kind.strong(12.5 * s),
+        kind.strong(if individual { 11.5 } else { 12.5 } * s),
         CONTENT,
     );
+    if individual {
+        let start = left + crate::status::badge(p, pos2(left, y(38.)), map.catalogue.set_status, s);
+        line(
+            p,
+            pos2(start, y(38.)),
+            end - start,
+            &format!("{} mapped by {}", map.version, map.creator),
+            kind.strong(11. * s),
+            CONTENT,
+        );
+        star_pill(
+            p,
+            Rect::from_min_size(pos2(left, y(45.)), vec2(43., 13.) * s),
+            map.difficulty.map(|d| d.stars),
+            kind.strong(10. * s),
+        );
+        if map.favorite {
+            hearted(p, r.with_max_x(p.clip_rect().right()), s);
+        }
+        return;
+    }
     let mut x = left + crate::status::badge(p, pos2(left, y(47.)), map.catalogue.set_status, s);
     ruleset(p, pos2(x + 6. * s, y(47.)), 6. * s, CONTENT);
     x += 15. * s;
@@ -430,7 +470,7 @@ pub(crate) fn difficulty_panel(
         let edge = over(tint, Color32::WHITE, 0.35).gamma_multiply(0.8 * selected);
         p.rect_stroke(r, radius, Stroke::new(1.4 * s, edge), StrokeKind::Inside);
     }
-    let ink = stars.map_or(BG5, star_ink);
+    let ink = stars.map_or(SOFT, star_ink);
     ruleset(p, pos2(r.left() + 6.5 * s, r.center().y), 4. * s, ink);
 
     let left = body.left() + 7. * s;
@@ -475,12 +515,39 @@ pub(crate) fn difficulty_panel(
     }
 }
 
-pub(crate) fn group_panel(p: &Painter, kind: &Type, r: Rect, s: f32, name: &str) {
+pub(crate) fn group_panel(p: &Painter, kind: &Type, r: Rect, s: f32, name: &str, expanded: bool) {
     let radius = 9. * s;
     let r = r.with_max_x(r.right() + radius);
-    strip(p, r, radius, None, |_| HIGHLIGHT);
-    let body = r.with_min_x(r.left() + 5. * s);
-    strip(p, body, radius, None, |at| over(BG6, BG5, at.x));
+    let accent = name
+        .split_whitespace()
+        .next()
+        .and_then(|n| n.parse::<f64>().ok())
+        .map_or(HIGHLIGHT, star_color);
+    strip(p, r, radius, None, |_| accent);
+    let body = r.with_min_x(r.left() + if expanded { 18. } else { 5. } * s);
+    strip(p, body, radius, None, |at| {
+        over(
+            over(BG6, BG5, at.x),
+            accent,
+            if expanded { 0.56 } else { 0.36 },
+        )
+    });
+    if expanded {
+        p.line_segment(
+            [
+                r.left_center() + vec2(5., -2.) * s,
+                r.left_center() + vec2(9., 2.) * s,
+            ],
+            Stroke::new(s * 1.6, BG6),
+        );
+        p.line_segment(
+            [
+                r.left_center() + vec2(9., 2.) * s,
+                r.left_center() + vec2(13., -2.) * s,
+            ],
+            Stroke::new(s * 1.6, BG6),
+        );
+    }
     let left = body.left() + 10. * s;
     let end = p.clip_rect().right() - 16. * s;
     line(
@@ -493,7 +560,7 @@ pub(crate) fn group_panel(p: &Painter, kind: &Type, r: Rect, s: f32, name: &str)
     );
 }
 
-fn chevron(p: &Painter, c: Pos2, s: f32, color: Color32, side: f32) {
+pub(super) fn chevron(p: &Painter, c: Pos2, s: f32, color: Color32, side: f32) {
     let v = |x: f32, y: f32| c + vec2(x * side, y) * s;
     p.add(egui::Shape::line(
         vec![v(-3.5, -7.), v(3.5, 0.), v(-3.5, 7.)],
@@ -637,7 +704,7 @@ pub(crate) fn title_wedge(
 }
 
 /// C# `0.##`.
-fn number(value: f64) -> String {
+pub(super) fn number(value: f64) -> String {
     let text = format!("{value:.2}");
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }

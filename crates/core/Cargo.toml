@@ -7,3 +7,4 @@ ritsu-contracts.workspace = true
 rosu-map = "0.2.2"
 serde = {version="1",features=["derive"]}
 blake3 = "1"
+rosu-pp = "4.0.1"

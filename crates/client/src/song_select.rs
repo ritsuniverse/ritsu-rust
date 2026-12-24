@@ -1,9 +1,12 @@
 use super::*;
+use ritsu_contracts::profiles::Ruleset;
 mod geometry;
+pub(crate) use geometry::mode_x;
 #[cfg(test)]
 mod tests;
-use crate::presentation::lazer;
-use controls::{FooterModule, Icon, caption, plate};
+use crate::presentation::{lazer, stable as classic};
+use crate::select_skin::Part;
+use controls::{Icon, caption, plate};
 pub(crate) use geometry::frames;
 use ritsu_contracts::interface::{Preset, Slot};
 #[derive(Default)]
@@ -12,14 +15,25 @@ pub(super) struct State {
     last: Option<usize>,
     muted: bool,
     details: bool,
+    pub(super) all_profiles: bool,
+    modes: bool,
     options: bool,
     mods_open: bool,
-    mods: u32,
     empty: bool,
+    notice: Option<(String, f64)>,
+    random_history: std::collections::VecDeque<usize>,
+    library: u32,
 }
 impl State {
+    pub(super) fn changed_mode(&mut self) {
+        self.modes = false;
+        self.mods_open = false;
+        self.options = false;
+        self.last = None;
+        self.random_history.clear();
+    }
     pub(super) fn modal(&self) -> bool {
-        self.options || self.mods_open
+        self.options || self.mods_open || self.modes
     }
 }
 fn region(ui: &mut Ui, name: &str, r: Rect) -> Ui {
@@ -32,13 +46,27 @@ impl Client {
         !self.home && !self.settings.is_open()
     }
     pub fn preview_enabled(&self) -> bool {
-        !self.home && !self.song.muted && !self.song.empty && !self.data_source.open
+        !self.song.muted
     }
     pub(super) fn selection(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        if self.song.library != view.library_revision as u32 {
+            self.song.library = view.library_revision as u32;
+            self.song.random_history.clear();
+        }
         self.heading
             .update_cover(ctx, view.cover, view.library_revision & 0xffff_ffff);
+        self.search_index.mode_filter.sync(&self.mode);
+        self.search_index
+            .mode_filter
+            .apply_default(view.settings.show_converted);
+        let standard = self.mode.ruleset == Ruleset::Osu;
+        let modes_were_open = self.song.modes;
+        let close_mode_mods =
+            !standard && self.song.mods_open && shortcuts::Command::Mods.once(ctx);
         let blocked = self.settings_open()
+            || self.queue.open
             || self.data_source.open
+            || self.collections_open()
             || self.song.modal()
             || topbar::is_open(ctx);
         egui::CentralPanel::default()
@@ -49,11 +77,21 @@ impl Client {
                 let settings = &view.settings.interface;
                 let stable = settings.preset() == Preset::Stable;
                 let kind = lazer::Type::new(ctx);
+                self.heading.draw_selection_cover(
+                    ui,
+                    r,
+                    view.settings.select_blur,
+                    view.settings.menu_motion,
+                );
                 if stable {
-                    self.heading.draw_cover(ui, r, view.settings.select_blur);
-                } else {
-                    self.heading
-                        .draw_lazer_cover(ui, r, view.settings.select_blur);
+                    classic::motion::begin(ctx, view.settings.menu_motion);
+                    let age = classic::motion::age(
+                        ctx,
+                        ui.id().with("stable-return"),
+                        egui::Id::new("stable"),
+                        0.3,
+                    );
+                    ui.multiply_opacity(crate::menu::out_quint(age / 0.3).max(0.001));
                 }
                 if blocked {
                     ui.disable();
@@ -70,6 +108,26 @@ impl Client {
                     (_, back),
                     (_, play),
                 ] = frames(r, top, settings);
+                // Artwork of the whole screen, in the unscaled unit of its slots.
+                let unit = info.width() / 640. / settings.placement(Slot::Info).scale;
+                let r = geometry::canvas(r, settings.preset());
+                // In the stacked layout the header and footer use native controls.
+                // A full-screen 16:9 sprite would cover those controls.
+                let chrome = (stable && r.aspect_ratio() >= 1.14).then(|| {
+                    let art = self.game.skin.selection(settings.skin_priority());
+                    classic::Chrome::load(ctx, art)
+                });
+                if let Some(chrome) = &chrome
+                    && (visible(Slot::Search) || visible(Slot::Info))
+                {
+                    chrome.top(
+                        &ui.painter().with_clip_rect(r.intersect(ui.clip_rect())),
+                        r,
+                        r.top() + top,
+                        unit,
+                        self.search_index.tab(),
+                    );
+                }
                 let changed = if visible(Slot::Search) {
                     if !stable {
                         lazer::filter_wedge(ui.painter(), search, search.width() / 605.);
@@ -80,12 +138,17 @@ impl Client {
                         &mut self.search,
                         view.maps,
                         view.library_revision,
+                        stable,
+                        chrome.as_ref(),
                     )
                 } else {
                     self.search_index
                         .update(view.maps, view.library_revision, &self.search)
                 };
-                let keys = !blocked && !ctx.wants_keyboard_input() && !view.lazer_busy;
+                let keys = !blocked
+                    && !ctx.wants_keyboard_input()
+                    && !view.lazer_busy
+                    && !ctx.memory(|m| m.any_popup_open());
                 let ready = self.search_index.position(view.selected).is_some() && !view.lazer_busy;
                 let reveal = changed || self.song.last != Some(view.selected);
                 self.song.last = Some(view.selected);
@@ -111,6 +174,12 @@ impl Client {
                         .cover(0.)
                         .map(|(_, texture)| lazer::Cover::of(&texture)),
                 );
+                if let Some(chrome) = &chrome
+                    && visible(Slot::Search)
+                    && visible(Slot::List)
+                {
+                    chrome.search_edge(ui.painter(), r, r.top() + top, unit);
+                }
                 let s = info.width() / if stable { 640. } else { 625. };
                 if view.maps.is_empty() || view.lazer_busy {
                     if visible(Slot::Info) {
@@ -120,8 +189,13 @@ impl Client {
                     if visible(Slot::Info) {
                         self.metadata(&mut region(ui, "song", info), view, action, s, stable);
                     }
-                    if visible(Slot::Ranking) {
-                        self.ranking(&mut region(ui, "ranking", ranking), view, action);
+                    if standard && visible(Slot::Ranking) {
+                        self.ranking(
+                            &mut region(ui, "ranking", ranking),
+                            view,
+                            action,
+                            chrome.as_ref().is_some_and(classic::Chrome::baked_tabs),
+                        );
                     }
                 } else if let Some(first) = self.search_index.matches.first() {
                     if !blocked && matches!(action, Action::None) {
@@ -137,27 +211,59 @@ impl Client {
                         TEXT,
                     );
                 }
+                if !standard && visible(Slot::Ranking) {
+                    let mut panel = region(ui, "mode-controls", ranking);
+                    if blocked || view.lazer_busy {
+                        panel.disable();
+                    }
+                    if self.mode.strip(
+                        &mut panel,
+                        &mut self.search_index.mode_filter,
+                        view.maps.get(view.selected).filter(|_| ready),
+                        action,
+                    ) {
+                        self.song.modes = true;
+                    }
+                }
                 let f = footer.height() / if stable { 76. } else { 56. };
                 if visible(Slot::Footer) {
-                    ui.painter().rect_filled(
-                        footer.with_min_y(footer.top() + if stable { 0. } else { 10. * f }),
-                        0.,
-                        Color32::from_black_alpha(94),
-                    );
+                    if let Some(chrome) = &chrome {
+                        chrome.footer(
+                            &ui.painter().with_clip_rect(r.intersect(ui.clip_rect())),
+                            r,
+                            footer,
+                            unit,
+                        );
+                    } else {
+                        ui.painter().rect_filled(
+                            footer.with_min_y(footer.top() + 10. * f),
+                            0.,
+                            Color32::from_black_alpha(94),
+                        );
+                    }
                 }
+                let composite = chrome.as_ref().is_some_and(classic::Chrome::composite)
+                    && r.width() >= r.height() * 1.14;
                 if visible(Slot::Back) {
+                    let image = chrome.as_ref().and_then(|c| c.back.as_ref()).filter(|img| {
+                        img.size.x > 2. && img.size.y > 2. && r.width() >= r.height() * 1.14
+                    });
+                    let back = if let Some(img) = image {
+                        let size =
+                            img.size * f.min(272. * f / img.size.x).min(110. * f / img.size.y);
+                        Rect::from_min_size(
+                            back.left_bottom() + vec2(-14. * f, 16. * f - size.y),
+                            size,
+                        )
+                    } else {
+                        back
+                    };
                     let response =
                         (!blocked).then(|| ui.interact(back, ui.id().with("back"), Sense::click()));
-                    if stable {
-                        plate(ui.painter(), back, PINK, PINK);
-                        text(
-                            ui.painter(),
-                            back.center(),
-                            Align2::CENTER_CENTER,
-                            "‹    Back",
-                            15. * back.height() / 44.,
-                            TEXT,
-                        );
+                    if let Some(img) = image {
+                        classic::image_back(ui, back, img, response.as_ref())
+                    } else if stable {
+                        classic::back(ui, &kind, back, response.as_ref());
                     } else {
                         lazer::back(ui, &kind, back, response.as_ref());
                     }
@@ -165,14 +271,11 @@ impl Client {
                         self.home = true;
                     }
                 }
-                let first = if !stable {
-                    378.
-                } else if r.width() < r.height() * 1.14 {
-                    296.
-                } else {
-                    186.
-                };
                 let bar = |index: usize| {
+                    if stable && r.width() >= r.height() * 1.14 {
+                        return geometry::stable_button(r, footer, unit, index);
+                    }
+                    let first = if stable { 296. } else { 378. };
                     Rect::from_min_size(
                         egui::pos2(
                             footer.left() + (first + 110. * (index - 1) as f32) * f,
@@ -181,16 +284,18 @@ impl Client {
                         vec2(108., 56.) * f,
                     )
                 };
+                let active_mods = if standard { view.mods } else { self.mode.mods };
+                let mods_label = if !standard {
+                    self.mode.label()
+                } else if view.mods == 0 && view.config.parameters.is_empty() {
+                    "Mods".to_owned()
+                } else {
+                    view.config.label()
+                };
                 let modules = [
                     (
                         Icon::Compare,
-                        if self.song.mods == 0 {
-                            "Mods"
-                        } else if self.song.mods == 2 {
-                            "Easy"
-                        } else {
-                            "Hard Rock"
-                        },
+                        mods_label.as_str(),
                         shortcuts::Command::Mods,
                         LIME,
                         !view.lazer_busy,
@@ -221,25 +326,26 @@ impl Client {
                         ][i],
                         label,
                         key: &key,
-                        active: i == 0 && self.song.mods != 0,
+                        active: i == 0 && active_mods != 0,
                         enabled,
                     };
-                    let module = FooterModule {
-                        kind: icon,
+                    let module = chrome.as_ref().map(|chrome| classic::FooterButton {
+                        art: &chrome.buttons[i],
+                        icon,
                         label,
                         key: &key,
                         color,
-                        active: i == 0 && self.song.mods != 0,
+                        active: i == 0 && active_mods != 0,
                         enabled,
-                    };
+                    });
                     let (shown, area) = if i == 0 {
                         (visible(Slot::Mods), mods)
                     } else {
                         (visible(Slot::Footer), bar(i))
                     };
                     let clicked = shown
-                        && if stable {
-                            module.show(ui, area)
+                        && if let Some(module) = module {
+                            module.show(ui, &kind, area)
                         } else {
                             button.show(ui, &kind, area)
                         };
@@ -280,12 +386,225 @@ impl Client {
                                 } else {
                                     *action = Action::Select(pool[j]);
                                 }
+                                if let Action::Select(next) = *action
+                                    && next != view.selected
+                                {
+                                    self.song.random_history.truncate(63);
+                                    self.song.random_history.push_front(view.selected);
+                                }
                             }
                             _ => self.song.options = true,
                         }
                     }
                 }
-                if visible(Slot::Play) && self.menu.select_logo(ui, play, ready && !blocked) {
+                let art_rect = |x: f32, y: f32, w: f32, h: f32| {
+                    Rect::from_min_size(
+                        r.left_bottom() + vec2(geometry::mode_x(r, unit) + x, y - 768.) * unit,
+                        vec2(w, h) * unit,
+                    )
+                };
+                let artwork = chrome.as_ref().and_then(|c| c.footer_art(r, unit));
+                let two_rows = artwork.is_some_and(|(image, _)| image.two_rows);
+                if visible(Slot::Footer)
+                    && let Some(chrome) = &chrome
+                {
+                    let art = &chrome.mode_button;
+                    let mode_clicked = if !composite || art.base.is_some() || art.hover.is_some() {
+                        let origin =
+                            footer.left_bottom() + vec2(geometry::mode_x(r, unit), -66.) * f;
+                        classic::FooterButton {
+                            art,
+                            icon: Icon::Circle,
+                            label: if standard {
+                                "Game mode"
+                            } else {
+                                self.mode.name()
+                            },
+                            key: "",
+                            color: LIME,
+                            active: false,
+                            enabled: true,
+                        }
+                        .show(
+                            ui,
+                            &kind,
+                            Rect::from_min_size(origin, vec2(92.16, 56.) * f),
+                        )
+                    } else {
+                        composite
+                            && classic::hotspot(
+                                ui,
+                                art_rect(49., 675., 38., 48.),
+                                "Game mode",
+                                artwork,
+                            )
+                    };
+                    if standard && (art.base.is_some() || art.hover.is_some()) {
+                        chrome.ruleset_icon(
+                            ui.painter(),
+                            footer.left_bottom() + vec2(geometry::mode_x(r, unit), 0.) * f,
+                            f,
+                        );
+                    }
+                    if !standard && (composite || art.base.is_some() || art.hover.is_some()) {
+                        let badge = Rect::from_min_size(
+                            footer.left_bottom() + vec2(geometry::mode_x(r, unit), -46.) * f,
+                            vec2(92., 25.) * f,
+                        );
+                        ui.painter().rect_filled(badge, 4. * f, SURFACE);
+                        text(
+                            ui.painter(),
+                            badge.center(),
+                            Align2::CENTER_CENTER,
+                            self.mode.name(),
+                            14. * f,
+                            LIME,
+                        );
+                    }
+                    if mode_clicked && !blocked {
+                        self.song.modes = true;
+                    }
+                }
+                if stable && visible(Slot::Footer) {
+                    use shortcuts::Command as Cmd;
+                    let click = |cmd, name| {
+                        !blocked
+                            && composite
+                            && geometry::shortcut_area(cmd, two_rows).is_some_and(|[x, y, w, h]| {
+                                classic::hotspot(ui, art_rect(x, y, w, h), name, artwork)
+                            })
+                    };
+                    let time = ctx.input(|i| i.time);
+                    if chrome.is_some() {
+                        let profile = if composite {
+                            art_rect(400., 664., 305., 104.)
+                        } else {
+                            art_rect(400., 700., 240., 58.)
+                        };
+                        let (x, y, width) = if two_rows {
+                            (156., 66., 112.)
+                        } else if composite {
+                            (86., 37., 143.)
+                        } else {
+                            (18., 29., 200.)
+                        };
+                        let label = profile.min + vec2(x, y) * unit;
+                        let ink = profile
+                            .with_min_x(label.x)
+                            .with_max_x(label.x + width * unit);
+                        if !composite {
+                            ui.painter().rect_filled(
+                                profile,
+                                6. * unit,
+                                Color32::from_black_alpha(135),
+                            );
+                        }
+                        text(
+                            &ui.painter().with_clip_rect(ink),
+                            label - vec2(0., 8. * unit),
+                            Align2::LEFT_CENTER,
+                            self.settings.local.profile_name(),
+                            17. * unit,
+                            TEXT,
+                        );
+                        let (pp, accuracy, _) = self.profile_summary();
+                        text(
+                            &ui.painter().with_clip_rect(ink),
+                            label + vec2(0., 10. * unit),
+                            Align2::LEFT_CENTER,
+                            format!("{pp:.0}pp · {accuracy:.2}%"),
+                            12. * unit,
+                            TEXT,
+                        );
+                        if !blocked && classic::hotspot(ui, profile, "Profile", artwork) {
+                            topbar::open_profile(ctx);
+                        }
+                    }
+                    if click(Cmd::Settings, "Settings") {
+                        self.open_settings(view.settings);
+                    }
+                    if !view.lazer_busy
+                        && (click(Cmd::PreviousRandom, "Previous random beatmap")
+                            || keys && Cmd::PreviousRandom.once(ctx))
+                    {
+                        let previous = std::iter::from_fn(|| self.song.random_history.pop_front())
+                            .find(|&index| {
+                                index != view.selected
+                                    && self.search_index.position(index).is_some()
+                            });
+                        if let Some(index) = previous {
+                            *action = Action::Select(index);
+                        } else {
+                            self.song.notice =
+                                Some(("No previous random beatmap".into(), time + 2.));
+                        }
+                    }
+                    if click(Cmd::RefreshMaps, "Refresh library")
+                        || keys && Cmd::RefreshMaps.pressed(ctx)
+                    {
+                        if view.lazer_linked.is_some() {
+                            *action = Action::RefreshLazer;
+                        } else {
+                            self.open_settings(view.settings);
+                            self.select_settings_category("Library");
+                        }
+                    }
+                    if click(Cmd::LimitFrames, "Cycle frame limit")
+                        || keys && Cmd::LimitFrames.pressed(ctx)
+                    {
+                        let mut prefs = view.settings.clone();
+                        let (vsync, fps) = match (prefs.vsync, prefs.fps) {
+                            (true, _) => (false, 240),
+                            (false, 240) => (false, 500),
+                            (false, 500) => (false, 1000),
+                            (false, 1000) => (false, 0),
+                            _ => (true, 0),
+                        };
+                        prefs.vsync = vsync;
+                        prefs.fps = fps;
+                        let msg = if vsync {
+                            "VSync".into()
+                        } else if fps == 0 {
+                            "Unlimited FPS".into()
+                        } else {
+                            format!("{fps} FPS")
+                        };
+                        self.song.notice = Some((msg, time + 2.));
+                        *action = Action::Settings(prefs);
+                    }
+                    if click(Cmd::ChatInfo, "Chat · offline") || keys && Cmd::ChatInfo.pressed(ctx)
+                    {
+                        self.song.notice =
+                            Some(("Chat is unavailable in offline mode".into(), time + 3.));
+                    }
+                    if let Some((msg, end)) = &self.song.notice
+                        && time < *end
+                    {
+                        text(
+                            ui.painter(),
+                            r.center_bottom() - vec2(0., 135. * unit),
+                            Align2::CENTER_CENTER,
+                            msg,
+                            19. * unit,
+                            TEXT,
+                        );
+                    }
+                }
+                if visible(Slot::Play)
+                    && if composite {
+                        let hit = if two_rows {
+                            art_rect(963., 553., 179., 122.)
+                        } else {
+                            art_rect(860., 558., 285., 151.)
+                        };
+                        let lower = art_rect(973., 709., 172., 59.);
+                        let clicked = classic::hotspot(ui, hit, "Play", artwork)
+                            | (!two_rows && classic::hotspot(ui, lower, "Start map", artwork));
+                        ready && !blocked && clicked
+                    } else {
+                        self.menu.select_logo(ui, play, ready && !blocked)
+                    }
+                {
                     *action = Action::Play;
                 }
                 if let Some(e) = view.error {
@@ -299,49 +618,316 @@ impl Client {
                     );
                 }
             });
-        if self.song.modal() {
+        if std::mem::take(&mut self.search_index.manage) {
+            self.open_collections();
+        }
+        if self.song.modes {
+            if modes_were_open {
+                self.mode_picker(ctx, view, action);
+            }
+        } else if close_mode_mods {
+            self.song.mods_open = false;
+        } else if self.song.modal() {
             self.dialog(ctx, view, action);
         }
         if self.data_source.open {
             self.data_source.show(ctx, view, action);
         }
     }
-    fn dialog(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
-        let mods = self.song.mods_open;
-        let response = egui::Modal::new(egui::Id::new("song-options")).show(ctx, |ui| {
-            ui.set_width(310.);
-            if mods {
-                ui.heading("Practice mods");
-                ui.label("Scores and replays are saved only with mods off.");
-                for (bits, name) in [
-                    (0, "No mods"),
-                    (2, "Easy · reduced stats only"),
-                    (16, "Hard Rock · vertical flip + harder stats"),
-                ] {
-                    if controls::button(ui, name, self.song.mods == bits).clicked() {
-                        self.song.mods = bits;
-                        *action = Action::Mods(bits);
-                        self.song.mods_open = false;
+    fn mode_picker(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        let screen = geometry::canvas(ctx.screen_rect(), Preset::Stable);
+        let unit = (screen.width() / 1366.).min(screen.height() / 768.);
+        let scale = (unit * 0.68).min(screen.width() / 440.);
+        let size = vec2(408., 504.) * scale;
+        let origin = screen.left_bottom()
+            + vec2(
+                (geometry::mode_x(screen, unit) + 46.) * unit - size.x * 0.5,
+                -100. * unit - size.y,
+            );
+        let mut close = false;
+        let mut art = self
+            .game
+            .skin
+            .selection(view.settings.interface.skin_priority());
+        let area = egui::Area::new(egui::Id::new("stable-mode-picker"))
+            .fixed_pos(origin)
+            .default_size(size)
+            .order(egui::Order::Middle)
+            .movable(false)
+            .show(ctx, |ui| {
+                let (panel, _) = ui.allocate_exact_size(size, Sense::hover());
+                ui.painter()
+                    .rect_filled(panel, 5., Color32::from_black_alpha(160));
+                for (i, (part, title, mode)) in [
+                    (Part::ManiaMed, "mania", Ruleset::Mania),
+                    (Part::FruitsMed, "catch", Ruleset::Catch),
+                    (Part::TaikoMed, "osu!taiko", Ruleset::Taiko),
+                    (Part::OsuMed, "osu!", Ruleset::Osu),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let row = Rect::from_min_size(
+                        panel.min + vec2(8., 6. + i as f32 * 123.) * scale,
+                        vec2(392., 120.) * scale,
+                    );
+                    let active = !view.lazer_busy;
+                    let response = ui.interact(
+                        row,
+                        ui.id().with(title),
+                        if active {
+                            Sense::click()
+                        } else {
+                            Sense::hover()
+                        },
+                    );
+                    let t = classic::motion::tween(
+                        ctx,
+                        response.id,
+                        f32::from(response.hovered()),
+                        0.13,
+                        crate::menu::out_quint,
+                    );
+                    let row = row.translate(vec2(12. * scale * t, 0.));
+                    let p = ui.painter();
+                    if let Some(im) = art.image(ctx, part)
+                        && let Some(bounds) = im.painted.filter(|b| {
+                            (24. ..=180.).contains(&b.height())
+                                && b.width() <= 650.
+                                && b.width() > b.height() * 1.8
+                        })
+                    {
+                        let uv = bounds.translate(vec2(0., im.size.y));
+                        let uv = Rect::from_min_max(
+                            (uv.min.to_vec2() / im.size).to_pos2(),
+                            (uv.max.to_vec2() / im.size).to_pos2(),
+                        );
+                        let fit =
+                            (row.width() / bounds.width()).min(row.height() / bounds.height());
+                        let size = bounds.size() * fit;
+                        let dst =
+                            Rect::from_min_size(row.left_center() - vec2(0., size.y * 0.5), size);
+                        p.image(im.texture.id(), dst, uv, Color32::WHITE);
+                        p.text(
+                            dst.left_center() + vec2(size.y * 0.89, 0.),
+                            Align2::LEFT_CENTER,
+                            title,
+                            egui::FontId::proportional(size.y * 0.22),
+                            Color32::WHITE,
+                        );
+                    } else {
+                        p.rect_filled(
+                            row.shrink(3. * scale),
+                            12.,
+                            if active {
+                                Color32::from_rgb(63, 80, 112)
+                            } else {
+                                Color32::from_rgb(42, 40, 52)
+                            },
+                        );
+                        let accent = [
+                            Color32::from_rgb(200, 192, 154),
+                            Color32::from_rgb(195, 173, 225),
+                            Color32::from_rgb(165, 215, 191),
+                            Color32::from_rgb(178, 199, 230),
+                        ][i];
+                        let centre = row.left_center() + vec2(56. * scale, 0.);
+                        p.circle_stroke(centre, 31. * scale, egui::Stroke::new(6. * scale, accent));
+                        for j in 0..(3 - i) {
+                            let x = (j as f32 - (2 - i) as f32 * 0.5) * 13. * scale;
+                            let h = [34., 10., 46.][i] * scale;
+                            p.rect_filled(
+                                Rect::from_center_size(centre + vec2(x, 0.), vec2(7. * scale, h)),
+                                4. * scale,
+                                accent,
+                            );
+                        }
+                        p.text(
+                            row.left_center() + vec2(104. * scale, 0.),
+                            Align2::LEFT_CENTER,
+                            title,
+                            egui::FontId::proportional(27. * scale),
+                            if active { TEXT } else { Color32::GRAY },
+                        );
+                    }
+                    if self.mode.ruleset == mode {
+                        p.rect_stroke(
+                            row,
+                            8. * scale,
+                            egui::Stroke::new(4. * scale, PINK),
+                            egui::StrokeKind::Inside,
+                        );
+                    }
+                    if active
+                        && response
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .clicked()
+                    {
+                        close = true;
+                        *action = Action::ChooseMode(mode);
                     }
                 }
-            } else {
+            });
+        if close
+            || area.response.clicked_elsewhere()
+            || ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+            })
+        {
+            self.song.modes = false;
+        }
+    }
+    fn dialog(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        let standard = self.mode.ruleset == Ruleset::Osu;
+        if self.song.mods_open {
+            if !standard {
+                self.song.mods_open = self.mode.picker(ctx, action);
+                return;
+            }
+            if let Some(result) = self.picker.show(
+                ctx,
+                view.config,
+                &self.presets,
+                self.preset_status.as_deref(),
+            ) {
+                self.song.mods_open = matches!(result, Action::Preset(_));
+                self.preset_status = None;
+                *action = result;
+            }
+            return;
+        }
+        let response = egui::Modal::new(egui::Id::new("song-options")).show(ctx, |ui| {
+            ui.set_width(310.);
+            {
                 self.heading.show(ui);
-                let settings = view.settings;
-                ui.label(format!(
-                    "Hit with {} / {}{}",
-                    ritsu_framework::keyboard::label(settings.keys[0]),
-                    ritsu_framework::keyboard::label(settings.keys[1]),
-                    if settings.mouse_buttons {
-                        " or click"
-                    } else {
-                        ""
+                ui.add_enabled_ui(!view.lazer_busy, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        for (mode, label) in [
+                            (Ruleset::Osu, "osu!"),
+                            (Ruleset::Taiko, "osu!taiko"),
+                            (Ruleset::Catch, "osu!catch"),
+                            (Ruleset::Mania, "osu!mania"),
+                        ] {
+                            if ui
+                                .selectable_label(mode == self.mode.ruleset, label)
+                                .clicked()
+                            {
+                                *action = Action::ChooseMode(mode);
+                            }
+                        }
+                    });
+                });
+                if let Some(map) = view.maps.get(view.selected).filter(|_| {
+                    !view.lazer_busy && self.search_index.position(view.selected).is_some()
+                }) {
+                    ui.label(
+                        egui::RichText::new(format!("{} [{}]", map.title, map.version)).strong(),
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        if !standard && ui.button("Keys & replays").clicked() {
+                            *action = Action::ModeAdvanced;
+                        }
+                        if standard && ui.button("Edit beatmap").clicked() {
+                            self.song.options = false;
+                            *action = Action::BeatmapEditor;
+                        }
+                        if ui.button("Interface Workshop").clicked() {
+                            self.song.options = false;
+                            self.open_settings(view.settings);
+                            self.settings.open_interface();
+                        }
+                        if ui.button("Play").clicked() {
+                            *action = Action::Play;
+                        }
+                        if standard
+                            && ui
+                                .button(if self.song.details {
+                                    "Ranking"
+                                } else {
+                                    "Details"
+                                })
+                                .clicked()
+                        {
+                            self.song.details = !self.song.details;
+                            self.song.options = false;
+                        }
+                        let favorite = if map.favorite {
+                            "Remove from favorites"
+                        } else {
+                            "Add to favorites"
+                        };
+                        if ui.button(favorite).clicked() {
+                            *action = Action::Favorite(view.selected);
+                        }
+                        if standard && view.can_replay && ui.button("Watch replay").clicked() {
+                            *action = Action::Replay;
+                        }
+                    });
+                    ui.separator();
+                }
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Play queue · Tab").clicked() {
+                        self.song.options = false;
+                        self.open_queue();
                     }
-                ));
-                ui.label(format!(
-                    "Pause with {} · Retry with {}",
-                    shortcuts::Command::Pause.binding(settings).label(),
-                    shortcuts::Command::Retry.binding(settings).label()
-                ));
+                    if ui
+                        .add_enabled(
+                            !view.lazer_busy && view.maps.get(view.selected).is_some(),
+                            egui::Button::new("Add to queue"),
+                        )
+                        .clicked()
+                    {
+                        *action = Action::Queue(ritsu_contracts::QueueAction::Add);
+                    }
+                    ui.checkbox(self.reverse_sort(), "Reverse sort order");
+                    if !view.lazer_busy
+                        && ui.button("Import .osz…").clicked()
+                        && let Some(import) = crate::library::pick_osz()
+                    {
+                        self.song.options = false;
+                        *action = import;
+                    }
+                    if standard
+                        && ui.button("Open replay (.osr / .orr)…").clicked()
+                        && let Some(path) = rfd::FileDialog::new()
+                            .add_filter("Replay", &["osr", "orr"])
+                            .pick_file()
+                    {
+                        self.song.options = false;
+                        *action = Action::OpenReplay(path);
+                    }
+                    if ui.button("Beatmap search").clicked() {
+                        self.song.options = false;
+                        self.open_catalogue();
+                    }
+                });
+                if ui.button("Ranked · Local").clicked() {
+                    self.song.options = false;
+                    self.open_ranked();
+                }
+                if ui.button("Manage collections").clicked() {
+                    self.song.options = false;
+                    self.open_collections();
+                }
+                let settings = view.settings;
+                if standard {
+                    ui.label(format!(
+                        "Hit with {} / {}{}",
+                        ritsu_framework::keyboard::label(settings.keys[0]),
+                        ritsu_framework::keyboard::label(settings.keys[1]),
+                        if settings.mouse_buttons {
+                            " or click"
+                        } else {
+                            ""
+                        }
+                    ));
+                    ui.label(format!(
+                        "Pause with {} · Retry with {}",
+                        shortcuts::Command::Pause.binding(settings).label(),
+                        shortcuts::Command::Retry.binding(settings).label()
+                    ));
+                }
                 if ui.button("Settings").clicked() {
                     self.open_settings(view.settings);
                     self.song.options = false;
@@ -419,47 +1005,44 @@ impl Client {
         stable: bool,
     ) {
         let map: &MapInfo = &view.maps[view.selected];
+        let adjusted;
+        let map = if self.mode.ruleset != Ruleset::Osu
+            && let Some(rate) = map
+                .difficulty
+                .map(|d| d.clock_rate)
+                .filter(|&v| v > 0. && v != 1.)
+        {
+            adjusted = MapInfo {
+                duration_ms: map.duration_ms / rate,
+                ..map.clone()
+            };
+            &adjusted
+        } else {
+            map
+        };
         let panel = ui.max_rect();
         let r = |x, y, w, h| Rect::from_min_size(panel.min + vec2(x, y) * s, vec2(w, h) * s);
         let p = ui.painter().clone();
-        let dark = Color32::from_rgba_unmultiplied(25, 31, 37, 194);
         let kind = lazer::Type::new(ui.ctx());
         let width = if stable {
-            plate(&p, r(-50., -42., 716., 142.), dark, dark);
-            crate::status::badge(&p, r(14., 14., 0., 0.).min, map.catalogue.status, s * 1.14)
+            let priority = view.settings.interface.skin_priority();
+            let mut art = self.game.skin.selection(priority);
+            let icon = art.image(ui.ctx(), Part::status(map.catalogue.status));
+            classic::info(&p, &kind, map, icon.as_ref(), s, r);
+            28.
         } else {
             lazer::title_wedge(&p, &kind, map, s, r)
         };
         if width > 0. {
-            ui.interact(
-                r(14., 5., width, 18.),
-                ui.id().with("status-info"),
-                Sense::hover(),
-            )
-            .on_hover_text(crate::status::description(&map.catalogue));
+            let area = if stable {
+                r(5., 5., width, 28.)
+            } else {
+                r(14., 5., width, 18.)
+            };
+            ui.interact(area, ui.id().with("status-info"), Sense::hover())
+                .on_hover_text(crate::status::description(&map.catalogue));
         }
         let d = map.difficulty;
-        if stable {
-            caption(
-                ui,
-                r(24. + width, 2., 609. - width, 22.),
-                &format!("{}  ·  {}", map.artist, map.title),
-                18. * s,
-                TEXT,
-            );
-            let stars = d.map_or_else(|| "…".into(), |v| format!("★ {:.2}", v.stars));
-            caption(
-                ui,
-                r(14., 25., 608., 22.),
-                &format!("{stars}   {} mapped by {}", map.version, map.creator),
-                15. * s,
-                LIME,
-            );
-            let stats=d.map_or_else(||format!("{} objects",map.count),|v| format!(
-                "{} circles   {} sliders   {} spinners    CS {:.1}   AR {:.1}   OD {:.1}   HP {:.1}",
-                v.circles,v.sliders,v.spinners,v.cs,v.ar,v.od,v.hp));
-            caption(ui, r(14., 48., 608., 22.), &stats, 14. * s, TEXT);
-        }
         for (i, label) in [
             if self.song.muted { "Listen" } else { "Mute" },
             if map.favorite { "♥" } else { "♡" },
@@ -467,21 +1050,18 @@ impl Client {
         .iter()
         .enumerate()
         {
-            let area = r(8. + 78. * i as f32, 74., 74., 26.);
-            let resp = ui.interact(area, ui.id().with(i), Sense::click());
-            if stable {
-                plate(&p, area, dark, if resp.hovered() { CONTROL } else { dark });
-                text(
-                    &p,
-                    area.center(),
-                    Align2::CENTER_CENTER,
-                    label,
-                    if i == 0 { 13. } else { 19. } * s,
-                    if i == 1 && map.favorite { PINK } else { TEXT },
-                );
+            let area = if stable {
+                r(320. + i as f32 * 60., 38., 55., 24.)
             } else {
-                let lit = resp.hovered() || resp.has_focus();
-                lazer::wedge_button(&p, &kind, area, s, label, i == 1 && map.favorite, lit);
+                r(8. + 78. * i as f32, 74., 74., 26.)
+            };
+            let resp = ui.interact(area, ui.id().with(i), Sense::click());
+            let lit = resp.hovered() || resp.has_focus();
+            let on = i == 1 && map.favorite;
+            if stable {
+                classic::info_button(&p, &kind, area, label, on, lit);
+            } else {
+                lazer::wedge_button(&p, &kind, area, s, label, on, lit);
             }
             if resp.clicked() {
                 if i == 0 {
@@ -491,16 +1071,7 @@ impl Client {
                 }
             }
         }
-        if stable {
-            let bpm = d.map_or_else(|| "…".into(), |v| format!("{:.0}", v.bpm));
-            caption(
-                ui,
-                r(164., 74., 355., 26.),
-                &format!("{}     {bpm} BPM", duration(map.duration_ms)),
-                14. * s,
-                TEXT,
-            );
-        } else {
+        if !stable {
             ui.interact(
                 r(15., 109., 50., 17.),
                 ui.id().with("star-info"),
@@ -518,7 +1089,48 @@ impl Client {
         }
     }
 
-    fn ranking(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action) {
+    fn score_selector(&mut self, ui: &mut Ui, strip: Rect, selected: usize) -> bool {
+        let response = ui
+            .interact(strip, ui.id().with("score-scope"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let id = response.id.with("scopes");
+        if response.clicked() {
+            ui.memory_mut(|m| m.toggle_popup(id));
+        }
+        egui::popup_below_widget(
+            ui,
+            id,
+            &response,
+            egui::PopupCloseBehavior::CloseOnClick,
+            |ui| {
+                for (all, name) in [(false, "Current profile"), (true, "All profiles")] {
+                    if ui
+                        .selectable_label(self.song.all_profiles == all, name)
+                        .clicked()
+                    {
+                        self.song.all_profiles = all;
+                        self.song.details = false;
+                        if all {
+                            self.request_song_scores();
+                        }
+                    }
+                }
+                ui.add_enabled(false, egui::Button::new("Global"))
+                    .on_disabled_hover_text("Online rankings are unavailable in local play.");
+            },
+        );
+        if !self.song.all_profiles || self.song.details {
+            return false;
+        }
+        let panel = ui.max_rect().with_min_y(strip.bottom() + 5.);
+        if panel.is_positive() {
+            ui.painter()
+                .rect_filled(panel, 5., Color32::from_black_alpha(170));
+            self.show_song_scores(&mut region(ui, "all-scores", panel.shrink(5.)), selected);
+        }
+        true
+    }
+    fn ranking(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action, baked: bool) {
         let map = &view.maps[view.selected];
         let panel = ui.max_rect();
         let narrow = panel.height() < panel.width() * 0.32;
@@ -528,46 +1140,150 @@ impl Client {
         let dark = Color32::from_rgba_unmultiplied(25, 31, 37, 194);
         let kind = lazer::Type::new(ui.ctx());
         let stable = view.settings.interface.preset() == Preset::Stable;
-        if stable {
-            for (x, label, details) in [(5., "Details", true), (94., "Ranking", false)] {
-                if controls::tab_at(ui, r(x, 0., 88., 28.), label, self.song.details == details)
-                    .clicked()
-                {
-                    self.song.details = details;
-                }
-            }
+        let replay = if narrow {
+            r(438., 30., 134., 30.)
         } else {
-            let tab = |x, label: &str| {
-                ui.interact(r(x, 0., 88., 28.), ui.id().with(label), Sense::click())
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-            };
-            let details = tab(5., "Details");
-            let ranking = tab(94., "Ranking");
-            if details.clicked() {
-                self.song.details = true;
-            }
-            if ranking.clicked() {
-                self.song.details = false;
+            r(436., 108., 135., 32.)
+        };
+        let scope = if self.song.all_profiles {
+            "All profiles   ·   Best scores   ▾"
+        } else {
+            "Current profile   ·   Best score   ▾"
+        };
+        let best = self.best_record(map.best);
+        let archived = best.filter(|&index| self.settings.local.book.plays[index].replay.is_some());
+        let watch = || archived.map_or(Action::Replay, Action::ReplayScore);
+        let replay_label = if archived.is_some() {
+            "Watch best"
+        } else {
+            "Watch latest"
+        };
+
+        if stable {
+            // Text follows the 410 unit wide leaderboard, not the shared areas.
+            let u = if narrow { s } else { panel.width() / 410. };
+            let strip = r(5., 0., 476., 30.);
+            let icon = r(486., -1., 70., 34.).intersect(panel);
+            let toggle = ui
+                .interact(icon, ui.id().with("map-details"), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if toggle.clicked() {
+                self.song.details = !self.song.details;
             }
             let shown = self.song.details;
-            lazer::tabs(
-                ui,
-                &kind,
-                s,
-                [("Details", &details, shown), ("Ranking", &ranking, !shown)],
-            );
-        }
-        caption(
-            ui,
-            r(186., 0., 365., 28.),
-            if self.song.mods != 0 {
-                "Practice · scores and replays off"
+            if !narrow && baked {
+                if toggle.hovered() || shown {
+                    p.circle_filled(icon.center(), 15. * s, Color32::from_white_alpha(42));
+                }
             } else {
-                "Local profile   ·   Best score"
-            },
-            13. * s,
-            TEXT,
-        );
+                p.rect_filled(icon, 6., Color32::from_black_alpha(150));
+                p.text(
+                    icon.center(),
+                    Align2::CENTER_CENTER,
+                    "!",
+                    egui::FontId::proportional(20. * u),
+                    TEXT,
+                );
+            }
+            toggle.on_hover_text(if shown {
+                "Show ranking"
+            } else {
+                "Beatmap details"
+            });
+            p.rect_filled(strip, 4. * u, Color32::from_black_alpha(155));
+            classic::note(&p, &kind, strip.shrink(3. * u), u, scope);
+            if self.score_selector(ui, strip, view.selected) {
+                return;
+            }
+            let row = if narrow {
+                r(6., 30., 430., 30.)
+            } else {
+                r(3., 58., 618., 84.)
+            };
+            let elapsed = classic::motion::age(
+                ui.ctx(),
+                ui.id().with("rank-in"),
+                egui::Id::new((view.selected, shown, map.best)),
+                0.6,
+            );
+            let mut score_p = p.clone();
+            score_p.multiply_opacity(crate::menu::out_quint((elapsed / 0.2).min(1.)));
+            let shift = 30. * u * (classic::motion::out_back((elapsed / 0.4).min(1.)) - 1.);
+            let row = row.translate(vec2(shift, 0.));
+            if shown {
+                let detail = format!("{} objects   ·   {}", map.count, duration(map.duration_ms));
+                classic::score(&score_p, &kind, row, u, &map.creator, &detail);
+            } else if map.best > 0 {
+                let detail = classic::score_text(map.best);
+                classic::score(&score_p, &kind, row, u, "Local profile", &detail);
+            } else if narrow {
+                classic::score(&score_p, &kind, row, u, "No records yet!", "");
+            } else {
+                let mut empty = p.clone();
+                empty.multiply_opacity(crate::menu::out_quint((elapsed / 0.3).min(1.)));
+                let zoom = 0.9 + 0.1 * crate::menu::out_quint(elapsed / 0.6);
+                classic::no_records(&empty, &kind, panel, u, zoom, "No records set!");
+            }
+            if !shown && map.best > 0 {
+                if let Some(index) = best
+                    && ui
+                        .interact(
+                            row.intersect(panel),
+                            ui.id().with("score-detail"),
+                            Sense::click(),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text("View local scores")
+                        .clicked()
+                {
+                    self.score_details(index);
+                }
+                let hovered = ui.rect_contains_pointer(row);
+                let glow = classic::motion::tween(
+                    ui.ctx(),
+                    ui.id().with("score-hover"),
+                    f32::from(hovered),
+                    if hovered { 0.1 } else { 0.25 },
+                    crate::menu::out_quint,
+                );
+                score_p.rect_filled(row, 2. * u, Color32::from_white_alpha((25. * glow) as u8));
+            }
+            if !shown && !narrow {
+                classic::personal_best(&p, &kind, panel, u, map.best);
+            }
+            if view.can_replay || archived.is_some() {
+                let response = ui
+                    .interact(replay, ui.id().with("Watch replay"), Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                classic::tab(&p, &kind, &response, replay_label, true);
+                if response.clicked() {
+                    *action = watch();
+                }
+            }
+            return;
+        }
+        let tab = |x, label: &str| {
+            ui.interact(r(x, 0., 88., 28.), ui.id().with(label), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+        };
+        let details = tab(5., "Details");
+        let ranking = tab(94., "Ranking");
+        if details.clicked() {
+            self.song.details = true;
+        }
+        if ranking.clicked() {
+            self.song.details = false;
+        }
+        let tabs = [
+            ("Details", &details, self.song.details),
+            ("Ranking", &ranking, !self.song.details),
+        ];
+        lazer::tabs(ui, &kind, s, tabs);
+        let strip = r(186., 0., 365., 28.);
+        caption(ui, strip, scope, 13. * s, TEXT);
+        if self.score_selector(ui, strip, view.selected) {
+            return;
+        }
         let message = if self.song.details {
             format!(
                 "{} objects   ·   {}   ·   {}",
@@ -576,7 +1292,11 @@ impl Client {
                 map.creator
             )
         } else if map.best > 0 {
-            format!("Personal best   ·   {}   ·   No mods", map.best)
+            format!(
+                "Personal best   ·   {}   ·   {}",
+                map.best,
+                best.map_or_else(|| "Local".into(), |i| self.score_mods(i))
+            )
         } else {
             "No records yet!".into()
         };
@@ -586,25 +1306,26 @@ impl Client {
             r(6., 56., 565., 45.)
         };
         if narrow || map.best > 0 || self.song.details {
+            if !self.song.details
+                && let Some(index) = best
+                && ui
+                    .interact(area, ui.id().with("score-detail"), Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("View local scores")
+                    .clicked()
+            {
+                self.score_details(index);
+            }
             plate(&p, area, dark, dark);
             caption(ui, area.shrink2(vec2(16. * s, 0.)), &message, 15. * s, TEXT);
         } else {
             let center = r(0., 29., 565., panel.height() / s - 29.).center();
-            if stable {
-                text(&p, center, Align2::CENTER_CENTER, message, 16. * s, TEXT);
-            } else {
-                lazer::placeholder(&p, &kind, center, s, &message);
-            }
+            lazer::placeholder(&p, &kind, center, s, &message);
         }
-        if view.can_replay {
-            let rect = if narrow {
-                r(438., 30., 134., 30.)
-            } else {
-                r(436., 108., 135., 32.)
-            };
-            if controls::tab_at(ui, rect, "Watch replay", true).clicked() {
-                *action = Action::Replay;
-            }
+        if (view.can_replay || archived.is_some())
+            && controls::tab_at(ui, replay, replay_label, true).clicked()
+        {
+            *action = watch();
         }
     }
 }

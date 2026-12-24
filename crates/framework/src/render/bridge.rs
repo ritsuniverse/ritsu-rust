@@ -126,10 +126,21 @@ impl Painter {
     /// Finish drawing (drop the child) before reusing its parent. Shapes sent
     /// through egui are supported except custom GPU callbacks.
     pub fn transformed(&self, origin: Pos2, x_axis: Vec2, y_axis: Vec2) -> Self {
+        self.transformed_faded(origin, x_axis, y_axis, 1.)
+    }
+    /// Scale premultiplied colours together, including additive artwork and egui shapes.
+    pub fn transformed_faded(
+        &self,
+        origin: Pos2,
+        x_axis: Vec2,
+        y_axis: Vec2,
+        opacity: f32,
+    ) -> Self {
         self.flush();
         let mut layer = self.layer.0.clone();
-        let transform =
+        let mut transform =
             Transform::redirect(&mut layer, self.transform.clone(), origin, x_axis, y_axis);
+        transform.opacity = opacity.clamp(0., 1.);
         Self {
             layer: WgpuLayer(layer, Cell::new(self.layer.1.get())),
             backend: self.backend.clone(),

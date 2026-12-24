@@ -7,6 +7,12 @@ use egui::{Align2, Color32, Context, CursorIcon, Key, Pos2, Rect, Sense, Ui, vec
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Choice {
+    SkinWorkshop,
+    InterfaceWorkshop,
+    Editor,
+    Queue,
+    Catalogue,
+    Collections,
     None,
     Settings,
     Play,
@@ -31,7 +37,13 @@ enum Action {
     Play,
     Back,
     Solo,
+    Queue,
+    Catalogue,
+    Collections,
     Edit,
+    Workshop,
+    SkinWorkshop,
+    InterfaceWorkshop,
     Exit,
 }
 use Action::*;
@@ -41,24 +53,39 @@ enum Page {
     #[default]
     Main,
     Play,
+    Workshops,
 }
 
 const BACK: (Action, &str, Color32) = (Back, "back", Color32::from_rgb(51, 58, 94));
-const BUTTONS: [(Action, &str, Color32); 4] = [
+const BUTTONS: [(Action, &str, Color32); 5] = [
     (Settings, "settings", Color32::from_gray(85)),
     (Play, "play", Color32::from_rgb(102, 68, 204)),
     (Edit, "edit beatmap", Color32::from_rgb(238, 170, 0)),
+    (Workshop, "workshop", Color32::from_rgb(165, 204, 0)),
     (Exit, "exit", Color32::from_rgb(238, 51, 153)),
 ];
 
 impl Page {
     fn buttons(self) -> &'static [(Action, &'static str, Color32)] {
-        // Ritsu offline omits multi, playlists and daily challenges.
+        const WORKSHOPS: &[(Action, &str, Color32)] = &[
+            BACK,
+            (
+                SkinWorkshop,
+                "skin workshop",
+                Color32::from_rgb(165, 204, 0),
+            ),
+            (
+                InterfaceWorkshop,
+                "interface workshop",
+                Color32::from_rgb(140, 180, 0),
+            ),
+        ];
         const SOLO: &[(Action, &str, Color32)] =
             &[BACK, (Solo, "solo", Color32::from_rgb(102, 68, 204))];
         match self {
             Self::Main => &BUTTONS,
             Self::Play => SOLO,
+            Self::Workshops => WORKSHOPS,
         }
     }
 
@@ -66,6 +93,7 @@ impl Page {
         match self {
             Self::Main => Play,
             Self::Play => Solo,
+            Self::Workshops => SkinWorkshop,
         }
     }
 }
@@ -119,11 +147,11 @@ pub(super) fn out_quint(t: f32) -> f32 {
     1. - (1. - t).powi(5)
 }
 
-fn out_expo(t: f32) -> f32 {
+pub(super) fn out_expo(t: f32) -> f32 {
     1. - 2_f32.powf(-10. * t)
 }
 
-fn out_elastic(t: f32) -> f32 {
+pub(super) fn out_elastic(t: f32) -> f32 {
     1. - 2_f32.powf(-10. * t) * (t * std::f32::consts::TAU / 0.3).cos()
 }
 
@@ -207,9 +235,29 @@ impl Menu {
                 (Page::Main, Key::P | Key::M | Key::L) => Some(Play),
                 (Page::Main, Key::Q) => Some(Exit),
                 (Page::Play, Key::P) => Some(Solo),
+                (Page::Play, Key::Q) => Some(Queue),
+                (Page::Play, Key::C) => Some(Collections),
+                (Page::Main, Key::E | Key::B) => Some(Edit),
+                (Page::Main, Key::W) => Some(Workshop),
+                (Page::Workshops, Key::W | Key::S) => Some(SkinWorkshop),
+                (Page::Workshops, Key::I) => Some(InterfaceWorkshop),
+                (Page::Play, Key::B) => Some(Catalogue),
                 _ => None,
             });
             match action {
+                Some(Edit) => return Choice::Editor,
+                Some(Workshop) => self.page = Page::Workshops,
+                Some(which @ (SkinWorkshop | InterfaceWorkshop)) => {
+                    self.page = Page::Main;
+                    return if which == SkinWorkshop {
+                        Choice::SkinWorkshop
+                    } else {
+                        Choice::InterfaceWorkshop
+                    };
+                }
+                Some(Queue) => return Choice::Queue,
+                Some(Collections) => return Choice::Collections,
+                Some(Catalogue) => return Choice::Catalogue,
                 Some(Settings) => return Choice::Settings,
                 Some(Play) => self.page = Page::Play,
                 Some(Solo) => {
@@ -256,25 +304,6 @@ impl Menu {
             screen
         };
         art.background(p, bg, open, self.motion);
-        if self.tips && !self.collapsed {
-            use crate::shortcuts::Command as Cmd;
-            let play = Cmd::Play.active(ui.ctx()).label();
-            let hint = if self.page == Page::Main {
-                format!(
-                    "{}   Settings      ·      {play}   Play",
-                    Cmd::Settings.active(ui.ctx()).label()
-                )
-            } else {
-                format!("{play}   Solo      ·      Esc   Back")
-            };
-            p.text(
-                screen.center_bottom() - vec2(0., 22. * scale),
-                Align2::CENTER_CENTER,
-                hint,
-                egui::FontId::proportional(14. * scale),
-                Color32::from_white_alpha(180),
-            );
-        }
         let center = screen.center() + vec2(-140.25, 19.) * scale * logo;
         let side = (454. - 227. * logo) * scale;
         let response = ui.interact(screen, ui.id().with("menu-input"), Sense::CLICK);
@@ -369,14 +398,8 @@ impl Menu {
                         && open * stretch > 0.8
                         && pointer.is_some_and(|pos| inside(rect, pos, scale))
                     {
-                        if action == Edit {
-                            response.clone().on_hover_text_at_pointer(
-                                "The beatmap editor is not available in this client.",
-                            );
-                        } else {
-                            hovered = Some(action);
-                            target = hovered;
-                        }
+                        hovered = Some(action);
+                        target = hovered;
                     }
                 }
             }
@@ -394,6 +417,28 @@ impl Menu {
         if target.is_some() {
             ctx.set_cursor_icon(CursorIcon::PointingHand);
         }
+        if self.tips
+            && !self.collapsed
+            && let Some(item) = target
+        {
+            use crate::shortcuts::Command as Cmd;
+            let hint = match item {
+                Play | Solo => format!(
+                    "{} · {}",
+                    Cmd::Play.active(ctx).label(),
+                    if item == Solo { "Solo" } else { "Play" }
+                ),
+                Workshop => "W · Workshop".to_owned(),
+                SkinWorkshop => "W / S · Skin Workshop".to_owned(),
+                InterfaceWorkshop => "I · Interface Workshop".to_owned(),
+                Settings => format!("{} · Settings", Cmd::Settings.active(ctx).label()),
+                Back => "Esc · Back".to_owned(),
+                _ => String::new(),
+            };
+            if !hint.is_empty() {
+                response.clone().on_hover_text(hint);
+            }
+        }
         target.filter(|_| response.clicked())
     }
 }
@@ -405,13 +450,18 @@ fn inside(rect: Rect, pos: Pos2, scale: f32) -> bool {
 }
 
 fn menu_scale(screen: Rect) -> f32 {
-    (screen.height() / 720.).min(screen.width() / 1000.)
+    (screen.height() / 720.).min(screen.width() / 1100.)
 }
 
 fn shortcut(ctx: &Context) -> Option<Key> {
     use crate::shortcuts::{Command as Cmd, consume};
     if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
         return Some(Key::Escape);
+    }
+    for key in [Key::C, Key::B, Key::E, Key::W, Key::I] {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key)) {
+            return Some(key);
+        }
     }
     [
         Cmd::Primary,
@@ -537,10 +587,19 @@ mod tests {
     }
 
     #[test]
-    fn workshop_key_is_inert_and_settings_stay_available() {
+    fn workshops_open_from_home_and_settings_stay_available() {
         let mut menu = Menu::default();
-        assert_eq!(menu.activate(Some(Edit), None), Choice::None);
+        assert_eq!(menu.activate(Some(Edit), None), Choice::Editor);
         assert_eq!(menu.activate(None, Some(Key::W)), Choice::None);
+        assert_eq!(menu.page, Page::Workshops);
+        assert_eq!(menu.activate(None, Some(Key::I)), Choice::InterfaceWorkshop);
+        assert_eq!(menu.page, Page::Main);
+        for key in [Key::W, Key::S] {
+            menu.activate(Some(Workshop), None);
+            assert_eq!(menu.activate(None, Some(key)), Choice::SkinWorkshop);
+        }
+        menu.activate(Some(Workshop), None);
+        menu.activate(Some(Back), None);
         assert_eq!(menu.page, Page::Main);
         assert_eq!(menu.activate(None, Some(Key::S)), Choice::Settings);
         assert_eq!(menu.activate(None, Some(Key::P)), Choice::None);
@@ -560,6 +619,19 @@ mod tests {
         menu.activate(Some(Back), None);
         assert_eq!(menu.page, Page::Main);
         assert!(!menu.collapsed && !menu.exit);
+    }
+
+    #[test]
+    fn play_submenu_opens_local_services() {
+        for (key, choice) in [
+            (Key::C, Choice::Collections),
+            (Key::Q, Choice::Queue),
+            (Key::B, Choice::Catalogue),
+        ] {
+            let mut menu = Menu::default();
+            menu.activate(Some(Play), None);
+            assert_eq!(menu.activate(None, Some(key)), choice);
+        }
     }
 
     #[test]

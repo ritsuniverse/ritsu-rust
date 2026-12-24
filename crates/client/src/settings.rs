@@ -5,38 +5,64 @@ use ritsu_contracts::{CaptureMode, ProfileAction, ProfileStatus};
 use ritsu_framework::keyboard;
 
 include!("settings_catalog.rs");
+mod appearance;
 mod devices;
+mod form;
 mod interface;
+mod twitch;
 use std::sync::Arc;
+mod modes;
 mod overlay;
+mod precalc;
+mod setup;
 pub mod shortcuts;
 mod tablet;
 #[derive(Default)]
 pub(super) struct SettingsPanel {
     draft: Option<Arc<Settings>>,
     editor: interface::Editor,
+    /// The interface editor replaces the settings until Back is used.
+    pane: bool,
+    appearance: appearance::Page,
     motion: overlay::Motion,
     pub(super) local: crate::preferences::Local,
     search: String,
     pub skin: String,
+    pub skins: Vec<ritsu_contracts::SkinChoice>,
     pub manage: bool,
+    wizard: Option<setup::Wizard>,
     pub can_manage: bool,
     pub status: ProfileStatus,
+    pub precalc: ritsu_contracts::PrecalcStatus,
+    confirm_clear: bool,
     pub gpu: bool,
     bench_repeat: bool,
     bench_selected: bool,
     bench_recorded: bool,
     category: Category,
+    pub(crate) twitch: ritsu_contracts::twitch::Status,
+    mania_columns: u8,
     binding: Option<usize>,
     binding_error: Option<&'static str>,
 }
 
+impl crate::Client {
+    pub fn sync_master(&mut self, value: f32) {
+        if let Some(draft) = self.settings.draft.as_mut() {
+            Arc::make_mut(draft).master = value;
+        }
+    }
+}
 impl SettingsPanel {
     pub fn open(&mut self, current: &Settings) {
+        self.confirm_clear = false;
+        self.wizard = None;
         self.motion = overlay::Motion::default();
         self.search.clear();
         self.draft = Some(Arc::new(current.clone()));
         self.editor = Default::default();
+        self.pane = false;
+        self.appearance = Default::default();
         self.binding = None;
         self.binding_error = None;
     }
@@ -47,7 +73,10 @@ impl SettingsPanel {
             .copied()
             .find(|c| overlay::visible(*c, "") && c.title().eq_ignore_ascii_case(label))
         {
+            self.binding = None;
+            self.binding_error = None;
             self.category = c;
+            self.pane = false;
             self.search.clear();
             true
         } else {
@@ -55,8 +84,29 @@ impl SettingsPanel {
         }
     }
 
+    pub(super) fn open_interface(&mut self) {
+        self.category = Category::Appearance;
+        self.search.clear();
+        self.pane = true;
+    }
+
+    pub(super) fn interface_open(&self) -> bool {
+        self.pane && self.is_open()
+    }
+
     pub(super) fn preview(&self) -> Option<Arc<Settings>> {
+        if self.interface_open() && self.editor.comparing {
+            return None;
+        }
         self.draft.clone()
+    }
+    pub(super) fn dismiss_for_replay(&mut self, current: &Settings) -> bool {
+        if self.draft.as_deref().is_some_and(|draft| draft != current) {
+            return false;
+        }
+        self.draft = None;
+        self.motion = Default::default();
+        true
     }
     pub fn is_open(&self) -> bool {
         self.draft.is_some()
@@ -79,12 +129,28 @@ impl SettingsPanel {
                 )
             })
         });
+        if self.pane && self.editor.preview_input(ctx, escape) {
+            self.editor.preview_results(
+                ctx,
+                if self.editor.comparing {
+                    &current.interface
+                } else {
+                    &draft.interface
+                },
+            );
+            return Action::None;
+        }
         let mut close = escape && self.binding.is_none();
-        if self.binding.is_some_and(|i| i >= 2) {
+        let native = matches!(
+            self.category,
+            Category::Taiko | Category::Catch | Category::Mania
+        );
+        if self.binding.is_some_and(|i| i >= 2) && !native {
             shortcuts::capture(ctx, draft, &mut self.binding, &mut self.binding_error);
         } else if let Some(index) = self.binding {
-            if !ctx.input(|i| i.focused) {
+            if escape || !ctx.input(|i| i.focused) {
                 self.binding = None;
+                self.binding_error = None;
             } else if let Some(key) = keyboard::take().or_else(|| {
                 ctx.input(|i| {
                     i.events.iter().find_map(|e| match e {
@@ -102,15 +168,25 @@ impl SettingsPanel {
                     i.events
                         .retain(|e| !matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)))
                 });
-                match binding_key(key, draft.keys[1 - index])
-                    .and_then(|code| shortcuts::check_hit(draft, index, code))
-                {
-                    Ok(key) => {
-                        draft.keys[index] = key;
-                        self.binding = None;
-                        self.binding_error = None;
+                if native {
+                    match modes::bind(self.category, draft, self.mania_columns, index, key) {
+                        Ok(()) => {
+                            self.binding = None;
+                            self.binding_error = None;
+                        }
+                        Err(error) => self.binding_error = Some(error),
                     }
-                    Err(error) => self.binding_error = Some(error),
+                } else {
+                    match binding_key(key, draft.keys[1 - index])
+                        .and_then(|code| shortcuts::check_hit(draft, index, code))
+                    {
+                        Ok(key) => {
+                            draft.keys[index] = key;
+                            self.binding = None;
+                            self.binding_error = None;
+                        }
+                        Err(error) => self.binding_error = Some(error),
+                    }
                 }
             }
         }
@@ -121,9 +197,14 @@ impl SettingsPanel {
             ctx,
             &mut self.motion,
             |ui, shell, rail, header, body, footer| {
-                shell.search(ui, header, &mut self.search, self.binding.is_none());
+                if self.pane {
+                    shell.pane(ui, header, "Interface Workshop");
+                } else {
+                    shell.search(ui, header, &mut self.search, self.binding.is_none());
+                }
                 let input = self.search.trim().to_lowercase();
                 let query = match input.as_str() {
+                    "précalcul" | "precalcul" => "precalculation".to_owned(),
                     "son" | "musique" => "audio".to_owned(),
                     "touches" | "clavier" | "raccourcis" => "keyboard".to_owned(),
                     "tablette" | "stylet" => "tablet".to_owned(),
@@ -141,6 +222,7 @@ impl SettingsPanel {
                     "limite fps" => "fps".to_owned(),
                     _ => input,
                 };
+                let previous = self.category;
                 let first = Category::ALL
                     .iter()
                     .copied()
@@ -150,12 +232,21 @@ impl SettingsPanel {
                 {
                     self.category = next;
                 }
-                overlay::nav(ui, rail, &mut self.category, &query);
-                if self.category != Category::Controls {
+                if overlay::nav(ui, rail, &mut self.category, &query) {
+                    self.pane = false;
+                    self.appearance.cancel();
+                }
+                self.confirm_clear &= self.category == Category::Maintenance
+                    && (query.is_empty()
+                        || self.category.live_matches(&query)
+                        || self.category.title().to_lowercase().contains(&query));
+                self.pane &= self.category == Category::Appearance;
+                if self.category != previous {
                     self.binding = None;
                     self.binding_error = None;
                 }
-                shell.footer(ui, footer, draft != current);
+                let changed = draft != current;
+                shell.footer(ui, footer, changed, self.pane);
                 if shell.reset {
                     let mut interface = std::mem::take(&mut draft.interface);
                     interface.select("Lazer");
@@ -167,22 +258,41 @@ impl SettingsPanel {
                     self.binding = None;
                     self.binding_error = None;
                 }
-                let pad = if body.width() < 370. { 10. } else { 18. };
-                let mut viewport =
-                    overlay::child(ui, body.shrink2(egui::vec2(pad, 0.)), "settings-viewport");
+                let u = overlay::unit(ui.ctx());
+                // The editor slides in from the right, the settings return from the left.
+                let t = crate::menu::animate(
+                    ui.ctx(),
+                    egui::Id::new("settings-pane"),
+                    if self.pane { 1. } else { 0. },
+                    0.,
+                    0.3,
+                    crate::menu::out_quint,
+                );
+                let (shift, opacity) = if self.pane { (1. - t, t) } else { (-t, 1. - t) };
+                let area = body.translate(egui::vec2(shift * 60. * u, 0.));
+                let mut viewport = overlay::viewport(ui, area);
+                viewport.shrink_clip_rect(body);
+                viewport.set_opacity(opacity);
                 egui::ScrollArea::vertical()
                 .auto_shrink([false,false])
-                .id_salt(("settings", self.category, &query))
+                .id_salt(("settings", self.category, &query, self.pane))
                 .show(&mut viewport, |ui| {
-                    ui.add_space(13.);
+                    ui.set_max_width(overlay::content_width(ui));
+                    ui.add_space(14. * u);
+                    if self.pane {
+                        self.editor.show(ui, &mut draft.interface, &current.interface);
+                        ui.add_space(24. * u);
+                        return;
+                    }
                     if first.is_none() {
                         ui.colored_label(overlay::MUTED, "No matching settings");
                         return;
                     }
                     overlay::begin_sections(ui,self.category);
-                    ui.label(RichText::new(self.category.title()).size(24.).strong().color(TEXT));
-                    ui.add_space(6.);
-                    if query.is_empty() || self.category.title().to_lowercase().contains(&query) || self.category.live_matches(&query) {
+                    let title = overlay::font(ui, 25., false);
+                    ui.label(RichText::new(self.category.title()).font(title).color(TEXT));
+                    let live = query.is_empty() || self.category.title().to_lowercase().contains(&query) || self.category.live_matches(&query);
+                    if live {
                         if let Some(hint) = dependency_hint(self.category, &query, draft) {
                             ui.colored_label(overlay::ACCENT,hint);
                         }
@@ -197,7 +307,7 @@ impl SettingsPanel {
                                 diagnostics(ui, &self.status, &mut self.gpu, &mut command);
                                 if cfg!(windows) {
                                     part(ui, "Renderer benchmark", |ui| {
-                                        subpart(ui, "VULKAN / DIRECTX 12");
+                                        subpart(ui, if cfg!(target_env="msvc") {"VULKAN / DIRECTX 12 / DIRECTX 11"}else{"VULKAN / DIRECTX 12"});
                                         ui.label("The same replay runs in separate fullscreen windows, uncapped and silent. Esc cancels the comparison.");
                                         if self.status.comparing {
                                             if action(ui, "Cancel comparison", false).clicked() {
@@ -213,9 +323,9 @@ impl SettingsPanel {
                                                         ui.colored_label(SECONDARY, "Inputs will be generated from the map.");
                                                     }
                                                 } else {
-                                                    ui.colored_label(SECONDARY, "First Light / Pulse · about 35 s for two runs");
+                                                    ui.colored_label(SECONDARY, "First Light / Pulse · one run per renderer");
                                                 }
-                                                toggle(ui, &mut self.bench_repeat, "Repeat in reverse order (4 runs)");
+                                                toggle(ui, &mut self.bench_repeat, "Repeat in reverse order");
                                                 toggle(ui, &mut self.gpu, "Include NVIDIA samples (GPU 0)");
                                                 if action(ui, "Compare renderers", true).clicked() {
                                                     command = Action::Profile(ProfileAction::Compare {
@@ -236,64 +346,66 @@ impl SettingsPanel {
                                     });
                                 }
                             }
+                            Category::Twitch => twitch::show(ui, &mut draft.twitch, &self.twitch, &mut command),
                             Category::Osu => osu(ui, draft),
-                            Category::General | Category::Menus | Category::Maintenance | Category::Profiles =>
-                                self.local.show(ui, self.category.title(), draft, &mut command),
-                            Category::Library => part(ui, "Data folders", |ui| {
-                                self.local.library(ui, &mut command);
-                                ui.add_enabled_ui(self.can_manage, |ui| {
-                                    if ui.button("Manage Ritsu data source").clicked() {
-                                        self.manage = true;
+                            Category::Taiko | Category::Catch | Category::Mania => modes::show(ui, self.category, draft, &mut self.mania_columns, &mut self.binding, &mut self.binding_error),
+                            Category::General | Category::Menus | Category::Maintenance | Category::Profiles => {
+                                if self.category == Category::Maintenance {
+                                    precalc::show(ui, draft, current, &self.precalc, &mut self.confirm_clear, &mut command);
+                                }
+                                self.local.show(ui, self.category.title(), draft, &mut command);
+                            }
+                            Category::Library => {
+                                part(ui, "Data folders", |ui| {
+                                    self.local.library(ui, &mut command);
+                                    ui.add_enabled_ui(self.can_manage, |ui| {
+                                        if ui.button("Import files…").on_hover_text("Maps and skins open first, then replays. Close settings to proceed.").clicked()
+                                            && let Some(paths)=rfd::FileDialog::new().add_filter("Beatmaps, skins and replays",&["osu","osz","osk","osr","orr"]).pick_files(){
+                                            command=Action::Local(ritsu_contracts::LocalAction::ImportFiles(paths));
+                                        }
+                                        if ui.button("Manage Ritsu data source").clicked() {
+                                            self.manage = true;
+                                        }
+                                    });
+                                    if !self.can_manage {
+                                        ui.label("Available from song select");
                                     }
                                 });
-                                if !self.can_manage {
-                                    ui.label("Available from song select");
-                                }
-                            }),
+                                part(ui, "Downloads", |ui| {
+                                    ui.label("Beatmap catalogue");
+                                    crate::catalogue::provider(ui, &mut draft.catalogue_source);
+                                    ui.checkbox(&mut draft.catalogue_video, "Include video when available");
+                                    ui.checkbox(&mut draft.catalogue_explicit, "Show explicit content in search results");
+                                    ui.weak("Auto tries Torii first, then Hinai. Videos are stored only.");
+                                });
+                            }
                             Category::Appearance => {
-                                self.editor.show(ui,&mut draft.interface);
-                                part(ui, "Current skin", |ui| {
-                                ui.colored_label(
-                                    PINK,
-                                    if self.skin.is_empty() {
-                                        "Built-in Argon"
-                                    } else {
-                                        &self.skin
-                                    },
-                                );
-                                if self.can_manage && ui.add_enabled_ui(self.status.map_available, workshop_card).inner.clicked() {
-                                    command = Action::Workshop;
+                                let library = appearance::Library {
+                                    skins: &self.skins,
+                                    name: &self.skin,
+                                    manage: self.can_manage,
+                                    map: self.status.map_available,
+                                    changed,
+                                    local: &self.local,
+                                };
+                                if self.appearance.show(
+                                    ui,
+                                    &library,
+                                    draft,
+                                    &mut self.editor,
+                                    &mut command,
+                                ) {
+                                    self.pane = true;
+                                    self.appearance.cancel();
                                 }
-                                toggle_default(ui,&mut draft.numbers,Settings::default().numbers, "Show hit circle numbers");
-                                if !self.can_manage {
-                                    ui.label("Change the active skin from the menu or Song Select.");
-                                    return;
-                                }
-                                ui.label("Skin changes take effect immediately.");
-                                ui.horizontal_wrapped(|ui| {
-                                    if ui.button("Choose .osk archive").clicked()
-                                        && let Some(path) = rfd::FileDialog::new()
-                                            .add_filter("osu! skin", &["osk", "zip"])
-                                            .pick_file()
-                                    {
-                                        command = Action::Skin(Some(path));
-                                    }
-                                    if ui.button("Choose skin folder").clicked()
-                                        && let Some(path) = rfd::FileDialog::new().pick_folder()
-                                    {
-                                        command = Action::Skin(Some(path));
-                                    }
-                                    if !self.skin.is_empty()
-                                        && ui.button("Use built-in Argon").clicked()
-                                    {
-                                        command = Action::Skin(None);
-                                    }
-                                });
-                            });}
+                            }
                             _ => {}
                         }
                     }
-                    self.local.feedback(ui);
+                    // Appearance shows it below the skin actions.
+                    if !(live && self.category == Category::Appearance) {
+                        self.local.feedback(ui);
+                    }
                         let mut header = false;
                         for &(title, rows) in self.category.info().3 {
                             let all = query.is_empty()
@@ -307,8 +419,8 @@ impl SettingsPanel {
                                 continue;
                             }
                             if !header {
+                                ui.add_space(14. * u);
                                 subpart(ui, "UNAVAILABLE IN RITSU RUST");
-                                ui.add_space(8.);
                                 header = true;
                             }
                             part(ui, title, |ui| {
@@ -325,8 +437,32 @@ impl SettingsPanel {
                     });
             },
         );
-        close = shortcut || shell.close || (!shell.popup && (close || shell.outside));
-        keyboard::arm(self.binding.is_some_and(|i| i < 2) && !shell.apply && !close);
+        // Escape closes the innermost level first: popup, editor, question, then the drawer.
+        let escape = close && !shell.popup;
+        let back = self.pane && (shell.back || escape);
+        if back {
+            self.pane = false;
+        }
+        if !self.pane {
+            self.editor.comparing = false;
+        }
+        let answered = escape
+            && !back
+            && (std::mem::take(&mut self.confirm_clear) || self.appearance.cancel());
+        close = shortcut
+            || shell.close
+            || (!shell.popup && shell.outside)
+            || (escape && !back && !answered);
+        keyboard::arm(
+            self.binding.is_some_and(|i| {
+                i < 2
+                    || matches!(
+                        self.category,
+                        Category::Taiko | Category::Catch | Category::Mania
+                    )
+            }) && !shell.apply
+                && !close,
+        );
         if matches!(command, Action::Workshop) {
             self.draft = None;
             return command;
@@ -345,40 +481,6 @@ impl SettingsPanel {
         }
         command
     }
-}
-
-fn workshop_card(ui: &mut Ui) -> egui::Response {
-    use egui::{Align2, Color32, Sense, StrokeKind, vec2};
-    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 78.), Sense::click());
-    let highlighted = response.hovered() || response.has_focus();
-    let border = if highlighted { TEXT } else { overlay::ACCENT };
-    let p = ui.painter();
-    p.rect(
-        r,
-        9,
-        Color32::from_rgb(65, 58, 99),
-        (1., border),
-        StrokeKind::Inside,
-    );
-    crate::controls::icon_scaled(
-        p,
-        r.center() - vec2(0., 15.),
-        crate::controls::Icon::Brush,
-        border,
-        1.,
-    );
-    text(
-        p,
-        r.center() + vec2(0., 14.),
-        Align2::CENTER_CENTER,
-        "Skin Workshop",
-        17.,
-        TEXT,
-    );
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), "Skin Workshop")
-    });
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 fn dependency_hint(category: Category, query: &str, settings: &Settings) -> Option<&'static str> {
@@ -520,7 +622,8 @@ pub(super) fn toggle_default(ui: &mut Ui, value: &mut bool, default: bool, label
     }
 }
 pub(super) fn toggle(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Response {
-    use egui::{Color32, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, vec2};
+    use egui::{Color32, Rect, Sense, Stroke, StrokeKind, vec2};
+    let u = overlay::unit(ui.ctx());
     let width = ui.available_width();
     let ink = if ui.is_enabled() {
         TEXT
@@ -529,12 +632,12 @@ pub(super) fn toggle(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Resp
     };
     let galley = ui.painter().layout(
         label.to_owned(),
-        FontId::proportional(14.),
+        overlay::font(ui, 11.8, false),
         ink,
-        (width - 63.).max(40.),
+        (width - 64. * u).max(40.),
     );
     let (row, mut response) = ui.allocate_exact_size(
-        vec2(width, (galley.size().y + 10.).max(30.)),
+        vec2(width, (galley.size().y + 6. * u).max(27.5 * u)),
         Sense::click(),
     );
     if response.clicked() {
@@ -553,63 +656,58 @@ pub(super) fn toggle(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Resp
     let t = ui
         .ctx()
         .animate_bool_with_time(response.id.with("enabled"), *current, 0.12);
-    let track = Rect::from_center_size(row.right_center() - vec2(20., 0.), vec2(36., 18.));
+    // osu!'s switch: a wide solid pill when on, a shorter outline when off.
+    let track = Rect::from_center_size(
+        row.right_center() - vec2(28. * u, 0.),
+        vec2(41. + 14. * t, 15.) * u,
+    );
     let colour = if response.hovered() || response.has_focus() {
         overlay::ACCENT
     } else {
-        Color32::from_rgb(140, 125, 255)
+        Color32::from_rgb(105, 78, 190).lerp_to_gamma(overlay::VIOLET, t)
     };
     ui.painter().rect(
         track,
-        CornerRadius::same(9),
+        7.5 * u,
         colour.gamma_multiply(t),
-        Stroke::new(1.7_f32, colour),
+        Stroke::new(2.2 * u, colour),
         StrokeKind::Inside,
-    );
-    ui.painter().circle_filled(
-        track.center() + vec2(-9. + 18. * t, 0.),
-        5.,
-        if *current { TEXT } else { overlay::MUTED },
     );
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub(super) fn part(ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui)) {
-    overlay::mark(ui, title);
-    let danger = title.eq_ignore_ascii_case("danger zone");
-    let ink = if danger {
-        overlay::DANGER
+    if title.eq_ignore_ascii_case("danger zone") {
+        form::heading(ui, title, overlay::DANGER);
+        boxed(ui, egui::Color32::from_rgb(63, 35, 49), content);
     } else {
-        overlay::ACCENT
-    };
-    ui.add_space(6.);
-    ui.label(
-        RichText::new(title.to_uppercase())
-            .size(14.)
-            .strong()
-            .color(ink),
-    );
+        form::heading(ui, title, TEXT);
+        frame(ui, content);
+    }
+}
+
+fn frame(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
+    boxed(ui, overlay::ROW, content);
+}
+
+fn boxed(ui: &mut Ui, fill: egui::Color32, content: impl FnOnce(&mut Ui)) {
+    let u = overlay::unit(ui.ctx());
     egui::Frame::NONE
-        .fill(if danger {
-            egui::Color32::from_rgb(63, 35, 49)
-        } else {
-            overlay::ROW
-        })
-        .corner_radius(8)
-        .inner_margin(12)
+        .fill(fill)
+        .corner_radius(5. * u)
+        .inner_margin(8.5 * u)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             content(ui);
         });
-    ui.add_space(10.);
 }
 
 pub(super) fn subpart(ui: &mut Ui, title: &str) {
+    let font = overlay::font(ui, 10.2, true);
     ui.label(
         RichText::new(title.to_uppercase())
-            .size(12.0)
-            .strong()
-            .color(overlay::MUTED),
+            .font(font)
+            .color(overlay::LIGHT),
     );
 }
 
@@ -700,6 +798,12 @@ fn controls(
             &mut settings.mouse_buttons,
             Settings::default().mouse_buttons,
             "Use mouse buttons to hit",
+        );
+        toggle_default(
+            ui,
+            &mut settings.disable_gameplay_volume_wheel,
+            Settings::default().disable_gameplay_volume_wheel,
+            "Disable mouse wheel adjusting volume during gameplay",
         );
         use ritsu_contracts::MouseConfinement::*;
         let mode_name = |mode| match mode {
@@ -793,6 +897,27 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
                 .custom_formatter(percent)
                 .custom_parser(parse_percent),
         );
+        toggle_default(ui, &mut settings.skip_breaks, true, "Skip breaks mid-map");
+        if settings.skip_breaks {
+            toggle_default(
+                ui,
+                &mut settings.skip_once,
+                false,
+                "Skip breaks with a single confirmation",
+            );
+            toggle_default(
+                ui,
+                &mut settings.skip_to_end,
+                false,
+                "Skip directly to the end of breaks",
+            );
+        }
+        toggle_default(
+            ui,
+            &mut settings.confirm_long_attempts,
+            false,
+            "Confirm Retry/Quit on long attempts",
+        );
         toggle_default(
             ui,
             &mut settings.lighten_breaks,
@@ -853,6 +978,18 @@ fn gameplay(ui: &mut Ui, settings: &mut Settings) {
             &mut settings.beatmap_hitsounds,
             Settings::default().beatmap_hitsounds,
             "Beatmap hitsounds",
+        );
+        toggle_default(
+            ui,
+            &mut settings.slider_tick_sounds,
+            Settings::default().slider_tick_sounds,
+            "Slider tick sounds",
+        );
+        toggle_default(
+            ui,
+            &mut settings.first_combo_break,
+            Settings::default().first_combo_break,
+            "Always play first combo break sound",
         );
         toggle_default(
             ui,
@@ -997,6 +1134,11 @@ fn audio(ui: &mut Ui, settings: &mut Settings) {
                 Settings::default().effects,
             ),
             (
+                "Hitsound stereo separation",
+                &mut settings.hitsound_separation,
+                Settings::default().hitsound_separation,
+            ),
+            (
                 "Hitsound",
                 &mut settings.hitsound_volume,
                 Settings::default().hitsound_volume,
@@ -1020,7 +1162,7 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
         setting_label(
             ui,
             &format!(
-                "Renderer   ·   wgpu / {}",
+                "Renderer   ·   {}",
                 ritsu_framework::render::active_backend()
             ),
             &mut settings.renderer,
@@ -1029,21 +1171,19 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
         egui::ComboBox::from_id_salt("render_backend")
             .selected_text(settings.renderer.label())
             .show_ui(ui, |ui| {
-                for api in [Automatic, Vulkan, DirectX12] {
+                for api in [Automatic, Vulkan, DirectX12, DirectX11] {
                     if (api == DirectX12 && !cfg!(windows))
+                        || (api == DirectX11 && !cfg!(all(windows, target_env = "msvc")))
                         || (api == Vulkan && cfg!(target_os = "macos"))
                     {
                         continue;
                     }
                     ui.selectable_value(&mut settings.renderer, api, api.label());
                 }
-                if cfg!(windows) {
-                    ui.add_enabled(false, egui::Label::new("DirectX 11 (unavailable)"));
-                }
             });
         ui.colored_label(
             SECONDARY,
-            "Applies after restart. Uses another available API if needed.",
+            "Applies after restart. Use RITSU_RENDERER=auto to override.",
         );
         toggle_default(
             ui,
@@ -1107,6 +1247,29 @@ fn display(ui: &mut Ui, settings: &mut Settings) {
                 .custom_formatter(percent)
                 .custom_parser(parse_percent),
         );
+    });
+    part(ui, "Screen layout", |ui| {
+        toggle_default(ui, &mut settings.screen_scaling, false, "Screen scaling");
+        if settings.screen_scaling {
+            for (i, axis) in ["Horizontal", "Vertical"].into_iter().enumerate() {
+                setting_label(
+                    ui,
+                    &format!("{axis} scale"),
+                    &mut settings.screen_size[i],
+                    100,
+                );
+                ui.add(egui::Slider::new(&mut settings.screen_size[i], 50..=100).suffix("%"));
+                ui.add_enabled_ui(settings.screen_size[i] < 100, |ui| {
+                    setting_label(
+                        ui,
+                        &format!("{axis} position"),
+                        &mut settings.screen_anchor[i],
+                        50,
+                    );
+                    ui.add(egui::Slider::new(&mut settings.screen_anchor[i], 0..=100).suffix("%"));
+                });
+            }
+        }
     });
     part(ui, "Playfield layout", |ui| {
         let movable = settings.playfield_scale < 100;
@@ -1223,6 +1386,7 @@ fn fps_label(fps: u32) -> String {
 mod tests {
     #[test]
     fn search_matches_reordered_terms_and_hidden_options() {
+        assert!(super::Category::Maintenance.live_matches("workers max pp"));
         assert!(super::Category::Controls.matches("pressure tablet"));
         assert!(super::Category::Controls.matches("track current"));
         assert!(super::Category::Display.live_matches("position horizontal"));
@@ -1237,17 +1401,10 @@ mod tests {
         assert!(!super::Category::Display.matches("device audio"));
     }
     use super::*;
-    #[test]
-    fn debug_buttons_control_continuous_capture_without_applying_settings() {
+    fn panel_clicks() -> impl Fn(&mut SettingsPanel, &str) -> Action {
         let ctx = Context::default();
         let settings = Settings::default();
-        let mut panel = SettingsPanel {
-            category: Category::Debug,
-            gpu: true,
-            ..Default::default()
-        };
-        panel.open(&settings);
-        let click = |panel: &mut SettingsPanel, text: &str| {
+        move |panel: &mut SettingsPanel, text: &str| {
             let mut action = Action::None;
             let mut render = |events| {
                 ctx.run(
@@ -1275,7 +1432,7 @@ mod tests {
                     }
                     _ => None,
                 })
-                .expect("debug action");
+                .unwrap_or_else(|| panic!("missing button {text}"));
             for pressed in [true, false] {
                 render(vec![
                     egui::Event::PointerMoved(pos),
@@ -1288,7 +1445,65 @@ mod tests {
                 ]);
             }
             action
+        }
+    }
+
+    #[test]
+    fn precalc_commands_and_cache_confirmation() {
+        use ritsu_contracts::PrecalcAction;
+        let mut panel = SettingsPanel {
+            category: Category::Maintenance,
+            ..Default::default()
         };
+        panel.open(&Settings::default());
+        let click = panel_clicks();
+        assert!(matches!(
+            click(&mut panel, "Precalculate full Max PP grid"),
+            Action::Precalc(PrecalcAction::Start)
+        ));
+        panel.precalc.running = true;
+        panel.precalc.total = 50;
+        panel.precalc.done = 30;
+        assert!(matches!(
+            click(&mut panel, "Pause precalculation"),
+            Action::Precalc(PrecalcAction::Pause)
+        ));
+        panel.precalc.running = false;
+        panel.precalc.paused = true;
+        assert!(matches!(
+            click(&mut panel, "Resume precalculation"),
+            Action::Precalc(PrecalcAction::Resume)
+        ));
+        panel.precalc = Default::default();
+        assert!(matches!(
+            click(&mut panel, "Clear Max PP cache…"),
+            Action::None
+        ));
+        assert!(panel.confirm_clear);
+        assert!(matches!(click(&mut panel, "Cancel"), Action::None));
+        assert!(!panel.confirm_clear);
+        assert!(matches!(
+            click(&mut panel, "Clear Max PP cache…"),
+            Action::None
+        ));
+        assert!(matches!(
+            click(&mut panel, "Clear cache"),
+            Action::Precalc(PrecalcAction::Clear)
+        ));
+        assert!(!panel.confirm_clear);
+        assert!(panel.is_open());
+    }
+
+    #[test]
+    fn debug_buttons_control_continuous_capture_without_applying_settings() {
+        let settings = Settings::default();
+        let mut panel = SettingsPanel {
+            category: Category::Debug,
+            gpu: true,
+            ..Default::default()
+        };
+        panel.open(&settings);
+        let click = panel_clicks();
         assert!(matches!(
             click(&mut panel, "Start continuous recording"),
             Action::Profile(ProfileAction::Start(CaptureMode::Continuous, true))
@@ -1480,6 +1695,71 @@ mod tests {
             panic!("Apply should commit the draft")
         };
         assert_eq!(saved.interface.name(), "Local");
+        assert!(!panel.is_open());
+    }
+
+    #[test]
+    fn interface_editor_opens_on_click_and_escape_returns_with_the_draft() {
+        let ctx = Context::default();
+        let current = Settings::default();
+        let mut panel = SettingsPanel::default();
+        panel.open(&current);
+        assert!(panel.select_category("Appearance"));
+        Arc::make_mut(panel.draft.as_mut().unwrap()).numbers = !current.numbers;
+        let mut time = 0.;
+        let mut frame = |panel: &mut SettingsPanel, events| {
+            time += 0.02;
+            let _ = ctx.run(
+                egui::RawInput {
+                    time: Some(time),
+                    events,
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1920., 1080.),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| assert!(matches!(panel.show(ctx, &current), Action::None)),
+            );
+        };
+        for _ in 0..42 {
+            frame(&mut panel, vec![]);
+        }
+        assert!(!panel.pane);
+        let card = ctx
+            .read_response(egui::Id::new(("settings-workshop", "Interface Workshop")))
+            .unwrap()
+            .rect;
+        assert!((card.width() - 251.).abs() < 6. && (card.height() - 155.).abs() < 2.);
+        for pressed in [true, false] {
+            frame(
+                &mut panel,
+                vec![
+                    egui::Event::PointerMoved(card.center()),
+                    egui::Event::PointerButton {
+                        pos: card.center(),
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Default::default(),
+                    },
+                ],
+            );
+        }
+        assert!(panel.pane);
+        let escape = |pressed| {
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]
+        };
+        frame(&mut panel, escape(true));
+        assert!(!panel.pane && panel.is_open());
+        assert_ne!(panel.draft.as_ref().unwrap().numbers, current.numbers);
+        frame(&mut panel, escape(false));
+        frame(&mut panel, escape(true));
         assert!(!panel.is_open());
     }
 

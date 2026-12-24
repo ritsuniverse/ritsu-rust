@@ -294,7 +294,9 @@ fn song_select_shortcuts_obey_modal_and_selection() {
     };
     assert!(matches!(frame(egui::Key::F2), Action::Select(1 | 2)));
     assert!(matches!(frame(egui::Key::F1), Action::None));
-    assert!(matches!(frame(egui::Key::Enter), Action::None));
+    assert!(matches!(frame(egui::Key::V), Action::None));
+    assert!(matches!(frame(egui::Key::Enter), Action::ApplyMods(cfg) if cfg.active("AT")));
+    assert!(matches!(frame(egui::Key::F1), Action::None));
     assert!(matches!(frame(egui::Key::Escape), Action::None));
     assert!(matches!(frame(egui::Key::Enter), Action::Play));
     assert!(matches!(frame(egui::Key::F4), Action::None));
@@ -338,7 +340,7 @@ fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
     assert!(matches!(menu(&mut app, Key::P), Action::None));
     assert!(matches!(menu(&mut app, Key::Escape), Action::None));
     assert!(matches!(menu(&mut app, Key::W), Action::None));
-    assert!(matches!(menu(&mut app, Key::W), Action::None));
+    assert!(matches!(menu(&mut app, Key::W), Action::Workshop));
     let path = root.path().join("Donor");
     make_skin(&path);
     let mut session = Session::open(&mut app).unwrap();
@@ -403,12 +405,58 @@ fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
     assert!(app.ui.settings_open());
 }
 
+#[test]
+fn skin_choices_are_profile_local_and_exports_never_overwrite() {
+    let root = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let source = files.path().join("Skins/Test");
+    make_skin(&source);
+    let home = root.path();
+    select_skin(home, Some(&source)).unwrap();
+    edit_label(home, &source, &Action::RenameSkin("Alias".into())).unwrap();
+    edit_label(home, &source, &Action::PinSkin).unwrap();
+    let skins = choices(home, Some(&source));
+    assert!(skins[0].active && skins[0].pinned);
+    assert_eq!(skins[0].name, "Alias");
+    let dest = home.join("test.osk");
+    ritsu_client::fragments::export_source(&source, &dest).unwrap();
+    assert!(ritsu_client::fragments::export_source(&source, &dest).is_err());
+    edit_label(home, &source, &Action::RemoveSkin).unwrap();
+    select_skin(home, None).unwrap();
+    assert!(choices(home, None).is_empty());
+    assert!(source.join("cursor.png").exists());
+    edit_label(home, &source, &Action::Skin(Some(source.clone()))).unwrap();
+    assert_eq!(choices(home, None).len(), 1);
+}
+
 fn make_skin(path: &Path) {
     std::fs::create_dir_all(path).unwrap();
     std::fs::write(path.join("skin.ini"), b"[General]\nName: Example\n").unwrap();
     image::RgbaImage::from_pixel(8, 8, image::Rgba([50, 230, 120, 255]))
         .save(path.join("cursor.png"))
         .unwrap();
+}
+
+#[test]
+fn setup_registers_stable_skins_without_switching_or_copying_them() {
+    let profile = tempfile::tempdir().unwrap();
+    let source = tempfile::tempdir().unwrap();
+    assert!(index_skins(profile.path(), source.path()).is_err());
+    let skins = source.path().join("Skins");
+    let first = skins.join("One");
+    std::fs::create_dir_all(&first).unwrap();
+    std::fs::write(first.join("skin.ini"), b"[General]").unwrap();
+    std::fs::write(skins.join("Second.OSK"), b"archive").unwrap();
+    std::fs::create_dir(skins.join("Other")).unwrap();
+    for dir in [source.path(), skins.as_path()] {
+        assert_eq!(index_skins(profile.path(), dir).unwrap(), 2);
+        let list = choices(profile.path(), None);
+        assert_eq!(list.len(), 2);
+        assert!(list.iter().all(|i| !i.active && i.path.starts_with(&skins)));
+    }
+    assert!(!profile.path().join("skin.txt").exists());
+    assert_eq!(std::fs::read(first.join("skin.ini")).unwrap(), b"[General]");
+    assert_eq!(std::fs::read_dir(profile.path()).unwrap().count(), 1);
 }
 
 #[test]
@@ -599,4 +647,26 @@ fn only_replacing_the_background_supersedes_scorebar_moves() {
         sources.components.apply(&data).unwrap();
         assert_eq!(replaces_artwork(&sources), replaces);
     }
+}
+
+#[test]
+fn restore_only_hidden_labels() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("skin");
+    edit_label(root.path(), &path, &Action::RemoveSkin).unwrap();
+    assert_eq!(restore_hidden(root.path()).unwrap(), 1);
+    assert_eq!(restore_hidden(root.path()).unwrap(), 0);
+}
+#[test]
+fn named_version_survives_without_changing_live_skin() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let mut session = Session::open(&mut app).unwrap();
+    let old = session.sources.prefer_skin;
+    session.sources.prefer_skin = !old;
+    session.save_version("Test".into()).unwrap();
+    assert!(session.save_version("test".into()).is_err());
+    let reopened = Session::open(&mut app).unwrap();
+    assert_eq!(reopened.panel.versions["Test"].0.prefer_skin, !old);
+    assert_eq!(reopened.sources.prefer_skin, old);
 }

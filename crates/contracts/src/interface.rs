@@ -35,9 +35,19 @@ pub enum Slot {
     Back,
     TopBar,
     Play,
+    ResultHeader,
+    ResultScore,
+    ResultAccuracy,
+    ResultPerformance,
 }
 
 impl Slot {
+    pub const RESULTS: [Slot; 4] = [
+        Self::ResultHeader,
+        Self::ResultScore,
+        Self::ResultAccuracy,
+        Self::ResultPerformance,
+    ];
     pub const ALL: [Slot; 9] = [
         Self::Search,
         Self::List,
@@ -61,6 +71,10 @@ impl Slot {
             Self::Back => "Back",
             Self::TopBar => "Top bar",
             Self::Play => "Play",
+            Self::ResultHeader => "Map & mods",
+            Self::ResultScore => "Score & judgements",
+            Self::ResultAccuracy => "Accuracy",
+            Self::ResultPerformance => "Performance",
         }
     }
 }
@@ -92,8 +106,27 @@ impl Placement {
     }
 }
 
+/// Row-major points on the screen and component 3 × 3 grids.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alignment {
+    pub anchor: u8,
+    pub origin: u8,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Export {
+    version: u32,
+    name: String,
+    layout: Layout,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Layout {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    alignments: BTreeMap<Slot, Alignment>,
     preset: Preset,
     skin_priority: bool,
     placements: BTreeMap<Slot, Placement>,
@@ -105,6 +138,7 @@ impl Layout {
             preset,
             skin_priority: preset.skin_priority(),
             placements: BTreeMap::new(),
+            alignments: BTreeMap::new(),
         }
     }
 }
@@ -144,6 +178,10 @@ impl InterfaceSettings {
                 valid_name(name)
                     && names.insert(name.to_lowercase())
                     && layout.placements.values().all(Placement::valid)
+                    && layout
+                        .alignments
+                        .iter()
+                        .all(|(slot, a)| *slot != Slot::TopBar && a.anchor < 9 && a.origin < 9)
             })
     }
 
@@ -177,7 +215,7 @@ impl InterfaceSettings {
             .get(&self.active)
             .and_then(|l| l.placements.get(&slot))
             .copied()
-            .unwrap_or_default()
+            .unwrap_or_else(|| self.initial(slot))
     }
 
     pub fn skin_priority(&self) -> bool {
@@ -231,14 +269,100 @@ impl InterfaceSettings {
         true
     }
 
+    /// Editing a locked set always forks it. Import follows the same collision policy.
+    pub fn make_editable(&mut self) {
+        if !self.editable() {
+            let name = self.unique_name(self.name());
+            self.create(&name);
+        }
+    }
+
+    fn unique_name(&self, base: &str) -> String {
+        if self.available(base, false) {
+            return base.to_owned();
+        }
+        let used: BTreeSet<_> = self.names().map(str::to_lowercase).collect();
+        for n in 1.. {
+            let suffix = format!(" ({n})");
+            let mut candidate: String = base.chars().take(40 - suffix.len()).collect();
+            candidate.push_str(&suffix);
+            if !used.contains(&candidate.to_lowercase()) {
+                return candidate;
+            }
+        }
+        unreachable!()
+    }
+
+    pub fn export_set(&self) -> Result<Vec<u8>, serde_json::Error> {
+        serde_json::to_vec_pretty(&Export {
+            version: VERSION,
+            name: self.active.clone(),
+            layout: self
+                .copies
+                .get(&self.active)
+                .cloned()
+                .unwrap_or_else(|| Layout::new(self.preset())),
+        })
+    }
+
+    pub fn import_set(&mut self, data: &[u8]) -> Result<(), &'static str> {
+        let set: Export =
+            serde_json::from_slice(data).map_err(|_| "Invalid Ritsu interface file.")?;
+        if set.version != VERSION || !valid_name(&set.name) {
+            return Err("Unsupported interface version or invalid name.");
+        }
+        let mut next = self.clone();
+        next.active = self.unique_name(&set.name);
+        next.copies.insert(next.active.clone(), set.layout);
+        if !next.valid() {
+            return Err("Invalid component placement.");
+        }
+        *self = next;
+        Ok(())
+    }
+
+    pub fn alignment(&self, slot: Slot) -> Option<Alignment> {
+        self.copies
+            .get(&self.active)?
+            .alignments
+            .get(&slot)
+            .copied()
+    }
+
+    pub fn set_alignment(&mut self, slot: Slot, value: Option<Alignment>) -> bool {
+        let Some(layout) = self.copies.get_mut(&self.active) else {
+            return false;
+        };
+        if let Some(a) = value {
+            if slot == Slot::TopBar || a.anchor >= 9 || a.origin >= 9 {
+                return false;
+            }
+            layout.alignments.insert(slot, a);
+        } else {
+            layout.alignments.remove(&slot);
+        }
+        true
+    }
+
+    pub fn reset_component(&mut self, slot: Slot) -> bool {
+        self.set_alignment(slot, None) && self.set_placement(slot, self.initial(slot))
+    }
+
+    fn initial(&self, slot: Slot) -> Placement {
+        Placement {
+            visible: slot != Slot::TopBar || self.preset() != Preset::Stable,
+            ..Default::default()
+        }
+    }
     pub fn set_placement(&mut self, slot: Slot, placement: Placement) -> bool {
+        let default = self.initial(slot);
         let Some(layout) = self.copies.get_mut(&self.active) else {
             return false;
         };
         if !placement.valid() {
             return false;
         }
-        if placement == Placement::default() {
+        if placement == default {
             layout.placements.remove(&slot);
         } else {
             layout.placements.insert(slot, placement);
@@ -280,6 +404,43 @@ mod tests {
         scale: 1.5,
         visible: false,
     };
+
+    #[test]
+    fn transfer_is_single_set_atomic_and_collision_safe() {
+        let mut source = InterfaceSettings::default();
+        source.create("Private");
+        source.select("Stable");
+        source.make_editable();
+        assert_eq!(source.name(), "Stable (1)");
+        source.set_placement(Slot::TopBar, Placement::default());
+        assert!(source.reset_component(Slot::TopBar));
+        assert!(!source.placement(Slot::TopBar).visible);
+        let align = Alignment {
+            anchor: 4,
+            origin: 2,
+        };
+        assert!(source.set_alignment(Slot::List, Some(align)));
+        source.set_placement(Slot::List, CUSTOM);
+        let data = source.export_set().unwrap();
+        let mut target = InterfaceSettings::default();
+        target.create("Stable (1)");
+        target.import_set(&data).unwrap();
+        assert_eq!(target.name(), "Stable (1) (1)");
+        assert_eq!(target.alignment(Slot::List), Some(align));
+        assert_eq!(target.placement(Slot::List), CUSTOM);
+        assert!(!target.select("Private"));
+        let before = target.clone();
+        let mut bad: serde_json::Value = serde_json::from_slice(&data).unwrap();
+        bad["layout"]["alignments"]["List"]["anchor"] = 9.into();
+        assert!(target
+            .import_set(&serde_json::to_vec(&bad).unwrap())
+            .is_err());
+        assert!(target.import_set(&data[..15]).is_err());
+        assert_eq!(target, before);
+        target.reset_component(Slot::List);
+        assert_eq!(target.alignment(Slot::List), None);
+        assert_eq!(target.placement(Slot::List), Placement::default());
+    }
 
     #[test]
     fn old_profiles_start_with_lazer() {

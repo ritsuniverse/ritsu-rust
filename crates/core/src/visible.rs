@@ -70,8 +70,8 @@ impl Visible {
         }
         for i in active.indices(chart.objects.len()) {
             let o = &chart.objects[i];
-            if o.start > now + chart.preempt {
-                self.next_start = o.start;
+            if o.combo_start > now + chart.preempt {
+                self.next_start = o.combo_start;
                 break;
             }
             let state = states.get(i);
@@ -104,7 +104,15 @@ impl Visible {
             } else {
                 o.kind.clone()
             };
-            self.objects.push(Object { kind, ..*o });
+            self.objects.push(Object {
+                kind,
+                flick: o.flick.map(|mut arrow| {
+                    arrow.rejected_at = state.and_then(|s| s.flick_rejected_at);
+                    arrow
+                }),
+                decoy: o.decoy.filter(|_| !state.is_some_and(|s| s.decoy_hit)),
+                ..*o
+            });
         }
     }
 }

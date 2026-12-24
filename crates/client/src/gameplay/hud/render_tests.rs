@@ -37,6 +37,7 @@ fn whitecat_original_artwork_and_fill() {
 
 fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
     assert_eq!(skin.sprite_size("scorebar-bg"), Some(vec2(1365., 80.)));
+    check_progress_anchor(&skin);
     let file = dir.join("layout.json");
     std::fs::write(&file,r#"{"FormatVersion":2,"Layers":[{"Elements":[
         {"Info":{"type":"osu.Game.Skinning.LegacyHealthDisplay, osu.Game","position":{"x":5,"y":7}}},
@@ -457,4 +458,51 @@ fn labels_reuse_unchanged_values_and_follow_each_preview() {
     assert_eq!(a.judgments[3].value, "1");
     assert_eq!(a.accuracy.value, "66.67%");
     assert_eq!(a.total.value, "2:00");
+}
+
+fn check_progress_anchor(skin: &Skin) {
+    let ctx = Context::default();
+    let settings = Settings::default();
+    let mut text = HudText::default();
+    for size in [vec2(1280., 720.), vec2(1920., 1080.), vec2(3440., 1440.)] {
+        let screen = Rect::from_min_size(Pos2::new(79., 53.), size);
+        let mut reference = None;
+        for earned in [10000, 9801, 501, 0, 10000] {
+            let stats = Stats {
+                earned,
+                possible: 10000,
+                ..Default::default()
+            };
+            let view = snapshot(&settings, &stats, &[], 600.);
+            let mut items = Vec::new();
+            let _ = ctx.run(Default::default(), |ctx| {
+                let p = Painter::new(
+                    ctx.layer_painter(egui::LayerId::background())
+                        .with_clip_rect(screen),
+                );
+                hud(
+                    &p,
+                    skin,
+                    screen,
+                    field(screen),
+                    &view,
+                    &LegacyAnimation::default(),
+                    &mut text,
+                    None,
+                    &PieceSkins::default(),
+                    Some(&mut items),
+                );
+            });
+            let center = items
+                .iter()
+                .find(|i| i.kind == Progress)
+                .unwrap()
+                .hit_center();
+            let expected = *reference.get_or_insert(center);
+            assert!(
+                center.distance(expected) < 0.001,
+                "{earned} at {size:?}: {center:?} vs {expected:?}"
+            );
+        }
+    }
 }

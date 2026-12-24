@@ -186,6 +186,13 @@ impl ComponentEdits {
     pub fn contains(&self, c: Component) -> bool {
         self.0.contains_key(&c)
     }
+    pub(crate) fn set_overlap(&mut self, data: &ComponentData, value: f32) -> Result<(), String> {
+        let mut next = data.clone();
+        let numbers = next.parts.get_mut("numbers").ok_or("Choose a font first")?;
+        Arc::make_mut(numbers).overlap = value;
+        self.apply(&next)
+    }
+
     pub fn reset_layer(&mut self, c: Component, layer: &str) {
         if let Some(data) = self.0.get_mut(&c) {
             data.parts.remove(layer);
@@ -257,6 +264,95 @@ impl ComponentEdits {
         Ok(())
     }
 
+    /// Legacy files share a single namespace. Replace only the selected layers,
+    /// including every obsolete density, animation frame and combo variant.
+    pub(crate) fn bake(
+        &self,
+        prefix: &str,
+        files: &mut BTreeMap<String, Vec<u8>>,
+        ini: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        self.validate()?;
+        let mut base = Skin {
+            number_prefix: "default".into(),
+            score_prefix: "score".into(),
+            combo_prefix: "score".into(),
+            ..Default::default()
+        };
+        base.parse_ini(std::str::from_utf8(ini).map_err(|_| "Invalid skin.ini")?);
+        let mut settings = BTreeMap::new();
+        let root = prefix.to_lowercase();
+        let mut added = BTreeMap::new();
+        for (&component, data) in &self.0 {
+            for (layer, part) in &data.parts {
+                let key = if let Some((old, _)) = component.font(&mut base) {
+                    // Combo and score commonly share a prefix. Give this font its
+                    // own namespace and keep fallback glyphs from the original.
+                    let field = match component {
+                        Component::Numbers => "HitCircle",
+                        Component::ScoreNumbers => "Score",
+                        Component::ComboNumbers => "Combo",
+                        _ => unreachable!(),
+                    };
+                    let key = (1..=MAX_FILES + 1)
+                        .map(|id| format!("ritsu-{}-{id}", field.to_lowercase()))
+                        .find(|key| {
+                            let start = format!("{root}{key}-");
+                            !files
+                                .keys()
+                                .any(|name| name.to_lowercase().starts_with(&start))
+                        })
+                        .ok_or("No unused font prefix")?;
+                    settings.insert(format!("{field}Prefix"), key.clone());
+                    settings.insert(format!("{field}Overlap"), part.overlap.to_string());
+                    for symbol in SYMBOLS {
+                        if part.pictures.contains_key(&format!("-{symbol}")) {
+                            continue;
+                        }
+                        for scale in ["", "@2x"] {
+                            let original = format!("{root}{old}-{symbol}{scale}.png");
+                            if let Some((_, bytes)) = files
+                                .iter()
+                                .find(|(path, _)| path.to_lowercase() == original)
+                            {
+                                added.insert(
+                                    format!("{prefix}{key}-{symbol}{scale}.png"),
+                                    bytes.clone(),
+                                );
+                            }
+                        }
+                    }
+                    key
+                } else {
+                    let start = format!("{root}{layer}");
+                    files.retain(|name, _| {
+                        let name = name.to_lowercase();
+                        !name
+                            .strip_prefix(&start)
+                            .and_then(|s| s.strip_suffix(".png"))
+                            .is_some_and(|s| {
+                                valid_suffix(layer, s.strip_suffix("@2x").unwrap_or(s))
+                            })
+                    });
+                    layer.clone()
+                };
+                for (suffix, pic) in &part.pictures {
+                    resolve::decode(pic.bytes())?;
+                    let scale = if pic.density() == 2 { "@2x" } else { "" };
+                    added.insert(
+                        format!("{prefix}{key}{suffix}{scale}.png"),
+                        pic.bytes().to_vec(),
+                    );
+                }
+            }
+        }
+        files.extend(added);
+        if !settings.is_empty() {
+            write_font_settings(ini, settings)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn prepare(&self, skin: &mut Skin) -> Result<BTreeMap<String, Picture>, String> {
         self.validate()?;
         let mut copied = BTreeMap::new();
@@ -288,6 +384,57 @@ impl ComponentEdits {
     }
 }
 
+fn write_font_settings(
+    ini: &mut Vec<u8>,
+    settings: BTreeMap<String, String>,
+) -> Result<(), String> {
+    let source = std::str::from_utf8(ini).map_err(|_| "Invalid skin.ini")?;
+    let eol = if source.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut output = String::new();
+    let mut fonts = false;
+    let mut found = false;
+    let append = |out: &mut String| {
+        if !out.ends_with('\n') {
+            out.push_str(eol);
+        }
+        for (k, v) in &settings {
+            out.push_str(&format!("{k}: {v}{eol}"));
+        }
+    };
+    for line in source.split_inclusive('\n') {
+        let body = line.trim_start_matches('\u{feff}').trim();
+        if body.starts_with('[') && body.ends_with(']') {
+            if fonts {
+                append(&mut output);
+            }
+            fonts = body.eq_ignore_ascii_case("[Fonts]");
+            if fonts && found {
+                return Err("Multiple [Fonts] sections in skin.ini".into());
+            }
+            found |= fonts;
+        }
+        if fonts
+            && let Some((key, _)) = body.split_once(':')
+            && settings.keys().any(|k| key.trim().eq_ignore_ascii_case(k))
+        {
+            continue;
+        }
+        output.push_str(line);
+    }
+    if !found {
+        output.push_str(&format!("{eol}[Fonts]{eol}"));
+    }
+    if fonts || !found {
+        append(&mut output);
+    }
+    *ini = output.into_bytes();
+    Ok(())
+}
+
 fn valid_suffix(layer: &str, suffix: &str) -> bool {
     if layer == "numbers" {
         return suffix
@@ -306,6 +453,10 @@ fn valid_suffix(layer: &str, suffix: &str) -> bool {
     has_variants(layer) && matches!(suffix.as_bytes(), [b'1'..=b'8'])
 }
 impl ComponentData {
+    pub(crate) fn overlap(&self) -> Option<f32> {
+        self.parts.get("numbers").map(|part| part.overlap)
+    }
+
     pub fn has_layer(&self, layer: &str) -> bool {
         self.parts.contains_key(layer)
     }
@@ -585,6 +736,31 @@ mod tests {
             .unwrap();
         bytes.into_inner()
     }
+    #[test]
+    fn font_overlap_previews_persists_and_resets() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("score-1.png"), png(9)).unwrap();
+        let font = ComponentData::read(dir.path(), Component::ComboNumbers).unwrap();
+        let mut edits = ComponentEdits::default();
+        edits.set_overlap(&font, 7.).unwrap();
+        let mut restored: ComponentEdits =
+            serde_json::from_slice(&serde_json::to_vec(&edits).unwrap()).unwrap();
+        assert!(restored.set_overlap(&font, f32::NAN).is_err());
+        let preview = Skin::resolve(
+            Some(dir.path()),
+            SkinOptions {
+                components: Some(&restored),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(preview.combo_overlap, 7.);
+        assert_eq!(preview.score_overlap, 0.);
+        restored.reset(Component::ComboNumbers);
+        assert_eq!(restored, ComponentEdits::default());
+        assert_eq!(font.overlap(), Some(0.));
+    }
+
     #[test]
     fn invalid_layer_does_not_change_draft() {
         let donor = tempfile::tempdir().unwrap();

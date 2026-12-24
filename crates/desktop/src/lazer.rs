@@ -5,24 +5,26 @@ use serde::Deserialize;
 use std::{path::Path, process::Command, sync::Arc, thread::JoinHandle};
 
 #[derive(Deserialize)]
-struct Row {
-    status: Option<i32>,
-    #[serde(rename = "setStatus")]
-    set_status: Option<i32>,
-    #[serde(rename = "setId")]
-    set_id: Option<String>,
-    title: String,
-    artist: String,
-    creator: String,
-    version: String,
-    duration_ms: f64,
-    count: usize,
-    map: String,
-    audio: String,
-    background: Option<String>,
-    hits: [Option<String>; 4],
+pub(super) struct Row {
     #[serde(default)]
-    samples: std::collections::HashMap<String, String>,
+    pub(super) online_offset_ms: Option<i16>,
+    pub(super) status: Option<i32>,
+    #[serde(rename = "setStatus")]
+    pub(super) set_status: Option<i32>,
+    #[serde(rename = "setId")]
+    pub(super) set_id: Option<String>,
+    pub(super) title: String,
+    pub(super) artist: String,
+    pub(super) creator: String,
+    pub(super) version: String,
+    pub(super) duration_ms: f64,
+    pub(super) count: usize,
+    pub(super) map: String,
+    pub(super) audio: String,
+    pub(super) background: Option<String>,
+    pub(super) hits: [Option<String>; 4],
+    #[serde(default)]
+    pub(super) samples: std::collections::HashMap<String, String>,
 }
 
 struct Assets {
@@ -32,6 +34,7 @@ struct Assets {
     samples: std::collections::HashMap<String, String>,
 }
 
+#[derive(Clone)]
 pub struct Store {
     files: PathBuf,
     assets: Vec<Arc<Assets>>,
@@ -44,29 +47,33 @@ fn valid_root(path: &Path) -> bool {
 pub fn detect() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(base) = std::env::var_os("APPDATA") {
-        let root = PathBuf::from(base).join("osu");
-        if let Ok(ini) = std::fs::read_to_string(root.join("storage.ini")) {
-            for line in ini.trim_start_matches('\u{feff}').lines() {
-                if let Some((name, value)) = line.split_once('=') {
-                    let override_path = PathBuf::from(value.trim());
-                    if name.trim() == "FullPath"
-                        && override_path.is_absolute()
-                        && valid_root(&override_path)
-                    {
-                        roots.push(override_path);
-                        break;
+        for name in ["osu", "torii", "ritsu"] {
+            let root = PathBuf::from(&base).join(name);
+            if let Ok(ini) = std::fs::read_to_string(root.join("storage.ini")) {
+                for line in ini.trim_start_matches('\u{feff}').lines() {
+                    if let Some((name, value)) = line.split_once('=') {
+                        let override_path = PathBuf::from(value.trim());
+                        if name.trim() == "FullPath"
+                            && override_path.is_absolute()
+                            && valid_root(&override_path)
+                        {
+                            if !roots.contains(&override_path) {
+                                roots.push(override_path);
+                            }
+                            break;
+                        }
                     }
                 }
             }
-        }
-        if valid_root(&root) && !roots.contains(&root) {
-            roots.push(root)
+            if valid_root(&root) && !roots.contains(&root) {
+                roots.push(root)
+            }
         }
     }
     roots
 }
 
-fn hashed(base: &Path, hash: &str) -> Option<PathBuf> {
+pub(super) fn hashed(base: &Path, hash: &str) -> Option<PathBuf> {
     if hash.len() != 64 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
@@ -74,7 +81,7 @@ fn hashed(base: &Path, hash: &str) -> Option<PathBuf> {
     Some(base.join(&h[..1]).join(&h[..2]).join(h))
 }
 
-fn checked(base: &Path, path: &Path) -> Option<PathBuf> {
+pub(super) fn checked(base: &Path, path: &Path) -> Option<PathBuf> {
     path.canonicalize()
         .ok()
         .filter(|p| p.starts_with(base) && p.is_file())
@@ -124,9 +131,13 @@ impl Library {
         self.prepare_hits(index, audio)?;
         Ok(chart)
     }
+    // The linked store owns the leading rows only. Profile downloads follow them.
+    pub(crate) fn linked_for(&self, index: usize) -> Option<&Store> {
+        self.linked.as_ref().filter(|s| index < s.assets.len())
+    }
     pub fn select_cover(&mut self, i: usize) -> Result<(), String> {
         let cover = self.covers.get_mut(i).ok_or("Select a difficulty")?;
-        if let Some(store) = &self.linked {
+        if let Some(store) = self.linked.as_ref().filter(|s| i < s.assets.len()) {
             *cover = store.assets[i]
                 .background
                 .as_deref()
@@ -138,7 +149,7 @@ impl Library {
     // Compute the same content id as an extracted map, only on selection.
     pub fn select_linked(&mut self, i: usize) -> Result<(), String> {
         self.select_cover(i)?;
-        if let Some(store) = &self.linked {
+        if let Some(store) = self.linked.as_ref().filter(|s| i < s.assets.len()) {
             let path = self.files.get(i).ok_or("Select a difficulty")?;
             if self.ids[i].is_empty() {
                 let file = store.resolve(path)?;
@@ -163,7 +174,18 @@ impl Library {
     }
 }
 
-fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, String> {
+#[cfg(test)]
+pub(super) fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, String> {
+    parse_rows(dir, files, bytes, None, false)
+}
+
+fn parse_rows(
+    dir: PathBuf,
+    files: PathBuf,
+    bytes: &[u8],
+    label: Option<Arc<str>>,
+    requires_offset: bool,
+) -> Result<Library, String> {
     let mut library = Library::new(dir);
     let mut assets = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -174,6 +196,9 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
         }
         let row: Row =
             serde_json::from_slice(line).map_err(|e| format!("Invalid lazer metadata: {e}"))?;
+        if requires_offset && row.online_offset_ms.is_none() {
+            return Err("Missing OnlineOffset in linked catalogue".into());
+        }
         rows.push(row);
     }
     // Keep difficulties of a set together in their original order.
@@ -185,12 +210,8 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
         )
     });
     for row in rows {
-        let Some(map) = hashed(&files, &row.map) else {
-            continue;
-        };
-        let Some(audio) = hashed(&files, &row.audio) else {
-            continue;
-        };
+        let map = hashed(&files, &row.map).ok_or("Invalid beatmap hash")?;
+        let audio = hashed(&files, &row.audio).ok_or("Invalid audio hash")?;
         if !seen.insert(row.map) {
             continue;
         }
@@ -203,6 +224,13 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
         }));
         library.maps.push(MapInfo {
             catalogue: ritsu_contracts::Catalogue {
+                converted: false,
+                keys: None,
+                online_offset_ms: row.online_offset_ms.unwrap_or_default(),
+                linked_library: label.clone(),
+                thumbnail: assets.last().and_then(|a| a.background.clone()),
+                media_root: Some(files.clone()),
+                last_played: None,
                 status: row.status,
                 set_status: row.set_status,
                 set_id: row.set_id,
@@ -229,14 +257,7 @@ fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Library, Stri
     Ok(library)
 }
 
-pub fn load(dir: PathBuf, root: &Path) -> Result<Library, String> {
-    if !root.is_absolute() || !valid_root(root) {
-        return Err("Choose a lazer storage folder containing client.realm and files.".into());
-    }
-    let files = root
-        .join("files")
-        .canonicalize()
-        .map_err(|e| e.to_string())?;
+pub(super) fn read_helper(root: &Path, mode_flag: Option<&str>) -> Result<Vec<u8>, String> {
     let helper = std::env::current_exe()
         .map_err(|e| e.to_string())?
         .with_file_name("lazer")
@@ -247,7 +268,11 @@ pub fn load(dir: PathBuf, root: &Path) -> Result<Library, String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
-    let out = cmd.arg(root).output().map_err(|e| {
+    cmd.arg(root);
+    if let Some(flag) = mode_flag {
+        cmd.arg(flag);
+    }
+    let out = cmd.output().map_err(|e| {
         format!("Cannot run the bundled lazer reader. Check the lazer subfolder. {e}")
     })?;
     if !out.status.success() {
@@ -260,7 +285,108 @@ pub fn load(dir: PathBuf, root: &Path) -> Result<Library, String> {
                 .collect::<String>()
         ));
     }
-    from_rows(dir, files, &out.stdout)
+    Ok(out.stdout)
+}
+
+#[derive(Deserialize)]
+struct Header {
+    layout: String,
+    #[serde(rename = "hasOffset")]
+    has_offset: bool,
+}
+
+pub(super) fn provenance(root: &Path) -> String {
+    let mut clients = Vec::new();
+    if root.join("game.ini").is_file() {
+        clients.push("osu!lazer");
+    }
+    if root.join("torii.ini").is_file() || root.join("torii-realm-v53.flag").is_file() {
+        clients.push("Torii");
+    }
+    if root.join("ritsu.ini").is_file() {
+        clients.push("Ritsu");
+    }
+    if clients.is_empty() {
+        return "Compatible fork".into();
+    }
+    clients.join(" / ")
+}
+
+fn catalogue(dir: &Path, files: &Path, bytes: &[u8], cached: bool) -> Result<Library, String> {
+    let split = bytes
+        .iter()
+        .position(|&b| b == b'\n')
+        .ok_or("Missing Realm schema header")?;
+    let header: Header = serde_json::from_slice(&bytes[..split])
+        .map_err(|e| format!("Unsupported Realm reader: {e}"))?;
+    let root = files.parent().ok_or("Invalid storage path")?;
+    let label = format!(
+        "{} · Realm {}{}",
+        provenance(root),
+        header.layout,
+        if cached { " · Cached" } else { "" }
+    );
+    let mut lib = parse_rows(
+        dir.to_owned(),
+        files.to_owned(),
+        &bytes[split + 1..],
+        Some(label.into()),
+        header.has_offset,
+    )?;
+    // Validate before replacing a good snapshot, including after a schema change.
+    if !(0..lib.maps.len())
+        .any(|i| lib.select_linked(i).is_ok() && lib.linked.as_ref().unwrap().media(i).is_ok())
+    {
+        return Err("No readable beatmaps in the linked storage.".into());
+    }
+    Ok(lib)
+}
+
+fn snapshot(
+    dir: &Path,
+    files: &Path,
+    fresh: Result<Vec<u8>, String>,
+    restore: bool,
+) -> Result<Library, String> {
+    // Bind each snapshot to the canonical store, never reuse another link's hashes.
+    let key = blake3::hash(files.as_os_str().as_encoded_bytes());
+    let path = dir.join(format!("linked-{key}.jsonl"));
+    let result = fresh.and_then(|bytes| {
+        let lib = catalogue(dir, files, &bytes, false)?;
+        if let Err(e) = atomic(&path, &bytes) {
+            eprintln!("Cannot cache linked catalogue: {e}");
+        }
+        Ok(lib)
+    });
+    match result {
+        Err(e) if restore => {
+            let bytes = std::fs::read(path).map_err(|_| e.clone())?;
+            let lib = catalogue(dir, files, &bytes, true).map_err(|_| e.clone())?;
+            eprintln!("Using the last readable catalogue: {e}");
+            Ok(lib)
+        }
+        other => other,
+    }
+}
+
+pub fn load(dir: PathBuf, root: &Path) -> Result<Library, String> {
+    open_library(dir, root, false)
+}
+
+fn open_library(dir: PathBuf, root: &Path, restore: bool) -> Result<Library, String> {
+    if !root.is_absolute() || !root.join("files").is_dir() {
+        return Err("Choose a storage folder containing client.realm and files.".into());
+    }
+    let files = root
+        .join("files")
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    let fresh = if valid_root(root) {
+        read_helper(root, None)
+    } else {
+        Err("Missing client.realm".into())
+    };
+    snapshot(&dir, &files, fresh, restore)
 }
 
 #[derive(Default)]
@@ -274,15 +400,45 @@ pub struct Link {
 }
 
 impl Link {
+    // Restore only the destination profile’s own catalogue, bound to its configured store.
+    pub(super) fn restore_cached(
+        &mut self,
+        lib: &mut Library,
+        root: PathBuf,
+    ) -> Result<(), String> {
+        if !root.is_absolute() {
+            return Err("Invalid linked profile path".into());
+        }
+        let files = root
+            .join("files")
+            .canonicalize()
+            .map_err(|e| e.to_string())?;
+        let next = snapshot(
+            &lib.dir,
+            &files,
+            Err("Open the destination profile and refresh its lazer library first.".into()),
+            true,
+        )?;
+        self.local = Some((std::mem::replace(lib, next), 0));
+        self.root = Some(root);
+        self.revision += 1;
+        Ok(())
+    }
+
     pub fn busy(&self) -> bool {
         self.task.is_some()
     }
     pub fn start(&mut self, dir: PathBuf, root: PathBuf) {
+        self.spawn(dir, root, false);
+    }
+    pub fn spawn(&mut self, dir: PathBuf, root: PathBuf, restore: bool) {
         if self.busy() {
             return;
         }
         self.pending = root.clone();
-        self.task = Some(std::thread::spawn(move || load(dir, &root)));
+        self.task = Some(std::thread::spawn(move || {
+            open_library(dir, &root, restore)
+        }));
     }
     pub fn poll(&mut self, lib: &mut Library, selected: &mut usize) -> Option<Result<(), String>> {
         if !self.task.as_ref()?.is_finished() {
@@ -346,6 +502,97 @@ impl Link {
 mod tests {
     use super::*;
     #[test]
+    fn schema_capabilities_offsets_and_last_good_catalogue() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let files = root.join("files");
+        let profile = root.join("profile");
+        let demo = demo(&profile).unwrap();
+        let map = "aa".repeat(32);
+        let audio = "bb".repeat(32);
+        let source = demo.join("pulse.osu");
+        let original = Chart::load(&source).unwrap();
+        for (hash, path) in [(&map, source), (&audio, original.audio)] {
+            let target = hashed(&files, hash).unwrap();
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::copy(path, target).unwrap();
+        }
+        let mut row = serde_json::json!({"map":map,"audio":audio,"hits":[null,null,null,null],"artist":"Ritsu","title":"Test","creator":"","version":"Pulse","count":16,"duration_ms":13000});
+        let data = |layout: &str, offset: bool, row: &serde_json::Value| {
+            let header = serde_json::json!({"layout":layout,"hasOffset":offset});
+            Ok(format!("{header}\n{row}\n").into_bytes())
+        };
+        let open = |fresh, restore| snapshot(&profile, &files, fresh, restore);
+        assert_eq!(provenance(&root), "Compatible fork");
+        std::fs::write(root.join("torii.ini"), "").unwrap();
+        assert_eq!(provenance(&root), "Torii");
+        let old = open(data("52-compatible", false, &row), false).unwrap();
+        assert_eq!(
+            old.load_chart(0).unwrap().info.catalogue.online_offset_ms,
+            0
+        );
+        std::fs::write(root.join("game.ini"), "").unwrap();
+        assert_eq!(provenance(&root), "osu!lazer / Torii");
+        assert!(open(data("53+", true, &row), false).is_err());
+        row["online_offset_ms"] = 20.into();
+        let current = open(data("53+", true, &row), false).unwrap();
+        let chart = current
+            .selection(0)
+            .unwrap()
+            .load_chart_with_mods(0, ritsu_contracts::mods::DT)
+            .unwrap();
+        assert_eq!(chart.id, original.id);
+        assert_eq!(chart.config.rate(), 1.5);
+        assert_eq!(
+            live::time(&Settings::default(), 1030., &chart, chart.config.rate()),
+            1000.
+        );
+        row["future_field"] = true.into();
+        row["online_offset_ms"] = (-40).into();
+        let future = open(data("54", true, &row), false).unwrap();
+        let slow = future
+            .load_chart_with_mods(0, ritsu_contracts::mods::HT)
+            .unwrap();
+        assert_eq!(
+            live::time(&Settings::default(), 970., &slow, slow.config.rate()),
+            1000.
+        );
+        assert!(!future.matches_chart(0, &chart).unwrap());
+        for invalid in [
+            serde_json::json!(40000),
+            serde_json::json!("changed"),
+            serde_json::Value::Null,
+        ] {
+            row["online_offset_ms"] = invalid;
+            assert!(open(data("55", true, &row), false).is_err());
+        }
+        assert!(open(Err("incompatible".into()), false).is_err());
+        let restored = open(Err("incompatible".into()), true).unwrap();
+        assert!(restored.maps[0]
+            .catalogue
+            .linked_library
+            .as_deref()
+            .unwrap()
+            .contains("Cached"));
+        assert_eq!(
+            restored
+                .load_chart(0)
+                .unwrap()
+                .info
+                .catalogue
+                .online_offset_ms,
+            -40
+        );
+        assert!(snapshot(
+            &profile,
+            &root.join("other"),
+            Err("unavailable".into()),
+            true
+        )
+        .is_err());
+    }
+
+    #[test]
     fn hash_paths_are_restricted_to_the_store() {
         let base = Path::new("files");
         let hash = "AB".repeat(32);
@@ -388,6 +635,13 @@ mod tests {
         assert_eq!(chart.id, original.id);
         assert_eq!(chart.audio, hashed(&files, &audio).unwrap());
         lib.save(0, 456, vec![Frame::default()]).unwrap();
+        let mut downloads = Library::new(profile.clone());
+        downloads.scan(&demo).unwrap();
+        assert!(crate::catalogue::append(&mut lib, downloads));
+        lib.select_linked(1).unwrap();
+        assert!(lib.selection(1).unwrap().linked.is_none());
+        assert_eq!(lib.load_chart(1).unwrap().audio, original.audio);
+        assert!(lib.selection(0).unwrap().linked.is_some());
         assert_eq!(Library::new(profile).read(&original).unwrap().last, 456);
         std::fs::remove_file(chart.audio).unwrap();
         assert!(lib.chart(0, &mut Audio::default()).is_err());
