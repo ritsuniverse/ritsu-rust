@@ -4,7 +4,7 @@ use egui::{Event, Id, Key, Modifiers, PointerButton};
 use ritsu_contracts::Action;
 use std::path::PathBuf;
 
-const STAGES: [Stage; 26] = [
+const STAGES: [Stage; 30] = [
     ("general", 2500),
     ("library", 900),
     ("profiles", 900),
@@ -16,7 +16,11 @@ const STAGES: [Stage; 26] = [
     ("modes", 900),
     ("appearance", 900),
     ("skins-open", 900),
+    ("skins-search", 900),
     ("screens", 900),
+    ("screens-select", 1200),
+    ("screens-mods", 1500),
+    ("screens-menus", 1500),
     ("audio", 1500),
     ("graphics", 900),
     ("maintenance", 900),
@@ -91,7 +95,24 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 go(app, "profiles", "switching");
             }
             "tablet" => go(app, "input", "tablet"),
+            "appearance" => {
+                app.ui.select_settings_category(stage);
+                // Invented too.
+                let skin = |name: &str| ritsu_contracts::SkinChoice {
+                    path: name.into(),
+                    name: name.into(),
+                    active: false,
+                    pinned: name == "Aristia",
+                    lazer: name.starts_with('W'),
+                };
+                let names = ["Aristia", "Cookiezi 32", "Seoul v9", "Vaxei", "WhiteCat"];
+                app.ui.set_skin_choices(names.map(skin).into(), None);
+            }
             "skins-open" => hit(Id::new(("set", "skin")))?,
+            "skins-search" => send(app, ctx, audio, vec![Event::Text("ar".into())]),
+            "screens-select" => hit(Id::new(("set-fold", "select")))?,
+            "screens-mods" => hit(Id::new(("set-fold", "mods")))?,
+            "screens-menus" => hit(Id::new(("set-fold", "menus")))?,
             "question" => hit(Id::new(("set", "grid_clear")))?,
             "search" => {
                 let settings = app.settings.clone();

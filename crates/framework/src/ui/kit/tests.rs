@@ -705,3 +705,106 @@ fn the_wheel_turns_the_column_under_it_then_the_whole() {
         [false, true]
     );
 }
+
+#[test]
+fn a_held_button_pulls_the_content_and_clicks_nothing() {
+    let mut hands = Hands::new();
+    let (view, row) = (at(100., 100., 300., 200.), Id::new("row"));
+    let (mut scroll, mut clicks, mut v) = (Scroll::default(), 0, 0.5);
+    let mut run = |ui: &Ui| {
+        let button = Button::new("Row", Kind::Normal);
+        clicks += usize::from(button.show(ui, row, at(100., 100., 200., 100.), U).clicked);
+        let slider = at(100., 210., 236., 24.);
+        Slider::new("", 0., 1., 0.01).bare(ui, Id::new("slider"), slider, U, &mut v);
+        scroll.update(ui, Id::new("pulled"), view, 2000., U);
+        (scroll.offset(), clicks, v)
+    };
+    let mut pull = |hands: &mut Hands, from: egui::Pos2, by: f32| {
+        let events = hands.point(from);
+        hands.frame(events, &mut run);
+        let events = hands.button(true, PointerButton::Primary);
+        hands.frame(events, &mut run);
+        for step in 1..=10 {
+            let events = hands.point(from + vec2(0., by * step as f32 * 0.1));
+            hands.frame(events, &mut run);
+        }
+        let held = hands.frame(vec![], &mut run);
+        let events = hands.button(false, PointerButton::Primary);
+        hands.frame(events, &mut run);
+        for _ in 0..100 {
+            hands.frame(vec![], &mut run);
+        }
+        (held, hands.frame(vec![], &mut run))
+    };
+    let (held, after) = pull(&mut hands, pos2(150., 180.), -60.);
+    assert!((50. ..=60.).contains(&held.0), "{held:?}");
+    assert!(after.0 > held.0 + 5., "it goes on for a while {after:?}");
+    assert_eq!(after.1, 0);
+    // A slider keeps its own gesture.
+    let (_, slid) = pull(&mut hands, pos2(200., 222.), -60.);
+    assert_eq!(slid.0, after.0);
+    // From elsewhere, nothing moves.
+    let (_, out) = pull(&mut hands, pos2(600., 180.), -60.);
+    assert_eq!(out.0, after.0);
+}
+
+#[test]
+fn a_column_keeps_its_place_when_the_window_changes_size() {
+    let mut hands = Hands::new();
+    let mut scroll = Scroll::default();
+    let mut at_unit = |u: f32, to: Option<f32>| {
+        hands.frame(vec![], |ui: &Ui| {
+            if let Some(to) = to {
+                scroll.set(to);
+            }
+            let rect = at(0., 0., 30. * u, 20. * u);
+            scroll.update(ui, Id::new("sized"), rect, 200. * u, u);
+            scroll.offset()
+        })
+    };
+    at_unit(10., None);
+    assert_eq!(at_unit(10., Some(500.)), 500.);
+    assert_eq!(at_unit(7., None), 350.);
+    assert_eq!(at_unit(10., None), 500.);
+}
+
+#[test]
+fn a_searched_list_shows_what_matches() {
+    let mut hands = Hands::new();
+    let mut v = 0;
+    let screen = Id::new("screen");
+    let mut run = |ui: &Ui| {
+        let closed = escape(ui.ctx(), screen);
+        let rect = at(100., 100., 200., 36.);
+        let list = Select::new(&NAMES).search("Search", "Nothing");
+        list.show(ui, Id::new("searched"), rect, U, &mut v);
+        (v, closed)
+    };
+    hands.click(pos2(200., 118.), &mut run);
+    hands.frame(vec![], &mut run);
+    hands.frame(vec![], &mut run);
+    hands.text("t", &mut run);
+    hands.text("AR", &mut run);
+    hands.key(Key::Backspace, &mut run);
+    hands.key(Key::Backspace, &mut run);
+    hands.key(Key::Backspace, &mut run);
+    hands.text("ar", &mut run);
+    // Artist, Stars.
+    hands.key(Key::ArrowDown, &mut run);
+    assert_eq!(hands.key(Key::Enter, &mut run).0, 3);
+    // The search starts again each time, and Escape clears it first.
+    hands.time += 1.;
+    hands.click(pos2(200., 118.), &mut run);
+    hands.frame(vec![], &mut run);
+    hands.frame(vec![], &mut run);
+    hands.text("zz", &mut run);
+    assert_eq!(hands.key(Key::Enter, &mut run).0, 3);
+    assert!(!hands.key(Key::Escape, &mut run).1);
+    assert!(Select::is_open(&hands.ctx));
+    hands.frame(vec![], &mut run);
+    assert!(!hands.key(Key::Escape, &mut run).1);
+    hands.frame(vec![], &mut run);
+    hands.frame(vec![], &mut run);
+    assert!(!Select::is_open(&hands.ctx));
+    assert!(hands.key(Key::Escape, &mut run).1);
+}

@@ -603,11 +603,96 @@ fn another_profile_can_be_chosen_and_archived() {
 }
 
 #[test]
+fn leaving_fullscreen_stays_on_the_same_setting() {
+    let mut p = Player::new();
+    p.panel.page.go(To::Category("graphics"));
+    p.rest();
+    let before = p.at(set("fullscreen")).y / p.size.y;
+    for size in [vec2(1280., 720.), vec2(1920., 1080.), vec2(1600., 900.)] {
+        p.click(set("fullscreen"));
+        p.size = size;
+        p.rest();
+        let after = p.at(set("fullscreen")).y / size.y;
+        assert!((after - before).abs() < 0.005, "{size} {before} {after}");
+        assert_eq!(p.panel.page.place().0, "graphics", "{size}");
+    }
+}
+
+#[test]
+fn a_part_of_the_screens_opens_alone_over_its_screen() {
+    let fold = |part: &'static str| Id::new(("set-fold", part));
+    let mut p = Player::new();
+    p.panel.host.behind = Some(Seen::Home);
+    p.panel.page.go(To::Category("screens"));
+    p.rest();
+    assert!(!p.reads("Beatmap panels") && !p.reads("Menu tips"));
+    p.click(fold("select"));
+    p.rest();
+    assert!(p.reads("Beatmap panels"));
+    assert_eq!(p.panel.host.go.take(), Some(Seen::Select));
+    p.panel.host.behind = Some(Seen::Select);
+    p.click(fold("menus"));
+    p.rest();
+    assert!(p.reads("Menu tips") && !p.reads("Beatmap panels"));
+    assert_eq!(p.panel.host.go.take(), Some(Seen::Home));
+    p.click(fold("mods"));
+    assert_eq!(p.panel.host.go.take(), Some(Seen::Mods));
+    p.rest();
+    // A second click closes it and goes nowhere.
+    p.click(fold("mods"));
+    p.rest();
+    assert!(!p.reads("Mod badges"));
+    assert_eq!(p.panel.host.go.take(), None);
+    // Nothing to go to from here for what only shows in a game.
+    p.click(fold("playing"));
+    p.rest();
+    assert!(p.reads("Show the HUD"));
+    assert_eq!(p.panel.host.go.take(), None);
+    // During a game it only opens.
+    p.panel.host.behind = Some(Seen::Play);
+    p.rest();
+    p.click(fold("select"));
+    p.rest();
+    assert!(p.reads("Beatmap panels"));
+    assert_eq!(p.panel.host.go.take(), None);
+    // The search and Ctrl+K reach what is closed.
+    p.write("badges");
+    p.rest();
+    assert!(p.reads("Mod badges"));
+    p.go("tips");
+    assert!(p.reads("Menu tips"));
+    assert_eq!(p.panel.host.go.take(), None);
+}
+
+#[test]
+fn a_skin_is_found_by_its_name() {
+    let mut p = Player::new();
+    let skin = |name: &str| ritsu_contracts::SkinChoice {
+        name: name.into(),
+        path: name.into(),
+        active: false,
+        pinned: false,
+        lazer: false,
+    };
+    p.panel.host.skins = ["WhiteCat", "Aristia", "White night"].map(skin).into();
+    p.go("skin");
+    p.click(set("skin"));
+    p.rest();
+    p.write("whi ni");
+    p.rest();
+    assert!(p.reads("White night") && !p.reads("Aristia") && !p.reads("WhiteCat"));
+    p.press(Key::Enter);
+    p.rest();
+    assert!(matches!(&p.asked[..], [Action::Skin(Some(path))] if path.ends_with("White night")));
+    assert_eq!(p.panel.page.search, "");
+}
+
+#[test]
 fn tab_brings_each_setting_into_view() {
     let mut p = Player::new();
     p.press(Key::ArrowDown);
     let mut met = std::collections::HashSet::new();
-    for _ in 0..140 {
+    for _ in 0..115 {
         p.press(Key::Tab);
         p.frame(vec![]);
         let Some(id) = p.ctx.memory(|m| m.focused()) else {
@@ -643,6 +728,10 @@ fn everything_draws_at_every_size_and_changes_nothing() {
                 for category in tree::ALL {
                     p.panel.page.go(To::Category(category.id));
                     p.rest();
+                    for part in category.parts.iter().filter(|_| category.id == "screens") {
+                        p.panel.page.go(To::Part(category.id, part.id));
+                        p.rest();
+                    }
                 }
                 p.panel.host.pane = Pane::Keys;
                 p.rest();

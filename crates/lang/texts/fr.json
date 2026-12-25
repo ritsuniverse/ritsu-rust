@@ -1369,7 +1369,9 @@
     },
     "skin": {
       "name": "Skin actuel",
-      "argon": "Argon"
+      "argon": "Argon",
+      "search": "Chercher un skin",
+      "none": "Aucun skin ne porte ce nom."
     },
     "skin_step": {
       "back": "Skin précédent",

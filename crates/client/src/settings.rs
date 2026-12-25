@@ -36,6 +36,7 @@ use std::{collections::VecDeque, path::PathBuf};
 pub(crate) enum Seen {
     Home,
     Select,
+    Mods,
     Play,
 }
 
@@ -76,6 +77,8 @@ pub(super) struct Host {
     devices: devices::Devices,
     /// The screen under the panel.
     pub behind: Option<Seen>,
+    /// The one to show there instead.
+    pub go: Option<Seen>,
     asked: VecDeque<Action>,
     leaving: bool,
     /// The setting that asks before it acts.
@@ -89,6 +92,17 @@ pub(super) struct Host {
 impl Host {
     fn ask(&mut self, action: Action) {
         self.asked.push_back(action);
+    }
+    /// Shows the screen that a part changes, never during a game.
+    fn visit(&mut self, part: &tree::Part) {
+        let playing = self.behind.is_none_or(|seen| seen == Seen::Play);
+        self.go = match part.id {
+            "menus" => Some(Seen::Home),
+            "select" => Some(Seen::Select),
+            "mods" => Some(Seen::Mods),
+            _ => None,
+        }
+        .filter(|to| !playing && self.behind != Some(*to));
     }
     /// The same for what opens another screen.
     fn leave(&mut self, action: Action) {
@@ -137,6 +151,7 @@ impl SettingsPanel {
         host.now.clone_from(current);
         host.asked.clear();
         host.leaving = false;
+        host.go = None;
         host.asking = None;
         host.pane = Pane::None;
         host.keys = Default::default();

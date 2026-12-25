@@ -226,7 +226,7 @@ impl Screen {
             1.
         };
         // Everything behind stays out of reach.
-        ui.interact(area, Id::new("mods-behind"), egui::Sense::click_and_drag());
+        ui.interact(area, Id::new("mods-behind"), egui::Sense::click());
         let p = ui.painter();
         let area = area.translate(vec2(0., 6. * u * (1. - rise)));
         let dark = egui::Color32::from_rgba_unmultiplied(20, 19, 28, 242);

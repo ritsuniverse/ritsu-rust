@@ -126,6 +126,9 @@ impl Client {
                 }
             });
     }
+    pub(super) fn close_ranked(&mut self) {
+        self.ranked.open = false;
+    }
     pub fn ranked_open(&self) -> bool {
         self.ranked.open
     }

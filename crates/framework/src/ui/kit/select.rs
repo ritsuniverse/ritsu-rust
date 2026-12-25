@@ -2,10 +2,10 @@ use super::super::{
     Label, Panel, Region,
     colors::*,
     cue::{self, Cue, Voice},
-    keyboard, motion, press,
+    drawing, keyboard, motion, press,
     press::{escape, hold_keys, take_keys},
 };
-use super::{chevron, scroll::Scroll};
+use super::{Field, chevron, scroll::Scroll};
 use egui::{
     Align2, Area, Color32, EventFilter, Id, Key, Modifiers, Order, Rect, Sense, Ui, pos2, vec2,
 };
@@ -17,6 +17,8 @@ pub struct Select<'a> {
     options: &'a [&'a str],
     disabled: &'a [usize],
     fill: Color32,
+    /// The hint of the search, and what is said when nothing matches.
+    search: Option<(&'a str, &'a str)>,
 }
 
 #[derive(Clone)]
@@ -48,7 +50,15 @@ impl<'a> Select<'a> {
             options,
             disabled: &[],
             fill: CONTROL,
+            search: None,
         }
+    }
+
+    /// A search at the top of the list, for one that can be long. Every word
+    /// has to be in the name.
+    pub const fn search(mut self, hint: &'a str, none: &'a str) -> Self {
+        self.search = Some((hint, none));
+        self
     }
 
     /// Of the closed control, for one that sits on a panel.
@@ -68,17 +78,28 @@ impl<'a> Select<'a> {
         self
     }
 
-    fn step(&self, from: usize, down: bool) -> usize {
-        let mut row = from;
-        loop {
-            row = if down { row + 1 } else { row.wrapping_sub(1) };
-            if row >= self.options.len() {
-                return from;
-            }
-            if !self.disabled.contains(&row) {
-                return row;
-            }
+    fn step(&self, shown: &[usize], from: usize, down: bool) -> usize {
+        let free = |row: &&usize| !self.disabled.contains(row);
+        let next = if down {
+            shown.iter().filter(free).find(|row| **row > from)
+        } else {
+            shown.iter().rev().filter(free).find(|row| **row < from)
+        };
+        next.copied().unwrap_or(from)
+    }
+
+    /// The rows that have what is searched for.
+    fn shown(&self, typed: &str) -> Vec<usize> {
+        let all = 0..self.options.len();
+        if self.search.is_none() || typed.trim().is_empty() {
+            return all.collect();
         }
+        let typed = typed.to_lowercase();
+        let has = |row: &usize| {
+            let name = self.options[*row].to_lowercase();
+            typed.split_whitespace().all(|word| name.contains(word))
+        };
+        all.filter(has).collect()
     }
 
     /// Repeating one letter walks through the entries that start with it.
@@ -169,30 +190,37 @@ impl<'a> Select<'a> {
         open.pass = pass;
         let list = id.with("list");
         let (mut close, mut pick) = (escape(ctx, list), None);
+        let searching = self.search.is_some();
+        if close && searching && !open.typed.is_empty() {
+            open.typed.clear();
+            close = false;
+        }
         let before = open.row;
+        let mut shown = self.shown(&open.typed);
 
         // The list has the keyboard to itself, the screen behind sees nothing.
         let now = ctx.input(|i| i.time);
-        if now - open.typed_at > 0.7 {
+        if !searching && now - open.typed_at > 0.7 {
             open.typed.clear();
         }
         if !fresh {
-            let keys = take_keys(ctx, |_, _| false);
+            // A search reads the others itself.
+            let keys = if searching {
+                moves(ctx)
+            } else {
+                take_keys(ctx, |_, _| false)
+            };
+            let end = |last: bool| {
+                let mut free = shown.iter().filter(|row| !self.disabled.contains(row));
+                let row = if last { free.next_back() } else { free.next() };
+                row.copied()
+            };
             for (key, _) in keys.pressed {
                 match key {
-                    Key::ArrowDown => open.row = self.step(open.row, true),
-                    Key::ArrowUp => open.row = self.step(open.row, false),
-                    Key::Home | Key::PageUp => {
-                        open.row = (0..self.options.len())
-                            .find(|r| !self.disabled.contains(r))
-                            .unwrap_or(open.row);
-                    }
-                    Key::End | Key::PageDown => {
-                        open.row = (0..self.options.len())
-                            .rev()
-                            .find(|r| !self.disabled.contains(r))
-                            .unwrap_or(open.row);
-                    }
+                    Key::ArrowDown => open.row = self.step(&shown, open.row, true),
+                    Key::ArrowUp => open.row = self.step(&shown, open.row, false),
+                    Key::Home | Key::PageUp => open.row = end(false).unwrap_or(open.row),
+                    Key::End | Key::PageDown => open.row = end(true).unwrap_or(open.row),
                     Key::Enter | Key::Tab => pick = Some(open.row),
                     Key::Space if open.typed.is_empty() => pick = Some(open.row),
                     Key::F4 | Key::Escape => close = true,
@@ -220,11 +248,16 @@ impl<'a> Select<'a> {
             .map(|name| label.bold().measure(ctx, name).x)
             .fold(0., f32::max);
         let screen = ctx.screen_rect();
-        let content = self.options.len() as f32 * row;
+        // The list keeps its size while it is searched.
+        let whole = self.options.len() as f32 * row;
+        let head = if searching { 4.4 * u } else { 0. };
         let area = place(
             screen,
             rect,
-            vec2((widest + 6.2 * u).max(rect.width()), content + 2. * pad),
+            vec2(
+                (widest + 6.2 * u).max(rect.width()),
+                whole + 2. * pad + head,
+            ),
             u,
         );
         let fade = if motion::reduced(ctx) {
@@ -250,14 +283,15 @@ impl<'a> Select<'a> {
                 let keys = list.with("keys");
                 let hit = ui.interact(area, keys, Sense::click());
                 cue::voice(ctx, keys, Voice::SILENT);
+                let writes = if searching { list.with("search") } else { keys };
                 ctx.memory_mut(|m| {
-                    if !m.has_focus(keys) {
-                        m.request_focus(keys);
+                    if !m.has_focus(writes) {
+                        m.request_focus(writes);
                     }
                 });
                 hold_keys(
                     ctx,
-                    keys,
+                    writes,
                     EventFilter {
                         tab: true,
                         horizontal_arrows: true,
@@ -270,9 +304,32 @@ impl<'a> Select<'a> {
                     .border(0.1 * u, Color32::from_rgba_premultiplied(31, 31, 31, 31))
                     .shadow(vec2(0., u), 3. * u, Color32::from_black_alpha(187));
                 panel.paint(ui.painter(), Region::new(area));
-                let inner = area.shrink(pad);
+                let mut inner = area.shrink(pad);
+                if let Some((hint, _)) = self.search {
+                    let line = inner.with_max_y(inner.top() + 3.8 * u);
+                    inner.min.y += head;
+                    let field = Panel::new(FIELD).rounded(0.65 * u);
+                    field.paint(ui.painter(), Region::new(line));
+                    let at = pos2(line.left() + 1.7 * u, line.center().y);
+                    drawing::SEARCH.paint(ui.painter(), at, 1.6 * u, SECONDARY, 0.);
+                    let text = line
+                        .with_min_x(line.left() + 3.2 * u)
+                        .with_max_x(line.right() - u);
+                    let was = open.typed.clone();
+                    let field = Field::new(hint).bare().most(60);
+                    field.show(ui, writes, text, u, &mut open.typed);
+                    if open.typed != was {
+                        shown = self.shown(&open.typed);
+                        // The current one, or the first that is left.
+                        if !shown.contains(&open.row) {
+                            open.row = shown.first().copied().unwrap_or(open.row);
+                        }
+                    }
+                }
+                let content = shown.len() as f32 * row;
                 let mut scroll = Scroll::load(ui, list);
-                let top = open.row as f32 * row;
+                let place = shown.iter().position(|row| *row == open.row);
+                let top = place.unwrap_or(0) as f32 * row;
                 if fresh || open.row != before {
                     scroll.reveal(top, top + row, inner.height());
                     if fresh {
@@ -283,8 +340,7 @@ impl<'a> Select<'a> {
                 let at = |y: f32| ((y - inner.top() + scroll.offset()) / row) as usize;
                 let pointer = hit.hover_pos().filter(|p| inner.contains(*p));
                 moved = ctx.input(|i| i.pointer.is_moving());
-                if let Some(over) = pointer.map(|p| at(p.y))
-                    && over < self.options.len()
+                if let Some(&over) = pointer.and_then(|p| shown.get(at(p.y)))
                     && !self.disabled.contains(&over)
                 {
                     ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -296,8 +352,17 @@ impl<'a> Select<'a> {
                     }
                 }
                 let clip = ui.painter().with_clip_rect(inner);
-                for (i, name) in self.options.iter().enumerate() {
-                    let y = inner.top() + i as f32 * row - scroll.offset();
+                if shown.is_empty()
+                    && let Some((_, none)) = self.search
+                {
+                    let line = inner.with_max_y(inner.top() + row.min(inner.height()));
+                    let line = line.with_min_x(line.left() + 1.1 * u);
+                    let label = Label::new(1.5 * u, SECONDARY);
+                    label.paint(&clip, Region::new(line), Align2::LEFT_CENTER, none);
+                }
+                for (place, &i) in shown.iter().enumerate() {
+                    let name = self.options[i];
+                    let y = inner.top() + place as f32 * row - scroll.offset();
                     if y > inner.bottom() || y + row < inner.top() {
                         continue;
                     }
@@ -343,7 +408,8 @@ impl<'a> Select<'a> {
             close |= i.smooth_scroll_delta.y != 0. && outside;
             close |= !i.focused;
         });
-        if let Some(row) = pick.filter(|row| !self.disabled.contains(row)) {
+        let can = |row: &usize| !self.disabled.contains(row) && shown.contains(row);
+        if let Some(row) = pick.filter(can) {
             *selected = row;
             close = true;
             cue::play(ctx, Cue::Click);
@@ -364,12 +430,35 @@ impl<'a> Select<'a> {
         if close {
             ctx.memory_mut(|m| {
                 m.surrender_focus(list.with("keys"));
+                m.surrender_focus(list.with("search"));
                 if by_key {
                     m.request_focus(id);
                 }
             });
         }
     }
+}
+
+/// The keys that move in the list while its search is written in.
+fn moves(ctx: &egui::Context) -> press::Keys {
+    const MOVES: [Key; 7] = [
+        Key::ArrowDown,
+        Key::ArrowUp,
+        Key::PageDown,
+        Key::PageUp,
+        Key::Enter,
+        Key::Tab,
+        Key::F4,
+    ];
+    let mut keys = press::Keys::default();
+    ctx.input_mut(|i| {
+        for key in MOVES {
+            for _ in 0..i.count_and_consume_key(Modifiers::NONE, key) {
+                keys.pressed.push((key, Modifiers::NONE));
+            }
+        }
+    });
+    keys
 }
 
 fn check(p: &egui::Painter, c: egui::Pos2, u: f32) {

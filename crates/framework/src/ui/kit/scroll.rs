@@ -1,12 +1,24 @@
 use super::super::{Panel, Region, colors::*, motion};
 use egui::{Color32, Context, Id, Rect, Sense, Ui, pos2, vec2};
 
-/// Scroll position that glides to its target, with a thin bar to drag.
+/// Slows a pulled content down, and where it stops: like egui's own areas,
+/// which the list of beatmaps uses.
+const FRICTION: f32 = 1000.;
+const STOP: f32 = 20.;
+
+/// Scroll position that glides to its target, with a thin bar to drag. The
+/// content itself can also be pulled with the left button.
 #[derive(Clone, Copy, Default)]
 pub struct Scroll {
     offset: f32,
     target: f32,
     grab: f32,
+    /// The size of a unit when it was last drawn, 0 before that.
+    unit: f32,
+    /// Where the pointer was, while the button is held on the content.
+    pull: Option<f32>,
+    /// Points a second, once it was let go.
+    speed: f32,
 }
 
 impl Scroll {
@@ -56,6 +68,12 @@ impl Scroll {
     /// be upright on its lower side.
     pub fn leaning(&mut self, ui: &Ui, id: Id, rect: Rect, content: f32, u: f32, slant: f32) {
         let ctx = ui.ctx();
+        // The window or the size of the interface changed.
+        if self.unit > 0. && self.unit != u {
+            self.offset *= u / self.unit;
+            self.target *= u / self.unit;
+        }
+        self.unit = u;
         // Less than half a point is only a rounding.
         let max = Some(content - rect.height())
             .filter(|&max| max > 0.5)
@@ -71,6 +89,7 @@ impl Scroll {
             let wheel = ctx.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta.y));
             self.turn(wheel, max);
         }
+        self.pulled(ctx, over, max);
         if max > 0. {
             let height = (rect.height() * rect.height() / content).max(3. * u);
             let run = rect.height() - height;
@@ -149,8 +168,53 @@ impl Scroll {
         self.glide(ctx, max);
     }
 
+    /// Whatever has a gesture of its own keeps it. A pull starts where a click
+    /// stops being one, so the control under it does nothing.
+    fn pulled(&mut self, ctx: &Context, over: bool, max: f32) {
+        let own = ctx.dragged_id().is_some();
+        let (pressed, down, moving, at, speed) = ctx.input(|i| {
+            let p = &i.pointer;
+            let at = p.latest_pos().map(|at| at.y);
+            let moving = p.is_decidedly_dragging();
+            let speed = p.velocity().y;
+            (p.primary_pressed(), p.primary_down(), moving, at, speed)
+        });
+        if pressed && over {
+            self.speed = 0.;
+            self.pull = at.filter(|_| max > 0. && !own);
+        }
+        if !down || own {
+            self.pull = None;
+        }
+        if let (Some(last), Some(at)) = (self.pull, at) {
+            if moving {
+                self.offset = (self.offset + last - at).clamp(0., max);
+                self.target = self.offset;
+                self.speed = speed;
+            }
+            self.pull = Some(at);
+        } else if self.speed != 0. {
+            self.coast(ctx, max);
+        }
+    }
+
+    fn coast(&mut self, ctx: &Context, max: f32) {
+        let dt = ctx.input(|i| i.stable_dt).min(0.1);
+        let less = FRICTION * dt;
+        let sent = self.target != self.offset;
+        if sent || motion::reduced(ctx) || self.speed.abs() < less.max(STOP) {
+            self.speed = 0.;
+            return;
+        }
+        self.speed -= less * self.speed.signum();
+        self.offset = (self.offset - self.speed * dt).clamp(0., max);
+        self.target = self.offset;
+        ctx.request_repaint();
+    }
+
     fn turn(&mut self, wheel: f32, max: f32) {
         if wheel != 0. {
+            self.speed = 0.;
             self.target -= wheel;
             self.offset = (self.offset - wheel).clamp(0., max);
         }

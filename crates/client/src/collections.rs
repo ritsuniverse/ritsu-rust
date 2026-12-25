@@ -114,6 +114,9 @@ impl Client {
         self.collections.filter.clear();
         self.collections.reveal = true;
     }
+    pub(super) fn close_collections(&mut self) {
+        self.collections.open = false;
+    }
     pub fn collections_open(&self) -> bool {
         self.collections.open
     }

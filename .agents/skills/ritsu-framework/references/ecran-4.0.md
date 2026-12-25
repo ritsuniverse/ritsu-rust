@@ -257,6 +257,8 @@ Faire une passe en Vulkan, une avec `RITSU_RENDERER=dx11` et une en 1024 × 768,
 | Montrer l’effet avant le clic | `mods_asked` et `set_mods_insight` | L’écran dit ce qu’il veut savoir, desktop calcule dans un fil à part et répond plus tard. Court délai au survol |
 | Valeur qu’on fait glisser | `draft` dans mods.rs | Affichée tout de suite, appliquée au relâchement |
 | Colonne inclinée qui défile | `Scroll::leaning` | Passer le rectangle droit, sur son bord inférieur |
+| Tirer une liste avec le clic gauche | `Scroll`, rien à ajouter | Un contrôle avec son propre glissement (`Sense::drag`) le garde. Un fond en `click_and_drag` l’empêche : utiliser `Sense::click` |
+| Liste déroulante longue | `Select::new(..).search(indice, texte si vide)` | |
 | Icône d’un mod | [icons.rs](../../../../crates/client/src/mods/icons.rs), `chips.rs` pour la pastille | Suivre `mod_badges` : icône, texte ou les deux |
 | Masquer entièrement l’écran dessous | `risen` dans mods.rs | Une fois l’ouverture finie, ne plus le dessiner |
 

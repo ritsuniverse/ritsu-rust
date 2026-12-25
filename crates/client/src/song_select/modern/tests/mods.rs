@@ -422,3 +422,25 @@ fn a_chosen_mod_does_not_show_its_colour_around_the_icon() {
         );
     }
 }
+
+#[test]
+fn a_part_of_the_settings_shows_its_screen_behind() {
+    let mut p = Player::new();
+    p.client.open_settings(&Settings::default());
+    p.client.select_settings_category("screens");
+    for _ in 0..6 {
+        p.frame(vec![]);
+    }
+    p.client.open_queue();
+    p.click(("set-fold", "mods"));
+    p.frame(vec![]);
+    assert!(p.client.song.mods_open && !p.client.home);
+    assert!(p.client.settings_open() && !p.client.queue.open);
+    p.click(("set-fold", "menus"));
+    p.frame(vec![]);
+    assert!(p.client.home && !p.client.song.mods_open);
+    p.click(("set-fold", "select"));
+    p.frame(vec![]);
+    assert!(!p.client.home && !p.client.song.mods_open);
+    assert!(p.client.settings_open());
+}

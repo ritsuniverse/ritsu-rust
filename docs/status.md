@@ -12,10 +12,12 @@
 - Touches dans un second volet (`keys.rs`). Une touche déjà prise peut être échangée. Les noms des commandes sont traduits.
 - Les 64 lignes grisées sont devenues une phrase par catégorie, « Still to come ».
 - Corrigés pendant les tests : Tab s’arrêtait avant la fin de la page et passait par le fond, la catégorie choisie ne restait pas allumée quand elle était courte.
+- Retours de Nathan : recherche dans la liste des skins (`Select::search`), parties de Screens repliées qui affichent leur écran (`Page::folded`, `Client::show_behind`), défilement en tirant le contenu avec le clic gauche (`Scroll`, donc toutes les listes du kit).
+- Corrigé : quitter le plein écran déplaçait la page, car la position était gardée en points. `Scroll` la garde maintenant à l’échelle de l’interface.
 - Captures avec `--self-test-settings`, comparées à l’aperçu : Vulkan 1920 × 1080 en anglais, DX11 1024 × 768 en français. Médiane de 1,2 à 4 ms par image (RTX 3060 portable).
 - Jamais joué à la main. Non vérifiés sur un vrai matériel depuis la refonte : stylet, sorties audio débranchées, chat Twitch réel, touches natives Taiko, Catch et Mania.
 - Reste : l’intérieur de l’Interface Workshop (4.7) et l’assistant de premier lancement gardent l’ancien rendu. Graphique des PP et rang estimé, retirés des réglages, à placer sur le profil (4.6). Guide « ? » en 4.4 bis.
-- 1010 tests réussis, 15 ignorés, Clippy strict et format validés.
+- 1017 tests réussis, 15 ignorés, Clippy strict et format validés.
 
 ## 4.3 · File de lecture · 25 décembre 2026
 

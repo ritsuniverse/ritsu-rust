@@ -83,11 +83,15 @@ impl Client {
 }
 impl State {
     pub(super) fn changed_mode(&mut self) {
+        self.changed_screen();
+        self.last = None;
+        self.random_history.clear();
+    }
+    /// Closes what was open over it.
+    pub(super) fn changed_screen(&mut self) {
         self.modes = false;
         self.mods_open = false;
         self.options = false;
-        self.last = None;
-        self.random_history.clear();
     }
     pub(super) fn mods_shown(&self) -> bool {
         self.mods_open

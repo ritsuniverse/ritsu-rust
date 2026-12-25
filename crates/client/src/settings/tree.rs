@@ -127,6 +127,8 @@ pub(super) struct List {
     /// The usual one. Without it, the choice is the player's own and never
     /// counts as changed.
     pub usual: Option<fn(&Host) -> usize>,
+    /// It can be long: its own search, with the hint and the empty text.
+    pub search: Option<(Key, Key)>,
 }
 
 /// A text, unless the file has none.
@@ -436,6 +438,7 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("language", &[
             item!("language", Kind::List(List {
+                search: None,
                 options: |_| ritsu_lang::all().map(|(_, name)| name.to_owned()).collect(),
                 at: |h| ritsu_lang::all().position(|(code, _)| code == h.now.language).unwrap_or(0),
                 to: |h, row| if let Some((code, _)) = ritsu_lang::all().nth(row) {
@@ -652,6 +655,7 @@ pub(super) static ALL: &[Category] = &[
                 at: super::skin::current,
                 to: super::skin::choose,
                 usual: None,
+                search: Some(("set.skin.search", "set.skin.none")),
             })).ready(|h| h.can_manage),
             buttons!("skin_step", ["back" => |h| super::skin::step(h, false), "next" => |h| super::skin::step(h, true)])
                 .there(|h| h.can_manage && h.skins.len() > 1),
@@ -678,6 +682,7 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("interface", &[
             item!("interface", Kind::List(List {
+                search: None,
                 options: |h| h.now.interface.names().map(Into::into).collect(),
                 at: |h| h.now.interface.names().position(|name| name == h.now.interface.name()).unwrap_or(0),
                 to: |h, row| {
@@ -729,13 +734,13 @@ pub(super) static ALL: &[Category] = &[
         part!("mods", &[
             pick!("mod_list", song_select.mod_list, [
                 ModList::Detailed => "detailed", ModList::Compact => "compact", ModList::Tiles => "tiles",
-            ]),
+            ]).on(Seen::Mods),
             pick!("mod_badges", song_select.mod_badges, [
                 ModBadges::Both => "both", ModBadges::Icon => "icon", ModBadges::Text => "text",
-            ]).on(Seen::Select),
-            pick!("mod_keys", song_select.mod_keys, [ModKeys::Classic => "classic", ModKeys::Sequential => "sequential"]),
-            switch!("mod_search", song_select.mod_search),
-            switch!("mod_effects", song_select.mod_effects),
+            ]).on(Seen::Mods),
+            pick!("mod_keys", song_select.mod_keys, [ModKeys::Classic => "classic", ModKeys::Sequential => "sequential"]).on(Seen::Mods),
+            switch!("mod_search", song_select.mod_search).on(Seen::Mods),
+            switch!("mod_effects", song_select.mod_effects).on(Seen::Mods),
         ]),
         part!("playing", &[
             switch!("hud", show_hud).on(Seen::Play),
@@ -756,6 +761,7 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("devices", &[
             item!("output", Kind::List(List {
+                search: None,
                 options: devices::names,
                 at: devices::current,
                 to: devices::choose,
@@ -764,6 +770,7 @@ pub(super) static ALL: &[Category] = &[
             buttons!("refresh", ["go" => |h| h.devices.scan()]),
             item!("output_state", Kind::Say(devices::state)),
             item!("buffer", Kind::List(List {
+                search: None,
                 options: |_| ritsu_framework::output::BUFFER_SIZES.into_iter().map(devices::buffer).collect(),
                 at: |h| ritsu_framework::output::BUFFER_SIZES.iter().position(|n| *n == h.now.audio_buffer).unwrap_or(0),
                 to: |h, row| h.now.audio_buffer = ritsu_framework::output::BUFFER_SIZES[row],
@@ -781,6 +788,7 @@ pub(super) static ALL: &[Category] = &[
             switch!("fullscreen", fullscreen),
             switch!("minimise", minimise_unfocused).needs("fullscreen", |h| h.now.fullscreen),
             item!("resolution", Kind::List(List {
+                search: None,
                 options: |h| {
                     let mut all = vec![tr("set.resolution.system").to_owned()];
                     all.extend(sizes(h).iter().map(|[w, h]| format!("{w} × {h}")));
@@ -810,6 +818,7 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("renderer", &[
             item!("renderer", Kind::List(List {
+                search: None,
                 options: |_| renderers().map(renderer).collect(),
                 at: |h| renderers().position(|api| api == h.now.renderer).unwrap_or(0),
                 to: |h, row| if let Some(api) = renderers().nth(row) { h.now.renderer = api },
@@ -820,6 +829,7 @@ pub(super) static ALL: &[Category] = &[
             })),
             switch!("vsync", vsync),
             item!("fps", Kind::List(List {
+                search: None,
                 options: |h| limits(h).into_iter().map(|fps| match fps {
                     0 => tr("set.fps.none").to_owned(),
                     fps => format!("{fps} FPS"),

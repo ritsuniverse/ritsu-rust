@@ -9,7 +9,7 @@ use egui::{Align2, Color32, Event, Id, Key, Modifiers, Rect, Sense, Ui, UiBuilde
 use ritsu_framework::ui::{
     Label, Panel, Region,
     cue::{self, Cue, Voice},
-    drawing::Drawing,
+    drawing::{self, Drawing},
     escape, keyboard,
     kit::{self, Button, Field, Kind as Tone, Scroll, Select},
     motion, press_with,
@@ -24,6 +24,8 @@ const GAP: f32 = 0.6;
 const INDENT: f32 = 1.8;
 const CATEGORY: f32 = 4.;
 const PART: f32 = 4.3;
+/// The title of a part that opens.
+const FOLD: f32 = 5.;
 /// Drawn beyond the view, so Tab finds the next setting past a long text and
 /// a title.
 const BEYOND: f32 = 48.;
@@ -73,6 +75,11 @@ pub(super) struct Page {
     /// Where it was asked to go, until the player scrolls: a short part at
     /// the top does not fill the view.
     led: Option<(f32, Place)>,
+    /// The part of the screens that is open, and since when.
+    unfolded: Option<(&'static str, f64)>,
+    /// The part that was just opened or closed, and where its title was: it
+    /// stays under the pointer.
+    kept: Option<(&'static str, f32)>,
     /// The setting that has the pointer or the keyboard.
     over: Option<Seen>,
     focused: Option<Id>,
@@ -94,6 +101,8 @@ impl Page {
         self.to = None;
         self.lit = None;
         self.over = None;
+        self.unfolded = None;
+        self.kept = None;
         self.begin = true;
     }
     pub fn go(&mut self, to: To) {
@@ -119,6 +128,16 @@ impl Page {
     #[cfg(test)]
     pub fn place(&self) -> (&'static str, &'static str) {
         self.at
+    }
+    /// Whether this part opens and closes, and whether it is open.
+    fn fold(&self, category: &Category, part: &Part) -> Option<bool> {
+        let folds = folds(category, part) && !self.filters();
+        folds.then(|| self.unfolded.is_some_and(|(id, _)| id == part.id))
+    }
+    fn unfold(&mut self, part: &'static str, now: f64) {
+        if self.unfolded.is_none_or(|(id, _)| id != part) {
+            self.unfolded = Some((part, now));
+        }
     }
     fn filters(&self) -> bool {
         self.changed || !self.words.is_empty()
@@ -183,7 +202,15 @@ impl Page {
                     lines.push(push(What::Category(category), before, CATEGORY));
                 }
                 let changed = part.items.iter().any(|item| item.changed(host));
-                lines.push(push(What::Part(category, part, changed), 0., PART));
+                let fold = self.fold(category, part);
+                let height = if fold.is_some() { FOLD } else { PART };
+                lines.push(push(What::Part(category, part, changed), 0., height));
+                if fold.is_some() {
+                    push(What::Nothing, 0., GAP);
+                }
+                if fold == Some(false) {
+                    continue;
+                }
                 for (item, alone) in items {
                     let width = PANE_WIDTH - indent(item);
                     let shape = row::shape(host, ctx, item, width, u, alone);
@@ -222,6 +249,12 @@ impl Page {
         let top = self.head(host, ui, rect, u, error);
         let body = rect.with_min_y(top);
         let view = body.height() / u;
+        // What it goes to has to be open.
+        let now = ui.input(|i| i.time);
+        let part = self.to.as_ref().and_then(To::folded);
+        if let Some(part) = part {
+            self.unfold(part, now);
+        }
         let lines = self.lines(host, ui.ctx(), u);
         let mut height = lines.last().map_or(0., |line| line.top + line.height) + 3.;
         let last = lines.iter().rev();
@@ -234,16 +267,20 @@ impl Page {
             height = height.max(last + view);
         }
         let mut scroll = Scroll::load(ui, scroll_id());
-        let led = self.land(&mut scroll, &lines, host, view, u, first);
+        let led = self
+            .keep_title(&mut scroll, &lines, view, u)
+            .or_else(|| self.land(&mut scroll, &lines, host, view, u, first));
         if here {
             self.page_keys(ui, &mut scroll, body.height());
         }
         scroll.update(ui, scroll_id(), body, height * u, u);
         let offset = scroll.offset();
         if let Some(place) = led {
-            self.led = Some((scroll.target(), place));
+            self.led = Some((scroll.target() / u, place));
         }
-        self.led = self.led.filter(|(at, _)| *at == scroll.target());
+        // In units: the window may change size.
+        let near = |at: f32| (at - scroll.target() / u).abs() < 0.01;
+        self.led = self.led.filter(|(at, _)| near(*at));
         self.at = match self.led {
             Some((_, place)) if !self.filters() => place,
             _ => spy(&lines, offset / u + 0.3 * view),
@@ -252,7 +289,20 @@ impl Page {
         let mut rows = ui.new_child(UiBuilder::new().max_rect(body));
         rows.shrink_clip_rect(body);
         let left = body.left() + LEFT * u;
+        let opened = self.unfolded.map_or(0., |(_, since)| since);
+        let fade = ((now - opened) / 0.2).clamp(0., 1.) as f32;
+        let fade = if motion::reduced(ui.ctx()) { 1. } else { fade };
+        if fade < 1. {
+            ui.ctx().request_repaint();
+        }
+        let mut part = "";
         for line in &lines {
+            if let What::Part(category, shown, _) = line.what {
+                let open = self.fold(category, shown) == Some(true);
+                part = if open { shown.id } else { "" };
+            }
+            let inside = !part.is_empty() && matches!(line.what, What::Item(..));
+            rows.set_opacity(if inside { fade } else { 1. });
             let y = body.top() + line.top * u - offset;
             let place = Rect::from_min_size(pos2(left, y), vec2(PANE_WIDTH, line.height) * u);
             if place.bottom() < body.top() - BEYOND * u || y > body.bottom() + BEYOND * u {
@@ -272,29 +322,16 @@ impl Page {
                 let cell = place.with_max_y(place.top() + 3.6 * u);
                 label.paint(p, Region::new(cell), Align2::LEFT_CENTER, category.name());
             }
+            What::Part(category, part, changed) if self.fold(category, part).is_some() => {
+                self.folded(host, ui, category, part, *changed, place, u);
+            }
             What::Part(category, part, changed) => {
                 let cell = place.with_min_y(place.top() + 1.4 * u);
                 let cell = cell.with_max_y(cell.top() + 2.2 * u);
                 let ink = if part.danger() { DANGER } else { LILAC };
                 let label = Label::new(1.6 * u, ink);
                 label.paint(p, Region::new(cell), Align2::LEFT_CENTER, part.name());
-                let mut right = cell.right();
-                if *changed {
-                    let id = Id::new(("set-part", category.id, part.id));
-                    if link(ui, id, &mut right, cell, u, tr("set.reset_part")) {
-                        for item in part.items {
-                            if item.changed(host) {
-                                item.restore(host);
-                            }
-                        }
-                    }
-                }
-                if category.id == "screens" && matches!(part.id, "select" | "mods") {
-                    let id = Id::new(("set-open", part.id));
-                    if link(ui, id, &mut right, cell, u, tr("set.open_workshop")) {
-                        host.pane = Pane::Interface;
-                    }
-                }
+                self.links(host, ui, category, part, *changed, cell, u);
             }
             What::Item(item, shape) => {
                 let item: &'static Item = item;
@@ -355,6 +392,117 @@ impl Page {
                 label.paint(p, Region::new(place), Align2::CENTER_CENTER, &text);
             }
         }
+    }
+
+    /// What can be done with a part, at the end of its title.
+    #[allow(clippy::too_many_arguments)]
+    fn links(
+        &mut self,
+        host: &mut Host,
+        ui: &Ui,
+        category: &Category,
+        part: &Part,
+        changed: bool,
+        cell: Rect,
+        u: f32,
+    ) {
+        let mut right = cell.right();
+        if changed {
+            let id = Id::new(("set-part", category.id, part.id));
+            if link(ui, id, &mut right, cell, u, tr("set.reset_part")) {
+                for item in part.items {
+                    if item.changed(host) {
+                        item.restore(host);
+                    }
+                }
+            }
+        }
+        if category.id == "screens" && matches!(part.id, "select" | "mods") {
+            let id = Id::new(("set-open", part.id));
+            if link(ui, id, &mut right, cell, u, tr("set.open_workshop")) {
+                host.pane = Pane::Interface;
+            }
+        }
+    }
+
+    /// A part behind its title. Opening it also shows the screen it changes.
+    #[allow(clippy::too_many_arguments)]
+    fn folded(
+        &mut self,
+        host: &mut Host,
+        ui: &Ui,
+        category: &'static Category,
+        part: &'static Part,
+        changed: bool,
+        place: Rect,
+        u: f32,
+    ) {
+        let open = self.fold(category, part) == Some(true);
+        let id = Id::new(("set-fold", part.id));
+        let shape = Panel::new(SURFACE).rounded(0.8 * u);
+        let hit = press_with(ui, id, &shape, place, Sense::click());
+        cue::voice(
+            ui.ctx(),
+            id,
+            Voice(
+                Some(Cue::Hover),
+                Some(if open { Cue::Close } else { Cue::Open }),
+            ),
+        );
+        row::surface(ui, id, place, u, SURFACE, changed.then_some(GOLD));
+        let p = ui.painter();
+        hit.ring(p, shape, place, u);
+        let inner = place.shrink2(vec2(1.6 * u, 0.));
+        if open && ui.rect_contains_pointer(place) {
+            // What it just brought is easier to see.
+            self.over = part.items.iter().find_map(|item| item.screen);
+        }
+        let turn = motion::toggle(ui.ctx(), id.with("open"), open, 0.2);
+        let at = pos2(inner.right() - 0.8 * u, inner.center().y);
+        let ink = SECONDARY.lerp_to_gamma(TEXT, hit.hover);
+        // To the right, then down.
+        let angle = std::f32::consts::FRAC_PI_2 * (2. + turn);
+        drawing::BACK.paint(p, at, 1.6 * u, ink, angle);
+        let label = Label::new(1.6 * u, LILAC);
+        label.paint(p, Region::new(inner), Align2::LEFT_CENTER, part.name());
+        if open {
+            let cell = inner.with_max_x(inner.right() - 2.4 * u);
+            self.links(host, ui, category, part, changed, cell, u);
+        }
+        if hit.clicked {
+            let top = ui.clip_rect().top();
+            self.kept = Some((part.id, (place.top() - top) / u));
+            if open {
+                self.unfolded = None;
+            } else {
+                self.unfold(part.id, ui.input(|i| i.time));
+                host.visit(part);
+            }
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// The title that was clicked does not move, unless what it opened would
+    /// be out of sight.
+    fn keep_title(
+        &mut self,
+        scroll: &mut Scroll,
+        lines: &[Line],
+        view: f32,
+        u: f32,
+    ) -> Option<Place> {
+        let (id, was) = self.kept.take()?;
+        let at = lines
+            .iter()
+            .position(|line| matches!(line.what, What::Part(_, part, _) if part.id == id))?;
+        let top = lines[at].top;
+        scroll.set((top - was).max(0.) * u);
+        let inside = lines[at + 1..].iter();
+        let inside = inside.take_while(|line| matches!(line.what, What::Item(..)));
+        let end = inside.last().map_or(top, |line| line.top + line.height);
+        let end = (end + 1.).min(top + view);
+        scroll.reveal(top * u, end * u, view * u);
+        Some(spy(lines, top))
     }
 
     /// Goes where it was asked to, once that is on the page.
@@ -581,13 +729,18 @@ impl Page {
     }
     /// From the search to the first setting under it.
     fn enter(&self, host: &Host, ctx: &egui::Context) {
-        let mut all = tree::items().map(|(_, _, item)| item);
+        // What is closed cannot be reached.
+        let open = |(category, part, _): &(&Category, &Part, &Item)| {
+            self.fold(category, part) != Some(false)
+        };
+        let mut all = tree::items().filter(open).map(|(_, _, item)| item);
         let shown = |item: &&Item| {
             self.shows(host, item).is_some() && !matches!(item.kind, tree::Kind::Say(_))
         };
         let start = if self.filters() { "" } else { self.at.0 };
         let first = tree::items()
             .filter(|(category, _, _)| category.id == start)
+            .filter(open)
             .map(|(_, _, item)| item)
             .find(shown)
             .or_else(|| all.find(shown));
@@ -641,7 +794,7 @@ impl Page {
     }
 
     /// The categories, with the parts of the one in view.
-    pub fn nav(&mut self, host: &Host, ui: &mut Ui, rect: Rect, u: f32) {
+    pub fn nav(&mut self, host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
         let id = Id::new("settings-nav");
         let mut lines = vec![];
         let mut y = 1.2;
@@ -689,6 +842,9 @@ impl Page {
                 let on = self.at.1 == part.id;
                 if nav_part(ui, id, row(2.85), u, part.name(), on) {
                     self.to = Some(To::Part(category.id, part.id));
+                    if folds(category, part) {
+                        host.visit(part);
+                    }
                 }
             } else if titled != category.group {
                 titled = category.group;
@@ -712,6 +868,25 @@ impl Page {
 
 /// Width of a setting: the pane without its margins.
 const PANE_WIDTH: f32 = 55. - LEFT - RIGHT;
+
+/// The parts of the screens each stay closed until they are asked for.
+fn folds(category: &Category, part: &Part) -> bool {
+    category.id == "screens" && part.id != "later"
+}
+impl To {
+    /// The part that has to be open for this.
+    fn folded(&self) -> Option<&'static str> {
+        let screens = tree::ALL.iter().filter(|c| c.id == "screens");
+        let mut parts = screens.flat_map(|c| c.parts.iter().map(move |part| (c, part)));
+        let found = parts.find(|(category, part)| match self {
+            Self::Category(_) => false,
+            Self::Part(id, name) => category.id == *id && part.id == *name,
+            Self::Item(key) => part.items.iter().any(|item| item.key == *key),
+        });
+        let found = found.filter(|(category, part)| folds(category, part));
+        found.map(|(_, part)| part.id)
+    }
+}
 
 fn indent(item: &Item) -> f32 {
     if item.needs.is_some() { INDENT } else { 0. }

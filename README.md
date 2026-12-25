@@ -56,6 +56,9 @@ Pour capturer ce panneau, `--self-test-queue` prend les mêmes arguments que `--
 - Cliquer sur le nombre d’un curseur pour l’écrire. Jusqu’à deux décimales pour la tablette.
 - **Input → Configure** ouvre les touches : le jeu, chaque mode, chaque commande. Si une touche sert déjà, garder l’ancienne ou échanger les deux.
 - L’écran derrière s’éclaircit quand le réglage survolé y est visible.
+- Dans **Screens**, chaque partie est repliée. Cliquer sur son titre l’ouvre et affiche derrière l’écran qu’elle change : menu principal, Song Select ou écran des mods. Pendant une partie, elle s’ouvre sans quitter l’écran.
+- La liste des skins a sa recherche : écrire suffit, flèches et Entrée pour choisir.
+- Garder le clic gauche et tirer fait défiler, ici comme dans les autres listes refaites. Un clic simple garde son effet.
 - Échap ferme une chose à la fois : la question, la recherche, les touches, puis les réglages.
 - **Still to come**, à la fin de chaque catégorie, nomme les réglages du client C# qui ne sont pas encore portés.
 

@@ -359,7 +359,11 @@ fn control(
             let options = (list.options)(host);
             let names: Vec<_> = options.iter().map(String::as_str).collect();
             let mut row = (list.at)(host);
-            if Select::new(&names).show(ui, id, free, u, &mut row) {
+            let select = match list.search {
+                Some((hint, none)) => Select::new(&names).search(tr(hint), tr(none)),
+                None => Select::new(&names),
+            };
+            if select.show(ui, id, free, u, &mut row) {
                 (list.to)(host, row);
             }
         }

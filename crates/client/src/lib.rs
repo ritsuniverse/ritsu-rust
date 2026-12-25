@@ -647,6 +647,7 @@ impl Client {
         self.settings.host.local.linked = view.lazer_linked.is_some();
         self.settings.host.behind = Some(match view.screen {
             Screen::Select if self.home => settings::Seen::Home,
+            Screen::Select if self.song.mods_shown() => settings::Seen::Mods,
             Screen::Select => settings::Seen::Select,
             _ => settings::Seen::Play,
         });
@@ -669,6 +670,9 @@ impl Client {
             return action;
         }
         let action = self.settings.show(ctx, view.settings, view.error);
+        if let Some(to) = self.settings.host.go.take() {
+            self.show_behind(to);
+        }
         if std::mem::take(&mut self.settings.host.local.setup_requested) {
             self.settings.begin_setup(false);
         }
@@ -676,6 +680,25 @@ impl Client {
             self.data_source.open();
         }
         action
+    }
+
+    /// The screen under the settings, without what was open over it.
+    fn show_behind(&mut self, to: settings::Seen) {
+        use settings::Seen;
+        self.close_ranked();
+        self.close_collections();
+        self.catalogue.close();
+        self.close_queue();
+        self.song.changed_screen();
+        match to {
+            Seen::Home => self.open_menu(),
+            Seen::Select => self.home = false,
+            Seen::Mods => {
+                self.home = false;
+                self.song.open_mods();
+            }
+            Seen::Play => {}
+        }
     }
 
     fn screen(&mut self, ctx: &Context, view: &View<'_>) -> Action {
