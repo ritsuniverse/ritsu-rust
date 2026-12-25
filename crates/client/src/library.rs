@@ -6,7 +6,7 @@ use ritsu_contracts::{Action, View};
 use std::path::PathBuf;
 
 mod header;
-pub(crate) use header::panel::EXTRA;
+pub(crate) use header::panel::Choices;
 mod saved;
 pub use header::saved_ui::Saved as SavedSearches;
 
@@ -18,6 +18,7 @@ pub(crate) fn pick_osz() -> Option<Action> {
         .map(Action::ImportOsz)
 }
 mod search;
+pub(crate) use search::pp_group_name;
 impl crate::Client {
     pub(crate) fn reverse_sort(&mut self) -> &mut bool {
         &mut self.search_index.filters.reverse

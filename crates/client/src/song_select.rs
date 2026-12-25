@@ -14,7 +14,10 @@ pub(crate) use geometry::frames;
 use ritsu_contracts::interface::{Preset, Slot};
 use ritsu_framework::ui::cue::{self, Cue};
 /// Height of the beatmap's information with its graph, in units.
-pub(crate) const OPEN: f32 = 38.95;
+pub(crate) const OPEN: geometry::Heights = geometry::Heights {
+    info: 38.95,
+    filters: 0.,
+};
 
 #[derive(Default)]
 pub(super) struct State {
@@ -119,6 +122,7 @@ impl Client {
         self.search_index
             .mode_filter
             .apply_default(view.settings.show_converted);
+        self.search_index.pp_step = view.settings.song_select.pp_step;
         let standard = self.mode.ruleset == Ruleset::Osu;
         let modes_were_open = self.song.modes;
         let close_mode_mods =

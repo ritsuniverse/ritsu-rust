@@ -233,6 +233,8 @@ pub enum Action {
     Bar(Bar),
     /// Same, for the choices made in Song Select.
     SongSelect(song_select::Look),
+    /// Whether the other modes list the beatmaps converted from osu!.
+    ShowConverted(bool),
     HideDifficulty,
     /// Work out a score on the selected difficulty.
     Simulate,

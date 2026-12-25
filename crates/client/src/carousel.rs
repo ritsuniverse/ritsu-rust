@@ -756,7 +756,7 @@ impl Carousel {
                             .filter(|s| !s.starts_with(' '))
                             .unwrap_or(name)
                     } else {
-                        name
+                        crate::library::pp_group_name(name).unwrap_or(name)
                     };
                     if stable {
                         draw(y - 77., paint::Row::Group(title, maps.len()), Some(g));

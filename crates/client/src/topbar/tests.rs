@@ -36,8 +36,8 @@ const MODES: [Pos2; 4] = [
 ];
 const FIND: Pos2 = pos2(900., 20.);
 const CLOCK: Pos2 = pos2(1745., 20.);
-const BELL: Pos2 = pos2(1791., 20.);
-const PROFILE: Pos2 = pos2(1890., 20.);
+const BELL: Pos2 = pos2(1896., 20.);
+const PROFILE: Pos2 = pos2(1840., 20.);
 /// Inside the music player, from its left and top in units.
 fn music(x: f32, y: f32) -> Pos2 {
     pos2(1450. + 10. * x, 48. + 10. * y)

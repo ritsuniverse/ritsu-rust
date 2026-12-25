@@ -2,16 +2,23 @@
 use super::*;
 use crate::{commands::MenuOrder, map_panel::star_spectrum, sorting::Sorting};
 use egui::{Id, pos2};
-use ritsu_contracts::song_select::Titles;
+use ritsu_contracts::song_select::{Look, Titles};
 use ritsu_framework::ui::{
     Label, Panel, Region, SLANT, drawing,
-    kit::{self, Field, Range, Select},
+    kit::{self, Field, Range},
     press,
 };
 use ritsu_lang::{count, tr};
 
-/// Added under the others when the mode can also play converted beatmaps.
-pub(crate) const EXTRA: f32 = 4.4;
+#[path = "advanced.rs"]
+mod advanced;
+
+/// What the player can change here besides the filters themselves.
+pub(crate) struct Choices {
+    pub look: Look,
+    /// The converted beatmaps of the other modes are in the list.
+    pub converted: bool,
+}
 
 /// What the three lists offer, in the player's language.
 fn sorts() -> Vec<(Sort, String)> {
@@ -40,6 +47,7 @@ fn groupings() -> Vec<(Group, String)> {
         (Group::Artist, tr("select.artist")),
         (Group::Mapper, tr("select.mapper")),
         (Group::Difficulty, tr("select.difficulty")),
+        (Group::MaxPp, tr("select.max_pp")),
         (Group::Length, tr("select.length")),
         (Group::Played, tr("select.last_played")),
     ]
@@ -148,8 +156,9 @@ impl SearchIndex {
         query: &mut String,
         maps: &[MapInfo],
         revision: u64,
-        style: Titles,
+        choices: &mut Choices,
     ) -> bool {
+        let style = choices.look.titles;
         let p = ui.painter().clone();
         // The top left corner stays in place, the rest leans to the left.
         let back = Rect::from_min_max(
@@ -217,12 +226,29 @@ impl SearchIndex {
         let favourites = tr("select.favourites");
         let label = Label::new(1.6 * u, TEXT);
         let width = label.measure(ui.ctx(), favourites).x + 4. * u;
-        let button = line.with_min_x(line.right() - width);
-        let name = Label::new(1.5 * u, SECONDARY);
+        let more = tr("select.advanced");
         let word = tr("select.star_rating");
-        let start = name
-            .at(&p, line.left_center(), Align2::LEFT_CENTER, word)
-            .right();
+        let name = Label::new(1.5 * u, SECONDARY);
+        // The ranges of stars and pp start at the same place.
+        let names = [word, tr("select.max_pp")];
+        let named = names.map(|w| name.measure(ui.ctx(), w).x);
+        let mut start = line.left() + named[0].max(named[1]);
+        let long = label.measure(ui.ctx(), more).x + 6. * u;
+        // What a narrow window hides: the word on the button, then the name.
+        let left = |start: f32, more: f32| line.right() - start - width - more - 3.6 * u;
+        let short = left(start, long) < 20. * u;
+        let more_width = if short { 4. * u } else { long };
+        let bare = left(start, more_width) < 14. * u;
+        if bare {
+            start = line.left() - 1.2 * u;
+        } else {
+            name.at(&p, line.left_center(), Align2::LEFT_CENTER, word);
+        }
+        let opener = line.with_min_x(line.right() - more_width);
+        let button = line
+            .with_min_x(opener.left() - 1.2 * u - width)
+            .with_max_x(opener.left() - 1.2 * u);
+        self.opener(ui, opener, u, short, choices);
         let range = line
             .with_min_x(start + 1.2 * u)
             .with_max_x(button.left() - 1.2 * u);
@@ -297,7 +323,7 @@ impl SearchIndex {
         let ends = match (filters.group, filters.reverse_groups) {
             (Group::None, _) => tr("select.no_group_yet"),
             (Group::Length, back) => direction((Ends::Short, back)),
-            (Group::Difficulty, back) => direction((Ends::Low, back)),
+            (Group::Difficulty | Group::MaxPp, back) => direction((Ends::Low, back)),
             (_, back) => direction((Ends::Letters, back)),
         };
         touched |= title("Group", tr("select.group"), ends).show(
@@ -340,65 +366,11 @@ impl SearchIndex {
             *manage = true;
         }
         saved.dirty |= touched;
-        if self.mode_filter.ruleset() != ritsu_contracts::profiles::Ruleset::Osu {
-            self.origins(ui, row(15.1, 3.4), u);
-        }
+        self.advanced(ui, area, start, u, choices);
 
         let changed = self.update(maps, revision, query);
         let at = pos2(star.left() - 0.8 * u, cell.center().y);
         small.at(&p, at, Align2::RIGHT_CENTER, &matches);
         changed
-    }
-
-    /// Beatmaps made for the mode or converted, and the keys of osu!mania.
-    fn origins(&mut self, ui: &Ui, line: Rect, u: f32) {
-        let filter = &mut self.mode_filter;
-        let p = ui.painter();
-        let label = Label::new(1.5 * u, SECONDARY);
-        let start = Align2::LEFT_CENTER;
-        if filter.conversions_only {
-            let ink = label.ink(GOLD);
-            ink.at(p, line.left_center(), start, tr("select.only_converted"));
-            return;
-        }
-        let mania = filter.ruleset() == ritsu_contracts::profiles::Ruleset::Mania;
-        let half = (line.width() - 1.2 * u) * 0.5;
-        let cell = if mania {
-            line.with_max_x(line.left() + half)
-        } else {
-            line
-        };
-        let word = tr("select.made_for");
-        let x = label.at(p, cell.left_center(), start, word).right();
-        let options = [
-            tr("select.origin_all"),
-            tr("select.native"),
-            tr("select.converted"),
-        ];
-        let values = [None, Some(false), Some(true)];
-        let mut row = values
-            .iter()
-            .position(|v| *v == filter.converted)
-            .unwrap_or(0);
-        let id = Id::new("song-origin");
-        let list = Select::new(&options).fill(RAISED);
-        if list.show(ui, id, cell.with_min_x(x + 1. * u), u, &mut row) {
-            filter.converted = values[row];
-        }
-        if !mania {
-            return;
-        }
-        let cell = line.with_min_x(cell.right() + 1.2 * u);
-        let word = tr("select.keys");
-        let x = label.at(p, cell.left_center(), start, word).right();
-        let mut names = vec![tr("select.origin_all").to_owned()];
-        names.extend((1..=18).map(|k| format!("{k}K")));
-        let names: Vec<_> = names.iter().map(String::as_str).collect();
-        let mut row = filter.keys.map_or(0, usize::from);
-        let id = Id::new("song-keys");
-        let list = Select::new(&names).fill(RAISED);
-        if list.show(ui, id, cell.with_min_x(x + 1. * u), u, &mut row) {
-            filter.keys = (row > 0).then_some(row as u8);
-        }
     }
 }

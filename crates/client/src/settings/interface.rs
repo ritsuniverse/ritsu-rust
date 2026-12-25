@@ -371,7 +371,9 @@ impl Editor {
             &mut self.snap,
             "Snap to edges and centres · Alt to bypass",
         );
-        if self.slot != Slot::TopBar {
+        if self.slot == Slot::TopBar {
+            bar_order(ui, current);
+        } else {
             let previous = current.alignment(self.slot);
             let mut custom = previous.is_some();
             toggle(ui, &mut custom, "Custom anchor and origin");
@@ -541,6 +543,54 @@ impl Editor {
     }
 }
 
+/// Order of what is on the right of the top bar, on every screen.
+fn bar_order(ui: &mut Ui, current: &mut InterfaceSettings) {
+    let mut order = current.bar();
+    ui.label("Right of the bar, from left to right · Drag to move");
+    let mut cells = Vec::with_capacity(order.len());
+    let mut held = None;
+    let mut moves = None;
+    ui.horizontal_wrapped(|ui| {
+        for (i, part) in order.into_iter().enumerate() {
+            let button = egui::Button::new(part.label()).sense(Sense::click_and_drag());
+            // The name stays with the part, so a drag goes on when it moves.
+            let hit = ui
+                .push_id(("bar-part", part.label()), |ui| ui.add(button))
+                .inner;
+            let hit = hit.on_hover_cursor(egui::CursorIcon::Grab);
+            if hit.has_focus() {
+                let step = ui.input_mut(|k| {
+                    let mut key = |key| k.consume_key(egui::Modifiers::ALT, key);
+                    i32::from(key(egui::Key::ArrowRight)) - i32::from(key(egui::Key::ArrowLeft))
+                });
+                let to = i.saturating_add_signed(step as isize);
+                if step != 0 && to < order.len() {
+                    moves = Some((i, to));
+                }
+            }
+            if hit.dragged() {
+                held = Some((i, hit.interact_pointer_pos()));
+            }
+            cells.push(hit.rect);
+        }
+    });
+    if let Some((from, Some(at))) = held
+        && let Some(to) = cells.iter().position(|cell| cell.contains(at))
+        && from != to
+    {
+        moves = Some((from, to));
+    }
+    if let Some((from, to)) = moves {
+        if from < to {
+            order[from..=to].rotate_left(1);
+        } else {
+            order[to..=from].rotate_right(1);
+        }
+        current.make_editable();
+        current.set_bar(order);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -581,6 +631,49 @@ mod tests {
         assert!(frame(&mut editor, egui::Key::Escape));
         assert!(!editor.comparing);
         assert!(!frame(&mut editor, egui::Key::Escape));
+    }
+
+    #[test]
+    fn dragging_a_part_of_the_bar_moves_it() {
+        use ritsu_contracts::interface::BarPart::{Clock, Music, Notices, Profile};
+        let ctx = egui::Context::default();
+        let mut sets = InterfaceSettings::default();
+        let mut places = std::collections::HashMap::new();
+        let mut frame = |sets: &mut InterfaceSettings, events: Vec<egui::Event>| {
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(egui::pos2(0., 0.), vec2(900., 300.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| bar_order(ui, sets));
+                },
+            );
+            for shape in output.shapes {
+                if let egui::Shape::Text(text) = shape.shape {
+                    let at = text.visual_bounding_rect().center();
+                    places.insert(text.galley.text().to_owned(), at);
+                }
+            }
+            places.clone()
+        };
+        let places = frame(&mut sets, vec![]);
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let (bell, music) = (places["Notifications"], places["Music"]);
+        frame(&mut sets, vec![egui::Event::PointerMoved(bell)]);
+        frame(&mut sets, vec![button(bell, true)]);
+        frame(&mut sets, vec![egui::Event::PointerMoved(music)]);
+        frame(&mut sets, vec![egui::Event::PointerMoved(music)]);
+        assert_eq!(sets.bar(), [Notices, Music, Clock, Profile]);
+        assert!(sets.editable(), "a preset is copied first");
+        frame(&mut sets, vec![button(music, false)]);
+        assert_eq!(sets.bar(), [Notices, Music, Clock, Profile]);
     }
 
     #[test]

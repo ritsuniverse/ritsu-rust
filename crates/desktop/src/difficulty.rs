@@ -141,7 +141,8 @@ fn variants(n: usize) -> Vec<PlayConfig> {
 
 /// What the file of a difficulty and its scores say.
 struct Known {
-    rating: Difficulty,
+    /// Absent when it was not worked out yet and nobody asks for it.
+    rating: Option<Difficulty>,
     best: u64,
     played: Option<std::time::SystemTime>,
     tags: Arc<str>,
@@ -164,6 +165,7 @@ fn load(
     grid: &[PlayConfig],
     stop: &AtomicBool,
     config: &PlayConfig,
+    known: bool,
 ) -> Option<Known> {
     const LIMIT: u64 = 8_000_000;
     let file = std::fs::File::open(row.source(0).ok()?).ok()?;
@@ -190,7 +192,7 @@ fn load(
             missing.push((preset, key));
         }
     }
-    if rating.is_none() || !missing.is_empty() {
+    if !known && (rating.is_none() || !missing.is_empty()) {
         let mut map = Beatmap::from_bytes(&bytes).ok()?;
         if map.hit_objects.is_empty() {
             return None;
@@ -240,7 +242,9 @@ fn load(
             }
         }
     }
-    let rating = rating?;
+    if rating.is_none() && !known {
+        return None;
+    }
     // Linked rows do not have a replay key until the file has been read.
     let (best, played) = if row.ids[0].is_empty() {
         let id = hash.to_hex();
@@ -300,6 +304,7 @@ impl Queue {
         db: Arc<Cache>,
         n: usize,
         width: usize,
+        known: bool,
     ) -> Option<Self> {
         let (jobs, input) = mpsc::channel::<(usize, Library)>();
         let input = Arc::new(Mutex::new(input));
@@ -324,9 +329,10 @@ impl Queue {
                         if cancel.load(Ordering::Relaxed) {
                             break;
                         }
-                        let rating =
-                            std::panic::catch_unwind(|| load(&row, &db, &grid, &cancel, &cfg))
-                                .unwrap_or_default();
+                        let rating = std::panic::catch_unwind(|| {
+                            load(&row, &db, &grid, &cancel, &cfg, known)
+                        })
+                        .unwrap_or_default();
                         if tx.send((index, rating)).is_err() {
                             break;
                         }
@@ -380,6 +386,8 @@ pub(super) struct Ratings {
     options: Option<(PrecalcMode, usize)>,
     manual: bool,
     paused: bool,
+    /// Only what was worked out before is shown for the chosen mods.
+    known: bool,
     refresh: bool,
     coverage: Vec<u8>,
     completed: usize,
@@ -401,10 +409,19 @@ impl Ratings {
         }
     }
 
+    /// Whether to work out what is missing for the chosen mods. Without mods it
+    /// always is: the list needs these stars.
+    pub(super) fn calculate(&mut self, wanted: bool) {
+        self.refresh |= self.known == wanted;
+        self.known = !wanted;
+    }
+
     pub(super) fn background(&self) -> bool {
         self.manual
             || self.queue.is_some()
-            || (!self.paused && self.options.is_some_and(|(m, _)| m != PrecalcMode::Active))
+            || (!self.paused
+                && !self.known
+                && self.options.is_some_and(|(m, _)| m != PrecalcMode::Active))
     }
     pub(super) fn suspend(&mut self) {
         if self.queue.take().is_some() {
@@ -508,10 +525,13 @@ impl Ratings {
             self.error = None;
             self.failures = 0;
             let (mode, threads) = self.options.unwrap_or((PrecalcMode::Active, 0));
+            let known = self.known && !self.manual && *mods != PlayConfig::standard(0);
             self.grid = if self.paused {
                 1
             } else if self.manual {
                 36
+            } else if self.known {
+                1
             } else {
                 match mode {
                     PrecalcMode::Active => 1,
@@ -554,6 +574,7 @@ impl Ratings {
                     db.clone(),
                     self.grid,
                     workers(threads),
+                    known,
                 );
                 if queue.is_none() {
                     self.error = Some("Could not start rating workers".into());
@@ -571,8 +592,6 @@ impl Ratings {
                 }
                 if rating.is_none() {
                     self.failures += 1;
-                } else {
-                    self.coverage[index] = self.coverage[index].max(self.grid as u8);
                 }
                 if let Some(read) = rating {
                     let map = &mut lib.maps[index];
@@ -580,13 +599,16 @@ impl Ratings {
                     map.catalogue.tags = read.tags;
                     map.catalogue.added = read.added;
                     map.best = map.best.max(read.best);
-                    let value = read.rating;
+                    changed = true;
+                    let Some(value) = read.rating else {
+                        continue;
+                    };
+                    self.coverage[index] = self.coverage[index].max(self.grid as u8);
                     self.cache
                         .get_mut(mods)
                         .expect("current ratings")
                         .insert(key(lib, index).to_owned(), value);
                     lib.maps[index].difficulty = Some(value);
-                    changed = true;
                 }
             }
             queue.fill(lib, selected);
@@ -621,7 +643,8 @@ mod tests {
                 &Cache::new(dir.path()),
                 &[],
                 &AtomicBool::new(false),
-                &PlayConfig::standard(0)
+                &PlayConfig::standard(0),
+                false
             )
             .unwrap()
             .best,
@@ -652,10 +675,10 @@ mod tests {
         assert_eq!(all.len(), 36);
         assert_eq!(variants(8).len(), 8);
         assert!(variants(8).iter().all(|c| all.contains(c)));
-        let v = load(&row, &db, &all, &AtomicBool::new(false), &custom)
+        let v = load(&row, &db, &all, &AtomicBool::new(false), &custom, false)
             .unwrap()
             .rating;
-        assert_eq!(v.cs, 7.);
+        assert_eq!(v.unwrap().cs, 7.);
         let db = Cache::new(dir.path());
         for cfg in all {
             let expected = rating(&raw, &cfg).unwrap();
@@ -670,6 +693,40 @@ mod tests {
                 .pp;
             assert_eq!(expected.max_pp, Some(exact));
         }
+    }
+
+    #[test]
+    fn missing_pp_wait_until_they_are_wanted() {
+        const HR: u32 = ritsu_contracts::mods::HR;
+        let dir = tempfile::tempdir().unwrap();
+        let mut lib = Library::new(dir.path().into());
+        lib.scan(&crate::library::demo(dir.path()).unwrap())
+            .unwrap();
+        let mut ratings = Ratings::default();
+        ratings.configure(PrecalcMode::Auto, 1);
+        ratings.calculate(false);
+        let settle = |r: &mut Ratings, lib: &mut Library, bits| {
+            let start = Instant::now();
+            while r.tick(lib, 0, bits, 0) || !r.settled() {
+                assert!(start.elapsed() < Duration::from_secs(5));
+                thread::sleep(Duration::from_millis(1));
+            }
+        };
+        let rated = |lib: &Library| lib.maps.iter().filter(|m| m.difficulty.is_some()).count();
+        // The list always has the stars of the beatmaps themselves.
+        settle(&mut ratings, &mut lib, 0);
+        assert_eq!(rated(&lib), 3);
+        settle(&mut ratings, &mut lib, HR);
+        assert_eq!(rated(&lib), 0);
+        assert_eq!(ratings.failures, 0, "not asked for, so not a failure");
+        ratings.calculate(true);
+        settle(&mut ratings, &mut lib, HR);
+        assert_eq!(rated(&lib), 3);
+        // What is known stays, even for a new list that asks for nothing.
+        let mut other = Ratings::default();
+        other.calculate(false);
+        settle(&mut other, &mut lib, HR);
+        assert_eq!(rated(&lib), 3);
     }
 
     #[test]
@@ -833,6 +890,7 @@ mod tests {
                 db,
                 n,
                 width,
+                false,
             )
             .unwrap();
             for (i, row) in rows.iter().enumerate() {
