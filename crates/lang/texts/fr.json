@@ -66,8 +66,6 @@
     "running": "ouvert {time}",
     "hidden": "Barre du haut cachée. {key} la ramène",
     "shown": "Barre du haut affichée",
-    "volume": "Volume {percent} %",
-    "volume_muted": "Volume {percent} % · muet",
     "new_profile": "Nouveau profil",
     "ranked": "Classement"
   },
@@ -225,7 +223,15 @@
     "no_match": "Aucune beatmap trouvée",
     "empty": "Rien à écouter dans ce mode"
   },
+  "volume": {
+    "master": "GÉNÉRAL",
+    "music": "MUSIQUE",
+    "effects": "EFFETS",
+    "hitsounds": "HITSOUNDS"
+  },
   "notice": {
+    "silence": "Le volume est trop bas pour entendre quelque chose !",
+    "restore": "Remets le son",
     "title": "Notifications",
     "todo": "À toi de voir",
     "running": "En cours",

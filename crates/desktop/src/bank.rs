@@ -48,6 +48,7 @@ impl HitSounder {
     }
 }
 const BREAK: &str = "skin/combobreak";
+pub(crate) const FAIL: &str = "skin/failsound";
 struct Layer {
     tick: bool,
     path: Option<Arc<Path>>,
@@ -91,6 +92,15 @@ impl Bank {
                 .is_some_and(|bytes| audio.prepare_sample_bytes(break_key, bytes).is_ok())
         }) {
             audio.prepare_break_fallback(break_key);
+        }
+        // Only skins have one.
+        for name in candidates("failsound") {
+            if skin
+                .get(&name)
+                .is_some_and(|bytes| audio.prepare_sample_bytes(Path::new(FAIL), bytes).is_ok())
+            {
+                break;
+            }
         }
         let mut cache = HashMap::<(String, String), Option<Arc<Path>>>::new();
 
@@ -200,14 +210,14 @@ impl Bank {
 
     pub fn play(&self, audio: &mut Audio, game: &mut Game, settings: &Settings) {
         if game.take_combo_break(settings.first_combo_break) {
-            audio.hit_file(Path::new(BREAK), settings.hitsound_volume);
+            audio.hit_file(Path::new(BREAK), 1.);
         }
         let mut play = |layer: &Layer, pan: f32| {
             let gain = if settings.constant_hitsounds {
                 1.
             } else {
                 layer.gain
-            } * settings.hitsound_volume;
+            };
             if !settings.beatmap_hitsounds
                 && !layer.path.as_ref().is_some_and(|p| p.starts_with("skin"))
             {

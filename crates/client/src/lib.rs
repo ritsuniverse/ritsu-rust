@@ -92,10 +92,12 @@ mod song_select;
 mod status;
 mod theme;
 mod topbar;
+mod volume;
 pub use media::{Transport, Volume};
 pub use menu::BARS;
 pub use theme::{field, game_field};
-pub use topbar::{open_profiles, volume_bubble};
+pub use topbar::open_profiles;
+pub use volume::{Turn, VolumePanel, Volumes};
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Ui, vec2};
 use ritsu_contracts::{Action, MapInfo, QueueAction, Screen, View};
@@ -131,11 +133,32 @@ pub struct Client {
     found: Option<finder::Do>,
 }
 
-/// Whether the wheel changes the volume without Alt: over the main menu.
-pub fn wheel_sets_volume(ctx: &Context) -> bool {
+/// What the wheel changes without Alt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wheel {
+    /// The volume chosen on the meters.
+    Volume,
+    /// The master, over the music button.
+    Master,
+}
+/// What the last frame asked for, if anything: nothing scrolls under the pointer.
+pub fn wheel_sets_volume(ctx: &Context) -> Option<Wheel> {
     let pass = ctx.cumulative_pass_nr();
-    ctx.data(|d| d.get_temp::<u64>(wheel_id()))
-        .is_some_and(|seen| seen + 1 >= pass)
+    ctx.data(|d| d.get_temp::<(u64, Wheel)>(wheel_id()))
+        .filter(|(seen, _)| seen + 1 >= pass)
+        .map(|(_, wheel)| wheel)
+}
+/// For this frame.
+pub fn let_wheel_set_volume(ctx: &Context, wheel: Wheel) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(wheel_id(), (pass, wheel)));
+}
+/// Asked for earlier in this frame.
+fn wheel_now(ctx: &Context) -> Option<Wheel> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, Wheel)>(wheel_id()))
+        .filter(|(seen, _)| *seen == pass)
+        .map(|(_, wheel)| wheel)
 }
 fn wheel_id() -> egui::Id {
     egui::Id::new("ritsu-menu-wheel")
@@ -156,7 +179,7 @@ impl Client {
         replay: bool,
     ) -> LaunchResponse {
         self.heading.update_cover(ctx, cover, revision);
-        launch::show(
+        let mut response = launch::show(
             ctx,
             map,
             settings,
@@ -166,7 +189,16 @@ impl Client {
             &self.heading,
             &mut self.menu,
             replay,
-        )
+        );
+        // Only the news about the volume can be answered from here.
+        self.notices.update(ctx.input(|i| i.time), false, false);
+        if let Some(notices::Follow::Volume) =
+            self.toasts(ctx, topbar::unit(ctx.screen_rect()), false)
+        {
+            self.restore_volume();
+        }
+        response.paused |= self.notices.over();
+        response
     }
     pub fn select_ruleset(
         &mut self,
@@ -281,9 +313,9 @@ impl Client {
                 && !popup
                 && !topbar::is_open(ctx)
                 && next == Destination::None;
-            if enabled {
-                let pass = ctx.cumulative_pass_nr();
-                ctx.data_mut(|d| d.insert_temp(wheel_id(), pass));
+            // Over the music button, the bar already asked for the master.
+            if enabled && wheel_now(ctx).is_none() {
+                let_wheel_set_volume(ctx, Wheel::Volume);
             }
             let playing = view.maps.get(view.selected);
             let choice = self.menu.show(
@@ -636,6 +668,12 @@ impl Client {
                 }
             }
             Screen::Playing | Screen::Paused => {
+                if !self.settings_open()
+                    && (view.screen == Screen::Paused
+                        || !view.settings.disable_gameplay_volume_wheel)
+                {
+                    let_wheel_set_volume(ctx, Wheel::Volume);
+                }
                 if view.screen == Screen::Playing && !view.replay {
                     ctx.set_cursor_icon(egui::CursorIcon::None);
                 }

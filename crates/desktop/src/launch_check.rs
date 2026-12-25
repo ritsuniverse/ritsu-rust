@@ -92,7 +92,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf, replay: bool) -> Result<(), Strin
     // No OS raw-input capture on this audio instance.
     let mut mock = egui::InputState::default();
     let mut audio = super::Audio::default();
-    audio.set_volumes(0., 0.);
+    audio.set_mutes([true; 4]);
     ritsu_framework::run_with_options(settings::options(&app.settings), move |ctx, _| {
         let close = |result| {
             let _ = tx.send(result);

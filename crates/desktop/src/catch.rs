@@ -253,11 +253,7 @@ impl Mode<6> for Game {
             }
             self.last = now;
             if self.caught() > before {
-                audio.hit_sample_at(
-                    0,
-                    settings.hitsound_volume,
-                    self.engine.x() as f32 / 256. - 1.,
-                );
+                audio.hit_sample_at(0, 1., self.engine.x() as f32 / 256. - 1.);
             }
             if self.engine.finished(now) {
                 audio.pause();

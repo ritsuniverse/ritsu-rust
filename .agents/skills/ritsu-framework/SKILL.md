@@ -23,6 +23,7 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Recherche globale : écrans, maps, réglages, commandes | [finder](../../../crates/client/src/finder.rs) | [desktop](../../../crates/desktop/src/commands.rs) |
 | Menu d’actions au clic droit | [kit::Menu, Entry](../../../crates/framework/src/ui/kit/menu.rs) | [Cartes du menu](../../../crates/client/src/menu.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
+| Volumes, sourdines, fondus et filtres de la musique | [mixer](../../../crates/framework/src/mixer.rs), [shape](../../../crates/framework/src/shape.rs) | [Cadrans](../../../crates/client/src/volume.rs), [desktop](../../../crates/desktop/src/volume.rs) |
 | Clic, survol, anneau de focus, Échap | [press](../../../crates/framework/src/ui/press.rs) | [kit](../../../crates/framework/src/ui/kit/button.rs) |
 | Set, difficulté et groupe, en Slanted ou Classic | [map_panel](../../../crates/client/src/map_panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Animation qui reprend en cours de route | [motion](../../../crates/framework/src/ui/motion.rs) | [Menu](../../../crates/client/src/menu.rs) |

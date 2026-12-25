@@ -78,7 +78,7 @@ struct App {
     commands: commands::Palette,
     sessions: sessions::Dialog,
     analysis: Option<analysis::Panel>,
-    volume: volume::Wheel,
+    volume: volume::Volume,
     home: home::Home,
     editor: Option<editor::Editor>,
     playtest: Option<Box<editor_flow::Playtest>>,
@@ -553,6 +553,7 @@ impl App {
                 self.retries = 0;
                 if !self.synthetic {
                     self.launch = Some(launch_flow::Launch::new(self)?);
+                    self.warn_silence();
                 }
                 self.start(audio, false)?;
             }
@@ -561,6 +562,7 @@ impl App {
                 if self.failure.take().is_some() {
                     audio.stop();
                 }
+                audio.end_jingle();
                 self.resuming = None;
                 self.retries = self.retries.saturating_add(1);
                 self.start(audio, false)?;
@@ -623,6 +625,7 @@ impl App {
                 }
                 self.loader.reset_clock();
                 audio.stop();
+                audio.end_jingle();
                 self.screen = Screen::Select;
                 self.replay_options = None;
                 self.playback = None;
@@ -778,6 +781,7 @@ impl App {
             } else {
                 audio.set_gameplay_input(false);
                 self.failure = Some(std::time::Instant::now());
+                audio.jingle(std::path::Path::new(bank::FAIL));
             }
             self.screen = Screen::Paused;
             self.frames.clear();
@@ -1048,6 +1052,7 @@ impl App {
             return;
         }
         self.mix_mods(audio);
+        self.shape_music(audio);
         if !self.ui.settings_open() {
             self.skins_ready = false;
         } else if !self.skins_ready {
@@ -1149,7 +1154,9 @@ impl App {
             && self.workshop.is_none()
             && !self.link.busy();
         let cmd = self.ui.take_transport();
-        if !enabled {
+        if self.launch.is_some() {
+            // As it is until the play starts.
+        } else if !enabled {
             self.preview.stop();
         } else if let Err(e) = self.preview.tick(
             audio,
@@ -1567,7 +1574,7 @@ fn main() -> Result<(), String> {
             } else {
                 app.spawn_frame(ctx, audio, &slot);
             }
-            app.volume.after(ctx, app.settings.master);
+            app.volume_after(ctx, audio);
         },
         Some(volume::capture),
     )

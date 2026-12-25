@@ -1,6 +1,6 @@
 use crate::theme::*;
 use egui::{Context, RichText, Ui};
-use ritsu_contracts::{Action, Performance, Settings};
+use ritsu_contracts::{Action, Performance, Settings, volume::Meter};
 use ritsu_contracts::{CaptureMode, ProfileAction, ProfileStatus};
 use ritsu_framework::keyboard;
 
@@ -52,10 +52,18 @@ pub(super) struct SettingsPanel {
 }
 
 impl crate::Client {
-    pub fn sync_master(&mut self, value: f32) {
+    /// A volume changed outside the settings, which may be open.
+    pub fn sync_volumes(&mut self, volumes: crate::Volumes) {
         if let Some(draft) = self.settings.draft.as_mut() {
-            Arc::make_mut(draft).master = value;
+            let draft = Arc::make_mut(draft);
+            for (meter, value) in Meter::ALL.into_iter().zip(volumes) {
+                *draft.volume_mut(meter) = value;
+            }
         }
+    }
+    /// The settings being changed: their volumes are heard at once.
+    pub fn draft_settings(&self) -> Option<&Settings> {
+        self.settings.draft.as_deref()
     }
 }
 impl SettingsPanel {

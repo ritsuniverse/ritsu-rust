@@ -182,7 +182,7 @@ impl Check {
                 let begin = Instant::now();
                 app.volume_frame(ctx, audio);
                 app.spawn_frame(ctx, audio, &live::Slot::default());
-                app.volume.after(ctx, app.settings.master);
+                app.volume_after(ctx, audio);
                 frames.push(begin.elapsed().as_secs_f32() * 1000.);
                 if !waiting
                     && since.elapsed() >= Duration::from_millis(stages[stage].1)

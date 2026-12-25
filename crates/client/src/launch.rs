@@ -88,6 +88,9 @@ pub(crate) fn show(
             });
             let over = |r: Rect| pointer.is_some_and(|p| r.contains(p));
             let hovered = sides > 0. && boxes.into_iter().any(over);
+            if active && !hovered && crate::wheel_now(ctx).is_none() {
+                crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
+            }
             let idle_id = ui.id().with("launch-activity");
             let idle = ctx.data_mut(|d| {
                 let last = d.get_temp_mut_or_insert_with(idle_id, || 0f32);

@@ -508,7 +508,11 @@ impl Hub {
             if let Some(data) = &self.data {
                 let track = &data.track;
                 self.preview_attempted = true;
-                match audio.preview_music(&track.music, track.cue) {
+                match audio.preview_music(
+                    &track.music,
+                    track.cue,
+                    ritsu_framework::Entrance::Change,
+                ) {
                     Ok(player) => self.preview = Some(player),
                     Err(e) if self.message.is_empty() => {
                         self.message = format!("Preview unavailable · {e}")
@@ -913,11 +917,11 @@ impl Game {
         audio.seek_with_lead_in(target + self.offset);
         Ok(())
     }
-    fn sample(audio: &mut Audio, mask: u32, count: u8, volume: f32) {
+    fn sample(audio: &mut Audio, mask: u32, count: u8) {
         for lane in 0..count {
             if mask & (1 << lane) != 0 {
                 let pan = (2. * f32::from(lane) + 1.) / f32::from(count) - 1.;
-                audio.hit_sample_at(0, volume, pan);
+                audio.hit_sample_at(0, 1., pan);
             }
         }
     }
@@ -935,7 +939,7 @@ impl Game {
         self.events.push(Strike(t, next));
         self.engine.input(t, next);
         if pressed {
-            Self::sample(audio, mask, self.engine.keys(), self.controls.volume);
+            Self::sample(audio, mask, self.engine.keys());
         }
     }
     fn frame(
@@ -1006,12 +1010,7 @@ impl Game {
                 mania_playback::advance(&mut self.engine, &self.events, &mut self.cursor, now);
                 for event in &self.events[previous..self.cursor] {
                     if event.1 & !self.held != 0 {
-                        Self::sample(
-                            audio,
-                            event.1 & !self.held,
-                            self.engine.keys(),
-                            self.controls.volume,
-                        );
+                        Self::sample(audio, event.1 & !self.held, self.engine.keys());
                     }
                     self.held = event.1;
                 }

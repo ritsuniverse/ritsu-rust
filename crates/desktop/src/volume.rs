@@ -1,24 +1,28 @@
-//! Alt+wheel and Alt+arrows control master volume, and the wheel alone over the
-//! main menu or the music button. The top bar asks for the rest.
-//! Preserve Ctrl+wheel and AltGr for the UI.
-use super::{atomic, settings, App, Audio, Context};
+//! What changes the volumes: the wheel with Alt, or alone where nothing scrolls,
+//! the shortcuts and the top bar. Preserve Ctrl+wheel and AltGr for the UI.
+use super::{atomic, settings, App, Audio, Context, Screen};
 use egui::{Event, Id, MouseWheelUnit};
-use ritsu_client::shortcuts::{consume, repeat, Command as Cmd};
+use ritsu_client::{Turn, VolumePanel, Volumes, Wheel};
+use ritsu_contracts::volume::{Meter, Mutes};
+use ritsu_framework::{Duck, Levels, Scene};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
+/// Below this, the music of a map cannot be heard.
+const TOO_LOW: f32 = 0.01;
+
 fn id() -> Id {
-    Id::new("ritsu.master.wheel")
+    Id::new("ritsu.volume.turns")
 }
 pub(super) fn capture(ctx: &Context, input: &mut egui::RawInput) {
     if !input.focused {
         return;
     }
-    let mut steps = Vec::new();
-    let menu = ritsu_client::wheel_sets_volume(ctx);
+    let mut turns = Vec::new();
+    let alone = ritsu_client::wheel_sets_volume(ctx);
     input.events.retain(|e| {
         let Event::MouseWheel {
             unit,
@@ -31,137 +35,113 @@ pub(super) fn capture(ctx: &Context, input: &mut egui::RawInput) {
         if m.shift
             || m.mac_cmd
             || m.ctrl
-            || !(m.alt || menu)
+            || !(m.alt || alone.is_some())
             || !delta.y.is_finite()
             || delta.y == 0.
         {
             return true;
         }
-        steps.push(match unit {
-            MouseWheelUnit::Point => delta.y / 40.,
-            MouseWheelUnit::Line => delta.y,
-            MouseWheelUnit::Page => delta.y * 5.,
-        });
+        let (amount, precise) = match unit {
+            MouseWheelUnit::Point => (delta.y / 40., true),
+            MouseWheelUnit::Line => (delta.y, delta.y.abs() < 1.),
+            MouseWheelUnit::Page => (delta.y * 5., false),
+        };
+        turns.push(Turn { amount, precise });
         false
     });
-    if !steps.is_empty() {
-        ctx.data_mut(|d| d.insert_temp(id(), steps));
+    if !turns.is_empty() {
+        let master = alone == Some(Wheel::Master);
+        ctx.data_mut(|d| d.insert_temp(id(), (turns, master)));
+    }
+}
+
+fn volumes(s: &ritsu_contracts::Settings) -> Volumes {
+    Meter::ALL.map(|meter| s.volume(meter))
+}
+fn store(s: &mut ritsu_contracts::Settings, volumes: Volumes) {
+    for (meter, value) in Meter::ALL.into_iter().zip(volumes) {
+        *s.volume_mut(meter) = value;
     }
 }
 
 #[derive(Default)]
-pub(super) struct Wheel {
-    last: Option<Instant>,
-    /// Last change that the player should see in numbers.
-    told: Option<Instant>,
-    /// Asked for by keys since the last frame.
-    keys: f32,
-    muted: bool,
+pub(super) struct Volume {
+    pub panel: VolumePanel,
     changed: Option<Instant>,
-    factor: f32,
-    pending: Option<(PathBuf, f32)>,
+    pending: Option<(PathBuf, Volumes)>,
+    /// What the audio device knows.
+    sent: Option<(Levels, Mutes)>,
+    /// The player was told that nothing can be heard. Once is enough.
+    warned: bool,
+    found_nothing: bool,
 }
-impl Wheel {
-    fn adjust(&mut self, mut value: f32, steps: Vec<f32>, now: Instant) -> f32 {
-        for step in steps {
-            if self
-                .last
-                .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(150))
-            {
-                self.factor = 1.;
-            }
-            value = (value + step * self.factor * 0.01).clamp(0., 1.);
-            self.factor = (self.factor * 1.8).min(5.);
-            self.last = Some(now);
-        }
-        value
-    }
+impl Volume {
     fn flush(&mut self) -> Result<(), String> {
-        let Some((dir, value)) = self.pending.take() else {
+        let Some((dir, volumes)) = self.pending.take() else {
             return Ok(());
         };
         // Preserve any other settings changed while the wheel was moving.
         let mut current = settings::load(&dir)?;
-        current.master = value;
+        store(&mut current, volumes);
         atomic(
             &dir.join("settings.json"),
             &serde_json::to_vec_pretty(&current).map_err(|e| e.to_string())?,
         )
     }
-    fn keys(&mut self, ctx: &Context) {
-        for (cmd, step) in [(Cmd::VolumeUp, 0.05), (Cmd::VolumeDown, -0.05)] {
-            if repeat(ctx, cmd) {
-                self.keys += step;
-            }
-        }
-        if consume(ctx, Cmd::Mute) {
-            self.muted = !self.muted;
-            self.told = Some(Instant::now());
-        }
-    }
-    /// After the screen, which may use the same keys for its own controls.
-    pub(super) fn after(&mut self, ctx: &Context, value: f32) {
-        self.keys(ctx);
-        if self.keys != 0. {
-            ctx.request_repaint();
-        }
-        if let Some(told) = self.told {
-            let age = told.elapsed().as_secs_f32();
-            ritsu_client::volume_bubble(ctx, value, self.muted, age);
-        }
-    }
 }
-impl Drop for Wheel {
+impl Drop for Volume {
     fn drop(&mut self) {
         let _ = self.flush();
     }
 }
 impl App {
+    fn native_game(&self) -> bool {
+        self.practice.as_ref().is_some_and(|s| s.in_game())
+            || self.catch.as_ref().is_some_and(|s| s.in_game())
+            || self.mania.as_ref().is_some_and(|s| s.in_game())
+    }
+
+    /// Before the screen.
     pub(super) fn volume_frame(&mut self, ctx: &Context, audio: &Arc<Mutex<Audio>>) {
-        let steps = ctx.data_mut(|d| d.remove_temp::<Vec<f32>>(id()));
-        let blocked = self.settings.disable_gameplay_volume_wheel
-            && (self.screen == super::Screen::Playing
-                || self.practice.as_ref().is_some_and(|s| s.in_game())
-                || self.catch.as_ref().is_some_and(|s| s.in_game())
-                || self.mania.as_ref().is_some_and(|s| s.in_game()));
+        let now = ctx.input(|i| i.time);
+        if self.native_game()
+            && !self.settings.disable_gameplay_volume_wheel
+            && !self.ui.settings_open()
+        {
+            ritsu_client::let_wheel_set_volume(ctx, Wheel::Volume);
+        }
+        let mut new = volumes(&self.settings);
         if ctx.memory(|m| m.focused().is_none() && !m.any_popup_open()) {
-            self.volume.keys(ctx);
+            self.volume.panel.keys(ctx, &mut new);
         }
-        let now = Instant::now();
-        let mut value = self.settings.master;
-        if let Some(steps) = steps.filter(|_| !blocked) {
-            value = self.volume.adjust(value, steps, now);
-            self.volume.told = Some(now);
-        }
-        let keys = std::mem::take(&mut self.volume.keys);
-        if keys != 0. {
-            value = ((value + keys).clamp(0., 1.) * 100.).round() / 100.;
-            self.volume.told = Some(now);
+        if let Some((turns, master)) = ctx.data_mut(|d| d.remove_temp::<(Vec<Turn>, bool)>(id())) {
+            for turn in turns {
+                if master {
+                    self.volume.panel.select(Meter::Master);
+                }
+                self.volume.panel.turn(&mut new, turn, now);
+            }
         }
         match self.ui.take_volume() {
-            Some(ritsu_client::Volume::Set(new)) => value = new.clamp(0., 1.),
-            Some(ritsu_client::Volume::Mute) => self.volume.muted = !self.volume.muted,
+            Some(ritsu_client::Volume::Set(value)) => {
+                self.volume.panel.reveal(now);
+                self.volume.panel.select(Meter::Master);
+                new[0] = value.clamp(0., 1.);
+            }
+            Some(ritsu_client::Volume::Mute) => self.volume.panel.mute(Meter::Master, now),
+            Some(ritsu_client::Volume::Restore) => {
+                // Halfway only, so nobody is surprised by a loud song.
+                for meter in [Meter::Master, Meter::Music] {
+                    self.volume.panel.mutes[meter as usize] = false;
+                    new[meter as usize] = new[meter as usize].max(0.5);
+                }
+                self.volume.panel.reveal(now);
+            }
             None => {}
         }
-        self.ui.set_muted(self.volume.muted);
-        audio.lock().unwrap().set_muted(self.volume.muted);
-        if value != self.settings.master {
-            self.volume.changed = Some(now);
-            self.settings.master = value;
-            self.ui.sync_master(value);
-            if let Some(launch) = self.launch.as_mut() {
-                launch.sync_master(value);
-            }
-            if let Some(test) = self.playtest.as_mut() {
-                test.app.settings.master = value;
-            }
-            audio.lock().unwrap().set_master(
-                value,
-                self.settings.inactive_master,
-                self.settings.preview_volume,
-            );
-            self.volume.pending = Some((self.lib.dir.clone(), value));
-        } else if self.volume.pending.is_some()
+        self.set_volumes(new);
+        self.send_volumes(audio);
+        if self.volume.pending.is_some()
             && self
                 .volume
                 .changed
@@ -172,40 +152,180 @@ impl App {
             }
         }
     }
+
+    /// After the screen, which may use the same keys for its own controls.
+    pub(super) fn volume_after(&mut self, ctx: &Context, audio: &Arc<Mutex<Audio>>) {
+        let mut new = volumes(&self.settings);
+        self.volume.panel.keys(ctx, &mut new);
+        self.volume.panel.show(ctx, &mut new);
+        self.set_volumes(new);
+        self.send_volumes(audio);
+        let ticks = self.volume.panel.take_ticks();
+        if let Some(level) = ticks.last() {
+            audio.lock().unwrap().notch(*level);
+        }
+    }
+
+    fn set_volumes(&mut self, new: Volumes) {
+        if new == volumes(&self.settings) {
+            return;
+        }
+        store(&mut self.settings, new);
+        self.ui.sync_volumes(new);
+        if let Some(launch) = self.launch.as_mut() {
+            store(launch.draft(), new);
+        }
+        if let Some(test) = self.playtest.as_mut() {
+            store(&mut test.app.settings, new);
+        }
+        self.volume.changed = Some(Instant::now());
+        self.volume.pending = Some((self.lib.dir.clone(), new));
+    }
+
+    /// With the settings open, the volumes being chosen are heard at once.
+    fn send_volumes(&mut self, audio: &Arc<Mutex<Audio>>) {
+        let mutes = self.volume.panel.mutes;
+        self.ui.set_muted(mutes[Meter::Master as usize]);
+        let heard = self.ui.draft_settings().unwrap_or(&self.settings);
+        let sent = Some((Levels::from(heard), mutes));
+        if self.volume.sent != sent {
+            let mut audio = audio.lock().unwrap();
+            audio.set_levels(Levels::from(heard));
+            audio.set_mutes(mutes);
+            self.volume.sent = sent;
+        }
+    }
+
+    /// What the screens do to the music, from osu!: muffled while a map loads or
+    /// a dialog waits, and for a moment when a search finds nothing.
+    pub(super) fn shape_music(&mut self, audio: &mut Audio) {
+        audio.set_scene(match &self.launch {
+            Some(launch) if launch.leaving() => Scene::Leaving,
+            Some(_) => Scene::Loading,
+            None => Scene::Plain,
+        });
+        let asks = self.screen == Screen::Select && (self.ui.asks() || self.sessions.open());
+        audio.hold_duck("dialog", asks.then_some(Duck::DIALOG));
+        let nothing = self.screen == Screen::Select && self.ui.finds_nothing();
+        if nothing && !std::mem::replace(&mut self.volume.found_nothing, nothing) {
+            audio.duck_for("nothing", Duck::NOTHING, Duration::from_millis(400));
+        }
+        self.volume.found_nothing = nothing;
+    }
+
+    /// Says it once when a map starts and its music cannot be heard.
+    pub(super) fn warn_silence(&mut self) {
+        let mutes = self.volume.panel.mutes;
+        let silent = mutes[Meter::Master as usize]
+            || mutes[Meter::Music as usize]
+            || self.settings.master * self.settings.music <= TOO_LOW;
+        if silent && !std::mem::replace(&mut self.volume.warned, true) {
+            self.ui.warn_silence();
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn gameplay_volume_lock_discards_steps_without_delaying_them() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut app = App::new(dir.path().into(), None).unwrap();
-        let ctx = Context::default();
-        let audio = Arc::new(Mutex::new(Audio::default()));
-        app.settings.master = 0.5;
-        app.settings.disable_gameplay_volume_wheel = true;
-        app.screen = super::super::Screen::Playing;
-        ctx.data_mut(|d| d.insert_temp(id(), vec![1.0f32]));
-        app.volume_frame(&ctx, &audio);
-        app.screen = super::super::Screen::Select;
-        app.volume_frame(&ctx, &audio);
-        assert_eq!(app.settings.master, 0.5);
-        ctx.data_mut(|d| d.insert_temp(id(), vec![1.0f32]));
-        app.volume_frame(&ctx, &audio);
-        assert!(app.settings.master > 0.5);
+    use egui::{Key, Modifiers};
+
+    struct Player {
+        app: App,
+        ctx: Context,
+        audio: Arc<Mutex<Audio>>,
+        time: f64,
+        _dir: tempfile::TempDir,
     }
+    impl Player {
+        fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = App::new(dir.path().into(), None).unwrap();
+            store(&mut app.settings, [0.5; 4]);
+            Self {
+                app,
+                ctx: Context::default(),
+                audio: Arc::default(),
+                time: 0.,
+                _dir: dir,
+            }
+        }
+        fn input(&mut self, events: Vec<Event>) -> egui::RawInput {
+            self.time += 0.02;
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280., 720.),
+                )),
+                time: Some(self.time),
+                modifiers: events
+                    .iter()
+                    .find_map(|e| match e {
+                        Event::Key { modifiers, .. } => Some(*modifiers),
+                        _ => None,
+                    })
+                    .unwrap_or_default(),
+                events,
+                ..Default::default()
+            }
+        }
+        /// Everything of a frame but the drawing of the screen, unless asked.
+        fn frame(&mut self, events: Vec<Event>, draw: bool, focus: bool) -> egui::RawInput {
+            let mut raw = self.input(events);
+            capture(&self.ctx, &mut raw);
+            let kept = raw.clone();
+            let ctx = self.ctx.clone();
+            let _ = ctx.run(raw, |ctx| {
+                if focus {
+                    ctx.memory_mut(|m| m.request_focus(Id::new("list")));
+                }
+                self.app.volume_frame(ctx, &self.audio);
+                if draw {
+                    self.app.draw(ctx);
+                }
+                if focus {
+                    ctx.input_mut(|i| i.consume_key(Modifiers::ALT, Key::ArrowUp));
+                }
+                self.app.volume_after(ctx, &self.audio);
+            });
+            kept
+        }
+        fn wheel(&mut self, modifiers: Modifiers) -> usize {
+            let event = Event::MouseWheel {
+                unit: MouseWheelUnit::Line,
+                delta: egui::vec2(0., 1.),
+                modifiers,
+            };
+            self.frame(vec![event], true, false).events.len()
+        }
+        fn key(&mut self, key: Key, modifiers: Modifiers, focus: bool) {
+            for pressed in [true, false] {
+                let event = Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                };
+                self.frame(vec![event], false, focus && pressed);
+            }
+        }
+        fn master(&self) -> f32 {
+            self.app.settings.master
+        }
+    }
+
     #[test]
     fn only_alt_wheel_controls_volume_and_ctrl_is_untouched() {
         let ctx = Context::default();
         let mut raw = egui::RawInput::default();
         for modifiers in [
-            egui::Modifiers::CTRL,
-            egui::Modifiers::ALT,
-            egui::Modifiers::ALT,
-            egui::Modifiers::ALT | egui::Modifiers::SHIFT,
-            egui::Modifiers::NONE,
-            egui::Modifiers::CTRL | egui::Modifiers::ALT,
+            Modifiers::CTRL,
+            Modifiers::ALT,
+            Modifiers::ALT,
+            Modifiers::ALT | Modifiers::SHIFT,
+            Modifiers::NONE,
+            Modifiers::CTRL | Modifiers::ALT,
         ] {
             raw.events.push(Event::MouseWheel {
                 unit: MouseWheelUnit::Line,
@@ -216,113 +336,120 @@ mod tests {
         capture(&ctx, &mut raw);
         assert_eq!(raw.events.len(), 4);
         assert!(
-            matches!(raw.events[0],Event::MouseWheel{modifiers,..} if modifiers==egui::Modifiers::CTRL)
+            matches!(raw.events[0], Event::MouseWheel { modifiers, .. } if modifiers == Modifiers::CTRL)
         );
-        let steps = ctx.data_mut(|d| d.remove_temp::<Vec<f32>>(id())).unwrap();
-        let mut w = Wheel::default();
-        let now = Instant::now();
-        let v = w.adjust(1., steps, now);
-        assert!((v - 0.972).abs() < 0.0001);
-        assert!((w.adjust(v, vec![1.], now + Duration::from_millis(151)) - 0.982).abs() < 0.0001);
-        assert_eq!(w.adjust(v, vec![100.], now + Duration::from_secs(1)), 1.);
-    }
-    #[test]
-    fn keys_change_the_volume_and_the_bar_can_mute() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut app = App::new(dir.path().into(), None).unwrap();
-        let ctx = Context::default();
-        let audio = Arc::new(Mutex::new(Audio::default()));
-        app.settings.master = 0.5;
-        let press = |app: &mut App, key, modifiers, focus: bool| {
-            let raw = egui::RawInput {
-                modifiers,
-                events: vec![Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers,
-                }],
-                ..Default::default()
-            };
-            let mut seen = false;
-            let _ = ctx.run(raw, |ctx| {
-                if focus {
-                    ctx.memory_mut(|m| m.request_focus(Id::new("list")));
-                }
-                app.volume_frame(ctx, &audio);
-                seen = ctx.input(|i| i.key_pressed(key));
-                if focus {
-                    ctx.input_mut(|i| i.consume_key(modifiers, key));
-                }
-                app.volume.after(ctx, app.settings.master);
-            });
-            seen
+        let (turns, master) = ctx
+            .data_mut(|d| d.remove_temp::<(Vec<Turn>, bool)>(id()))
+            .unwrap();
+        let down = Turn {
+            amount: -1.,
+            precise: false,
         };
-        let alt = egui::Modifiers::ALT;
-        assert!(!press(&mut app, egui::Key::ArrowUp, alt, false));
-        assert_eq!(app.settings.master, 0.55);
-        // Held down, it goes on.
-        assert!(!press(&mut app, egui::Key::ArrowUp, alt, false));
-        assert_eq!(app.settings.master, 0.6);
-        press(&mut app, egui::Key::ArrowDown, alt, false);
-        press(&mut app, egui::Key::ArrowDown, alt, false);
-        assert_eq!(app.settings.master, 0.5);
-        press(&mut app, egui::Key::F4, egui::Modifiers::CTRL, false);
-        assert!(app.volume.muted);
-        // A focused control sees the key first.
-        assert!(press(&mut app, egui::Key::ArrowUp, alt, true));
-        assert_eq!(app.settings.master, 0.5);
+        assert_eq!((turns, master), (vec![down; 2], false));
+    }
 
-        app.volume.changed = Some(Instant::now() - Duration::from_secs(1));
-        app.volume_frame(&ctx, &audio);
-        let saved = settings::load(&app.lib.dir).unwrap();
-        assert_eq!(saved.master, 0.5);
-    }
     #[test]
-    fn plain_wheel_over_the_main_menu_changes_the_volume() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut app = App::new(dir.path().into(), None).unwrap();
-        app.ui.home();
-        let ctx = Context::default();
-        let wheel = |ctx: &Context| {
-            let mut raw = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(1280., 720.),
-                )),
-                ..Default::default()
-            };
-            raw.events.push(Event::MouseWheel {
-                unit: MouseWheelUnit::Line,
-                delta: egui::vec2(0., 1.),
-                modifiers: egui::Modifiers::NONE,
-            });
-            capture(ctx, &mut raw);
-            raw
-        };
-        for _ in 0..2 {
-            let _ = ctx.run(egui::RawInput::default(), |ctx| {
-                app.draw(ctx);
-            });
-        }
-        assert!(wheel(&ctx).events.is_empty());
-        assert!(ctx.data_mut(|d| d.remove_temp::<Vec<f32>>(id())).is_some());
-        // Lists keep their wheel everywhere else.
-        app.ui.reveal_map();
-        for _ in 0..2 {
-            let _ = ctx.run(egui::RawInput::default(), |ctx| {
-                app.draw(ctx);
-            });
-        }
-        assert_eq!(wheel(&ctx).events.len(), 1);
-        assert!(ctx.data_mut(|d| d.remove_temp::<Vec<f32>>(id())).is_none());
+    fn keys_change_the_volumes_and_they_are_saved() {
+        let mut p = Player::new();
+        let alt = Modifiers::ALT;
+        p.key(Key::ArrowUp, alt, false);
+        assert_eq!(p.master(), 0.5, "the first one only shows the meters");
+        p.key(Key::ArrowUp, alt, false);
+        assert_eq!(p.master(), 0.51);
+        // A focused control sees the key first.
+        p.key(Key::ArrowUp, alt, true);
+        assert_eq!(p.master(), 0.51);
+        p.key(Key::ArrowRight, alt, false);
+        p.key(Key::ArrowDown, alt, false);
+        assert!(p.app.settings.music < 0.5);
+        p.key(Key::F4, Modifiers::CTRL, false);
+        assert!(p.app.volume.panel.mutes[0]);
+
+        p.app.volume.changed = Some(Instant::now() - Duration::from_secs(1));
+        p.frame(vec![], false, false);
+        let saved = settings::load(&p.app.lib.dir).unwrap();
+        assert_eq!(volumes(&saved), volumes(&p.app.settings));
     }
+
     #[test]
-    fn master_preserves_other_saved_preferences_on_close() {
+    fn the_wheel_alone_works_where_nothing_scrolls() {
+        let mut p = Player::new();
+        p.app.ui.home();
+        p.frame(vec![], true, false);
+        assert_eq!(p.wheel(Modifiers::NONE), 0);
+        p.wheel(Modifiers::NONE);
+        assert!(p.master() > 0.5);
+        // In Song Select, the list on the right keeps its wheel.
+        p.app.ui.reveal_map();
+        for (x, left) in [(1100., 1), (300., 0)] {
+            let over = Event::PointerMoved(egui::pos2(x, 400.));
+            p.frame(vec![over], true, false);
+            p.frame(vec![], true, false);
+            assert_eq!(p.wheel(Modifiers::NONE), left, "{x}");
+        }
+    }
+
+    #[test]
+    fn a_play_keeps_the_wheel_only_if_asked_and_never_with_alt() {
+        let mut p = Player::new();
+        let chart = ritsu_core::Chart::load(&p.app.lib.source(0).unwrap()).unwrap();
+        p.app.game = super::super::Game::prepared(&chart);
+        p.app.chart = Some(chart.into());
+        for (screen, blocked, taken) in [
+            (Screen::Playing, false, true),
+            (Screen::Playing, true, false),
+            (Screen::Paused, true, true),
+        ] {
+            p.app.screen = screen;
+            p.app.settings.disable_gameplay_volume_wheel = blocked;
+            for _ in 0..3 {
+                p.frame(vec![], true, false);
+            }
+            assert_eq!(p.wheel(Modifiers::NONE) == 0, taken);
+            assert_eq!(p.wheel(Modifiers::ALT), 0);
+        }
+    }
+
+    #[test]
+    fn the_song_is_muffled_from_the_launch_to_the_play() {
+        let mut p = Player::new();
+        let mut audio = Audio::default();
+        p.app
+            .command(ritsu_contracts::Action::Play, &mut audio)
+            .unwrap();
+        p.app.shape_music(&mut audio);
+        assert_eq!(audio.scene(), Scene::Loading);
+        p.app.launch.as_mut().unwrap().leave_now();
+        p.app.shape_music(&mut audio);
+        assert_eq!(audio.scene(), Scene::Leaving);
+        p.app
+            .command(ritsu_contracts::Action::Back, &mut audio)
+            .unwrap();
+        p.app.shape_music(&mut audio);
+        assert_eq!(audio.scene(), Scene::Plain);
+    }
+
+    #[test]
+    fn a_silent_map_is_announced_once_and_the_sound_comes_back() {
+        let mut p = Player::new();
+        p.app.warn_silence();
+        assert_eq!(p.app.ui.unread(), 0);
+        store(&mut p.app.settings, [0.3, 0.02, 1., 1.]);
+        p.app.volume.panel.mutes[1] = true;
+        p.app.warn_silence();
+        p.app.warn_silence();
+        assert_eq!(p.app.ui.unread(), 1);
+        p.app.ui.restore_volume();
+        p.frame(vec![], false, false);
+        assert_eq!(volumes(&p.app.settings), [0.5, 0.5, 1., 1.]);
+        assert_eq!(p.app.volume.panel.mutes, [false; 4]);
+    }
+
+    #[test]
+    fn volumes_preserve_other_saved_preferences_on_close() {
         let dir = tempfile::tempdir().unwrap();
         let s = ritsu_contracts::Settings {
-            music: 0.37,
+            dim: 0.37,
             ..Default::default()
         };
         atomic(
@@ -330,12 +457,24 @@ mod tests {
             &serde_json::to_vec(&s).unwrap(),
         )
         .unwrap();
-        let w = Wheel {
-            pending: Some((dir.path().to_owned(), 0.42)),
-            ..Default::default()
-        };
+        let mut w = Volume::default();
+        w.pending = Some((dir.path().to_owned(), [0.42, 0.1, 0.2, 0.3]));
         drop(w);
         let saved = settings::load(dir.path()).unwrap();
-        assert_eq!((saved.master, saved.music), (0.42, 0.37));
+        assert_eq!((volumes(&saved), saved.dim), ([0.42, 0.1, 0.2, 0.3], 0.37));
+    }
+
+    #[test]
+    fn a_new_profile_starts_like_the_other_client_and_old_files_keep_their_volume() {
+        let dir = tempfile::tempdir().unwrap();
+        let new = settings::load(dir.path()).unwrap();
+        assert_eq!((volumes(&new), new.inactive_master), ([0.6; 4], 0.25));
+        // Written before these settings existed, when everything was at full.
+        std::fs::write(dir.path().join("settings.json"), br#"{"master":0.16}"#).unwrap();
+        let old = settings::load(dir.path()).unwrap();
+        assert_eq!(
+            (volumes(&old), old.inactive_master),
+            ([0.16, 1., 1., 1.], 1.)
+        );
     }
 }

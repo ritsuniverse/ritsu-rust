@@ -367,6 +367,7 @@ impl App {
         self.retries = 0;
         if !self.synthetic {
             self.launch = Some(launch_flow::Launch::new(self)?);
+            self.warn_silence();
         }
         self.begin_load(audio, true, recording)
     }
@@ -385,7 +386,10 @@ impl App {
             return Ok(());
         }
         self.selection_changed();
-        self.preview.stop();
+        // The song goes on behind the loading screen, until the play starts.
+        if self.launch.is_none() {
+            self.preview.stop();
+        }
         self.profiler.loading = true;
         self.error = None;
         self.loader.recording = recording;
@@ -494,6 +498,7 @@ impl App {
         if replay != ready.record.is_some() {
             return Err("Prepared map does not match the requested playback mode".into());
         }
+        self.preview.stop();
         let install = Instant::now();
         let rate = assets.chart.config.rate();
         audio.play_prepared(&assets.audio, true)?;

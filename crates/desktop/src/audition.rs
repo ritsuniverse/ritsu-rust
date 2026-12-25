@@ -1,12 +1,14 @@
 use crate::loading::Loader;
 use ritsu_client::Transport;
-use ritsu_framework::{preview::PreviewPlayer, Audio};
+use ritsu_framework::{preview::PreviewPlayer, Audio, Entrance};
 #[derive(Default)]
 pub(super) struct Preview {
     path: Option<std::path::PathBuf>,
     player: Option<PreviewPlayer>,
     revision: u64,
     full: bool,
+    /// The last song left to make room for another one.
+    changing: bool,
 }
 impl Preview {
     pub(super) fn tick(
@@ -32,6 +34,7 @@ impl Preview {
             {
                 self.player = None;
                 self.path = None;
+                self.changing = true;
             }
             return Ok(());
         };
@@ -52,19 +55,21 @@ impl Preview {
         if let (true, Some(p)) = (same && !self.full, &self.player) {
             if p.finished() {
                 // The device was replaced. Natural track ends loop inside the mixer.
-                self.player = Some(audio.preview_music(music, offset)?);
+                self.player = Some(audio.preview_music(music, offset, Entrance::Change)?);
                 return Ok(());
             }
             match cmd {
                 Some(Transport::Toggle) => p.toggle(),
                 Some(Transport::Seek(sec)) => {
                     let (_, len, paused) = p.position();
-                    let next =
-                        audio.preview_music(music, sec.clamp(0., (len - 0.01).max(0.)) * 1000.)?;
+                    let to = sec.clamp(0., (len - 0.01).max(0.)) * 1000.;
+                    let next = audio.preview_music(music, to, Entrance::Seek)?;
                     if paused {
                         next.toggle()
                     }
-                    self.player = Some(next);
+                    if let Some(before) = self.player.replace(next) {
+                        before.cut();
+                    }
                 }
                 _ => {}
             }
@@ -73,6 +78,12 @@ impl Preview {
         if same && !self.full {
             return Ok(());
         }
+        // Slowly after silence, such as the end of a play.
+        let entrance = if self.path.is_some() || std::mem::take(&mut self.changing) {
+            Entrance::Change
+        } else {
+            Entrance::Arrive
+        };
         self.path = Some(path.to_owned());
         self.player = None;
         let cue = if std::mem::take(&mut self.full) {
@@ -80,7 +91,7 @@ impl Preview {
         } else {
             offset
         };
-        self.player = Some(audio.preview_music(music, cue)?);
+        self.player = Some(audio.preview_music(music, cue, entrance)?);
         Ok(())
     }
     /// The next song starts from its beginning.

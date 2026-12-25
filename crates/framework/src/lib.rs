@@ -4,17 +4,21 @@ mod clock;
 mod dx11;
 mod input;
 pub mod keyboard;
+pub mod mixer;
 pub mod output;
 pub mod preview;
 pub mod render;
 pub mod scene;
 pub mod scene_egui;
+mod shape;
 mod sounds;
 mod spectrum;
 mod tempo;
 pub mod ui;
 
 pub use input::{GameplayInput, GameplayInputKind, tablet_status};
+pub use mixer::{Duck, Levels, Scene};
+pub use shape::Entrance;
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -24,6 +28,7 @@ use std::time::{Duration, Instant};
 
 use clock::PlaybackClock;
 use input::Bindings;
+use mixer::Mix;
 use rodio::{MixerDeviceSink, Player, Source, buffer::SamplesBuffer};
 
 /// Immutable decoded buffers, shared by the loader, live output and retries.
@@ -70,10 +75,10 @@ pub struct Audio {
     clock: Cell<PlaybackClock>,
     playback: Option<Playback>,
     buffer_ms: f64,
-    music_volume: f32,
     mix: Mix,
+    notch: Option<Instant>,
+    jingle: Option<Player>,
     window: WindowPreferences,
-    effects_volume: f32,
     fps_limit: Option<u32>,
     precise_limiter: bool,
     fullscreen_change: Option<bool>,
@@ -87,17 +92,6 @@ pub struct Audio {
     input_scale: f32,
 }
 
-struct Mix {
-    music: f32,
-    effects: f32,
-    active: f32,
-    inactive: f32,
-    preview: f32,
-    muted: bool,
-    focused: bool,
-    focus_gain: f32,
-    fade: Option<(Instant, f32)>,
-}
 #[derive(Default)]
 struct WindowPreferences {
     layout: Option<([u8; 2], [u8; 2])>,
@@ -160,20 +154,10 @@ impl Default for Audio {
             clock: Cell::new(PlaybackClock::default()),
             playback: None,
             buffer_ms: 0.0,
-            music_volume: 0.7,
-            mix: Mix {
-                music: 0.7,
-                effects: 1.,
-                active: 1.,
-                inactive: 1.,
-                preview: 1.,
-                focused: true,
-                muted: false,
-                focus_gain: 1.,
-                fade: None,
-            },
+            mix: Mix::default(),
+            notch: None,
+            jingle: None,
             window: WindowPreferences::default(),
-            effects_volume: 1.0,
             fps_limit: None,
             precise_limiter: false,
             fullscreen_change: None,
@@ -282,6 +266,7 @@ impl Audio {
 
     fn start_player(&mut self, music: Player, samples: SamplesBuffer, paused: bool) {
         self.stop();
+        self.end_jingle();
         self.playback = Some(Playback::new(Some(samples)));
         self.cue(Some(music), 0., paused);
     }
@@ -351,7 +336,7 @@ impl Audio {
             && samples.try_seek(offset).is_ok()
             && samples.len() > 0
         {
-            music.set_volume(self.music_volume);
+            music.set_volume(self.mix.music());
             if paused {
                 music.pause();
             }
@@ -369,9 +354,10 @@ impl Audio {
                 let frames = (-ms * f64::from(original_rate) / 1000.).round();
                 let nanos = (frames * 1e9 / hz).ceil() as u64;
                 playback.remaining_ms += frames * 1000. / hz;
-                music.append(source.delay(Duration::from_nanos(nanos)));
+                let source = source.delay(Duration::from_nanos(nanos));
+                music.append(shape::Filtered::new(source, &self.mix.bus));
             } else {
-                music.append(source);
+                music.append(shape::Filtered::new(source, &self.mix.bus));
             }
             self.music = Some(music);
         }
@@ -382,6 +368,7 @@ impl Audio {
 
     pub fn stop(&mut self) {
         self.set_gameplay_input(false);
+        self.mix.set_failing(None);
         if let Some(music) = self.music.take() {
             music.stop();
         }
@@ -389,13 +376,14 @@ impl Audio {
         self.playback = None;
     }
 
-    /// Volume and pitch after simulation has stopped. A retry installs a fresh player.
-    pub fn fail_sweep(&self, progress: f32) {
+    /// After the simulation has stopped, from 0 to 1: the song slows down until
+    /// it stops, muffled. A retry installs a fresh player.
+    pub fn fail_sweep(&mut self, progress: f32) {
+        self.mix.set_failing(Some(progress.clamp(0., 1.)));
         if let Some(player) = &self.music {
-            let remaining = 1. - progress.clamp(0., 1.);
-            player.set_speed(remaining.max(0.06));
-            player.set_volume(self.music_volume * remaining);
+            player.set_speed(mixer::fail_speed(progress));
         }
+        self.refresh_music();
     }
 
     pub fn pause(&mut self) {
@@ -604,42 +592,66 @@ impl Audio {
         false
     }
 
-    /// Zero is muted; one is full scale. Applied immediately to playing music.
-    pub fn set_volumes(&mut self, music: f32, effects: f32) {
-        self.mix.music = gain(music);
-        self.mix.effects = gain(effects);
-        self.refresh_mix();
+    /// The volumes of the settings. Applied to what already plays.
+    pub fn set_levels(&mut self, levels: Levels) {
+        self.mix.set_levels(levels);
+        self.refresh_music();
+    }
+    /// Silence without losing the volumes, in the order of `Meter::ALL`.
+    pub fn set_mutes(&mut self, mutes: ritsu_contracts::volume::Mutes) {
+        self.mix.set_mutes(mutes);
+        self.refresh_music();
+    }
+    /// What the mods of a play leave of the music and of the effects.
+    pub fn set_mod_gain(&mut self, music: f32, effects: f32) {
+        self.mix.set_mods(music, effects);
+        self.refresh_music();
+    }
+    pub fn set_scene(&mut self, scene: Scene) {
+        self.mix.set_scene(scene, Instant::now());
+        self.refresh_music();
+    }
+    pub fn scene(&self) -> Scene {
+        self.mix.scene()
+    }
+    /// Ducks the music while `duck` is given. Call it on every frame.
+    pub fn hold_duck(&mut self, name: &'static str, duck: Option<Duck>) {
+        self.mix.hold(name, duck, Instant::now());
+    }
+    /// Ducks the music for a moment.
+    pub fn duck_for(&mut self, name: &'static str, duck: Duck, time: Duration) {
+        self.mix.duck_for(name, duck, time, Instant::now());
     }
 
-    /// Silence without losing the volume. Applied immediately.
-    pub fn set_muted(&mut self, muted: bool) {
-        if self.mix.muted != muted {
-            self.mix.muted = muted;
-            self.refresh_mix();
-        }
-    }
-
-    pub fn set_master(&mut self, active: f32, inactive: f32, preview: f32) {
-        self.mix.active = gain(active);
-        self.mix.inactive = gain(inactive);
-        if !self.mix.focused {
-            self.mix.fade = None;
-            self.mix.focus_gain = self.mix.inactive;
-        }
-        self.mix.preview = gain(preview);
-        self.refresh_mix();
-    }
-
-    fn refresh_mix(&mut self) {
-        let heard = f32::from(!self.mix.muted);
-        let volume = self.mix.active * self.mix.focus_gain * heard;
-        self.music_volume = self.mix.music * volume;
-        self.effects_volume = self.mix.effects * volume;
+    fn refresh_music(&self) {
         if let Some(player) = &self.music {
-            player.set_volume(self.music_volume);
+            player.set_volume(self.mix.music());
         }
         if let Some(player) = self.preview.upgrade() {
-            player.set_volume(self.music_volume * self.mix.preview);
+            player.set_volume(self.mix.preview());
+        }
+    }
+
+    /// The tick of a volume that turns, higher as `level` rises and low at both ends.
+    pub fn notch(&mut self, level: f32) {
+        let now = Instant::now();
+        if self
+            .notch
+            .is_some_and(|last| now.duration_since(last) <= Duration::from_millis(30))
+        {
+            return;
+        }
+        // Opens the output if nothing played yet.
+        if self.open_player().is_err() {
+            return;
+        }
+        self.notch = Some(now);
+        if let Some(device) = &self.device {
+            let gain = balance::Gain::effects(&self.mix.bus);
+            let tick = sounds::notch(level);
+            device
+                .mixer()
+                .add(balance::Balanced::new(tick, 1., 0., gain));
         }
     }
 
@@ -662,35 +674,16 @@ impl Audio {
         w.resolution = settings.window_size;
         w.fullscreen = settings.fullscreen;
     }
-    // Ritsu C# OsuGame.updateActiveState applies OutQuint over 4 s on loss, 400 ms on return.
-    fn fade_focus(&mut self, now: Instant) {
-        if let Some((start, from)) = self.mix.fade {
-            let (target, seconds) = if self.mix.focused {
-                (1., 0.4)
-            } else {
-                (self.mix.inactive, 4.)
-            };
-            let t = (now.duration_since(start).as_secs_f32() / seconds).min(1.);
-            self.mix.focus_gain = target + (from - target) * (1. - t).powi(5);
-            if t >= 1. || from == target {
-                self.mix.fade = None;
-            }
-            self.refresh_mix();
-        }
-    }
-
     fn update_window(&mut self, ctx: &egui::Context) {
         use egui::{CursorGrab, ViewportCommand};
         let focused = ctx.input(|i| i.focused);
-        if self.mix.focused != focused {
-            self.mix.focused = focused;
-            self.mix.fade = Some((Instant::now(), self.mix.focus_gain));
-            if !focused && self.window.minimise {
-                ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
-            }
+        let now = Instant::now();
+        if self.mix.set_focus(focused, now) && !focused && self.window.minimise {
+            ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
         }
-        if self.mix.fade.is_some() {
-            self.fade_focus(Instant::now());
+        if self.mix.tick(now) {
+            self.refresh_music();
+            ctx.request_repaint();
         }
         let w = &mut self.window;
         use ritsu_contracts::MouseConfinement::*;
@@ -761,8 +754,8 @@ impl Audio {
     /// One local workshop preview. Does not replace the live game's sample bank.
     pub fn audition(&mut self, sample: Audition) -> Result<(), String> {
         let player = self.open_player()?;
-        player.set_volume(self.effects_volume);
-        player.append(sample.0);
+        let gain = balance::Gain::effects(&self.mix.bus);
+        player.append(balance::Balanced::new(sample.0, 1., 0., gain));
         player.detach();
         Ok(())
     }
@@ -796,8 +789,9 @@ impl Audio {
         if let (Some(device), Some(sample)) = (&self.device, self.samples.get(path)) {
             device.mixer().add(balance::Balanced::new(
                 sample.clone(),
-                self.effects_volume * gain(volume),
+                volume,
                 pan * self.window.separation,
+                balance::Gain::hitsounds(&self.mix.bus),
             ));
             true
         } else {
@@ -805,15 +799,36 @@ impl Audio {
         }
     }
 
-    pub fn hit_skin(&mut self, index: usize, volume: f32) {
-        self.hit_skin_at(index, volume, 0.)
+    /// A beat of the metronome mods, with a sound of the skin.
+    pub fn tick(&mut self, index: usize, volume: f32) {
+        if let (Some(device), Some(sample)) = (&self.device, self.skin_sounds.get(index)) {
+            let gain = balance::Gain::metronome(&self.mix.bus);
+            let tick = balance::Balanced::new(sample.clone(), volume, 0., gain);
+            device.mixer().add(tick);
+        }
     }
+    /// A prepared sound that ends with the play: see `end_jingle`.
+    pub fn jingle(&mut self, path: &Path) {
+        let Some(sample) = self.samples.get(path).cloned() else {
+            return;
+        };
+        if let Ok(player) = self.open_player() {
+            let gain = balance::Gain::effects(&self.mix.bus);
+            player.append(balance::Balanced::new(sample, 1., 0., gain));
+            self.jingle = Some(player);
+        }
+    }
+    pub fn end_jingle(&mut self) {
+        self.jingle = None;
+    }
+
     pub fn hit_skin_at(&mut self, index: usize, volume: f32, pan: f32) {
         if let (Some(device), Some(sample)) = (&self.device, self.skin_sounds.get(index)) {
             device.mixer().add(balance::Balanced::new(
                 sample.clone(),
-                self.effects_volume * gain(volume),
+                volume,
                 pan * self.window.separation,
+                balance::Gain::hitsounds(&self.mix.bus),
             ));
         }
     }
@@ -824,8 +839,9 @@ impl Audio {
         if let (Some(device), Some(sample)) = (&self.device, self.hit_sounds.get(index)) {
             device.mixer().add(balance::Balanced::new(
                 sample.clone(),
-                self.effects_volume * gain(volume),
+                volume,
                 pan * self.window.separation,
+                balance::Gain::hitsounds(&self.mix.bus),
             ));
         }
     }
@@ -845,27 +861,21 @@ impl Audio {
     }
     pub fn hit_sample_at(&mut self, bits: u8, volume: f32, pan: f32) {
         let pan = pan * self.window.separation;
-        let volume = self.effects_volume * gain(volume);
+        let gain = || balance::Gain::hitsounds(&self.mix.bus);
         if let Some(device) = &self.device {
             let mixer = device.mixer();
             mixer.add(balance::Balanced::new(
                 self.hit_sounds[0].clone(),
                 volume,
                 pan,
+                gain(),
             ));
             for (index, sample) in self.hit_sounds.iter().enumerate().skip(1) {
                 if bits & (1 << index) != 0 {
-                    mixer.add(balance::Balanced::new(sample.clone(), volume, pan));
+                    mixer.add(balance::Balanced::new(sample.clone(), volume, pan, gain()));
                 }
             }
         }
-    }
-}
-fn gain(volume: f32) -> f32 {
-    if volume.is_finite() {
-        volume.clamp(0.0, 1.0)
-    } else {
-        0.0
     }
 }
 
@@ -1309,38 +1319,27 @@ mod tests {
         assert!(output.next().unwrap() < 0.);
     }
 
-    #[test]
-    fn muting_is_silent_and_gives_the_volume_back() {
-        let mut audio = Audio::default();
-        audio.set_master(0.5, 0.25, 1.);
-        audio.set_volumes(1., 0.5);
-        audio.set_muted(true);
-        assert_eq!((audio.music_volume, audio.effects_volume), (0., 0.));
-        // Another volume chosen meanwhile stays silent too.
-        audio.set_master(0.8, 0.25, 1.);
-        assert_eq!(audio.music_volume, 0.);
-        audio.set_muted(false);
-        assert_eq!((audio.music_volume, audio.effects_volume), (0.8, 0.4));
+    fn volumes(music: f32, effects: f32) -> Levels {
+        Levels {
+            music,
+            effects,
+            ..Default::default()
+        }
     }
+
     #[test]
-    fn master_and_inactive_fade_keep_the_music_to_effects_ratio() {
+    fn a_failure_is_forgotten_by_the_next_play() {
         let mut audio = Audio::default();
-        audio.set_master(0.5, 0.25, 0.75);
-        audio.set_volumes(1., 0.5);
-        let start = Instant::now();
-        audio.mix.focused = false;
-        audio.mix.fade = Some((start, 1.));
-        audio.fade_focus(start + Duration::from_secs(2));
-        assert!(audio.music_volume > 0.125 && audio.music_volume < 0.5);
-        assert_eq!(audio.effects_volume, audio.music_volume / 2.);
-        audio.fade_focus(start + Duration::from_secs(4));
-        assert_eq!(audio.music_volume, 0.125);
-        audio.mix.focused = true;
-        audio.mix.fade = Some((start, audio.mix.focus_gain));
-        audio.fade_focus(start + Duration::from_millis(400));
-        assert_eq!(audio.music_volume, 0.5);
-        assert_eq!(audio.effects_volume, 0.25);
-        assert!(audio.mix.fade.is_none());
+        let (player, _output) = Player::new();
+        audio.start_player(player, sounds::stock(0), false);
+        audio.fail_sweep(0.5);
+        let music = audio.music.as_ref().unwrap();
+        assert_eq!((music.volume(), music.speed()), (0.5, 0.5));
+        let (player, _output) = Player::new();
+        audio.start_player(player, sounds::stock(0), false);
+        let music = audio.music.as_ref().unwrap();
+        assert_eq!((music.volume(), music.speed()), (1., 1.));
+        assert_eq!(audio.mix.bus.high.get(), 0.);
     }
 
     #[test]
@@ -1360,7 +1359,7 @@ mod tests {
         .join()
         .unwrap();
         let mut audio = Audio::default();
-        audio.set_volumes(0.25, 0.5);
+        audio.set_levels(volumes(0.25, 0.5));
         for _ in 0..20 {
             let (player, mut output) = Player::new();
             audio.install_prepared(player, &prepared, true);
@@ -1390,14 +1389,16 @@ mod tests {
         let worker_audio = audio.clone();
         std::thread::spawn(move || {
             let mut audio = worker_audio.lock().unwrap();
-            audio.set_volumes(0.25, 0.5);
+            audio.set_levels(volumes(0.25, 0.5));
             audio.set_gameplay_keys([65, 66]);
         })
         .join()
         .unwrap();
         let audio = audio.lock().unwrap();
-        assert_eq!(audio.music_volume, 0.25);
-        assert_eq!(audio.effects_volume, 0.5);
+        assert_eq!(
+            (audio.mix.music(), audio.mix.bus.effects.get()),
+            (0.25, 0.5)
+        );
         assert_eq!(audio.gameplay_keys, [65, 66]);
     }
 
@@ -1408,9 +1409,6 @@ mod tests {
         assert_eq!(audio.fps_limit, None);
         audio.set_fps_limit(Some(2000));
         assert_eq!(audio.fps_limit, Some(1000));
-        audio.set_volumes(f32::NAN, 1.5);
-        assert_eq!(audio.music_volume, 0.0);
-        assert_eq!(audio.effects_volume, 1.0);
         audio.set_gameplay_keys([90, 90]);
         assert_eq!(audio.gameplay_keys, [90, 88]);
     }

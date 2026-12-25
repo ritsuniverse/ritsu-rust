@@ -8,12 +8,13 @@ use egui::{Key, Modifiers};
 use ritsu_contracts::catalogue::{Download, Source};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 9] = [
+const STAGES: [Stage; 10] = [
     ("home", 6000),
     ("music", 1200),
     ("playlist", 1500),
     ("volume", 300),
     ("select", 2500),
+    ("meters", 700),
     ("toasts", 900),
     ("notices", 900),
     ("profiles", 700),
@@ -29,25 +30,41 @@ fn set(id: u64, title: &str) -> Download {
     }
 }
 
+/// The master is muted whenever these are not zero: captures stay silent.
+fn levels(app: &mut super::App, volumes: ritsu_client::Volumes) {
+    for (meter, value) in ritsu_contracts::volume::Meter::ALL.into_iter().zip(volumes) {
+        *app.settings.volume_mut(meter) = value;
+    }
+}
+
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let mut check = Check::new(root, out)?;
     check.app.init_profiles();
     check.app.ui.open_menu();
     check.run(&STAGES, |stage, app, ctx, audio| {
-        let mut key = |key, modifiers| send(app, ctx, audio, press(key, modifiers));
+        let key =
+            |app: &mut super::App, key, modifiers| send(app, ctx, audio, press(key, modifiers));
         match stage {
             "home" => settings::apply(&app.settings, &mut audio.lock().unwrap()),
-            "music" => key(Key::F6, Modifiers::NONE),
+            "music" => key(app, Key::F6, Modifiers::NONE),
             "playlist" => app.settings.bar.playlist = true,
             "volume" => {
-                key(Key::Escape, Modifiers::NONE);
-                key(Key::F4, Modifiers::CTRL);
+                key(app, Key::Escape, Modifiers::NONE);
+                key(app, Key::F4, Modifiers::CTRL);
+                levels(app, [0.62, 0.8, 1., 0.45]);
             }
             "select" => {
-                key(Key::F4, Modifiers::CTRL);
+                levels(app, [0.; 4]);
+                key(app, Key::F4, Modifiers::CTRL);
                 app.ui.reveal_map();
             }
+            "meters" => {
+                key(app, Key::F4, Modifiers::CTRL);
+                key(app, Key::ArrowRight, Modifiers::ALT);
+                levels(app, [1., 0.8, 0.6, 0.]);
+            }
             "toasts" => {
+                levels(app, [0.; 4]);
                 let ready = [("a", "Kaleido Rain"), ("b", "Petal Protocol")];
                 let ready = ready.map(|(id, title)| (id.into(), title.into()));
                 app.ui.library_ready(ready.into());
@@ -60,14 +77,14 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 app.ui.next_download(false);
                 app.sleep_as_download(0.4);
             }
-            "notices" => key(Key::N, Modifiers::CTRL),
+            "notices" => key(app, Key::N, Modifiers::CTRL),
             "profiles" => {
-                key(Key::Escape, Modifiers::NONE);
+                key(app, Key::Escape, Modifiers::NONE);
                 ritsu_client::open_profiles(ctx);
             }
             "catalogue" => {
-                key(Key::Escape, Modifiers::NONE);
-                key(Key::B, Modifiers::CTRL);
+                key(app, Key::Escape, Modifiers::NONE);
+                key(app, Key::B, Modifiers::CTRL);
             }
             _ => {}
         }

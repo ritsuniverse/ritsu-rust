@@ -537,7 +537,9 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
             if let Some(data) = &self.data {
                 let track = &data.track;
                 self.preview_attempted = true;
-                self.preview = audio.preview_music(&track.music, track.cue).ok();
+                self.preview = audio
+                    .preview_music(&track.music, track.cue, ritsu_framework::Entrance::Change)
+                    .ok();
             }
         }
         if self.scan.is_some() || self.loading.is_some() || self.lookup.is_some() {

@@ -103,6 +103,12 @@ impl Face {
                     face.button = Some((tr("notice.show"), false));
                 }
             }
+            About::Silence => {
+                face.icon = drawing::MUTE;
+                face.ink = RED;
+                face.title = tr("notice.silence").into();
+                face.button = Some((tr("notice.restore"), true));
+            }
             About::Failed { sets, reason } => {
                 face.icon = drawing::WARNING;
                 face.ink = GOLD;
@@ -433,17 +439,19 @@ impl crate::Client {
         let mut top = screen.top() + 4.8 * u;
         let (mut hovered, mut touched) = (None, None);
         for toast in &self.notices.toasts {
+            let mut always = false;
             let mut face = match &toast.card {
                 Card::Said(text) => Face::said(text),
                 Card::Notice(id) => {
                     let Some(notice) = self.notices.list.iter().find(|n| n.id == *id) else {
                         continue;
                     };
+                    always = notice.about == About::Silence;
                     Face::notice(notice)
                 }
             };
             face.side.clear();
-            if !free {
+            if !free && !always {
                 face.button = None;
             }
             let width = (TOAST * u).min(screen.width() - 2. * u);

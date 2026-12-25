@@ -81,9 +81,27 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     }
     Ok(())
 }
+/// A profile older than one of these volumes heard it at full. New profiles
+/// start lower, like the C# client.
+fn at_full(bytes: &[u8]) -> Result<serde_json::Value, String> {
+    let mut saved: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    if let Some(saved) = saved.as_object_mut() {
+        for name in [
+            "master",
+            "inactive_master",
+            "music",
+            "effects",
+            "hitsound_volume",
+        ] {
+            saved.entry(name).or_insert_with(|| 1.0.into());
+        }
+    }
+    Ok(saved)
+}
+
 pub fn load(dir: &std::path::Path) -> Result<Settings, String> {
     let mut s: Settings = match std::fs::read(dir.join("settings.json")) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
+        Ok(bytes) => serde_json::from_value(at_full(&bytes)?).map_err(|e| e.to_string())?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
         Err(e) => return Err(e.to_string()),
     };
@@ -248,8 +266,7 @@ pub fn apply(s: &Settings, audio: &mut Audio) {
     audio.set_gameplay_keys(s.keys);
     audio.configure_window(s);
     audio.configure_output(s.audio_output.clone(), s.audio_buffer);
-    audio.set_master(s.master, s.inactive_master, s.preview_volume);
-    audio.set_volumes(s.music, s.effects);
+    audio.set_levels(s.into());
     audio.set_fps_limit(options(s).fps_limit);
     audio.set_precise_limiter(s.precise_limiter);
     audio.set_fullscreen(s.fullscreen);

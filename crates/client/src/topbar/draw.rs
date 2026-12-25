@@ -1,10 +1,7 @@
 //! How the bar looks, and which part of it was used.
 use super::{Destination, Popup, State, layout::*};
 use crate::shortcuts::Command as Cmd;
-use egui::{
-    Align2, Color32, Context, Id, LayerId, Order, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2,
-    vec2,
-};
+use egui::{Align2, Color32, Context, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use ritsu_contracts::{Clock, profiles::Ruleset};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Press, Region,
@@ -12,7 +9,7 @@ use ritsu_framework::ui::{
     drawing::{self, Drawing},
     kit, motion, press_with,
 };
-use ritsu_lang::{fill, tr};
+use ritsu_lang::tr;
 
 const FILL: Color32 = Color32::from_rgba_premultiplied(18, 17, 25, 217);
 /// White over what is behind, like the page: egui's own takes light as linear.
@@ -413,38 +410,4 @@ pub(super) fn mode(p: &Painter, center: Pos2, size: f32, mode: Ruleset, ink: Col
         Ruleset::Mania => MANIA,
     };
     drawing.paint(p, center, size, ink, 0.);
-}
-
-/// The volume in words, under the music button or at the top of the window.
-pub(super) fn bubble(
-    ctx: &Context,
-    u: f32,
-    anchor: Option<Rect>,
-    volume: f32,
-    muted: bool,
-    opacity: f32,
-) {
-    let percent = (volume * 100.).round();
-    let text = if muted {
-        fill("bar.volume_muted", &[("percent", &percent)])
-    } else {
-        fill("bar.volume", &[("percent", &percent)])
-    };
-    let label = Label::new(1.65 * u, TEXT).bold().tabular();
-    let size = vec2(label.measure(ctx, &text).x + 2.8 * u, 3.6 * u);
-    let screen = ctx.screen_rect();
-    let min = match anchor {
-        Some(button) => pos2(button.right() - size.x, button.bottom() + 0.8 * u),
-        None => pos2(screen.center().x - 0.5 * size.x, screen.top() + 4.8 * u),
-    };
-    let rect = Rect::from_min_size(min, size);
-    let id = Id::new("ritsu-volume");
-    let mut p = ctx.layer_painter(LayerId::new(Order::Tooltip, id));
-    p.set_opacity(opacity);
-    Panel::new(RAISED)
-        .rounded(0.8 * u)
-        .shadow(vec2(0., 0.6 * u), 2. * u, Color32::from_black_alpha(153))
-        .paint(&p, Region::new(rect));
-    label.at(&p, rect.center(), Align2::CENTER_CENTER, &text);
-    ctx.request_repaint();
 }

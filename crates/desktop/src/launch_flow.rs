@@ -13,8 +13,12 @@ pub(super) struct Launch {
     path: PathBuf,
 }
 impl Launch {
-    pub(super) fn sync_master(&mut self, value: f32) {
-        self.draft.master = value;
+    pub(super) fn draft(&mut self) -> &mut Settings {
+        &mut self.draft
+    }
+    /// The play is about to replace this screen.
+    pub(super) fn leaving(&self) -> bool {
+        self.exit.is_some()
     }
     pub fn new(app: &App) -> Result<Self, String> {
         let i = app.selected;
@@ -65,9 +69,13 @@ impl Launch {
             )?;
             app.settings = self.draft.clone();
             // Only gameplay preferences can be edited in this panel. Avoid reapplying fullscreen.
-            audio.set_volumes(app.settings.music, app.settings.effects);
+            audio.set_levels((&app.settings).into());
         }
         Ok(())
+    }
+    #[cfg(test)]
+    pub(super) fn leave_now(&mut self) {
+        self.exit = Some(Instant::now());
     }
     fn transition(&mut self, now: Instant, paused: bool, ready: bool) -> f32 {
         if paused || !ready || now.duration_since(self.started) < WAIT {

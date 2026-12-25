@@ -15,6 +15,8 @@ pub enum Transport {
 pub enum Volume {
     Set(f32),
     Mute,
+    /// Loud enough to hear the music again.
+    Restore,
 }
 pub(crate) struct Levels(pub [f32; crate::BARS]);
 impl Default for Levels {
@@ -105,12 +107,28 @@ impl crate::Client {
     pub fn warn(&mut self, message: String) {
         self.notices.add(About::Problem(message), false);
     }
+    /// A map starts, and its music cannot be heard.
+    pub fn warn_silence(&mut self) {
+        self.notices.add(About::Silence, false);
+    }
     /// Notices that the player did not see yet.
     pub fn unread(&self) -> usize {
         self.notices.unread()
     }
     pub fn take_volume(&mut self) -> Option<Volume> {
         self.media.volume.take()
+    }
+    /// What the notice about silence offers.
+    pub fn restore_volume(&mut self) {
+        self.media.volume = Some(Volume::Restore);
+    }
+    /// A dialog waits for an answer.
+    pub fn asks(&self) -> bool {
+        self.collections_open() || self.menu.confirming_exit()
+    }
+    /// The search of Song Select leaves no beatmap.
+    pub fn finds_nothing(&self) -> bool {
+        self.in_selection() && !self.search.is_empty() && self.song.empty
     }
     pub fn set_muted(&mut self, muted: bool) {
         self.media.muted = muted;

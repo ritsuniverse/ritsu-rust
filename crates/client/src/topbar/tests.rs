@@ -118,7 +118,6 @@ impl Player {
         let client = &mut self.client;
         let mut action = Action::None;
         let _ = self.ctx.run(input, |ctx| {
-            volume_bubble(ctx, 0.5, false, 0.);
             action = client.show(ctx, &view);
         });
         if let Action::Bar(bar) = &action {
@@ -342,10 +341,16 @@ fn the_player_sets_the_volume() {
     // The wheel does too, over the button.
     player.key(Key::Escape, Modifiers::NONE);
     player.frames(vec![vec![Event::PointerMoved(pos2(960., 600.))], vec![]]);
-    assert!(!crate::wheel_sets_volume(&player.ctx));
+    assert_eq!(
+        crate::wheel_sets_volume(&player.ctx),
+        Some(crate::Wheel::Volume)
+    );
     let over = vec![Event::PointerMoved(pos2(1590., 20.))];
     player.frames(vec![over, vec![]]);
-    assert!(crate::wheel_sets_volume(&player.ctx));
+    assert_eq!(
+        crate::wheel_sets_volume(&player.ctx),
+        Some(crate::Wheel::Master)
+    );
 }
 
 #[test]

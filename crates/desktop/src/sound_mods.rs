@@ -53,8 +53,6 @@ fn tick(beats: &[(f64, f64)], first: f64, last: f64, now: f64, scale: f64) -> Op
 impl App {
     pub(super) fn mix_mods(&mut self, audio: &mut Audio) {
         let mix = &mut self.sound_mods;
-        let music = self.settings.music;
-        let effects = self.settings.effects;
         let Some(chart) = self.chart.as_ref().filter(|chart| {
             matches!(self.screen, Screen::Playing | Screen::Paused)
                 && (chart.config.active("MU")
@@ -62,7 +60,7 @@ impl App {
                     || chart.config.active("TP"))
         }) else {
             if mix.fade.take().is_some() {
-                audio.set_volumes(music, effects);
+                audio.set_mod_gain(1., 1.);
             }
             mix.last = None;
             return;
@@ -96,7 +94,7 @@ impl App {
             current
         } else {
             if mix.fade.take().is_some() {
-                audio.set_volumes(music, effects);
+                audio.set_mod_gain(1., 1.);
             }
             0.
         };
@@ -120,11 +118,7 @@ impl App {
             };
             let first = chart.objects.first().map_or(0., |o| o.start);
             if let Some(accent) = tick(&chart.beats, first, last.unwrap_or(now - 1.), now, scale) {
-                // Capture unattenuated effects gain just for the metronome.
-                if muted {
-                    audio.set_volumes(music * (1. - dim), effects);
-                }
-                audio.hit_skin(usize::from(accent), 0.65 * volume);
+                audio.tick(usize::from(accent), 0.65 * volume);
             }
         }
         if muted {
@@ -134,7 +128,7 @@ impl App {
             } else {
                 1.
             };
-            audio.set_volumes(music * gain, effects * hits);
+            audio.set_mod_gain(gain, hits);
         }
     }
 }

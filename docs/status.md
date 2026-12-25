@@ -60,6 +60,24 @@
 - 777 tests réussis, 14 ignorés, Clippy strict et format validés. Menu capturé en 1600 × 900. La barre a été vue en 1920 × 1080 sur l’accueil et le lecteur, avant la retouche de la loupe et de Taiko. DX11 et 1024 × 768 non revus.
 - À examiner : `--self-test-menu` a débordé de la pile une fois avec une version compilée sans optimisation. La version normale passe.
 
+## 4.2 · Son · 25 décembre 2026
+
+> Auteur : claude
+
+Gestion du volume et de la musique reprise du client C# (`VolumeOverlay`, `VolumeMeter`, `MusicController`, `PlayerLoader`, `FailAnimationContainer`).
+
+- Quatre cadrans : général, musique, effets, hitsounds. Chacun a sa sourdine. Ils remplacent la bulle de volume. Mêmes règles que le C# : premier cran pour afficher, pas de 1 % qui accélère, disparition après une seconde, 200 pixels pour toute la course au glisser.
+- Les hitsounds passent par le volume des effets. Un changement s’applique aussi aux sons déjà lancés, et les volumes des paramètres s’entendent avant **Apply**.
+- Pendant le chargement d’une map, le morceau continue, étouffé, puis s’éteint. Un échec divise la musique par deux, retire ses aigus et la ralentit jusqu’à l’arrêt. Le son d’échec du skin est joué s’il existe.
+- Une boîte de dialogue ou une recherche sans résultat étouffe la musique un moment. Les morceaux s’enchaînent en fondu, et la musique revient lentement après une partie.
+- Une carte prévient une fois quand la musique d’une map serait inaudible. Son bouton enlève la sourdine et remet au moins 50 %.
+- Nouveaux profils : 60 % partout, 25 % hors focus. Un ancien fichier sans l’un de ces réglages garde 100 %.
+- Le bruit du cadran est synthétisé par Ritsu, pas repris d’osu!.
+- Pas repris : les sons de l’interface (survol, clic, ouverture des panneaux, choix du mode de jeu) et la baisse de musique liée au choix du mode.
+- `framework` : `mixer` (volumes, fondus), `shape` (filtres, entrées et sorties), `preview`. `client/src/volume` dessine les cadrans, `desktop/src/volume.rs` lit la molette et enregistre.
+- Capturé avec `--self-test-bar` : Vulkan en 1920 × 1080 en français, DX11 en 1024 × 768 en anglais. Préparer une image avec les cadrans prend 1,5 à 2 ms en médiane (RTX 3060 portable). La carte de silence a été vue sur l’écran de chargement. Fondus et filtres contrôlés sur les échantillons par des tests, jamais à l’oreille.
+- 853 tests réussis, 14 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
+
 ## 4.2 · Barre du haut · 25 décembre 2026
 
 > Auteur : claude
@@ -67,7 +85,7 @@
 - Barre 4.0 portée depuis l’aperçu validé, commune au menu, à Song Select et au catalogue : modes de jeu, champ de recherche, musique, horloge, notifications, profil. Textes en anglais et en français. Le champ ouvre la palette de commandes actuelle, la recherche globale reste à porter.
 - Musique : couverture, position, morceau précédent et suivant, lecture aléatoire, playlist avec recherche et collection, volume et sourdine.
 - Notifications : ce qui demande une action, ce qui est en cours, ce qui est fini. Téléchargements avec avancement, annulation et nouvel essai. Au démarrage, la relecture des maps déjà présentes n’est plus annoncée.
-- Clic droit sur le profil : profils, nouveau profil, Ranked local. Alt+haut et Alt+bas règlent le volume, Ctrl+F4 coupe le son.
+- Clic droit sur le profil : profils, nouveau profil, Ranked local. Alt+haut et Alt+bas règlent le volume, Ctrl+F4 coupe le son (voir la section Son).
 - `client/src/topbar`, `media` et `notices` contiennent la barre. `desktop` garde le réseau, les fichiers et le volume. Réglage `bar` (horloge, lecture aléatoire, playlist), les anciens profils se chargent.
 - Corrigé au passage : un premier import pouvait afficher une fausse erreur quand le dossier des téléchargements était encore vide.
 - Pas repris : bouton d’aide « ? », conseil de décalage audio dans les notifications. Library n’étant pas portée, les actions mènent à Song Select.

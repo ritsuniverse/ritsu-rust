@@ -1,6 +1,7 @@
 use super::*;
 use egui::{vec2, Context, DragValue, Key, Rect, Sense, Ui};
 use ritsu_framework::ui::colors::*;
+use ritsu_framework::Entrance;
 impl Editor {
     pub fn ui(&mut self, ctx: &Context, audio: &mut Audio) -> Option<Action> {
         let mut action = None;
@@ -193,7 +194,7 @@ impl Session {
             if self.player.is_some() {
                 self.player = None
             } else {
-                let p = audio.preview_music(&self.music, 0.)?;
+                let p = audio.preview_music(&self.music, 0., Entrance::Seek)?;
                 self.duration = (p.position().1 * 1000.).max(1.) as i32;
                 if self.cursor >= self.duration {
                     self.cursor = 0
@@ -201,7 +202,7 @@ impl Session {
                 self.player = Some(if self.cursor == 0 {
                     p
                 } else {
-                    audio.preview_music(&self.music, self.cursor as f64)?
+                    audio.preview_music(&self.music, self.cursor as f64, Entrance::Seek)?
                 });
             }
         }

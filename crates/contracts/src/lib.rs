@@ -13,6 +13,7 @@ pub mod ranked;
 pub mod twitch;
 pub mod variants;
 pub mod visual_mods;
+pub mod volume;
 
 use std::path::PathBuf;
 #[derive(Clone, Debug)]
@@ -624,8 +625,8 @@ impl Default for Settings {
             screen_scaling: false,
             screen_size: [100; 2],
             screen_anchor: [50; 2],
-            master: 1.,
-            inactive_master: 1.,
+            master: 0.6,
+            inactive_master: 0.25,
             preview_volume: 1.,
             window_size: None,
             ui_scale: 1.,
@@ -643,8 +644,8 @@ impl Default for Settings {
             snake_out: true,
             vsync: false,
             fullscreen: false,
-            music: 1.,
-            effects: 1.,
+            music: 0.6,
+            effects: 0.6,
             mouse_buttons: true,
             disable_gameplay_volume_wheel: false,
             key_debounce: false,
@@ -658,7 +659,7 @@ impl Default for Settings {
             blur: 0.,
             combo_normalisation: 0.,
             beatmap_hitsounds: true,
-            hitsound_volume: 1.,
+            hitsound_volume: 0.6,
             map_offset_ms: 0,
             language: "en".into(),
             clock_24h: true,

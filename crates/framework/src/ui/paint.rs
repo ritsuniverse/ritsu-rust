@@ -52,7 +52,21 @@ pub fn text(
     );
 }
 
+/// From the top and clockwise.
 pub fn arc(painter: &egui::Painter, center: Pos2, radius: f32, fraction: f32, stroke: Stroke) {
+    let start = -std::f32::consts::FRAC_PI_2;
+    arc_from(painter, center, radius, start, fraction, stroke);
+}
+
+/// The same from another angle, in radians from the right.
+pub fn arc_from(
+    painter: &egui::Painter,
+    center: Pos2,
+    radius: f32,
+    start: f32,
+    fraction: f32,
+    stroke: Stroke,
+) {
     let fraction = fraction.clamp(0.0, 1.0);
     if fraction == 0.0 || radius <= 0.0 {
         return;
@@ -60,8 +74,7 @@ pub fn arc(painter: &egui::Painter, center: Pos2, radius: f32, fraction: f32, st
     let count = (100.0 * fraction).ceil() as usize;
     let points = (0..=count)
         .map(|i| {
-            let angle = -std::f32::consts::FRAC_PI_2
-                + std::f32::consts::TAU * fraction * i as f32 / count as f32;
+            let angle = start + std::f32::consts::TAU * fraction * i as f32 / count as f32;
             center + Vec2::angled(angle) * radius
         })
         .collect();

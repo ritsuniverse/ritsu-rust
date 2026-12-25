@@ -19,7 +19,7 @@ pub(super) struct State {
     modes: bool,
     options: bool,
     mods_open: bool,
-    empty: bool,
+    pub(crate) empty: bool,
     notice: Option<(String, f64)>,
     random_history: std::collections::VecDeque<usize>,
     /// A random beatmap was asked for from elsewhere.
@@ -212,6 +212,17 @@ impl Client {
                 } else {
                     Rect::from_min_size(list.min, egui::Vec2::ZERO)
                 };
+                // The list scrolls. Everywhere else, the wheel is for the volume.
+                let aside = ctx
+                    .input(|i| i.pointer.hover_pos())
+                    .is_some_and(|p| !list.contains(p));
+                if aside
+                    && !blocked
+                    && !ctx.memory(|m| m.any_popup_open())
+                    && crate::wheel_now(ctx).is_none()
+                {
+                    crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
+                }
                 let mut child = region(ui, "songs", list);
                 if view.lazer_busy {
                     child.disable();

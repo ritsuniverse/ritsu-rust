@@ -18,7 +18,6 @@ pub(crate) struct Controls {
     normal_speed: Option<f32>,
     draft: Option<Settings>,
     error: String,
-    pub volume: f32,
 }
 
 pub(crate) struct Session<'a> {
@@ -75,7 +74,6 @@ impl Controls {
             keys,
             dir,
         } = session;
-        self.volume = settings.hitsound_volume;
         let lost = audio.gameplay_input_focus_lost() || !ctx.input(|i| i.focused);
         if lost && !paused {
             self.since = None;

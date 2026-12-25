@@ -37,6 +37,8 @@ ToggleBar, "GENERAL", "Show or hide the top bar", 3, T, 1;
 VolumeUp, "GENERAL", "Volume up", 255, ArrowUp, 4;
 VolumeDown, "GENERAL", "Volume down", 255, ArrowDown, 4;
 Mute, "GENERAL", "Mute", 255, F4, 1;
+PreviousMeter, "GENERAL", "Previous volume meter", 255, ArrowLeft, 4;
+NextMeter, "GENERAL", "Next volume meter", 255, ArrowRight, 4;
 Primary, "MAIN MENU", "Confirm", 1, Enter, 0;
 PrimaryAlt, "MAIN MENU", "Confirm (alternate)", 1, Space, 0;
 Options, "MAIN MENU", "Settings", 1, O, 0;
@@ -183,6 +185,8 @@ impl Command {
                 | Self::VolumeUp
                 | Self::VolumeDown
                 | Self::Mute
+                | Self::PreviousMeter
+                | Self::NextMeter
                 | Self::PreviousTrack
                 | Self::PauseTrack
                 | Self::NextTrack

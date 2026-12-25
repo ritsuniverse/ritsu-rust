@@ -284,7 +284,9 @@ impl App {
             next.ui.open_menu();
         }
         audio.stop();
+        audio.end_jingle();
         settings::apply(&next.settings, audio);
+        next.volume.panel = std::mem::take(&mut self.volume.panel);
         *self = next;
         Ok("Profile activated".into())
     }

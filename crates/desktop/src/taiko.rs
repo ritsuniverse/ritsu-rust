@@ -182,7 +182,7 @@ impl Game {
             }
             audio.hit_sample_at(
                 if k == 0 || k == 3 { 8 } else { 0 },
-                self.controls.volume,
+                1.,
                 if k < 2 { -0.5 } else { 0.5 },
             );
         } else {

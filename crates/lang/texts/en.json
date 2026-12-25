@@ -66,8 +66,6 @@
     "running": "running {time}",
     "hidden": "Top bar hidden. {key} brings it back",
     "shown": "Top bar shown",
-    "volume": "Volume {percent}%",
-    "volume_muted": "Volume {percent}% · muted",
     "new_profile": "New profile",
     "ranked": "Ranked"
   },
@@ -225,7 +223,15 @@
     "no_match": "No beatmap matches",
     "empty": "Nothing to play in this mode"
   },
+  "volume": {
+    "master": "MASTER",
+    "music": "MUSIC",
+    "effects": "EFFECTS",
+    "hitsounds": "HITSOUNDS"
+  },
   "notice": {
+    "silence": "The volume is too low to hear anything!",
+    "restore": "Restore the volume",
     "title": "Notifications",
     "todo": "Needs you",
     "running": "In progress",

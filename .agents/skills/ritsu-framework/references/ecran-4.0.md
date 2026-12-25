@@ -118,7 +118,10 @@ fn show(ui: &Ui, active: bool) -> Choice {
 | Suivre le rythme | `Chart::beat(ms)` renvoie `Beat { index, phase, length_ms, kiai }` | Règle dans [pulse.rs](../../../../crates/core/src/pulse.rs). `None` sans tempo utilisable |
 | Volume par bande | `PreviewPlayer::levels(&mut [f32])`, de 0 à 1, du grave à l’aigu | Zéro en pause. Desktop le lit, l’écran le reçoit |
 | Ranger la barre du haut | `topbar::tuck(ctx, bool)` | L’appeler à chaque image. La barre reste visible si l’une de ses fenêtres est ouverte |
-| Molette = volume sur un écran | `wheel_sets_volume(ctx)`, lu par desktop | Vrai seulement si l’écran l’a déclaré à cette image |
+| Molette = volume sur un écran | `let_wheel_set_volume(ctx, Wheel::Volume)` à chaque image | Seulement là où rien ne défile sous le pointeur. Tester `wheel_now` : la barre a pu demander le volume général avant |
+| Étouffer la musique tant que quelque chose est ouvert | `audio.hold_duck("nom", ouvert.then_some(Duck::DIALOG))` à chaque image | `duck_for` pour un moment. Sans effet si le volume des effets est à zéro |
+| Jouer un son | `hit_*` pour une frappe, `jingle` pour un son du skin | Passer le volume propre au son, jamais ceux des paramètres : le mélangeur les applique, même en cours de lecture |
+| Changer de morceau | `preview_music(musique, ms, Entrance::Change)` | Lâcher l’ancien `PreviewPlayer` le fait sortir en fondu. `cut` l’arrête net |
 | Afficher ce qui tient | `fit` dans [draw.rs](../../../../crates/client/src/menu/draw.rs) | Compter le reste avec « +n », ne jamais déborder. Propre au menu : le sortir dans un module partagé dès qu’un second écran en a besoin |
 
 Couleurs, étoiles et mods : reprendre `star_color`, `star_ink`, `map_panel::pill` et les couleurs de mods de `mod_picker`.

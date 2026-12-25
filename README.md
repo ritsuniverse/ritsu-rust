@@ -108,7 +108,8 @@ Voir aussi « Recherche globale » plus bas pour ouvrir et parcourir la palette.
 - **/queue add**, **/queue next**, **/queue up**, **/queue down**, **/queue remove** gèrent la file. **/mods** cherche une combinaison de mods, **/mods load** un préréglage. **/profiler continuous** démarre une capture et **/profiler stop** l’arrête.
 - **/import replay** reprend l’import de dossier JSON Ritsu. **/watch replay** ouvre un fichier OSR ou ORR. **/map find** recherche un titre ou un identifiant de set dans la bibliothèque.
 - Dans la recherche, **Ctrl+Alt gauche** ouvre les suggestions de filtres. Essayer `lastplayed<7d`. Les menus de tri, de groupe et de collection proposent les épingles et l’ordre manuel, alphabétique ou par fréquence.
-- **Alt + molette** règle le volume général du profil. Sur le menu principal, la molette seule suffit. Le premier cran agit immédiatement. Ctrl + molette et AltGr ne changent pas le volume.
+- **Alt + molette** affiche les quatre volumes à gauche de l’écran : général, musique, effets, hitsounds. Le premier cran les montre seulement, les suivants règlent celui qui est choisi. La molette seule suffit sur le menu principal, en jeu, pendant le chargement d’une map et dans Song Select hors de la liste. Au-dessus du bouton de musique, elle règle le volume général.
+- **Alt + haut / bas** fait de même au clavier, **Alt + gauche / droite** change de volume tant qu’ils sont affichés, **Ctrl + F4** coupe le son. Chaque volume a sa sourdine, qui ne change pas sa valeur et n’est pas enregistrée. À la souris, survoler un cadran le choisit et le faire glisser vers le haut l’augmente. Ctrl + molette et AltGr ne changent pas le volume.
 
 ## Phase 3.11 · Création locale
 
@@ -285,7 +286,7 @@ Ouvrir **Settings** avec **Ctrl+O** ou la roue dentée. Le volet se superpose au
 - **Replays** permet un import explicite des fichiers v2 ou v3 au format JSON d’un dossier, sans écraser d’enregistrement existant. Le contrôle de format ne certifie pas les scores. La vérification contre la map a lieu à la lecture. L’export prend toutes les dernières parties par difficulté ou les 50 meilleurs scores parmi celles-ci, sans classement PP.
 - **General** écrit un diagnostic local sans identifiants. **Menus** contrôle l’animation du fond, la parallaxe de l’accueil, les conseils, la barre automatique, le flou de sélection et le tirage aléatoire par difficulté ou set.
 - **Maintenance** relance le calcul des difficultés. Après confirmation, la réinitialisation des offsets déplace les fichiers du profil dans une sauvegarde locale. Le dossier lié reste en lecture seule.
-- **Audio** propose volume général, volume hors focus et aperçu des morceaux. **Graphics** propose l’échelle de l’interface et la résolution de fenêtre. La disponibilité du confinement du curseur dépend de la plateforme.
+- **Audio** propose volume général, volume hors focus et aperçu des morceaux. Les volumes s’entendent pendant le réglage, avant **Apply**. Un nouveau profil commence à 60 % pour chacun et à 25 % quand la fenêtre est inactive, comme le client C#. Les profils existants gardent leurs valeurs. **Graphics** propose l’échelle de l’interface et la résolution de fenêtre. La disponibilité du confinement du curseur dépend de la plateforme.
 
 Voir [l’inventaire par rapport au C#](docs/settings-parity.md) pour les limites. La recherche reconnaît aussi quelques termes français, dont « touches », « écran », « profils » et « flou ».
 

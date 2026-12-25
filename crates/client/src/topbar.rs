@@ -172,33 +172,6 @@ pub(super) fn bar_rect(screen: Rect, h: f32, p: Placement) -> Rect {
     Rect::from_min_size(screen.min + vec2(x, y), vec2(width, h))
 }
 
-/// Where the volume is written: under the music button, for this frame.
-fn anchor_id() -> Id {
-    Id::new("ritsu-topbar-volume")
-}
-
-/// Says the new volume for a moment after a change, `age` seconds ago. Called
-/// after the screen, whatever it is.
-pub fn volume_bubble(ctx: &Context, volume: f32, muted: bool, age: f32) {
-    const STAYS: f32 = 1.2;
-    if age > STAYS + 0.2 {
-        return;
-    }
-    let pass = ctx.cumulative_pass_nr();
-    let anchor = ctx
-        .data(|d| d.get_temp::<(u64, Rect)>(anchor_id()))
-        .filter(|(seen, _)| *seen == pass)
-        .map(|(_, rect)| rect);
-    draw::bubble(
-        ctx,
-        unit(ctx.screen_rect()),
-        anchor,
-        volume,
-        muted,
-        1. - ((age - STAYS) / 0.2).clamp(0., 1.),
-    );
-}
-
 /// For screens of their own: settings, main menu and Song Select only.
 pub(crate) fn show(ctx: &Context, current: Destination, enabled: bool) -> Destination {
     let mut state = begin(ctx, current, enabled);
@@ -272,13 +245,9 @@ fn bar(
             draw::bar(ui, bounds, state, current, enabled, full, hit);
         });
     ctx.move_to_top(egui::LayerId::new(Order::Middle, Id::new("ritsu-topbar")));
-    let pass = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| {
-        d.insert_temp(anchor_id(), (pass, hit.music));
-        if hit.over_music {
-            d.insert_temp(crate::wheel_id(), pass);
-        }
-    });
+    if hit.over_music {
+        crate::let_wheel_set_volume(ctx, crate::Wheel::Master);
+    }
     bounds.bottom()
 }
 
@@ -514,6 +483,7 @@ impl crate::Client {
         };
         match follow {
             Follow::Retry(sets) => self.download(sets),
+            Follow::Volume => self.restore_volume(),
             Follow::Play(set) => match row(&set) {
                 Some(row) => {
                     self.reveal_difficulty(row);

@@ -21,6 +21,8 @@ pub(crate) enum About {
         sets: Vec<Download>,
         reason: String,
     },
+    /// The volume is too low to hear the music.
+    Silence,
 }
 
 pub(crate) struct Notice {
@@ -43,6 +45,7 @@ pub(crate) enum Follow {
     Play(String),
     Show(String),
     Retry(Vec<Download>),
+    Volume,
 }
 
 /// A download on its way. Without a part done, it waits for its turn.
@@ -232,6 +235,10 @@ impl Notices {
         }
         self.toasts.retain(|t| !t.leaving || t.left > 0.);
     }
+    /// The pointer is on a card of the corner.
+    pub fn over(&self) -> bool {
+        self.hovered.is_some()
+    }
     /// Seconds before something changes by itself in the corner.
     pub fn pause(&self, now: f64) -> Option<f32> {
         let release = self.release.map(|due| (due - now) as f32);
@@ -293,5 +300,6 @@ pub(crate) fn follow(about: &About) -> Option<Follow> {
             })
         }
         About::Failed { sets, .. } => Some(Follow::Retry(sets.clone())),
+        About::Silence => Some(Follow::Volume),
     }
 }
