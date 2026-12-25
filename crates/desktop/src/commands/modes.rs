@@ -75,7 +75,7 @@ impl App {
                 .push(("Reset · NM".into(), Choice::Run("mods", "NM".into())));
             for &(bit, n) in mode_launch::mods(mode) {
                 let combo = label(mode, mode_launch::toggle(mode, self.mode_bits(), bit));
-                r.rows.push((format!("{n} → {combo}"), Choice::Toggle(bit)));
+                r.rows.push((format!("{n} ➡ {combo}"), Choice::Toggle(bit)));
             }
             return Ok(Some(r));
         }

@@ -52,7 +52,7 @@ fn projection(book: &Book, id: &str, amount: f64, reach: bool) -> Result<String,
         ))
     } else {
         Ok(format!(
-            "Assuming an eligible play · {:.2} → {:.2} pp",
+            "Assuming an eligible play · {:.2} ➡ {:.2} pp",
             summary.pp,
             total(amount)
         ))
@@ -533,7 +533,7 @@ mod tests {
         });
         assert!(projection(&book, "a", 80., false)
             .unwrap()
-            .contains("102.08 → 102.08"));
+            .contains("102.08 ➡ 102.08"));
         assert!(projection(&book, "a", f64::NAN, false).is_err());
     }
 }

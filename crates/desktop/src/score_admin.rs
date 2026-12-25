@@ -258,7 +258,7 @@ impl App {
         if let Some((index, id, name)) = state.transfer.clone() {
             ui.heading("Transfer local score");
             if let Some(p) = self.ui.command_book().plays.get(index) {
-                ui.label(format!("{} · {} → {name}", p.title, p.score));
+                ui.label(format!("{} · {} ➡ {name}", p.title, p.score));
                 ui.label("Move this entry between profile histories and copy its replay. The original replay and local map record stay on disk. A backup of both histories is kept.");
                 if ui.button("Confirm transfer").clicked() {
                     state.transfer = None;
@@ -293,7 +293,7 @@ impl App {
             for &(i, pp, _) in preview.changes.iter().take(5) {
                 let p = &preview.original.plays[i];
                 let old = p.pp.map_or_else(|| "—".into(), |x| format!("{x:.2}"));
-                ui.label(format!("{} · {} · {old} → {pp:.2} pp", p.title, label(p)));
+                ui.label(format!("{} · {} · {old} ➡ {pp:.2} pp", p.title, label(p)));
             }
             let apply = !preview.changes.is_empty()
                 && ui.button("Apply all calculated estimates").clicked();

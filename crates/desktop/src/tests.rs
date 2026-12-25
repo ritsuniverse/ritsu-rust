@@ -1017,3 +1017,155 @@ fn session_survives_restart_without_applying_to_another_profile() {
     first.session_command("load", "Restart").unwrap();
     assert!(first.config.active("HD"));
 }
+
+/// Appearance as the player sees it, driven with the mouse.
+struct Appearance {
+    app: App,
+    ctx: Context,
+    audio: Audio,
+    time: f64,
+}
+
+impl Appearance {
+    fn open(root: PathBuf) -> Self {
+        let mut app = App::new(root, None).unwrap();
+        app.ui.open_settings(&app.settings);
+        assert!(app.ui.select_settings_category("Appearance"));
+        Self {
+            app,
+            ctx: Context::default(),
+            audio: Audio::default(),
+            time: 0.,
+        }
+    }
+
+    /// Draws one frame. Returns its labels, with the middle of each.
+    fn frame(&mut self, events: Vec<Event>) -> Vec<(String, egui::Pos2)> {
+        self.time += 0.35;
+        let size = egui::vec2(1600., 900.);
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            focused: true,
+            time: Some(self.time),
+            events,
+            ..Default::default()
+        };
+        let (app, audio) = (&mut self.app, &mut self.audio);
+        let output = self.ctx.run(raw, |ctx| app.frame(ctx, audio));
+        let text = |s: egui::epaint::ClippedShape| match s.shape {
+            egui::Shape::Text(t) => {
+                Some((t.galley.text().to_owned(), t.pos + t.galley.size() * 0.5))
+            }
+            _ => None,
+        };
+        output.shapes.into_iter().filter_map(text).collect()
+    }
+
+    fn labels(&mut self) -> Vec<(String, egui::Pos2)> {
+        for _ in 0..3 {
+            self.frame(vec![]);
+        }
+        self.frame(vec![])
+    }
+
+    fn click(&mut self, label: &str) {
+        let labels = self.labels();
+        let pos = labels
+            .iter()
+            .rfind(|(text, _)| text == label)
+            .unwrap_or_else(|| panic!("Missing {label} from {labels:?}"))
+            .1;
+        for pressed in [true, false] {
+            self.frame(vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]);
+        }
+    }
+
+    fn says(&mut self, part: &str) -> bool {
+        self.labels().iter().any(|(text, _)| text.contains(part))
+    }
+}
+
+fn skin_folder(path: &std::path::Path) {
+    std::fs::create_dir_all(path).unwrap();
+    std::fs::write(path.join("skin.ini"), b"[General]\nName: Example\n").unwrap();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([50, 230, 120, 255]))
+        .save(path.join("cursor.png"))
+        .unwrap();
+}
+
+#[test]
+fn another_skin_can_be_chosen_when_the_current_one_is_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let root = dir.path().join("local-001");
+    drop(App::new(root.clone(), None).unwrap());
+    let next = files.path().join("Second");
+    skin_folder(&next);
+    workshop::select_skin(&root, Some(&next)).unwrap();
+    workshop::select_skin(&root, Some(&files.path().join("gone.osk"))).unwrap();
+    let mut page = Appearance::open(root.clone());
+    // The player learns which one is missing.
+    let error = page.app.error.clone().unwrap();
+    assert!(error.contains("gone.osk"), "{error}");
+    page.click("Current skin");
+    page.click("Second");
+    page.frame(vec![]);
+    assert_eq!(page.app.skin_source.as_ref(), Some(&next));
+    assert_eq!(page.app.error, None);
+    assert_eq!(App::new(root, None).unwrap().skin_source, Some(next));
+}
+
+#[test]
+fn a_skin_that_cannot_be_used_says_why_and_keeps_the_current_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let root = dir.path().join("local-001");
+    drop(App::new(root.clone(), None).unwrap());
+    let (good, broken) = (files.path().join("Good"), files.path().join("Broken.osk"));
+    skin_folder(&good);
+    std::fs::write(&broken, b"not an archive").unwrap();
+    workshop::select_skin(&root, Some(&broken)).unwrap();
+    workshop::select_skin(&root, Some(&good)).unwrap();
+    let mut page = Appearance::open(root);
+    page.click("Current skin");
+    page.click("Broken");
+    assert!(
+        page.says("Broken.osk was not loaded."),
+        "{:?}",
+        page.labels()
+    );
+    assert!(page.app.ui.settings_open());
+    assert_eq!(page.app.skin_source, Some(good));
+}
+
+#[test]
+fn the_skins_of_osu_stable_are_offered_until_they_are_listed() {
+    const OFFER: &str = "Add my osu!stable skins";
+    let dir = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let stable = files.path().join("Skins");
+    skin_folder(&stable.join("First"));
+    skin_folder(&stable.join("Second"));
+    let mut page = Appearance::open(dir.path().join("local-001"));
+    page.app.stable_skins = None;
+    page.app.skins_ready = false;
+    assert!(!page.says(OFFER));
+    page.app.stable_skins = Some(stable.clone());
+    page.app.skins_ready = false;
+    page.click(OFFER);
+    assert!(!page.says(OFFER));
+    // Nothing changes before the player chooses one.
+    assert_eq!(page.app.skin_source, None);
+    page.click("Current skin");
+    page.click("Second");
+    page.frame(vec![]);
+    assert_eq!(page.app.skin_source, Some(stable.join("Second")));
+}

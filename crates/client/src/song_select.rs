@@ -1149,9 +1149,9 @@ impl Client {
             r(436., 108., 135., 32.)
         };
         let scope = if self.song.all_profiles {
-            "All profiles   ·   Best scores   ▾"
+            "All profiles   ·   Best scores   ⏷"
         } else {
-            "Current profile   ·   Best score   ▾"
+            "Current profile   ·   Best score   ⏷"
         };
         let best = self.best_record(map.best);
         let archived = best.filter(|&index| self.settings.local.book.plays[index].replay.is_some());

@@ -21,15 +21,20 @@ pub(super) struct Wizard {
     draft: Settings,
 }
 
+/// Where osu!stable keeps its skins, when it is installed in its usual place.
+pub fn stable_skins() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .map(|dir| dir.join("osu!").join("Skins"))
+        .filter(|dir| dir.is_dir())
+}
+
 impl SettingsPanel {
     pub(crate) fn begin_setup(&mut self, first_run: bool) {
         let Some(draft) = self.draft.as_deref() else {
             return;
         };
-        let stable = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .map(|dir| dir.join("osu!").join("Skins"))
-            .filter(|dir| dir.is_dir());
+        let stable = stable_skins();
         self.wizard = Some(Wizard {
             first_run,
             page: 0,

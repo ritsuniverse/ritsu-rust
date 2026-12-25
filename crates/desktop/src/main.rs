@@ -110,6 +110,8 @@ struct App {
     ratings_dirty: Option<std::time::Instant>,
     workshop: Option<workshop::Session>,
     skins_ready: bool,
+    /// Skins of an osu!stable installation found on this computer.
+    stable_skins: Option<PathBuf>,
     skin_source: Option<PathBuf>,
     comparison: comparison::Comparison,
     monitor: monitor::Monitor,
@@ -135,6 +137,12 @@ struct App {
     normal_speed: Option<f64>,
     error: Option<String>,
 }
+/// Which skin failed, then why.
+fn skin_error(path: Option<&std::path::Path>, reason: &str) -> String {
+    let name = path.and_then(|p| p.file_name()).unwrap_or_default();
+    format!("{} was not loaded. {reason}", name.to_string_lossy())
+}
+
 impl App {
     fn new(dir: PathBuf, folder: Option<PathBuf>) -> Result<Self, String> {
         preferences::check_directory(&dir)?;
@@ -166,8 +174,8 @@ impl App {
             Err(e) => {
                 error = Some(format!("Using original graphics. {e}"));
                 if let Err(e) = ui.set_skin(skin_source.as_deref()) {
-                    skin_source = None;
-                    error = Some(format!("Skin unavailable. Using Argon. {e}"));
+                    let lost = skin_source.take();
+                    error = Some(format!("{} Using Argon.", skin_error(lost.as_deref(), &e)));
                 }
             }
         }
@@ -193,6 +201,7 @@ impl App {
             transfer: None,
             workshop: None,
             skins_ready: false,
+            stable_skins: ritsu_client::stable_skins(),
             skin_source,
             comparison: Default::default(),
             monitor: monitor::Monitor::default(),
@@ -470,7 +479,18 @@ impl App {
             }
             Action::Skin(path) => {
                 self.skins_ready = false;
-                let visuals = workshop::saved_visuals(&self.lib.dir, path.as_deref())?;
+                let visuals = match workshop::saved_visuals(&self.lib.dir, path.as_deref()) {
+                    Ok(visuals) => visuals,
+                    Err(e) => {
+                        let message = skin_error(path.as_deref(), &e);
+                        if !self.ui.settings_open() {
+                            return Err(message);
+                        }
+                        // The page says it, and the current skin stays.
+                        self.ui.settings_message(message);
+                        return Ok(());
+                    }
+                };
                 if let Some(p) = path.as_deref() {
                     workshop::edit_label(&self.lib.dir, p, &Action::Skin(None))?;
                 }
@@ -918,6 +938,12 @@ impl App {
             action
         }
     }
+    fn list_skins(&mut self) {
+        let choices = workshop::choices(&self.lib.dir, self.skin_source.as_deref());
+        let more = self.stable_skins.clone();
+        let more = more.filter(|dir| !choices.iter().any(|skin| skin.path.starts_with(dir)));
+        self.ui.set_skin_choices(choices, more);
+    }
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
         use ritsu_client::shortcuts::{self, Command as Cmd};
         shortcuts::install(ctx, &self.settings);
@@ -1011,10 +1037,7 @@ impl App {
         if !self.ui.settings_open() {
             self.skins_ready = false;
         } else if !self.skins_ready {
-            self.ui.set_skin_choices(workshop::choices(
-                &self.lib.dir,
-                self.skin_source.as_deref(),
-            ));
+            self.list_skins();
             self.skins_ready = true;
         }
         if self.transfer.as_ref().is_some_and(|job| job.is_finished()) {

@@ -15,6 +15,7 @@ mod modes;
 mod overlay;
 mod precalc;
 mod setup;
+pub use setup::stable_skins;
 pub mod shortcuts;
 mod tablet;
 #[derive(Default)]
@@ -29,6 +30,7 @@ pub(super) struct SettingsPanel {
     search: String,
     pub skin: String,
     pub skins: Vec<ritsu_contracts::SkinChoice>,
+    pub more_skins: Option<std::path::PathBuf>,
     pub manage: bool,
     wizard: Option<setup::Wizard>,
     pub can_manage: bool,
@@ -382,6 +384,7 @@ impl SettingsPanel {
                             Category::Appearance => {
                                 let library = appearance::Library {
                                     skins: &self.skins,
+                                    more: self.more_skins.as_deref(),
                                     name: &self.skin,
                                     manage: self.can_manage,
                                     map: self.status.map_available,

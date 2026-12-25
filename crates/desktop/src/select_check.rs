@@ -113,11 +113,8 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     }) {
         app.ui.set_skin(Some(Path::new(&skin)))?;
         app.skin_source = Some(skin.into());
-        app.ui.set_skin_choices(crate::workshop::choices(
-            &app.lib.dir,
-            app.skin_source.as_deref(),
-        ));
     }
+    app.list_skins();
     let settings_check = std::env::args_os()
         .nth(4)
         .is_some_and(|s| s == "--settings");
@@ -256,6 +253,10 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                     _ => None,
                 });
                 input.events.clear();
+                // The player's own mouse must not change the captures.
+                if !hover {
+                    input.pointer = Default::default();
+                }
                 shot
             });
             if let Some(image) = captured.filter(|_| waiting) {

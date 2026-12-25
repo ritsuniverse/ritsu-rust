@@ -2,6 +2,19 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Skins et comparaison avec la 3.16 · 25 décembre 2026
+
+> Auteur : claude
+
+- Le changement de skin fonctionnait encore, avec Argon, WhiteCat et les modes standard, Taiko et Mania. Dans le profil de Nathan, le skin choisi avait été déplacé et la liste ne contenait plus qu’un autre skin.
+- Appearance propose **Add my osu!stable skins** tant que les skins de l’installation osu!stable détectée ne sont pas dans la liste. Seuls les chemins sont enregistrés, le skin actif ne change pas.
+- Un skin illisible ou disparu est nommé, avec la raison. Dans les réglages, le message s’affiche sous Current skin et le skin actif reste en place.
+- Cinq symboles absents de la police des anciens écrans (flèches, triangles) s’affichaient en carrés, déjà en 3.16. Remplacés, avec un test.
+- Comparaison avec `codex/mvp-3.16` : chaque écran garde au moins un accès. 11 tests de 3.16 n’existent plus sous le même nom, surtout ceux du menu, de la barre et des notifications refaits. 94 lignes grisées dans les réglages contre 96 : langue et maintien pour quitter ont été portés, aucune ligne active n’a été perdue.
+- Anciens écrans revus en capture (Vulkan, 1280 × 720) : réglages, pause, échec, mods, résultats, Ranked, file, collections, catalogue, assistant. `--self-test-select` ignore désormais la vraie souris.
+- 781 tests réussis, 14 ignorés, Clippy strict et format validés.
+- Non fait : lire les skins stockés par osu!lazer. DX11 et les ateliers non revus.
+
 ## 4.2 · Netteté et icônes · 25 décembre 2026
 
 > Auteur : claude

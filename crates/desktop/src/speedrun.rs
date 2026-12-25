@@ -210,10 +210,10 @@ impl Timer {
                 Total::Ready(pp) => {
                     let rank = ranks::estimate(rank_name(mode), pp)
                         .map_or_else(String::new, |n| format!(" · ≈ #{n}"));
-                    format!("{pp:.2}pp{rank} → ")
+                    format!("{pp:.2}pp{rank} ➡ ")
                 }
-                Total::Unavailable => "PP unavailable → ".into(),
-                _ => "Reading PP… → ".into(),
+                Total::Unavailable => "PP unavailable ➡ ".into(),
+                _ => "Reading PP… ➡ ".into(),
             }
         };
         Some(format!(

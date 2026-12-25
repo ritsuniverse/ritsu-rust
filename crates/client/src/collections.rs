@@ -427,7 +427,7 @@ impl Manager {
                             if branch && filter.is_empty() {
                                 let closed = self.collapsed.contains(&id);
                                 if ui
-                                    .small_button(if closed { "▶" } else { "▼" })
+                                    .small_button(if closed { "⏵" } else { "⏷" })
                                     .on_hover_text(if closed {
                                         "Expand folder"
                                     } else {

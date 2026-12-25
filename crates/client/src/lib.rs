@@ -77,7 +77,7 @@ pub mod results;
 mod scene;
 mod score_details;
 mod settings;
-pub use settings::shortcuts;
+pub use settings::{shortcuts, stable_skins};
 mod skin;
 pub use skin::select as select_skin;
 mod media;
@@ -455,8 +455,14 @@ impl Client {
     pub fn settings_transition(&mut self, ctx: &Context) {
         self.settings.closing(ctx);
     }
-    pub fn set_skin_choices(&mut self, skins: Vec<ritsu_contracts::SkinChoice>) {
+    /// `more` is a folder of skins to offer besides these.
+    pub fn set_skin_choices(
+        &mut self,
+        skins: Vec<ritsu_contracts::SkinChoice>,
+        more: Option<std::path::PathBuf>,
+    ) {
         self.settings.skins = skins;
+        self.settings.more_skins = more;
     }
     pub fn settings_open(&self) -> bool {
         self.settings.is_open()
@@ -722,7 +728,7 @@ fn empty_library(ui: &mut Ui, view: &View<'_>) {
         ui.label(RichText::new("No beatmaps available").size(28.0).strong());
         ui.colored_label(
             SECONDARY,
-            "Refresh or manage the linked folder in Settings → Library.",
+            "Refresh or manage the linked folder in Settings ➡ Library.",
         );
         return;
     }
@@ -829,6 +835,18 @@ mod tests {
                 assert_eq!(ritsu_lang::tr("menu.play"), play, "{code}");
             }
         });
+    }
+
+    #[test]
+    fn symbols_of_the_older_screens_exist_in_their_font() {
+        let ctx = Context::default();
+        let _ = ctx.run(Default::default(), |_| {});
+        let font = egui::FontId::proportional(14.);
+        let missing: String = "★☆♥♡⬆⬇➡⏷⏵↗≈…—–−•›‹∞"
+            .chars()
+            .filter(|c| !ctx.fonts(|f| f.has_glyph(&font, *c)))
+            .collect();
+        assert_eq!(missing, "");
     }
 
     #[test]

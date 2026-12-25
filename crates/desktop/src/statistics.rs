@@ -448,7 +448,7 @@ fn chart(ui: &mut Ui, series: &[(u64, f64)], bars: bool) {
         format!("{value:.2} pp")
     };
     ui.small(format!(
-        "{}   →   {}     ·     {}  {value}",
+        "{}   ➡   {}     ·     {}  {value}",
         stamp(series[0].0),
         stamp(series[series.len() - 1].0),
         stamp(day)

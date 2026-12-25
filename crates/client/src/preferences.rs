@@ -119,7 +119,7 @@ impl Local {
                 ui.selectable_value(&mut s.drain_playtime, false, "Map length");
                 ui.selectable_value(&mut s.drain_playtime, true, "Drain length");
             });
-            ui.weak("Calculate in Profile → Statistics. Drain length excludes breaks.");
+            ui.weak("Calculate in Profile ➡ Statistics. Drain length excludes breaks.");
             if let Some(picture) = self.picture.take() {
                 self.texture = Some(ui.ctx().load_texture(
                     "profile-picture",

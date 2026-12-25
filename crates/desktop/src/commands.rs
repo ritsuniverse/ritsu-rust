@@ -312,7 +312,7 @@ impl Palette {
                             }
                         }
                     });
-                ui.weak("↑ ↓ Select    Tab Complete    Enter Run    Esc Back");
+                ui.weak("⬆ ⬇ Select    Tab Complete    Enter Run    Esc Back");
             });
         if response.backdrop_response.clicked() {
             self.open = false;

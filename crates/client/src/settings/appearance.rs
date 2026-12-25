@@ -5,13 +5,15 @@ use super::{interface, overlay};
 use crate::preferences::Local;
 use crate::theme::TEXT;
 use egui::{Id, Ui};
-use ritsu_contracts::{Action, Settings, SkinChoice};
-use std::path::PathBuf;
+use ritsu_contracts::{Action, LocalAction, Settings, SkinChoice};
+use std::path::{Path, PathBuf};
 
 const ARGON: &str = "Argon (built-in)";
 
 pub(super) struct Library<'a> {
     pub skins: &'a [SkinChoice],
+    /// osu!stable folder whose skins are not listed yet.
+    pub more: Option<&'a Path>,
     /// Loaded skin, empty for Argon. It may not be in the library yet.
     pub name: &'a str,
     pub manage: bool,
@@ -172,6 +174,15 @@ impl Page {
         });
         if !argon && form::revert(ui, row, "Current skin") {
             *command = Action::Skin(None);
+        }
+        if let Some(folder) = lib.more {
+            if form::buttons(ui, &[("Add my osu!stable skins", Tone::Main, None)]).is_some() {
+                *command = Action::Local(LocalAction::IndexSkins(folder.to_owned()));
+            }
+            ui.colored_label(
+                overlay::MUTED,
+                "Lists them here. The files stay where they are.",
+            );
         }
         // Argon and skins outside the library have nothing to rename or remove.
         let Some(skin) = active else {

@@ -242,7 +242,7 @@ impl App {
                                     for (index, (id, name)) in list.iter().enumerate() {
                                         ui.horizontal(|ui| {
                                             if ui
-                                                .add_enabled(index > 0, egui::Button::new("↑"))
+                                                .add_enabled(index > 0, egui::Button::new("⬆"))
                                                 .clicked()
                                             {
                                                 reorder = Some((index, index - 1));
@@ -250,7 +250,7 @@ impl App {
                                             if ui
                                                 .add_enabled(
                                                     index + 1 < list.len(),
-                                                    egui::Button::new("↓"),
+                                                    egui::Button::new("⬇"),
                                                 )
                                                 .clicked()
                                             {

@@ -171,7 +171,7 @@ impl MenuOrder {
                                 changed = true;
                             }
                             if self.mode == Mode::Manual {
-                                for (m, arrow) in [(n.wrapping_sub(1), "↑"), (n + 1, "↓")] {
+                                for (m, arrow) in [(n.wrapping_sub(1), "⬆"), (n + 1, "⬇")] {
                                     let enabled = rows
                                         .get(m)
                                         .is_some_and(|row| self.pinned.contains(&row.0) == pinned);
