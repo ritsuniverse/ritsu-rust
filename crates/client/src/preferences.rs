@@ -114,6 +114,7 @@ impl Local {
     fn details(&mut self, ui: &mut Ui, s: &mut Settings, command: &mut Action) {
         let edit = |e| Action::Local(LocalAction::ProfileEdit(e));
         part(ui, "Statistics & PP", |ui| {
+            crate::settings::reach(ui, "Local profile playtime method");
             ui.label("Local profile playtime method");
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut s.drain_playtime, false, "Map length");

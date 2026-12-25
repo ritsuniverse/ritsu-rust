@@ -80,8 +80,62 @@ pub const WAND: Drawing = Drawing::full("M21.64 3.64l-1.28-1.28a1.21 1.21 0 0 0-
 pub const BULB: Drawing = Drawing::full(
     "M9 14c-.2-1-.8-1.8-1.5-2.5C6.2 10.2 6 9 6 8a6 6 0 0 1 12 0c0 1.3-.5 2.6-1.5 3.5-.8.7-1.3 1.5-1.5 2.5ZM9 18h6M10 22h4",
 );
+pub const CHART: Drawing = Drawing::full("M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3");
+pub const CALCULATOR: Drawing =
+    Drawing::full("M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-16a2 2 0 0 1 2-2Z")
+        .cut("M8 6.5h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1");
+pub const HEART: Drawing = Drawing::full(
+    "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
+);
+pub const CLOCK: Drawing = Drawing::line("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM12 6v6l4 2");
+pub const TROPHY: Drawing = Drawing::full(
+    "M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z",
+);
+pub const STAR: Drawing = Drawing::full(
+    "M12 2.4l2.85 6.1 6.65.85-4.9 4.6 1.3 6.65L12 17.3l-5.9 3.3 1.3-6.65-4.9-4.6 6.65-.85Z",
+);
+pub const RETRY: Drawing =
+    Drawing::full("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5");
+pub const SMART: Drawing = Drawing::full(
+    "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14Z",
+);
+/// Half of it is full.
+pub const MODS: Drawing = Drawing::full("M12 3a9 9 0 0 0 0 18ZM12 3a9 9 0 0 1 0 18");
+/// A hit circle.
+pub const TARGET: Drawing = Drawing::line(
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
+);
+pub const METRONOME: Drawing = Drawing::line("M9 3h6l4 18h-14ZM6.5 15h11M12 15l6-8");
+pub const UNDO: Drawing = Drawing::full("M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11");
+pub const DOTS: Drawing = Drawing::full(
+    "M5 11.4a.6.6 0 1 0 0 1.2 .6.6 0 0 0 0-1.2ZM12 11.4a.6.6 0 1 0 0 1.2 .6.6 0 0 0 0-1.2ZM19 11.4a.6.6 0 1 0 0 1.2 .6.6 0 0 0 0-1.2Z",
+);
+pub const DOWN: Drawing = Drawing::full("M12 5v14M19 12l-7 7-7-7");
+pub const UP: Drawing = Drawing::full("M12 19V5M5 12l7-7 7 7");
+pub const CHAT: Drawing =
+    Drawing::full("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z");
+pub const KEYBOARD: Drawing =
+    Drawing::full("M4 4.5h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-16a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z")
+        .cut("M7 9h.1M12 9h.1M17 9h.1M7.5 15h9");
 #[cfg(test)]
 const ALL: &[Drawing] = &[
+    CHART,
+    CALCULATOR,
+    HEART,
+    CLOCK,
+    TROPHY,
+    STAR,
+    RETRY,
+    SMART,
+    MODS,
+    TARGET,
+    METRONOME,
+    UNDO,
+    DOTS,
+    DOWN,
+    UP,
+    CHAT,
+    KEYBOARD,
     GEAR,
     BACK,
     FOLDER,

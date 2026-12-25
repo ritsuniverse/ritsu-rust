@@ -1430,6 +1430,7 @@ impl App {
     }
 }
 mod bar_check;
+mod find_check;
 mod menu_check;
 mod screen_check;
 mod select_check;
@@ -1447,6 +1448,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-bar") {
         return bar_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-find") {
+        return find_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );

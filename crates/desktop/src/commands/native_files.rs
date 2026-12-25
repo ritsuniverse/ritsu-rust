@@ -1,5 +1,7 @@
 use super::*;
+use ritsu_client::finder::Icon;
 use ritsu_contracts::profiles::Ruleset;
+use ritsu_framework::ui::drawing;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
@@ -56,18 +58,50 @@ fn validate(list: &[Preset]) -> Result<(), String> {
     Ok(())
 }
 impl App {
+    fn preset_file(&self) -> std::path::PathBuf {
+        self.lib.dir.join("mode-presets-v1.json")
+    }
+    fn read_presets(&self) -> Result<Vec<Preset>, String> {
+        let path = self.preset_file();
+        if path.try_exists().map_err(|e| e.to_string())? {
+            load(&path)
+        } else {
+            Ok(vec![])
+        }
+    }
+    /// The presets of this mode, to load or delete one.
+    pub(super) fn preset_rows(&self, mode: Ruleset, name: &'static str) -> Result<Report, String> {
+        let delete = name == "mods delete";
+        let list = self.read_presets()?.into_iter();
+        let rows = list.filter(|p| p.mode == mode).map(|p| {
+            let codes = p.mods.split(' ').filter(|code| *code != "NM");
+            let row = Row {
+                chips: codes.map(Into::into).collect(),
+                value: format!("{:.2}×", p.rate),
+                icon: Icon::Drawing(if delete {
+                    drawing::TRASH
+                } else {
+                    drawing::MODS
+                }),
+                sure: delete,
+                keep: delete,
+                ..Row::new("preset", &p.name)
+            };
+            (row, Choice::Run(name, p.name))
+        });
+        Ok(Report {
+            rows: rows.collect(),
+            ..Default::default()
+        })
+    }
     pub(super) fn mode_presets(
         &mut self,
         mode: Ruleset,
         name: &'static str,
         arg: &str,
     ) -> Result<Option<Report>, String> {
-        let path = self.lib.dir.join("mode-presets-v1.json");
-        let mut list = if path.try_exists().map_err(|e| e.to_string())? {
-            load(&path)?
-        } else {
-            Vec::new()
-        };
+        let path = self.preset_file();
+        let mut list = self.read_presets()?;
         let found = list
             .iter()
             .position(|p| p.mode == mode && p.name.to_lowercase() == arg.to_lowercase());
@@ -114,21 +148,7 @@ impl App {
                 format!("Imported {} presets", list.len() - before)
             }
             _ => {
-                let Some(i) = found else {
-                    let mut r = Report {
-                        title: format!("{mode:?} · /{name}"),
-                        ..Default::default()
-                    };
-                    for p in list.iter().filter(|p| {
-                        p.mode == mode && p.name.to_lowercase().contains(&arg.to_lowercase())
-                    }) {
-                        r.rows.push((
-                            format!("{} · {} · {:.2}×", p.name, p.mods, p.rate),
-                            Choice::Run(name, p.name.clone()),
-                        ))
-                    }
-                    return Ok(Some(r));
-                };
+                let i = found.ok_or("Preset unavailable")?;
                 if name == "mods load" {
                     self.set_mode_config(list[i].bits()?, list[i].rate)?;
                     self.ui.note(format!("Loaded {}", list[i].name));
@@ -257,12 +277,11 @@ mod tests {
         app.set_mode_rate(1.).unwrap();
         app.mode_presets(mode, "mods load", "Test").unwrap();
         assert_eq!(app.mode_rate(), 1.23);
-        assert!(app
-            .mode_presets(Ruleset::Catch, "mods load", "")
-            .unwrap()
-            .unwrap()
-            .rows
-            .is_empty());
+        let rows = |app: &App, mode| app.preset_rows(mode, "mods load").unwrap().rows;
+        assert_eq!(rows(&app, mode)[0].0.value, "1.23×");
+        assert!(rows(&app, Ruleset::Catch).is_empty());
+        app.mode_presets(mode, "mods delete", "Test").unwrap();
+        assert!(rows(&app, mode).is_empty());
     }
     #[test]
     fn native_import_skips_broken_and_duplicate_attempts() {

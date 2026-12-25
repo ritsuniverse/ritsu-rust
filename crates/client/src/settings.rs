@@ -7,12 +7,15 @@ use ritsu_framework::keyboard;
 include!("settings_catalog.rs");
 mod appearance;
 mod devices;
+mod find;
+pub(crate) use find::rows as find_rows;
 mod form;
 mod interface;
 mod twitch;
 use std::sync::Arc;
 mod modes;
 mod overlay;
+pub(crate) use overlay::reach;
 mod precalc;
 mod setup;
 pub use setup::stable_skins;
@@ -374,9 +377,12 @@ impl SettingsPanel {
                                     }
                                 });
                                 part(ui, "Downloads", |ui| {
+                                    overlay::reach(ui, "Beatmap catalogue");
                                     ui.label("Beatmap catalogue");
                                     crate::catalogue::provider(ui, &mut draft.catalogue_source);
+                                    overlay::reach(ui, "Include video when available");
                                     ui.checkbox(&mut draft.catalogue_video, "Include video when available");
+                                    overlay::reach(ui, "Show explicit content in search results");
                                     ui.checkbox(&mut draft.catalogue_explicit, "Show explicit content in search results");
                                     ui.weak("Auto tries Torii first, then Hinai. Videos are stored only.");
                                 });
@@ -409,6 +415,7 @@ impl SettingsPanel {
                     if !(live && self.category == Category::Appearance) {
                         self.local.feedback(ui);
                     }
+                        overlay::end_sections(ui);
                         let mut header = false;
                         for &(title, rows) in self.category.info().3 {
                             let all = query.is_empty()
@@ -605,6 +612,8 @@ fn reset_button(ui: &mut Ui, label: &str) -> bool {
         .clicked()
 }
 pub(super) fn setting_label<T: PartialEq>(ui: &mut Ui, label: &str, value: &mut T, default: T) {
+    // The renderer says which one runs after its name.
+    overlay::reach_pair(ui, label.split("   ·").next().unwrap_or(label));
     ui.horizontal_wrapped(|ui| {
         ui.label(label);
         if *value != default && reset_button(ui, label) {
@@ -613,18 +622,23 @@ pub(super) fn setting_label<T: PartialEq>(ui: &mut Ui, label: &str, value: &mut 
     });
 }
 pub(super) fn toggle_default(ui: &mut Ui, value: &mut bool, default: bool, label: &str) {
+    overlay::reach(ui, label);
     if *value == default {
-        toggle(ui, value, label);
+        switch(ui, value, label);
     } else {
         ui.horizontal(|ui| {
             if reset_button(ui, label) {
                 *value = default;
             }
-            toggle(ui, value, label);
+            switch(ui, value, label);
         });
     }
 }
 pub(super) fn toggle(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Response {
+    overlay::reach(ui, label);
+    switch(ui, current, label)
+}
+fn switch(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Response {
     use egui::{Color32, Rect, Sense, Stroke, StrokeKind, vec2};
     let u = overlay::unit(ui.ctx());
     let width = ui.available_width();

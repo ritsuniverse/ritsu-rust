@@ -565,3 +565,79 @@ mod context_menu {
         assert!(Menu::is_open(&hands.ctx));
     }
 }
+
+#[test]
+fn a_text_field_puts_the_caret_between_its_own_letters() {
+    let ctx = egui::Context::default();
+    let id = Id::new("f");
+    let mut text = String::from("Will iiii");
+    // Slow enough for no double click, which takes the whole word.
+    let mut time = 0.;
+    let mut frame = |events: Vec<Event>| {
+        time += 0.4;
+        let input = egui::RawInput {
+            screen_rect: Some(at(0., 0., 1280., 720.)),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut columns = vec![];
+        let _ = ctx.run(input, |ctx| {
+            let label = Label::new(2.4 * U, egui::Color32::WHITE);
+            columns = label.columns(ctx, &text);
+            let panel = egui::CentralPanel::default().frame(egui::Frame::NONE);
+            panel.show(ctx, |ui| {
+                let field = Field::new("Search").size(2.4).bare().most(12);
+                field.show(ui, id, at(100., 100., 600., 60.), U, &mut text);
+            });
+        });
+        let state = egui::TextEdit::load_state(&ctx, id);
+        let range = state.and_then(|state| state.cursor.char_range());
+        (
+            columns,
+            range.map(|range| range.primary.index),
+            text.clone(),
+        )
+    };
+    let (columns, ..) = frame(vec![]);
+    assert_eq!(columns.len(), 10);
+    // On the letters, then above and under them.
+    for (letter, y) in [
+        (0, 130.),
+        (1, 136.),
+        (5, 124.),
+        (9, 130.),
+        (2, 155.),
+        (6, 103.),
+    ] {
+        let pos = pos2(100.5 + columns[letter], y);
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        frame(vec![Event::PointerMoved(pos)]);
+        frame(vec![button(true)]);
+        assert_eq!(frame(vec![button(false)]).1, Some(letter));
+    }
+    let typed = frame(vec![Event::Text("abcdef".into())]).2;
+    assert_eq!(typed, "Will iabciii");
+}
+
+#[test]
+fn a_list_that_fits_has_no_scroll_bar() {
+    let mut hands = Hands::new();
+    let rect = at(100., 100., 300., 200.);
+    let id = |content: f32| Id::new(content.to_bits());
+    let mut barred = |content: f32| {
+        hands.frame(vec![], |ui: &Ui| {
+            Scroll::default().update(ui, id(content), rect, content, U);
+        });
+        hands.ctx.read_response(id(content).with("bar")).is_some()
+    };
+    assert!(barred(300.));
+    assert!(!barred(200.));
+    // Heights worked out twice may differ by a rounding.
+    assert!(!barred(200.0001));
+}

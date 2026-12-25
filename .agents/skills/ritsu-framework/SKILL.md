@@ -19,6 +19,8 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Bouton, choix visibles, liste déroulante, longue liste, interrupteur, curseur, intervalle, infobulle des écrans 4.0 | [kit](../../../crates/framework/src/ui/kit.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Texte affiché, valeur insérée, pluriel | [ritsu-lang](../../../crates/lang/src/lib.rs) et ses [fichiers par langue](../../../crates/lang/texts) | [Menu](../../../crates/client/src/menu/draw.rs) |
 | Icône | [Drawing](../../../crates/framework/src/ui/drawing.rs) | [Boutons du menu](../../../crates/client/src/menu/draw.rs) |
+| Champ de texte dans la police de Ritsu | [kit::Field](../../../crates/framework/src/ui/kit/field.rs) | [Recherche](../../../crates/client/src/finder/draw.rs), [playlist](../../../crates/client/src/media/player.rs) |
+| Recherche globale : écrans, maps, réglages, commandes | [finder](../../../crates/client/src/finder.rs) | [desktop](../../../crates/desktop/src/commands.rs) |
 | Menu d’actions au clic droit | [kit::Menu, Entry](../../../crates/framework/src/ui/kit/menu.rs) | [Cartes du menu](../../../crates/client/src/menu.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
 | Clic, survol, anneau de focus, Échap | [press](../../../crates/framework/src/ui/press.rs) | [kit](../../../crates/framework/src/ui/kit/button.rs) |

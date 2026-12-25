@@ -2,6 +2,19 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Recherche Ctrl+K · 25 décembre 2026
+
+> Auteur : claude
+
+- Recherche portée depuis l’aperçu validé. Ctrl+K, Ctrl+Maj+P ou le champ de la barre du haut. Écrans, beatmaps, réglages et commandes au clavier, textes en anglais et en français.
+- `client/src/finder` cherche, classe et dessine. `settings/find.rs` recense les réglages : un test compare cette table à ce que chaque page affiche. `desktop/src/commands` répond aux commandes.
+- Un réglage s’ouvre à sa place, surligné un instant. Une commande indisponible donne sa raison. Une suppression demande Entrée deux fois. Les derniers choix sont gardés dans le profil.
+- `/bpm` et `/rate` s’appliquent avec Entrée, sans fenêtre de validation. Les anciens noms de rechange exacts (`/compare`, `/profile compare`…) sont remplacés par la recherche par mots.
+- `kit::Field` écrit dans la police de Ritsu et place le curseur sur ses propres lettres. Corrigé au passage : un clic sous le milieu du texte envoyait le curseur à la fin.
+- Limites : en pause standard, seuls les réglages sont proposés. La pause de Taiko, Catch et Mania n’ouvre pas la recherche. Noms de réglages et certains messages d’erreur en anglais.
+- Capturé avec `--self-test-find` : Vulkan en 1920 × 1080 (anglais et français), DX11 en 1024 × 768. Comparé à l’œil avec l’aperçu. Sur 424 difficultés, l’ouverture et chaque recherche prennent moins de 4 ms, une image 0,7 à 1,5 ms en médiane (RTX 3060 portable).
+- 829 tests réussis, 14 ignorés, Clippy strict et format validés. Pas encore essayé à la main. Commandes des autres modes et pause vues seulement en test sans fenêtre.
+
 ## 4.2 · Skins d’osu!lazer · 25 décembre 2026
 
 > Auteur : claude

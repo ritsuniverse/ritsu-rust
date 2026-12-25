@@ -210,3 +210,17 @@ Pour les captures, suivre [menu_check.rs](../../../../crates/desktop/src/menu_ch
 ```
 
 Faire une passe en Vulkan, une avec `RITSU_RENDERER=dx11` et une en 1024 × 768, puis comparer chaque image avec l’aperçu. Pour le menu, la préparation d’une image reste sous 2 ms en médiane. Les captures ne vérifient ni le son, ni la souris, ni la fermeture : le dire à Nathan.
+
+## Recherche Ctrl+K
+
+| Besoin | Où | À savoir |
+| --- | --- | --- |
+| Nouveau réglage | `PAGES` dans [settings/find.rs](../../../../crates/client/src/settings/find.rs) | Un test échoue tant qu’un réglage affiché manque dans la table |
+| Réglage dessiné à la main | `overlay::reach` avant la ligne, `reach_pair` si le contrôle est sous le nom, `reached` si la ligne peint son propre fond | Sinon la recherche ouvre la page sans aller au réglage |
+| Nouvelle commande | `COMMANDS` dans [commands/list.rs](../../../../crates/desktop/src/commands/list.rs), texte `command.*`, puis `answer` ou `invoke` | `Takes` dit ce qui suit le nom : rien, un choix, une valeur ou une map |
+| Commande impossible maintenant | `unavailable` dans le même fichier | La ligne reste visible avec la raison |
+| Réponse | `Report` : lignes, titre, courbes | Une ligne sans icône prend celle de la commande |
+| Nouvel écran | `Deed` dans [finder/index.rs](../../../../crates/client/src/finder/index.rs), puis `run_found` dans lib.rs | |
+
+- `Field::bare()` retire le cadre quand le panneau est lui-même le champ. `Field` place le curseur d’après `Label::columns` : ne pas dessiner un autre texte par-dessus un `TextEdit`.
+- Rien ne s’applique avant Entrée. Une réponse calculée à chaque lettre ne modifie pas l’état.

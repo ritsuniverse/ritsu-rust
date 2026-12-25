@@ -356,6 +356,11 @@ impl Shape {
     }
 }
 
+pub(crate) fn pill_width(ctx: &egui::Context, u: f32, text: &str, size: f32) -> f32 {
+    let label = Label::new(size * u, TEXT).weight(800).tabular();
+    label.measure(ctx, text).x + 1.7 * u
+}
+
 /// Rounded label starting at a point. Returns its right side.
 pub(crate) fn pill(
     p: &Painter,
@@ -367,7 +372,7 @@ pub(crate) fn pill(
     ink: Color32,
 ) -> f32 {
     let label = Label::new(size * u, ink).weight(800).tabular();
-    let width = label.measure(p.ctx(), text).x + 1.7 * u;
+    let width = pill_width(p.ctx(), u, text, size);
     let height = (size + 0.45) * u;
     let rect = Rect::from_min_size(at - vec2(0., height * 0.5), vec2(width, height));
     Panel::new(fill)
@@ -377,7 +382,7 @@ pub(crate) fn pill(
     rect.right()
 }
 
-fn grade_pill(p: &Painter, at: Pos2, u: f32, grade: &str) {
+pub(crate) fn grade_pill(p: &Painter, at: Pos2, u: f32, grade: &str) {
     let rect = Rect::from_min_size(at - vec2(0., 0.9 * u), vec2(3.6, 1.8) * u);
     let mut ink = Color32::WHITE;
     let fill = |r, g, b| {

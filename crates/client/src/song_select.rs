@@ -22,7 +22,51 @@ pub(super) struct State {
     empty: bool,
     notice: Option<(String, f64)>,
     random_history: std::collections::VecDeque<usize>,
+    /// A random beatmap was asked for from elsewhere.
+    random: bool,
     library: u32,
+}
+impl Client {
+    /// Another beatmap among those listed.
+    fn random_map(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        let pool = &self.search_index.matches;
+        if pool.is_empty() {
+            return;
+        }
+        let mut j = ctx.input(|k| (k.time * 1e6) as usize) % pool.len();
+        if pool[j] == view.selected {
+            j = (j + 1) % pool.len();
+        }
+        if view.settings.random_sets {
+            let mut sets = std::collections::BTreeMap::new();
+            for &idx in pool {
+                let map = &view.maps[idx];
+                let key = map.catalogue.set_id.as_ref().map_or(
+                    (None, &map.artist[..], &map.title[..], &map.creator[..]),
+                    |id| (Some(id), "", "", ""),
+                );
+                sets.entry(key).or_insert(idx);
+            }
+            let pick = sets
+                .values()
+                .nth(ctx.input(|i| (i.time * 1e6) as usize) % sets.len())
+                .copied()
+                .unwrap();
+            *action = Action::Select(if pick == view.selected {
+                sets.values().copied().find(|&v| v != pick).unwrap_or(pick)
+            } else {
+                pick
+            });
+        } else {
+            *action = Action::Select(pool[j]);
+        }
+        if let Action::Select(next) = *action
+            && next != view.selected
+        {
+            self.song.random_history.truncate(63);
+            self.song.random_history.push_front(view.selected);
+        }
+    }
 }
 impl State {
     pub(super) fn changed_mode(&mut self) {
@@ -31,6 +75,12 @@ impl State {
         self.options = false;
         self.last = None;
         self.random_history.clear();
+    }
+    pub(super) fn open_mods(&mut self) {
+        self.mods_open = true;
+    }
+    pub(super) fn ask_random(&mut self) {
+        self.random = true;
     }
     pub(super) fn modal(&self) -> bool {
         self.options || self.mods_open || self.modes
@@ -352,49 +402,13 @@ impl Client {
                         } else {
                             button.show(ui, &kind, area)
                         };
-                    if !blocked && (clicked || enabled && keys && shortcut.pressed(ctx)) {
+                    let asked = i == 1 && std::mem::take(&mut self.song.random);
+                    if !blocked && (clicked || enabled && (asked || keys && shortcut.pressed(ctx)))
+                    {
                         match i {
                             0 => self.song.mods_open = true,
                             1 => {
-                                let pool = &self.search_index.matches;
-                                let mut j = ctx.input(|k| (k.time * 1e6) as usize) % pool.len();
-                                if pool[j] == view.selected {
-                                    j = (j + 1) % pool.len();
-                                }
-                                if view.settings.random_sets {
-                                    let mut sets = std::collections::BTreeMap::new();
-                                    for &idx in pool {
-                                        let map = &view.maps[idx];
-                                        let key = map.catalogue.set_id.as_ref().map_or(
-                                            (
-                                                None,
-                                                &map.artist[..],
-                                                &map.title[..],
-                                                &map.creator[..],
-                                            ),
-                                            |id| (Some(id), "", "", ""),
-                                        );
-                                        sets.entry(key).or_insert(idx);
-                                    }
-                                    let pick = sets
-                                        .values()
-                                        .nth(ctx.input(|i| (i.time * 1e6) as usize) % sets.len())
-                                        .copied()
-                                        .unwrap();
-                                    *action = Action::Select(if pick == view.selected {
-                                        sets.values().copied().find(|&v| v != pick).unwrap_or(pick)
-                                    } else {
-                                        pick
-                                    });
-                                } else {
-                                    *action = Action::Select(pool[j]);
-                                }
-                                if let Action::Select(next) = *action
-                                    && next != view.selected
-                                {
-                                    self.song.random_history.truncate(63);
-                                    self.song.random_history.push_front(view.selected);
-                                }
+                                self.random_map(ctx, view, action);
                             }
                             _ => self.song.options = true,
                         }

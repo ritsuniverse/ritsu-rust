@@ -65,6 +65,7 @@ mod library;
 pub use launch::Response as LaunchResponse;
 pub use library::SavedSearches;
 mod commands;
+pub mod finder;
 pub mod map_panel;
 mod menu;
 mod mod_picker;
@@ -126,6 +127,8 @@ pub struct Client {
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
     heading: scene::LibraryHeading,
+    /// Chosen in the search, to do with the next frame.
+    found: Option<finder::Do>,
 }
 
 /// Whether the wheel changes the volume without Alt: over the main menu.
@@ -224,6 +227,7 @@ impl Client {
 
     fn browse(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         use topbar::Destination;
+        self.run_found(ctx, view, action);
         if self.ranked_open() {
             self.show_ranked(ctx, view, action);
             return;

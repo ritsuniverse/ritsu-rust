@@ -194,3 +194,19 @@ fn the_edges_of_letters_are_not_brighter_than_their_coverage() {
     }
     assert!(soft > 20, "{soft}");
 }
+
+#[test]
+fn every_letter_has_its_place_on_the_line() {
+    let ctx = Context::default();
+    let label = Label::new(24., egui::Color32::WHITE);
+    let _ = ctx.run(Default::default(), |ctx| {
+        for text in ["", "office Wi", "愛のスキマ", "e\u{301}a"] {
+            let columns = label.columns(ctx, text);
+            assert_eq!(columns.len(), text.chars().count() + 1, "{text}");
+            assert!(columns.is_sorted(), "{text}: {columns:?}");
+            assert_eq!(columns.last(), Some(&label.measure(ctx, text).x));
+        }
+        let columns = label.columns(ctx, "Wi");
+        assert!(columns[1] - columns[0] > 2. * (columns[2] - columns[1]));
+    });
+}

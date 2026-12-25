@@ -109,6 +109,33 @@ pub fn open_profiles(ctx: &Context) {
     state(ctx, |s| s.asked = true);
 }
 
+/// Opens the music player or the notifications.
+pub(crate) fn open(ctx: &Context, popup: Popup) {
+    state(ctx, |s| s.popup = Some(popup));
+}
+
+/// The player put the bar away.
+pub(crate) fn is_gone(ctx: &Context) -> bool {
+    state(ctx, |s| s.gone)
+}
+
+/// Puts the bar away or brings it back. Returns what to say about it.
+pub(crate) fn toggle(ctx: &Context) -> String {
+    let gone = state(ctx, |s| {
+        s.gone = !s.gone;
+        s.gone
+    });
+    said(ctx, gone)
+}
+fn said(ctx: &Context, gone: bool) -> String {
+    if gone {
+        let key = Cmd::ToggleBar.active(ctx).label();
+        fill("bar.hidden", &[("key", &key)])
+    } else {
+        tr("bar.shown").into()
+    }
+}
+
 /// The list behind the bell is open.
 pub(crate) fn shows_notices(ctx: &Context) -> bool {
     state(ctx, |s| s.popup == Some(Popup::Notices))
@@ -414,12 +441,7 @@ impl crate::Client {
         }
         if consume(ctx, Cmd::ToggleBar) {
             state.gone = !state.gone;
-            let key = Cmd::ToggleBar.active(ctx).label();
-            self.notices.say(if state.gone {
-                fill("bar.hidden", &[("key", &key)])
-            } else {
-                tr("bar.shown").into()
-            });
+            self.notices.say(said(ctx, state.gone));
         }
         if current == Destination::Home || state.popup == Some(Popup::Music) {
             if consume(ctx, Cmd::PreviousTrack) {

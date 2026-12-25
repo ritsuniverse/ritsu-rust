@@ -50,7 +50,7 @@ Les réglages par mode partagent les touches des écrans avancés. Mania permet 
 ## Phase 3.14.3 · Résultats, scores, replays et DirectX 11
 
 - En taiko, catch et mania, consulter le détail des jugements après la partie, relancer ou revoir la tentative. Les actions de file et collections dépendent de la correspondance entre le mode et la difficulté affichés et ceux de la partie.
-- Dans la palette Ctrl+Maj+P, utiliser `/profile`, `/profile compare` ou `/scores manage`. Les historiques sont séparés par mode. Les règles de PP, exclusions et recalculs volontaires sont enregistrés dans le profil sans réécriture des replays.
+- Dans la palette Ctrl+Maj+P, utiliser `/profile`, `/compare profile` ou `/scores manage`. Les historiques sont séparés par mode. Les règles de PP, exclusions et recalculs volontaires sont enregistrés dans le profil sans réécriture des replays.
 - Depuis le profil actif et Ranked local, lire ou exporter une tentative compatible en OSR ou ORR. Taiko Swap reste au format local. Les transferts de scores entre profils sont réservés au standard.
 
 ## Phase 3.14.2 · Bibliothèque multimode
@@ -78,15 +78,34 @@ Ouvrir **View and manage local profiles** dans le menu du profil, ou utiliser **
 - **Scores and PP** filtre les parties standard et gère les exclusions par score, difficulté ou set. Les nouvelles règles de classement sont facultatives. Le recalcul travaille sur les fichiers locaux, présente un aperçu et exige une confirmation. Un historique modifié depuis l’aperçu impose un nouveau calcul. Les résultats incompatibles, les estimations d’une version plus récente et les maps manquantes sont conservés.
 - **Transfer score** déplace une entrée d’historique entre profils ordinaires après confirmation. Chaque profil conserve une sauvegarde de son historique avant transfert. Le replay est copié si disponible. Le fichier de replay original et le record local de la map restent sur le profil source. Aucune opération sur les scores de l’installation lazer liée.
 
+## Recherche globale
+
+**Ctrl+K** ou **Ctrl+Maj+P** ouvre la recherche depuis le menu, Song Select ou le champ de la barre du haut. Elle trouve un écran, une beatmap, un réglage ou une commande. Un réglage s’ouvre à sa place, surligné un instant.
+
+| Touche | Effet |
+| --- | --- |
+| Haut, Bas, Page préc., Page suiv. | Changer de ligne |
+| Entrée | Ouvrir ou lancer. Une suppression demande Entrée deux fois |
+| Tab, Maj+Tab | Compléter une commande, ou passer au groupe suivant ou précédent |
+| Échap | Revenir au texte tapé avant, puis fermer |
+
+- Taper **/** liste les commandes. Une commande indisponible reste visible avec sa raison.
+- Les mots se trouvent en français et en anglais, sans accents et avec une faute de frappe.
+- Les derniers choix reviennent en tête quand le champ est vide. Ils sont gardés dans le profil.
+- Pendant une pause en mode standard, seuls les réglages sont proposés. La pause de Taiko, Catch et Mania n’ouvre pas la recherche.
+- Certains messages d’erreur des commandes et les noms des réglages restent en anglais.
+
+Pour capturer la recherche, exécuter `ritsu-desktop.exe --self-test-find <dossier-lazer> <nouveau-dossier-captures> [largeur hauteur] [langue]`. Mêmes règles que pour le menu. Les scores affichés sont inventés.
+
 ## Phase 3.12 · Commandes et sessions locales
 
-Depuis le menu ou Song Select, **Ctrl+Maj+P** ouvre la palette. Chercher par mot-clé ou saisir une commande. Les flèches sélectionnent, Tab complète, Entrée lance et Échap revient en arrière. Les commandes de session ciblent le mode standard.
+Voir aussi « Recherche globale » plus bas pour ouvrir et parcourir la palette. En standard, les sessions reprennent la configuration décrite ici.
 
 - **/session save Entraînement** enregistre les mods, le skin, la visibilité du HUD, les touches affichées et la recherche avec ses filtres dans le profil. **/session load** propose les sessions. **/session delete** demande confirmation. La file de lecture est indépendante.
-- **/bpm 180 --keep-ar** prépare une vitesse à partir du tempo choisi. Valider le réglage pour l’appliquer. La plage est de 0,50× à 2,00×. La conservation de l’AR passe par Difficulty Adjust dans la plage 0–10.
-- **/map**, **/simulate**, **/compare**, **/strains** ouvrent les informations de la difficulté, les PP simulés, les scores locaux et les courbes d’effort. La simulation utilise les mods actuels. Cliquer sur un score dans le comparateur reprend sa précision, son combo et ses misses.
+- **/bpm 180 --keep-ar** affiche la vitesse et l’AR obtenus pendant la saisie. Entrée les applique. La plage est de 0,50× à 2,00×. La conservation de l’AR passe par Difficulty Adjust dans la plage 0–10.
+- **/map**, **/simulate**, **/compare score**, **/strains** ouvrent les informations de la difficulté, les PP simulés, les scores locaux et les courbes d’effort. La simulation utilise les mods actuels. Cliquer sur un score dans le comparateur reprend sa précision, son combo et ses misses.
 - **/recent**, **/top**, **/history**, **/whatif 250**, **/reach 5000** interrogent les parties locales ou estiment les PP du profil. Clic droit sur un score de la palette pour le retrouver avec **/pinned**. **/recommend** utilise la proximité des étoiles connues localement.
-- **/queue add**, **/queue next**, **/queue up**, **/queue down**, **/queue remove** gèrent la file. **/mods** recherche un préréglage. **/profiler continuous** démarre une capture et **/profiler stop** l’arrête.
+- **/queue add**, **/queue next**, **/queue up**, **/queue down**, **/queue remove** gèrent la file. **/mods** cherche une combinaison de mods, **/mods load** un préréglage. **/profiler continuous** démarre une capture et **/profiler stop** l’arrête.
 - **/import replay** reprend l’import de dossier JSON Ritsu. **/watch replay** ouvre un fichier OSR ou ORR. **/map find** recherche un titre ou un identifiant de set dans la bibliothèque.
 - Dans la recherche, **Ctrl+Alt gauche** ouvre les suggestions de filtres. Essayer `lastplayed<7d`. Les menus de tri, de groupe et de collection proposent les épingles et l’ordre manuel, alphabétique ou par fréquence.
 - **Alt + molette** règle le volume général du profil. Sur le menu principal, la molette seule suffit. Le premier cran agit immédiatement. Ctrl + molette et AltGr ne changent pas le volume.

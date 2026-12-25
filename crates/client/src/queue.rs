@@ -27,6 +27,10 @@ impl Client {
         self.queue.open = true;
         self.queue.message.clear();
     }
+    pub(crate) fn open_requests(&mut self) {
+        self.open_queue();
+        self.queue.requests = true;
+    }
     pub fn queue_message(&mut self, message: String) {
         self.notify(message.clone());
         self.queue.message = message;

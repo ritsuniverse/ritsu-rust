@@ -35,9 +35,11 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, status: &Status, _: &mut Actio
             "{} pending · Review in the play queue (Tab).",
             status.requests.len()
         ));
+        overlay::reach(ui, "Pending request limits");
         subpart(ui, "PENDING REQUEST LIMITS");
         ui.add(egui::Slider::new(&mut s.limit, 1..=50).text("Total"));
         ui.add(egui::Slider::new(&mut s.per_viewer, 1..=10).text("Per viewer"));
+        overlay::reach(ui, "Star rating");
         subpart(ui, "STAR RATING");
         ui.add(
             egui::Slider::new(&mut s.min_stars, 0.0..=s.max_stars)
@@ -51,6 +53,7 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, status: &Status, _: &mut Actio
         );
     });
     part(ui, "Moderation", |ui| {
+        overlay::reach(ui, "Blocked viewers");
         subpart(ui, "BLOCKED VIEWERS");
         ui.add(
             egui::TextEdit::multiline(&mut s.blocked)

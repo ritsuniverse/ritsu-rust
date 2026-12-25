@@ -26,7 +26,7 @@ FindSettings, "GENERAL", "Search settings", 64, F, 1;
 Profile, "GENERAL", "Local profile", 23, P, 1;
 Music, "GENERAL", "Current track", 23, F6, 0;
 Notifications, "GENERAL", "Notifications", 3, N, 1;
-Find, "GENERAL", "Search or run a command", 3, K, 1;
+Find, "GENERAL", "Search or run a command", 35, K, 1;
 MainMenu, "GENERAL", "Main menu", 3, Home, 4;
 GetBeatmaps, "GENERAL", "Get beatmaps", 3, B, 1;
 Standard, "GENERAL", "osu!standard", 3, Num1, 1;

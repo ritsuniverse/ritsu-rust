@@ -463,7 +463,8 @@ fn accuracy(p: &Painter, center: Pos2, s: f32, panel: Panel<'_>) {
     }
 }
 
-fn grouped(value: u64) -> String {
+/// 12345 → 12,345
+pub fn grouped(value: u64) -> String {
     let digits = value.to_string();
     let mut result = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, digit) in digits.chars().enumerate() {

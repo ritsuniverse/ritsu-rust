@@ -1,7 +1,9 @@
 //! Commands for the projected library. Never interpret a projected row as a standard score.
 use super::*;
 use crate::{mode_index::Source, mode_launch};
+use ritsu_client::finder::Icon;
 use ritsu_contracts::profiles::{Play, Ruleset};
+use ritsu_framework::ui::drawing;
 
 pub(super) fn label(mode: Ruleset, bits: u32) -> String {
     let names = mode_launch::mods(mode)
@@ -17,16 +19,18 @@ pub(super) fn label(mode: Ruleset, bits: u32) -> String {
         names.join(" ")
     }
 }
-pub(super) fn score_line(mode: Ruleset, p: &Play) -> String {
-    let pp = p.pp.map_or("—".into(), |v| format!("{v:.1} pp"));
-    format!(
-        "{} · {:.2}× · {:.2}% · {} · {pp}",
-        label(mode, p.mods),
-        p.native_rate
-            .unwrap_or_else(|| ritsu_contracts::mods::native_rate(p.mods)),
-        p.accuracy,
-        p.score
-    )
+pub(super) fn codes(mode: Ruleset, bits: u32) -> Vec<String> {
+    let label = label(mode, bits);
+    let codes = label.split(' ').filter(|code| *code != "NM");
+    codes.map(Into::into).collect()
+}
+fn info(name: impl Into<String>, note: impl Into<String>) -> (Row, Choice) {
+    let row = Row {
+        note: note.into(),
+        icon: Icon::Drawing(drawing::CALCULATOR),
+        ..Row::new("answer", name.into())
+    };
+    (row, Choice::Info)
 }
 
 pub(super) fn parse_mods(mode: Ruleset, input: &str) -> Result<u32, String> {
@@ -56,82 +60,85 @@ pub(super) fn parse_mods(mode: Ruleset, input: &str) -> Result<u32, String> {
     }
     Ok(bits)
 }
+/// The same accuracy, without the misses.
+pub(super) fn full_combo(mode: Ruleset, p: &Play, path: &std::path::Path) -> Result<f64, String> {
+    let data = crate::native_maps::bytes(path).ok_or("Difficulty unavailable")?;
+    if blake3::hash(&data).to_hex().as_str() != p.map {
+        return Err("Difficulty changed".into());
+    }
+    let game = match mode {
+        Ruleset::Taiko => crate::taiko_maps::MODE.game,
+        Ruleset::Catch => crate::catch_maps::MODE.game,
+        Ruleset::Mania => crate::mania_maps::MODE.game,
+        _ => return Err("Use standard score details".into()),
+    };
+    let converted = rosu_map::from_bytes::<rosu_map::section::general::General>(&data)
+        .map_err(|e| e.to_string())?
+        .mode
+        == rosu_map::section::general::GameMode::Osu;
+    let (map, flags, _) = crate::mode_index::calculator(&data, game, p.mods, converted)
+        .ok_or("Cannot rate difficulty")?;
+    let rate = p
+        .native_rate
+        .unwrap_or_else(|| ritsu_contracts::mods::native_rate(p.mods));
+    let attrs = rosu_pp::Difficulty::new()
+        .mods(flags)
+        .clock_rate(rate)
+        .checked_calculate(&map)
+        .map_err(|_| "Cannot rate difficulty")?;
+    let max = attrs.max_combo();
+    Ok(attrs
+        .performance()
+        .mods(flags)
+        .clock_rate(rate)
+        .lazer(true)
+        .accuracy(p.accuracy)
+        .misses(0)
+        .combo(max)
+        .calculate()
+        .pp())
+}
 impl App {
     pub(super) fn mode_mod_command(
         &mut self,
         mode: Ruleset,
         args: &str,
     ) -> Result<Option<Report>, String> {
-        if args.is_empty() {
-            let mut r = Report {
-                title: format!(
-                    "{mode:?} · {:.2}× · {} · Choose a combination",
-                    self.mode_rate(),
-                    label(mode, self.mode_bits())
-                ),
-                ..Default::default()
-            };
-            r.rows
-                .push(("Reset · NM".into(), Choice::Run("mods", "NM".into())));
-            for &(bit, n) in mode_launch::mods(mode) {
-                let combo = label(mode, mode_launch::toggle(mode, self.mode_bits(), bit));
-                r.rows.push((format!("{n} ➡ {combo}"), Choice::Toggle(bit)));
-            }
-            return Ok(Some(r));
-        }
         let bits = parse_mods(mode, args)?;
         self.set_mode_bits(bits);
         self.ui.note(format!("{mode:?} · {}", label(mode, bits)));
         Ok(None)
     }
-    pub(super) fn native_fc(&self, p: &Play, path: &std::path::Path) -> Result<Report, String> {
-        let mode = self.modes.mode.ok_or("Mode changed")?;
-        let data = crate::native_maps::bytes(path).ok_or("Difficulty unavailable")?;
-        if blake3::hash(&data).to_hex().as_str() != p.map {
-            return Err("Difficulty changed".into());
-        }
-        let game = match mode {
-            Ruleset::Taiko => crate::taiko_maps::MODE.game,
-            Ruleset::Catch => crate::catch_maps::MODE.game,
-            Ruleset::Mania => crate::mania_maps::MODE.game,
-            _ => return Err("Use standard score details".into()),
+    /// Each mod to turn on or off, or the combination that is typed.
+    pub(super) fn combination_rows(&self, mode: Ruleset, text: &str) -> Result<Report, String> {
+        let now = self.mode_bits();
+        let line = |name: String, bits: u32| Row {
+            icon: Icon::Drawing(drawing::MODS),
+            chips: codes(mode, bits),
+            ..Row::new("mods", name)
         };
-        let converted = rosu_map::from_bytes::<rosu_map::section::general::General>(&data)
-            .map_err(|e| e.to_string())?
-            .mode
-            == rosu_map::section::general::GameMode::Osu;
-        let (map, flags, _) = crate::mode_index::calculator(&data, game, p.mods, converted)
-            .ok_or("Cannot rate difficulty")?;
-        let rate = p
-            .native_rate
-            .unwrap_or_else(|| ritsu_contracts::mods::native_rate(p.mods));
-        let attrs = rosu_pp::Difficulty::new()
-            .mods(flags)
-            .clock_rate(rate)
-            .checked_calculate(&map)
-            .map_err(|_| "Cannot rate difficulty")?;
-        let max = attrs.max_combo();
-        let pp = attrs
-            .performance()
-            .mods(flags)
-            .clock_rate(rate)
-            .lazer(true)
-            .accuracy(p.accuracy)
-            .misses(0)
-            .combo(max)
-            .calculate()
-            .pp();
-        Ok(Report {
-            title: format!("{} · {mode:?} · {:.2}×", p.title, rate),
-            rows: vec![
-                (score_line(mode, p), Choice::Info),
-                (
-                    format!("Estimated FC · target {:.2}% · {pp:.2} pp", p.accuracy),
-                    Choice::Info,
-                ),
-            ],
+        let mut report = Report {
+            title: format!("{mode:?} · {} · {:.2}×", label(mode, now), self.mode_rate()),
             ..Default::default()
-        })
+        };
+        if !text.is_empty() {
+            let bits = parse_mods(mode, text)?;
+            let row = line(tr("command.use_mods").into(), bits);
+            report.rows = vec![(row, Choice::Run("mods", text.into()))];
+            return Ok(report);
+        }
+        if now != 0 {
+            let row = line(tr("find.remove_mods").into(), 0);
+            report.rows.push((row, Choice::Run("mods", "NM".into())));
+        }
+        for &(bit, name) in mode_launch::mods(mode) {
+            let row = Row {
+                keep: true,
+                ..line(name.into(), mode_launch::toggle(mode, now, bit))
+            };
+            report.rows.push((row, Choice::Toggle(bit)));
+        }
+        Ok(report)
     }
     pub(super) fn mode_analysis(&self, name: &str, args: &str) -> Result<Report, String> {
         let mode = self.modes.mode.ok_or("Choose a mode")?;
@@ -149,35 +156,27 @@ impl App {
             ),
             ..Default::default()
         };
-        if matches!(name, "attributes" | "map") {
+        if name == "map" {
             let pp = d.max_pp.map_or("—".into(), |v| format!("{v:.2} pp"));
             let keys = m
                 .catalogue
                 .keys
                 .map_or(String::new(), |n| format!(" · {n}K"));
-            r.rows.push((
-                format!(
-                    "{} · {}{keys}",
-                    m.artist,
-                    if m.catalogue.converted {
-                        "Converted"
-                    } else {
-                        "Native"
-                    }
+            let kind = if m.catalogue.converted {
+                "Converted"
+            } else {
+                "Native"
+            };
+            let speed = format!("{:.2} BPM · {:.2}×", d.bpm, d.clock_rate);
+            let objects = format!("OD {:.1} · HP {:.1} · {} objects", d.od, d.hp, m.count);
+            r.rows = vec![
+                info(
+                    format!("★ {:.2} · {pp}", d.stars),
+                    format!("{}×{keys}", d.max_combo),
                 ),
-                Choice::Info,
-            ));
-            r.rows.push((
-                format!(
-                    "{:.2} ★ · {pp} · {}× · {:.2} BPM · {:.2}×",
-                    d.stars, d.max_combo, d.bpm, d.clock_rate
-                ),
-                Choice::Info,
-            ));
-            r.rows.push((
-                format!("{} objects · OD {:.1} · HP {:.1}", m.count, d.od, d.hp),
-                Choice::Info,
-            ));
+                info(objects, speed),
+                info(&m.artist[..], kind),
+            ];
             return Ok(r);
         }
         let (bytes, converted) = match self.modes.source().ok_or("Refresh the library")? {
@@ -204,18 +203,25 @@ impl App {
             .clock_rate(self.mode_rate());
         if name == "strains" {
             use rosu_pp::any::Strains;
-            (r.labels, r.graph) = match calc
+            let lines = match calc
                 .checked_strains(&map)
                 .map_err(|_| "Cannot calculate strains")?
             {
-                Strains::Taiko(s) => (
-                    vec!["Colour", "Reading", "Rhythm", "Stamina"],
-                    vec![s.color, s.reading, s.rhythm, s.stamina],
-                ),
-                Strains::Catch(s) => (vec!["Movement"], vec![s.movement]),
-                Strains::Mania(s) => (vec!["Strain"], vec![s.strains]),
+                Strains::Taiko(s) => vec![
+                    ("Colour", s.color),
+                    ("Reading", s.reading),
+                    ("Rhythm", s.rhythm),
+                    ("Stamina", s.stamina),
+                ],
+                Strains::Catch(s) => vec![("Movement", s.movement)],
+                Strains::Mania(s) => vec![("Strain", s.strains)],
                 _ => return Err("Mode changed".into()),
             };
+            let lines = lines.into_iter().map(|(name, line)| (name.into(), line));
+            r.graph = Some(Graph {
+                lines: lines.collect(),
+                step: reports::STRAIN,
+            });
         } else {
             let attrs = calc
                 .checked_calculate(&map)
@@ -281,10 +287,9 @@ impl App {
                     ),
                     Ruleset::Osu => unreachable!(),
                 };
-                r.rows.push((
-                    format!("Target {a:.2}% · {misses} miss · ≈ {pp:.2} pp\n{details}"),
-                    Choice::Info,
-                ));
+                let (mut row, choice) = info(format!("≈ {pp:.2} pp"), details);
+                row.value = format!("{a:.2}%");
+                r.rows.push((row, choice));
             }
         }
         Ok(r)

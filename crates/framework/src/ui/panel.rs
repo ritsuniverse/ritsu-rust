@@ -270,6 +270,16 @@ impl Panel {
         }
     }
 
+    /// To paint later in a place kept with `Painter::add`, when its size is
+    /// only known after what it holds.
+    pub fn shape(self, region: Region, dpi: f32, opacity: f32) -> Shape {
+        let mut meshes = self.meshes(region.rect, dpi);
+        for vertex in meshes.iter_mut().flat_map(|mesh| &mut mesh.vertices) {
+            vertex.color = vertex.color.gamma_multiply(opacity);
+        }
+        Shape::Vec(meshes.into_iter().map(Shape::mesh).collect())
+    }
+
     /// At most one mesh per texture change, in paint order.
     fn meshes(&self, rect: Rect, dpi: f32) -> Vec<Mesh> {
         let slant = self.slant(rect);

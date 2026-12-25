@@ -28,7 +28,7 @@ pub(crate) struct Media {
     pub(crate) beat: Option<ritsu_contracts::home::Beat>,
     pub(crate) levels: Levels,
     request: Option<Transport>,
-    volume: Option<Volume>,
+    pub(crate) volume: Option<Volume>,
     pub(crate) muted: bool,
     playlist: playlist::Playlist,
     last_error: Option<String>,

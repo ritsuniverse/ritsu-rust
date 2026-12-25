@@ -569,7 +569,7 @@ pub(super) fn nav(ui: &mut Ui, bounds: Rect, current: &mut Category, query: &str
         });
     let chosen = destination.is_some();
     if let Some(title) = destination {
-        ui.data_mut(|d| d.insert_temp(Id::new("settings-jump"), title));
+        go_to(ui.ctx(), &title);
     }
     chosen
 }
@@ -659,20 +659,108 @@ pub(super) fn mark(ui: &mut Ui, title: &str) {
             }
         }
     });
+    #[cfg(test)]
+    ui.data_mut(|d| {
+        d.get_temp_mut_or_default::<Vec<String>>(super::find::met_id())
+            .push(title.into());
+    });
     jump(ui, title);
 }
 
-fn jump(ui: &mut Ui, title: &str) {
-    let should = ui.data_mut(|d| {
-        let id = Id::new("settings-jump");
-        if d.get_temp::<String>(id).as_deref() == Some(title) {
-            d.remove::<String>(id);
-            true
-        } else {
-            false
-        }
+fn jump_id() -> Id {
+    Id::new("settings-jump")
+}
+
+/// The next page drawn scrolls to this setting or part.
+pub(super) fn go_to(ctx: &Context, label: &str) {
+    ctx.data_mut(|d| {
+        d.insert_temp(jump_id(), label.to_owned());
+        d.remove::<Lit>(Id::new("settings-lit"));
     });
-    if should {
+}
+
+fn asked(ui: &Ui, title: &str) -> bool {
+    ui.data_mut(|d| {
+        let here = d.get_temp::<String>(jump_id()).as_deref() == Some(title);
+        if here {
+            d.remove::<String>(jump_id());
+        }
+        here
+    })
+}
+
+fn jump(ui: &mut Ui, title: &str) {
+    if asked(ui, title) {
         ui.scroll_to_cursor(Some(egui::Align::Min));
     }
+}
+
+/// The setting opened from the search, lit for a moment.
+#[derive(Clone)]
+struct Lit {
+    label: String,
+    at: f64,
+}
+const LIT: f64 = 1.6;
+
+/// Where a setting starts. The search can lead there.
+pub(crate) fn reach(ui: &mut Ui, label: &str) {
+    let lit = reached(ui, label, 30.);
+    light(ui, 30., lit);
+}
+
+/// The same for a name with its control under it.
+pub(crate) fn reach_pair(ui: &mut Ui, label: &str) {
+    let lit = reached(ui, label, PAIR);
+    light(ui, PAIR, lit);
+}
+const PAIR: f32 = 52.;
+
+fn light(ui: &Ui, height: f32, lit: f32) {
+    if lit > 0. {
+        let u = unit(ui.ctx());
+        let row = vec2(ui.available_width(), height * u);
+        let row = Rect::from_min_size(ui.cursor().min, row);
+        ui.painter().rect_filled(
+            row.expand2(vec2(5., 1.) * u),
+            5. * u,
+            VIOLET.gamma_multiply(0.45 * lit),
+        );
+    }
+}
+
+/// How lit a setting of this height is, from 0 to 1, for one that draws its own row.
+pub(super) fn reached(ui: &mut Ui, label: &str, height: f32) -> f32 {
+    let id = Id::new("settings-lit");
+    let now = ui.input(|i| i.time);
+    let row = Rect::from_min_size(
+        ui.cursor().min,
+        vec2(ui.available_width(), height * unit(ui.ctx())),
+    );
+    if asked(ui, label) {
+        ui.scroll_to_rect(row, Some(egui::Align::Center));
+        let label = label.to_owned();
+        ui.data_mut(|d| d.insert_temp(id, Lit { label, at: now }));
+    }
+    #[cfg(test)]
+    ui.data_mut(|d| {
+        d.get_temp_mut_or_default::<Vec<String>>(super::find::met_id())
+            .push(label.into());
+    });
+    let lit = ui.data(|d| d.get_temp::<Lit>(id));
+    let Some(lit) = lit.filter(|lit| lit.label == label) else {
+        return 0.;
+    };
+    #[cfg(test)]
+    ui.data_mut(|d| d.insert_temp(Id::new("settings-landed"), row.top()));
+    let left = 1. - ((now - lit.at) / LIT) as f32;
+    if left > 0. {
+        ui.ctx().request_repaint();
+    }
+    (left * 2.).clamp(0., 1.)
+}
+
+/// What the page does not have is not looked for on the next one.
+pub(super) fn end_sections(ui: &Ui) {
+    ui.data_mut(|d| d.remove::<String>(jump_id()));
 }

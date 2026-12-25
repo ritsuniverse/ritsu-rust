@@ -1,6 +1,7 @@
 //! Local session presets, adapted from RitsuCommands (MIT).
 mod bpm;
 use crate::{library::atomic, settings, workshop, App};
+pub(crate) use bpm::Pace;
 use egui::{Context, Key, RichText};
 use ritsu_client::Client;
 use ritsu_contracts::{
@@ -78,6 +79,14 @@ impl Setup {
                     Ruleset::Catch => ritsu_core::catch::validate_mods(mods),
                     Ruleset::Mania => ritsu_core::mania::validate_mods(mods),
                 }
+            }
+        }
+    }
+    fn rate(&self) -> f64 {
+        match self {
+            Self::Standard(config) => config.rate(),
+            Self::Mode { mods, rate, .. } => {
+                rate.unwrap_or_else(|| ritsu_contracts::mods::native_rate(*mods))
             }
         }
     }
@@ -204,7 +213,25 @@ impl App {
             .map(|s| (s.name, s.config.label()))
             .collect())
     }
+    /// What a session saved now would hold.
+    pub(super) fn session_label(&self) -> String {
+        Setup::current(self).label()
+    }
+    /// Saves it over the one with this name, once the player saw there is one.
+    pub(super) fn replace_session(&mut self, name: &str) -> Result<(), String> {
+        self.ready_for_session()?;
+        self.write_session(name, true)
+    }
+    pub(super) fn forget_session(&mut self, name: &str) -> Result<(), String> {
+        self.ready_for_session()?;
+        let list = read(&self.lib.dir)?;
+        let session = list.iter().find(|s| s.name == name);
+        self.choose_session(session.ok_or("Unknown session.")?, true)
+    }
     fn save_session(&mut self, name: &str) -> Result<(), String> {
+        self.write_session(name, false)
+    }
+    fn write_session(&mut self, name: &str, replace: bool) -> Result<(), String> {
         if !self.ui.in_selection() {
             return Err("Open song selection to save a session.".into());
         }
@@ -213,6 +240,10 @@ impl App {
         let search = self.ui.session_search()?;
         let _ = self.ui.prepare_session_search(search.clone())?;
         let mut list = read(&self.lib.dir)?;
+        if replace {
+            let low = name.trim().to_lowercase();
+            list.retain(|s| s.name.to_lowercase() != low);
+        }
         list.push(Session {
             name: name.trim().into(),
             config,

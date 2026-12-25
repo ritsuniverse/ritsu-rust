@@ -35,6 +35,12 @@ impl Label {
         }
     }
 
+    /// The same text in another colour.
+    pub const fn ink(mut self, color: Color32) -> Self {
+        self.color = color;
+        self
+    }
+
     pub const fn bold(self) -> Self {
         self.weight(700)
     }
@@ -67,6 +73,31 @@ impl Label {
         let style = self.style(dpi);
         let width = Engine::with(ctx, |e| e.line(text, style, None).width);
         vec2(width / dpi, self.line_height())
+    }
+
+    /// Left edge of each letter, then the end of the text.
+    pub fn columns(self, ctx: &Context, text: &str) -> Vec<f32> {
+        let dpi = ctx.pixels_per_point();
+        let style = self.style(dpi);
+        let line = Engine::with(ctx, |e| e.line(text, style, None));
+        let starts: Vec<_> = text.char_indices().map(|(at, _)| at).collect();
+        let mut columns = vec![f32::NAN; starts.len()];
+        for glyph in &line.glyphs {
+            let letters = starts.partition_point(|&at| at < glyph.start)
+                ..starts.partition_point(|&at| at < glyph.end);
+            // Letters drawn as one share its width.
+            let each = glyph.w / letters.len().max(1) as f32;
+            for (n, column) in columns[letters].iter_mut().enumerate() {
+                *column = column.min(glyph.x + n as f32 * each);
+            }
+        }
+        columns.push(line.width);
+        for at in (0..starts.len()).rev() {
+            if columns[at].is_nan() {
+                columns[at] = columns[at + 1];
+            }
+        }
+        columns.iter().map(|x| x / dpi).collect()
     }
 
     /// Several lines no wider than `width`. A word that is too long is cut.

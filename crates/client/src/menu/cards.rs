@@ -11,7 +11,7 @@ pub(super) fn outcome(outcome: Outcome) -> String {
     }
 }
 
-pub(super) fn ago(seconds: u64) -> String {
+pub(crate) fn ago(seconds: u64) -> String {
     let whole = |unit: u64| (seconds / unit) as usize;
     match seconds {
         0..60 => tr("ago.now").into(),
@@ -23,7 +23,7 @@ pub(super) fn ago(seconds: u64) -> String {
 }
 
 /// Short names, in the order of the mod screen.
-pub(super) fn codes(config: &PlayConfig) -> Vec<&'static str> {
+pub(crate) fn codes(config: &PlayConfig) -> Vec<&'static str> {
     let bits = mods::ALL
         .iter()
         .map(|m| m.1)

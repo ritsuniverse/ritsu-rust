@@ -9,6 +9,27 @@ pub(super) struct Tempo {
     section: usize,
     keep: bool,
 }
+/// The tempo of the selected difficulty, before any target.
+pub(crate) struct Known {
+    pub reference: f64,
+    /// It has several, to choose from in the dialog.
+    pub changes: bool,
+    tempo: Tempo,
+}
+pub(crate) struct Pace {
+    pub rate: f64,
+    /// The approach rate that is felt, when it is kept.
+    pub ar: Option<f64>,
+}
+impl Known {
+    pub fn at(&self, target: &str) -> Result<Pace, String> {
+        let (setup, ar) = self.tempo.preview(target)?;
+        Ok(Pace {
+            rate: setup.rate(),
+            ar,
+        })
+    }
+}
 fn number(input: &str) -> Option<f64> {
     input
         .trim()
@@ -58,8 +79,26 @@ fn source(app: &App) -> Result<Vec<u8>, String> {
 }
 impl App {
     pub(crate) fn bpm_command(&mut self, input: &str) -> Result<(), String> {
-        self.ready_for_session()?;
         let (target, keep) = args(input)?;
+        let tempo = self.read_tempo(keep)?;
+        self.open_session_task(Task::Tempo(tempo), target);
+        Ok(())
+    }
+    /// For the search, which shows the result of each target typed.
+    pub(crate) fn tempo_of(&self, keep: bool) -> Result<Known, String> {
+        let tempo = self.read_tempo(keep)?;
+        Ok(Known {
+            reference: tempo.sections[tempo.section].1,
+            changes: tempo.sections.len() > 1,
+            tempo,
+        })
+    }
+    pub(crate) fn set_tempo(&mut self, input: &str) -> Result<(), String> {
+        let (target, keep) = args(input)?;
+        self.read_tempo(keep)?.apply(self, &target)
+    }
+    fn read_tempo(&self, keep: bool) -> Result<Tempo, String> {
+        self.ready_for_session()?;
         if keep && self.modes.active() {
             return Err("Keeping approach rate is only available in osu!standard.".into());
         }
@@ -83,20 +122,16 @@ impl App {
             .enumerate()
             .min_by(|(_, a), (_, b)| (a.1 - reference).abs().total_cmp(&(b.1 - reference).abs()))
             .map_or(0, |(i, _)| i);
-        self.open_session_task(
-            Task::Tempo(Tempo {
-                index: self.browser_selected(),
-                revision: self.browser_revision(),
-                hash: blake3::hash(&bytes),
-                original: Setup::current(self),
-                ar: map.ar as f64,
-                sections,
-                section,
-                keep,
-            }),
-            target,
-        );
-        Ok(())
+        Ok(Tempo {
+            index: self.browser_selected(),
+            revision: self.browser_revision(),
+            hash: blake3::hash(&bytes),
+            original: Setup::current(self),
+            ar: map.ar as f64,
+            sections,
+            section,
+            keep,
+        })
     }
 }
 fn preempt(ar: f64) -> f64 {
@@ -228,12 +263,7 @@ impl Tempo {
         }
         match self.preview(text) {
             Ok((cfg, ar)) => {
-                let rate = match cfg {
-                    Setup::Standard(c) => c.rate(),
-                    Setup::Mode { mods, rate, .. } => {
-                        rate.unwrap_or_else(|| ritsu_contracts::mods::native_rate(mods))
-                    }
-                };
+                let rate = cfg.rate();
                 let bpm = rate * self.sections[self.section].1;
                 let suffix = ar.map_or_else(String::new, |v| format!(" · effective AR {v:.2}"));
                 ui.strong(format!("Playback {bpm:.2} BPM · {rate:.2}×{suffix}"));

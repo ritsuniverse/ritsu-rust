@@ -221,11 +221,16 @@ fn field(ui: &Ui, r: Rect, caption: &str, value: &str, fill: Color32, end: f32) 
     line(ui, bottom, value, font(ui, 12.8, false), TEXT);
 }
 
+/// The row of the setting just opened from the search.
+const LIT_ROW: Color32 = Color32::from_rgb(78, 63, 128);
+
 /// The same row as a dropdown, where the value cannot be changed.
 pub(super) fn value(ui: &mut Ui, caption: &str, current: &str) {
+    let lit = overlay::reached(ui, caption, 47.);
     let u = unit(ui.ctx());
     let (_, r) = ui.allocate_space(vec2(ui.available_width(), 47. * u));
-    field(ui, r, caption, current, ROW, 8.5);
+    let fill = ROW.lerp_to_gamma(LIT_ROW, lit);
+    field(ui, r, caption, current, fill, 8.5);
 }
 
 /// Returns the row, for a revert button beside it.
@@ -235,6 +240,7 @@ pub(super) fn dropdown(
     current: &str,
     contents: impl FnOnce(&mut Ui),
 ) -> Rect {
+    let lit = overlay::reached(ui, caption, 47.);
     let u = unit(ui.ctx());
     let (_, r) = ui.allocate_space(vec2(ui.available_width(), 47. * u));
     let id = Id::new(("settings-dropdown", caption));
@@ -253,6 +259,7 @@ pub(super) fn dropdown(
     let open = ui.memory(|m| m.is_popup_open(popup));
     let t = hover(ui, &response).max(if open { 1. } else { 0. });
     let fill = ROW.lerp_to_gamma(Color32::from_rgb(58, 53, 77), t);
+    let fill = fill.lerp_to_gamma(LIT_ROW, lit);
     field(ui, r, caption, current, fill, 40.);
     let c = pos2(r.right() - 21. * u, r.top() + 31. * u);
     ui.painter().add(egui::Shape::line(

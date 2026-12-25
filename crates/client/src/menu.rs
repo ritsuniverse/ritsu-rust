@@ -3,6 +3,7 @@
 //! See assets/menu/LICENCE.txt for artwork and implementation credits.
 mod art;
 mod cards;
+pub(crate) use cards::{ago, codes};
 mod draw;
 mod layout;
 mod leave;
@@ -182,6 +183,9 @@ impl Menu {
     /// The question or the closing itself: nothing else may open.
     pub(crate) fn confirming_exit(&self) -> bool {
         self.leave.busy()
+    }
+    pub(crate) fn ask_exit(&mut self) {
+        self.leave.ask();
     }
     /// The top bar makes room for the logo.
     pub(crate) fn alone(&self) -> bool {

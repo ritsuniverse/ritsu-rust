@@ -34,6 +34,14 @@ pub(super) struct State {
 }
 
 impl State {
+    /// On the mastery of the mods, or on what the profile was over time.
+    pub(super) fn open(&mut self, mastery: bool) {
+        self.tab = if mastery {
+            Tab::Mastery
+        } else {
+            Tab::Historical
+        };
+    }
     pub(super) fn compare(&mut self) {
         self.tab = Tab::Compare;
         self.peers = None;

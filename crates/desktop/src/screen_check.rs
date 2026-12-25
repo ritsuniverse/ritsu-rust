@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-type Shared = Arc<Mutex<Audio>>;
+pub(super) type Shared = Arc<Mutex<Audio>>;
 
 /// Name of a capture, and milliseconds to settle.
 pub(super) type Stage = (&'static str, u64);

@@ -18,6 +18,8 @@ pub struct Saved {
     pub(crate) orders: std::collections::BTreeMap<String, crate::commands::MenuOrder>,
     #[serde(skip)]
     pub(crate) dirty: bool,
+    /// What was chosen in the search of everything, newest first.
+    pub(crate) found: Vec<String>,
     recent: Vec<String>,
     favorites: Vec<String>,
     pins: Vec<Pin>,

@@ -40,7 +40,10 @@ impl Scroll {
     /// Handles the wheel and the bar, then moves towards the target.
     pub fn update(&mut self, ui: &Ui, id: Id, rect: Rect, content: f32, u: f32) {
         let ctx = ui.ctx();
-        let max = (content - rect.height()).max(0.);
+        // Less than half a point is only a rounding.
+        let max = Some(content - rect.height())
+            .filter(|&max| max > 0.5)
+            .unwrap_or(0.);
         if max > 0. && ui.rect_contains_pointer(rect) {
             // egui already smooths the wheel, the glide below would double it.
             let wheel = ctx.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta.y));
