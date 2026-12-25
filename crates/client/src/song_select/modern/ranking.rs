@@ -17,8 +17,8 @@ use ritsu_framework::ui::{
 use ritsu_lang::tr;
 
 const TABS: f32 = 3.4;
-const ROW: f32 = 5.2;
-const PITCH: f32 = 5.6;
+pub(crate) const ROW: f32 = 5.2;
+pub(crate) const PITCH: f32 = 5.6;
 
 /// The row of tabs. Returns where the rest goes.
 pub(super) fn tabs(
@@ -195,45 +195,80 @@ pub(super) fn show(ui: &mut Ui, area: Rect, scene: &Scene<'_>) -> Choice {
             pos2(area.left(), top),
             pos2(area.right() - u, top + ROW * u),
         );
-        let next = entry(&child, row, scene, i, score);
-        if !matches!(next, Choice::None) {
+        let open = Choice::of(score);
+        let entry = Entry {
+            id: Id::new(("song-score", i)),
+            place: i + 1,
+            score,
+            sort: look.sort,
+            clock: scene.clock,
+            open: open.is_some(),
+            here: false,
+        };
+        if entry.show(&child, row, u)
+            && let Some(next) = open
+        {
             choice = next;
         }
     }
     choice
 }
 
-fn entry(ui: &Ui, row: Rect, scene: &Scene<'_>, i: usize, score: &Score) -> Choice {
-    let u = scene.u;
+/// One score, here and in the results.
+pub(crate) struct Entry<'a> {
+    pub id: Id,
+    pub place: usize,
+    pub score: &'a Score,
+    /// Its value is in gold.
+    pub sort: ScoreSort,
+    pub clock: u64,
+    /// A click does something.
+    pub open: bool,
+    /// The one on the screen.
+    pub here: bool,
+}
+
+impl Entry<'_> {
+    pub fn show(&self, ui: &Ui, row: Rect, u: f32) -> bool {
+        entry(ui, row, u, self)
+    }
+}
+
+fn entry(ui: &Ui, row: Rect, u: f32, of: &Entry<'_>) -> bool {
     let p = ui.painter();
-    let open = Choice::of(score);
+    let score = of.score;
     let shown = slanted(row);
     let shape = Panel::new(BLOCK).rounded(0.8 * u).slanted();
-    let sense = if open.is_some() {
+    let sense = if of.open {
         Sense::CLICK
     } else {
         Sense::hover()
     };
-    let hit = press_with(ui, Id::new(("song-score", i)), &shape, shown, sense);
-    let idle = if i == 0 {
+    let hit = press_with(ui, of.id, &shape, shown, sense);
+    let idle = if of.place == 1 {
         Color32::from_rgba_unmultiplied(58, 42, 63, 238)
     } else {
         Color32::from_rgba_unmultiplied(35, 33, 47, 232)
     };
-    Panel::new(idle.lerp_to_gamma(CONTROL, hit.hover))
+    let face = Panel::new(idle.lerp_to_gamma(CONTROL, hit.hover))
         .rounded(0.8 * u)
-        .slanted()
-        .paint(p, Region::new(shown));
+        .slanted();
+    let face = if of.here {
+        face.outline(0.2 * u, GOLD)
+    } else {
+        face
+    };
+    face.paint(p, Region::new(shown));
 
     let y = row.center().y;
-    let sort = scene.look.sort;
-    let ink = |of: ScoreSort, usual: Color32| if sort == of { GOLD } else { usual };
+    let sort = of.sort;
+    let ink = |name: ScoreSort, usual: Color32| if sort == name { GOLD } else { usual };
     let normal = Label::new(1.65 * u, TEXT).tabular();
     let place = Rect::from_min_size(row.min + vec2(1.2 * u, 0.), vec2(3. * u, row.height()));
     let center = Align2::CENTER_CENTER;
     normal
         .ink(SECONDARY)
-        .paint(p, Region::new(place), center, &(i + 1).to_string());
+        .paint(p, Region::new(place), center, &of.place.to_string());
     grade_pill(p, pos2(place.right() + 1.2 * u, y), 1.28 * u, score.grade);
 
     // From the right: pp, accuracy, combo, then the mods next to the name.
@@ -291,18 +326,15 @@ fn entry(ui: &Ui, row: Rect, scene: &Scene<'_>, i: usize, score: &Score) -> Choi
     let parts = [
         (stats::thousands(score.points), ScoreSort::Score),
         (stats::misses(score), ScoreSort::Misses),
-        (stats::ago(score, scene.clock), ScoreSort::Date),
+        (stats::ago(score, of.clock), ScoreSort::Date),
     ];
     let mut x = left;
-    for (n, (text, of)) in parts.into_iter().enumerate() {
+    for (n, (text, name)) in parts.into_iter().enumerate() {
         if n > 0 {
             x = line(p, pos2(x - 0.6 * u, y + 1.05 * u), right, small, "·") + 0.4 * u;
         }
-        let label = small.ink(ink(of, SECONDARY));
+        let label = small.ink(ink(name, SECONDARY));
         x = line(p, pos2(x, y + 1.05 * u), right, label, &text) + 1. * u;
     }
-    match open {
-        Some(open) if hit.clicked => open,
-        _ => Choice::None,
-    }
+    of.open && hit.clicked
 }

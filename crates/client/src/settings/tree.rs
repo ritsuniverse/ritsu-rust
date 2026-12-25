@@ -5,7 +5,10 @@ use super::{Host, devices, profiles, tablet};
 use egui::Rect;
 use ritsu_contracts::{
     Action, CaptureMode, LocalAction, MouseConfinement, Performance, PrecalcAction, PrecalcMode,
-    ProfileAction, RendererPreference, Settings, catalogue::Source, profiles::Edit,
+    ProfileAction, RendererPreference, Settings,
+    catalogue::Source,
+    profiles::Edit,
+    run::{Before, Board, Pace, Resume, Under},
 };
 use ritsu_framework::ui::{
     drawing::{self, Drawing},
@@ -746,6 +749,29 @@ pub(super) static ALL: &[Category] = &[
             switch!("hud", show_hud).on(Seen::Play),
             switch!("hud_progress", progress_above_skin).needs("hud", |h| h.now.show_hud).on(Seen::Play),
             switch!("hud_keys", show_keys).needs("hud", |h| h.now.show_hud).on(Seen::Play),
+        ]),
+        part!("before", &[
+            pick!("before", play.before, [
+                Before::Score => "score", Before::Graph => "graph", Before::Both => "both", Before::Nothing => "nothing",
+            ]),
+            switch!("quick_edge", play.quick_edge),
+            switch!("start_key", play.start_key),
+        ]),
+        part!("during", &[
+            pick!("board", play.board, [Board::All => "all", Board::Next => "next", Board::Hidden => "hidden"])
+                .needs("hud", |h| h.now.show_hud).on(Seen::Play),
+            pick!("pace", play.pace, [Pace::Breaks => "breaks", Pace::Always => "always", Pace::Never => "never"])
+                .needs("hud", |h| h.now.show_hud).on(Seen::Play),
+            switch!("break_details", play.break_details).on(Seen::Play),
+            switch!("pause_details", play.pause_details).on(Seen::Play),
+            pick!("resume", play.resume, [Resume::Cursor => "cursor", Resume::Countdown => "countdown"]).on(Seen::Play),
+        ]),
+        part!("after", &[
+            pick!("against", play.last_attempt, [false => "best", true => "last"]),
+            pick!("under", play.under, [
+                Under::Timeline => "timeline", Under::Timing => "timing", Under::Nothing => "nothing",
+            ]),
+            switch!("next_up", play.next_up),
         ]),
         part!("replays", &[switch!("replay_settings", show_replay_settings).on(Seen::Play)]),
         later!("later_screens"),

@@ -63,7 +63,7 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
         *open
     });
     let f = ritsu_framework::ui::motion::toggle(ctx, id.with("expand"), open, 0.18);
-    let origin = screen.right_top() + vec2(-365. * f, 116.) * s;
+    let origin = screen.right_top() + vec2(-365. * f, 142.) * s;
     let gear = Rect::from_min_size(origin - vec2(53., 0.) * s, vec2(48., 48.) * s);
     Area::new(id.with("area"))
         .order(Order::Middle)
@@ -120,7 +120,16 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
                 return;
             }
             let mut draft = view.settings.clone();
-            crate::launch::replay_options(ui, origin + vec2(0., 103.) * s, s, &mut draft);
+            // The unit of the 4.0 controls, on the scale of this panel.
+            let u = 10. * s;
+            let area = Rect::from_min_size(origin + vec2(10., 98.) * s, vec2(345., 546.) * s);
+            let quick = crate::quick::Quick {
+                settings: &mut draft,
+                skins: None,
+                offset: None,
+                input: false,
+            };
+            quick.show(ui, Id::new("replay-quick"), area, u);
             if draft != *view.settings {
                 *action = Action::ReplayOptions(draft);
             }

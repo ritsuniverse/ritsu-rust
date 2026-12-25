@@ -10,7 +10,7 @@ use ritsu_framework::ui::{Label, colors::GOLD};
 /// Part of the height that the hardest moment takes without mods.
 const TOP: f32 = 0.64;
 
-pub(super) struct Graph<'a> {
+pub(crate) struct Graph<'a> {
     pub insight: &'a Insight,
     /// Of the played beatmap, in seconds.
     pub seconds: f64,

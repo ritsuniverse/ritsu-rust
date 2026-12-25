@@ -142,6 +142,22 @@ impl Store {
         self.pending_advance = self.current.is_some();
     }
 
+    /// How many are left while it is being played, and the name of the next one.
+    pub(super) fn waiting(&self) -> Option<(usize, String)> {
+        self.current.as_ref()?;
+        let next = self.items.iter().find(|id| self.by_key.contains_key(*id));
+        let name = next.and_then(|id| self.labels.get(id));
+        let left = self
+            .items
+            .iter()
+            .filter(|id| self.by_key.contains_key(*id))
+            .count();
+        Some((
+            left,
+            name.map_or(String::new(), |label| label.title.clone()),
+        ))
+    }
+
     /// As after the first beatmap of a queue, for the captures.
     pub(super) fn run_for_check(&mut self) {
         self.current = self.items.first().cloned();

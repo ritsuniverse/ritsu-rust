@@ -9,6 +9,7 @@ use ritsu_client::{
     Playback,
 };
 use ritsu_contracts::{profiles::Ruleset, Action, Settings};
+use ritsu_lang::tr;
 use std::{path::Path, time::Instant};
 
 #[derive(Default)]
@@ -151,13 +152,16 @@ impl Controls {
             if paused {
                 self.since = None;
                 let progress = (position / end.max(1.) * 100.).clamp(0., 100.);
-                let info = format!("Song progress: {progress:.0}%\nAccuracy: {accuracy:.2}%");
+                let info = [
+                    (tr("pause.progress"), format!("{progress:.0}%")),
+                    (tr("select.accuracy"), format!("{accuracy:.2}%")),
+                ];
                 if ritsu_client::pause_menu(
                     ctx,
                     settings,
                     false,
                     position - first,
-                    info,
+                    &info,
                     &mut action,
                 ) || ctx.input(|i| Command::Settings.binding(settings).once(i))
                 {

@@ -152,14 +152,14 @@ pub(crate) fn time(ms: f64) -> String {
 }
 
 /// Seconds between the marks of a graph, never more than seven of them.
-pub(super) fn step(seconds: f64) -> f64 {
+pub(crate) fn step(seconds: f64) -> f64 {
     let steps = [15., 30., 60., 120., 300.];
     let fits = |step: &f64| seconds / step <= 7.;
     steps.into_iter().find(fits).unwrap_or(600.)
 }
 
 /// 1234567 becomes 1,234,567.
-pub(super) fn thousands(value: u64) -> String {
+pub(crate) fn thousands(value: u64) -> String {
     let digits = value.to_string();
     let mut text = String::new();
     for (i, digit) in digits.chars().enumerate() {
@@ -171,11 +171,11 @@ pub(super) fn thousands(value: u64) -> String {
     text
 }
 
-pub(super) fn percent(value: f64) -> String {
+pub(crate) fn percent(value: f64) -> String {
     format!("{value:.2}%")
 }
 
-pub(super) fn misses(score: &Score) -> String {
+pub(crate) fn misses(score: &Score) -> String {
     if score.misses == 0 {
         "FC".into()
     } else {
@@ -184,7 +184,7 @@ pub(super) fn misses(score: &Score) -> String {
 }
 
 /// The first is the one the player looks for.
-pub(super) fn order(sort: ScoreSort, reversed: bool, a: &Score, b: &Score) -> Ordering {
+pub(crate) fn order(sort: ScoreSort, reversed: bool, a: &Score, b: &Score) -> Ordering {
     let best = match sort {
         ScoreSort::Score => b.points.cmp(&a.points),
         ScoreSort::Accuracy => b.accuracy.total_cmp(&a.accuracy),
@@ -202,7 +202,7 @@ pub(super) fn order(sort: ScoreSort, reversed: bool, a: &Score, b: &Score) -> Or
 }
 
 /// Mods in any order, at the same speed.
-pub(super) fn same_mods(score: &Score, mods: &[String], rate: f64) -> bool {
+pub(crate) fn same_mods(score: &Score, mods: &[String], rate: f64) -> bool {
     let usual = |codes: &[String]| {
         let has = |code: &str| codes.iter().any(|c| c == code);
         if has("DT") || has("NC") {
@@ -219,7 +219,7 @@ pub(super) fn same_mods(score: &Score, mods: &[String], rate: f64) -> bool {
 }
 
 /// Name and value of the best score of the player.
-pub(super) fn best(
+pub(crate) fn best(
     scores: &[&Score],
     best: Best,
     sort: ScoreSort,
@@ -249,7 +249,7 @@ pub(super) fn best(
     Some((first, name, value))
 }
 
-pub(super) fn sum_up(score: &Score, now: u64) -> String {
+pub(crate) fn sum_up(score: &Score, now: u64) -> String {
     let mut parts = vec![
         thousands(score.points),
         percent(score.accuracy),
@@ -265,11 +265,11 @@ pub(super) fn sum_up(score: &Score, now: u64) -> String {
     parts.join(" · ")
 }
 
-pub(super) fn ago(score: &Score, now: u64) -> String {
+pub(crate) fn ago(score: &Score, now: u64) -> String {
     crate::menu::ago(now.saturating_sub(score.unix_seconds))
 }
 
-pub(super) fn sort_name(sort: ScoreSort) -> &'static str {
+pub(crate) fn sort_name(sort: ScoreSort) -> &'static str {
     match sort {
         ScoreSort::Score => tr("select.score"),
         ScoreSort::Accuracy => tr("select.accuracy"),
@@ -281,7 +281,7 @@ pub(super) fn sort_name(sort: ScoreSort) -> &'static str {
 }
 
 /// "366 circles, 219 sliders, 0 spinners", in the words of the mode.
-pub(super) fn counts(mode: Ruleset, d: &Difficulty) -> Vec<String> {
+pub(crate) fn counts(mode: Ruleset, d: &Difficulty) -> Vec<String> {
     match mode {
         Ruleset::Osu => vec![
             count("select.circles", d.circles),
@@ -306,7 +306,7 @@ pub(super) fn counts(mode: Ruleset, d: &Difficulty) -> Vec<String> {
 }
 
 /// Date of a file, without a clock library: days since 1970 to year, month, day.
-pub(super) fn date(time: std::time::SystemTime) -> Option<String> {
+pub(crate) fn date(time: std::time::SystemTime) -> Option<String> {
     let seconds = time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
     let days = (seconds / 86_400) as i64 + 719_468;
     let era = days / 146_097;
@@ -330,7 +330,7 @@ pub(super) fn date(time: std::time::SystemTime) -> Option<String> {
 
 /// The length says nothing about how hard it is: gold when longer, blue when
 /// shorter.
-pub(super) fn length_hue(rate: f64) -> Color32 {
+pub(crate) fn length_hue(rate: f64) -> Color32 {
     if rate > 1.005 {
         BLUE
     } else if rate < 0.995 {

@@ -141,7 +141,9 @@ impl Client {
             picked.clear();
             *action = applied(picked);
         }
-        if done || back.is_some_and(|(area, u)| footer::back(ui, area, u)) {
+        if done
+            || back.is_some_and(|(area, u)| crate::footer::back(ui, Id::new("song-back"), area, u))
+        {
             self.song.mods_open = false;
         }
         if edit || opened {

@@ -63,6 +63,15 @@ impl Label {
         self
     }
 
+    /// The same writing at a part of its size.
+    pub const fn sized(mut self, part: f32) -> Self {
+        self.size *= part;
+        self
+    }
+    /// From the line of writing to the bottom of the box.
+    pub fn descent(&self) -> f32 {
+        DESCENT * self.size
+    }
     pub fn line_height(&self) -> f32 {
         (ASCENT + DESCENT) * self.size
     }
@@ -186,6 +195,24 @@ pub struct Painted {
     pub clip: Rect,
     /// Too long for its place: it ends with an ellipsis.
     pub cut: bool,
+}
+
+/// Turns everything drawn there around a point, by an angle in radians.
+pub fn turned(p: &Painter, around: Pos2, angle: f32, draw: impl FnOnce(&Painter)) {
+    let first = p.add(Shape::Noop).0;
+    draw(p);
+    let last = p.add(Shape::Noop).0;
+    let turn = egui::emath::Rot2::from_angle(angle);
+    p.ctx().graphics_mut(|graphics| {
+        let list = graphics.entry(p.layer_id());
+        for i in first..last {
+            list.mutate_shape(egui::layers::ShapeIdx(i), |shape| {
+                if let Shape::Mesh(mesh) = &mut shape.shape {
+                    std::sync::Arc::make_mut(mesh).rotate(turn, around);
+                }
+            });
+        }
+    });
 }
 
 /// For the tests of a screen: letters are only triangles once painted. The first

@@ -10,9 +10,24 @@ use egui::{
     UiBuilder, vec2,
 };
 use ritsu_contracts::{Action, MapInfo, ResultReport, View};
+mod analysis;
+mod modern;
 mod native;
+mod ring;
+#[cfg(test)]
+#[path = "results/tests.rs"]
+mod screen_tests;
+mod timeline;
+pub(crate) use modern::State;
 pub use native::{Judgements, NativeResult};
 use ritsu_contracts::interface::{InterfaceSettings, Slot};
+
+/// The player placed the panels of the results elsewhere.
+pub(super) fn moved(layout: &InterfaceSettings) -> bool {
+    Slot::RESULTS.iter().any(|&slot| {
+        layout.placement(slot) != Default::default() || layout.alignment(slot).is_some()
+    })
+}
 
 #[derive(Clone, Copy)]
 enum Panel<'a> {

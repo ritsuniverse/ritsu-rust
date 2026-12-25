@@ -4,11 +4,8 @@ use super::*;
 use crate::hud_edit::{Edit, Geometry, Item};
 use crate::layout::{HudKind, HudKind::*, HudLayout, HudNode, HudZone, PieceSkins};
 use ritsu_contracts::GameplaySnapshot;
-use ritsu_framework::ui::{
-    Panel, Region, Text,
-    Track::{Fr, Px},
-    space,
-};
+use ritsu_framework::ui::{Panel, Region, Text, Track::Fr};
+use ritsu_lang::tr;
 
 mod argon;
 mod legacy;
@@ -103,7 +100,8 @@ pub(super) struct HudText {
     combo: Label,
     judgments: [Label; 4],
     elapsed: Label,
-    total: Label,
+    percent: Label,
+    left: Label,
 }
 
 impl HudText {
@@ -118,8 +116,7 @@ impl HudText {
             self.legacy_score.update(shown, || shown.to_string());
         }
         if argon {
-            self.score
-                .update(stats.score, || format!("{:08}", stats.score));
+            self.score.update(stats.score, || stats.score.to_string());
             for (label, count) in
                 self.judgments
                     .iter_mut()
@@ -127,12 +124,15 @@ impl HudText {
             {
                 label.update(count.into(), || count.to_string());
             }
-            for (label, ms) in [
-                (&mut self.elapsed, view.time_ms),
-                (&mut self.total, view.duration_ms),
-            ] {
-                label.update((ms.max(0.) / 1000.) as u64, || duration(ms));
-            }
+            // On the clock of the player, at any speed.
+            let rate = view.config.rate();
+            let now = view.time_ms.clamp(0., view.duration_ms) / rate;
+            let left = view.duration_ms / rate - now;
+            self.elapsed.update((now / 1000.) as u64, || duration(now));
+            self.left
+                .update((left / 1000.) as u64, || format!("−{}", duration(left)));
+            let part = (100. * view.time_ms / view.duration_ms.max(1.)).clamp(0., 100.) as u64;
+            self.percent.update(part, || format!("{part}%"));
         }
     }
 }
@@ -222,10 +222,13 @@ pub(super) fn hud<'a>(
                 let mut rect = argon.region(kind, screen);
                 if kind == Replay {
                     rect = Region::new(rect)
-                        .anchor(Align2::CENTER_CENTER, vec2(152., 28.) * argon.scale)
+                        .anchor(Align2::CENTER_CENTER, vec2(20., 3.4) * argon.scale)
                         .rect;
                 }
-                submit(frame.inherited(kind, rect, argon.scale, Drawing::Argon));
+                let mut part = frame.inherited(kind, rect, argon.scale, Drawing::Argon);
+                // There for who asks: the results already count them.
+                part.geometry.initial.visible = kind != Judgments;
+                submit(part);
             }
         }
     }
@@ -379,7 +382,7 @@ impl Part<'_> {
                 }
             }
             (Drawing::Argon, Timing) => {
-                let size = vec2(24. * s, rect.height());
+                let size = vec2(3.6 * s, rect.height());
                 return (
                     Rect::from_min_size(rect.min, size),
                     Some(Rect::from_min_size(
@@ -388,7 +391,6 @@ impl Part<'_> {
                     )),
                 );
             }
-            (Drawing::Argon, Judgments) => rect.shrink2(vec2(8., 16.) * s),
             _ => rect,
         };
         (hit, None)
@@ -588,7 +590,7 @@ impl<'a> Frame<'a> {
             _ if !self.skin.active || kind == Judgments => {
                 let layout = argon::Layout::new(self.screen, self.field);
                 let size = if kind == Replay {
-                    vec2(152., 28.) * layout.scale
+                    vec2(20., 3.4) * layout.scale
                 } else {
                     layout.region(kind, self.screen).size()
                 };
@@ -756,11 +758,12 @@ mod tests {
                 hud.judgments,
             ] {
                 assert!(screen.expand(0.01).contains_rect(area.rect));
-                assert!(!field.intersects(area.rect));
+                assert!(!field.intersects(area.rect), "{size:?} {area:?} {field:?}");
             }
-            assert!(hud.progress.rect.width() > 150. * hud.scale);
-            assert!(hud.combo.rect.right() < hud.progress.rect.left());
-            assert!(hud.progress.rect.right() < hud.judgments.rect.left());
+            for side in [hud.combo, hud.judgments] {
+                assert!(side.rect.is_positive() && !side.rect.intersects(hud.progress.rect));
+            }
+            assert!(!hud.combo.rect.intersects(hud.judgments.rect));
         }
     }
 }

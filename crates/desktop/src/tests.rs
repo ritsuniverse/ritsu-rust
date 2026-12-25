@@ -94,21 +94,19 @@ fn settings_above_pause_and_failure_block_clicks_and_restore_the_underlay() {
             assert!(
                 app.screen == Screen::Paused && !app.loader.pending() && app.resuming.is_none()
             );
-            output
-                .shapes
-                .into_iter()
-                .filter_map(|s| match s.shape {
-                    egui::Shape::Text(t) => Some(t.galley.text().to_owned()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
+            texts(&ctx, output)
         };
         frame(&mut app, 0., vec![]);
         app.ui.open_settings(&app.settings);
         assert!(app.ui.select_settings_category("input"));
         frame(&mut app, 0.3, vec![]);
         let labels = frame(&mut app, 1., vec![]);
-        assert!(labels.iter().any(|label| label == "Quit"));
+        let find = |labels: &[(String, egui::Pos2)], name: &str| {
+            let found = labels.iter().find(|(text, _)| text == name);
+            found.unwrap_or_else(|| panic!("{name} in {labels:?}")).1
+        };
+        find(&labels, "Quit");
+        let first = find(&labels, if failed { "Retry" } else { "Continue" });
         // What is above the buttons of the pause.
         let over = || {
             let layer = ctx.layer_id_at(egui::pos2(60., 310.)).unwrap();
@@ -117,8 +115,8 @@ fn settings_above_pause_and_failure_block_clicks_and_restore_the_underlay() {
         assert!(over());
         // First button overlaps the settings rail/content. Outside the drawer
         // the same click may dismiss settings but must not trigger gameplay.
-        for (i, x) in [230., 840.].into_iter().enumerate() {
-            let pos = egui::pos2(x, if failed { 318. } else { 302. });
+        for (i, x) in [-160., 160.].into_iter().enumerate() {
+            let pos = first + egui::vec2(x, 0.);
             for pressed in [true, false] {
                 frame(
                     &mut app,
@@ -137,7 +135,7 @@ fn settings_above_pause_and_failure_block_clicks_and_restore_the_underlay() {
             assert_eq!(app.ui.settings_open(), i == 0);
         }
         let restored = frame(&mut app, 1.9, vec![]);
-        assert!(restored.iter().any(|label| label == "Quit"));
+        find(&restored, "Quit");
         assert!(!over());
     }
 }

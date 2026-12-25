@@ -409,6 +409,20 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_play_has_ten_grades() {
+        let badge = |accuracy, misses, mods: &[&str]| {
+            let mods: Vec<_> = mods.iter().map(|m| m.to_string()).collect();
+            badge(accuracy, misses, false, &mods)
+        };
+        assert_eq!(badge(49.9, 9, &[]), "F");
+        assert_eq!(badge(55., 9, &[]), "E");
+        assert_eq!(badge(60., 9, &[]), "D");
+        assert_eq!(badge(96., 0, &[]), "S");
+        assert_eq!(badge(100., 0, &["HD", "HR"]), "SS");
+        assert_eq!(badge(100., 0, &["HD", "HR", "NC"]), "SSS");
+        assert_eq!(badge(100., 0, &["HD", "HR", "DT", "FL"]), "X");
+    }
+    #[test]
     fn grades_follow_each_played_mode() {
         assert_eq!(mode_grade(Ruleset::Catch, 97.99, 0, false), "A");
         assert_eq!(mode_grade(Ruleset::Catch, 98., 1, false), "S");
@@ -506,6 +520,24 @@ pub fn grade(accuracy: f64, misses: u32, failed: bool) -> &'static str {
         "C"
     } else {
         "D"
+    }
+}
+
+/// The ten grades shown on a finished play, as in RitsuGrade.cs: the stored one
+/// stays the usual one. SSS and X are perfect plays with every hard mod.
+pub fn badge(accuracy: f64, misses: u32, failed: bool, mods: &[String]) -> &'static str {
+    let has = |code: &str| mods.iter().any(|m| m == code);
+    match grade(accuracy, misses, failed) {
+        _ if accuracy < 50. => "F",
+        "SS" if (has("DT") || has("NC")) && has("HD") && has("HR") => {
+            if has("FL") {
+                "X"
+            } else {
+                "SSS"
+            }
+        }
+        "D" if accuracy < 60. => "E",
+        usual => usual,
     }
 }
 

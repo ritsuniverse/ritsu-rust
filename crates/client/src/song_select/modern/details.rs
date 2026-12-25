@@ -38,7 +38,7 @@ fn note(p: &Painter, inner: Rect, y: f32, u: f32, text: &str) {
     line(p, pos2(inner.left(), y), inner.right(), label, text);
 }
 
-fn skill_name(skill: Skill) -> &'static str {
+pub(crate) fn skill_name(skill: Skill) -> &'static str {
     match skill {
         Skill::Aim => tr("select.aim"),
         Skill::Speed => tr("select.speed"),

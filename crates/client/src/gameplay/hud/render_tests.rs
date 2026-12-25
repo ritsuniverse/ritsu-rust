@@ -438,11 +438,12 @@ fn labels_reuse_unchanged_values_and_follow_each_preview() {
     let mut view = snapshot(&settings, &stats, &[], 1200.);
     view.duration_ms = 61000.;
     a.update(&view, 100, true, true);
-    assert_eq!(a.score.value, "00000125");
+    assert_eq!(a.score.value, "125");
     assert_eq!(a.legacy_score.value, "100");
     assert_eq!(a.combo.value, "2x");
     assert_eq!(a.accuracy.value, "100.00%");
-    assert_eq!(a.total.value, "1:01");
+    assert_eq!(a.left.value, "−0:59");
+    assert_eq!(a.percent.value, "1%");
     view.time_ms = 1999.;
     let previous = a.elapsed.value.as_ptr();
     a.update(&view, 101, true, true);
@@ -457,7 +458,7 @@ fn labels_reuse_unchanged_values_and_follow_each_preview() {
     a.update(&next, 110, true, true);
     assert_eq!(a.judgments[3].value, "1");
     assert_eq!(a.accuracy.value, "66.67%");
-    assert_eq!(a.total.value, "2:00");
+    assert_eq!(a.left.value, "−1:58");
 }
 
 fn check_progress_anchor(skin: &Skin) {

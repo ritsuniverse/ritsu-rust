@@ -890,6 +890,18 @@
         "name": "Gameplay HUD",
         "words": "overlay"
       },
+      "before": {
+        "name": "Before a play",
+        "words": "loading screen launch"
+      },
+      "during": {
+        "name": "During a play",
+        "words": "leaderboard pause break"
+      },
+      "after": {
+        "name": "Results",
+        "words": "ranking screen"
+      },
       "replays": {
         "name": "Replays"
       },
@@ -1531,6 +1543,67 @@
       "name": "Always show the keys",
       "words": "key overlay"
     },
+    "before": {
+      "name": "Under the beatmap",
+      "note": "What the launch screen shows about the beatmap.",
+      "words": "loading screen",
+      "score": "Best score",
+      "graph": "Difficulty",
+      "both": "Both",
+      "nothing": "Nothing"
+    },
+    "quick_edge": {
+      "name": "Open the quick settings from the edge",
+      "note": "They wait until the pointer reaches the right side of the window."
+    },
+    "start_key": {
+      "name": "Wait for a key before starting"
+    },
+    "board": {
+      "name": "Scores listed",
+      "words": "leaderboard",
+      "all": "All",
+      "next": "Next one only",
+      "hidden": "Hidden"
+    },
+    "pace": {
+      "name": "Distance to your best",
+      "words": "pace",
+      "breaks": "In breaks",
+      "always": "Always",
+      "never": "Never"
+    },
+    "break_details": {
+      "name": "Details in breaks",
+      "words": "accuracy grade"
+    },
+    "pause_details": {
+      "name": "Details in the pause menu",
+      "words": "progress misses attempts"
+    },
+    "resume": {
+      "name": "After a pause",
+      "words": "resume",
+      "cursor": "Put the cursor back",
+      "countdown": "Countdown"
+    },
+    "against": {
+      "name": "Compare with",
+      "words": "previous score",
+      "best": "Your best",
+      "last": "Last attempt"
+    },
+    "under": {
+      "name": "Under the score",
+      "words": "graph",
+      "timeline": "Mistakes",
+      "timing": "Hit timing",
+      "nothing": "Nothing"
+    },
+    "next_up": {
+      "name": "Offer the next beatmap of the queue",
+      "words": "playlist"
+    },
     "replay_settings": {
       "name": "Show the replay settings"
     },
@@ -1878,5 +1951,249 @@
     "Right": "Move right",
     "Up": "Move up",
     "Down": "Move down"
+  },
+  "launch": {
+    "start": "Start",
+    "mods_tip": "Back to the mods of Song Select",
+    "paused": "Loading paused",
+    "best": "Best score to beat",
+    "first": "First play on this difficulty",
+    "record": "Set the first record",
+    "queue": {
+      "one": "Play queue · {n} more after this one",
+      "other": "Play queue · {n} more after this one"
+    },
+    "queue_last": "Play queue · last one"
+  },
+  "quick": {
+    "visual": "Visual settings",
+    "audio": "Audio settings",
+    "input": "Input settings",
+    "offset": "Audio offset (this beatmap)",
+    "later": "(hit objects appear later)",
+    "earlier": "(hit objects appear earlier)",
+    "locked": "Locked while paused. Change it in a break or in the first 10 seconds.",
+    "previous": "Previous play",
+    "early": "{n} ms early on average",
+    "late": "{n} ms late on average",
+    "calibrate": "Calibrate using last play",
+    "calibrated": "Calibrated"
+  },
+  "play": {
+    "you": "You",
+    "pace": "Against your best",
+    "to_pass": "{n} more to pass",
+    "progress": "Current progress",
+    "grade": "Grade",
+    "misses": "Misses",
+    "combo": "Combo",
+    "watching": "Watching a replay",
+    "skip": "Skip",
+    "skip_key": "Space",
+    "skip_again": "Press again to skip the break"
+  },
+  "pause": {
+    "paused": "paused",
+    "failed": "failed",
+    "continue": "Continue",
+    "again": "Retry",
+    "retry": "Press again to retry",
+    "quit": "Quit",
+    "quit_again": "Press again to quit",
+    "retries": "Retries",
+    "progress": "Progress",
+    "pauses": "Pauses",
+    "failed_at": "Failed at",
+    "combo": "Best combo",
+    "furthest": "Furthest",
+    "this": "This attempt",
+    "health": "Your health ran out",
+    "miss": "Sudden Death: one miss",
+    "perfect": "Perfect: the combo broke",
+    "rule": "A mod ended the play",
+    "earlier": "Earlier attempts",
+    "attempt": "This attempt",
+    "save": "Save replay (F1)",
+    "settings": "All settings",
+    "resume": "Click the orange cursor to resume"
+  },
+  "results": {
+    "total": "Total score",
+    "record": "Personal best",
+    "now": "Just now",
+    "replay": "Replay",
+    "no_mods": "No mods",
+    "mapped": "mapped by {name}",
+    "like": "Add to favourites",
+    "unlike": "Remove from favourites",
+    "of": "of {n}",
+    "performance": "Performance",
+    "unstable": "Unstable rate",
+    "ends": "Slider ends",
+    "miss": "Miss",
+    "missed": "Miss",
+    "slider": "Slider",
+    "pp_failed": "A failed play gives no pp",
+    "pp_none": "No pp for this play",
+    "pp_paused": "−{part}% for {pauses}",
+    "pauses": {
+      "one": "{n} pause",
+      "other": "{n} pauses"
+    },
+    "pp_full": "{n} with a full combo",
+    "pp_perfect": "{n} at 100%",
+    "failed": "Failed at {n}%",
+    "same": "Same as before",
+    "points": "{n} points",
+    "against_best": "Against your best, set {ago}",
+    "against_last": "Against your last attempt",
+    "no_last": "No earlier attempt",
+    "no_last_note": "Play it again to compare both",
+    "first": "First record on this difficulty",
+    "first_note": "This score is now the one to beat",
+    "your_best": "Your best",
+    "last_attempt": "Last attempt",
+    "place": "of {n} on this difficulty",
+    "gain": "+{n}pp on your profile",
+    "timing": "Hit timing",
+    "early": "Early, −{n} ms",
+    "late": "+{n} ms, late",
+    "no_clicks": "No timed clicks",
+    "reading": "Reading the replay…",
+    "nothing": "No replay to look at",
+    "clean": {
+      "one": "No miss, {n} early or late hit",
+      "other": "No miss, {n} early or late hits"
+    },
+    "perfect": "Every note was a 300",
+    "hint": "Click to watch from there",
+    "hint_mistake": "Click a mistake to watch it",
+    "not_played": "Not played",
+    "always_f": "A failed play is always F",
+    "highest": "The highest grade",
+    "with_mods": "{grade} with {mods}",
+    "but": "{grade} without {misses}",
+    "without": {
+      "one": "the miss",
+      "other": "the {n} misses"
+    },
+    "from": "{n}% from {grade}",
+    "open": "Open the analysis",
+    "close": "Close",
+    "next": "Next beatmap",
+    "next_tip": "Next in the queue: {name}",
+    "retry": "Retry",
+    "watch": "Watch replay",
+    "analysis": "Analysis",
+    "scores": "Scores",
+    "simulate": "Simulate",
+    "save": "Save replay",
+    "library": "Collection",
+    "shows": "What the replay shows",
+    "by_cause": {
+      "one": "{n} mistake by cause",
+      "other": "{n} mistakes by cause"
+    },
+    "no_miss": "No miss",
+    "show_all": "Show all",
+    "all": "All mistakes",
+    "all_hits": "100s and 50s",
+    "all_300": "Every note was a 300. Nothing to review here",
+    "nothing_here": "Nothing to review here",
+    "broke": "Broke a {n}x combo",
+    "kept": "Combo kept",
+    "nth": "{n} of {all}",
+    "before": "Previous mistake  Left",
+    "after": "Next mistake  Right",
+    "watch_at": "Watch {at} in the replay",
+    "held": "{n}% held",
+    "slider_start": "Slider start",
+    "slider_end": "End",
+    "no_click": "No click in this window",
+    "on_time": "On time",
+    "too_early": "Early",
+    "too_late": "Late",
+    "during": "During the play",
+    "health": "Health",
+    "lane_timing": "Timing",
+    "lane_early": "early",
+    "lane_late": "late",
+    "places": "Click positions",
+    "from_centre": "{n} px from the centre on average",
+    "outside": {
+      "one": "{n} click outside the circle",
+      "other": "{n} clicks outside the circle"
+    },
+    "breakdown": "PP breakdown",
+    "of_pp": "of {n}pp",
+    "compared": "Compared with a perfect play, {n}pp.",
+    "with_combo": "The same accuracy with a full combo gives {n}pp."
+  },
+  "cause": {
+    "outside": "Clicked outside the circle",
+    "early": "Clicked too early",
+    "late": "Clicked too late",
+    "none": "No click",
+    "locked": "Blocked by notelock",
+    "released": "Slider released too early",
+    "left": "Slider left on the way",
+    "spinner": "Spinner not turned enough",
+    "hit_early": "100s and 50s, early",
+    "hit_late": "100s and 50s, late",
+    "n_outside": {
+      "one": "outside the circle",
+      "other": "outside the circle"
+    },
+    "n_early": {
+      "one": "too early",
+      "other": "too early"
+    },
+    "n_late": {
+      "one": "too late",
+      "other": "too late"
+    },
+    "n_none": {
+      "one": "with no click",
+      "other": "with no click"
+    },
+    "n_locked": {
+      "one": "blocked by notelock",
+      "other": "blocked by notelock"
+    },
+    "n_released": {
+      "one": "slider released early",
+      "other": "sliders released early"
+    },
+    "n_left": {
+      "one": "slider left on the way",
+      "other": "sliders left on the way"
+    },
+    "n_spinner": {
+      "one": "spinner missed",
+      "other": "spinners missed"
+    },
+    "t_hit_early": "Hit {n} ms early",
+    "t_hit_late": "Hit {n} ms late",
+    "t_early": "Clicked {n} ms early, inside the circle",
+    "t_late": "Clicked {n} ms late, inside the circle",
+    "t_outside_early": "Clicked {n} ms early, {px} px outside the circle",
+    "t_outside_late": "Clicked {n} ms late, {px} px outside the circle",
+    "t_none": "No click. The cursor passed {px} px from the edge",
+    "t_locked": "Clicked in time, but the note before was still waiting",
+    "t_released": "Let go {n} ms before the end of the slider",
+    "t_left": "Left the slider {n} ms before its end",
+    "t_spinner": "The spinner was not turned enough"
+  },
+  "facts": {
+    "together": "{n} of {all} mistakes between {from} and {to}",
+    "short": "{n} of {all} clicks outside were short of the note",
+    "past": "{n} of {all} clicks outside went past the note",
+    "combo": "The longest combo broken was {n}x, at {at}",
+    "spread": "Unstable rate went from {a} in the first third to {b} in the last",
+    "even": "Unstable rate stayed even, {a} at the start and {b} at the end",
+    "centred_early": "Clicks are centred, {n} ms early on average",
+    "centred_late": "Clicks are centred, {n} ms late on average",
+    "early": "Clicks are {n} ms early on average. The offset can correct that",
+    "late": "Clicks are {n} ms late on average. The offset can correct that"
   }
 }

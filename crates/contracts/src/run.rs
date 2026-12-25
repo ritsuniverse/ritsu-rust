@@ -1,0 +1,343 @@
+//! What is known about a play beyond its counters: what it is compared with,
+//! where it went wrong, and how the player wants to see that.
+use crate::song_select::{Skill, Song};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+/// Shown before a play.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Before {
+    #[default]
+    Score,
+    Graph,
+    Both,
+    Nothing,
+}
+/// The scores listed during a play.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Board {
+    #[default]
+    All,
+    /// Only the next one to pass.
+    Next,
+    Hidden,
+}
+/// When the distance to the best score shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Pace {
+    #[default]
+    Breaks,
+    Always,
+    Never,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Resume {
+    /// Once the cursor is back where it was.
+    #[default]
+    Cursor,
+    Countdown,
+}
+/// Under the score, in the results.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Under {
+    #[default]
+    Timeline,
+    Timing,
+    Nothing,
+}
+
+/// Remembered per profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Look {
+    pub before: Before,
+    /// The quick settings wait at the edge of the window.
+    pub quick_edge: bool,
+    /// The play waits for a key.
+    pub start_key: bool,
+    pub board: Board,
+    pub pace: Pace,
+    pub break_details: bool,
+    pub pause_details: bool,
+    pub resume: Resume,
+    /// Compare with the attempt before instead of the best score.
+    pub last_attempt: bool,
+    pub under: Under,
+    /// The results offer the next beatmap of the queue.
+    pub next_up: bool,
+}
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            before: Before::Score,
+            quick_edge: false,
+            start_key: false,
+            board: Board::All,
+            pace: Pace::Breaks,
+            break_details: true,
+            pause_details: true,
+            resume: Resume::Cursor,
+            last_attempt: false,
+            under: Under::Timeline,
+            next_up: true,
+        }
+    }
+}
+
+/// An object once it was judged, at its own time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mark {
+    pub ms: f64,
+    pub grade: u32,
+}
+
+/// An earlier play of the same difficulty since the game was opened.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Past {
+    /// Where it stopped, from 0 to 1.
+    pub at: f32,
+    pub score: u64,
+    pub accuracy: f64,
+    pub combo: u32,
+    pub misses: u32,
+    pub pp: Option<f64>,
+}
+
+/// What ended a play.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Cause {
+    #[default]
+    Health,
+    /// One miss with Sudden Death.
+    Miss,
+    /// Anything but the best judgement with Perfect.
+    Perfect,
+    /// The limit of another mod.
+    Rule,
+}
+
+/// Clicks of the last finished play, to set the offset of the beatmap.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Clicks {
+    /// Below zero is early, in real time.
+    pub mean_ms: f64,
+    /// The offset of the beatmap during that play.
+    pub offset: i32,
+    /// From -30 to +30 ms, two and a half each. The highest is 1.
+    pub bars: [f32; Self::BARS],
+}
+impl Clicks {
+    pub const BARS: usize = 25;
+    const STEP: f64 = 2.5;
+    pub fn new(events: &[(f64, f64)], rate: f64) -> Option<Self> {
+        let timing = crate::profiles::Timing::from_hits(events, rate)?;
+        let mut bars = [0f32; Self::BARS];
+        for &(_, ms) in events {
+            let at = (ms / rate / Self::STEP).round() + (Self::BARS / 2) as f64;
+            if (0. ..Self::BARS as f64).contains(&at) {
+                bars[at as usize] += 1.;
+            }
+        }
+        let most = bars.iter().copied().fold(1., f32::max);
+        Some(Self {
+            mean_ms: timing.mean_ms,
+            offset: 0,
+            bars: bars.map(|n| n / most),
+        })
+    }
+}
+
+/// Everything about the play that does not change at each frame.
+#[derive(Clone, Debug, Default)]
+pub struct Run {
+    pub player: Arc<str>,
+    /// Curve and scores as they were before it.
+    pub song: Song,
+    /// Oldest first.
+    pub past: Vec<Past>,
+    pub pauses: u32,
+    /// Its own replay is being watched: what is known about the play stays.
+    pub again: bool,
+    pub marks: Vec<Mark>,
+    pub cause: Cause,
+    pub breaks: Vec<(f64, f64)>,
+    /// How many beatmaps wait in the queue, and the name of the next one.
+    /// Absent when the queue is not being played.
+    pub queue: Option<(usize, String)>,
+}
+impl Run {
+    /// Each one takes seven per cent of the pp, as in the C# client
+    /// (ToriiPausePenalty.cs).
+    pub fn kept(pauses: u32) -> f64 {
+        0.93f64.powi(pauses.min(1000) as i32)
+    }
+    pub fn best(&self) -> Option<&crate::song_select::Score> {
+        let own = self.song.scores.iter().filter(|s| s.own);
+        own.max_by_key(|s| s.points)
+    }
+    pub fn furthest(&self) -> f32 {
+        self.past.iter().map(|p| p.at).fold(0., f32::max)
+    }
+}
+
+/// What changes at each frame, when it is known.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Live {
+    pub pp: Option<f64>,
+    /// Points above the best score at the same moment.
+    pub ahead: Option<i64>,
+}
+
+/// What a replay shows about a mistake. It does not say why.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Kind {
+    Outside,
+    Early,
+    Late,
+    NoClick,
+    Locked,
+    Released,
+    Left,
+    /// A spinner that was not turned enough.
+    Spinner,
+    /// 100 and 50.
+    HitEarly,
+    HitLate,
+}
+impl Kind {
+    /// A 100 or a 50 keeps the combo.
+    pub fn hit(self) -> bool {
+        matches!(self, Self::HitEarly | Self::HitLate)
+    }
+    pub fn slider(self) -> bool {
+        matches!(self, Self::Released | Self::Left)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Event {
+    pub ms: f64,
+    pub kind: Kind,
+    /// 100, 50 or 0. A slider that was not followed also has 0.
+    pub grade: u32,
+    pub object: usize,
+    /// Where the cursor was.
+    pub cursor: [f32; 2],
+    /// From the time of the note, below zero is early. For a slider, to its end.
+    pub offset_ms: f64,
+    /// Lost with it.
+    pub combo: u32,
+}
+
+/// The counters after a judgement.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Moment {
+    pub ms: f64,
+    pub score: u64,
+    pub combo: u32,
+    pub accuracy: f32,
+    pub health: f32,
+    pub pp: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shape {
+    pub start: f64,
+    pub end: f64,
+    pub pos: [f32; 2],
+    pub path: Arc<[[f32; 2]]>,
+    pub number: usize,
+    pub spinner: bool,
+}
+
+/// A click that counted, from the centre of its circle: 1 is the edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Click {
+    pub at: [f32; 2],
+    pub grade: u32,
+}
+
+/// Where the pp of a play come from, next to a perfect play.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Share {
+    pub skill: Skill,
+    pub got: f64,
+    pub most: f64,
+}
+
+/// A recorded play, looked at note by note.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Review {
+    pub length_ms: f64,
+    pub rate: f64,
+    pub radius: f32,
+    /// Great, ok and meh.
+    pub windows: [f64; 3],
+    pub events: Vec<Event>,
+    pub moments: Vec<Moment>,
+    /// Time and offset of each hit.
+    pub hits: Vec<(f64, f64)>,
+    pub clicks: Vec<Click>,
+    pub shapes: Vec<Shape>,
+    pub cursor: Vec<(f64, [f32; 2])>,
+    pub breaks: Vec<(f64, f64)>,
+    pub shares: Vec<Share>,
+    /// The same accuracy without a miss.
+    pub full_combo_pp: Option<f64>,
+}
+impl Review {
+    /// Misses and sliders, without the 100s and 50s.
+    pub fn mistakes(&self) -> impl Iterator<Item = &Event> {
+        self.events.iter().filter(|e| !e.kind.hit())
+    }
+    pub fn at(&self, ms: f64) -> Option<&Moment> {
+        let after = self.moments.partition_point(|m| m.ms <= ms);
+        self.moments.get(after.checked_sub(1)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_profile_without_these_choices_gets_the_approved_ones() {
+        let old: crate::Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.play, Look::default());
+        assert!(old.play.break_details && old.play.pause_details && old.play.next_up);
+        assert!(!old.play.quick_edge && !old.play.start_key && !old.play.last_attempt);
+    }
+
+    #[test]
+    fn every_pause_takes_seven_per_cent_of_what_is_left() {
+        assert_eq!(Run::kept(0), 1.);
+        assert!((Run::kept(1) - 0.93).abs() < 1e-9);
+        assert!((Run::kept(2) - 0.8649).abs() < 1e-9);
+    }
+
+    #[test]
+    fn clicks_are_counted_in_real_time() {
+        assert_eq!(Clicks::new(&[], 1.), None);
+        let clicks = Clicks::new(&[(0., 15.), (1., 15.), (2., -300.)], 1.5).unwrap();
+        assert!((clicks.mean_ms + 60.).abs() < 1e-9);
+        // 15 ms of the beatmap are 10 ms for the player.
+        assert_eq!(clicks.bars[12 + 4], 1.);
+        assert_eq!(clicks.bars.iter().sum::<f32>(), 1.);
+    }
+
+    #[test]
+    fn counters_are_those_of_the_last_judgement() {
+        let moment = |ms, combo| Moment {
+            ms,
+            combo,
+            ..Default::default()
+        };
+        let review = Review {
+            moments: vec![moment(100., 1), moment(200., 2)],
+            ..Default::default()
+        };
+        assert_eq!(review.at(99.), None);
+        assert_eq!(review.at(199.).unwrap().combo, 1);
+        assert_eq!(review.at(900.).unwrap().combo, 2);
+    }
+}

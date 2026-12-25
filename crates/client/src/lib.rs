@@ -44,12 +44,13 @@ fn disabled_cache() -> &'static DisabledCache {
 mod background;
 mod catalogue;
 pub use background::PreparedBackground;
+mod footer;
 pub mod fragments;
 mod gameplay;
 pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
-pub use gameplay::{Gameplay, GameplayState, SliderMetrics};
+pub use gameplay::{Gameplay, GameplayState, Skip, SliderMetrics};
 pub use skin::{
     Component, ComponentData, ComponentEdits, LinkedSkin, Provider, SkinArchive, SkinOptions,
     SkinReport, skin_name,
@@ -65,7 +66,7 @@ pub mod native_play;
 pub use intermission::pause_menu;
 mod launch;
 mod library;
-pub use launch::Response as LaunchResponse;
+pub use launch::{Launch, Response as LaunchResponse};
 pub use library::SavedSearches;
 mod commands;
 pub mod finder;
@@ -75,6 +76,7 @@ mod mod_picker;
 mod mods;
 pub mod performance;
 mod preferences;
+mod quick;
 pub use preferences::choose_profile_image;
 mod presentation;
 mod replay;
@@ -120,6 +122,7 @@ pub struct Client {
     search: String,
     collections: collections::Manager,
     result_collections: results::Picker,
+    results: results::State,
     search_index: library::SearchIndex,
     picker: mod_picker::Picker,
     presets: Vec<ritsu_contracts::presets::Preset>,
@@ -132,6 +135,12 @@ pub struct Client {
     queue: queue::State,
     song: song_select::State,
     about: song_select::About,
+    run: std::sync::Arc<ritsu_contracts::run::Run>,
+    live: ritsu_contracts::run::Live,
+    skip: Option<Skip>,
+    /// Of the last finished play of this difficulty.
+    clicks: Option<ritsu_contracts::run::Clicks>,
+    review: Option<std::sync::Arc<ritsu_contracts::run::Review>>,
     scores: score_details::State,
     themed: bool,
     game: gameplay::Gameplay,
@@ -173,41 +182,6 @@ fn wheel_id() -> egui::Id {
 }
 
 impl Client {
-    #[allow(clippy::too_many_arguments)]
-    pub fn launch(
-        &mut self,
-        ctx: &Context,
-        map: &MapInfo,
-        settings: &mut ritsu_contracts::Settings,
-        offset: &mut i32,
-        elapsed: f32,
-        enabled: bool,
-        cover: Option<&std::path::Path>,
-        revision: u64,
-        replay: bool,
-    ) -> LaunchResponse {
-        self.heading.update_cover(ctx, cover, revision);
-        let mut response = launch::show(
-            ctx,
-            map,
-            settings,
-            offset,
-            elapsed,
-            enabled,
-            &self.heading,
-            &mut self.menu,
-            replay,
-        );
-        // Only the news about the volume can be answered from here.
-        self.notices.update(ctx.input(|i| i.time), false, false);
-        if let Some(notices::Follow::Volume) =
-            self.toasts(ctx, topbar::unit(ctx.screen_rect()), false)
-        {
-            self.restore_volume();
-        }
-        response.paused |= self.notices.over();
-        response
-    }
     pub fn select_ruleset(
         &mut self,
         mode: ritsu_contracts::profiles::Ruleset,
@@ -247,11 +221,37 @@ impl Client {
     ) {
         self.mods.answer(insight);
     }
+    /// What the screens around the play say about it.
+    pub fn set_run(&mut self, run: ritsu_contracts::run::Run) {
+        self.run = std::sync::Arc::new(run);
+    }
+    pub fn set_live(&mut self, live: ritsu_contracts::run::Live) {
+        self.live = live;
+    }
+    pub fn set_clicks(&mut self, clicks: Option<ritsu_contracts::run::Clicks>) {
+        self.clicks = clicks;
+    }
+    /// What can be passed now, in front of the play.
+    pub fn set_skip(&mut self, skip: Option<Skip>) {
+        self.skip = skip;
+    }
+    /// The recorded play of the results, once it was looked at.
+    pub fn set_review(&mut self, review: Option<std::sync::Arc<ritsu_contracts::run::Review>>) {
+        self.review = review;
+    }
+    pub fn result_pp(&self) -> Option<f64> {
+        self.scores.report.as_ref()?.pp
+    }
     pub fn is_home(&self) -> bool {
         self.home
     }
     pub fn player_name(&self) -> String {
         self.settings.host.local.profile_name().into()
+    }
+    /// Song Select, with its mods in front.
+    pub fn open_mods(&mut self) {
+        self.home = false;
+        self.song.open_mods();
     }
     pub fn reveal_map(&mut self) {
         self.home = false;
@@ -601,6 +601,10 @@ impl Client {
         }
         if view.screen != Screen::Results {
             self.result_collections = Default::default();
+            // The replay of this play comes back to the same place.
+            if !self.run.again {
+                self.results = Default::default();
+            }
         }
         if view.screen == Screen::Select && self.scores.open.is_some() {
             underlay(ctx, || self.screen(ctx, view));
@@ -744,6 +748,13 @@ impl Client {
                 if view.screen == Screen::Playing && !view.replay {
                     ctx.set_cursor_icon(egui::CursorIcon::None);
                 }
+                self.game.extras = Some(gameplay::extras::Extras {
+                    run: self.run.clone(),
+                    live: self.live,
+                    skinned: self.game.skin.active,
+                    covered: view.screen == Screen::Paused && !view.replay,
+                    skip: self.skip.filter(|_| view.screen == Screen::Playing),
+                });
                 self.game
                     .draw_transition(ctx, &view.gameplay(), view.failure_progress);
                 if view.failure_progress.is_some_and(|t| t < 1.) {
@@ -753,7 +764,7 @@ impl Client {
                 if view.replay {
                     replay::show(ctx, view, &mut action);
                 } else if view.screen == Screen::Paused
-                    && intermission::show(ctx, view, &mut action)
+                    && self.pause_screen(ctx, view, &mut action)
                     && !self.settings_open()
                 {
                     self.open_settings(view.settings);
@@ -770,14 +781,19 @@ impl Client {
                     .filter(|_| !view.replay && !view.failed);
                 let best = report.is_some_and(|report| report.best);
                 self.watch.results(ctx, results::grade(view), best);
-                results::show(
-                    ctx,
-                    view,
-                    &mut action,
-                    &mut self.heading,
-                    report,
-                    &mut self.result_collections.open,
-                );
+                // Panels moved in the workshop only exist on the screen before.
+                if results::moved(&view.settings.interface) {
+                    results::show(
+                        ctx,
+                        view,
+                        &mut action,
+                        &mut self.heading,
+                        report,
+                        &mut self.result_collections.open,
+                    );
+                } else {
+                    self.results_screen(ctx, view, &mut action);
+                }
             }
         }
         action

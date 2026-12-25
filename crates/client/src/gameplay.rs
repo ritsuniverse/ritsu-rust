@@ -11,6 +11,7 @@ use std::f32::consts::TAU;
 #[cfg(test)]
 mod preview;
 mod slider;
+pub use extras::Skip;
 pub use slider::SliderMetrics;
 
 const WHITE: Color32 = Color32::WHITE;
@@ -31,6 +32,8 @@ pub struct Gameplay {
     pub(super) skin: Skin,
     pub(crate) hud_layout: Option<HudLayout>,
     pub(crate) piece_skins: PieceSkins,
+    /// Only for a real play or replay.
+    pub(crate) extras: Option<extras::Extras>,
     player: GameplayState,
 }
 
@@ -111,6 +114,7 @@ pub struct GameplayState {
     ripples: VecDeque<(f64, [f32; 2])>,
 }
 
+pub(crate) mod extras;
 mod masks;
 mod visibility;
 
@@ -516,6 +520,9 @@ impl GameplayState {
                 &assets.piece_skins,
                 self.editing.then_some(&mut self.hud_items),
             );
+            if let Some(extras) = &assets.extras {
+                extras.draw(ctx, painter, screen, view);
+            }
         }
 
         let cursor_alpha = self.cursor_alpha.unwrap_or(1.);

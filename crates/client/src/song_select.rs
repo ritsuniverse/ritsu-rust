@@ -2,7 +2,7 @@ use super::*;
 use crate::carousel::modern::Extras;
 use ritsu_contracts::profiles::Ruleset;
 mod geometry;
-mod modern;
+pub(crate) mod modern;
 pub(crate) use geometry::mode_x;
 pub(crate) use modern::{About, stats};
 #[cfg(test)]

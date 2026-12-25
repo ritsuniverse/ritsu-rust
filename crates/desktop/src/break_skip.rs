@@ -1,6 +1,23 @@
 //! Playback remains in chart time. Seeking across a validated empty interval
 //! leaves input timestamps, judgements and the replay timeline unchanged.
 use super::{Audio, Context, Settings};
+use egui::Key;
+use ritsu_client::Skip;
+
+/// Seconds to press again.
+const AGAIN: f64 = 2.5;
+
+#[derive(Clone, Copy, Default)]
+struct Offer {
+    pass: u64,
+    target: f64,
+    /// Where it began to be possible.
+    from: f64,
+    /// Shown until then, unless the pointer moves again.
+    seen: f64,
+    armed: f64,
+}
+
 pub(super) fn offer(
     ctx: &Context,
     audio: &mut Audio,
@@ -8,73 +25,63 @@ pub(super) fn offer(
     periods: &ritsu_core::Breaks,
     first: f64,
     offset: f64,
-) {
+) -> Option<Skip> {
     let position = audio.position_ms() - offset;
     let rate = f64::from(audio.speed());
     let intro = intro_target(first, position, rate);
-    let Some(target) = intro.or_else(|| {
-        if s.skip_breaks {
-            periods.target(position, rate, s.skip_to_end)
-        } else {
-            None
-        }
-    }) else {
-        return;
-    };
-    let id = egui::Id::new(("break_skip", intro.is_some()));
+    let target = intro.or_else(|| {
+        s.skip_breaks
+            .then(|| periods.target(position, rate, s.skip_to_end))
+            .flatten()
+    })?;
+    let id = egui::Id::new("break_skip");
     let pass = ctx.cumulative_pass_nr();
     let now = ctx.input(|i| i.time);
-    let mut until = ctx
-        .data(|d| d.get_temp::<(u64, f64, f64)>(id))
-        .filter(|&(last, t, _)| last + 1 == pass && t == target)
-        .map_or(0., |v| v.2);
-    let armed = now < until;
-    let label = if intro.is_some() {
-        "Skip intro"
-    } else if armed {
-        "Confirm skip"
-    } else {
-        "Skip break"
-    };
-    let rect = egui::Rect::from_min_size(
-        ctx.screen_rect().right_bottom() - egui::vec2(236., 80.),
-        egui::vec2(220., 55.),
-    );
-    let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id));
-    p.rect_filled(rect, 7., egui::Color32::from_black_alpha(213));
-    p.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        format!("{label} · Ctrl + Enter"),
-        egui::FontId::proportional(15.),
-        egui::Color32::from_rgb(255, 209, 89),
-    );
-    let clicked = ctx.input(|i| {
-        i.focused
-            && ((i.pointer.primary_clicked()
-                && i.pointer.interact_pos().is_some_and(|p| rect.contains(p)))
-                || (i.modifiers.ctrl
-                    && i.events.iter().any(|e| {
-                        matches!(
-                            e,
-                            egui::Event::Key {
-                                key: egui::Key::Enter,
-                                pressed: true,
-                                repeat: false,
-                                ..
-                            }
-                        )
-                    })))
+    let mut offer = ctx
+        .data(|d| d.get_temp::<Offer>(id))
+        .filter(|old| old.pass + 1 == pass && old.target == target)
+        .unwrap_or(Offer {
+            target,
+            from: position,
+            seen: now + 1.,
+            ..Offer::default()
+        });
+    offer.pass = pass;
+    let low = intro.is_none();
+    let area = Skip::area(ctx.screen_rect(), low);
+    let (moved, asked) = ctx.input(|i| {
+        let clicked = i.pointer.primary_clicked()
+            && i.pointer.interact_pos().is_some_and(|p| area.contains(p));
+        let key = i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. }
+                if *key == Key::Space && modifiers.is_none()
+                    || *key == Key::Enter && modifiers.ctrl)
+        });
+        let moved = i.pointer.delta() != egui::Vec2::ZERO;
+        (moved, i.focused && (clicked || key))
     });
-    if clicked {
+    if moved {
+        offer.seen = offer.seen.max(now + 0.7);
+    }
+    let mut armed = now < offer.armed;
+    if asked {
         if intro.is_some() || s.skip_once || armed {
             audio.seek_with_lead_in(target + offset);
-            until = 0.;
+            offer.armed = 0.;
         } else {
-            until = now + 2.5;
+            offer.armed = now + AGAIN;
         }
+        armed = now < offer.armed;
     }
-    ctx.data_mut(|d| d.insert_temp(id, (pass, target, until)));
+    ctx.data_mut(|d| d.insert_temp(id, offer));
+    let shown =
+        ritsu_framework::ui::motion::toggle(ctx, id.with("shown"), armed || now < offer.seen, 0.3);
+    Some(Skip {
+        left: ((target - position) / (target - offer.from).max(1.)) as f32,
+        shown,
+        armed,
+        low,
+    })
 }
 
 fn intro_target(first: f64, position: f64, rate: f64) -> Option<f64> {

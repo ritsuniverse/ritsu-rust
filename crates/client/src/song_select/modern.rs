@@ -13,13 +13,13 @@ use ritsu_framework::ui::{
 use ritsu_lang::tr;
 use std::collections::HashMap;
 
-mod details;
-mod draw;
+pub(crate) mod details;
+pub(crate) mod draw;
 mod footer;
-mod graph;
+pub(crate) mod graph;
 mod info;
 mod mods;
-mod ranking;
+pub(crate) mod ranking;
 pub(crate) mod stats;
 #[cfg(test)]
 mod tests;
@@ -28,7 +28,7 @@ mod tests;
 #[derive(Default)]
 pub(crate) struct About {
     grades: HashMap<usize, &'static str>,
-    song: Song,
+    pub(crate) song: Song,
 }
 
 impl Client {
@@ -41,6 +41,9 @@ impl Client {
     }
     pub fn set_song(&mut self, song: Song) {
         self.about.song = song;
+    }
+    pub fn known_song(&self) -> &Song {
+        &self.about.song
     }
     /// Only the numbers: the rest of the difficulty stays the same.
     pub fn set_song_insight(
@@ -298,7 +301,9 @@ impl Client {
         self.modern_footer(ui, view, action, keys, |slot| {
             visible(slot).then(|| (area(slot), u(slot)))
         });
-        if visible(Slot::Back) && footer::back(ui, area(Slot::Back), u(Slot::Back)) {
+        if visible(Slot::Back)
+            && crate::footer::back(ui, Id::new("song-back"), area(Slot::Back), u(Slot::Back))
+        {
             self.home = true;
         }
         if visible(Slot::Play)

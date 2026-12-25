@@ -16,7 +16,7 @@ mod row;
 mod setup;
 mod shell;
 pub mod shortcuts;
-mod skin;
+pub(crate) mod skin;
 mod tablet;
 #[cfg(test)]
 mod tests;

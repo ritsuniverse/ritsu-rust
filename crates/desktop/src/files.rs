@@ -170,6 +170,9 @@ impl App {
             }
         }
         let player = self.ui.player_name();
+        if which.is_none() && self.playback.is_none() && self.game.health.failed {
+            return self.export_failed(path, player);
+        }
         let (src, record, stats, unix_seconds) = if let Some(index) = which {
             let book = profiles::read(&self.lib.dir)?;
             let p = book.plays.get(index).ok_or("Unknown score")?;
@@ -251,6 +254,29 @@ impl App {
                 config: record.config()?,
                 stats,
                 frames: record.frames,
+            })?;
+            save(path, &raw)
+        }));
+        Ok(())
+    }
+    /// A failed play is not a score: its inputs are still in memory.
+    fn export_failed(&mut self, path: PathBuf, player: String) -> Result<(), String> {
+        let chart = self.chart.clone().ok_or("No active play")?;
+        let source = self.lib.source(self.selected)?;
+        let (frames, stats) = (self.track.frames.clone(), self.game.stats.clone());
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let unix_seconds = now.map_or(0, |d| d.as_secs());
+        self.files.export = Some(std::thread::spawn(move || {
+            if Chart::content_id(&source)? != chart.id {
+                return Err("Beatmap has changed".into());
+            }
+            let raw = osr::encode(&osr::Replay {
+                md5: osr::map_md5(&source)?,
+                player,
+                unix_seconds,
+                config: chart.config.clone(),
+                stats,
+                frames: frames.to_vec(),
             })?;
             save(path, &raw)
         }));

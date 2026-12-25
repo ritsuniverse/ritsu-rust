@@ -20,7 +20,7 @@ fn ordered(skins: &[SkinChoice], pinned: bool) -> Vec<&SkinChoice> {
 }
 
 /// Argon, the library, then a skin that is loaded without being in it.
-pub(super) fn names(host: &Host) -> Vec<String> {
+pub(crate) fn names(host: &Host) -> Vec<String> {
     let mut all = vec![tr("set.skin.argon").to_owned()];
     all.extend(ordered(&host.skins, false).into_iter().map(|skin| {
         let lazer = if skin.lazer { " · osu!lazer" } else { "" };
@@ -32,7 +32,7 @@ pub(super) fn names(host: &Host) -> Vec<String> {
     }
     all
 }
-pub(super) fn current(host: &Host) -> usize {
+pub(crate) fn current(host: &Host) -> usize {
     let mut all = ordered(&host.skins, false).into_iter();
     match all.position(|skin| skin.active) {
         Some(row) => row + 1,
@@ -40,15 +40,19 @@ pub(super) fn current(host: &Host) -> usize {
         None => host.skins.len() + 1,
     }
 }
-pub(super) fn choose(host: &mut Host, row: usize) {
-    let path = match row.checked_sub(1) {
-        None => None,
-        Some(row) => match ordered(&host.skins, false).get(row) {
-            Some(skin) => Some(skin.path.clone()),
-            None => return,
-        },
+/// The file of a row, none for Argon. Nothing for the one that is loaded
+/// without being in the library.
+pub(crate) fn path(host: &Host, row: usize) -> Option<Option<PathBuf>> {
+    let Some(row) = row.checked_sub(1) else {
+        return Some(None);
     };
-    host.ask(Action::Skin(path));
+    let all = ordered(&host.skins, false);
+    all.get(row).map(|skin| Some(skin.path.clone()))
+}
+pub(super) fn choose(host: &mut Host, row: usize) {
+    if let Some(path) = path(host, row) {
+        host.ask(Action::Skin(path));
+    }
 }
 pub(super) fn step(host: &mut Host, forward: bool) {
     let all = ordered(&host.skins, host.now.cycle_pinned_skins);

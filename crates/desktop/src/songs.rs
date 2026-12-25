@@ -600,6 +600,9 @@ impl App {
 
     /// The 4.0 screen is out. The Stable one shows none of this.
     fn wants_song(&self) -> bool {
+        if self.launch.is_some() || self.screen == Screen::Results {
+            return !self.modes.active();
+        }
         self.screen == Screen::Select
             && !self.ui.is_home()
             && !self.link.busy()
@@ -763,6 +766,21 @@ impl App {
         self.songs.shown = Some(key);
     }
 
+    /// Reads the scores and gives those of the selection, without a window.
+    #[cfg(test)]
+    pub(super) fn show_scores_for_test(&mut self) {
+        let ctx = egui::Context::default();
+        self.songs.read = None;
+        self.tick_scores(&ctx);
+        while self.songs.reading.is_some() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            if self.songs.reading.as_ref().is_some_and(|j| j.is_finished()) {
+                self.tick_scores(&ctx);
+            }
+        }
+        self.show_song();
+    }
+
     /// Called before a play is dropped, finished or not.
     pub(super) fn count_run(&mut self) {
         let Some(chart) = &self.chart else { return };
@@ -778,6 +796,7 @@ impl App {
             return;
         }
         let id = chart.id.clone();
+        self.note_past(part as f32, None);
         if let Err(e) = self.songs.ends.add(&self.lib.dir, &id, part) {
             self.ui
                 .warn(format!("Could not note where this play stopped. {e}"));

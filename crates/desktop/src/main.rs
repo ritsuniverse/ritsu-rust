@@ -61,8 +61,10 @@ use std::path::PathBuf;
 mod editor;
 mod editor_flow;
 mod home;
+mod play_check;
 mod player;
 mod playtime;
+mod run;
 mod score_admin;
 mod score_transfer;
 mod songs;
@@ -98,6 +100,7 @@ struct App {
     launch: Option<launch_flow::Launch>,
     failure: Option<std::time::Instant>,
     retries: u32,
+    track: run::Track,
     entered: Option<std::time::Instant>,
     resuming: Option<std::time::Instant>,
     ratings: difficulty::Ratings,
@@ -132,10 +135,14 @@ struct App {
     game: Game,
     frames: Vec<Frame>,
     debounce: live::KeyDebounce,
+    /// Plays in place of the player, for the captures.
+    bot: Option<Vec<Frame>>,
     playback: Option<(usize, u64)>,
     replay_speed: f64,
     pause_held_since: Option<std::time::Instant>,
     replay_options: Option<Settings>,
+    /// Changed during a pause, not written yet.
+    unsaved: bool,
     normal_speed: Option<f64>,
     error: Option<String>,
 }
@@ -235,6 +242,7 @@ impl App {
             launch: None,
             failure: None,
             retries: 0,
+            track: Default::default(),
             entered: None,
             resuming: None,
             ratings: Default::default(),
@@ -268,6 +276,7 @@ impl App {
             game: Game::default(),
             frames: vec![],
             debounce: live::KeyDebounce::default(),
+            bot: None,
             playback: None,
             files: Default::default(),
             sound_mods: Default::default(),
@@ -275,6 +284,7 @@ impl App {
             replay_speed: 1.,
             pause_held_since: None,
             replay_options: None,
+            unsaved: false,
             normal_speed: None,
             error,
         })
@@ -602,9 +612,17 @@ impl App {
                 let recording = self.recording().cloned().ok_or("No replay available")?;
                 self.watch(audio, recording)?;
             }
+            Action::WatchFrom(ms) => self.watch_from(audio, ms)?,
+            Action::Quick(settings) => {
+                self.settings = settings;
+                self.unsaved = true;
+                // Fullscreen and devices cannot change from there.
+                audio.set_levels((&self.settings).into());
+            }
             Action::Resume if self.game.health.failed && self.playback.is_none() => return Ok(()),
             Action::Resume => {
                 self.game.invalidate_objects();
+                self.track.resume(self.game.input.ms);
                 if self.loader.armed {
                     self.loader.intro.resume(std::time::Instant::now());
                 } else {
@@ -630,14 +648,18 @@ impl App {
                         .max(self.game.input.ms),
                         keys: 0,
                         ..self.game.input
-                    })
+                    });
+                    self.track.pause();
+                }
+                if self.playback.is_none() {
+                    self.tell_run();
                 }
             }
             Action::Back => {
                 self.count_run();
                 self.note_attempt();
                 let advance = self.screen == Screen::Results
-                    && self.playback.is_none()
+                    && (self.playback.is_none() || self.track.again())
                     && self.launch.is_none();
                 self.failure = None;
                 self.launch = None;
@@ -663,6 +685,16 @@ impl App {
             Action::None => {}
         }
         Ok(())
+    }
+    /// Notes are waiting: the player first takes the cursor back.
+    fn wanted_back(&self) -> bool {
+        let ms = self.game.input.ms;
+        let Some(chart) = &self.chart else {
+            return false;
+        };
+        let first = chart.objects.first().map_or(0., |o| o.start);
+        let rests = |&(from, to): &(f64, f64)| from < ms && ms < to - 1000.;
+        self.bot.is_none() && ms >= first && !chart.drain.breaks().iter().any(rests)
     }
     fn record(&mut self, f: Frame) {
         live::record(
@@ -723,6 +755,16 @@ impl App {
                 return;
             }
             self.advance_replay(now);
+        } else if let Some(bot) = &self.bot {
+            let from = bot.partition_point(|f| f.ms <= self.game.input.ms);
+            let next: Vec<_> = bot[from..]
+                .iter()
+                .take_while(|f| f.ms <= now)
+                .copied()
+                .collect();
+            for frame in next {
+                self.record(frame);
+            }
         } else if let Some(events) = raw {
             self.raw_events(
                 events,
@@ -808,7 +850,9 @@ impl App {
                 audio.jingle(std::path::Path::new(bank::FAIL));
             }
             self.screen = Screen::Paused;
-            self.frames.clear();
+            let frames = std::mem::take(&mut self.frames);
+            self.tell_run();
+            self.review_run(frames);
             return;
         }
         if now >= duration + 650. {
@@ -830,6 +874,8 @@ impl App {
     fn draw_layer(&mut self, ctx: &Context, overlay_only: bool) -> Action {
         self.refresh_ranked();
         self.song_frame(ctx);
+        self.follow_run();
+        self.poll_review();
         if self.screen == Screen::Select {
             self.ui
                 .set_score_key(self.lib.ids.get(self.selected).map(String::as_str));
@@ -1328,6 +1374,17 @@ impl App {
         if let Some(since) = self.resuming {
             if ctx.input(|i| !i.focused || Cmd::Pause.binding(&self.settings).pressed(i)) {
                 self.resuming = None;
+            } else if self.wanted_back() {
+                let _ = self.draw(ctx);
+                let after = since.elapsed().as_secs_f32();
+                let cursor = self.game.input.pos;
+                if self.ui.resume(ctx, &self.settings, cursor, after) {
+                    self.resuming = None;
+                    if let Err(e) = self.command(Action::Resume, audio) {
+                        self.load_error(audio, e);
+                    }
+                }
+                return;
             } else if since.elapsed().as_secs_f32() < 0.35 {
                 let _ = self.draw(ctx);
                 launch_flow::shade(ctx, 0.75 * (1. - since.elapsed().as_secs_f32() / 0.35));
@@ -1356,6 +1413,12 @@ impl App {
         {
             self.ui.open_settings(&self.settings);
         }
+        if self.unsaved && !ctx.input(|i| i.pointer.any_down()) {
+            self.unsaved = false;
+            if let Err(e) = settings::save(&self.lib.dir, &self.settings, &self.settings) {
+                self.ui.warn(e);
+            }
+        }
         let mut command = Action::None;
         if self.playback.is_some() && matches!(self.screen, Screen::Playing | Screen::Paused) {
             let shift = ctx.input(|i| i.focused && i.modifiers.shift);
@@ -1381,8 +1444,9 @@ impl App {
                 self.advance(ctx, audio);
             }
         } else if self.screen == Screen::Playing {
-            if audio.gameplay_input_focus_lost()
+            if self.bot.is_none() && audio.gameplay_input_focus_lost()
                 || settings::pause_requested(ctx, &self.settings, &mut self.pause_held_since)
+                    && self.track.may_pause(self.game.input.ms)
             {
                 command = Action::Pause
             } else if Cmd::Retry.once(ctx) {
@@ -1416,8 +1480,9 @@ impl App {
             && !self.loader.armed
             && matches!(command, Action::None)
         {
+            let mut skip = None;
             if let Some(chart) = &self.chart {
-                break_skip::offer(
+                skip = break_skip::offer(
                     ctx,
                     audio,
                     &self.settings,
@@ -1426,6 +1491,7 @@ impl App {
                     live::delay(&self.settings, chart, self.replay_speed),
                 );
             }
+            self.ui.set_skip(skip);
         }
         self.first_draw();
         if let Some(t) = self.entered {
@@ -1517,6 +1583,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-settings") {
         return settings_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-play") {
+        return play_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );

@@ -2,31 +2,31 @@
 use egui::{Align2, Color32, Painter, Pos2, Rect, Ui, pos2, vec2};
 use ritsu_framework::ui::{Label, Panel, Region, SLANT};
 
-pub(super) const HEAD: Color32 = Color32::from_rgba_premultiplied(23, 22, 31, 235);
-pub(super) const NAMED: Color32 = Color32::from_rgba_premultiplied(45, 42, 61, 245);
-pub(super) const BLOCK: Color32 = Color32::from_rgba_premultiplied(33, 31, 44, 240);
-pub(super) const DARK: Color32 = Color32::from_rgba_premultiplied(22, 21, 30, 224);
+pub(crate) const HEAD: Color32 = Color32::from_rgba_premultiplied(23, 22, 31, 235);
+pub(crate) const NAMED: Color32 = Color32::from_rgba_premultiplied(45, 42, 61, 245);
+pub(crate) const BLOCK: Color32 = Color32::from_rgba_premultiplied(33, 31, 44, 240);
+pub(crate) const DARK: Color32 = Color32::from_rgba_premultiplied(22, 21, 30, 224);
 /// Text that supports a title.
-pub(super) const SOFT: Color32 = Color32::from_rgb(201, 197, 221);
-pub(super) const ARTIST: Color32 = Color32::from_rgb(217, 212, 238);
+pub(crate) const SOFT: Color32 = Color32::from_rgb(201, 197, 221);
+pub(crate) const ARTIST: Color32 = Color32::from_rgb(217, 212, 238);
 
 /// White over what is behind, like the page: egui's own takes light as linear.
-pub(super) const fn white(alpha: u8) -> Color32 {
+pub(crate) const fn white(alpha: u8) -> Color32 {
     Color32::from_rgba_premultiplied(alpha, alpha, alpha, alpha)
 }
 
 /// The bottom of the area stays in place, the rest leans to the right.
-pub(super) fn leaning(area: Rect) -> Rect {
+pub(crate) fn leaning(area: Rect) -> Rect {
     area.with_max_x(area.right() + SLANT * area.height())
 }
 
 /// Leans around its middle.
-pub(super) fn slanted(area: Rect) -> Rect {
+pub(crate) fn slanted(area: Rect) -> Rect {
     area.expand2(vec2(0.5 * SLANT * area.height(), 0.))
 }
 
 /// A block of the left column. The first ones come from outside the window.
-pub(super) fn block(p: &Painter, area: Rect, fill: Color32, u: f32) {
+pub(crate) fn block(p: &Painter, area: Rect, fill: Color32, u: f32) {
     let first = area.left() <= p.clip_rect().left() + 0.1;
     let area = if first {
         area.with_min_x(area.left() - 6. * u)
@@ -40,7 +40,7 @@ pub(super) fn block(p: &Painter, area: Rect, fill: Color32, u: f32) {
 }
 
 /// Text from a point to a limit, on its middle line. Returns its right side.
-pub(super) fn line(p: &Painter, at: Pos2, right: f32, label: Label, text: &str) -> f32 {
+pub(crate) fn line(p: &Painter, at: Pos2, right: f32, label: Label, text: &str) -> f32 {
     if right <= at.x || text.is_empty() {
         return at.x;
     }
@@ -52,7 +52,7 @@ pub(super) fn line(p: &Painter, at: Pos2, right: f32, label: Label, text: &str) 
 }
 
 /// Pieces of one value side by side.
-pub(super) fn pieces(
+pub(crate) fn pieces(
     p: &Painter,
     at: Pos2,
     right: f32,
@@ -68,7 +68,7 @@ pub(super) fn pieces(
 }
 
 /// The same screen, fainter.
-pub(super) fn faded(ui: &mut Ui, opacity: f32) -> Ui {
+pub(crate) fn faded(ui: &mut Ui, opacity: f32) -> Ui {
     let area = egui::UiBuilder::new().max_rect(ui.max_rect());
     let mut child = ui.new_child(area);
     child.set_clip_rect(ui.clip_rect());

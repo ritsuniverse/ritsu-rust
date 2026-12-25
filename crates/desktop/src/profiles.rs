@@ -119,7 +119,15 @@ impl App {
         self.save_profile_book(book)
     }
     pub(super) fn finish_play(&mut self) -> Result<(), String> {
-        if self.playback.is_some() || self.game.health.failed {
+        if self.playback.is_some() {
+            // Its own replay adds nothing to what is known.
+            if !self.track.again() {
+                self.tell_run();
+                self.review_run(self.frames.clone());
+            }
+            return Ok(());
+        }
+        if self.game.health.failed {
             return Ok(());
         }
         let score = self.game.stats.score;
@@ -129,10 +137,14 @@ impl App {
             .map_or(&self.config, |chart| &chart.config)
             .clone();
         if config.practice_only() {
-            self.frames.clear();
+            let frames = std::mem::take(&mut self.frames);
+            self.tell_run();
+            self.review_run(frames);
             self.loader.result = None;
             return Ok(());
         }
+        self.tell_run();
+        self.review_run(self.frames.clone());
         let archived = !self.synthetic && score > 0;
         let key = self.lib.save_play(
             self.selected,
@@ -150,8 +162,10 @@ impl App {
             },
             None => loading::Recording::Latest,
         });
-        self.record_profile_play(config, key)
-            .map_err(|e| format!("Replay saved. Profile statistics unavailable. {e}"))
+        let recorded = self.record_profile_play(config, key);
+        let pp = self.ui.result_pp();
+        self.note_past(1., pp);
+        recorded.map_err(|e| format!("Replay saved. Profile statistics unavailable. {e}"))
     }
 
     pub(super) fn score_map(&self, p: &Play) -> Result<usize, String> {

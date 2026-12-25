@@ -2,6 +2,14 @@
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
+## De la map aux résultats
+
+- **Lancement** : la partie part seule. Laisser le pointeur sur les réglages rapides la retient, **Entrée** ou **Espace** la lance, **F1** ouvre les mods.
+- **Break** : deux appuis sur **Espace** le passent. Cliquer sur Passer marche aussi.
+- **Échec** : **F1** enregistre le replay.
+- **Résultats** : **A** ouvre l’analyse, **S** les scores, **F1** le replay, **F2** l’enregistre, **N** passe à la map suivante de la file. Cliquer sur une erreur de la frise la montre dans le replay.
+- **Settings → Screens** règle ce que chaque écran affiche.
+
 ## Song Select 4.0
 
 Écran du modèle Lazer et de ses copies. Le modèle Stable garde l’ancien écran.

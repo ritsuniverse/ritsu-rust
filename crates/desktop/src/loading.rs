@@ -213,6 +213,8 @@ pub(super) struct Loader {
     pub intro: intro::Intro,
     pub display: Option<f64>,
     pub armed: bool,
+    /// Where the replay starts.
+    from: Option<f64>,
     pub upload_complete: bool,
 }
 
@@ -372,6 +374,18 @@ impl App {
         self.begin_load(audio, true, recording)
     }
 
+    /// The replay of the results from there, without waiting.
+    pub(super) fn watch_from(&mut self, audio: &mut Audio, ms: f64) -> Result<(), String> {
+        let recording = self.recording().cloned().ok_or("No replay available")?;
+        self.retries = 0;
+        self.begin_load(audio, true, recording)?;
+        if self.loader.pending() {
+            self.loader.from = Some(ms);
+            return Ok(());
+        }
+        self.seek_replay(audio, ms)
+    }
+
     pub(super) fn start(&mut self, audio: &mut Audio, replay: bool) -> Result<(), String> {
         self.begin_load(audio, replay, Recording::Latest)
     }
@@ -385,6 +399,14 @@ impl App {
         if self.loader.pending() {
             return Ok(());
         }
+        // The play on the results stays known while its replay is watched.
+        self.track.keep = match self.screen {
+            _ if !replay => None,
+            Screen::Results => Some(self.playback.is_none() || self.track.again()),
+            Screen::Playing | Screen::Paused if self.track.again() => Some(true),
+            _ => None,
+        };
+        self.loader.from = None;
         self.selection_changed();
         // The song goes on behind the loading screen, until the play starts.
         if self.launch.is_none() {
@@ -535,6 +557,7 @@ impl App {
             .map_or_else(|| (vec![], None), |r| (r.frames, Some((0, r.last))));
         self.debounce = live::KeyDebounce::default();
         self.screen = Screen::Playing;
+        self.begin_run();
         self.loader.upload_complete = false;
         self.loader.reset_clock();
         if !self.synthetic {
@@ -542,6 +565,11 @@ impl App {
             self.loader.started = Some(start);
             self.loader.intro = intro::Intro::new(&assets.chart, Instant::now());
             self.loader.display = self.loader.intro.tick(Instant::now());
+            if let Some(ms) = self.loader.from.take().filter(|_| replay) {
+                self.loader.started = None;
+                self.loader.armed = true;
+                self.seek_replay(audio, ms)?;
+            }
         }
         self.error = None;
         Ok(())

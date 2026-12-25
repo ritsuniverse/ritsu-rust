@@ -116,6 +116,14 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
     let late = snapshot(&settings, &after, &notes[1..], 800.);
     let left = Rect::from_min_size(Pos2::new(17., 29.), vec2(640., 480.));
     let right = left.translate(vec2(672., 0.));
+    // Without notes: the letters of the counters have their own texture.
+    let empty = ctx.run(Default::default(), |ctx| {
+        game.prepare(ctx);
+        for (stats, area, t) in [(&before, left, 80.), (&after, right, 800.)] {
+            let empty = snapshot(&settings, stats, &[], t);
+            game.draw_view(ctx, &mut GameplayState::default(), area, &empty);
+        }
+    });
     let (mut a, mut b) = (GameplayState::default(), GameplayState::default());
     let first = ctx.run(Default::default(), |ctx| {
         game.prepare(ctx);
@@ -127,6 +135,13 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
         .set
         .iter()
         .filter(|(_, delta)| delta.pos.is_some())
+        .filter(|(id, _)| {
+            empty
+                .textures_delta
+                .set
+                .iter()
+                .all(|(other, _)| other != id)
+        })
         .collect();
     assert_eq!(partial.len(), 2);
     assert_ne!(

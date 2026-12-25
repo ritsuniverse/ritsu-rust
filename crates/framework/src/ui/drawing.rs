@@ -142,11 +142,32 @@ pub const GAMEPAD: Drawing = Drawing::full(
     "M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.7-7.41A4 4 0 0 0 17.32 5Z",
 )
 .cut("M6 11h4M8 9v4M15 12h.1M18 10h.1");
+/// What went wrong with a note: outside, early, late, nothing, blocked by the
+/// one before, released, and left on the way.
+pub const OUTSIDE: Drawing = Drawing::line("M12 4a8 8 0 1 0 8 8M12 12l8-8M20 4h-5M20 4v5");
+pub const EARLY: Drawing = Drawing::line("M20 5v14M15 12H4M8 8l-4 4 4 4");
+pub const LATE: Drawing = Drawing::line("M4 5v14M9 12h11M16 8l4 4-4 4");
+pub const NOTHING: Drawing =
+    Drawing::line("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM6.500 6.500l11 11");
+pub const LOCK: Drawing = Drawing::line("M6 11h12v9h-12ZM8.500 11v-3a3.500 3.500 0 0 1 7 0v3");
+pub const RELEASED: Drawing = Drawing::line("M12 20v-12M7.500 12l4.500-4.500 4.500 4.500M5 4h14");
+pub const STRAYED: Drawing = Drawing::line("M4 17c5 0 5-9 10-9M14 8h6M17 5l3 3-3 3");
+pub const EYE: Drawing = Drawing::line(
+    "M2 12c2-4.500 5.500-7 10-7s8 2.500 10 7c-2 4.500-5.500 7-10 7s-8-2.500-10-7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+);
 pub const LAYOUT: Drawing =
     Drawing::full("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2Z")
         .cut("M3 9h18M9 21v-12");
 #[cfg(test)]
 const ALL: &[Drawing] = &[
+    OUTSIDE,
+    EARLY,
+    LATE,
+    NOTHING,
+    LOCK,
+    RELEASED,
+    STRAYED,
+    EYE,
     WRENCH,
     MONITOR,
     GAMEPAD,

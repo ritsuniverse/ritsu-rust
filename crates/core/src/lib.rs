@@ -66,6 +66,7 @@ fn samples(items: &[HitSampleInfo]) -> Vec<Sample> {
 }
 mod breaks;
 mod pulse;
+mod review;
 pub use breaks::Breaks;
 pub struct Chart {
     pub skips: Breaks,

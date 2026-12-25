@@ -2,6 +2,24 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.4 · Lancement, HUD, pause et résultats · 25 décembre 2026
+
+> Auteur : claude
+
+- Lancement (`launch.rs`) : map, étoiles avec les mods, record à battre ou courbe, réglages rapides à droite, offset proposé d’après la dernière partie. Le pointeur posé sur un réglage retient le départ. L’image de la map reste la même jusqu’au jeu.
+- HUD Argon (`gameplay/hud/argon.rs`, `gameplay/extras.rs`) : placement de l’aperçu, PP en direct, classement local, écart avec le replay du record, breaks avec leur bilan, bouton Passer. Un break se passe avec deux appuis sur Espace.
+- Pause et échec (`intermission.rs`) : essais, progression, courbe, essais précédents, raison de l’échec, replay d’un échec enregistrable. Chaque pause retire 7 % des PP affichés, comme dans le client C#. La reprise attend que le curseur revienne à sa place, ou compte à rebours.
+- Résultats en osu! (`results/modern.rs`, `ring.rs`, `timeline.rs`) : comparaison avec le record ou le dernier essai, dix rangs, ce qui manque pour le suivant, frise des erreurs. Cliquer sur la frise lance le replay deux secondes avant l’erreur, sans écran d’attente (`Action::WatchFrom`).
+- Analyse (`results/analysis.rs`) : causes des erreurs, gros plan avec le chemin du curseur, courbes de la partie, timing, position des clics, détail des PP. Tout vient de `core/src/review.rs`, qui rejoue les entrées sur un thread. Rien n’est affiché sans replay.
+- Regarder le replay de la partie qu’on vient de finir garde sa comparaison et sa place dans la file (`Run::again`).
+- Réglages : Écrans › Avant une partie, Pendant une partie, Résultats.
+- Corrigé au passage : le bouton des réglages du replay recouvrait les PP.
+- Captures avec `--self-test-play` : Vulkan 1920 × 1080 en anglais, DX11 1024 × 768 en français, comparées à l’aperçu. Médiane sous 4 ms par image (RTX 3060 portable). Une machine y joue une map avec des erreurs, sans son.
+- Jamais joué à la main. Les PP de l’analyse par compétence sont une répartition des totaux de rosu-pp.
+- Reste sur l’ancien rendu : barre du replay, résultats en Taiko, Catch et Mania, et résultats dont les panneaux ont été déplacés dans l’Interface Workshop.
+- Pas encore là : autres dispositions du HUD et des résultats et leur édition (4.7), storyboard et skin de la map dans les réglages rapides, bouton Capture d’écran, replay d’un échec à regarder sans passer par le fichier.
+- 1066 tests réussis, 15 ignorés, Clippy strict et format validés.
+
 ## 4.3 bis · Réglages · 25 décembre 2026
 
 > Auteur : claude

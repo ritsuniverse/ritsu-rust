@@ -10,7 +10,23 @@ pub(super) fn generate(chart: &Chart, case: &str) -> Vec<Frame> {
                 frames.push(Frame { ms, pos, keys })
             }
         };
-        let head = o.start + if i == 0 && case == "late" { 60. } else { 0. };
+        let mut o = o.clone();
+        let mut head = o.start + if i == 0 && case == "late" { 60. } else { 0. };
+        if case == "human" {
+            // Always the same mistakes: late, early, beside, or nothing.
+            let turn = |step: usize| ((i * step) % 101) as f64 / 50.5 - 1.;
+            head += 14. * (turn(37) + turn(61)) - 4.;
+            match i % 97 {
+                46 => head += 75.,
+                71 => continue,
+                90 => o.pos[0] += 1.4 * chart.radius,
+                _ => {
+                    o.pos[0] += 0.5 * chart.radius * turn(17) as f32;
+                    o.pos[1] += 0.5 * chart.radius * turn(29) as f32;
+                }
+            }
+        }
+        let o = &o;
         if i == 0 && case == "miss" {
             at(o.end + 170., o.pos, 0);
             continue;

@@ -208,6 +208,7 @@ impl App {
             && !self.loader.armed
             && self.playback.is_none()
             && !self.synthetic
+            && self.bot.is_none()
         {
             *slot.lock().unwrap() = Some(Live {
                 game: std::mem::take(&mut self.game),

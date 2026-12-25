@@ -11,6 +11,7 @@ pub mod picked;
 pub mod presets;
 pub mod profiles;
 pub mod ranked;
+pub mod run;
 pub mod song_select;
 pub mod twitch;
 pub mod variants;
@@ -294,6 +295,10 @@ pub enum Action {
     ReplayStep(bool),
     ReplayReview(ReviewCommand),
     ReplayOptions(Settings),
+    /// The replay of the results, from a moment of the beatmap.
+    WatchFrom(f64),
+    /// Set during a pause: used at once, saved when the pointer lets go.
+    Quick(Settings),
 }
 /// What the clock of the top bar shows. A click goes to the next one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -537,6 +542,7 @@ pub struct Settings {
     pub select_blur: f32,
     pub random_sets: bool,
     pub song_select: song_select::Look,
+    pub play: run::Look,
     pub cycle_pinned_skins: bool,
     pub playfield_scale: u8,
     pub playfield_x: u8,
@@ -708,6 +714,7 @@ impl Default for Settings {
             select_blur: 0.,
             random_sets: false,
             song_select: Default::default(),
+            play: Default::default(),
             cycle_pinned_skins: false,
             playfield_scale: 100,
             playfield_x: 50,

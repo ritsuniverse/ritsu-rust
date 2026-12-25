@@ -890,6 +890,18 @@
         "name": "HUD en jeu",
         "words": "overlay"
       },
+      "before": {
+        "name": "Avant une partie",
+        "words": "écran de lancement chargement"
+      },
+      "during": {
+        "name": "Pendant une partie",
+        "words": "classement pause"
+      },
+      "after": {
+        "name": "Résultats",
+        "words": "écran de fin"
+      },
       "replays": {
         "name": "Replays"
       },
@@ -1531,6 +1543,67 @@
       "name": "Toujours afficher les touches",
       "words": ""
     },
+    "before": {
+      "name": "Sous la map",
+      "note": "Ce que l’écran de lancement montre de la map.",
+      "words": "chargement",
+      "score": "Record",
+      "graph": "Difficulté",
+      "both": "Les deux",
+      "nothing": "Rien"
+    },
+    "quick_edge": {
+      "name": "Ouvrir les réglages rapides depuis le bord",
+      "note": "Ils attendent que le pointeur touche le côté droit de la fenêtre."
+    },
+    "start_key": {
+      "name": "Attendre une touche avant de commencer"
+    },
+    "board": {
+      "name": "Scores affichés",
+      "words": "classement",
+      "all": "Tous",
+      "next": "Le prochain",
+      "hidden": "Aucun"
+    },
+    "pace": {
+      "name": "Écart avec ton record",
+      "words": "rythme",
+      "breaks": "Dans les breaks",
+      "always": "Toujours",
+      "never": "Jamais"
+    },
+    "break_details": {
+      "name": "Détails dans les breaks",
+      "words": "précision rang"
+    },
+    "pause_details": {
+      "name": "Détails dans le menu de pause",
+      "words": "progression ratés essais"
+    },
+    "resume": {
+      "name": "Après une pause",
+      "words": "reprise",
+      "cursor": "Remettre le curseur",
+      "countdown": "Compte à rebours"
+    },
+    "against": {
+      "name": "Comparer avec",
+      "words": "score précédent",
+      "best": "Ton record",
+      "last": "Dernier essai"
+    },
+    "under": {
+      "name": "Sous le score",
+      "words": "graphique",
+      "timeline": "Erreurs",
+      "timing": "Timing des clics",
+      "nothing": "Rien"
+    },
+    "next_up": {
+      "name": "Proposer la map suivante de la file",
+      "words": "playlist"
+    },
     "replay_settings": {
       "name": "Afficher les réglages du replay"
     },
@@ -1878,5 +1951,249 @@
     "Right": "Vers la droite",
     "Up": "Vers le haut",
     "Down": "Vers le bas"
+  },
+  "launch": {
+    "start": "Démarrer",
+    "mods_tip": "Revenir aux mods de Song Select",
+    "paused": "Chargement en pause",
+    "best": "Meilleur score à battre",
+    "first": "Première partie sur cette difficulté",
+    "record": "Pose le premier record",
+    "queue": {
+      "one": "File de lecture · encore {n} après celle-ci",
+      "other": "File de lecture · encore {n} après celle-ci"
+    },
+    "queue_last": "File de lecture · la dernière"
+  },
+  "quick": {
+    "visual": "Image",
+    "audio": "Son",
+    "input": "Entrées",
+    "offset": "Décalage audio (cette beatmap)",
+    "later": "(les objets apparaissent plus tard)",
+    "earlier": "(les objets apparaissent plus tôt)",
+    "locked": "Verrouillé en pause. Change-le dans un break ou pendant les 10 premières secondes.",
+    "previous": "Partie précédente",
+    "early": "{n} ms trop tôt en moyenne",
+    "late": "{n} ms trop tard en moyenne",
+    "calibrate": "Régler d’après la dernière partie",
+    "calibrated": "Déjà réglé"
+  },
+  "play": {
+    "you": "Toi",
+    "pace": "Face à ton meilleur score",
+    "to_pass": "encore {n} à dépasser",
+    "progress": "Où tu en es",
+    "grade": "Rang",
+    "misses": "Ratés",
+    "combo": "Combo",
+    "watching": "Replay en cours",
+    "skip": "Passer",
+    "skip_key": "Espace",
+    "skip_again": "Appuie encore pour passer le break"
+  },
+  "pause": {
+    "paused": "pause",
+    "failed": "échec",
+    "continue": "Continuer",
+    "again": "Recommencer",
+    "retry": "Appuie encore pour recommencer",
+    "quit": "Quitter",
+    "quit_again": "Appuie encore pour quitter",
+    "retries": "Essais",
+    "progress": "Avancement",
+    "pauses": "Pauses",
+    "failed_at": "Échec à",
+    "combo": "Meilleur combo",
+    "furthest": "Le plus loin",
+    "this": "Cet essai",
+    "health": "Tu n’as plus de vie",
+    "miss": "Sudden Death : un raté",
+    "perfect": "Perfect : le combo est cassé",
+    "rule": "Un mod a arrêté la partie",
+    "earlier": "Essais précédents",
+    "attempt": "Cet essai",
+    "save": "Enregistrer le replay (F1)",
+    "settings": "Tous les réglages",
+    "resume": "Clique sur le curseur orange pour reprendre"
+  },
+  "results": {
+    "total": "Score total",
+    "record": "Record personnel",
+    "now": "À l’instant",
+    "replay": "Replay",
+    "no_mods": "Aucun mod",
+    "mapped": "mappée par {name}",
+    "like": "Ajouter aux favoris",
+    "unlike": "Retirer des favoris",
+    "of": "sur {n}",
+    "performance": "Performance",
+    "unstable": "Unstable rate",
+    "ends": "Fins de slider",
+    "miss": "Ratés",
+    "missed": "Raté",
+    "slider": "Slider",
+    "pp_failed": "Un échec ne donne pas de pp",
+    "pp_none": "Pas de pp pour cette partie",
+    "pp_paused": "−{part} % pour {pauses}",
+    "pauses": {
+      "one": "{n} pause",
+      "other": "{n} pauses"
+    },
+    "pp_full": "{n} avec un full combo",
+    "pp_perfect": "{n} à 100 %",
+    "failed": "Échec à {n} %",
+    "same": "Pareil qu’avant",
+    "points": "{n} points",
+    "against_best": "Face à ton record, {ago}",
+    "against_last": "Face à ton dernier essai",
+    "no_last": "Pas d’essai avant celui-ci",
+    "no_last_note": "Rejoue-la pour comparer les deux",
+    "first": "Premier record sur cette difficulté",
+    "first_note": "C’est maintenant le score à battre",
+    "your_best": "Ton record",
+    "last_attempt": "Dernier essai",
+    "place": "sur {n} sur cette difficulté",
+    "gain": "+{n}pp sur ton profil",
+    "timing": "Timing des clics",
+    "early": "Tôt, −{n} ms",
+    "late": "+{n} ms, tard",
+    "no_clicks": "Aucun clic mesuré",
+    "reading": "Lecture du replay…",
+    "nothing": "Pas de replay à regarder",
+    "clean": {
+      "one": "Aucun raté, {n} clic en avance ou en retard",
+      "other": "Aucun raté, {n} clics en avance ou en retard"
+    },
+    "perfect": "Que des 300",
+    "hint": "Clique pour regarder à partir de là",
+    "hint_mistake": "Clique sur une erreur pour la revoir",
+    "not_played": "Pas joué",
+    "always_f": "Un échec est toujours noté F",
+    "highest": "Le meilleur rang",
+    "with_mods": "{grade} avec {mods}",
+    "but": "{grade} sans {misses}",
+    "without": {
+      "one": "le raté",
+      "other": "les {n} ratés"
+    },
+    "from": "À {n} % du {grade}",
+    "open": "Ouvrir l’analyse",
+    "close": "Fermer",
+    "next": "Map suivante",
+    "next_tip": "La suivante dans la file : {name}",
+    "retry": "Recommencer",
+    "watch": "Voir le replay",
+    "analysis": "Analyse",
+    "scores": "Scores",
+    "simulate": "Simuler",
+    "save": "Enregistrer",
+    "library": "Collection",
+    "shows": "Ce que montre le replay",
+    "by_cause": {
+      "one": "{n} erreur par cause",
+      "other": "{n} erreurs par cause"
+    },
+    "no_miss": "Aucun raté",
+    "show_all": "Tout afficher",
+    "all": "Toutes les erreurs",
+    "all_hits": "100 et 50",
+    "all_300": "Que des 300. Rien à revoir ici",
+    "nothing_here": "Rien à revoir ici",
+    "broke": "Combo de {n}x cassé",
+    "kept": "Combo gardé",
+    "nth": "{n} sur {all}",
+    "before": "Erreur précédente  Gauche",
+    "after": "Erreur suivante  Droite",
+    "watch_at": "Voir {at} dans le replay",
+    "held": "Tenu à {n} %",
+    "slider_start": "Début du slider",
+    "slider_end": "Fin",
+    "no_click": "Aucun clic à ce moment",
+    "on_time": "À l’heure",
+    "too_early": "En avance",
+    "too_late": "En retard",
+    "during": "Pendant la partie",
+    "health": "Vie",
+    "lane_timing": "Timing",
+    "lane_early": "avance",
+    "lane_late": "retard",
+    "places": "Position des clics",
+    "from_centre": "À {n} px du centre en moyenne",
+    "outside": {
+      "one": "{n} clic hors du cercle",
+      "other": "{n} clics hors du cercle"
+    },
+    "breakdown": "Détail des pp",
+    "of_pp": "sur {n}pp",
+    "compared": "Comparé à une partie parfaite, {n}pp.",
+    "with_combo": "La même précision avec un full combo donne {n}pp."
+  },
+  "cause": {
+    "outside": "Clic hors du cercle",
+    "early": "Clic trop tôt",
+    "late": "Clic trop tard",
+    "none": "Pas de clic",
+    "locked": "Bloqué par le notelock",
+    "released": "Slider lâché trop tôt",
+    "left": "Slider quitté en route",
+    "spinner": "Spinner pas assez tourné",
+    "hit_early": "100 et 50, en avance",
+    "hit_late": "100 et 50, en retard",
+    "n_outside": {
+      "one": "hors du cercle",
+      "other": "hors du cercle"
+    },
+    "n_early": {
+      "one": "trop tôt",
+      "other": "trop tôt"
+    },
+    "n_late": {
+      "one": "trop tard",
+      "other": "trop tard"
+    },
+    "n_none": {
+      "one": "sans clic",
+      "other": "sans clic"
+    },
+    "n_locked": {
+      "one": "par notelock",
+      "other": "par notelock"
+    },
+    "n_released": {
+      "one": "slider lâché tôt",
+      "other": "sliders lâchés tôt"
+    },
+    "n_left": {
+      "one": "slider quitté en route",
+      "other": "sliders quittés en route"
+    },
+    "n_spinner": {
+      "one": "spinner raté",
+      "other": "spinners ratés"
+    },
+    "t_hit_early": "Touché {n} ms en avance",
+    "t_hit_late": "Touché {n} ms en retard",
+    "t_early": "Clic {n} ms en avance, dans le cercle",
+    "t_late": "Clic {n} ms en retard, dans le cercle",
+    "t_outside_early": "Clic {n} ms en avance, à {px} px du cercle",
+    "t_outside_late": "Clic {n} ms en retard, à {px} px du cercle",
+    "t_none": "Pas de clic. Le curseur est passé à {px} px du bord",
+    "t_locked": "Clic à temps, mais la note d’avant attendait encore",
+    "t_released": "Lâché {n} ms avant la fin du slider",
+    "t_left": "Slider quitté {n} ms avant sa fin",
+    "t_spinner": "Le spinner n’a pas assez tourné"
+  },
+  "facts": {
+    "together": "{n} erreurs sur {all} entre {from} et {to}",
+    "short": "{n} clics hors cercle sur {all} étaient trop courts",
+    "past": "{n} clics hors cercle sur {all} étaient trop longs",
+    "combo": "Le plus long combo cassé : {n}x, à {at}",
+    "spread": "Unstable rate : {a} au premier tiers, {b} au dernier",
+    "even": "Unstable rate stable : {a} au début, {b} à la fin",
+    "centred_early": "Clics centrés, {n} ms en avance en moyenne",
+    "centred_late": "Clics centrés, {n} ms en retard en moyenne",
+    "early": "Clics {n} ms en avance en moyenne. L’offset peut corriger ça",
+    "late": "Clics {n} ms en retard en moyenne. L’offset peut corriger ça"
   }
 }

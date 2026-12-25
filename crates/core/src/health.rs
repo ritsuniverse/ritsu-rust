@@ -32,6 +32,10 @@ impl Drain {
             (((ms - start).min(end - ms)) / 400.).clamp(0., 1.) as f32
         })
     }
+    /// Those of the beatmap, in order.
+    pub fn breaks(&self) -> &[(f64, f64)] {
+        &self.breaks
+    }
     pub fn new(
         objects: &[Object],
         gains: Vec<Vec<f64>>,
