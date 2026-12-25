@@ -55,6 +55,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
     let mut app = App::new(temp.path().to_owned(), None)?;
     app.lib = lazer::load(temp.path().to_owned(), &root)?;
+    lazer::skins::refresh(temp.path(), &root)?;
     app.link.root = Some(root.clone());
     app.link.revision += 1;
     // Prefer the difficulty in the reference recording when it is available.
@@ -111,8 +112,9 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 .nth(4)
                 .is_some_and(|s| s == "--settings")
     }) {
-        app.ui.set_skin(Some(Path::new(&skin)))?;
-        app.skin_source = Some(skin.into());
+        let skin = lazer::skins::asked(temp.path(), skin.into());
+        app.ui.set_skin(Some(&skin))?;
+        app.skin_source = Some(skin);
     }
     app.list_skins();
     let settings_check = std::env::args_os()
@@ -563,6 +565,13 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                             "Library",
                             "General",
                         ][stage - 3];
+                        // The list of skins, open.
+                        if label == "Appearance" {
+                            let list = egui::Id::new(("settings-dropdown", "Current skin"));
+                            ctx.memory_mut(|m| m.open_popup(list.with("popup")));
+                        } else {
+                            ctx.memory_mut(|m| m.close_popup());
+                        }
                         if !app.ui.select_settings_category(label) {
                             return close(Err(format!("Missing {label}")));
                         }

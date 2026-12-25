@@ -51,7 +51,8 @@ pub mod layout;
 pub mod workshop;
 pub use gameplay::{Gameplay, GameplayState, SliderMetrics};
 pub use skin::{
-    Component, ComponentData, ComponentEdits, Provider, SkinArchive, SkinOptions, SkinReport,
+    Component, ComponentData, ComponentEdits, LinkedSkin, Provider, SkinArchive, SkinOptions,
+    SkinReport, skin_name,
 };
 mod carousel;
 mod collections;

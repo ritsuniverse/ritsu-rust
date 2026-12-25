@@ -118,12 +118,8 @@ pub(crate) fn choices(root: &Path, active: Option<&Path>) -> Vec<ritsu_contracts
         let s = labels.remove(&source_key(Some(&path))).unwrap_or_default();
         ritsu_contracts::SkinChoice {
             active: Some(path.as_path()) == active,
-            name: s.name.unwrap_or_else(|| {
-                path.file_stem()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned()
-            }),
+            name: s.name.unwrap_or_else(|| ritsu_client::skin_name(&path)),
+            lazer: ritsu_client::LinkedSkin::is(&path),
             path,
             pinned: s.pinned,
         }
@@ -222,6 +218,9 @@ pub(super) fn catalogue(
         .keys()
         .map(Path::new)
         .filter(|p| p.is_absolute());
+    for path in crate::lazer::skins::list(root) {
+        insert(&path);
+    }
     for path in active
         .into_iter()
         .chain(
@@ -258,15 +257,7 @@ pub(super) fn catalogue(
                 || !labels.get(&source_key(Some(p))).is_some_and(|s| s.hidden)
         });
     }
-    result.sort_by_cached_key(|p| {
-        (
-            p.file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_lowercase(),
-            p.clone(),
-        )
-    });
+    result.sort_by_cached_key(|p| (ritsu_client::skin_name(p).to_lowercase(), p.clone()));
     result
 }
 

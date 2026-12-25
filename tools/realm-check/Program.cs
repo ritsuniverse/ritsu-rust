@@ -42,9 +42,30 @@ foreach (var version in new ulong[] { 52, 53, 54, 55 })
                 || row.RootElement.GetProperty("online_offset_ms").GetInt16() != (version == 52 ? 0 : version == 53 ? 20 : -40))
                 throw new Exception("Unexpected schema or offset");
         }
+        CheckSkins(dir.FullName);
+        if (!before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))))
+            throw new Exception("Skin reader modified the fixture");
         Console.WriteLine($"Schema {version} passed");
     }
     finally { dir.Delete(true); }
+}
+
+// Only the skins that a player imported and kept, each file by its real name.
+void CheckSkins(string root)
+{
+    using var proc = Process.Start(new ProcessStartInfo(reader)
+    {
+        ArgumentList = { root, "--skins" }, UseShellExecute = false, RedirectStandardOutput = true
+    })!;
+    var lines = proc.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    proc.WaitForExit();
+    if (proc.ExitCode != 0 || lines.Length != 1) throw new Exception($"Expected one skin, found {lines.Length}");
+    using var row = JsonDocument.Parse(lines[0]);
+    var files = row.RootElement.GetProperty("files").EnumerateObject().ToDictionary(f => f.Name, f => f.Value.GetString());
+    if (row.RootElement.GetProperty("name").GetString() != "Kept"
+        || !row.RootElement.GetProperty("id").TryGetGuid(out _)
+        || files.Count != 2 || files["skin.ini"] != new string('a', 64) || files["fonts/score-0.png"] != new string('b', 64))
+        throw new Exception("Unexpected skin");
 }
 
 static void Create(string path, ulong version)
@@ -72,6 +93,12 @@ static void Create(string path, ulong version)
             Object("Author","Author")
         },
         new ObjectSchema.Builder("Author") { Primitive("Username",RealmValueType.String) },
+        new ObjectSchema.Builder("Skin")
+        {
+            Primitive("ID", RealmValueType.Guid), Primitive("Name", RealmValueType.String),
+            Primitive("InstantiationInfo", RealmValueType.String), Primitive("Protected", Bool),
+            Primitive("DeletePending", Bool), ObjectList("Files","Usage")
+        },
         new ObjectSchema.Builder("Usage") { Primitive("Filename",RealmValueType.String), Object("File","Hash") },
         new ObjectSchema.Builder("Hash") { Primitive("Hash",RealmValueType.String) }
     };
@@ -94,5 +121,29 @@ static void Create(string path, ulong version)
         usage.DynamicApi.Set("File",Realms.RealmValue.Object(hash));
         s.DynamicApi.GetList<IRealmObjectBase>("Files").Add(usage);
         s.DynamicApi.GetList<IRealmObjectBase>("Beatmaps").Add(map);
+        const string legacy = "osu.Game.Skinning.LegacySkin, osu.Game";
+        Skin("Kept", legacy);
+        Skin("Deleted", legacy, deleted: true);
+        Skin("Built in", legacy, built_in: true);
+        Skin("Edited Argon", "osu.Game.Skinning.ArgonSkin, osu.Game");
+
+        void Skin(string name, string kind, bool deleted = false, bool built_in = false)
+        {
+            var skin = realm.DynamicApi.CreateObject("Skin");
+            skin.DynamicApi.Set("ID", System.Guid.NewGuid());
+            skin.DynamicApi.Set("Name", name);
+            skin.DynamicApi.Set("InstantiationInfo", kind);
+            skin.DynamicApi.Set("DeletePending", deleted);
+            skin.DynamicApi.Set("Protected", built_in);
+            foreach (var (file, c) in new[] { ("skin.ini", 'a'), ("fonts\\score-0.png", 'b'), ("broken.png", '?') })
+            {
+                var item = realm.DynamicApi.CreateObject("Usage");
+                item.DynamicApi.Set("Filename", file);
+                var content = realm.DynamicApi.CreateObject("Hash");
+                content.DynamicApi.Set("Hash", new string(c, 64));
+                item.DynamicApi.Set("File", Realms.RealmValue.Object(content));
+                skin.DynamicApi.GetList<IRealmObjectBase>("Files").Add(item);
+            }
+        }
     });
 }

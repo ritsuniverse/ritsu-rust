@@ -2,6 +2,18 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Skins d’osu!lazer · 25 décembre 2026
+
+> Auteur : claude
+
+- Les skins du dossier osu!lazer lié sont dans Appearance et dans le Skin Workshop. `Ritsu.Lazer.exe --skins` lit la classe `Skin` du realm en lecture seule. `lazer/skins.rs` écrit une fiche `.lazerskin` par skin dans `lazer-skins/` du profil.
+- `SkinArchive` ouvre une fiche comme un dossier ou un `.osk` : chargement, atelier et export passent par le même code. Une empreinte invalide n’est jamais transformée en chemin.
+- Une fiche garde le même nom de fichier quand le skin est renommé dans osu!lazer : le choix, l’épingle et les retouches restent. Délier osu!lazer retire les fiches, sauf celle du skin en cours.
+- Non listés : skins intégrés, copies retouchées d’Argon ou de Triangles, skins sans image ni son.
+- Republier le lecteur avec l’exécutable. Avec un ancien lecteur, les maps se lisent et une notification signale que les skins n’ont pas été listés.
+- Vérifié sur le realm de Nathan : quatre skins chargés, WhiteCat 1.0 compris (1 538 fichiers), fichier `client.realm` identique avant et après la lecture. `tools/realm-check` couvre la lecture sur les bases synthétiques.
+- 788 tests réussis, 14 ignorés, Clippy strict et format validés. Pas encore vu dans la vraie fenêtre : la liste ouverte et une partie avec un de ces skins. DX11 non revu.
+
 ## 4.2 · Icône Play et message de skin · 25 décembre 2026
 
 > Auteur : claude

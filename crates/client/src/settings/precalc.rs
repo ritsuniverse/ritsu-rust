@@ -25,7 +25,7 @@ pub(super) fn show(
             label(draft.precalc_mode),
             |ui| {
                 for mode in [PrecalcMode::Active, PrecalcMode::Auto, PrecalcMode::Full] {
-                    if form::option(ui, label(mode), mode == draft.precalc_mode, false) {
+                    if form::option(ui, label(mode), "", mode == draft.precalc_mode, false) {
                         draft.precalc_mode = mode;
                     }
                 }

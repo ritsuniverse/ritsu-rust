@@ -27,6 +27,68 @@ pub(crate) fn safe_name(value: &str) -> Option<String> {
     Some(path)
 }
 
+/// A skin that osu!lazer keeps. Its files stay there, under their hash. The
+/// first line holds the name and the store, so a list reads nothing else.
+pub struct LinkedSkin {
+    pub name: String,
+    pub store: PathBuf,
+    pub files: BTreeMap<String, String>,
+}
+
+impl LinkedSkin {
+    pub const EXTENSION: &str = "lazerskin";
+
+    pub fn to_bytes(&self) -> Result<Vec<u8>, String> {
+        let mut bytes =
+            serde_json::to_vec(&(&self.name, &self.store)).map_err(|e| e.to_string())?;
+        bytes.push(b'\n');
+        serde_json::to_writer(&mut bytes, &self.files).map_err(|e| e.to_string())?;
+        Ok(bytes)
+    }
+    pub fn is(path: &Path) -> bool {
+        path.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(Self::EXTENSION))
+    }
+    fn open(path: &Path) -> std::io::Result<(String, PathBuf, impl BufRead)> {
+        let mut file = BufReader::new(File::open(path)?.take(MAX_LINK));
+        let mut line = String::new();
+        file.read_line(&mut line)?;
+        let (name, store) = serde_json::from_str(&line)?;
+        Ok((name, store, file))
+    }
+    fn read(path: &Path) -> Result<Self, String> {
+        let (name, store, file) = Self::open(path).map_err(|e| format!("Cannot open skin: {e}"))?;
+        let files =
+            serde_json::from_reader(file).map_err(|e| format!("Cannot read skin list: {e}"))?;
+        Ok(Self { name, store, files })
+    }
+    /// The only place where a hash becomes a path.
+    fn stored(&self, hash: &str) -> Option<PathBuf> {
+        (hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit()))
+            .then(|| self.store.join(&hash[..1]).join(&hash[..2]).join(hash))
+    }
+}
+
+/// What the player calls a skin, whatever its path looks like.
+pub fn skin_name(path: &Path) -> String {
+    if LinkedSkin::is(path)
+        && let Ok((name, ..)) = LinkedSkin::open(path)
+    {
+        return name;
+    }
+    // A folder such as "WhiteCat 2.1" has no extension to lose.
+    let archive = !path.is_dir()
+        && ["osk", "zip", LinkedSkin::EXTENSION]
+            .iter()
+            .any(|e| path.extension().is_some_and(|p| p.eq_ignore_ascii_case(e)));
+    let name = if archive {
+        path.file_stem()
+    } else {
+        path.file_name()
+    };
+    name.unwrap_or_default().to_string_lossy().into_owned()
+}
+
 enum Origin {
     File(PathBuf),
     Zip(usize),
@@ -79,6 +141,8 @@ impl SkinArchive {
         }
         if meta.is_dir() {
             source.scan_dir(path, path, 0)?;
+        } else if LinkedSkin::is(path) {
+            source.add_linked(&LinkedSkin::read(path)?)?;
         } else {
             if !meta.is_file() || meta.len() > MAX_ARCHIVE {
                 return Err("Invalid skin archive or larger than 512 MiB.".into());
@@ -141,6 +205,36 @@ impl SkinArchive {
         };
         if self.entries.insert(key.clone(), entry).is_some() {
             return Err(format!("Duplicate skin file: {key}"));
+        }
+        Ok(())
+    }
+
+    fn add_linked(&mut self, skin: &LinkedSkin) -> Result<(), String> {
+        if skin.files.len() > MAX_FILES {
+            return Err("Skin has too many files.".into());
+        }
+        let mut missing = 0;
+        for (name, hash) in &skin.files {
+            let file = skin.stored(hash);
+            let found = file.and_then(|p| Some((p.symlink_metadata().ok()?, p)));
+            let Some((meta, path)) = found.filter(|(m, _)| m.is_file() && !linked(m)) else {
+                missing += 1;
+                continue;
+            };
+            self.add(Entry {
+                name: name.clone(),
+                origin: Origin::File(path),
+                size: meta.len(),
+                // The hash is the content.
+                stamp: u128::from_str_radix(&hash[..32], 16).unwrap_or_default(),
+            })?;
+        }
+        if missing == skin.files.len() {
+            return Err("Its files are no longer in osu!lazer.".into());
+        }
+        if missing > 0 {
+            self.warnings
+                .push(format!("{missing} file(s) are no longer in osu!lazer"));
         }
         Ok(())
     }

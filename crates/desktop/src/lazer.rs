@@ -4,6 +4,8 @@ use super::*;
 use serde::Deserialize;
 use std::{path::Path, process::Command, sync::Arc, thread::JoinHandle};
 
+pub(crate) mod skins;
+
 #[derive(Deserialize)]
 pub(super) struct Row {
     #[serde(default)]
@@ -395,6 +397,7 @@ pub struct Link {
     pub root: Option<PathBuf>,
     pub revision: u64,
     task: Option<JoinHandle<Result<Library, String>>>,
+    skins: Option<JoinHandle<Result<(), String>>>,
     pending: PathBuf,
     local: Option<(Library, usize)>,
 }
@@ -436,9 +439,20 @@ impl Link {
             return;
         }
         self.pending = root.clone();
+        let (profile, linked) = (dir.clone(), root.clone());
+        self.skins = valid_root(&root)
+            .then(|| std::thread::spawn(move || skins::refresh(&profile, &linked)));
         self.task = Some(std::thread::spawn(move || {
             open_library(dir, &root, restore)
         }));
+    }
+    /// Once the skins of the linked folder are listed, or could not be.
+    pub fn poll_skins(&mut self) -> Option<Result<(), String>> {
+        if !self.skins.as_ref()?.is_finished() {
+            return None;
+        }
+        let result = self.skins.take()?.join();
+        Some(result.unwrap_or_else(|_| Err("Lazer reader stopped.".into())))
     }
     pub fn poll(&mut self, lib: &mut Library, selected: &mut usize) -> Option<Result<(), String>> {
         if !self.task.as_ref()?.is_finished() {
@@ -483,6 +497,7 @@ impl Link {
     }
     pub fn disconnect(&mut self, lib: &mut Library, selected: &mut usize) -> Result<(), String> {
         atomic(&lib.dir.join("lazer.txt"), b"")?;
+        skins::keep(&lib.dir, Path::new(""), b"")?;
         if let Some((mut local, index)) = self.local.take() {
             for (id, map) in local.ids.iter().zip(&mut local.maps) {
                 if let Ok(record) = lib.read_id(id, map.duration_ms) {

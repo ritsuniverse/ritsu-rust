@@ -328,16 +328,10 @@ impl Loaded {
         }
         let mut visuals = compose(skin, &sources, None, editor.as_ref())?;
         visuals.preview_background(background);
-        let skin_name = skin
-            .and_then(|path| {
-                if path.is_dir() {
-                    path.file_name()
-                } else {
-                    path.file_stem()
-                }
-            })
-            .map(|p| p.to_string_lossy().trim().to_owned())
-            .unwrap_or_else(|| "Built-in Argon".into());
+        let skin_name = skin.map_or_else(
+            || "Built-in Argon".into(),
+            |path| ritsu_client::skin_name(path).trim().to_owned(),
+        );
         panel.export_name = "Ritsu edit".into();
         if let Some(path) = skin.filter(|_| editor.is_none()) {
             panel.remember_source(path);

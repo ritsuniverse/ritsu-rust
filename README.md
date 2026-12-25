@@ -182,7 +182,7 @@ Dans Gameplay, **Slider tick sounds** réactive les sons intermédiaires. Le dé
 
 L’assistant se relance dans **Settings → General → Quick actions → Run setup wizard**. Les cinq étapes sont Library, Display, Beatmaps, Skins et Behaviour. Garder la bibliothèque en cours avec Keep library and continue, ou choisir explicitement une autre source. Le lien avec osu!lazer lit les maps dans leur dossier d’origine. Les scores du profil restent locaux.
 
-À l’étape **Skins**, vérifier le chemin détecté ou choisir l’installation osu!stable ou son dossier Skins. **Add skins now** enregistre les chemins des skins pour le profil, sans copie et sans changer de skin actif. Les skins contenus dans la base de données de lazer ne sont pas extraits. Dans **Appearance → Current skin**, choisir le skin puis **Apply**. Garder les dossiers d’origine accessibles.
+À l’étape **Skins**, vérifier le chemin détecté ou choisir l’installation osu!stable ou son dossier Skins. **Add skins now** enregistre les chemins des skins pour le profil, sans copie et sans changer de skin actif. Les skins du dossier osu!lazer lié sont listés sans rien faire. Dans **Appearance → Current skin**, choisir le skin puis **Apply**. Garder les dossiers d’origine accessibles.
 
 Les changements de source et les ajouts de skins sont immédiats, même en quittant l’assistant. Les autres préférences sont validées par Finish au premier lancement ou Apply depuis les réglages. Pour contrôler le parcours sans importer, utiliser `--setup` au lieu de `--interfaces` dans le test de capture. Avec `--pause-settings`, le test ouvre Input au-dessus de la pause puis de l’échec et contrôle le retour par Échap dans un profil temporaire.
 
@@ -341,6 +341,8 @@ Le lecteur .NET autonome utilise Realm en lecture seule et transmet les métadon
 
 Dans la sélection de difficulté, ouvrir **Skin** puis **Choose skin folder** pour un dossier extrait ou **Choose .osk archive** pour un fichier .osk ou .zip. Le client lit directement la source sans l’extraire sur disque. Le chemin est mémorisé dans `skin.txt` dans le profil Rust. Garder la source à cet emplacement. **Use built-in Argon** rétablit le rendu intégré. Si le skin devient indisponible au démarrage, le client le signale et revient au rendu intégré.
 
+Quand un dossier osu!lazer est lié, ses skins importés apparaissent dans **Settings → Appearance → Current skin** avec la mention « osu!lazer ». Les fichiers restent dans osu!lazer, en lecture seule. Le profil garde une fiche par skin dans `lazer-skins/`, avec le nom et l’emplacement des fichiers, relue à chaque démarrage et avec **Manage**. Le skin en cours reste listé même après sa suppression dans osu!lazer. Les skins intégrés d’osu!lazer, leurs copies retouchées et les skins sans image ni son ne sont pas listés.
+
 Les PNG de skin gardent leur canal alpha. Les couleurs des sprites et des miniatures du décor sont prémultipliées dans l’espace de mélange de la fenêtre. Aucun seuil ne supprime le bord des halos.
 
 Le lecteur prend en charge une partie du format legacy standard, notamment les images PNG et @2x, les couleurs de combo, les chiffres, les cercles, les sliders, le curseur et les jugements. Certaines animations ou options peuvent différer. Pour les quatre effets normal-hit*, la map a priorité sur le skin, puis le jeu utilise ses sons intégrés. Certaines retouches C# peuvent être ouvertes explicitement dans l’atelier. La base Realm des skins reste hors du lecteur.
@@ -389,7 +391,7 @@ Pour isoler une optimisation en jeu, donner le même binaire récent à `-Before
 
 ### Skin Workshop et bibliothèque
 
-- **Skin** change la cible de l’édition. **+ Folder** et **+ Archive** ajoutent une source locale sans changer de cible. **Refresh** relit la liste. Les dossiers voisins dans un répertoire nommé `Skins` sont proposés automatiquement. Le lecteur de la bibliothèque de maps lazer ne fournit pas ses skins.
+- **Skin** change la cible de l’édition. **+ Folder** et **+ Archive** ajoutent une source locale sans changer de cible. **Refresh** relit la liste. Les dossiers voisins dans un répertoire nommé `Skins` sont proposés automatiquement. Les skins du dossier osu!lazer lié y figurent aussi.
 - **Library** ou Tab bascule entre la galerie et l’aperçu. **Gameplay** permet de choisir les éléments du HUD déjà présents. **Circles**, **Sliders**, **Spinners**, **Cursor** et **Elements** proposent douze familles graphiques. Changer d’onglet conserve les retouches en cours. Les miniatures visibles sont chargées en arrière-plan.
 - Cliquer sur une vignette copie le composant dans le brouillon. Un clic droit limite la copie à un calque lorsque plusieurs sont disponibles. **Import** remplace un calque par un PNG, **Clear** enlève son remplacement. Les chiffres se copient par jeu de glyphes. Le cadre rose marque le contenu actif. Le survol de la grande vue montre le mouvement du composant, avec une image composite fixe pour les séquences animées.
 - Dans **Sounds**, choisir une banque et un échantillon. **Play** ou clic droit écoute la source. Cliquer sur la ligne la copie et l’écoute. **Choose sound** accepte WAV, OGG et MP3. Les sons propres à la map gardent leur priorité.

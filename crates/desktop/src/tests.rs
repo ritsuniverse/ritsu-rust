@@ -1151,6 +1151,51 @@ fn a_skin_that_cannot_be_used_says_why_and_keeps_the_current_one() {
 }
 
 #[test]
+fn a_skin_of_the_linked_lazer_folder_is_chosen_like_any_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("local-001");
+    drop(App::new(root.clone(), None).unwrap());
+    let source = dir.path().join("source");
+    skin_folder(&source);
+    // The way osu!lazer keeps it: each file under its hash.
+    let store = dir.path().join("files");
+    let mut files = std::collections::BTreeMap::new();
+    for (name, c) in [("skin.ini", "a"), ("cursor.png", "b")] {
+        let hash = c.repeat(64);
+        let to = lazer::hashed(&store, &hash).unwrap();
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(source.join(name), to).unwrap();
+        files.insert(name, hash);
+    }
+    let id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    let row = serde_json::json!({"id": id, "name": "WhiteCat", "files": files});
+    lazer::skins::keep(&root, &store, row.to_string().as_bytes()).unwrap();
+    let mut page = Appearance::open(root.clone());
+    page.app.stable_skins = None;
+    page.click("Current skin");
+    // Another copy may carry the same name.
+    assert!(page.says("osu!lazer"));
+    page.click("WhiteCat");
+    page.frame(vec![]);
+    let chosen = page.app.skin_source.clone().unwrap();
+    assert_eq!(ritsu_client::skin_name(&chosen), "WhiteCat");
+    drop(page);
+    assert_eq!(
+        App::new(root.clone(), None).unwrap().skin_source,
+        Some(chosen)
+    );
+    std::fs::remove_dir_all(&store).unwrap();
+    let app = App::new(root, None).unwrap();
+    assert_eq!(
+        app.error.as_deref(),
+        Some(
+            "WhiteCat was not loaded. Its files are no longer in osu!lazer. \
+             Using Argon until you choose another skin."
+        )
+    );
+}
+
+#[test]
 fn the_skins_of_osu_stable_are_offered_until_they_are_listed() {
     const OFFER: &str = "Add my osu!stable skins";
     let dir = tempfile::tempdir().unwrap();

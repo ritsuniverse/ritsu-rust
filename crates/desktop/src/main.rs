@@ -140,6 +140,9 @@ struct App {
 /// Which skin failed, then why.
 fn skin_error(path: Option<&std::path::Path>, reason: &str) -> String {
     let name = |p: Option<&std::path::Path>| {
+        if let Some(p) = p.filter(|p| ritsu_client::LinkedSkin::is(p)) {
+            return ritsu_client::skin_name(p);
+        }
         let name = p.and_then(|p| p.file_name()).unwrap_or_default();
         name.to_string_lossy().into_owned()
     };
@@ -443,6 +446,7 @@ impl App {
             }
             Action::UnlinkLazer => {
                 self.link.disconnect(&mut self.lib, &mut self.selected)?;
+                self.skins_ready = false;
                 self.error = None;
             }
             Action::Select(i) => {
@@ -1060,6 +1064,13 @@ impl App {
             self.ui.settings_message(result.unwrap_or_else(|e| e));
             self.ratings = Default::default();
             self.filter_revision = self.filter_revision.wrapping_add(1);
+        }
+        if let Some(result) = self.link.poll_skins() {
+            self.skins_ready = false;
+            if let Err(e) = result {
+                self.ui
+                    .warn(format!("The osu!lazer skins were not listed. {e}"));
+            }
         }
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
             self.loader.invalidate();

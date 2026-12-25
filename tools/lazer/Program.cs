@@ -19,11 +19,12 @@ internal static class LazerCatalog
             [_, "--taiko"] => "taiko",
             [_, "--catch"] => "fruits",
             [_, "--mania"] => "mania",
+            [_, "--skins"] => "skins",
             _ => null,
         };
         if (mode == null)
         {
-            Console.Error.WriteLine("Usage: Ritsu.Lazer.exe <osu!lazer data directory> [--taiko|--catch|--mania]");
+            Console.Error.WriteLine("Usage: Ritsu.Lazer.exe <osu!lazer data directory> [--taiko|--catch|--mania|--skins]");
             return 2;
         }
 
@@ -44,6 +45,12 @@ internal static class LazerCatalog
                 IsDynamic = true,
                 ShouldDeleteIfMigrationNeeded = false,
             });
+
+            if (mode == "skins")
+            {
+                WriteSkins(realm);
+                return 0;
+            }
 
             // Read capabilities, not RealmConfiguration.SchemaVersion (the requested
             // version, not the version on disk). Forks may backport individual fields.
@@ -66,14 +73,7 @@ internal static class LazerCatalog
                     continue;
 
                 // Resolve the set's filename-to-content hashes only once.
-                var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var usage in set.DynamicApi.GetList<IRealmObjectBase>("Files"))
-                {
-                    var name = usage.DynamicApi.Get<string>("Filename").Replace((char)92, '/');
-                    var hash = ValidHash(usage.DynamicApi.Get<IRealmObjectBase>("File")?.DynamicApi.Get<string>("Hash"));
-                    if (hash != null)
-                        files.TryAdd(name, hash);
-                }
+                var files = Files(set);
 
                 var hitHashes = HitNames.Select(name =>
                 {
@@ -102,6 +102,38 @@ internal static class LazerCatalog
             Console.Error.WriteLine($"Cannot read the osu!lazer catalogue: {exception.Message}");
             return 1;
         }
+    }
+
+    // One line per skin the player imported and kept. The built-in ones and the
+    // edited copies of Argon or Triangles hold no artwork of their own.
+    private static void WriteSkins(Realm realm)
+    {
+        foreach (IRealmObjectBase skin in realm.DynamicApi.All("Skin"))
+        {
+            var fields = skin.DynamicApi;
+            if (fields.Get<bool>("DeletePending") || fields.Get<bool>("Protected"))
+                continue;
+            // Empty for the skins imported before the field existed.
+            var kind = fields.Get<string>("InstantiationInfo") ?? string.Empty;
+            if (kind.Length > 0 && kind.Split(',')[0].Split('.')[^1] != "LegacySkin")
+                continue;
+            var files = Files(skin);
+            if (files.Count > 0)
+                Console.WriteLine(JsonSerializer.Serialize(new { id = fields.Get<Guid>("ID"), name = fields.Get<string>("Name"), files }));
+        }
+    }
+
+    private static Dictionary<string, string> Files(IRealmObjectBase owner)
+    {
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var usage in owner.DynamicApi.GetList<IRealmObjectBase>("Files"))
+        {
+            var name = usage.DynamicApi.Get<string>("Filename").Replace((char)92, '/');
+            var hash = ValidHash(usage.DynamicApi.Get<IRealmObjectBase>("File")?.DynamicApi.Get<string>("Hash"));
+            if (hash != null)
+                files.TryAdd(name, hash);
+        }
+        return files;
     }
 
     private static bool IsVisible(IRealmObjectBase beatmap, string mode)

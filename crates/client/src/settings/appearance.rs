@@ -280,7 +280,7 @@ impl Page {
         let find = self.find.trim().to_lowercase();
         if !self.pinned
             && ARGON.to_lowercase().contains(&find)
-            && form::option(ui, ARGON, argon, false)
+            && form::option(ui, ARGON, "", argon, false)
             && !argon
         {
             *command = Action::Skin(None);
@@ -294,7 +294,10 @@ impl Page {
             .show_rows(ui, form::OPTION * u, found.len(), |ui, range| {
                 for skin in &found[range] {
                     ui.push_id(&skin.path, |ui| {
-                        if form::option(ui, &skin.name, skin.active, skin.pinned) && !skin.active {
+                        let from = if skin.lazer { "osu!lazer" } else { "" };
+                        if form::option(ui, &skin.name, from, skin.active, skin.pinned)
+                            && !skin.active
+                        {
                             *command = Action::Skin(Some(skin.path.clone()));
                         }
                     });
@@ -391,6 +394,7 @@ mod tests {
             name: name.into(),
             active: false,
             pinned,
+            lazer: false,
         }
     }
 

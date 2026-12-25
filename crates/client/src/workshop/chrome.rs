@@ -57,20 +57,6 @@ impl Category {
     }
 }
 
-fn skin_name(path: &Path) -> &str {
-    let archive = path
-        .extension()
-        .and_then(|s| s.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("osk") || ext.eq_ignore_ascii_case("zip"));
-    if archive {
-        path.file_stem()
-    } else {
-        path.file_name()
-    }
-    .and_then(|s| s.to_str())
-    .unwrap_or("Local skin")
-}
-
 impl Panel {
     pub(super) fn header(&mut self, ui: &mut Ui, p: &Project<'_>) {
         let s = scale(ui);
@@ -122,7 +108,7 @@ impl Panel {
                 |ui, range| {
                     for i in range {
                         let path = i.checked_sub(1).map(|idx| p.skins[idx].as_path());
-                        let label = path.map_or("Argon", skin_name);
+                        let label = path.map_or_else(|| "Argon".into(), crate::skin_name);
                         let (row, response) = ui.allocate_exact_size(
                             vec2(ui.available_width(), 27. * s),
                             Sense::click(),
@@ -133,7 +119,7 @@ impl Panel {
                         caption(
                             ui,
                             row.shrink2(vec2(9. * s, 0.)),
-                            label,
+                            &label,
                             13. * s,
                             if path == p.active_skin {
                                 self.accent()

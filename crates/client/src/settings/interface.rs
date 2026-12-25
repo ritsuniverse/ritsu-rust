@@ -157,7 +157,7 @@ impl Editor {
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     for name in current.names() {
-                        if form::option(ui, name, current.name() == name, false) {
+                        if form::option(ui, name, "", current.name() == name, false) {
                             selected = Some(name.to_owned());
                         }
                     }

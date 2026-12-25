@@ -21,6 +21,8 @@ pub struct SkinChoice {
     pub name: String,
     pub active: bool,
     pub pinned: bool,
+    /// Its files are in the linked osu!lazer folder.
+    pub lazer: bool,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Difficulty {

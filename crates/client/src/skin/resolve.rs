@@ -400,17 +400,7 @@ impl Skin {
 
     pub fn resolve(path: Option<&Path>, options: SkinOptions<'_>) -> Result<Self, String> {
         let mut skin = Self {
-            name: path
-                .and_then(|path| {
-                    if path.is_dir() {
-                        path.file_name()
-                    } else {
-                        path.file_stem()
-                    }
-                })
-                .and_then(|s| s.to_str())
-                .unwrap_or("Argon")
-                .into(),
+            name: path.map_or_else(|| "Argon".into(), super::skin_name),
             active: path.is_some(),
             cursor_expand: true,
             cursor_centre: true,

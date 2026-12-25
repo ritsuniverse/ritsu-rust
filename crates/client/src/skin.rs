@@ -5,17 +5,19 @@ mod components;
 pub use components::{Component, ComponentData, ComponentEdits};
 mod resolve;
 pub mod select;
-pub use archive::SkinArchive;
 pub(crate) use archive::safe_name;
+pub use archive::{LinkedSkin, SkinArchive, skin_name};
 pub use resolve::{Provider, SkinOptions, SkinReport};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
-use std::io::{Cursor, Read};
+use std::io::{BufRead, BufReader, Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 const MAX_FILES: usize = 4096;
 const MAX_ARCHIVE: u64 = 512 * 1024 * 1024;
+/// The list of files of one linked skin.
+const MAX_LINK: u64 = 4 * 1024 * 1024;
 const MAX_ASSET: u64 = 16 * 1024 * 1024;
 const MAX_TOTAL: usize = 96 * 1024 * 1024;
 const MAX_DECODED: usize = 96 * 1024 * 1024;
@@ -810,6 +812,82 @@ mod tests {
         assert!(skin.has("scorebar-marker"));
         assert_eq!(fs::read(&path).unwrap(), original);
         fs::remove_file(path).unwrap();
+    }
+
+    /// Files under their hash, as osu!lazer keeps them.
+    fn stored(dir: &Path, files: &[(&str, char, Vec<u8>)]) -> (PathBuf, LinkedSkin) {
+        let store = dir.join("files");
+        let mut skin = LinkedSkin {
+            name: "- WhiteCat (1.0) 『CK』".into(),
+            store: store.clone(),
+            files: BTreeMap::new(),
+        };
+        for (name, c, data) in files {
+            let hash = c.to_string().repeat(64);
+            let folder = store.join(&hash[..1]).join(&hash[..2]);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join(&hash), data).unwrap();
+            skin.files.insert((*name).into(), hash);
+        }
+        let path = dir.join("0f8fad5b.lazerskin");
+        fs::write(&path, skin.to_bytes().unwrap()).unwrap();
+        (path, skin)
+    }
+
+    #[test]
+    fn a_skin_kept_by_lazer_loads_from_its_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, _) = stored(
+            dir.path(),
+            &[
+                ("skin.ini", 'a', fixture_ini().to_vec()),
+                ("cursor@2x.png", 'b', png(128, 128)),
+                ("Digits-1.png", 'c', png(30, 40)),
+                ("normal-hitnormal.wav", 'd', b"RIFF".to_vec()),
+            ],
+        );
+        assert_eq!(skin_name(&path), "- WhiteCat (1.0) 『CK』");
+        let skin = Skin::load(&path).unwrap();
+        assert!(skin.active);
+        assert_eq!(skin.name, "Local fixture");
+        assert_eq!(skin.sprite_size("cursor"), Some(vec2(64., 64.)));
+        assert!(skin.has("digits-1"));
+        // The original names come back in a copy.
+        let copy = dir.path().join("copy.osk");
+        crate::fragments::export_source(&path, &copy).unwrap();
+        let mut archive = SkinArchive::open(&copy).unwrap();
+        assert!(archive.files().any(|name| name == "Digits-1.png"));
+        assert_eq!(archive.read("skin.ini", 1024).unwrap(), fixture_ini());
+    }
+
+    #[test]
+    fn a_skin_that_left_lazer_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, skin) = stored(
+            dir.path(),
+            &[
+                ("skin.ini", 'a', fixture_ini().to_vec()),
+                ("cursor.png", 'b', png(8, 8)),
+            ],
+        );
+        // One file less: still playable, but no copy that would miss it.
+        fs::remove_file(skin.store.join("b").join("bb").join("b".repeat(64))).unwrap();
+        assert!(Skin::load(&path).unwrap().active);
+        assert!(SkinArchive::open(&path).is_err());
+        fs::remove_dir_all(&skin.store).unwrap();
+        let error = Skin::load(&path).err().unwrap();
+        assert_eq!(error, "Its files are no longer in osu!lazer.");
+    }
+
+    #[test]
+    fn a_linked_skin_never_leaves_the_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut skin) = stored(dir.path(), &[("skin.ini", 'a', fixture_ini().to_vec())]);
+        fs::write(dir.path().join("secret.png"), png(8, 8)).unwrap();
+        skin.files
+            .insert("cursor.png".into(), "../../secret.png".into());
+        fs::write(&path, skin.to_bytes().unwrap()).unwrap();
+        assert!(!Skin::load(&path).unwrap().has("cursor"));
     }
 
     #[test]

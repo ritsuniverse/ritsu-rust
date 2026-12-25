@@ -279,8 +279,9 @@ pub(super) fn dropdown(
 
 pub(super) const OPTION: f32 = 27.;
 
-/// A choice inside a dropdown. Clicking it closes the list.
-pub(super) fn option(ui: &mut Ui, label: &str, active: bool, heart: bool) -> bool {
+/// A choice inside a dropdown, with a short note on the right. Clicking it
+/// closes the list.
+pub(super) fn option(ui: &mut Ui, label: &str, note: &str, active: bool, heart: bool) -> bool {
     let u = unit(ui.ctx());
     let size = vec2(ui.available_width(), OPTION * u);
     let (r, response) = ui.allocate_exact_size(size, Sense::click());
@@ -306,7 +307,16 @@ pub(super) fn option(ui: &mut Ui, label: &str, active: bool, heart: bool) -> boo
         );
         left += 18. * u;
     }
-    let text = r.with_min_x(left).with_max_x(r.right() - 8. * u);
+    let mut right = r.right() - 8. * u;
+    if !note.is_empty() {
+        let at = pos2(right, r.center().y);
+        let font = font(ui, 10.5, false);
+        let note = ui
+            .painter()
+            .text(at, egui::Align2::RIGHT_CENTER, note, font, overlay::MUTED);
+        right = note.left() - 8. * u;
+    }
+    let text = r.with_min_x(left).with_max_x(right);
     line(ui, text, label, font(ui, 11.8, false), TEXT);
     if response.clicked() {
         ui.memory_mut(|m| m.close_popup());

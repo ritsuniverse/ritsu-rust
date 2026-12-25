@@ -11,7 +11,6 @@ use cache::{Cache, Entry, Key, Picture};
 use egui::{
     Align2, Color32, Image, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, vec2,
 };
-use std::path::Path;
 
 pub(super) fn components(category: Category) -> &'static [Component] {
     use Component::*;
@@ -102,13 +101,6 @@ impl Gallery {
     }
 }
 
-fn name(path: &Path) -> String {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-        .into_owned()
-}
-
 fn fingerprint(entry: &Option<Entry>) -> Option<u64> {
     entry.as_ref()?.as_ref().ok().map(|pic| pic.fingerprint)
 }
@@ -151,7 +143,7 @@ impl Panel {
         let needle = gallery.search.trim().to_lowercase();
         let mut sources = Vec::new();
         for path in p.skins.iter().map(|x| x.as_path()) {
-            let label = name(path);
+            let label = crate::skin_name(path);
             if Some(path) == p.active_skin
                 || needle.is_empty()
                 || label.to_lowercase().contains(&needle)
@@ -162,7 +154,7 @@ impl Panel {
         if let Some(path) = p.active_skin
             && !p.skins.iter().any(|x| x == path)
         {
-            sources.insert(0, (path, name(path)));
+            sources.insert(0, (path, crate::skin_name(path)));
         }
         if sources.is_empty() {
             let hint = if p.skins.is_empty() {
