@@ -247,18 +247,17 @@ fn keys_reach_what_the_bar_offers() {
 #[test]
 fn a_click_outside_a_panel_only_closes_it() {
     let mut player = Player::new();
+    let heart = pos2(40., 184.);
     for button in [BELL, pos2(1590., 20.)] {
         player.click(button);
         assert!(player.popup().is_some());
         assert!(is_open(&player.ctx));
-        // On the button that silences the song, in Song Select.
-        let action = player.click(pos2(67., 174.));
+        // On the heart of the beatmap, in Song Select.
+        let action = player.click(heart);
         assert!(matches!(action, Action::None), "{action:?}");
-        assert!(player.client.preview_enabled());
         assert_eq!(player.popup(), None);
     }
-    player.click(pos2(67., 174.));
-    assert!(!player.client.preview_enabled());
+    assert!(matches!(player.click(heart), Action::Favorite(_)));
     // One panel at a time, and the same button closes it.
     player.click(BELL);
     player.click(pos2(1590., 20.));

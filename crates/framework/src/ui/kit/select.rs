@@ -15,6 +15,7 @@ use egui::{
 pub struct Select<'a> {
     options: &'a [&'a str],
     disabled: &'a [usize],
+    fill: Color32,
 }
 
 #[derive(Clone)]
@@ -45,7 +46,14 @@ impl<'a> Select<'a> {
         Self {
             options,
             disabled: &[],
+            fill: CONTROL,
         }
+    }
+
+    /// Of the closed control, for one that sits on a panel.
+    pub const fn fill(mut self, fill: Color32) -> Self {
+        self.fill = fill;
+        self
     }
 
     /// Whether any of them shows its list, over everything else.
@@ -116,7 +124,7 @@ impl<'a> Select<'a> {
             }
         }
         let p = ui.painter();
-        let fill = CONTROL.lerp_to_gamma(HOVER, hit.hover);
+        let fill = self.fill.lerp_to_gamma(HOVER, hit.hover);
         shape(fill).paint(p, Region::new(rect));
         if open.is_some() {
             shape(fill).ring(0.2 * u, PINK).paint(p, Region::new(rect));

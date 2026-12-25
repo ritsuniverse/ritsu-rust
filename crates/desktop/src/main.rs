@@ -65,6 +65,7 @@ mod player;
 mod playtime;
 mod score_admin;
 mod score_transfer;
+mod songs;
 mod speedrun;
 mod statistics;
 mod twitch;
@@ -80,6 +81,7 @@ struct App {
     analysis: Option<analysis::Panel>,
     volume: volume::Wheel,
     home: home::Home,
+    songs: songs::Songs,
     editor: Option<editor::Editor>,
     playtest: Option<Box<editor_flow::Playtest>>,
     practice: Option<native_hub::Hub<taiko::Game, 4>>,
@@ -249,6 +251,7 @@ impl App {
             analysis: None,
             volume: Default::default(),
             home: Default::default(),
+            songs: Default::default(),
             editor: None,
             playtest: None,
             catch: None,
@@ -336,6 +339,19 @@ impl App {
                     Ok(()) => self.settings = settings,
                     Err(e) => self.ui.warn(e),
                 }
+            }
+            Action::SongSelect(look) => {
+                let mut settings = self.settings.clone();
+                settings.song_select = look;
+                match settings::save(&self.lib.dir, &self.settings, &settings) {
+                    Ok(()) => self.settings = settings,
+                    Err(e) => self.ui.warn(e),
+                }
+            }
+            Action::Simulate => self.simulate(),
+            Action::HideDifficulty => {
+                let message = self.change_hidden(true)?;
+                self.ui.notify(message);
             }
             Action::Palette => self.open_palette(),
             Action::PlayRow(row) => {
@@ -557,6 +573,7 @@ impl App {
                 self.start(audio, false)?;
             }
             Action::Retry => {
+                self.count_run();
                 self.ui.clear_result_report();
                 if self.failure.take().is_some() {
                     audio.stop();
@@ -609,6 +626,7 @@ impl App {
                 }
             }
             Action::Back => {
+                self.count_run();
                 self.note_attempt();
                 let advance = self.screen == Screen::Results
                     && self.playback.is_none()
@@ -801,6 +819,7 @@ impl App {
     }
     fn draw_layer(&mut self, ctx: &Context, overlay_only: bool) -> Action {
         self.refresh_ranked();
+        self.song_frame(ctx);
         if self.screen == Screen::Select {
             self.ui
                 .set_score_key(self.lib.ids.get(self.selected).map(String::as_str));
@@ -1243,7 +1262,7 @@ impl App {
                 ctx.set_cursor_icon(egui::CursorIcon::Progress);
                 ctx.request_repaint();
                 // Nothing the loading depends on.
-                if matches!(action, Action::Bar(_)) {
+                if matches!(action, Action::Bar(_) | Action::SongSelect(_)) {
                     if let Err(e) = self.command(action, audio) {
                         self.ui.warn(e);
                     }
@@ -1434,6 +1453,7 @@ mod find_check;
 mod menu_check;
 mod screen_check;
 mod select_check;
+mod song_check;
 fn main() -> Result<(), String> {
     let mut launch_args = std::env::args_os().skip(1);
     let mode = launch_args.next();
@@ -1455,6 +1475,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-find") {
         return find_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-song") {
+        return song_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );

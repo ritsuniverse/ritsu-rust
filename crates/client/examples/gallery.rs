@@ -207,6 +207,7 @@ impl Gallery {
                 status,
                 stars: &stars,
                 cover,
+                alone: None,
             };
             let rect = g.rect(x, y, 48., map_panel::SET);
             let hit = shape.set(ui, id(title), rect, u, self.open == i, &set);

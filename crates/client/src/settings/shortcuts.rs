@@ -58,6 +58,9 @@ MapOptions, "SONG SELECT", "Options", 2, F3, 0;
 RefreshMaps, "SONG SELECT", "Refresh library", 2, F5, 0;
 LimitFrames, "SONG SELECT", "Cycle frame limit", 2, F7, 0;
 ChatInfo, "SONG SELECT", "Chat availability", 2, F8, 0;
+BeatmapStats, "SONG SELECT", "Beatmap stats", 2, F9, 0;
+ModChanges, "SONG SELECT", "Mod changes", 2, F9, 2;
+EditInterface, "SONG SELECT", "Edit the interface", 2, S, 3;
 Start, "SONG SELECT", "Play", 2, Enter, 0;
 Prev, "SONG SELECT", "Previous difficulty", 2, ArrowUp, 0;
 Next, "SONG SELECT", "Next difficulty", 2, ArrowDown, 0;
@@ -167,6 +170,9 @@ impl Command {
                 | Self::LimitFrames
                 | Self::ChatInfo
                 | Self::PreviousRandom
+                | Self::BeatmapStats
+                | Self::ModChanges
+                | Self::EditInterface
                 | Self::OpenLibrary
                 | Self::Create
                 | Self::EditBeatmap

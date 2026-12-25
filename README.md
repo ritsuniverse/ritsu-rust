@@ -2,6 +2,23 @@
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
+## Song Select 4.0
+
+Écran du modèle Lazer et de ses copies. Le modèle Stable garde l’ancien écran.
+
+- **Stats** (F9) ouvre la courbe de difficulté et les PP à 95, 98, 99 et 100 %. Fermé, le panneau montre les barres.
+- Avec des mods, chaque valeur s’affiche avant et après. **Maj+F9** change cette écriture : avant et après, différence ou couleur seule.
+- **Ranking** trie les scores locaux par score, précision, combo, misses, date ou PP. **Selected Mods** ne garde que ceux joués avec les mods choisis. Cliquer sur un score l’ouvre.
+- **Details** montre d’où viennent les PP, tes parties dans le temps, l’endroit où elles s’arrêtent, et les tags. Cliquer sur un tag le cherche.
+- Clic droit sur une map ou une difficulté : jouer, file, favori, simuler un score, éditeur, collections, masquer.
+- Cliquer sur le titre d’un tri pour l’inverser. Clic droit pour ranger ses choix.
+- **Échap** quitte d’abord le texte de la recherche, puis l’écran.
+- **Settings → Menus → Song select** règle la forme des panneaux (Slanted ou Classic), le bouton Stats, l’écriture des mods, le meilleur score affiché et les titres des tris.
+
+Les arrêts de parties sont comptés à partir de cette version, en osu! seulement. Les PP par origine n’existent pas pour Catch et Mania. L’écran des mods et la file sont encore les anciens.
+
+Pour capturer l’écran, exécuter `ritsu-desktop.exe --self-test-song <dossier-lazer> <nouveau-dossier-captures> [largeur hauteur] [langue] [copies]`. Mêmes règles que pour le menu. Les scores affichés sont inventés. `copies` répète la bibliothèque pour essayer une très grande liste : 25 copies de 424 difficultés en donnent 10 600.
+
 ## Retours Song Select · 24 décembre 2026
 
 - Le groupe de la difficulté sélectionnée reste ouvert. Settings → Menus → Expand all groups in Song Select rétablit l’affichage complet. Le tri ou regroupement par difficulté affiche directement les difficultés. Les cartes Lazer visibles utilisent aussi le cache de miniatures.

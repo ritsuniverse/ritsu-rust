@@ -5,6 +5,7 @@ use crate::{
 use egui::Ui;
 mod local_controls;
 use ritsu_contracts::profiles::{Book, Edit, Summary};
+use ritsu_contracts::song_select::{Best, Changes, Look, Panels, StatsView, Titles};
 use ritsu_contracts::{Action, LocalAction, Settings};
 
 #[derive(Default)]
@@ -488,6 +489,7 @@ impl Local {
                         ui.selectable_value(&mut s.random_sets, false, "By difficulty");
                         ui.selectable_value(&mut s.random_sets, true, "By beatmap set");
                     });
+                    looks(ui, &mut s.song_select);
                 });
             }
             "Local profiles" => {
@@ -719,4 +721,75 @@ pub(crate) fn language(ui: &mut Ui, s: &mut Settings) -> Vec<(&'static str, egui
         .inner;
     ui.label("Only the main menu is translated so far. The rest stays in English.");
     choices
+}
+
+/// How Song Select shows its parts, outside the Stable preset.
+fn looks(ui: &mut Ui, look: &mut Look) {
+    fn choice<T: PartialEq + Copy>(
+        ui: &mut Ui,
+        label: &'static str,
+        value: &mut T,
+        default: T,
+        options: &[(T, &str)],
+    ) {
+        crate::settings::setting_label(ui, label, value, default);
+        ui.horizontal_wrapped(|ui| {
+            for &(option, name) in options {
+                ui.selectable_value(value, option, name);
+            }
+        });
+    }
+    let default = Look::default();
+    choice(
+        ui,
+        "Beatmap panels",
+        &mut look.panels,
+        default.panels,
+        &[(Panels::Slanted, "Slanted"), (Panels::Classic, "Classic")],
+    );
+    choice(
+        ui,
+        "Beatmap stats",
+        &mut look.stats,
+        default.stats,
+        &[
+            (StatsView::Swap, "Swap places"),
+            (StatsView::Keep, "Stay on top"),
+            (StatsView::Open, "Always open"),
+        ],
+    );
+    choice(
+        ui,
+        "Mod changes",
+        &mut look.changes,
+        default.changes,
+        &[
+            (Changes::Difference, "Difference"),
+            (Changes::Both, "Before and after"),
+            (Changes::Colour, "Colour only"),
+        ],
+    );
+    choice(
+        ui,
+        "Your best",
+        &mut look.best,
+        default.best,
+        &[
+            (Best::Follow, "Follow score sort"),
+            (Best::Accuracy, "Accuracy"),
+            (Best::Pp, "PP"),
+            (Best::Score, "Score"),
+        ],
+    );
+    choice(
+        ui,
+        "Sort titles",
+        &mut look.titles,
+        default.titles,
+        &[
+            (Titles::Colour, "Colour"),
+            (Titles::Panel, "Panel"),
+            (Titles::Border, "Border"),
+        ],
+    );
 }

@@ -1,6 +1,7 @@
 //! The bar above most screens, with its music player and notifications.
 //! Based on the Ritsu / ppy toolbar (MIT).
 mod draw;
+pub(crate) use draw::mode as mode_icon;
 mod layout;
 #[cfg(test)]
 mod tests;

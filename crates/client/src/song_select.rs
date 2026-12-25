@@ -1,14 +1,20 @@
 use super::*;
+use crate::carousel::modern::Extras;
 use ritsu_contracts::profiles::Ruleset;
 mod geometry;
+mod modern;
 pub(crate) use geometry::mode_x;
+pub(crate) use modern::About;
 #[cfg(test)]
 pub(crate) mod tests;
 use crate::presentation::{lazer, stable as classic};
 use crate::select_skin::Part;
-use controls::{Icon, caption, plate};
+use controls::Icon;
 pub(crate) use geometry::frames;
 use ritsu_contracts::interface::{Preset, Slot};
+/// Height of the beatmap's information with its graph, in units.
+pub(crate) const OPEN: f32 = 38.95;
+
 #[derive(Default)]
 pub(super) struct State {
     carousel: carousel::Carousel,
@@ -25,6 +31,8 @@ pub(super) struct State {
     /// A random beatmap was asked for from elsewhere.
     random: bool,
     library: u32,
+    /// Escape first leaves the text being typed.
+    pub(super) typing: bool,
 }
 impl Client {
     /// Another beatmap among those listed.
@@ -118,6 +126,29 @@ impl Client {
             || self.data_source.open
             || self.collections_open()
             || self.song.modal();
+        if view.settings.interface.preset() == Preset::Stable {
+            self.stable(ctx, view, action, covered);
+        } else {
+            self.modern(ctx, view, action, covered);
+        }
+        if std::mem::take(&mut self.search_index.manage) {
+            self.open_collections();
+        }
+        if self.song.modes {
+            if modes_were_open {
+                self.mode_picker(ctx, view, action);
+            }
+        } else if close_mode_mods {
+            self.song.mods_open = false;
+        } else if self.song.modal() {
+            self.dialog(ctx, view, action);
+        }
+        if self.data_source.open {
+            self.data_source.show(ctx, view, action);
+        }
+    }
+    fn stable(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action, covered: bool) {
+        let standard = self.mode.ruleset == Ruleset::Osu;
         // A panel of the bar takes the pointer and the keys, but darkens nothing.
         let blocked = covered || topbar::is_open(ctx);
         egui::CentralPanel::default()
@@ -126,26 +157,22 @@ impl Client {
                 let r = ui.max_rect();
                 backdrop(ui.painter(), r);
                 let settings = &view.settings.interface;
-                let stable = settings.preset() == Preset::Stable;
                 let kind = lazer::Type::new(ctx);
                 self.heading.draw_selection_cover(
                     ui,
                     r,
                     view.settings.select_blur,
                     view.settings.menu_moves(),
+                    true,
                 );
-                if stable {
-                    classic::motion::begin(ctx, view.settings.menu_moves());
-                    let age = classic::motion::age(
-                        ctx,
-                        ui.id().with("stable-return"),
-                        egui::Id::new("stable"),
-                        0.3,
-                    );
-                    ui.multiply_opacity(
-                        ritsu_framework::ui::motion::out_quint(age / 0.3).max(0.001),
-                    );
-                }
+                classic::motion::begin(ctx, view.settings.menu_moves());
+                let age = classic::motion::age(
+                    ctx,
+                    ui.id().with("stable-return"),
+                    egui::Id::new("stable"),
+                    0.3,
+                );
+                ui.multiply_opacity(ritsu_framework::ui::motion::out_quint(age / 0.3).max(0.001));
                 if covered {
                     ui.disable();
                 }
@@ -160,13 +187,13 @@ impl Client {
                     (_, footer),
                     (_, back),
                     (_, play),
-                ] = frames(r, top, settings);
+                ] = frames(r, top, settings, OPEN);
                 // Artwork of the whole screen, in the unscaled unit of its slots.
                 let unit = info.width() / 640. / settings.placement(Slot::Info).scale;
                 let r = geometry::canvas(r, settings.preset());
                 // In the stacked layout the header and footer use native controls.
                 // A full-screen 16:9 sprite would cover those controls.
-                let chrome = (stable && r.aspect_ratio() >= 1.14).then(|| {
+                let chrome = (r.aspect_ratio() >= 1.14).then(|| {
                     let art = self.game.skin.selection(settings.skin_priority());
                     classic::Chrome::load(ctx, art)
                 });
@@ -182,16 +209,12 @@ impl Client {
                     );
                 }
                 let changed = if visible(Slot::Search) {
-                    if !stable {
-                        lazer::filter_wedge(ui.painter(), search, search.width() / 605.);
-                    }
                     let mut header = region(ui, "filters", search);
                     self.search_index.header(
                         &mut header,
                         &mut self.search,
                         view.maps,
                         view.library_revision,
-                        stable,
                         chrome.as_ref(),
                     )
                 } else {
@@ -226,6 +249,11 @@ impl Client {
                     self.heading
                         .cover(0.)
                         .map(|(_, texture)| lazer::Cover::of(&texture)),
+                    &Extras {
+                        grades: &Default::default(),
+                        mode: self.mode.ruleset,
+                        u: 1.,
+                    },
                 );
                 if let Some(chrome) = &chrome
                     && visible(Slot::Search)
@@ -233,14 +261,14 @@ impl Client {
                 {
                     chrome.search_edge(ui.painter(), r, r.top() + top, unit);
                 }
-                let s = info.width() / if stable { 640. } else { 625. };
+                let s = info.width() / 640.;
                 if view.maps.is_empty() || view.lazer_busy {
                     if visible(Slot::Info) {
                         empty_library(&mut region(ui, "song", info), view);
                     }
                 } else if ready {
                     if visible(Slot::Info) {
-                        self.metadata(&mut region(ui, "song", info), view, action, s, stable);
+                        self.metadata(&mut region(ui, "song", info), view, action, s);
                     }
                     if standard && visible(Slot::Ranking) {
                         self.ranking(
@@ -278,7 +306,7 @@ impl Client {
                         self.song.modes = true;
                     }
                 }
-                let f = footer.height() / if stable { 76. } else { 56. };
+                let f = footer.height() / 76.;
                 if visible(Slot::Footer) {
                     if let Some(chrome) = &chrome {
                         chrome.footer(
@@ -315,23 +343,20 @@ impl Client {
                         (!blocked).then(|| ui.interact(back, ui.id().with("back"), Sense::click()));
                     if let Some(img) = image {
                         classic::image_back(ui, back, img, response.as_ref())
-                    } else if stable {
-                        classic::back(ui, &kind, back, response.as_ref());
                     } else {
-                        lazer::back(ui, &kind, back, response.as_ref());
+                        classic::back(ui, &kind, back, response.as_ref());
                     }
                     if response.is_some_and(|r| r.clicked()) {
                         self.home = true;
                     }
                 }
                 let bar = |index: usize| {
-                    if stable && r.width() >= r.height() * 1.14 {
+                    if r.width() >= r.height() * 1.14 {
                         return geometry::stable_button(r, footer, unit, index);
                     }
-                    let first = if stable { 296. } else { 378. };
                     Rect::from_min_size(
                         egui::pos2(
-                            footer.left() + (first + 110. * (index - 1) as f32) * f,
+                            footer.left() + (296. + 110. * (index - 1) as f32) * f,
                             footer.center().y - 28. * f,
                         ),
                         vec2(108., 56.) * f,
@@ -482,7 +507,7 @@ impl Client {
                         self.song.modes = true;
                     }
                 }
-                if stable && visible(Slot::Footer) {
+                if visible(Slot::Footer) {
                     use shortcuts::Command as Cmd;
                     let click = |cmd, name| {
                         !blocked
@@ -635,21 +660,6 @@ impl Client {
                     );
                 }
             });
-        if std::mem::take(&mut self.search_index.manage) {
-            self.open_collections();
-        }
-        if self.song.modes {
-            if modes_were_open {
-                self.mode_picker(ctx, view, action);
-            }
-        } else if close_mode_mods {
-            self.song.mods_open = false;
-        } else if self.song.modal() {
-            self.dialog(ctx, view, action);
-        }
-        if self.data_source.open {
-            self.data_source.show(ctx, view, action);
-        }
     }
     fn mode_picker(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         let screen = geometry::canvas(ctx.screen_rect(), Preset::Stable);
@@ -1013,14 +1023,7 @@ impl Client {
         }
     }
 
-    fn metadata(
-        &mut self,
-        ui: &mut Ui,
-        view: &View<'_>,
-        action: &mut Action,
-        s: f32,
-        stable: bool,
-    ) {
+    fn metadata(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action, s: f32) {
         let map: &MapInfo = &view.maps[view.selected];
         let adjusted;
         let map = if self.mode.ruleset != Ruleset::Osu
@@ -1041,25 +1044,18 @@ impl Client {
         let r = |x, y, w, h| Rect::from_min_size(panel.min + vec2(x, y) * s, vec2(w, h) * s);
         let p = ui.painter().clone();
         let kind = lazer::Type::new(ui.ctx());
-        let width = if stable {
+        {
             let priority = view.settings.interface.skin_priority();
             let mut art = self.game.skin.selection(priority);
             let icon = art.image(ui.ctx(), Part::status(map.catalogue.status));
             classic::info(&p, &kind, map, icon.as_ref(), s, r);
-            28.
-        } else {
-            lazer::title_wedge(&p, &kind, map, s, r)
-        };
-        if width > 0. {
-            let area = if stable {
-                r(5., 5., width, 28.)
-            } else {
-                r(14., 5., width, 18.)
-            };
-            ui.interact(area, ui.id().with("status-info"), Sense::hover())
-                .on_hover_text(crate::status::description(&map.catalogue));
         }
-        let d = map.difficulty;
+        ui.interact(
+            r(5., 5., 28., 28.),
+            ui.id().with("status-info"),
+            Sense::hover(),
+        )
+        .on_hover_text(crate::status::description(&map.catalogue));
         for (i, label) in [
             if self.song.muted { "Listen" } else { "Mute" },
             if map.favorite { "♥" } else { "♡" },
@@ -1067,41 +1063,17 @@ impl Client {
         .iter()
         .enumerate()
         {
-            let area = if stable {
-                r(320. + i as f32 * 60., 38., 55., 24.)
-            } else {
-                r(8. + 78. * i as f32, 74., 74., 26.)
-            };
+            let area = r(320. + i as f32 * 60., 38., 55., 24.);
             let resp = ui.interact(area, ui.id().with(i), Sense::click());
             let lit = resp.hovered() || resp.has_focus();
             let on = i == 1 && map.favorite;
-            if stable {
-                classic::info_button(&p, &kind, area, label, on, lit);
-            } else {
-                lazer::wedge_button(&p, &kind, area, s, label, on, lit);
-            }
+            classic::info_button(&p, &kind, area, label, on, lit);
             if resp.clicked() {
                 if i == 0 {
                     self.song.muted = !self.song.muted;
                 } else {
                     *action = Action::Favorite(view.selected);
                 }
-            }
-        }
-        if !stable {
-            ui.interact(
-                r(15., 109., 50., 17.),
-                ui.id().with("star-info"),
-                Sense::hover(),
-            )
-            .on_hover_text("Estimated locally with rosu-pp");
-            if let Some(v) = d {
-                ui.interact(
-                    r(80., 136., 57., 34.),
-                    ui.id().with("held-info"),
-                    Sense::hover(),
-                )
-                .on_hover_text(format!("{} sliders, {} spinners", v.sliders, v.spinners));
             }
         }
     }
@@ -1154,9 +1126,7 @@ impl Client {
         let s = panel.width() / 625.;
         let r = |x, y, w, h| Rect::from_min_size(panel.min + vec2(x, y) * s, vec2(w, h) * s);
         let p = ui.painter().clone();
-        let dark = Color32::from_rgba_unmultiplied(25, 31, 37, 194);
         let kind = lazer::Type::new(ui.ctx());
-        let stable = view.settings.interface.preset() == Preset::Stable;
         let replay = if narrow {
             r(438., 30., 134., 30.)
         } else {
@@ -1176,177 +1146,109 @@ impl Client {
             "Watch latest"
         };
 
-        if stable {
-            // Text follows the 410 unit wide leaderboard, not the shared areas.
-            let u = if narrow { s } else { panel.width() / 410. };
-            let strip = r(5., 0., 476., 30.);
-            let icon = r(486., -1., 70., 34.).intersect(panel);
-            let toggle = ui
-                .interact(icon, ui.id().with("map-details"), Sense::click())
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            if toggle.clicked() {
-                self.song.details = !self.song.details;
+        // Text follows the 410 unit wide leaderboard, not the shared areas.
+        let u = if narrow { s } else { panel.width() / 410. };
+        let strip = r(5., 0., 476., 30.);
+        let icon = r(486., -1., 70., 34.).intersect(panel);
+        let toggle = ui
+            .interact(icon, ui.id().with("map-details"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if toggle.clicked() {
+            self.song.details = !self.song.details;
+        }
+        let shown = self.song.details;
+        if !narrow && baked {
+            if toggle.hovered() || shown {
+                p.circle_filled(icon.center(), 15. * s, Color32::from_white_alpha(42));
             }
-            let shown = self.song.details;
-            if !narrow && baked {
-                if toggle.hovered() || shown {
-                    p.circle_filled(icon.center(), 15. * s, Color32::from_white_alpha(42));
-                }
-            } else {
-                p.rect_filled(icon, 6., Color32::from_black_alpha(150));
-                p.text(
-                    icon.center(),
-                    Align2::CENTER_CENTER,
-                    "!",
-                    egui::FontId::proportional(20. * u),
-                    TEXT,
-                );
-            }
-            toggle.on_hover_text(if shown {
-                "Show ranking"
-            } else {
-                "Beatmap details"
-            });
-            p.rect_filled(strip, 4. * u, Color32::from_black_alpha(155));
-            classic::note(&p, &kind, strip.shrink(3. * u), u, scope);
-            if self.score_selector(ui, strip, view.selected) {
-                return;
-            }
-            let row = if narrow {
-                r(6., 30., 430., 30.)
-            } else {
-                r(3., 58., 618., 84.)
-            };
-            let elapsed = classic::motion::age(
-                ui.ctx(),
-                ui.id().with("rank-in"),
-                egui::Id::new((view.selected, shown, map.best)),
-                0.6,
+        } else {
+            p.rect_filled(icon, 6., Color32::from_black_alpha(150));
+            p.text(
+                icon.center(),
+                Align2::CENTER_CENTER,
+                "!",
+                egui::FontId::proportional(20. * u),
+                TEXT,
             );
-            let mut score_p = p.clone();
-            score_p.multiply_opacity(ritsu_framework::ui::motion::out_quint(
-                (elapsed / 0.2).min(1.),
-            ));
-            let shift = 30. * u * (classic::motion::out_back((elapsed / 0.4).min(1.)) - 1.);
-            let row = row.translate(vec2(shift, 0.));
-            if shown {
-                let detail = format!("{} objects   ·   {}", map.count, duration(map.duration_ms));
-                classic::score(&score_p, &kind, row, u, &map.creator, &detail);
-            } else if map.best > 0 {
-                let detail = classic::score_text(map.best);
-                classic::score(&score_p, &kind, row, u, "Local profile", &detail);
-            } else if narrow {
-                classic::score(&score_p, &kind, row, u, "No records yet!", "");
-            } else {
-                let mut empty = p.clone();
-                empty.multiply_opacity(ritsu_framework::ui::motion::out_quint(
-                    (elapsed / 0.3).min(1.),
-                ));
-                let zoom = 0.9 + 0.1 * ritsu_framework::ui::motion::out_quint(elapsed / 0.6);
-                classic::no_records(&empty, &kind, panel, u, zoom, "No records set!");
-            }
-            if !shown && map.best > 0 {
-                if let Some(index) = best
-                    && ui
-                        .interact(
-                            row.intersect(panel),
-                            ui.id().with("score-detail"),
-                            Sense::click(),
-                        )
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text("View local scores")
-                        .clicked()
-                {
-                    self.score_details(index);
-                }
-                let hovered = ui.rect_contains_pointer(row);
-                let glow = classic::motion::tween(
-                    ui.ctx(),
-                    ui.id().with("score-hover"),
-                    f32::from(hovered),
-                    if hovered { 0.1 } else { 0.25 },
-                    ritsu_framework::ui::motion::out_quint,
-                );
-                score_p.rect_filled(row, 2. * u, Color32::from_white_alpha((25. * glow) as u8));
-            }
-            if !shown && !narrow {
-                classic::personal_best(&p, &kind, panel, u, map.best);
-            }
-            if view.can_replay || archived.is_some() {
-                let response = ui
-                    .interact(replay, ui.id().with("Watch replay"), Sense::click())
-                    .on_hover_cursor(egui::CursorIcon::PointingHand);
-                classic::tab(&p, &kind, &response, replay_label, true);
-                if response.clicked() {
-                    *action = watch();
-                }
-            }
-            return;
         }
-        let tab = |x, label: &str| {
-            ui.interact(r(x, 0., 88., 28.), ui.id().with(label), Sense::click())
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-        };
-        let details = tab(5., "Details");
-        let ranking = tab(94., "Ranking");
-        if details.clicked() {
-            self.song.details = true;
-        }
-        if ranking.clicked() {
-            self.song.details = false;
-        }
-        let tabs = [
-            ("Details", &details, self.song.details),
-            ("Ranking", &ranking, !self.song.details),
-        ];
-        lazer::tabs(ui, &kind, s, tabs);
-        let strip = r(186., 0., 365., 28.);
-        caption(ui, strip, scope, 13. * s, TEXT);
+        toggle.on_hover_text(if shown {
+            "Show ranking"
+        } else {
+            "Beatmap details"
+        });
+        p.rect_filled(strip, 4. * u, Color32::from_black_alpha(155));
+        classic::note(&p, &kind, strip.shrink(3. * u), u, scope);
         if self.score_selector(ui, strip, view.selected) {
             return;
         }
-        let message = if self.song.details {
-            format!(
-                "{} objects   ·   {}   ·   {}",
-                map.count,
-                duration(map.duration_ms),
-                map.creator
-            )
-        } else if map.best > 0 {
-            format!(
-                "Personal best   ·   {}   ·   {}",
-                map.best,
-                best.map_or_else(|| "Local".into(), |i| self.score_mods(i))
-            )
-        } else {
-            "No records yet!".into()
-        };
-        let area = if narrow {
+        let row = if narrow {
             r(6., 30., 430., 30.)
         } else {
-            r(6., 56., 565., 45.)
+            r(3., 58., 618., 84.)
         };
-        if narrow || map.best > 0 || self.song.details {
-            if !self.song.details
-                && let Some(index) = best
+        let elapsed = classic::motion::age(
+            ui.ctx(),
+            ui.id().with("rank-in"),
+            egui::Id::new((view.selected, shown, map.best)),
+            0.6,
+        );
+        let mut score_p = p.clone();
+        score_p.multiply_opacity(ritsu_framework::ui::motion::out_quint(
+            (elapsed / 0.2).min(1.),
+        ));
+        let shift = 30. * u * (classic::motion::out_back((elapsed / 0.4).min(1.)) - 1.);
+        let row = row.translate(vec2(shift, 0.));
+        if shown {
+            let detail = format!("{} objects   ·   {}", map.count, duration(map.duration_ms));
+            classic::score(&score_p, &kind, row, u, &map.creator, &detail);
+        } else if map.best > 0 {
+            let detail = classic::score_text(map.best);
+            classic::score(&score_p, &kind, row, u, "Local profile", &detail);
+        } else if narrow {
+            classic::score(&score_p, &kind, row, u, "No records yet!", "");
+        } else {
+            let mut empty = p.clone();
+            empty.multiply_opacity(ritsu_framework::ui::motion::out_quint(
+                (elapsed / 0.3).min(1.),
+            ));
+            let zoom = 0.9 + 0.1 * ritsu_framework::ui::motion::out_quint(elapsed / 0.6);
+            classic::no_records(&empty, &kind, panel, u, zoom, "No records set!");
+        }
+        if !shown && map.best > 0 {
+            if let Some(index) = best
                 && ui
-                    .interact(area, ui.id().with("score-detail"), Sense::click())
+                    .interact(
+                        row.intersect(panel),
+                        ui.id().with("score-detail"),
+                        Sense::click(),
+                    )
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text("View local scores")
                     .clicked()
             {
                 self.score_details(index);
             }
-            plate(&p, area, dark, dark);
-            caption(ui, area.shrink2(vec2(16. * s, 0.)), &message, 15. * s, TEXT);
-        } else {
-            let center = r(0., 29., 565., panel.height() / s - 29.).center();
-            lazer::placeholder(&p, &kind, center, s, &message);
+            let hovered = ui.rect_contains_pointer(row);
+            let glow = classic::motion::tween(
+                ui.ctx(),
+                ui.id().with("score-hover"),
+                f32::from(hovered),
+                if hovered { 0.1 } else { 0.25 },
+                ritsu_framework::ui::motion::out_quint,
+            );
+            score_p.rect_filled(row, 2. * u, Color32::from_white_alpha((25. * glow) as u8));
         }
-        if (view.can_replay || archived.is_some())
-            && controls::tab_at(ui, replay, replay_label, true).clicked()
-        {
-            *action = watch();
+        if !shown && !narrow {
+            classic::personal_best(&p, &kind, panel, u, map.best);
+        }
+        if view.can_replay || archived.is_some() {
+            let response = ui
+                .interact(replay, ui.id().with("Watch replay"), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            classic::tab(&p, &kind, &response, replay_label, true);
+            if response.clicked() {
+                *action = watch();
+            }
         }
     }
 }

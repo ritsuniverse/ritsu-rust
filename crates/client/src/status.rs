@@ -1,5 +1,5 @@
 //! Same offline presentation as RitsuLocalBeatmapStatus without profile PP exclusions.
-use egui::{Align2, Color32, Painter, Pos2, Rect, vec2};
+use egui::Color32;
 use ritsu_contracts::Catalogue;
 fn original(status: Option<i32>) -> Option<&'static str> {
     Some(match status? {
@@ -43,15 +43,6 @@ pub(super) fn colors(status: Option<i32>) -> (Color32, Color32) {
         _ => (179, 255, 102),
     };
     (Color32::from_rgb(r, g, b), Color32::BLACK)
-}
-pub(super) fn badge(p: &Painter, at: Pos2, status: Option<i32>, s: f32) -> f32 {
-    let Some(name) = label(status) else { return 0. };
-    let (fill, ink) = colors(status);
-    let width = (name.len() as f32 * 6. + 11.) * s;
-    let rect = Rect::from_center_size(at + vec2(width / 2., 0.), vec2(width, 12. * s));
-    p.rect_filled(rect, 6. * s, fill);
-    crate::theme::text(p, rect.center(), Align2::CENTER_CENTER, name, 9.5 * s, ink);
-    width + 5. * s
 }
 #[test]
 fn offline_status_does_not_invent_missing_data() {

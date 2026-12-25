@@ -435,10 +435,12 @@ fn switching_layouts_preserves_playback_filters_and_mods_even_when_hidden() {
 }
 
 #[test]
-fn shared_mode_strip_launches_play_and_advanced_in_both_layouts() {
+fn the_mode_strip_of_stable_launches_play_and_advanced() {
     let maps = [fixture_map(), fixture_map()];
     let stats = Stats::default();
-    for (preset, size) in [("Stable", vec2(1366., 768.)), ("Lazer", vec2(600., 900.))] {
+    // The 4.0 screen has its own controls, tested with it.
+    let preset = "Stable";
+    for size in [vec2(1366., 768.), vec2(600., 900.)] {
         let mut client = Client::default();
         client.select_ruleset(Ruleset::Mania, 0, &[(1, "NF")]);
         let mut settings = Settings::default();
@@ -456,7 +458,7 @@ fn shared_mode_strip_launches_play_and_advanced_in_both_layouts() {
             },
         );
         let top = topbar::selection_height(&ctx, settings.interface.placement(Slot::TopBar));
-        let ranking = frames(outer, top, &settings.interface)[3].1;
+        let ranking = frames(outer, top, &settings.interface, OPEN)[3].1;
         let mut click = |x| {
             let pos = ranking.min + vec2(x, 49.) * (ranking.width() / 625.);
             let mut action = Action::None;

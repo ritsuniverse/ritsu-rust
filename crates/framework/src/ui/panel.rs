@@ -367,6 +367,8 @@ struct Outline {
     shear: f32,
     radius: [f32; 4],
     steps: [usize; 4],
+    /// Direction of each point from the center of its corner, at any inset.
+    turns: Vec<Vec2>,
     dpi: f32,
 }
 
@@ -375,17 +377,27 @@ impl Outline {
         let bounds = rect.with_max_x(rect.right() - slant);
         let limit = 0.5 * bounds.width().min(bounds.height());
         let radius = radius.map(|r| r.clamp(0., limit));
-        Self {
+        let mut outline = Self {
             bounds,
             shear: slant / rect.height(),
             radius,
-            steps: radius.map(|r| arc_steps(r, dpi)),
+            steps: [0; 4],
+            turns: vec![],
             dpi,
-        }
+        };
+        outline.smooth(0.);
+        outline
     }
 
     fn smooth(&mut self, extra: f32) {
         self.steps = self.radius.map(|r| arc_steps(r + extra, self.dpi));
+        self.turns.clear();
+        for (i, &steps) in self.steps.iter().enumerate() {
+            self.turns.extend((0..=steps).map(|j| {
+                let turn = j as f32 / steps.max(1) as f32;
+                Vec2::angled(FRAC_PI_2 * (i as f32 + 2. + turn))
+            }));
+        }
     }
 
     fn thickness(&self) -> f32 {
@@ -414,7 +426,8 @@ impl Outline {
             (b.right_bottom(), vec2(-1., -1.)),
             (b.left_bottom(), vec2(1., -1.)),
         ];
-        let mut points = Vec::with_capacity(self.steps.iter().sum::<usize>() + 4);
+        let mut points = Vec::with_capacity(self.turns.len());
+        let mut turns = self.turns.iter();
         for (i, (corner, inward)) in corners.into_iter().enumerate() {
             let r = if self.radius[i] > 0. {
                 (self.radius[i] - inset).clamp(0., 0.5 * b.width().min(b.height()))
@@ -422,9 +435,8 @@ impl Outline {
                 0.
             };
             let center = corner + inward * r;
-            for j in 0..=self.steps[i] {
-                let turn = j as f32 / self.steps[i].max(1) as f32;
-                let mut p = center + Vec2::angled(FRAC_PI_2 * (i as f32 + 2. + turn)) * r;
+            for &turn in turns.by_ref().take(self.steps[i] + 1) {
+                let mut p = center + turn * r;
                 p.x += self.shear * (self.bounds.bottom() - p.y);
                 points.push(p);
             }
@@ -496,6 +508,9 @@ impl Brush {
     }
 
     fn rings(&mut self, mesh: &mut Mesh, outline: &Outline, rings: &[(f32, f32)]) {
+        if !self.cut() {
+            return self.whole(mesh, outline, rings);
+        }
         let mut outer = outline.at(rings[0].0);
         for pair in rings.windows(2) {
             let inner = outline.at(pair[1].0);
@@ -512,6 +527,40 @@ impl Brush {
                 );
             }
             outer = inner;
+        }
+    }
+
+    /// Whether the slope changes somewhere in the shape.
+    fn cut(&self) -> bool {
+        let stops = &self.gradient.stops[..self.gradient.len];
+        stops.iter().any(|&(t, _)| t > 0. && t < 1.)
+    }
+
+    /// The same rings, each sharing its points with the next one.
+    fn whole(&self, mesh: &mut Mesh, outline: &Outline, rings: &[(f32, f32)]) {
+        let first = mesh.vertices.len() as u32;
+        let mut count = 0;
+        for &(inset, coverage) in rings {
+            let points = outline.at(inset);
+            count = points.len() as u32;
+            if self.gradient.len == 1 && self.image.is_none() {
+                let color = self.gradient.stops[0].1.gamma_multiply(coverage);
+                let uv = egui::epaint::WHITE_UV;
+                let vertex = |pos| egui::epaint::Vertex { pos, uv, color };
+                mesh.vertices.extend(points.into_iter().map(vertex));
+            } else {
+                self.points(mesh, points.into_iter().map(|p| (p, coverage)), 0., 1.);
+            }
+        }
+        mesh.indices.reserve(6 * rings.len() * count as usize);
+        for ring in 1..rings.len() as u32 {
+            let inner = first + ring * count;
+            let outer = inner - count;
+            for i in 0..count {
+                let j = (i + 1) % count;
+                let [a, b, c, d] = [outer + i, outer + j, inner + j, inner + i];
+                mesh.indices.extend([a, b, c, a, c, d]);
+            }
         }
     }
 
@@ -564,8 +613,15 @@ impl Brush {
             return;
         }
         let base = mesh.vertices.len() as u32;
-        for &(pos, coverage) in points {
-            let t = self.position(pos).clamp(low.max(0.), high.min(1.));
+        self.points(mesh, points.iter().copied(), low.max(0.), high.min(1.));
+        for i in 2..points.len() as u32 {
+            mesh.indices.extend([base, base + i - 1, base + i]);
+        }
+    }
+
+    fn points(&self, mesh: &mut Mesh, points: impl Iterator<Item = Vertex>, low: f32, high: f32) {
+        for (pos, coverage) in points {
+            let t = self.position(pos).clamp(low, high);
             let color = self.gradient.at(t).gamma_multiply(coverage);
             let uv = self
                 .image
@@ -573,9 +629,6 @@ impl Brush {
                     ((pos - origin) * scale).to_pos2()
                 });
             mesh.vertices.push(egui::epaint::Vertex { pos, uv, color });
-        }
-        for i in 2..points.len() as u32 {
-            mesh.indices.extend([base, base + i - 1, base + i]);
         }
     }
 }

@@ -405,7 +405,7 @@ const CATCH: Drawing = Drawing::full(
 const MANIA: Drawing = Drawing::full("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 10v4M12 7.5v9M16 10v4");
 
 /// The ruleset in one drawing, around a point.
-pub(super) fn mode(p: &Painter, center: Pos2, size: f32, mode: Ruleset, ink: Color32) {
+pub(crate) fn mode(p: &Painter, center: Pos2, size: f32, mode: Ruleset, ink: Color32) {
     let drawing = match mode {
         Ruleset::Osu => OSU,
         Ruleset::Taiko => TAIKO,

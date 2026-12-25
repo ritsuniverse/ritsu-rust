@@ -128,13 +128,16 @@ impl Check {
                     resize = false;
                 }
                 // The player's own mouse and keys must not change the captures.
+                let driven = ctx.data(|d| d.get_temp::<Hand>(hand()).is_some());
                 let captured = ctx.input_mut(|input| {
                     let shot = input.events.iter().find_map(|e| match e {
                         Event::Screenshot { image, .. } => Some(image.clone()),
                         _ => None,
                     });
                     input.events.clear();
-                    input.pointer = Default::default();
+                    if !driven {
+                        input.pointer = Default::default();
+                    }
                     input.focused = true;
                     shot
                 });
@@ -192,11 +195,45 @@ impl Check {
                     waiting = true;
                 }
             },
-            None,
+            Some(only_ours),
         )?;
         drop(temp);
         rx.try_recv().map_err(|_| "Missing capture result")?
     }
+}
+
+/// Mouse events to come, one per frame.
+type Hand = std::collections::VecDeque<Event>;
+
+fn hand() -> egui::Id {
+    egui::Id::new("capture-hand")
+}
+
+fn only_ours(ctx: &egui::Context, raw: &mut egui::RawInput) {
+    let pointer = |e: &Event| {
+        matches!(
+            e,
+            Event::PointerMoved(_) | Event::PointerButton { .. } | Event::PointerGone
+        )
+    };
+    raw.events.retain(|e| !pointer(e));
+    let next =
+        |d: &mut egui::util::IdTypeMap| d.get_temp_mut_or_default::<Hand>(hand()).pop_front();
+    if ctx.data(|d| d.get_temp::<Hand>(hand()).is_some()) {
+        raw.events.extend(ctx.data_mut(next));
+    }
+}
+
+/// Clicks over the next frames, like a real mouse.
+pub(super) fn click(ctx: &egui::Context, pos: egui::Pos2, button: egui::PointerButton) {
+    let event = |pressed| Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let events = [Event::PointerMoved(pos), event(true), event(false)];
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Hand>(hand()).extend(events));
 }
 
 /// One frame with these events.

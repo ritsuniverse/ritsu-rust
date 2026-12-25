@@ -448,7 +448,7 @@ impl Editor {
         let frames = if self.results {
             crate::results::workshop_frames(screen, current).to_vec()
         } else {
-            let mut list = song_select::frames(screen, height, current).to_vec();
+            let mut list = song_select::frames(screen, height, current, song_select::OPEN).to_vec();
             list.push((Slot::TopBar, topbar::bar_rect(screen, height, bar)));
             list
         };

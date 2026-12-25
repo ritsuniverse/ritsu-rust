@@ -107,8 +107,7 @@ pub enum Run {
 
 /// The mods of a play, as `Row::chips` wants them.
 pub fn codes(config: &PlayConfig) -> Vec<String> {
-    let codes = crate::menu::codes(config);
-    codes.into_iter().map(Into::into).collect()
+    config.codes().into_iter().map(Into::into).collect()
 }
 
 /// How long ago something was, in words.

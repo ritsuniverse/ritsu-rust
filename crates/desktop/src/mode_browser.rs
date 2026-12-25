@@ -35,6 +35,8 @@ pub(super) struct Browser {
     retained: Option<(PathBuf, PreparedAudio)>,
     requested: bool,
     pub(super) refresh_after_play: bool,
+    /// Goes up when the plays of a mode may have changed.
+    pub(super) plays: u64,
 }
 type Rows<'a> = (&'a [MapInfo], usize, u64, Option<&'a Path>);
 impl Browser {
@@ -96,6 +98,7 @@ impl Browser {
     }
     fn invalidate(&mut self, dir: &Path) {
         self.previous = None;
+        self.plays += u64::from(self.refresh_after_play);
         self.refresh_after_play = false;
         self.projection = self.active().then(|| Library::new(dir.to_owned()));
         self.index = None;
@@ -462,6 +465,9 @@ impl App {
             Action::ModeMod(bit) => self.toggle_mode_mod(bit)?,
             Action::ChooseMode(next) => self.switch_mode(next)?,
             Action::Bar(_)
+            | Action::SongSelect(_)
+            | Action::HideDifficulty
+            | Action::Simulate
             | Action::Palette
             | Action::PlayerProfile
             | Action::Workshop

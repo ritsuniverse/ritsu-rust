@@ -22,7 +22,7 @@ mod panel;
 mod press;
 mod text;
 
-pub use label::Label;
+pub use label::{Label, Painted, painted};
 pub use layout::{Grid, Region, Track, space};
 pub use panel::{Gradient, Panel, Picture, SLANT};
 pub use press::{Press, escape, keyboard, press, press_with};

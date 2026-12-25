@@ -201,7 +201,7 @@ impl Category {
             Self::Menus => (
                 "LOOK & SOUND",
                 "Menus",
-                "reduce animations motion parallax auto-hide toolbar menu tips main menu buttons side by side stacked hold escape to exit confirm background animation random selection algorithm song select background blur show converted beatmaps expand all groups",
+                "reduce animations motion parallax auto-hide toolbar menu tips main menu buttons side by side stacked hold escape to exit confirm background animation random selection algorithm beatmap panels slanted classic beatmap stats mod changes your best sort titles song select background blur show converted beatmaps expand all groups",
                 &[
                     (
                         "Cursor & menus",

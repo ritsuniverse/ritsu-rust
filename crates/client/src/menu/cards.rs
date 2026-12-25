@@ -1,5 +1,5 @@
 //! The last play and the queue, one click away.
-use ritsu_contracts::{advanced, home::Outcome, mods, profiles::PlayConfig};
+use ritsu_contracts::home::Outcome;
 use ritsu_lang::{count, fill, tr};
 
 pub(super) fn outcome(outcome: Outcome) -> String {
@@ -20,16 +20,4 @@ pub(crate) fn ago(seconds: u64) -> String {
         86400..172_800 => tr("ago.yesterday").into(),
         _ => count("ago.days", whole(86400)),
     }
-}
-
-/// Short names, in the order of the mod screen.
-pub(crate) fn codes(config: &PlayConfig) -> Vec<&'static str> {
-    let bits = mods::ALL
-        .iter()
-        .map(|m| m.1)
-        .filter(|code| config.active(code));
-    let others = advanced::all()
-        .map(|spec| spec.code)
-        .filter(|code| !mods::ALL.iter().any(|m| m.1 == *code) && config.active(code));
-    bits.chain(others).collect()
 }

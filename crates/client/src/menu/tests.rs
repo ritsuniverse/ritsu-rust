@@ -559,11 +559,11 @@ fn last_play_reads_like_a_sentence() {
         assert_eq!(cards::ago(seconds), text);
     }
     let mut config = PlayConfig::standard(0);
-    assert!(cards::codes(&config).is_empty());
+    assert!(config.codes().is_empty());
     for code in ["HD", "NC", "RD"] {
         config.toggle(code);
     }
-    assert_eq!(cards::codes(&config), ["NC", "HD", "RD"]);
+    assert_eq!(config.codes(), ["NC", "HD", "RD"]);
 }
 
 #[test]
