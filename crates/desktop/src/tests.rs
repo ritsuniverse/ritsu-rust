@@ -105,15 +105,16 @@ fn settings_above_pause_and_failure_block_clicks_and_restore_the_underlay() {
         };
         frame(&mut app, 0., vec![]);
         app.ui.open_settings(&app.settings);
-        assert!(app.ui.select_settings_category("Input"));
+        assert!(app.ui.select_settings_category("input"));
         frame(&mut app, 0.3, vec![]);
         let labels = frame(&mut app, 1., vec![]);
-        let pause = labels.iter().rposition(|label| label == "Quit").unwrap();
-        let drawer = labels.iter().position(|label| label == "Apply").unwrap();
-        assert!(
-            pause < drawer,
-            "Settings must be painted last, got {labels:?}"
-        );
+        assert!(labels.iter().any(|label| label == "Quit"));
+        // What is above the buttons of the pause.
+        let over = || {
+            let layer = ctx.layer_id_at(egui::pos2(60., 310.)).unwrap();
+            layer.id == egui::Id::new("settings-overlay")
+        };
+        assert!(over());
         // First button overlaps the settings rail/content. Outside the drawer
         // the same click may dismiss settings but must not trigger gameplay.
         for (i, x) in [230., 840.].into_iter().enumerate() {
@@ -137,7 +138,7 @@ fn settings_above_pause_and_failure_block_clicks_and_restore_the_underlay() {
         }
         let restored = frame(&mut app, 1.9, vec![]);
         assert!(restored.iter().any(|label| label == "Quit"));
-        assert!(!restored.iter().any(|label| label == "Apply"));
+        assert!(!over());
     }
 }
 
@@ -148,7 +149,7 @@ fn setup_from_general_returns_to_appearance_and_preserves_selection() {
     let ctx = Context::default();
     let mut audio = Audio::default();
     app.ui.open_settings(&app.settings);
-    assert!(app.ui.select_settings_category("General"));
+    assert!(app.ui.select_settings_category("general"));
     let mut time = 0.;
     let mut frame = |app: &mut App, events: Vec<Event>| {
         time += 0.35;
@@ -165,16 +166,7 @@ fn setup_from_general_returns_to_appearance_and_preserves_selection() {
         let output = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
         assert!(app.ui.settings_open() && app.screen == Screen::Select);
         assert_eq!(app.selected, selected);
-        output
-            .shapes
-            .into_iter()
-            .filter_map(|s| match s.shape {
-                egui::Shape::Text(t) => {
-                    Some((t.galley.text().to_owned(), t.pos + t.galley.size() * 0.5))
-                }
-                _ => None,
-            })
-            .collect::<Vec<_>>()
+        texts(&ctx, output)
     };
     let mut click = |app: &mut App, label: &str| {
         for _ in 0..3 {
@@ -201,7 +193,7 @@ fn setup_from_general_returns_to_appearance_and_preserves_selection() {
             );
         }
     };
-    click(&mut app, "Run setup wizard");
+    click(&mut app, "Run the setup wizard");
     click(&mut app, "Keep library and continue");
     click(&mut app, "Continue");
     click(&mut app, "Continue");
@@ -1018,6 +1010,16 @@ fn session_survives_restart_without_applying_to_another_profile() {
     assert!(first.config.active("HD"));
 }
 
+/// Every text of a frame, with its middle.
+fn texts(ctx: &Context, output: egui::FullOutput) -> Vec<(String, egui::Pos2)> {
+    let old = output.shapes.into_iter().filter_map(|s| match s.shape {
+        egui::Shape::Text(t) => Some((t.galley.text().to_owned(), t.pos + t.galley.size() * 0.5)),
+        _ => None,
+    });
+    let new = ritsu_framework::ui::painted(ctx).into_iter();
+    old.chain(new.map(|t| (t.text, t.rect.center()))).collect()
+}
+
 /// Appearance as the player sees it, driven with the mouse.
 struct Appearance {
     app: App,
@@ -1029,11 +1031,12 @@ struct Appearance {
 impl Appearance {
     fn open(root: PathBuf) -> Self {
         let mut app = App::new(root, None).unwrap();
-        app.ui.open_settings(&app.settings);
-        assert!(app.ui.select_settings_category("Appearance"));
+        let ctx = Context::default();
+        app.ui
+            .open_setting(&ctx, &app.settings, "appearance", "skin");
         Self {
             app,
-            ctx: Context::default(),
+            ctx,
             audio: Audio::default(),
             time: 0.,
         }
@@ -1052,13 +1055,7 @@ impl Appearance {
         };
         let (app, audio) = (&mut self.app, &mut self.audio);
         let output = self.ctx.run(raw, |ctx| app.frame(ctx, audio));
-        let text = |s: egui::epaint::ClippedShape| match s.shape {
-            egui::Shape::Text(t) => {
-                Some((t.galley.text().to_owned(), t.pos + t.galley.size() * 0.5))
-            }
-            _ => None,
-        };
-        output.shapes.into_iter().filter_map(text).collect()
+        texts(&self.ctx, output)
     }
 
     fn labels(&mut self) -> Vec<(String, egui::Pos2)> {
@@ -1075,6 +1072,17 @@ impl Appearance {
             .rfind(|(text, _)| text == label)
             .unwrap_or_else(|| panic!("Missing {label} from {labels:?}"))
             .1;
+        self.click_at(pos);
+    }
+
+    /// Opens the list of skins.
+    fn list(&mut self) {
+        self.labels();
+        let list = self.ctx.read_response(egui::Id::new(("set", "skin")));
+        self.click_at(list.unwrap().rect.center());
+    }
+
+    fn click_at(&mut self, pos: egui::Pos2) {
         for pressed in [true, false] {
             self.frame(vec![
                 Event::PointerMoved(pos),
@@ -1119,7 +1127,7 @@ fn another_skin_can_be_chosen_when_the_current_one_is_gone() {
         error,
         format!("gone.osk is no longer in {folder}. Using Argon until you choose another skin.")
     );
-    page.click("Current skin");
+    page.list();
     page.click("Second");
     page.frame(vec![]);
     assert_eq!(page.app.skin_source.as_ref(), Some(&next));
@@ -1139,7 +1147,7 @@ fn a_skin_that_cannot_be_used_says_why_and_keeps_the_current_one() {
     workshop::select_skin(&root, Some(&broken)).unwrap();
     workshop::select_skin(&root, Some(&good)).unwrap();
     let mut page = Appearance::open(root);
-    page.click("Current skin");
+    page.list();
     page.click("Broken");
     assert!(
         page.says("Broken.osk was not loaded."),
@@ -1172,10 +1180,10 @@ fn a_skin_of_the_linked_lazer_folder_is_chosen_like_any_other() {
     lazer::skins::keep(&root, &store, row.to_string().as_bytes()).unwrap();
     let mut page = Appearance::open(root.clone());
     page.app.stable_skins = None;
-    page.click("Current skin");
+    page.list();
     // Another copy may carry the same name.
     assert!(page.says("osu!lazer"));
-    page.click("WhiteCat");
+    page.click("WhiteCat · osu!lazer");
     page.frame(vec![]);
     let chosen = page.app.skin_source.clone().unwrap();
     assert_eq!(ritsu_client::skin_name(&chosen), "WhiteCat");
@@ -1213,7 +1221,7 @@ fn the_skins_of_osu_stable_are_offered_until_they_are_listed() {
     assert!(!page.says(OFFER));
     // Nothing changes before the player chooses one.
     assert_eq!(page.app.skin_source, None);
-    page.click("Current skin");
+    page.list();
     page.click("Second");
     page.frame(vec![]);
     assert_eq!(page.app.skin_source, Some(stable.join("Second")));

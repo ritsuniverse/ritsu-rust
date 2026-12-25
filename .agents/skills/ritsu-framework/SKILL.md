@@ -20,6 +20,7 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Texte affiché, valeur insérée, pluriel | [ritsu-lang](../../../crates/lang/src/lib.rs) et ses [fichiers par langue](../../../crates/lang/texts) | [Menu](../../../crates/client/src/menu/draw.rs) |
 | Icône | [Drawing](../../../crates/framework/src/ui/drawing.rs) | [Boutons du menu](../../../crates/client/src/menu/draw.rs) |
 | Champ de texte dans la police de Ritsu | [kit::Field](../../../crates/framework/src/ui/kit/field.rs) | [Recherche](../../../crates/client/src/finder/draw.rs), [playlist](../../../crates/client/src/media/player.rs) |
+| Réglages | [settings](../../../crates/client/src/settings.rs) | [desktop](../../../crates/desktop/src/settings.rs) |
 | Recherche globale : écrans, maps, réglages, commandes | [finder](../../../crates/client/src/finder.rs) | [desktop](../../../crates/desktop/src/commands.rs) |
 | Panneau sur un côté, l’écran répond toujours, lignes à déplacer | [queue](../../../crates/client/src/queue.rs) | [Song Select et menu](../../../crates/client/src/lib.rs) |
 | Écran posé sur un autre, effet montré avant le clic | [mods](../../../crates/client/src/mods.rs) | [Song Select](../../../crates/client/src/song_select/modern/mods.rs) |
@@ -81,7 +82,7 @@ if crate::controls::tab_at(ui, ranking.rect, "Ranking", !*show_details).clicked(
 - Pour le menu principal, suivre View → Item → Choice dans [menu.rs](../../../crates/client/src/menu.rs), puis Destination ou Action dans Client. Create ouvre l’éditeur, les deux ateliers et Mapperatorinator. La recherche de maps appartient à la barre supérieure (Destination dans topbar.rs). Tester clic, raccourcis et retour de Create.
 - Dans presentation/lazer.rs, utiliser star_ink pour le cercle de la difficulté et le texte du badge. star_color sert au fond et à la bordure. Vérifier une difficulté claire et une autre au-dessus de 10 étoiles.
 - Pour une action de navigation, vérifier la résolution dans Client. Si elle touche les données, suivre Action jusqu’au dispatcher desktop et vérifier aussi mode_browser.rs. Préserver les raccourcis et le retour Échap. Un overlay doit capter l’entrée avant l’écran de fond. Voir underlay dans client/src/lib.rs.
-- Pour une préférence persistante, vérifier Settings et ses valeurs par défaut dans contracts, preferences.rs, le référencement dans settings_catalog.rs et le consommateur effectif. Tester le chargement d’un ancien profil.
+- Pour une préférence persistante, vérifier Settings et ses valeurs par défaut dans contracts, sa ligne dans [tree.rs](../../../crates/client/src/settings/tree.rs), ses textes `set.<clé>` et le consommateur effectif. Voir « Réglages » dans [ecran-4.0.md](references/ecran-4.0.md). Tester le chargement d’un ancien profil.
 - Pour une image de liste, suivre carousel/thumbnails.rs. Limiter le travail aux lignes visibles, réutiliser les textures, ignorer les résultats périmés et prévoir le rendu sans image. Pour un élément de skin, vérifier le repli sans asset et la position avec des valeurs de largeur différente. Conserver les données de layout non reconnues.
 - Pour une transition, examiner menu.rs avant d’ajouter une animation. Vérifier la reprise en cours de mouvement, la réduction des animations et le survol dans les dimensions finales. Changer de présentation ou de filtre ne doit pas redémarrer une piste inchangée.
 

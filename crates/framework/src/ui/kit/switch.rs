@@ -14,6 +14,7 @@ pub struct Switch<'a> {
     usual: Option<bool>,
     tip: &'a str,
     bare: bool,
+    within: bool,
 }
 
 impl<'a> Switch<'a> {
@@ -23,6 +24,7 @@ impl<'a> Switch<'a> {
             usual: None,
             tip: "",
             bare: false,
+            within: false,
         }
     }
 
@@ -31,6 +33,14 @@ impl<'a> Switch<'a> {
     pub const fn bare() -> Self {
         let mut switch = Self::new("");
         switch.bare = true;
+        switch
+    }
+
+    /// Its row is painted by the caller, with the name and the reset arrow.
+    /// The whole of it still reacts, and Delete restores the usual value.
+    pub const fn within() -> Self {
+        let mut switch = Self::new("");
+        switch.within = true;
         switch
     }
 
@@ -55,6 +65,8 @@ impl<'a> Switch<'a> {
         *value ^= hit.clicked;
         let free = if self.bare {
             Region::new(rect)
+        } else if self.within {
+            Region::new(rect).pad_xy(1.6 * u, 0.)
         } else {
             row(ui, id, rect, u, self.name)
         };
@@ -64,7 +76,8 @@ impl<'a> Switch<'a> {
         {
             let delete =
                 hit.focused && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Delete));
-            if reset(ui, id, track.rect.left_center() - vec2(0.8 * u, 0.), u) || delete {
+            let arrow = track.rect.left_center() - vec2(0.8 * u, 0.);
+            if delete || !self.within && reset(ui, id, arrow, u) {
                 *value = usual;
             }
         }

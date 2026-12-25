@@ -132,8 +132,25 @@ pub const KEYBOARD: Drawing =
 pub const LINK: Drawing = Drawing::line(
     "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
 );
+pub const WRENCH: Drawing = Drawing::full(
+    "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z",
+);
+pub const MONITOR: Drawing = Drawing::full(
+    "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-16a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2ZM8 21h8M12 17v4",
+);
+pub const GAMEPAD: Drawing = Drawing::full(
+    "M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.7-7.41A4 4 0 0 0 17.32 5Z",
+)
+.cut("M6 11h4M8 9v4M15 12h.1M18 10h.1");
+pub const LAYOUT: Drawing =
+    Drawing::full("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2Z")
+        .cut("M3 9h18M9 21v-12");
 #[cfg(test)]
 const ALL: &[Drawing] = &[
+    WRENCH,
+    MONITOR,
+    GAMEPAD,
+    LAYOUT,
     LINK,
     HEART_LINE,
     BOOK,

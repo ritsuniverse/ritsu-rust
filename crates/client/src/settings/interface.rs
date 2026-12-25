@@ -1,14 +1,15 @@
-//! Edits the active profile's draft. Only the settings footer persists it.
+//! Edits the interface of the active profile, saved like any other setting.
 mod guides;
 mod transfer;
-use super::{form, frame, overlay, toggle};
+use super::overlay::{self, frame, toggle};
 use crate::{
     song_select,
-    theme::{PINK, SECONDARY, TEXT},
+    theme::{MUTED, PINK, SECONDARY, TEXT},
     topbar,
 };
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
 use ritsu_contracts::interface::{Alignment, InterfaceSettings, Preset, Slot};
+use ritsu_framework::ui::{Grid, kit::Select};
 
 pub(super) struct Editor {
     pub(super) comparing: bool,
@@ -193,31 +194,18 @@ impl Editor {
         }
     }
 
-    /// Interface set choice, shared by the Interface section and the editor.
-    pub(super) fn choose(&mut self, ui: &mut Ui, current: &mut InterfaceSettings) {
-        let mut selected = None;
-        let row = form::dropdown(ui, "Interface set", current.name(), |ui| {
-            egui::ScrollArea::vertical()
-                .id_salt("interface-list")
-                .max_height(230. * overlay::unit(ui.ctx()))
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for name in current.names() {
-                        if form::option(ui, name, "", current.name() == name, false) {
-                            selected = Some(name.to_owned());
-                        }
-                    }
-                });
-        });
-        let default = InterfaceSettings::default();
-        if current.name() != default.name() && form::revert(ui, row, "Interface set") {
-            selected = Some(default.name().to_owned());
-        }
-        if let Some(name) = selected
-            && name != current.name()
-        {
+    /// Interface set choice.
+    fn choose(&mut self, ui: &mut Ui, current: &mut InterfaceSettings) {
+        let u = Grid::new(ui.ctx().screen_rect()).unit;
+        let names: Vec<_> = current.names().map(str::to_owned).collect();
+        let names: Vec<_> = names.iter().map(String::as_str).collect();
+        let now = names.iter().position(|name| *name == current.name());
+        let mut row = now.unwrap_or(0);
+        let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), 3.6 * u));
+        let id = egui::Id::new("settings-interface-set");
+        if Select::new(&names).show(ui, id, rect, u, &mut row) {
             let before = current.clone();
-            current.select(&name);
+            current.select(names[row]);
             self.clear_selection();
             self.pending = Some(before);
             self.checkpoint(current);
@@ -230,7 +218,6 @@ impl Editor {
         current: &mut InterfaceSettings,
         saved: &InterfaceSettings,
     ) {
-        form::group(ui, "Interface Workshop");
         ui.horizontal_wrapped(|ui| {
             let previous = self.tab;
             for (tab, name) in Tab::ALL {
@@ -246,7 +233,7 @@ impl Editor {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.toggle_value(&mut self.comparing, "Compare saved · F3");
+            ui.toggle_value(&mut self.comparing, "Compare with before · F3");
             if ui
                 .button("Full preview · F4")
                 .on_hover_text("Escape or Tab to return")
@@ -256,7 +243,7 @@ impl Editor {
             }
         });
         if self.comparing {
-            ui.colored_label(SECONDARY, format!("Saved layout · {}", saved.name()));
+            ui.colored_label(SECONDARY, format!("Before your changes · {}", saved.name()));
             self.canvas(ui, &mut saved.clone());
             return;
         }
@@ -273,10 +260,7 @@ impl Editor {
             ui.colored_label(
                 SECONDARY,
                 if current.editable() {
-                    format!(
-                        "Based on {} · Apply to save to this profile.",
-                        current.preset().label()
-                    )
+                    format!("Based on {} · Saved as you go.", current.preset().label())
                 } else {
                     "Protected preset · Editing creates a copy.".into()
                 },
@@ -378,7 +362,7 @@ impl Editor {
                 let ink = if current.placement(slot).visible {
                     TEXT
                 } else {
-                    overlay::MUTED
+                    MUTED
                 };
                 ui.selectable_value(
                     &mut self.slot,
@@ -426,7 +410,7 @@ impl Editor {
                             ui.label(title);
                             egui::Grid::new(title).spacing([3., 3.]).show(ui, |ui| {
                                 for i in 0..9 {
-                                    let fill = if *index == i { PINK } else { overlay::MUTED };
+                                    let fill = if *index == i { PINK } else { MUTED };
                                     if ui
                                         .add_sized([22., 22.], egui::Button::new("").fill(fill))
                                         .clicked()

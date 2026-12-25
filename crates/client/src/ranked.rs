@@ -59,7 +59,7 @@ enum Click {
 
 impl Client {
     pub fn open_ranked(&mut self) {
-        let local = &self.settings.local;
+        let local = &self.settings.host.local;
         self.ranked = Panel {
             open: true,
             mode: Some(self.mode.ruleset),

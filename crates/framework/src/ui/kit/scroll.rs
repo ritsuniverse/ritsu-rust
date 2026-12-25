@@ -22,6 +22,11 @@ impl Scroll {
         self.offset
     }
 
+    /// Where it stops, once it has glided there.
+    pub fn target(&self) -> f32 {
+        self.target
+    }
+
     /// Bring a part of the content into view.
     pub fn reveal(&mut self, top: f32, bottom: f32, view: f32) {
         self.target = self.target.min(top).max(bottom - view);

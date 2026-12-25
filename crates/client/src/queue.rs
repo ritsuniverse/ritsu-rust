@@ -125,7 +125,7 @@ impl Client {
             chosen: chosen.map(|map| (selected, map)),
             cover: cover.map(|(_, texture)| Cover::of(&texture)),
             now: self.picked(view),
-            twitch: &self.settings.twitch,
+            twitch: &self.settings.host.twitch,
             rules: &view.settings.twitch,
             busy: view.lazer_busy,
         };
@@ -172,7 +172,7 @@ impl Client {
                 // Its field is only there when the chat is read.
                 settings.twitch.enabled |= matches!(ask, Ask::Channel);
                 self.open_settings(&settings);
-                self.select_settings_category("Twitch");
+                self.select_settings_category("twitch");
                 Action::None
             }
             Some(Ask::Copy(link)) => {

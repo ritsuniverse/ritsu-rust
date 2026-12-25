@@ -64,19 +64,19 @@ impl Client {
     }
     pub(super) fn best_record(&self, score: u64) -> Option<usize> {
         let &i = self.scores.index.get(&self.scores.key)?.first()?;
-        (self.settings.local.book.plays[i].score == score).then_some(i)
+        (self.settings.host.local.book.plays[i].score == score).then_some(i)
     }
     pub fn close_score_details(&mut self) {
         self.scores.open = None;
     }
     pub fn score_details(&mut self, index: usize) {
-        if index < self.settings.local.book.plays.len() {
+        if index < self.settings.host.local.book.plays.len() {
             self.scores.open = Some(index);
             self.scores.warning = false;
         }
     }
     pub(super) fn show_score_details(&mut self, ctx: &Context, view: &View<'_>) -> Action {
-        let book = &self.settings.local.book;
+        let book = &self.settings.host.local.book;
         let Some(i) = self.scores.open else {
             return Action::None;
         };
@@ -103,7 +103,7 @@ impl Client {
                 ui.set_width((size.x - 72.).clamp(200., 660.));
                 ui.horizontal(|ui| {
                     ui.heading("Score details");
-                    ui.colored_label(CYAN, self.settings.local.profile_name());
+                    ui.colored_label(CYAN, self.settings.host.local.profile_name());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         close = ui.button("Close").clicked();
                     });
@@ -115,10 +115,7 @@ impl Client {
                     .show(ui, |ui| {
                         details(ui, p);
                         if self.scores.warning {
-                            ui.colored_label(
-                                RED,
-                                "Apply or cancel your settings changes before continuing.",
-                            );
+                            ui.colored_label(RED, "Your last change is being saved. Try again.");
                         }
                         ui.horizontal_wrapped(|ui| {
                             if ui

@@ -276,3 +276,24 @@ Un choix répété pendant qu’une liste se recalcule doit compter à chaque fo
 - Pour capturer un geste, `mouse` dans [screen_check.rs](../../../../crates/desktop/src/screen_check.rs) donne un événement par image. `send` ne suffit pas pour un bouton de souris tenu.
 - Interrupteur dans une ligne qui dit déjà son nom : `Switch::bare()`, dans un rectangle de 4,8 × 2,2 unités.
 - Dans une capture, ne rien connecter : `twitch.staged` coupe le chat et montre des demandes inventées.
+
+## Réglages : ajouter une ligne
+
+Tout part de [tree.rs](../../../../crates/client/src/settings/tree.rs). Une ligne y suffit pour la page, la recherche, Ctrl+K et la remise à zéro.
+
+```rust
+part!("cursor", &[
+    switch!("trail", trail),
+    switch!("skip_once", skip_once).needs("skip", |h| h.now.skip_breaks),
+]),
+```
+
+1. Ajouter le champ à `Settings`, avec sa valeur par défaut.
+2. Ajouter la ligne dans sa partie : `switch!`, `pick!` (choix), `Kind::Number` (curseur), `Kind::List`, `Kind::Ask` (avec question). `.needs` la cache sans son parent, `.there` quand elle n’a pas de sens, `.screen` éclaircit l’écran où elle se voit.
+3. Écrire `set.<clé>.name` dans chaque langue, `note` seulement si le nom ne suffit pas, `words` pour les autres mots qu’on chercherait. Les options d’un choix sont `set.<clé>.<option>`.
+4. Le test `every_setting_has_its_texts_in_every_language` signale un texte oublié, `everything_draws_at_every_size_and_changes_nothing` un texte coupé.
+
+- `Host.now` porte les valeurs en cours. Les modifier suffit, [keep.rs](../../../../crates/client/src/settings/keep.rs) enregistre. Une action passe par `host.ask(..)`, ou `host.leave(..)` si elle ferme les réglages : elle part après les réglages en attente.
+- Ouvrir une page : `select_settings_category("audio")`, ou `open_setting(ctx, settings, "audio", "offset")` pour un réglage.
+- Une page plus haute que l’écran ne dessine que ses lignes proches, sinon Tab s’arrête à la dernière dessinée : garder une marge plus grande que le plus long texte (`BEYOND`).
+- Un fond cliquable prend `Sense::CLICK`, pas `Sense::click()`, qui s’ajoute au parcours de Tab.

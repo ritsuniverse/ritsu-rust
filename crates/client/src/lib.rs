@@ -251,7 +251,7 @@ impl Client {
         self.home
     }
     pub fn player_name(&self) -> String {
-        self.settings.local.profile_name().into()
+        self.settings.host.local.profile_name().into()
     }
     pub fn reveal_map(&mut self) {
         self.home = false;
@@ -436,7 +436,7 @@ impl Client {
             Destination::Profiles => *action = Action::PlayerProfile,
             Destination::NewProfile => {
                 self.open_settings(view.settings);
-                self.select_settings_category("Local profiles");
+                self.select_settings_category("profiles");
             }
             Destination::Palette => *action = Action::Palette,
             Destination::Home => {
@@ -510,13 +510,13 @@ impl Client {
     }
 
     pub fn profile_gpu(&self) -> bool {
-        self.settings.gpu
+        self.settings.host.gpu
     }
     pub fn precalc_status(&mut self) -> &mut ritsu_contracts::PrecalcStatus {
-        &mut self.settings.precalc
+        &mut self.settings.host.precalc
     }
     pub fn profiler_status(&mut self) -> &mut ritsu_contracts::ProfileStatus {
-        &mut self.settings.status
+        &mut self.settings.host.status
     }
     pub fn profile_context(&self) -> (&str, bool, bool) {
         (
@@ -534,8 +534,8 @@ impl Client {
         skins: Vec<ritsu_contracts::SkinChoice>,
         more: Option<std::path::PathBuf>,
     ) {
-        self.settings.skins = skins;
-        self.settings.more_skins = more;
+        self.settings.host.skins = skins;
+        self.settings.host.more_skins = more;
     }
     pub fn settings_open(&self) -> bool {
         self.settings.is_open()
@@ -612,19 +612,17 @@ impl Client {
                 self.home = false;
             }
             underlay(ctx, || {
-                // The draft is shared for the duration of this draw only.
-                // Drop it before editing so Arc::make_mut can reuse the allocation.
-                if view.screen == Screen::Select
-                    && !self.home
-                    && let Some(draft) = self.settings.preview()
-                {
+                // What is being changed shows at once.
+                if view.screen == Screen::Select && self.settings.previews() {
+                    let now = self.settings.lend();
                     self.screen(
                         ctx,
                         &View {
-                            settings: &draft,
+                            settings: &now,
                             ..*view
                         },
                     );
+                    self.settings.give_back(now);
                 } else {
                     self.screen(ctx, view);
                 }
@@ -641,38 +639,40 @@ impl Client {
 
     pub fn settings_layer(&mut self, ctx: &Context, view: &View<'_>, manage: bool) -> Action {
         follow(ctx, view.settings);
-        self.settings.can_manage = manage && !view.lazer_busy;
-        self.settings.local.manage = manage && !view.lazer_busy;
-        self.settings.local.busy = self.settings.status.active.is_some()
-            || self.settings.status.exporting
-            || self.settings.status.comparing;
-        self.settings.local.linked = view.lazer_linked.is_some();
-        self.settings.status.replay_available = view.can_replay;
-        self.settings.status.map_available = view.maps.get(view.selected).is_some();
+        self.settings.host.can_manage = manage && !view.lazer_busy;
+        self.settings.host.local.manage = manage && !view.lazer_busy;
+        self.settings.host.local.busy = self.settings.host.status.active.is_some()
+            || self.settings.host.status.exporting
+            || self.settings.host.status.comparing;
+        self.settings.host.local.linked = view.lazer_linked.is_some();
+        self.settings.host.behind = Some(match view.screen {
+            Screen::Select if self.home => settings::Seen::Home,
+            Screen::Select => settings::Seen::Select,
+            _ => settings::Seen::Play,
+        });
+        self.settings.host.status.replay_available = view.can_replay;
+        self.settings.host.status.map_available = view.maps.get(view.selected).is_some();
         if !self.game.skin.active {
-            self.settings.skin.clear();
-        } else if self.settings.skin != self.game.skin.name {
-            self.settings.skin.clone_from(&self.game.skin.name);
+            self.settings.host.skin.clear();
+        } else if self.settings.host.skin != self.game.skin.name {
+            self.settings.host.skin.clone_from(&self.game.skin.name);
         }
         if let Some(action) = self.settings.show_setup(ctx, view) {
             return action;
         }
         if self.data_source.open {
             underlay(ctx, || {
-                self.settings.show(ctx, view.settings);
+                self.settings.show(ctx, view.settings, view.error);
             });
             let mut action = Action::None;
             self.data_source.show(ctx, view, &mut action);
             return action;
         }
-        let action = self.settings.show(ctx, view.settings);
-        if let Some(index) = self.settings.local.details.take() {
-            self.score_details(index);
-        }
-        if std::mem::take(&mut self.settings.local.setup_requested) {
+        let action = self.settings.show(ctx, view.settings, view.error);
+        if std::mem::take(&mut self.settings.host.local.setup_requested) {
             self.settings.begin_setup(false);
         }
-        if std::mem::take(&mut self.settings.manage) {
+        if std::mem::take(&mut self.settings.host.manage) {
             self.data_source.open();
         }
         action
@@ -938,38 +938,6 @@ mod tests {
             .filter(|c| !ctx.fonts(|f| f.has_glyph(&font, *c)))
             .collect();
         assert_eq!(missing, "");
-    }
-
-    #[test]
-    fn choosing_a_language_changes_the_settings() {
-        let ctx = Context::default();
-        let mut settings = ritsu_contracts::Settings::default();
-        let mut at = None;
-        for step in 0..4 {
-            let mut events = vec![];
-            if let Some(pos) = at {
-                events.push(egui::Event::PointerMoved(pos));
-                if step > 1 {
-                    events.push(egui::Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Primary,
-                        pressed: step == 2,
-                        modifiers: Default::default(),
-                    });
-                }
-            }
-            let input = egui::RawInput {
-                events,
-                ..Default::default()
-            };
-            let _ = ctx.run(input, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
-                    let choices = preferences::language(ui, &mut settings);
-                    at = choices.iter().find(|c| c.0 == "fr").map(|c| c.1.center());
-                });
-            });
-        }
-        assert_eq!(settings.language, "fr");
     }
 
     #[test]

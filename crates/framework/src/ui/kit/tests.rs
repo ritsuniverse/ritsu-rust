@@ -90,6 +90,33 @@ fn a_switch_reacts_anywhere_on_its_row() {
 }
 
 #[test]
+fn a_control_on_a_row_painted_elsewhere_keeps_its_gestures() {
+    let mut hands = Hands::new();
+    let (mut on, id) = (false, Id::new("s"));
+    let row = at(100., 100., 400., 50.);
+    let mut run = |ui: &Ui| {
+        Switch::within().usual(false).show(ui, id, row, U, &mut on);
+        on
+    };
+    assert!(hands.click(pos2(120., 125.), &mut run));
+    // No arrow of its own next to the switch, only Delete.
+    assert!(!hands.click(pos2(414., 125.), &mut run));
+    reach(&mut hands, id, &mut run);
+    assert!(hands.key(Key::Space, &mut run));
+    assert!(!hands.key(Key::Delete, &mut run));
+}
+
+#[test]
+fn a_value_can_have_a_word_instead_of_a_number() {
+    let hold = Slider::new("", 0., 500., 50.)
+        .suffix(" ms")
+        .word(0., "Always ask");
+    assert_eq!(hold.text(0.), "Always ask");
+    assert_eq!(hold.text(200.), "200 ms");
+    assert_eq!(Slider::new("", 0., 1., 0.01).percent().text(0.78), "78%");
+}
+
+#[test]
 fn choices_follow_clicks_and_arrows() {
     let mut hands = Hands::new();
     let mut chosen = 0;

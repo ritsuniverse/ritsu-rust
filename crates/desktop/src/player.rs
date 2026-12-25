@@ -334,7 +334,7 @@ impl App {
                 if !self.ui.settings_open() {
                     self.ui.open_settings(&self.settings);
                 }
-                self.ui.select_settings_category("Local profiles");
+                self.ui.select_settings_category("profiles");
             }
             if let Some(i) = picked.or(export) {
                 if let Some(h) = self.statistics.native() {
@@ -357,8 +357,7 @@ impl App {
             }
         } else if speed || switch.is_some() {
             if !self.ui.can_leave_preferences(&self.settings) {
-                self.player.message =
-                    "Apply or cancel your settings before changing profiles.".into();
+                self.player.message = "Your last change is being saved. Try again.".into();
                 return;
             }
             if let Some(id) = switch {

@@ -155,6 +155,7 @@ fn rail(ui: &Ui, id: Id, hit: &Response, track: Rect, x: f32, u: f32) {
 
 /// A value on a line. Its number can be typed, and a double click on the
 /// handle or Delete restores the usual value.
+#[derive(Clone, Copy)]
 #[must_use]
 pub struct Slider<'a> {
     name: &'a str,
@@ -163,6 +164,8 @@ pub struct Slider<'a> {
     factor: f64,
     suffix: &'a str,
     usual: Option<f64>,
+    word: Option<(f64, &'a str)>,
+    within: Option<f32>,
 }
 
 impl<'a> Slider<'a> {
@@ -179,6 +182,8 @@ impl<'a> Slider<'a> {
             factor: 1.,
             suffix: "",
             usual: None,
+            word: None,
+            within: None,
         }
     }
 
@@ -202,6 +207,36 @@ impl<'a> Slider<'a> {
     pub const fn usual(mut self, value: f64) -> Self {
         self.usual = Some(value);
         self
+    }
+
+    /// Said instead of the number when it has this value.
+    pub const fn word(mut self, value: f64, word: &'a str) -> Self {
+        self.word = Some((value, word));
+        self
+    }
+
+    /// Its row is painted by the caller, with the name, which ends at `right`,
+    /// and the reset arrow.
+    pub const fn within(mut self, right: f32) -> Self {
+        self.within = Some(right);
+        self
+    }
+
+    fn format(&self) -> Format<'a> {
+        Format {
+            min: self.scale.min * self.factor,
+            max: self.scale.max * self.factor,
+            decimals: self.decimals,
+            suffix: self.suffix,
+        }
+    }
+
+    /// The value as it is shown.
+    pub fn text(&self, value: f64) -> String {
+        match self.word {
+            Some((at, word)) if (at - value).abs() < 1e-9 => word.to_owned(),
+            _ => self.format().show(value * self.factor),
+        }
     }
 
     /// Equal distances multiply the value equally. Needs a minimum above zero.
@@ -260,17 +295,14 @@ impl<'a> Slider<'a> {
             row.surrender_focus();
         }
         let focused = row.has_focus() && by_key;
-        let over = motion::toggle(ctx, id.with("row"), ui.rect_contains_pointer(rect), 0.12);
-        Panel::new(SURFACE.lerp_to_gamma(RAISED, over))
-            .rounded(0.8 * u)
-            .paint(p, Region::new(rect));
+        if self.within.is_none() {
+            let over = motion::toggle(ctx, id.with("row"), ui.rect_contains_pointer(rect), 0.12);
+            Panel::new(SURFACE.lerp_to_gamma(RAISED, over))
+                .rounded(0.8 * u)
+                .paint(p, Region::new(rect));
+        }
 
-        let format = Format {
-            min: self.scale.min * self.factor,
-            max: self.scale.max * self.factor,
-            decimals: self.decimals,
-            suffix: self.suffix,
-        };
+        let format = self.format();
         let inner = rect.shrink2(vec2(1.6 * u, 0.));
         let flat = rect.height() < 4. * u;
         let line = if flat {
@@ -284,18 +316,18 @@ impl<'a> Slider<'a> {
         let widest = [format.min, format.max]
             .map(|v| number.measure(ctx, &format.show(v)).x)
             .into_iter()
-            .fold(
-                number.measure(ctx, &format.show(*value * self.factor)).x,
-                f32::max,
-            );
+            .fold(number.measure(ctx, &self.text(*value)).x, f32::max);
         let cell = line.with_min_x(line.right() - widest - 0.2 * u);
         let changed = self
             .usual
             .is_some_and(|usual| (usual - *value).abs() > 1e-9);
-        let arrow = if self.usual.is_some() { 2.8 * u } else { 0. };
+        let own_arrow = self.usual.is_some() && self.within.is_none();
+        let arrow = if own_arrow { 2.8 * u } else { 0. };
         let text = Region::new(line.with_max_x(cell.left() - arrow - 0.6 * u));
         let label = Label::new(1.6 * u, TEXT);
-        let named = if flat {
+        let named = if let Some(right) = self.within {
+            line.with_max_x(right)
+        } else if flat {
             let width = label.measure(ctx, self.name).x.min(text.rect.width() * 0.5);
             let part = Region::new(text.rect.with_max_x(text.rect.left() + width + 1.));
             label.paint(p, part, Align2::LEFT_CENTER, self.name)
@@ -336,14 +368,14 @@ impl<'a> Slider<'a> {
         // The limits take the place of the arrow while typing.
         let arrow_shown = changed && !is_typed(ui, id.with("number"));
         if arrow_shown {
-            restore |= reset(ui, id, cell.left_center() - vec2(0.4 * u, 0.), u);
+            restore |= own_arrow && reset(ui, id, cell.left_center() - vec2(0.4 * u, 0.), u);
             restore |= focused && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Delete));
         }
         if let Some(usual) = self.usual.filter(|_| restore) {
             *value = usual;
         }
 
-        let shown = format.show(*value * self.factor);
+        let shown = self.text(*value);
         let mut number = Number {
             id: id.with("number"),
             owner: id,

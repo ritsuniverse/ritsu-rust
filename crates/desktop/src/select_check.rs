@@ -379,7 +379,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                         6 => {
                             app.init_profiles();
                             app.ui.open_settings(&app.settings);
-                            app.ui.select_settings_category("Local profiles");
+                            app.ui.select_settings_category("profiles");
                         }
                         _ => unreachable!(),
                     }
@@ -397,7 +397,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                         }
                         4 | 9 => {
                             app.ui.open_settings(&app.settings);
-                            if !app.ui.select_settings_category("Input") {
+                            if !app.ui.select_settings_category("input") {
                                 return close(Err("Missing Input settings".into()));
                             }
                         }
@@ -513,7 +513,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                                 return close(Err("Failed to edit copy".into()));
                             }
                             app.ui.open_settings(&app.settings);
-                            if !app.ui.select_settings_category("Appearance") {
+                            if !app.ui.select_settings_category("appearance") {
                                 return close(Err("Missing workshop".into()));
                             }
                         }
@@ -554,24 +554,17 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                             app.ui.open_settings(&app.settings);
                         }
                         let label = [
-                            "Input",
-                            "Gameplay",
-                            "Graphics",
-                            "Audio",
-                            "Appearance",
-                            "Local profiles",
-                            "Debug",
-                            "Menus",
-                            "Library",
-                            "General",
+                            "input",
+                            "gameplay",
+                            "graphics",
+                            "audio",
+                            "appearance",
+                            "profiles",
+                            "debug",
+                            "screens",
+                            "library",
+                            "general",
                         ][stage - 3];
-                        // The list of skins, open.
-                        if label == "Appearance" {
-                            let list = egui::Id::new(("settings-dropdown", "Current skin"));
-                            ctx.memory_mut(|m| m.open_popup(list.with("popup")));
-                        } else {
-                            ctx.memory_mut(|m| m.close_popup());
-                        }
                         if !app.ui.select_settings_category(label) {
                             return close(Err(format!("Missing {label}")));
                         }

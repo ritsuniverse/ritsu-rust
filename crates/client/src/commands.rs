@@ -78,7 +78,7 @@ impl Client {
             && !topbar::is_open(ctx)
     }
     pub fn command_book(&self) -> &ritsu_contracts::profiles::Book {
-        &self.settings.local.book
+        &self.settings.host.local.book
     }
 
     pub fn command_import(&self) -> Option<Action> {

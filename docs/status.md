@@ -2,6 +2,21 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.3 bis · Réglages · 25 décembre 2026
+
+> Auteur : claude
+
+- Panneau refait d’après l’aperçu, en anglais et en français : une seule page, liste des catégories à gauche, recherche en haut. Toutes les pages au rendu brut ont disparu.
+- `client/src/settings/tree.rs` décrit chaque réglage une fois : place, valeur, dépendance, recherche. La page, la recherche Ctrl+K, la remise à zéro et les tests lisent cette table. `settings_catalog.rs`, `form.rs`, `modes.rs` et `appearance.rs` sont supprimés.
+- Enregistrement immédiat, sans Apply ni brouillon (`keep.rs`) : 0,25 s sans changement, jamais pendant un glissement ou une saisie. Un changement refusé n’est pas redemandé, l’erreur s’affiche en haut. Une chaîne Twitch incomplète n’est pas enregistrée.
+- Touches dans un second volet (`keys.rs`). Une touche déjà prise peut être échangée. Les noms des commandes sont traduits.
+- Les 64 lignes grisées sont devenues une phrase par catégorie, « Still to come ».
+- Corrigés pendant les tests : Tab s’arrêtait avant la fin de la page et passait par le fond, la catégorie choisie ne restait pas allumée quand elle était courte.
+- Captures avec `--self-test-settings`, comparées à l’aperçu : Vulkan 1920 × 1080 en anglais, DX11 1024 × 768 en français. Médiane de 1,2 à 4 ms par image (RTX 3060 portable).
+- Jamais joué à la main. Non vérifiés sur un vrai matériel depuis la refonte : stylet, sorties audio débranchées, chat Twitch réel, touches natives Taiko, Catch et Mania.
+- Reste : l’intérieur de l’Interface Workshop (4.7) et l’assistant de premier lancement gardent l’ancien rendu. Graphique des PP et rang estimé, retirés des réglages, à placer sur le profil (4.6). Guide « ? » en 4.4 bis.
+- 1010 tests réussis, 15 ignorés, Clippy strict et format validés.
+
 ## 4.3 · File de lecture · 25 décembre 2026
 
 > Auteur : claude

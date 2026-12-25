@@ -31,6 +31,8 @@ Twitch anonyme, options du catalogue et maintenance du profil sont accessibles d
 
 ### Lignes encore grisées
 
+Depuis la 4.3 bis, ces lignes ne sont plus affichées une par une : chaque catégorie les nomme dans « Still to come ». Les pages ci-dessous sont celles de l’ancien écran. Menus s’appelle maintenant Screens.
+
 Le catalogue Rust contient 64 lignes désactivées depuis l’écran des mods, 67 après le tri du 25 décembre 2026, contre 96 en 3.16 et 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
 
 | Page | Groupe | Lignes |
@@ -107,7 +109,7 @@ Cette carte permet de retrouver le comportement C# à porter et de vérifier le 
 
 Les chemins courts partent de `client/osu.Game/Overlays/Settings/Sections/`. Chaque nombre renvoie à la ligne du contrôle ou de sa déclaration dans la référence. Les lignes `osu.Game…` partent de `client/`. Les noms anglais sont ceux des contrôles ou des clés de localisation C#. Dans la colonne Rust, les champs en chasse fixe se trouvent dans [Settings](../crates/contracts/src/lib.rs) sauf mention contraire. Un tiret indique qu'aucun équivalent n'a été identifié dans cette passe. Un champ existant ne garantit ni la même plage, ni le même comportement, ni une validation manuelle.
 
-Le point d'entrée est [settings.rs](../crates/client/src/settings.rs), les entrées en attente sont recensées dans [settings_catalog.rs](../crates/client/src/settings_catalog.rs). Les commandes utilisent `Action` et les réglages du profil sont chargés par [desktop/settings.rs](../crates/desktop/src/settings.rs). L'état réel du rendu et des services se contrôle dans le [suivi du client](status.md).
+Le point d'entrée est [settings.rs](../crates/client/src/settings.rs), chaque réglage est décrit dans [tree.rs](../crates/client/src/settings/tree.rs). Les commandes utilisent `Action` et les réglages du profil sont chargés par [desktop/settings.rs](../crates/desktop/src/settings.rs). L'état réel du rendu et des services se contrôle dans le [suivi du client](status.md).
 
 ## Comportement de la fenêtre C#
 

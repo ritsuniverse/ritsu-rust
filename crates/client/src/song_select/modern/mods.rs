@@ -66,7 +66,7 @@ impl Client {
         let facts = Facts {
             picked,
             presets: &self.presets,
-            book: &self.settings.local.book,
+            book: &self.settings.host.local.book,
             look: &view.settings.song_select,
             insight: self.about.song.insight.as_ref(),
             map: map.map(|map| (view.selected, map)),

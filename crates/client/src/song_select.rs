@@ -568,7 +568,7 @@ impl Client {
                             &ui.painter().with_clip_rect(ink),
                             label - vec2(0., 8. * unit),
                             Align2::LEFT_CENTER,
-                            self.settings.local.profile_name(),
+                            self.settings.host.local.profile_name(),
                             17. * unit,
                             TEXT,
                         );
@@ -613,7 +613,7 @@ impl Client {
                             *action = Action::RefreshLazer;
                         } else {
                             self.open_settings(view.settings);
-                            self.select_settings_category("Library");
+                            self.select_settings_category("library");
                         }
                     }
                     if click(Cmd::LimitFrames, "Cycle frame limit")
@@ -1167,7 +1167,8 @@ impl Client {
             "Current profile   ·   Best score   ⏷"
         };
         let best = self.best_record(map.best);
-        let archived = best.filter(|&index| self.settings.local.book.plays[index].replay.is_some());
+        let archived =
+            best.filter(|&index| self.settings.host.local.book.plays[index].replay.is_some());
         let watch = || archived.map_or(Action::Replay, Action::ReplayScore);
         let replay_label = if archived.is_some() {
             "Watch best"

@@ -174,7 +174,7 @@ fn the_same_text_finds_beatmaps_and_settings() {
     p.write("cursor size");
     assert_eq!(p.chosen(), "Cursor size");
     p.press(Key::Enter);
-    assert_eq!(p.ran(), [Run::Setting("Gameplay", "Cursor size")]);
+    assert_eq!(p.ran(), [Run::Setting("gameplay", "cursor_size")]);
 }
 
 #[test]

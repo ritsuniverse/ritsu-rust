@@ -140,7 +140,8 @@ impl Label {
         Engine::with(painter.ctx(), |engine| {
             let limit = region.rect.width() * dpi;
             let natural = engine.line(text, style, None);
-            let line = if natural.width > limit.ceil() {
+            let cut = natural.width > limit.ceil();
+            let line = if cut {
                 engine.line(text, style, Some(limit as u32))
             } else {
                 natural
@@ -158,6 +159,7 @@ impl Label {
                     text: text.into(),
                     rect: bounds,
                     clip: painter.clip_rect(),
+                    cut,
                 });
             }
             bounds
@@ -182,6 +184,8 @@ pub struct Painted {
     pub text: String,
     pub rect: Rect,
     pub clip: Rect,
+    /// Too long for its place: it ends with an ellipsis.
+    pub cut: bool,
 }
 
 /// For the tests of a screen: letters are only triangles once painted. The first

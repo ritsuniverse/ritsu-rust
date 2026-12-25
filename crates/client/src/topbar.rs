@@ -370,7 +370,7 @@ impl crate::Client {
                 self.notices.unread()
             },
             running: (!running.is_empty()).then(|| done / running.len() as f32),
-            profile: self.settings.local.profile_name().into(),
+            profile: self.settings.host.local.profile_name().into(),
             picture: self.player_avatar(ctx),
             clock: view.settings.bar.clock,
             clock_24h: view.settings.clock_24h,

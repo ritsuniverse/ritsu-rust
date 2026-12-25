@@ -1,66 +1,26 @@
-use super::*;
-use ritsu_contracts::twitch::{Settings, Status};
+//! What the chat is doing.
+use super::Host;
+use ritsu_contracts::twitch::Status;
+use ritsu_lang::{count, tr};
 
 impl crate::Client {
     pub fn twitch_status(&mut self, status: Status) {
-        self.settings.twitch = status;
+        self.settings.host.twitch = status;
     }
 }
 
-pub(super) fn show(ui: &mut Ui, s: &mut Settings, status: &Status, _: &mut Action) {
-    part(ui, "Connection", |ui| {
-        toggle(ui, &mut s.enabled, "Read requests from Twitch chat");
-        ui.label("Anonymous and read-only. Apply settings to connect or disconnect.");
-        if s.enabled {
-            subpart(ui, "TWITCH CHANNEL");
-            ui.add(
-                egui::TextEdit::singleline(&mut s.channel)
-                    .char_limit(256)
-                    .hint_text("Channel name or twitch.tv URL"),
-            );
-            if let Err(message) = s.validate() {
-                ui.colored_label(overlay::ACCENT, message);
-            }
-        }
-        if !status.connection.is_empty() {
-            ui.label(&status.connection);
-        }
-    });
-    if !s.enabled {
-        return;
+pub(super) fn state(host: &Host) -> String {
+    let settings = &host.now.twitch;
+    if settings.channel.trim().is_empty() {
+        return tr("set.twitch_state.channel").into();
     }
-    part(ui, "Requests", |ui| {
-        toggle(ui, &mut s.open, "Accept new requests");
-        ui.label(format!(
-            "{} pending · Review in the play queue (Tab).",
-            status.requests.len()
-        ));
-        overlay::reach(ui, "Pending request limits");
-        subpart(ui, "PENDING REQUEST LIMITS");
-        ui.add(egui::Slider::new(&mut s.limit, 1..=50).text("Total"));
-        ui.add(egui::Slider::new(&mut s.per_viewer, 1..=10).text("Per viewer"));
-        overlay::reach(ui, "Star rating");
-        subpart(ui, "STAR RATING");
-        ui.add(
-            egui::Slider::new(&mut s.min_stars, 0.0..=s.max_stars)
-                .step_by(0.1)
-                .text("Minimum"),
-        );
-        ui.add(
-            egui::Slider::new(&mut s.max_stars, s.min_stars..=10.)
-                .step_by(0.1)
-                .text("Maximum (10 = unlimited)"),
-        );
-    });
-    part(ui, "Moderation", |ui| {
-        overlay::reach(ui, "Blocked viewers");
-        subpart(ui, "BLOCKED VIEWERS");
-        ui.add(
-            egui::TextEdit::multiline(&mut s.blocked)
-                .char_limit(4096)
-                .desired_rows(3)
-                .hint_text("Separate names with commas or spaces"),
-        );
-        ui.label("Blocking a viewer also removes their pending requests.");
-    });
+    if settings.validate().is_err() {
+        return tr("set.twitch_state.wrong").into();
+    }
+    let waiting = count("set.twitch_state.waiting", host.twitch.requests.len());
+    if host.twitch.connection.is_empty() {
+        waiting
+    } else {
+        format!("{} · {waiting}", host.twitch.connection)
+    }
 }

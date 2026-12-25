@@ -713,5 +713,1168 @@
       "decoy_number": "Decoy number, -1 for a cross",
       "hidden_combo": "Hidden at combo"
     }
+  },
+  "set": {
+    "title": "Settings",
+    "search": "Type to search",
+    "back": "Back",
+    "cancel": "Cancel",
+    "only_with": "Only used with “{name}”",
+    "reset_part": "Reset this part",
+    "open_workshop": "Open in Interface Workshop",
+    "nothing": "No setting matches “{text}”.",
+    "everywhere": "Search the whole app",
+    "all_usual": "Everything is at its default.",
+    "changed": { "one": "{n} changed", "other": "{n} changed" },
+    "changed_tip": "Only show what differs from the defaults",
+    "reset_all": "Reset them all",
+    "reset_sure": "Reset",
+    "from_menu": "Some settings only open from the menu or Song Select.",
+    "group": {
+      "you": "You",
+      "game": "Game",
+      "look": "Look & sound",
+      "system": "System"
+    },
+    "cat": {
+      "general": {
+        "name": "General"
+      },
+      "library": {
+        "name": "Library",
+        "words": "lazer data"
+      },
+      "profiles": {
+        "name": "Local profiles",
+        "words": "account"
+      },
+      "twitch": {
+        "name": "Twitch",
+        "words": "stream live chat"
+      },
+      "input": {
+        "name": "Input",
+        "words": "controls"
+      },
+      "gameplay": {
+        "name": "Gameplay"
+      },
+      "modes": {
+        "name": "Game modes",
+        "words": "ruleset"
+      },
+      "appearance": {
+        "name": "Appearance"
+      },
+      "screens": {
+        "name": "Screens",
+        "words": "interface menus"
+      },
+      "audio": {
+        "name": "Audio",
+        "words": "sound"
+      },
+      "graphics": {
+        "name": "Graphics",
+        "words": "display video"
+      },
+      "maintenance": {
+        "name": "Maintenance"
+      },
+      "debug": {
+        "name": "Debug"
+      }
+    },
+    "part": {
+      "quick": {
+        "name": "Quick actions"
+      },
+      "language": {
+        "name": "Language"
+      },
+      "folders": {
+        "name": "Data folders",
+        "words": "location path"
+      },
+      "downloads": {
+        "name": "Downloads"
+      },
+      "profile": {
+        "name": "Profiles"
+      },
+      "switching": {
+        "name": "Automatic switching"
+      },
+      "pp": {
+        "name": "Statistics & PP"
+      },
+      "recordings": {
+        "name": "Replays"
+      },
+      "danger_profiles": {
+        "name": "Danger zone"
+      },
+      "danger_data": {
+        "name": "Danger zone"
+      },
+      "connection": {
+        "name": "Connection"
+      },
+      "requests": {
+        "name": "Requests"
+      },
+      "moderation": {
+        "name": "Moderation"
+      },
+      "keys": {
+        "name": "Key bindings",
+        "words": "keyboard shortcuts"
+      },
+      "debounce": {
+        "name": "Key debounce"
+      },
+      "mouse": {
+        "name": "Mouse",
+        "words": "cursor"
+      },
+      "tablet": {
+        "name": "Tablet",
+        "words": "pen stylus windows ink area"
+      },
+      "background": {
+        "name": "Background"
+      },
+      "beatmap": {
+        "name": "Beatmap"
+      },
+      "hitsounds": {
+        "name": "Hitsounds"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "pauses": {
+        "name": "Pause, retry and breaks"
+      },
+      "osu": {
+        "name": "osu!"
+      },
+      "taiko": {
+        "name": "osu!taiko"
+      },
+      "mania": {
+        "name": "osu!mania"
+      },
+      "workshops": {
+        "name": "Workshops"
+      },
+      "skin": {
+        "name": "Skin"
+      },
+      "interface": {
+        "name": "Interface"
+      },
+      "motion": {
+        "name": "Motion"
+      },
+      "menus": {
+        "name": "Menus"
+      },
+      "select": {
+        "name": "Song Select"
+      },
+      "mods": {
+        "name": "Mod Select"
+      },
+      "playing": {
+        "name": "Gameplay HUD",
+        "words": "overlay"
+      },
+      "replays": {
+        "name": "Replays"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "devices": {
+        "name": "Audio devices"
+      },
+      "offset": {
+        "name": "Offset"
+      },
+      "display": {
+        "name": "Display"
+      },
+      "frame": {
+        "name": "Interface frame"
+      },
+      "playfield": {
+        "name": "Playfield"
+      },
+      "renderer": {
+        "name": "Renderer"
+      },
+      "maxpp": {
+        "name": "Max PP"
+      },
+      "data": {
+        "name": "Local data"
+      },
+      "presets": {
+        "name": "Mod presets"
+      },
+      "miss": {
+        "name": "Miss sound"
+      },
+      "profiler": {
+        "name": "Frame profiler"
+      },
+      "benchmark": {
+        "name": "Renderer benchmark"
+      },
+      "later": {
+        "name": "Still to come"
+      }
+    },
+    "setup": {
+      "words": "wizard first run",
+      "go": "Run the setup wizard"
+    },
+    "diagnostics": {
+      "note": "A local report: renderer, library size, frame limit. No file name, no account.",
+      "go": "Export diagnostics"
+    },
+    "language": {
+      "name": "Language",
+      "note": "The older screens stay in English for now.",
+      "words": "langue english french"
+    },
+    "clock": {
+      "name": "24-hour clock",
+      "words": "time"
+    },
+    "later_general": {
+      "words": "Export logs, titles in their original language, release stream, automatic updates, check for updates."
+    },
+    "source": {
+      "note": "Link osu!lazer, or keep a library of your own.",
+      "words": "data source lazer",
+      "go": "Manage the data source"
+    },
+    "folder": {
+      "words": "open",
+      "go": "Open the Ritsu folder"
+    },
+    "extracted": {
+      "title": "Choose a folder with extracted .osu files",
+      "go": "Open extracted beatmaps"
+    },
+    "import": {
+      "note": "You can also drop files on the window.",
+      "words": "import osz osk osr orr osu",
+      "kind": "Beatmaps, skins and replays",
+      "go": "Import files"
+    },
+    "catalogue": {
+      "name": "Beatmap catalogue",
+      "note": "Auto tries Torii first, then Hinai.",
+      "words": "source mirror",
+      "auto": "Auto",
+      "torii": "Torii",
+      "hinai": "Hinai"
+    },
+    "video": {
+      "name": "Include video when available",
+      "note": "Videos are kept, not played yet."
+    },
+    "explicit": {
+      "name": "Show explicit content in search results"
+    },
+    "later_library": {
+      "words": "Change the folder location."
+    },
+    "me": {
+      "words": "avatar scores statistics view profile",
+      "open": "View profile",
+      "totals": "{pp} pp · {accuracy}% · {plays} plays"
+    },
+    "rename": {
+      "name": "Name",
+      "words": "rename",
+      "hint": "Profile name",
+      "go": "Rename"
+    },
+    "country": {
+      "name": "Country",
+      "words": "flag code",
+      "hint": "FR",
+      "go": "Save"
+    },
+    "picture": {
+      "words": "avatar image",
+      "go": "Choose a profile picture"
+    },
+    "others": {
+      "words": "switch profile",
+      "go": "Switch"
+    },
+    "create": {
+      "name": "New profile",
+      "note": "Each profile has its own scores, replays, settings and library link.",
+      "hint": "Profile name",
+      "go": "Create and switch",
+      "stay": "Create"
+    },
+    "speedrun": {
+      "go": "Speedrun"
+    },
+    "switching": {
+      "name": "Switch profile when a map starts",
+      "note": "The first rule that matches wins. Both profiles need the difficulty.",
+      "words": "automatic mod rules"
+    },
+    "notify": {
+      "name": "Tell me when it switches",
+      "words": "notify"
+    },
+    "rules": {
+      "words": "mod rule",
+      "remove": "Remove this rule",
+      "up": "Move it up",
+      "gone": "Unavailable",
+      "none": "Without any mod",
+      "exact": "Exactly these mods",
+      "add": "Add a rule",
+      "alone": "Create another profile to add a rule"
+    },
+    "playtime": {
+      "name": "Playtime counts",
+      "note": "Without breaks, only the time spent playing.",
+      "words": "drain length",
+      "map": "Whole map",
+      "drain": "Without breaks"
+    },
+    "all_ranked": {
+      "name": "Count every map as ranked",
+      "note": "Off, only ranked and approved maps give PP."
+    },
+    "unranked_mods": {
+      "name": "Allow unranked mods on ranked maps"
+    },
+    "edited_maps": {
+      "name": "Count edited maps",
+      "note": "Those marked LOCAL."
+    },
+    "assist": {
+      "name": "Count Relax and Autopilot"
+    },
+    "gray": {
+      "name": "Gray out scores without PP"
+    },
+    "hit_accuracy": {
+      "name": "Show total hit accuracy"
+    },
+    "import_replays": {
+      "note": "Ritsu replays only. The ones you have are kept.",
+      "title": "Choose a folder of Ritsu replays",
+      "go": "Import replays from a folder"
+    },
+    "top_replays": {
+      "go": "Export the top 50"
+    },
+    "all_replays": {
+      "note": "In a new folder of this profile.",
+      "go": "Export all replays"
+    },
+    "archive": {
+      "words": "archive delete remove profile",
+      "go": "Archive",
+      "one": "Archive {name}",
+      "yes": "Archive",
+      "question": "Archive {name}? Its files are kept."
+    },
+    "later_profiles": {
+      "words": "Creating profiles with mod rules, syncing plays saved under the same name, longer SD and PF timer, resetting SD, PF and SP counts, profile colours, deleting a profile with or without its scores, removing scores that cannot be calculated."
+    },
+    "twitch": {
+      "name": "Read requests from Twitch chat",
+      "note": "Anonymous and read-only."
+    },
+    "channel": {
+      "name": "Channel",
+      "hint": "Name or twitch.tv link"
+    },
+    "twitch_state": {
+      "words": "status",
+      "channel": "Type a channel to connect.",
+      "wrong": "This channel name is not valid.",
+      "waiting": { "one": "{n} request waiting", "other": "{n} requests waiting" }
+    },
+    "requests": {
+      "name": "Accept new requests",
+      "note": "They wait in the play queue (Tab)."
+    },
+    "request_limit": {
+      "name": "Requests at the same time",
+      "words": "pending limit total"
+    },
+    "viewer_limit": {
+      "name": "Requests per viewer",
+      "words": "limit"
+    },
+    "min_stars": {
+      "name": "Lowest star rating",
+      "words": "minimum stars"
+    },
+    "max_stars": {
+      "name": "Highest star rating",
+      "words": "maximum stars unlimited",
+      "none": "No limit"
+    },
+    "blocked": {
+      "name": "Blocked viewers",
+      "note": "Their pending requests go away too.",
+      "hint": "Names, with a comma or a space between"
+    },
+    "keys": {
+      "go": "Configure",
+      "title": "Key configuration",
+      "hint": "Click a key, then press the new one. Esc cancels.",
+      "search": "Search a shortcut or a key",
+      "press": "Press a key…",
+      "none": "No key matches “{text}”.",
+      "used": "{key} is already used by “{name}”.",
+      "keep": "Keep it as it was",
+      "swap": "Swap the two",
+      "columns": "Columns",
+      "column": "Column {n}",
+      "hit": "Hit {n}",
+      "hits": "Hits",
+      "moves": "Moves",
+      "layout": "Layout",
+      "global": "Global",
+      "gameplay": "Gameplay",
+      "select": "Song Select",
+      "workshop": "Skin Workshop",
+      "general": "Everywhere",
+      "menu": "Main menu",
+      "playing": "While playing",
+      "launch": "Before playing",
+      "pause": "Pause menu",
+      "replay": "Replay",
+      "left_rim": "Left rim",
+      "left_centre": "Left centre",
+      "right_centre": "Right centre",
+      "right_rim": "Right rim",
+      "left": "Left",
+      "right": "Right",
+      "dash": "Dash",
+      "other_left": "Left, second key",
+      "other_right": "Right, second key",
+      "other_dash": "Dash, second key",
+      "reserved": "This key is reserved here.",
+      "gameplay_command": "A gameplay shortcut already has this key.",
+      "for_back": "Kept for Back or to close the window.",
+      "for_speed": "Shift changes the replay speed here.",
+      "for_steps": "Shift makes larger steps here.",
+      "for_hits": "A hit already has this key."
+    },
+    "debounce": {
+      "name": "Filter double-taps",
+      "note": "For keys that register twice, or a rapid trigger set too low.",
+      "words": "chatter"
+    },
+    "threshold": {
+      "name": "Threshold"
+    },
+    "sensitivity": {
+      "name": "Sensitivity"
+    },
+    "confine": {
+      "name": "Keep the cursor in the window",
+      "words": "confine",
+      "never": "Never",
+      "playing": "In game",
+      "always": "Always"
+    },
+    "clicks": {
+      "name": "Play with the mouse buttons",
+      "words": "clicks disable"
+    },
+    "wheel": {
+      "name": "Wheel does not change volume in game",
+      "note": "Alt and the wheel still work."
+    },
+    "tablet": {
+      "name": "Use the pen area",
+      "note": "Windows Ink, while playing."
+    },
+    "tablet_state": {
+      "words": "detected",
+      "windows": "The pen area needs Windows Ink.",
+      "pressure": "Pen detected · pressure {n}%",
+      "contact": "Pen detected · no pressure, contact clicks",
+      "none": "No pen yet. Move it over this window."
+    },
+    "tablet_area": {
+      "words": "area drawing"
+    },
+    "tablet_width": {
+      "name": "Width",
+      "note": "Of the area Windows gives to the pen."
+    },
+    "tablet_height": {
+      "name": "Height"
+    },
+    "tablet_ratio": {
+      "name": "Lock aspect ratio"
+    },
+    "tablet_x": {
+      "name": "Horizontal position",
+      "words": "offset"
+    },
+    "tablet_y": {
+      "name": "Vertical position",
+      "words": "offset"
+    },
+    "tablet_rotation": {
+      "name": "Rotation"
+    },
+    "tablet_preset": {
+      "full": "Whole area",
+      "game": "Match the game"
+    },
+    "tablet_taps": {
+      "name": "Ignore pen taps in game",
+      "words": "disable"
+    },
+    "tablet_pressure": {
+      "name": "Tip pressure for a click"
+    },
+    "later_input": {
+      "words": "High precision mouse, joystick deadzone, pen sensitivity."
+    },
+    "dim": {
+      "name": "Background dim"
+    },
+    "blur": {
+      "name": "Background blur"
+    },
+    "lighten": {
+      "name": "Lighten during breaks"
+    },
+    "red": {
+      "name": "Turn red when health is low"
+    },
+    "colours": {
+      "name": "Beatmap colours",
+      "words": "combo"
+    },
+    "normalisation": {
+      "name": "Even out combo colours",
+      "words": "normalisation"
+    },
+    "lighting": {
+      "name": "Hit lighting"
+    },
+    "map_hitsounds": {
+      "name": "Beatmap hitsounds"
+    },
+    "ticks": {
+      "name": "Slider tick sounds"
+    },
+    "separation": {
+      "name": "Stereo separation"
+    },
+    "first_break": {
+      "name": "Always play the first combo break"
+    },
+    "constant": {
+      "name": "Constant hitsound volume"
+    },
+    "cursor_size": {
+      "name": "Cursor size"
+    },
+    "cursor_auto": {
+      "name": "Follow the circle size",
+      "words": "adjust gameplay cursor"
+    },
+    "hold_pause": {
+      "name": "Hold the key to pause"
+    },
+    "confirm": {
+      "name": "Confirm on long attempts",
+      "note": "Before retrying or quitting."
+    },
+    "skip": {
+      "name": "Skip breaks",
+      "note": "The score does not change."
+    },
+    "skip_once": {
+      "name": "With a single press",
+      "words": "confirmation"
+    },
+    "skip_end": {
+      "name": "Straight to the end",
+      "note": "Without time to get ready."
+    },
+    "later_gameplay": {
+      "words": "Score display mode, star fountains, beatmap skins, storyboard and video, in-game leaderboard, hold for menu button, health bar when you cannot fail, disabling the Windows key, first object visibility with mods."
+    },
+    "snake_in": {
+      "name": "Snaking in sliders"
+    },
+    "snake_out": {
+      "name": "Snaking out sliders"
+    },
+    "animations": {
+      "name": "Hit animations"
+    },
+    "trail": {
+      "name": "Cursor trail"
+    },
+    "ripples": {
+      "name": "Cursor ripples"
+    },
+    "border": {
+      "name": "Playfield border"
+    },
+    "taiko_animations": {
+      "name": "Taiko hit animations"
+    },
+    "taiko_rate": {
+      "name": "Follow the speed of the map",
+      "words": "rate adjusted"
+    },
+    "mania_speed": {
+      "name": "Scroll speed"
+    },
+    "mania_direction": {
+      "name": "Notes go",
+      "words": "scrolling direction upwards",
+      "down": "Down",
+      "up": "Up"
+    },
+    "mania_colours": {
+      "name": "Colour notes by timing"
+    },
+    "workshops": {
+      "words": "editor",
+      "skin": "Skin Workshop",
+      "skin_note": "Circles, cursor, sounds",
+      "skin_map": "Select a beatmap first",
+      "skin_menu": "Only from the menu or Song Select",
+      "interface": "Interface Workshop",
+      "interface_note": "Song Select, mods, results"
+    },
+    "skin": {
+      "name": "Current skin",
+      "argon": "Argon"
+    },
+    "skin_step": {
+      "back": "Previous skin",
+      "next": "Next skin"
+    },
+    "skin_pinned": {
+      "name": "Only step through pinned skins",
+      "words": "cycle favourites"
+    },
+    "skin_import": {
+      "words": "import osk",
+      "file": "Import an .osk file",
+      "folder": "Import a folder"
+    },
+    "skin_stable": {
+      "note": "Lists them here. The files stay where they are.",
+      "go": "Add my osu!stable skins"
+    },
+    "skin_pin": {
+      "go": "Pin this skin",
+      "export": "Export"
+    },
+    "skin_unpin": {
+      "go": "Unpin this skin",
+      "export": "Export"
+    },
+    "skin_name": {
+      "name": "Name in Ritsu",
+      "words": "rename skin",
+      "hint": "Skin name",
+      "go": "Rename"
+    },
+    "skin_remove": {
+      "name": "Remove this skin",
+      "note": "From this profile only. The files are kept.",
+      "words": "delete",
+      "go": "Remove",
+      "yes": "Remove the skin",
+      "question": "Remove “{name}” from this profile? The files are kept."
+    },
+    "numbers": {
+      "name": "Show hit circle numbers"
+    },
+    "interface": {
+      "name": "Interface set",
+      "note": "Used on every screen.",
+      "words": "lazer stable preset"
+    },
+    "reduce": {
+      "name": "Reduce animations",
+      "words": "motion"
+    },
+    "parallax": {
+      "name": "Background follows the cursor",
+      "words": "parallax"
+    },
+    "later_appearance": {
+      "words": "Skins that change the interface, interface style, UI theme and hue, accent hue, interface and seasonal backgrounds."
+    },
+    "menu_buttons": {
+      "name": "Main menu buttons",
+      "side": "Side by side",
+      "stacked": "Stacked"
+    },
+    "toolbar": {
+      "name": "Hide the top bar on its own",
+      "words": "auto-hide toolbar"
+    },
+    "exit_hold": {
+      "name": "Hold Esc to quit",
+      "ask": "Always ask"
+    },
+    "tips": {
+      "name": "Menu tips"
+    },
+    "menu_motion": {
+      "name": "Animated background"
+    },
+    "panels": {
+      "name": "Beatmap panels",
+      "slanted": "Slanted",
+      "classic": "Classic"
+    },
+    "stats": {
+      "name": "Beatmap stats",
+      "swap": "Swap places",
+      "keep": "On top",
+      "open": "Open"
+    },
+    "changes": {
+      "name": "Mod changes",
+      "both": "Before and after",
+      "difference": "Difference",
+      "colour": "Colour"
+    },
+    "best": {
+      "name": "Your best",
+      "follow": "Sorted",
+      "accuracy": "Accuracy",
+      "pp": "PP",
+      "score": "Score"
+    },
+    "titles": {
+      "name": "Sort titles",
+      "colour": "Colour",
+      "panel": "Panel",
+      "border": "Border"
+    },
+    "random": {
+      "name": "Random picks",
+      "difficulty": "A difficulty",
+      "set": "A beatmap"
+    },
+    "converted": {
+      "name": "Show converted beatmaps"
+    },
+    "expand": {
+      "name": "Open every group",
+      "words": "expand all"
+    },
+    "select_blur": {
+      "name": "Background blur in Song Select"
+    },
+    "mod_list": {
+      "name": "Mod list",
+      "detailed": "Detailed",
+      "compact": "Compact",
+      "tiles": "Tiles"
+    },
+    "mod_badges": {
+      "name": "Mod badges",
+      "both": "Icon and text",
+      "icon": "Icon",
+      "text": "Text"
+    },
+    "mod_keys": {
+      "name": "Mod keys",
+      "words": "hotkey style",
+      "classic": "Classic",
+      "sequential": "In order"
+    },
+    "mod_search": {
+      "name": "Search as soon as it opens",
+      "words": "focus text box"
+    },
+    "mod_effects": {
+      "name": "Show what mods change",
+      "words": "difficulty statistics"
+    },
+    "hud": {
+      "name": "Show the HUD"
+    },
+    "hud_progress": {
+      "name": "Circular progress above the skin"
+    },
+    "hud_keys": {
+      "name": "Always show the keys",
+      "words": "key overlay"
+    },
+    "replay_settings": {
+      "name": "Show the replay settings"
+    },
+    "later_screens": {
+      "words": "Menu cursor size, style and rotation, parallax in game, interface voices, menu music theme, intro sequence, screens without slant, stable font."
+    },
+    "master": {
+      "name": "Master",
+      "words": "volume mixer"
+    },
+    "inactive": {
+      "name": "Master, window in the background",
+      "words": "inactive"
+    },
+    "music": {
+      "name": "Music"
+    },
+    "preview": {
+      "name": "Song preview"
+    },
+    "effects": {
+      "name": "Effects"
+    },
+    "hitsound": {
+      "name": "Hitsounds"
+    },
+    "output": {
+      "name": "Output device",
+      "words": "speakers headphones",
+      "system": "System default",
+      "gone": "{name} (unavailable)"
+    },
+    "refresh": {
+      "go": "Refresh the devices"
+    },
+    "output_state": {
+      "words": "latency",
+      "error": "The outputs could not be listed. {error}",
+      "empty": "No output found.",
+      "gone": "Ritsu uses the system default until it is back."
+    },
+    "buffer": {
+      "name": "Output buffer",
+      "note": "Smaller is faster. Raise it if the sound breaks up.",
+      "words": "latency",
+      "driver": "Driver default",
+      "usual": "{n} (recommended)",
+      "frames": "{n} frames"
+    },
+    "offset": {
+      "name": "Universal offset",
+      "words": "audio timing"
+    },
+    "later_audio": {
+      "words": "Exclusive audio device, device period, automatic beatmap offset."
+    },
+    "fullscreen": {
+      "name": "Fullscreen"
+    },
+    "minimise": {
+      "name": "Minimise when you leave the game",
+      "words": "focus loss"
+    },
+    "resolution": {
+      "name": "Window size",
+      "words": "resolution",
+      "system": "Free"
+    },
+    "scaling": {
+      "name": "Interface size",
+      "words": "ui scaling"
+    },
+    "frame": {
+      "name": "Shrink the interface",
+      "note": "The game keeps the whole window.",
+      "words": "screen scaling"
+    },
+    "frame_width": {
+      "name": "Width"
+    },
+    "frame_height": {
+      "name": "Height"
+    },
+    "frame_x": {
+      "name": "Horizontal position"
+    },
+    "frame_y": {
+      "name": "Vertical position"
+    },
+    "playfield": {
+      "name": "Playfield size",
+      "words": "scale"
+    },
+    "playfield_x": {
+      "name": "Horizontal position"
+    },
+    "playfield_y": {
+      "name": "Vertical position"
+    },
+    "renderer": {
+      "name": "Renderer",
+      "note": "After a restart.",
+      "words": "vulkan directx",
+      "auto": "Automatic",
+      "dx11": "DirectX 11",
+      "now": "Running on {name}"
+    },
+    "renderer_state": {
+      "words": "running"
+    },
+    "vsync": {
+      "name": "Vertical sync",
+      "note": "After a restart.",
+      "words": "vsync"
+    },
+    "fps": {
+      "name": "Frame limit",
+      "words": "fps",
+      "none": "Unlimited"
+    },
+    "fps_exact": {
+      "name": "Exact limit",
+      "words": "fps"
+    },
+    "precise": {
+      "name": "Precise 1000 FPS limiter",
+      "note": "Steadier, but uses more of the processor."
+    },
+    "performance": {
+      "name": "Performance counter",
+      "words": "fps latency overlay",
+      "off": "Off",
+      "fps": "FPS",
+      "basic": "Basic",
+      "advanced": "Advanced"
+    },
+    "later_graphics": {
+      "words": "Choice of the display, input thread rate, hardware video decoding, screenshot format, cursor in screenshots."
+    },
+    "precalc": {
+      "name": "Work out in advance",
+      "note": "Max PP of your library, in the background.",
+      "words": "background precalculation",
+      "active": "Current mods",
+      "auto": "8 mod sets",
+      "full": "All 36"
+    },
+    "workers": {
+      "name": "Processor cores",
+      "words": "workers threads",
+      "auto": "Auto",
+      "used": "{n} in use"
+    },
+    "precalc_state": {
+      "words": "progress"
+    },
+    "grid": {
+      "go": "Work out all of them now"
+    },
+    "grid_pause": {
+      "note": "Pause it to clear what was worked out.",
+      "go": "Pause"
+    },
+    "grid_resume": {
+      "go": "Resume"
+    },
+    "grid_clear": {
+      "name": "Clear what was worked out",
+      "words": "cache",
+      "go": "Clear",
+      "yes": "Clear",
+      "question": "Clear ratings and max PP? Your maps and scores stay."
+    },
+    "statistics": {
+      "go": "Rebuild play statistics from scores"
+    },
+    "ratings": {
+      "go": "Recalculate star ratings"
+    },
+    "hidden_maps": {
+      "go": "Restore hidden difficulties"
+    },
+    "hidden_skins": {
+      "go": "Restore removed skins"
+    },
+    "presets": {
+      "note": "A JSON file. Names you already have are kept.",
+      "name": "Presets in a file",
+      "import": "Import",
+      "export": "Export"
+    },
+    "presets_back": {
+      "go": "Restore deleted presets"
+    },
+    "offsets": {
+      "name": "Reset ALL beatmap offsets",
+      "note": "A copy is kept in a backup folder.",
+      "go": "Reset",
+      "yes": "Back up and reset",
+      "question": "Reset every offset of this profile? A copy is kept."
+    },
+    "later_maintenance": {
+      "words": "Latency test, restoring deleted beatmaps, deleting all skins, collections, scores, beatmaps, videos or presets."
+    },
+    "miss": {
+      "words": "miss sound choice"
+    },
+    "profiler_state": {
+      "words": "recording capture",
+      "comparing": "The comparison is running.",
+      "active": "Recording · {time}",
+      "saving": "Saving the report…",
+      "idle": "Start here, then play. {key} also starts or stops one."
+    },
+    "gpu": {
+      "name": "Also read the graphics card",
+      "note": "NVIDIA only."
+    },
+    "record": {
+      "note": "Spikes keeps the frames of 8 ms or more.",
+      "words": "continuous",
+      "go": "Record",
+      "timed": "30 s",
+      "spikes": "Spikes"
+    },
+    "record_stop": {
+      "go": "Stop and save"
+    },
+    "reports": {
+      "go": "Open the reports"
+    },
+    "bench_map": {
+      "name": "On the selected difficulty"
+    },
+    "bench_replay": {
+      "name": "With your last replay"
+    },
+    "bench_twice": {
+      "name": "Run it twice, in both orders"
+    },
+    "bench": {
+      "note": "Opens fullscreen windows. Esc cancels.",
+      "words": "renderer vulkan directx",
+      "go": "Compare the renderers"
+    },
+    "bench_cancel": {
+      "go": "Cancel the comparison"
+    },
+    "bench_state": {
+      "words": "result"
+    },
+    "bench_folder": {
+      "go": "Open the results"
+    },
+    "later_debug": {
+      "words": "Clearing all caches, log overlay."
+    }
+  },
+  "keys": {
+    "Stats": "Statistics",
+    "Record": "Performance capture",
+    "Settings": "Open settings",
+    "FindSettings": "Search settings",
+    "Profile": "Local profile",
+    "Music": "Current track",
+    "Notifications": "Notifications",
+    "Find": "Search or run a command",
+    "MainMenu": "Main menu",
+    "GetBeatmaps": "Get beatmaps",
+    "Standard": "osu!standard",
+    "Taiko": "osu!taiko",
+    "Catch": "osu!catch",
+    "Mania": "osu!mania",
+    "ToggleBar": "Show or hide the top bar",
+    "VolumeUp": "Volume up",
+    "VolumeDown": "Volume down",
+    "Mute": "Mute",
+    "PreviousMeter": "Previous volume meter",
+    "NextMeter": "Next volume meter",
+    "Primary": "Confirm",
+    "PrimaryAlt": "Confirm (alternate)",
+    "Options": "Settings",
+    "OptionsAlt": "Settings (alternate)",
+    "Play": "Play",
+    "OpenLibrary": "Library",
+    "Create": "Create",
+    "EditBeatmap": "Beatmap editor",
+    "Continue": "Continue the last play",
+    "Exit": "Exit",
+    "PreviousTrack": "Previous song",
+    "PauseTrack": "Pause / resume the song",
+    "NextTrack": "Next song",
+    "Search": "Search",
+    "Mods": "Mods",
+    "Random": "Random",
+    "PreviousRandom": "Previous random beatmap",
+    "MapOptions": "Options",
+    "RefreshMaps": "Refresh library",
+    "LimitFrames": "Cycle frame limit",
+    "ChatInfo": "Chat availability",
+    "BeatmapStats": "Beatmap stats",
+    "ModChanges": "Mod changes",
+    "QueueAdd": "Add to the queue",
+    "QueueNext": "Play next in the queue",
+    "EditInterface": "Edit the interface",
+    "Start": "Play",
+    "Prev": "Previous difficulty",
+    "Next": "Next difficulty",
+    "PrevSet": "Previous set",
+    "NextSet": "Next set",
+    "First": "First",
+    "Last": "Last",
+    "PrevPage": "Previous page",
+    "NextPage": "Next page",
+    "Decrease": "Decrease value",
+    "Increase": "Increase value",
+    "Pause": "Pause / resume",
+    "Retry": "Retry",
+    "Above": "Previous",
+    "Below": "Next",
+    "Choose": "Confirm",
+    "Toggle": "Play / pause",
+    "StepBack": "Previous frame",
+    "Step": "Next frame",
+    "Rewind": "Seek back",
+    "Forward": "Seek forward",
+    "Faster": "Speed up",
+    "Slower": "Slow down",
+    "Restart": "Restart",
+    "RestartAlt": "Restart (alternate)",
+    "Finish": "Jump to end",
+    "Hud": "Toggle HUD",
+    "Library": "Switch view",
+    "Preview": "Play / pause preview",
+    "Full": "Full preview",
+    "Compare": "Compare",
+    "Reset": "Reset",
+    "Save": "Save",
+    "Undo": "Undo",
+    "Redo": "Redo",
+    "RedoAlt": "Redo (alternate)",
+    "Group": "Group",
+    "Ungroup": "Ungroup",
+    "Left": "Move left",
+    "Right": "Move right",
+    "Up": "Move up",
+    "Down": "Move down"
   }
 }

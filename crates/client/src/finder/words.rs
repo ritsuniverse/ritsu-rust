@@ -99,7 +99,7 @@ pub fn fold(text: &str) -> String {
 }
 
 /// The word itself first, then what it means in English.
-pub(super) fn same(word: &str) -> Vec<&str> {
+pub(crate) fn same(word: &str) -> Vec<&str> {
     let mut all = vec![word];
     if word.chars().count() > 3 {
         let meant = |key: &str| {

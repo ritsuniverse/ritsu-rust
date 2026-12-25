@@ -9,7 +9,6 @@ use crate::{
 use egui::{Context, RichText, Ui};
 use ritsu_contracts::{Action, LocalAction, View};
 use std::path::PathBuf;
-use std::sync::Arc;
 
 const STEPS: [&str; 5] = ["Library", "Display", "Beatmaps", "Skins", "Behaviour"];
 
@@ -31,16 +30,16 @@ pub fn stable_skins() -> Option<PathBuf> {
 
 impl SettingsPanel {
     pub(crate) fn begin_setup(&mut self, first_run: bool) {
-        let Some(draft) = self.draft.as_deref() else {
+        if !self.open {
             return;
-        };
+        }
         let stable = stable_skins();
         self.wizard = Some(Wizard {
             first_run,
             page: 0,
             stable,
             source: DataSourceDialog::default(),
-            draft: draft.clone(),
+            draft: self.host.now.clone(),
         });
     }
 
@@ -95,7 +94,7 @@ impl SettingsPanel {
                         ui.set_max_width(w - 12.);
                         wizard.page_ui(ui, view, &mut command);
                         if wizard.page == 3 {
-                            self.local.feedback(ui);
+                            self.host.local.feedback(ui);
                         }
                         if let Some(message) = view.error {
                             ui.colored_label(RED, message);
@@ -144,13 +143,13 @@ impl SettingsPanel {
         if cancel || response.should_close() || finish {
             let wizard = self.wizard.take().unwrap();
             if wizard.first_run {
-                self.draft = None;
+                self.open = false;
                 if finish {
                     command = Action::Settings(wizard.draft);
                 }
             } else if finish {
-                self.draft = Some(Arc::new(wizard.draft));
-                self.select_category("Appearance");
+                self.host.now = wizard.draft;
+                self.select_category("appearance");
             }
             ctx.request_repaint();
         }
@@ -278,7 +277,7 @@ impl Wizard {
                     if self.first_run {
                         "Finish saves these preferences. Choose your skin under Appearance in Settings."
                     } else {
-                        "Choose your skin next in Appearance. Use Apply to save these preferences."
+                        "Choose your skin next in Appearance."
                     },
                 );
             }

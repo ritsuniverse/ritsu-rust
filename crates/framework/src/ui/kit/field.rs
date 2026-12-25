@@ -14,6 +14,7 @@ pub struct Field<'a> {
     size: f32,
     bare: bool,
     most: usize,
+    fill: Color32,
 }
 
 impl<'a> Field<'a> {
@@ -23,6 +24,7 @@ impl<'a> Field<'a> {
             size: 1.65,
             bare: false,
             most: usize::MAX,
+            fill: SURFACE,
         }
     }
 
@@ -38,6 +40,12 @@ impl<'a> Field<'a> {
         self
     }
 
+    /// Of its background, for one that sits on a panel.
+    pub const fn fill(mut self, fill: Color32) -> Self {
+        self.fill = fill;
+        self
+    }
+
     /// Letters that can be typed.
     pub const fn most(mut self, letters: usize) -> Self {
         self.most = letters;
@@ -45,7 +53,7 @@ impl<'a> Field<'a> {
     }
 
     pub fn show(self, ui: &mut Ui, id: Id, rect: Rect, u: f32, text: &mut String) -> Response {
-        let shape = Panel::new(SURFACE).rounded(0.8 * u);
+        let shape = Panel::new(self.fill).rounded(0.8 * u);
         let inner = if self.bare {
             rect
         } else {
@@ -57,7 +65,7 @@ impl<'a> Field<'a> {
         // egui sends a click under the letters to the end of the text. It only
         // gets their line, and the rest of the field finds the nearest letter.
         let around = ui
-            .interact(rect, id.with("around"), Sense::click())
+            .interact(rect, id.with("around"), Sense::CLICK)
             .on_hover_cursor(CursorIcon::Text);
         let line = Rect::from_center_size(
             inner.center(),

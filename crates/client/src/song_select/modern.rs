@@ -550,7 +550,7 @@ impl Client {
                 *action = Action::RefreshLazer;
             } else {
                 self.open_settings(view.settings);
-                self.select_settings_category("Library");
+                self.select_settings_category("library");
             }
         }
         if Cmd::QueueAdd.once(ctx) && !self.song.empty {

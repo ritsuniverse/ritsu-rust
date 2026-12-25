@@ -275,7 +275,7 @@ impl Client {
         };
         row.words = "play queue file attente".into();
 
-        let twitch = &self.settings.twitch;
+        let twitch = &self.settings.host.twitch;
         if !twitch.connection.is_empty() {
             let row = all.add(
                 "go:requests",

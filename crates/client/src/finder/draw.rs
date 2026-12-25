@@ -497,45 +497,7 @@ impl View<'_> {
 
     /// With the letters that matched in gold.
     fn text(&self, p: &egui::Painter, label: Label, region: Region, text: &str) -> Rect {
-        let parts = matched(text, self.marked);
-        if parts.is_empty() {
-            return label.paint(p, region, Align2::LEFT_CENTER, text);
-        }
-        let gold = label.ink(GOLD);
-        let left = region.rect.left();
-        let x = |at: usize| left + label.measure(p.ctx(), &text[..at]).x;
-        let part = |from: f32, to: f32, label: Label| {
-            let clip = region.rect.with_min_x(from).with_max_x(to);
-            let p = p.with_clip_rect(p.clip_rect().intersect(clip));
-            label.paint(&p, region, Align2::LEFT_CENTER, text)
-        };
-        // The same line each time, seen through one window after the other.
-        let mut from = region.rect.left() - 1.;
-        for found in parts {
-            let (start, end) = (x(found.start), x(found.end));
-            if start > region.rect.right() {
-                break;
-            }
-            if start > from {
-                part(from, start, label);
-            }
-            let bounds = part(start, end, gold);
-            let end = end.min(region.rect.right());
-            let y = region.rect.center().y + label.line_height() * 0.42;
-            let under = Rect::from_min_max(
-                pos2(start, y),
-                pos2(end, y + (label.line_height() * 0.07).max(1.)),
-            );
-            if bounds.is_positive() {
-                p.rect_filled(under, 0., GOLD);
-            }
-            from = end;
-        }
-        if from < region.rect.right() {
-            part(from, region.rect.right() + 1., label);
-        }
-        let width = label.measure(p.ctx(), text).x.min(region.rect.width());
-        region.rect.with_max_x(left + width)
+        marked(p, label, region, text, self.marked)
     }
 
     fn icon(&mut self, p: &egui::Painter, at: Pos2, icon: Icon) {
@@ -606,4 +568,53 @@ fn draw_graph(p: &egui::Painter, area: Rect, u: f32, graph: &Graph) {
         );
         p.add(Shape::line(points, Stroke::new(0.18 * u, color)));
     }
+}
+
+/// A text on one line with what these words found in it in gold.
+pub(crate) fn marked(
+    p: &egui::Painter,
+    label: Label,
+    region: Region,
+    text: &str,
+    words: &[String],
+) -> Rect {
+    let parts = matched(text, words);
+    if parts.is_empty() {
+        return label.paint(p, region, Align2::LEFT_CENTER, text);
+    }
+    let gold = label.ink(GOLD);
+    let left = region.rect.left();
+    let x = |at: usize| left + label.measure(p.ctx(), &text[..at]).x;
+    let part = |from: f32, to: f32, label: Label| {
+        let clip = region.rect.with_min_x(from).with_max_x(to);
+        let p = p.with_clip_rect(p.clip_rect().intersect(clip));
+        label.paint(&p, region, Align2::LEFT_CENTER, text)
+    };
+    // The same line each time, seen through one window after the other.
+    let mut from = region.rect.left() - 1.;
+    for found in parts {
+        let (start, end) = (x(found.start), x(found.end));
+        if start > region.rect.right() {
+            break;
+        }
+        if start > from {
+            part(from, start, label);
+        }
+        let bounds = part(start, end, gold);
+        let end = end.min(region.rect.right());
+        let y = region.rect.center().y + label.line_height() * 0.42;
+        let under = Rect::from_min_max(
+            pos2(start, y),
+            pos2(end, y + (label.line_height() * 0.07).max(1.)),
+        );
+        if bounds.is_positive() {
+            p.rect_filled(under, 0., GOLD);
+        }
+        from = end;
+    }
+    if from < region.rect.right() {
+        part(from, region.rect.right() + 1., label);
+    }
+    let width = label.measure(p.ctx(), text).x.min(region.rect.width());
+    region.rect.with_max_x(left + width)
 }

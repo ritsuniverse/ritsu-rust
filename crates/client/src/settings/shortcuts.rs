@@ -1,16 +1,20 @@
 //! Context-specific keyboard commands. Only overrides are saved, by stable name.
-use super::{part, subpart};
-use crate::theme::*;
-use egui::{Context, Event, InputState, Key, Modifiers, Ui};
+use super::keys::Bind;
+use egui::{Context, Event, InputState, Key, Modifiers};
 use ritsu_contracts::Settings;
 use ritsu_framework::keyboard;
+use ritsu_lang::tr;
 
 macro_rules! commands {
     ($($id:ident,$section:literal,$label:literal,$scope:literal,$key:ident,$mods:literal;)*) => {
         #[derive(Clone,Copy,Debug,PartialEq,Eq)]
         pub enum Command { $($id,)* }
-        const ALL:&[Command]=&[$(Command::$id,)*];
+        pub(super) const ALL:&[Command]=&[$(Command::$id,)*];
         impl Command {
+            /// In the language of the player.
+            pub fn name(self)->&'static str{
+                match self { $(Self::$id=>tr(concat!("keys.",stringify!($id))),)* }
+            }
             fn spec(self)->(&'static str,&'static str,&'static str,u8,Chord){
                 match self { $(Self::$id=>(stringify!($id),$section,$label,$scope,Chord(Key::$key,$mods)),)* }
             }
@@ -114,7 +118,21 @@ pub struct Chord(Key, u8);
 fn flags(m: Modifiers) -> u8 {
     u8::from(m.ctrl || m.command) | (u8::from(m.shift) << 1) | (u8::from(m.alt) << 2)
 }
+
+/// Why a key cannot be used here.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Clash {
+    /// Ritsu keeps it. A text says for what.
+    Never(&'static str),
+    Command(Command, Chord),
+    /// A hit or a column of a mode.
+    Key(Bind, u16),
+}
+
 impl Chord {
+    pub(super) fn new(key: Key, modifiers: Modifiers) -> Self {
+        Self(key, flags(modifiers))
+    }
     pub fn conflicts_with(self, keys: &[u16]) -> bool {
         keyboard::fallback(self.0).is_some_and(|k| keys.contains(&k))
     }
@@ -157,6 +175,12 @@ impl Chord {
 }
 
 impl Command {
+    pub(super) fn section(self) -> &'static str {
+        self.spec().1
+    }
+    pub(super) fn changed(self, s: &Settings) -> bool {
+        s.shortcuts.contains_key(self.spec().0)
+    }
     pub(crate) fn original_key(self) -> Key {
         self.spec().4.0
     }
@@ -269,19 +293,19 @@ pub fn install(ctx: &Context, s: &Settings) {
     });
 }
 
-fn check(s: &Settings, cmd: Command, chord: Chord) -> Result<(), &'static str> {
+fn check(s: &Settings, cmd: Command, chord: Chord) -> Result<(), Clash> {
     if (chord.0 == Key::Escape && cmd != Command::Pause) || (chord.0 == Key::F4 && chord.1 & 4 != 0)
     {
-        return Err("Reserved for Back or closing the window.");
+        return Err(Clash::Never("set.keys.for_back"));
     }
     if cmd.spec().3 == 128 && chord.1 & 2 != 0 {
-        return Err("Shift is reserved for temporary replay speed.");
+        return Err(Clash::Never("set.keys.for_speed"));
     }
     if cmd.nudges() && chord.1 & 2 != 0 {
-        return Err("Shift is reserved for larger steps.");
+        return Err(Clash::Never("set.keys.for_steps"));
     }
     if cmd.spec().3 & 8 != 0 && keyboard::fallback(chord.0).is_some_and(|k| s.keys.contains(&k)) {
-        return Err("Already assigned to a hit.");
+        return Err(Clash::Never("set.keys.for_hits"));
     }
     for &other in ALL {
         if other == cmd || !other.overlap(cmd) {
@@ -293,7 +317,7 @@ fn check(s: &Settings, cmd: Command, chord: Chord) -> Result<(), &'static str> {
                 && existing.0 == chord.0
                 && existing.1 ^ chord.1 == 2
         {
-            return Err(other.spec().2);
+            return Err(Clash::Command(other, chord));
         }
     }
     Ok(())
@@ -303,146 +327,53 @@ pub fn validate(s: &Settings) -> Result<(), String> {
         let id = cmd.spec().0;
         if let Some(value) = s.shortcuts.get(id) {
             let chord = Chord::parse(value).ok_or_else(|| format!("Invalid shortcut for {id}"))?;
-            check(s, cmd, chord).map_err(|why| format!("Shortcut conflict for {id} · {why}"))?;
+            check(s, cmd, chord).map_err(|why| {
+                let why = match why {
+                    Clash::Never(text) => tr(text),
+                    Clash::Command(other, _) => other.name(),
+                    Clash::Key(..) => "",
+                };
+                format!("Shortcut conflict for {id} · {why}")
+            })?;
         }
     }
     Ok(())
 }
-pub(super) fn check_hit(s: &Settings, index: usize, code: u16) -> Result<u16, &'static str> {
+
+fn put(s: &mut Settings, cmd: Command, chord: Chord) {
+    if chord == cmd.default_for(s) {
+        s.shortcuts.remove(cmd.spec().0);
+    } else {
+        s.shortcuts.insert(cmd.spec().0.into(), chord.label());
+    }
+}
+pub(super) fn bind(s: &mut Settings, cmd: Command, chord: Chord) -> Result<(), Clash> {
+    check(s, cmd, chord)?;
+    put(s, cmd, chord);
+    Ok(())
+}
+pub(super) fn reset(s: &mut Settings, cmd: Command) -> Result<(), Clash> {
     let mut next = s.clone();
-    next.keys[index] = code;
-    validate(&next).map_err(|_| "Conflict with a gameplay shortcut.")?;
-    Ok(code)
+    next.shortcuts.remove(cmd.spec().0);
+    check(&next, cmd, cmd.binding(&next))?;
+    *s = next;
+    Ok(())
 }
-
-pub(super) fn capture(
-    ctx: &Context,
+/// Each command takes the key of the other, unless one of them cannot.
+pub(super) fn swap(
     s: &mut Settings,
-    binding: &mut Option<usize>,
-    error: &mut Option<&'static str>,
-) {
-    let Some(cmd) = binding.and_then(|n| ALL.get(n - 2)).copied() else {
-        return;
-    };
-    if !ctx.input(|i| i.focused) {
-        *binding = None;
-        *error = None;
-        return;
-    }
-    let chord = ctx.input_mut(|input| {
-        let chord = input.events.iter().find_map(|e| match e {
-            Event::Key {
-                key,
-                pressed: true,
-                repeat: false,
-                modifiers,
-                ..
-            } => Some(Chord(*key, flags(*modifiers))),
-            _ => None,
-        });
-        input.events.retain(|e| {
-            !matches!(
-                e,
-                Event::Key { .. } | Event::Text(_) | Event::Paste(_) | Event::Copy | Event::Cut
-            )
-        });
-        chord
-    });
-    let Some(chord) = chord else { return };
-    if chord.0 != Key::Escape {
-        if let Err(why) = check(s, cmd, chord) {
-            *error = Some(why);
-            return;
-        }
-        if chord == cmd.default_for(s) {
-            s.shortcuts.remove(cmd.spec().0);
-        } else {
-            s.shortcuts.insert(cmd.spec().0.into(), chord.label());
-        }
-    }
-    *binding = None;
-    *error = None;
-}
-
-fn matches(cmd: Command, query: &str) -> bool {
-    let (_, group, label, _, _) = cmd.spec();
-    query.split_whitespace().all(|word| {
-        group.to_ascii_lowercase().contains(word) || label.to_ascii_lowercase().contains(word)
-    })
-}
-
-pub(super) fn searchable(query: &str) -> bool {
-    !query.is_empty() && ALL.iter().any(|&cmd| matches(cmd, query))
-}
-
-pub(super) fn show(
-    query: &str,
-    ui: &mut Ui,
-    s: &mut Settings,
-    binding: &mut Option<usize>,
-    error: &mut Option<&'static str>,
-) {
-    part(ui, "Keyboard shortcuts", |ui| {
-        ui.colored_label(
-            SECONDARY,
-            "Click a shortcut, then press a key combination. Escape cancels.",
-        );
-        let mut section = "";
-        for (index, &cmd) in ALL.iter().enumerate() {
-            if !matches(cmd, query) {
-                continue;
-            }
-            let (id, group, label, _, _) = cmd.spec();
-            if group != section {
-                section = group;
-                ui.add_space(12.);
-                subpart(ui, group);
-            }
-            let selected = *binding == Some(index + 2);
-            let custom = s.shortcuts.contains_key(id);
-            ui.push_id(id, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(if custom { PINK } else { TEXT }, label);
-                    let name = if selected {
-                        "Press a key…".into()
-                    } else {
-                        cmd.binding(s).label()
-                    };
-                    if ui
-                        .add_sized([128., 30.], egui::Button::new(name).selected(selected))
-                        .clicked()
-                    {
-                        ui.memory_mut(|m| m.stop_text_input());
-                        *binding = if selected { None } else { Some(index + 2) };
-                        *error = None;
-                    }
-                    if custom
-                        && ui
-                            .small_button("Reset")
-                            .on_hover_text(cmd.default_for(s).label())
-                            .clicked()
-                    {
-                        if let Err(why) = check(s, cmd, cmd.default_for(s)) {
-                            *error = Some(why);
-                            *binding = Some(index + 2);
-                        } else {
-                            s.shortcuts.remove(id);
-                            *error = None;
-                            *binding = None;
-                        }
-                    }
-                });
-                if selected && let Some(message) = *error {
-                    ui.colored_label(PINK, format!("Conflict · {message}"));
-                }
-            });
-        }
-        if !s.shortcuts.is_empty() && ui.button("Reset all shortcuts").clicked() {
-            s.shortcuts.clear();
-            *binding = None;
-            *error = None;
-        }
-    });
+    cmd: Command,
+    other: Command,
+    chord: Chord,
+) -> Result<(), Clash> {
+    let mine = cmd.binding(s);
+    let mut next = s.clone();
+    put(&mut next, other, mine);
+    put(&mut next, cmd, chord);
+    check(&next, cmd, chord)?;
+    check(&next, other, mine)?;
+    *s = next;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -480,44 +411,22 @@ mod tests {
         assert!(check(&s, Command::Stats, Chord(Key::F4, 4)).is_err());
         assert!(check(&s, Command::Save, Chord(Key::ArrowUp, 2)).is_err());
         s.shortcuts.insert("Pause".into(), "Ctrl+U".into());
-        assert!(check_hit(&s, 0, 85).is_err());
         let next: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(Command::Pause.binding(&next), Chord(Key::U, 1));
     }
     #[test]
-    fn capture_is_exclusive_and_escape_cancels() {
-        let ctx = Context::default();
+    fn two_commands_swap_their_keys() {
         let mut s = Settings::default();
-        let mut error = None;
-        let mut binding = Some(Command::Mods as usize + 2);
-        for key in [Key::F2, Key::F7, Key::Escape, Key::F12] {
-            if key == Key::F12 {
-                binding = Some(Command::Mods as usize + 2);
-            }
-            let raw = egui::RawInput {
-                events: vec![Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: Modifiers::NONE,
-                }],
-                ..Default::default()
-            };
-            let _ = ctx.run(raw, |ctx| {
-                capture(ctx, &mut s, &mut binding, &mut error);
-                assert!(!ctx.input(|i| i.key_pressed(key)));
-            });
-            assert_eq!(error.is_some(), matches!(key, Key::F2 | Key::F7));
-            assert_eq!(binding.is_some(), matches!(key, Key::F2 | Key::F7));
-            install(&ctx, &s);
-            assert_eq!(
-                Command::Mods.active(&ctx).0,
-                if key == Key::F12 { key } else { Key::F1 }
-            );
-        }
-        s.shortcuts.clear();
-        install(&ctx, &s);
-        assert_eq!(Command::Mods.active(&ctx).0, Key::F1);
+        let (mods, random) = (Command::Mods.binding(&s), Command::Random.binding(&s));
+        let clash = bind(&mut s, Command::Mods, random);
+        assert_eq!(clash, Err(Clash::Command(Command::Random, random)));
+        swap(&mut s, Command::Mods, Command::Random, random).unwrap();
+        assert_eq!(Command::Mods.binding(&s), random);
+        assert_eq!(Command::Random.binding(&s), mods);
+        assert_eq!(validate(&s), Ok(()));
+        // Its usual key belongs to the other one for now.
+        assert!(reset(&mut s, Command::Mods).is_err());
+        swap(&mut s, Command::Mods, Command::Random, mods).unwrap();
+        assert!(s.shortcuts.is_empty());
     }
 }

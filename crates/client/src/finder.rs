@@ -11,6 +11,7 @@ mod tests;
 mod words;
 
 pub use crate::results::grouped;
+pub(crate) use draw::marked;
 pub use index::{Do, difficulty};
 use rank::{Folded, Query};
 use ritsu_contracts::{
@@ -20,6 +21,7 @@ use ritsu_contracts::{
 use ritsu_framework::ui::drawing::{self, Drawing};
 use ritsu_lang::{count, fill, tr};
 pub use words::fold;
+pub(crate) use words::same;
 
 /// Rows of an answer drawn at once.
 const MOST: usize = 60;

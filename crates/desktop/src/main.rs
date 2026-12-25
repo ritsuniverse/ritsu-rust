@@ -424,9 +424,8 @@ impl App {
                 }
                 if matches!(action, Action::Speedrun) {
                     if !self.ui.can_leave_preferences(&self.settings) {
-                        self.ui.settings_message(
-                            "Apply or cancel settings before starting a speedrun.".into(),
-                        );
+                        self.ui
+                            .settings_message("Your last change is being saved. Try again.".into());
                         return Ok(());
                     }
                     self.open_speedrun();
@@ -452,7 +451,6 @@ impl App {
                 settings::apply(&s, audio);
                 self.monitor.reset_mode();
                 self.settings = s;
-                self.ui.note("Settings saved".into());
                 self.debounce = live::KeyDebounce::default();
                 self.error = None;
             }
@@ -1475,6 +1473,7 @@ mod mods_check;
 mod queue_check;
 mod screen_check;
 mod select_check;
+mod settings_check;
 mod song_check;
 fn main() -> Result<(), String> {
     let mut launch_args = std::env::args_os().skip(1);
@@ -1511,6 +1510,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-queue") {
         return queue_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-settings") {
+        return settings_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );
