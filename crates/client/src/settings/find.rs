@@ -539,7 +539,7 @@ const PAGES: &[(Category, &[Part])] = &[
 fn icon(page: Category) -> Drawing {
     use Category::*;
     match page {
-        General | Online => drawing::GEAR,
+        General => drawing::GEAR,
         Library => drawing::FOLDER,
         Profiles => drawing::USER,
         Twitch => drawing::CHAT,

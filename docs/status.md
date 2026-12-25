@@ -2,6 +2,15 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Tri des réglages grisés · 25 décembre 2026
+
+> Auteur : claude
+
+- 27 lignes grisées retirées sur 94, tri validé par Nathan : la page Online, les réglages propres au client C#, l’écran tactile et trois lignes sans usage. Aucun réglage actif n’est touché.
+- Les 67 autres restent grisées jusqu’à leur étape. Liste et étapes dans [la carte des paramètres](settings-parity.md#étape-prévue-pour-chaque-ligne).
+- 829 tests réussis, 14 ignorés, Clippy strict et format validés. Panneau non revu en capture.
+- Skins d’osu!lazer validés par Nathan.
+
 ## 4.2 · Recherche Ctrl+K · 25 décembre 2026
 
 > Auteur : claude

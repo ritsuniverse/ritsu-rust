@@ -17,7 +17,6 @@ enum Category {
     Menus,
     Audio,
     Display,
-    Online,
     Maintenance,
     Debug,
 }
@@ -38,7 +37,6 @@ impl Category {
         Self::Menus,
         Self::Audio,
         Self::Display,
-        Self::Online,
         Self::Maintenance,
         Self::Debug,
     ];
@@ -70,7 +68,6 @@ impl Category {
                 "lazer data source folder beatmaps open ritsu folder extracted downloads beatmap import files osr orr osz osu osk catalogue torii hinai video explicit content search results",
                 &[
                     ("Data folders", &["Change folder location..."]),
-                    ("Downloads", &["Automatically download missing beatmaps"]),
                 ],
             ),
             Self::Profiles => (
@@ -94,7 +91,6 @@ impl Category {
                             "Delete profiles without asking. Keeps their scores",
                             "Delete profiles without asking WITH their scores",
                             "Remove scores for beatmaps that can't be calculated",
-                            "Remove every play dated before the year 2000",
                         ],
                     ),
                 ],
@@ -116,7 +112,6 @@ impl Category {
                         &[
                             "Joystick deadzone threshold",
                             "Pen sensitivity",
-                            "Disable taps during gameplay",
                         ],
                     ),
                 ],
@@ -139,7 +134,6 @@ impl Category {
                     (
                         "Input",
                         &[
-                            "Show gameplay cursor during touch input",
                             "Disable Windows key during gameplay",
                         ],
                     ),
@@ -162,7 +156,7 @@ impl Category {
                 "GAME",
                 "osu!taiko",
                 "taiko gameplay hit animations rate-adjusted key bindings keyboard rim centre",
-                &[("Gameplay", &["Touch control scheme"])],
+                &[],
             ),
             Self::Catch => (
                 "GAME",
@@ -174,7 +168,7 @@ impl Category {
                 "GAME",
                 "osu!mania",
                 "mania gameplay scrolling direction scroll speed timing-based note colouring key bindings keyboard columns",
-                &[("Gameplay", &["Touch overlay"])],
+                &[],
             ),
             Self::Appearance => (
                 "LOOK & SOUND",
@@ -241,8 +235,6 @@ impl Category {
                     (
                         "Devices",
                         &[
-                            "Low-latency audio (Oboe)",
-                            "Use legacy audio mode",
                             "Exclusive audio device access",
                         ],
                     ),
@@ -255,49 +247,17 @@ impl Category {
                 "Graphics",
                 "screen scaling horizontal vertical scale position display renderer wgpu vulkan directx 11 directx 12 screen mode fullscreen performance frame limiter precise fps vertical sync vsync show latency counter v2 resolution ui scaling minimise on focus loss playfield layout scale horizontal vertical position",
                 &[
-                    ("Layout", &["Display", "Shrink game to safe area"]),
+                    ("Layout", &["Display"]),
                     (
                         "Renderer",
                         &[
                             "Input/audio thread rate",
-                            "Threading mode",
-                            "Override frame rate warnings",
-                            "Force SDL3",
                         ],
                     ),
                     ("Video playback", &["Use hardware acceleration"]),
                     (
                         "Screenshots",
                         &["Screenshot format", "Show menu cursor in screenshots"],
-                    ),
-                ],
-            ),
-            Self::Online => (
-                "SYSTEM",
-                "Online",
-                "",
-                &[
-                    (
-                        "Alerts and privacy",
-                        &[
-                            "Notify on friend presence changes",
-                            "Notify on mentions",
-                            "Notify on private messages",
-                            "Allow private messages from friends only",
-                            "Hide country flags",
-                            "External link warning",
-                        ],
-                    ),
-                    ("Integration", &["Discord Rich Presence"]),
-                    (
-                        "Torii",
-                        &[
-                            "Show user auras",
-                            "My equipped aura",
-                            "Show server pulse on toolbar",
-                            "Show NSFW profile media",
-                            "Generate new briefing",
-                        ],
                     ),
                 ],
             ),
@@ -326,14 +286,10 @@ impl Category {
                 "Debug",
                 "compare renderers benchmark replay vulkan dx12 directx frame profiler capture start continuous recording stop open profiles folder spikes gpu nvidia power temperature clocks",
                 &[
-                    ("Memory", &["Clear all caches", "GC mode"]),
-                    (
-                        "Interface inspector",
-                        &["Open interface inspector (Ctrl+F1)"],
-                    ),
+                    ("Memory", &["Clear all caches"]),
                     (
                         "Rendering",
-                        &["Bypass front-to-back render pass", "Show log overlay"],
+                        &["Show log overlay"],
                     ),
                 ],
             ),

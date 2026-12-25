@@ -76,7 +76,7 @@ impl SettingsPanel {
         if let Some(c) = Category::ALL
             .iter()
             .copied()
-            .find(|c| overlay::visible(*c, "") && c.title().eq_ignore_ascii_case(label))
+            .find(|c| c.title().eq_ignore_ascii_case(label))
         {
             self.binding = None;
             self.binding_error = None;
@@ -228,11 +228,8 @@ impl SettingsPanel {
                     _ => input,
                 };
                 let previous = self.category;
-                let first = Category::ALL
-                    .iter()
-                    .copied()
-                    .find(|&c| overlay::visible(c, &query));
-                if !overlay::visible(self.category, &query)
+                let first = Category::ALL.iter().copied().find(|c| c.matches(&query));
+                if !self.category.matches(&query)
                     && let Some(next) = first
                 {
                     self.category = next;
@@ -408,7 +405,6 @@ impl SettingsPanel {
                                     self.appearance.cancel();
                                 }
                             }
-                            _ => {}
                         }
                     }
                     // Appearance shows it below the skin actions.
