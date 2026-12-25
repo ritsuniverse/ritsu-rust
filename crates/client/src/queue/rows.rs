@@ -1,6 +1,8 @@
 //! The queued difficulties in order. A row is dragged to its new place while
 //! the others make room.
-use super::panel::{Ask, Facts, Frame, Look, badge, badge_width, difficulty, icon, line, who};
+use super::panel::{
+    Ask, Facts, Frame, Look, badge, badge_width, chips, difficulty, icon, line, who,
+};
 use super::*;
 use egui::{Align2, Color32, CursorIcon, PointerButton, Ui, Vec2, pos2, vec2};
 use ritsu_framework::ui::{
@@ -291,10 +293,15 @@ impl Row<'_> {
             None if label.is_empty() => ritsu_lang::tr("queue.unknown"),
             None => label,
         };
-        line(&p, at, right, title, name);
+        let from = x + 0.45 * (right - x);
+        let left = match map {
+            Some(_) => chips(&p, pos2(right, at.y), from, u, self.facts.mods(i)),
+            None => right,
+        };
+        line(&p, at, left, title, name);
         at.y += 2.5 * u;
         match map {
-            Some(map) => difficulty(&p, at, right, u, map),
+            Some(map) => difficulty(&p, at, right, u, map, self.facts.stars(i)),
             None => {
                 let label = Label::new(1.5 * u, RED);
                 line(&p, at, right, label, ritsu_lang::tr("queue.missing"));
@@ -329,6 +336,10 @@ fn menu(ui: &Ui, u: f32, look: &mut Look, facts: &Facts<'_>) -> Option<Ask> {
         }
         let show = Entry::new(tr("queue.show_map"), drawing::LIST);
         entries.push((show, Command::Reveal(row)));
+        if *facts.mods(row) != facts.now {
+            let mods = Entry::new(tr("queue.use_mods"), drawing::MODS);
+            entries.push((mods, Command::Mods(row)));
+        }
     }
     let remove = Entry::new(tr("queue.remove"), drawing::CROSS).danger();
     entries.push((remove, Command::Remove(row)));

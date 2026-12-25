@@ -8,12 +8,14 @@
 
 - Panneau repris du client C# (`RitsuQueuePanel`) et de l’aperçu validé, en anglais et en français. Il remplace l’ancienne fenêtre partout, modèle Stable compris. L’écran derrière reste utilisable : flèches et Entrée continuent à choisir et lancer une map.
 - `client/src/queue.rs` le relie aux écrans, `queue/panel.rs` place et dessine ses parties, `queue/rows.rs` les lignes et leur déplacement. `desktop/src/queue.rs` garde la file, avec le titre et le spectateur de chaque difficulté.
+- Mods par difficulté, demandés par Nathan, avec les étoiles qui vont avec, calculées dans un fil à part quand la file est ouverte : gardés à l’ajout, affichés, enregistrés avec les listes et appliqués au lancement, dans les quatre modes. Une ancienne liste prend les mods du moment. `play_mode_with` dans `mode_browser.rs` lance avec d’autres mods sans attendre le recalcul de la liste.
+- Ligne Twitch toujours visible, demandée par Nathan : interrupteur, état, chaîne, accès aux réglages. Coupée par défaut, elle ne se connecte à rien.
 - Une difficulté absente du mode ou de la bibliothèque garde son titre et sa place. Start queue la saute.
 - « Play next » au clic droit dans la liste, Ctrl+Q et Ctrl+Maj+Q, modifiables. Les listes enregistrées de l’ancienne fenêtre sont conservées, sous le bouton ⋯ : ce bouton n’est pas dans l’aperçu.
 - Le bouton Open ou Closed des demandes Twitch est enregistré dans le profil. Une difficulté acceptée garde le nom du spectateur.
 - Comparé à l’œil et aux mesures de l’aperçu avec `--self-test-queue` : Vulkan en 1920 × 1080 et 1024 × 768, DX11 en 1920 × 1080, français et anglais. Médiane de 0,5 à 2,5 ms par image (RTX 3060 portable). Jamais joué à la main, demandes Twitch vues seulement avec des exemples.
 - Reste : ouvrir le panneau par-dessus Library et Get beatmaps, et y glisser une map, avec ces écrans en 4.5. Bouton « Next in the queue » des résultats en 4.4. Ajout automatique des demandes Twitch : absent du moteur Rust.
-- 989 tests réussis, 15 ignorés, Clippy strict et format validés.
+- 995 tests réussis, 15 ignorés, Clippy strict et format validés.
 
 ## 4.3 · Écran des mods · 25 décembre 2026
 

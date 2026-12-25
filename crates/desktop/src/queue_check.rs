@@ -1,11 +1,12 @@
 //! Capture the play queue over Song Select and the main menu.
 use super::screen_check::{click, mouse, point, press, send, Check, Stage};
 use egui::{Event, Id, Key, Modifiers, PointerButton, Pos2};
-use ritsu_contracts::{twitch, QueueAction};
+use ritsu_contracts::{profiles::PlayConfig, twitch, QueueAction};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 12] = [
+const STAGES: [Stage; 13] = [
     ("empty", 5000),
+    ("twitch-off", 700),
     ("filled", 1500),
     ("over", 900),
     ("drag", 900),
@@ -59,9 +60,23 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 super::settings::apply(&app.settings, &mut audio.lock().unwrap());
                 app.ui.open_queue();
             }
+            // Only for the pictures: nothing is saved and no chat is opened.
+            "twitch-off" => {
+                app.twitch.staged = true;
+                app.settings.twitch.channel = "some_channel".into();
+            }
             "filled" => {
-                let rows = [2, 5, 1, 7, 9, 11, 13, 4].map(&song).to_vec();
-                queue(app, QueueAction::AddMany(rows))?;
+                use ritsu_contracts::mods::{DT, HD, HR};
+                for (mods, rows) in [
+                    (HD | DT, vec![2, 5]),
+                    (0, vec![1, 7, 9]),
+                    (HD | HR, vec![11, 13, 4]),
+                ] {
+                    app.config = PlayConfig::standard(mods);
+                    let rows = rows.into_iter().map(&song).collect();
+                    queue(app, QueueAction::AddMany(rows))?;
+                }
+                app.config = PlayConfig::standard(HD);
                 app.queue.credit(&app.lib, song(5), "mochi_tan".into());
                 queue(app, QueueAction::Save("Evening".into()))?;
             }
@@ -83,6 +98,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             }
             "requests" => {
                 send(app, ctx, audio, escape());
+                app.settings.twitch.enabled = true;
                 app.ui.twitch_status(twitch::Status {
                     state: twitch::State::Connected,
                     connection: "Connected · #channel".into(),
@@ -94,6 +110,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 });
             }
             "running" => {
+                app.settings.twitch.enabled = false;
                 app.ui.twitch_status(twitch::Status::default());
                 app.queue.run_for_check();
             }

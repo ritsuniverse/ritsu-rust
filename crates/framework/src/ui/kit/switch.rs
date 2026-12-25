@@ -1,5 +1,5 @@
 use super::super::{
-    Panel,
+    Panel, Region,
     colors::*,
     cue::{self, Cue, Voice},
     motion, press,
@@ -13,6 +13,7 @@ pub struct Switch<'a> {
     name: &'a str,
     usual: Option<bool>,
     tip: &'a str,
+    bare: bool,
 }
 
 impl<'a> Switch<'a> {
@@ -21,7 +22,16 @@ impl<'a> Switch<'a> {
             name,
             usual: None,
             tip: "",
+            bare: false,
         }
+    }
+
+    /// Only the small shape, for a line that already names it. `rect` is
+    /// 4.8 × 2.2 units.
+    pub const fn bare() -> Self {
+        let mut switch = Self::new("");
+        switch.bare = true;
+        switch
     }
 
     /// Explains it after a short pause.
@@ -38,11 +48,16 @@ impl<'a> Switch<'a> {
 
     pub fn show(self, ui: &Ui, id: Id, rect: Rect, u: f32, value: &mut bool) -> bool {
         let before = *value;
-        let shape = Panel::new(SURFACE).rounded(0.8 * u);
+        let round = if self.bare { 1.1 } else { 0.8 };
+        let shape = Panel::new(SURFACE).rounded(round * u);
         let hit = press(ui, id, &shape, rect);
         cue::voice(ui.ctx(), id, Voice(Some(Cue::Hover), None));
         *value ^= hit.clicked;
-        let free = row(ui, id, rect, u, self.name);
+        let free = if self.bare {
+            Region::new(rect)
+        } else {
+            row(ui, id, rect, u, self.name)
+        };
         let track = free.anchor(Align2::RIGHT_CENTER, vec2(4.8, 2.2) * u);
         if let Some(usual) = self.usual
             && *value != usual

@@ -144,6 +144,8 @@ pub enum Command {
     Search(u64),
     /// Whether links of the chat are read. Remembered at once.
     Open(bool),
+    /// Whether the chat is read at all. Remembered at once.
+    Enable(bool),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

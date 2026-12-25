@@ -68,6 +68,9 @@ impl Browser {
     pub(super) fn source(&self) -> Option<&Source> {
         self.index.as_ref()?.get(self.selected)
     }
+    pub(super) fn row(&self, row: usize) -> Option<&Source> {
+        self.index.as_ref()?.get(row)
+    }
     /// Also while the same rows are worked out again with other mods.
     pub(super) fn current(&self) -> Option<&Source> {
         self.source().or(self.before.as_ref())
@@ -228,6 +231,32 @@ impl App {
         validate_native_rate(bits, rate)?;
         self.update_mode(bits, (rate != native_rate(bits)).then_some(rate));
         Ok(())
+    }
+    /// Plays the chosen row with these mods. The rows, still those of the
+    /// mods before, are worked out again after the play.
+    pub(super) fn play_mode_with(
+        &mut self,
+        bits: u32,
+        rate: f64,
+        audio: &mut Audio,
+    ) -> Result<(), String> {
+        use ritsu_contracts::mods::{native_rate, validate_native_rate};
+        validate_native_rate(bits, rate)?;
+        let Some(mode) = self.modes.mode else {
+            return Ok(());
+        };
+        let i = mode as usize;
+        let before = (self.modes.bits[i], self.modes.speeds[i]);
+        self.modes.bits[i] = bits;
+        self.modes.speeds[i] = (rate != native_rate(bits)).then_some(rate);
+        let played = self.mode_action(Action::Play, audio);
+        if played.is_err() {
+            (self.modes.bits[i], self.modes.speeds[i]) = before;
+        }
+        self.ui
+            .select_ruleset(mode, self.mode_bits(), mode_launch::mods(mode));
+        self.ui.set_mode_rate(self.mode_rate());
+        played
     }
     fn update_mode(&mut self, bits: u32, speed: Option<f64>) {
         let Some(mode) = self.modes.mode else { return };

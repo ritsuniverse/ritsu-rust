@@ -274,3 +274,5 @@ Un choix répété pendant qu’une liste se recalcule doit compter à chaque fo
 - Ligne qu’on déplace : garder le geste dans l’état de l’écran, comme `Drag` dans [rows.rs](../../../../crates/client/src/queue/rows.rs). Une ligne sortie de la vue n’existe plus pour egui. Déplacer aussi la copie locale au relâchement, desktop répond une image plus tard.
 - Un nouveau menu ne se voit qu’à la deuxième image, egui le mesure d’abord. En tenir compte dans un test.
 - Pour capturer un geste, `mouse` dans [screen_check.rs](../../../../crates/desktop/src/screen_check.rs) donne un événement par image. `send` ne suffit pas pour un bouton de souris tenu.
+- Interrupteur dans une ligne qui dit déjà son nom : `Switch::bare()`, dans un rectangle de 4,8 × 2,2 unités.
+- Dans une capture, ne rien connecter : `twitch.staged` coupe le chat et montre des demandes inventées.

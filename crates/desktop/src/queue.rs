@@ -1,9 +1,14 @@
 //! Local queue based on RitsuBeatmapQueue and OsuGame.RitsuLibrary (MIT).
 use super::*;
-use ritsu_contracts::{QueueAction as Cmd, QueueLabel};
+use ritsu_contracts::{
+    mods::validate_native_rate,
+    picked::Picked,
+    profiles::{PlayConfig, Ruleset},
+    QueueAction as Cmd, QueueLabel,
+};
 use ritsu_lang::{count, fill, tr};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub(crate) fn key(lib: &Library, i: usize) -> Option<String> {
     let file = lib.files.get(i)?;
@@ -30,6 +35,50 @@ pub(crate) fn key(lib: &Library, i: usize) -> Option<String> {
 struct Playlist {
     name: String,
     maps: Vec<String>,
+    /// Absent from the lists saved before the queue kept them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    mods: BTreeMap<String, Saved>,
+}
+
+/// A choice of mods on disk.
+#[derive(Clone, Serialize, Deserialize)]
+enum Saved {
+    Standard(PlayConfig),
+    Flags { mode: Ruleset, bits: u32, rate: f64 },
+}
+
+impl Saved {
+    fn new(picked: &Picked) -> Self {
+        match picked {
+            Picked::Standard(config) => Self::Standard(config.clone()),
+            &Picked::Flags {
+                mode, bits, rate, ..
+            } => Self::Flags { mode, bits, rate },
+        }
+    }
+    /// Nothing when this version cannot play them.
+    fn picked(&self) -> Option<Picked> {
+        match self {
+            Self::Standard(config) => {
+                config.validate().ok()?;
+                Some(Picked::Standard(config.clone()))
+            }
+            &Self::Flags { mode, bits, rate } => {
+                validate_native_rate(bits, rate).ok()?;
+                (mode != Ruleset::Osu).then(|| flags(mode, bits, rate))
+            }
+        }
+    }
+}
+
+fn flags(mode: Ruleset, bits: u32, rate: f64) -> Picked {
+    let all = crate::mode_launch::mods(mode);
+    Picked::Flags {
+        mode,
+        bits,
+        rate,
+        all,
+    }
 }
 
 #[derive(Default)]
@@ -44,6 +93,11 @@ pub(super) struct Store {
     read_error: Option<String>,
     dirty: bool,
     pending_advance: bool,
+    /// The current mods, which the difficulties to come will keep.
+    now: Option<Picked>,
+    /// Stars by difficulty, with the mods they are for. None: unreadable.
+    stars: HashMap<String, (Picked, Option<f64>)>,
+    pub(super) job: Option<crate::songs::Job>,
 }
 
 impl Store {
@@ -54,6 +108,28 @@ impl Store {
     pub(super) fn credit(&mut self, lib: &Library, row: usize, viewer: String) {
         if let Some(id) = key(lib, row).filter(|id| self.items.contains(id)) {
             self.labels.entry(id).or_default().viewer = Some(viewer);
+            self.dirty = true;
+        }
+    }
+    pub(super) fn rated(&mut self, id: String, mods: Picked, stars: Option<f64>) {
+        self.stars.insert(id, (mods, stars));
+        self.dirty = true;
+    }
+    /// The first difficulty whose stars with its own mods are not known.
+    pub(super) fn unrated(&self, now: &Picked) -> Option<(String, usize, Picked)> {
+        self.items.iter().find_map(|id| {
+            let mods = self.labels.get(id)?.mods.as_ref()?;
+            let known = self.stars.get(id).is_some_and(|(known, _)| known == mods);
+            if known || mods == now || mods.mode() != now.mode() {
+                return None;
+            }
+            Some((id.clone(), *self.by_key.get(id)?, mods.clone()))
+        })
+    }
+    /// Other mods than the current ones for a queued difficulty.
+    pub(super) fn keep(&mut self, lib: &Library, row: usize, mods: Picked) {
+        if let Some(id) = key(lib, row).filter(|id| self.items.contains(id)) {
+            self.labels.entry(id).or_default().mods = Some(mods);
             self.dirty = true;
         }
     }
@@ -86,8 +162,18 @@ impl Store {
     }
     fn insert(&mut self, keys: impl IntoIterator<Item = String>) {
         let mut seen: HashSet<_> = self.items.iter().cloned().collect();
-        self.items
-            .extend(keys.into_iter().filter(|k| seen.insert(k.clone())));
+        for id in keys.into_iter().filter(|k| seen.insert(k.clone())) {
+            self.join(&id);
+            self.items.push(id);
+        }
+    }
+    /// A new difficulty takes the current mods.
+    fn join(&mut self, id: &str) {
+        let label = QueueLabel {
+            mods: self.now.clone(),
+            ..QueueLabel::default()
+        };
+        self.labels.insert(id.to_owned(), label);
     }
     fn change(&mut self, cmd: Cmd, lib: &Library, selected: usize) -> Result<String, String> {
         let mut message = String::new();
@@ -98,6 +184,9 @@ impl Store {
                 let name = title(lib, row);
                 if self.items.first() == Some(&id) {
                     return Err(fill("queue.said_first", &[("name", &name)]));
+                }
+                if !self.items.contains(&id) {
+                    self.join(&id);
                 }
                 self.items.retain(|k| k != &id);
                 self.items.insert(0, id);
@@ -130,6 +219,9 @@ impl Store {
             Cmd::Remove(n) if n < self.items.len() => {
                 self.items.remove(n);
             }
+            Cmd::Mods(n) if n < self.items.len() => {
+                self.labels.entry(self.items[n].clone()).or_default().mods = self.now.clone();
+            }
             Cmd::Move(a, b) if a < self.items.len() && b < self.items.len() => {
                 let item = self.items.remove(a);
                 self.items.insert(b, item);
@@ -149,7 +241,14 @@ impl Store {
                     self.items.clear();
                     self.current = None;
                 }
-                self.insert(list.maps);
+                let mut new = list.maps;
+                new.retain(|id| !self.items.contains(id));
+                self.insert(new.iter().cloned());
+                for id in new {
+                    if let Some(mods) = list.mods.get(&id).and_then(Saved::picked) {
+                        self.labels.entry(id).or_default().mods = Some(mods);
+                    }
+                }
                 let missing = self
                     .items
                     .iter()
@@ -173,9 +272,14 @@ impl Store {
                     {
                         return Err("Queue a difficulty and enter a valid playlist name".into());
                     }
+                    let mods = self.items.iter().filter_map(|id| {
+                        let mods = self.labels.get(id)?.mods.as_ref()?;
+                        Some((id.clone(), Saved::new(mods)))
+                    });
                     let entry = Playlist {
                         name: name.into(),
                         maps: self.items.clone(),
+                        mods: mods.collect(),
                     };
                     if let Some(existing) = next.iter_mut().find(|p| p.name == name) {
                         *existing = entry;
@@ -237,6 +341,12 @@ impl App {
             let (items, playing) = (&q.items, &q.current);
             let queued: HashSet<_> = items.iter().chain(playing).collect();
             q.labels.retain(|id, _| queued.contains(id));
+            q.stars.retain(|id, _| queued.contains(id));
+            for (id, label) in &mut q.labels {
+                let known = q.stars.get(id);
+                let known = known.filter(|(mods, _)| label.mods.as_ref() == Some(mods));
+                label.stars = known.and_then(|known| known.1);
+            }
             for id in items {
                 if let Some(&row) = q.by_key.get(id) {
                     q.labels.entry(id.clone()).or_default().title = title(lib, row);
@@ -269,10 +379,14 @@ impl App {
         play: bool,
         audio: &mut Audio,
     ) -> Result<(), String> {
+        let label = self.queue.labels.get(&self.queue.items[n]);
+        let mods = label.and_then(|label| label.mods.clone());
         self.queue_action(Action::Select(index), audio)?;
         if play {
             self.ui.close_queue();
-            self.queue_action(Action::Play, audio)?;
+            self.play_queued(mods, audio)?;
+        } else if let Some(mods) = mods {
+            self.use_mods(mods, audio)?;
         }
         self.ui.reveal_difficulty(index);
         let id = self.queue.items.remove(n);
@@ -282,8 +396,44 @@ impl App {
         self.queue.dirty = true;
         Ok(())
     }
+    pub(super) fn picked(&self) -> Picked {
+        match self.modes.mode {
+            Some(mode) => flags(mode, self.mode_bits(), self.mode_rate()),
+            None => Picked::Standard(self.config.clone()),
+        }
+    }
+    /// The mods of a queued difficulty, unless they are for another mode.
+    fn use_mods(&mut self, mods: Picked, audio: &mut Audio) -> Result<(), String> {
+        let now = self.picked();
+        if mods == now || mods.mode() != now.mode() {
+            return Ok(());
+        }
+        let action = match mods {
+            Picked::Standard(config) => Action::ApplyMods(config),
+            Picked::Flags { bits, rate, .. } => Action::ModeMods(bits, rate),
+        };
+        self.queue_action(action, audio)
+    }
+    fn play_queued(&mut self, mods: Option<Picked>, audio: &mut Audio) -> Result<(), String> {
+        let Some(mods) = mods else {
+            return self.queue_action(Action::Play, audio);
+        };
+        match (mods, self.modes.mode) {
+            (
+                Picked::Flags {
+                    mode, bits, rate, ..
+                },
+                Some(now),
+            ) if mode == now => self.play_mode_with(bits, rate, audio),
+            (mods, _) => {
+                self.use_mods(mods, audio)?;
+                self.queue_action(Action::Play, audio)
+            }
+        }
+    }
     pub(super) fn queue_command(&mut self, cmd: Cmd, audio: &mut Audio) -> Result<(), String> {
         self.sync_queue();
+        self.queue.now = Some(self.picked());
         match cmd {
             Cmd::Reveal(n) => {
                 let index = self.queue.lookup(n)?;
@@ -370,6 +520,95 @@ mod tests {
         assert_eq!(app.queue.labels[&id].title, title(&app.lib, 1));
         app.queue_command(Cmd::Remove(0), &mut audio).unwrap();
         assert!(!app.queue.labels.contains_key(&id));
+    }
+    #[test]
+    fn each_queued_difficulty_is_played_with_its_own_mods() {
+        use ritsu_contracts::mods::{DT, HD, HR};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let mut audio = Audio::default();
+        let config = PlayConfig::standard;
+        app.config = config(HD | DT);
+        app.queue_command(Cmd::AddMany(vec![1]), &mut audio)
+            .unwrap();
+        app.config = config(HR);
+        app.queue_command(Cmd::AddMany(vec![0, 1]), &mut audio)
+            .unwrap();
+        app.config = config(0);
+        app.queue_command(Cmd::AddMany(vec![2]), &mut audio)
+            .unwrap();
+        // Looking at one changes nothing.
+        app.queue_command(Cmd::Reveal(0), &mut audio).unwrap();
+        assert_eq!(app.config, config(0));
+        app.queue_command(Cmd::Start, &mut audio).unwrap();
+        assert_eq!((app.selected, app.config.mods), (1, HD | DT));
+        app.command(Action::Back, &mut audio).unwrap();
+        app.screen = Screen::Results;
+        app.command(Action::Back, &mut audio).unwrap();
+        assert_eq!((app.selected, app.config.mods), (0, HR));
+        app.screen = Screen::Results;
+        app.command(Action::Back, &mut audio).unwrap();
+        assert_eq!((app.selected, app.config.mods), (2, 0));
+    }
+    #[test]
+    fn stars_follow_the_mods_of_each_queued_difficulty() {
+        use ritsu_contracts::mods::DT;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let mut audio = Audio::default();
+        app.ui.open_queue();
+        app.queue_command(Cmd::AddMany(vec![0]), &mut audio)
+            .unwrap();
+        app.config = PlayConfig::standard(DT);
+        app.queue_command(Cmd::AddMany(vec![1]), &mut audio)
+            .unwrap();
+        app.config = PlayConfig::standard(0);
+        let ctx = egui::Context::default();
+        let stars = |app: &App, n: usize| app.queue.labels[&app.queue.items[n]].stars;
+        let start = std::time::Instant::now();
+        while stars(&app, 1).is_none() {
+            app.queue_stars(&ctx);
+            app.sync_queue();
+            assert!(start.elapsed() < std::time::Duration::from_secs(30));
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(stars(&app, 0), None, "the library has them");
+        assert!(app.queue.unrated(&app.picked()).is_none());
+        let fast = stars(&app, 1).unwrap();
+        app.queue_command(Cmd::Mods(1), &mut audio).unwrap();
+        assert_eq!(stars(&app, 1), None, "not those of the former mods");
+        assert!(fast > 0.);
+    }
+    #[test]
+    fn mods_of_a_queue_are_saved_and_can_be_changed() {
+        use ritsu_contracts::mods::{HD, HR};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let mut audio = Audio::default();
+        let has = |app: &App, n: usize| {
+            let mods = app.queue.labels[&app.queue.items[n]].mods.clone();
+            mods.map_or(vec![], |mods| mods.codes())
+        };
+        app.config = PlayConfig::standard(HD);
+        app.queue_command(Cmd::AddMany(vec![0, 1]), &mut audio)
+            .unwrap();
+        app.config = PlayConfig::standard(HR);
+        app.queue_command(Cmd::Mods(1), &mut audio).unwrap();
+        app.queue_command(Cmd::Move(1, 0), &mut audio).unwrap();
+        assert_eq!((has(&app, 0), has(&app, 1)), (vec!["HR"], vec!["HD"]));
+        app.queue_command(Cmd::Save("Evening".into()), &mut audio)
+            .unwrap();
+        let mut again = App::new(dir.path().to_owned(), None).unwrap();
+        again.queue_command(Cmd::Load(0), &mut audio).unwrap();
+        assert_eq!((has(&again, 0), has(&again, 1)), (vec!["HR"], vec!["HD"]));
+        // One saved by an earlier version takes the current mods.
+        let path = app.lib.dir.join("playlists.json");
+        let maps = serde_json::to_string(&app.queue.items).unwrap();
+        std::fs::write(&path, format!(r#"[{{"name":"Old","maps":{maps}}}]"#)).unwrap();
+        let mut old = App::new(dir.path().to_owned(), None).unwrap();
+        old.config = PlayConfig::standard(HD | HR);
+        old.queue_command(Cmd::Load(0), &mut audio).unwrap();
+        assert_eq!(has(&old, 1), ["HR", "HD"]);
     }
     #[test]
     fn a_difficulty_is_queued_only_once() {
@@ -551,14 +790,26 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let mut app = App::new(dir.path().into(), None).unwrap();
             let mut audio = Audio::default();
-            app.queue_command(Cmd::Add, &mut audio).unwrap();
             app.selected = 1;
             app.switch_mode(mode).unwrap();
+            wait_for_rows(&mut app);
+            let hidden = ritsu_contracts::mods::HD;
+            app.set_mode_config(hidden, 1.).unwrap();
+            wait_for_rows(&mut app);
+            let first = app.lib.files[0].clone();
+            let row = |app: &App| {
+                let files = &app.browser_library().files;
+                files.iter().position(|p| *p == first).unwrap()
+            };
+            let cmd = Cmd::AddMany(vec![row(&app)]);
+            app.queue_command(cmd, &mut audio).unwrap();
+            app.set_mode_config(0, 1.).unwrap();
             wait_for_rows(&mut app);
             app.mode_action(Action::Queue(Cmd::Play(0)), &mut audio)
                 .unwrap();
             assert_eq!(app.selected, 1);
             assert!(app.queue.items.is_empty() && app.launch.is_none());
+            assert_eq!(app.mode_bits(), hidden, "with its own mods");
             assert_eq!(app.mania.is_some(), mode == Ruleset::Mania);
             assert_eq!(app.catch.is_some(), mode == Ruleset::Catch);
             assert_eq!(app.practice.is_some(), mode == Ruleset::Taiko);

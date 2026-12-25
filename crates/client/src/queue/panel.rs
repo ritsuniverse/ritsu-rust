@@ -1,15 +1,15 @@
 //! Where the parts of the panel go, and all of them but the rows.
 use super::*;
 use crate::{
-    map_panel::pill, presentation::lazer::star_ink, settings::shortcuts::Command as Cmd,
-    song_select::stats::time,
+    chips::Chips, map_panel::pill, presentation::lazer::star_ink,
+    settings::shortcuts::Command as Cmd, song_select::stats::time,
 };
 use egui::{Align2, Color32, Painter, Pos2, Ui, Vec2, pos2, vec2};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Press, Region, SLANT,
     colors::*,
     drawing::{self, Drawing},
-    kit::{self, Button, Entry, Field, Kind, Menu, Scroll},
+    kit::{self, Button, Entry, Field, Kind, Menu, Scroll, Switch},
     press, press_with,
 };
 use ritsu_lang::{count, fill};
@@ -23,6 +23,8 @@ const NAME_LIMIT: usize = 64;
 pub(super) enum Ask {
     Shut,
     Settings,
+    /// The settings, where the channel is missing.
+    Channel,
     Copy(String),
     Twitch(twitch::Command),
     Queue(Command),
@@ -39,8 +41,10 @@ pub(super) struct Facts<'a> {
     /// The difficulty Song Select is on.
     pub chosen: Option<(usize, &'a MapInfo)>,
     pub cover: Option<Cover>,
+    /// The mods Song Select has now.
+    pub now: Picked,
     pub twitch: &'a twitch::Status,
-    pub accepts: bool,
+    pub rules: &'a twitch::Settings,
     pub busy: bool,
 }
 
@@ -51,8 +55,18 @@ impl<'a> Facts<'a> {
     pub fn viewer(&self, index: usize) -> Option<&'a str> {
         self.labels.get(index)?.viewer.as_deref()
     }
-    fn asked(&self) -> bool {
-        self.twitch.state != twitch::State::Off || !self.twitch.requests.is_empty()
+    /// The mods it will be played with.
+    pub fn mods(&self, index: usize) -> &Picked {
+        let own = self.labels.get(index).and_then(|l| l.mods.as_ref());
+        own.filter(|mods| mods.mode() == self.now.mode())
+            .unwrap_or(&self.now)
+    }
+    /// With these mods. The library only has those of the current ones.
+    pub fn stars(&self, index: usize) -> Option<f64> {
+        if *self.mods(index) == self.now {
+            return Some(self.map(index)?.difficulty?.stars);
+        }
+        self.labels.get(index)?.stars
     }
 }
 
@@ -84,7 +98,7 @@ pub(super) struct Frame {
     pub panel: Rect,
     head: Rect,
     card: Option<Rect>,
-    twitch: Option<(Rect, Rect)>,
+    twitch: (Rect, Option<Rect>),
     next: Rect,
     pub list: Rect,
     start: Rect,
@@ -112,11 +126,11 @@ impl Frame {
             let height = if facts.chosen.is_some() { 16.8 } else { 2.2 };
             take(3.6, height)
         });
-        let twitch = facts.asked().then(|| {
-            let rows = facts.twitch.requests.len().min(2) as f32;
-            let height = if rows == 0. { 2.2 } else { rows * 6.7 - 0.7 };
-            (take(1.3, 3.), take(0.5, height))
-        });
+        let title = take(1.3, 3.);
+        let rows = facts.twitch.requests.len().min(2) as f32;
+        let height = if rows == 0. { 2.2 } else { rows * 6.7 - 0.7 };
+        let shown = facts.rules.enabled || rows > 0.;
+        let twitch = (title, shown.then(|| take(0.5, height)));
         let next = take(1.3, if look.naming.is_some() { 3.6 } else { 3. });
         let start = Rect::from_min_max(
             pos2(inner.left() + 0.8 * u, inner.bottom() - 5.4 * u),
@@ -155,8 +169,10 @@ pub(super) fn show(
     if let Some(rect) = frame.card {
         ask = card(ui, rect, u, facts).or(ask);
     }
-    if let Some((title, list)) = frame.twitch {
-        ask = requests(ui, title, list, u, facts).or(ask);
+    let (title, list) = frame.twitch;
+    ask = twitch_line(ui, title, u, facts).or(ask);
+    if let Some(list) = list {
+        ask = requests(ui, list, u, facts).or(ask);
     }
     ask = next(ui, frame, look, facts).or(ask);
     ask = if facts.items.is_empty() {
@@ -262,10 +278,17 @@ fn card(ui: &Ui, rect: Rect, u: f32, facts: &Facts<'_>) -> Option<Ask> {
         y -= 1.9 * u;
     }
     let soft = Label::new(1.6 * u, Color32::from_rgb(200, 196, 218));
-    line(p, pos2(start, y), end, soft, &map.artist);
+    let mods = place.map_or(&facts.now, |i| facts.mods(i));
+    let from = start + 0.4 * (end - start);
+    let stop = chips(p, pos2(end, y), from, u, mods);
+    line(p, pos2(start, y), stop, soft, &map.artist);
     let title = Label::new(2.1 * u, TEXT).bold();
     line(p, pos2(start, y - 2.3 * u), end, title, &map.title);
-    difficulty(p, pos2(start, art.bottom() + 2. * u), end, u, map);
+    let stars = match place {
+        Some(i) => facts.stars(i),
+        None => map.difficulty.map(|known| known.stars),
+    };
+    difficulty(p, pos2(start, art.bottom() + 2. * u), end, u, map, stars);
 
     let (start, end) = (left + 1.8 * u, rect.right() - 1.8 * u);
     let split = end - 0.42 * (end - start);
@@ -300,46 +323,72 @@ fn card(ui: &Ui, rect: Rect, u: f32, facts: &Facts<'_>) -> Option<Ask> {
     after.clicked.then_some(Ask::Queue(Command::Next))
 }
 
-fn requests(ui: &mut Ui, title: Rect, list: Rect, u: f32, facts: &Facts<'_>) -> Option<Ask> {
+/// Whether the chat is read, how that goes, and the way to its settings.
+fn twitch_line(ui: &Ui, title: Rect, u: f32, facts: &Facts<'_>) -> Option<Ask> {
     let y = title.center().y;
-    let status = facts.twitch;
+    let rules = facts.rules;
+    let channel = rules.login();
     let mut ask = None;
-    let gear = pos2(title.right() - 1.5 * u, y);
+    let mut on = rules.enabled;
+    let size = vec2(4.8, 2.2) * u;
+    let switch = Rect::from_center_size(pos2(title.right() - 0.5 * size.x, y), size);
+    let id = Id::new("queue-reads");
+    let tip = if on {
+        tr("queue.reads_tip")
+    } else {
+        tr("queue.ignores_tip")
+    };
+    if Switch::bare().tip(tip).show(ui, id, switch, u, &mut on) {
+        ask = Some(match channel {
+            // It cannot be switched on before: the settings ask for it.
+            None if on => Ask::Channel,
+            _ => Ask::Twitch(twitch::Command::Enable(on)),
+        });
+    }
+    let gear = pos2(switch.left() - 2.2 * u, y);
     let id = Id::new("queue-twitch");
     let tip = tr("queue.twitch_tip");
     if icon(ui, id, gear, u, drawing::GEAR, SECONDARY, tip).clicked {
         ask = Some(Ask::Settings);
     }
-    let (name, tip, ink) = if facts.accepts {
-        (tr("queue.open"), tr("queue.open_tip"), PINK)
-    } else {
-        (tr("queue.closed"), tr("queue.closed_tip"), SECONDARY)
-    };
-    let id = Id::new("queue-open");
-    let toggle = deed(ui, id, pos2(gear.x - 2.4 * u, y), u, None, name, ink, true);
-    kit::tip(ui, &toggle.0, u, tip);
-    if toggle.0.clicked {
-        ask = Some(Ask::Twitch(twitch::Command::Open(!facts.accepts)));
+    let mut right = gear.x - 2.4 * u;
+    if rules.enabled {
+        let (name, tip, ink) = if rules.open {
+            (tr("queue.open"), tr("queue.open_tip"), PINK)
+        } else {
+            (tr("queue.closed"), tr("queue.closed_tip"), SECONDARY)
+        };
+        let id = Id::new("queue-open");
+        let (hit, left) = deed(ui, id, pos2(right, y), u, None, name, ink, true);
+        kit::tip(ui, &hit, u, tip);
+        if hit.clicked {
+            ask = Some(Ask::Twitch(twitch::Command::Open(!rules.open)));
+        }
+        right = left - 1.2 * u;
     }
-    let (state, ink) = match status.state {
-        twitch::State::Off => ("", SECONDARY),
-        twitch::State::Connecting => (tr("queue.connecting"), GOLD),
+    let (state, ink) = match facts.twitch.state {
+        _ if channel.is_none() => (tr("queue.no_channel"), SECONDARY),
+        _ if !rules.enabled => (tr("queue.off"), SECONDARY),
+        twitch::State::Off | twitch::State::Connecting => (tr("queue.connecting"), GOLD),
         twitch::State::Connected => (tr("queue.connected"), LIVE),
         twitch::State::Retrying => (tr("queue.retrying"), GOLD),
     };
+    let text = match &channel {
+        Some(name) => format!("{state} · #{name}"),
+        None => state.to_owned(),
+    };
     let p = ui.painter();
-    let right = toggle.1 - 1.2 * u;
     let x = heading(p, title.left_center(), right, u, tr("queue.requests"));
-    if !state.is_empty() {
-        p.circle_filled(pos2(x + 1.9 * u, y), 0.5 * u, ink);
-        line(
-            p,
-            pos2(x + 3.1 * u, y),
-            right,
-            Label::new(1.5 * u, ink),
-            state,
-        );
-    }
+    p.circle_filled(pos2(x + 1.9 * u, y), 0.5 * u, ink);
+    let label = Label::new(1.5 * u, ink);
+    line(p, pos2(x + 3.1 * u, y), right, label, &text);
+    ask
+}
+
+fn requests(ui: &mut Ui, list: Rect, u: f32, facts: &Facts<'_>) -> Option<Ask> {
+    let status = facts.twitch;
+    let p = ui.painter();
+    let mut ask = None;
     if status.requests.is_empty() {
         let label = Label::new(1.5 * u, SECONDARY);
         line(
@@ -662,10 +711,16 @@ fn heading(p: &Painter, at: Pos2, right: f32, u: f32, text: &str) -> f32 {
 }
 
 /// Stars, name and length.
-pub(super) fn difficulty(p: &Painter, at: Pos2, right: f32, u: f32, map: &MapInfo) {
+pub(super) fn difficulty(
+    p: &Painter,
+    at: Pos2,
+    right: f32,
+    u: f32,
+    map: &MapInfo,
+    stars: Option<f64>,
+) {
     let mut x = at.x;
-    if let Some(known) = map.difficulty {
-        let stars = known.stars;
+    if let Some(stars) = stars {
         let (fill, ink) = (crate::carousel::star_color(stars), star_ink(stars));
         let text = format!("★ {stars:.2}");
         x = pill(p, pos2(x, at.y), u, &text, 1.4, fill, ink) + 0.9 * u;
@@ -681,6 +736,19 @@ pub(super) fn difficulty(p: &Painter, at: Pos2, right: f32, u: f32, map: &MapInf
         label,
         &map.version,
     );
+}
+
+/// Mods from their right side, no further left than `from`. Returns where the
+/// text before them stops.
+pub(super) fn chips(p: &Painter, at: Pos2, from: f32, u: f32, mods: &Picked) -> f32 {
+    let labels = crate::mods::labels(mods);
+    let chips = Chips::new(p.ctx(), u, &labels, at.x - from, usize::MAX);
+    let width = chips.width(p.ctx());
+    if width <= 0. {
+        return at.x;
+    }
+    chips.paint(p, at.x - width, at.y);
+    at.x - width - u
 }
 
 /// Who asked for it on Twitch.

@@ -32,6 +32,8 @@ pub(super) struct State {
     revision: Option<u64>,
     rules: Settings,
     dirty: bool,
+    /// In the captures: what is on screen is made up, no chat is joined.
+    pub(super) staged: bool,
 }
 
 impl State {
@@ -185,7 +187,7 @@ impl State {
 
 impl App {
     pub(super) fn poll_twitch(&mut self) {
-        if !self.settings.twitch.enabled && self.twitch.chat.is_none() {
+        if self.twitch.staged || !self.settings.twitch.enabled && self.twitch.chat.is_none() {
             return;
         }
         let revision = self.browser_revision();
@@ -199,9 +201,14 @@ impl App {
     pub(super) fn twitch_command(&mut self, cmd: Command, audio: &mut Audio) -> Result<(), String> {
         let id = match cmd {
             Command::Accept(i) | Command::Dismiss(i) | Command::Search(i) => i,
-            Command::Open(open) => {
+            Command::Open(_) | Command::Enable(_) => {
                 let mut settings = self.settings.clone();
-                settings.twitch.open = open;
+                match cmd {
+                    Command::Enable(on) => settings.twitch.enabled = on,
+                    Command::Open(open) => settings.twitch.open = open,
+                    _ => {}
+                }
+                settings.twitch.validate()?;
                 crate::settings::save(&self.lib.dir, &self.settings, &settings)?;
                 self.settings = settings;
                 return Ok(());
@@ -230,7 +237,7 @@ impl App {
                 }
                 return Ok(());
             }
-            Command::Dismiss(_) | Command::Open(_) => {}
+            Command::Dismiss(_) | Command::Open(_) | Command::Enable(_) => {}
         }
         self.twitch.inbox.remove(i);
         self.twitch.dirty = true;
@@ -249,6 +256,23 @@ fn a_click_closes_the_queue_to_the_chat_and_is_remembered() {
     assert!(!app.settings.twitch.open);
     let again = App::new(dir.path().to_owned(), None).unwrap();
     assert!(!again.settings.twitch.open);
+}
+
+#[test]
+fn the_chat_is_switched_on_only_with_a_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::new(dir.path().to_owned(), None).unwrap();
+    let mut audio = Audio::default();
+    let enable = Command::Enable;
+    assert!(app.twitch_command(enable(true), &mut audio).is_err());
+    assert!(!app.settings.twitch.enabled);
+    app.settings.twitch.channel = "some_channel".into();
+    app.twitch_command(enable(true), &mut audio).unwrap();
+    assert!(app.settings.twitch.enabled);
+    let again = App::new(dir.path().to_owned(), None).unwrap();
+    assert!(again.settings.twitch.enabled);
+    app.twitch_command(enable(false), &mut audio).unwrap();
+    assert!(!app.settings.twitch.enabled);
 }
 
 #[test]

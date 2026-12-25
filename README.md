@@ -38,10 +38,11 @@ Les arrêts de parties sont comptés à partir de cette version, en osu! seuleme
 **Tab** ou le bouton Queue dans Song Select, la carte de la file dans le menu principal, ou Ctrl+K. C’est le même panneau partout, et l’écran derrière continue de répondre.
 
 - En haut, la difficulté choisie avec **Add to queue** et **Play next**. Aussi **Ctrl+Q**, **Ctrl+Maj+Q** et le clic droit sur une difficulté. Une difficulté n’est dans la file qu’une fois.
+- Chaque difficulté garde les mods actifs au moment de l’ajout, les affiche et se joue avec. Clic droit → **Use the current mods** les remplace. Dans un autre mode de jeu, ce sont les mods actuels de ce mode. Après la file, les mods restent ceux de la dernière map.
 - Glisser une ligne la déplace. Un clic la montre dans Song Select. Les boutons au survol et le clic droit la lancent ou la retirent.
 - **Start queue** lance la première. Après chaque partie, la suivante est choisie dans Song Select, à lancer soi-même.
 - **⋯** enregistre la file sous un nom, puis l’ajoute, la remplace ou la supprime. La file en cours n’est pas gardée à la fermeture du jeu.
-- Avec les demandes Twitch activées, elles attendent au-dessus de la file. Rien ne se télécharge tout seul : **Find** cherche la map dans Get beatmaps.
+- **Twitch requests** : l’interrupteur lit ou non le chat, avec l’état et le nom de la chaîne à côté. L’engrenage ouvre les réglages Twitch, comme l’interrupteur tant qu’aucune chaîne n’est donnée. **Open** ou **Closed** ignore les nouvelles demandes sans quitter le chat. Couper la lecture efface les demandes en attente. Rien ne se télécharge tout seul : **Find** cherche la map dans Get beatmaps.
 
 Pour capturer ce panneau, `--self-test-queue` prend les mêmes arguments que `--self-test-mods`. Les demandes Twitch affichées sont inventées.
 

@@ -186,11 +186,15 @@ pub enum LocalAction {
     Offsets,
 }
 /// What the queue says of a difficulty, even when it is not in the library.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct QueueLabel {
     pub title: String,
     /// Who asked for it on Twitch.
     pub viewer: Option<String>,
+    /// Its own mods. In another mode than theirs, the current ones are used.
+    pub mods: Option<picked::Picked>,
+    /// With these mods, once worked out.
+    pub stars: Option<f64>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QueueAction {
@@ -204,6 +208,8 @@ pub enum QueueAction {
     Play(usize),
     Reveal(usize),
     Remove(usize),
+    /// Gives a queued difficulty the current mods.
+    Mods(usize),
     Move(usize, usize),
     Clear,
     Shuffle,

@@ -158,6 +158,9 @@ impl App {
             .ok_or_else(|| ritsu_lang::tr("continue.missing"))?;
         if what == Resume::Queue {
             self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![last.row]), audio)?;
+            // The card shows the mods of that play.
+            let mods = ritsu_contracts::picked::Picked::Standard(last.config);
+            self.queue.keep(&self.lib, last.row, mods);
             return Ok(());
         }
         self.command(Action::Select(last.row), audio)?;

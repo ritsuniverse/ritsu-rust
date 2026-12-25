@@ -13,7 +13,7 @@ fn applied(picked: Picked) -> Action {
 }
 
 impl Client {
-    pub(super) fn picked(&self, view: &View<'_>) -> Picked {
+    pub(crate) fn picked(&self, view: &View<'_>) -> Picked {
         if self.mode.ruleset == Ruleset::Osu {
             return Picked::Standard(view.config.clone());
         }

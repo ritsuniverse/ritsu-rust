@@ -9,7 +9,7 @@ use crate::{carousel::thumbnails::Cache, presentation::lazer::Cover, song_select
 use egui::{Area, Id, LayerId, Order, Rect, Sense};
 use panel::{Ask, Facts, Frame, Look};
 pub(crate) use ritsu_contracts::QueueAction as Command;
-use ritsu_contracts::{QueueLabel, interface::Slot, twitch};
+use ritsu_contracts::{QueueLabel, interface::Slot, picked::Picked, twitch};
 use ritsu_framework::ui::{escape, motion};
 use ritsu_lang::tr;
 
@@ -33,6 +33,9 @@ const LAYER: &str = "ritsu-queue";
 impl Client {
     pub fn command_queue(&self) -> &[Option<usize>] {
         &self.queue.items
+    }
+    pub fn queue_is_open(&self) -> bool {
+        self.queue.open
     }
     pub fn open_queue(&mut self) {
         self.queue.open = true;
@@ -121,8 +124,9 @@ impl Client {
             home: self.home,
             chosen: chosen.map(|map| (selected, map)),
             cover: cover.map(|(_, texture)| Cover::of(&texture)),
+            now: self.picked(view),
             twitch: &self.settings.twitch,
-            accepts: view.settings.twitch.open,
+            rules: &view.settings.twitch,
             busy: view.lazer_busy,
         };
         let screen = ctx.screen_rect();
@@ -163,8 +167,11 @@ impl Client {
                 self.queue.open = false;
                 Action::None
             }
-            Some(Ask::Settings) => {
-                self.open_settings(view.settings);
+            Some(ask @ (Ask::Settings | Ask::Channel)) => {
+                let mut settings = view.settings.clone();
+                // Its field is only there when the chat is read.
+                settings.twitch.enabled |= matches!(ask, Ask::Channel);
+                self.open_settings(&settings);
                 self.select_settings_category("Twitch");
                 Action::None
             }

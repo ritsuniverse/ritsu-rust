@@ -1,7 +1,11 @@
 //! The play queue over Song Select and over the main menu.
 use super::*;
 use crate::queue::Command;
-use ritsu_contracts::{QueueLabel, twitch};
+use ritsu_contracts::{QueueLabel, mods, picked::Picked, profiles::PlayConfig, twitch};
+
+fn standard(bits: u32) -> Picked {
+    Picked::Standard(PlayConfig::standard(bits))
+}
 
 /// The panel open on Song Select, with these rows in the queue.
 fn with(rows: &[Option<usize>]) -> Player {
@@ -17,6 +21,8 @@ impl Player {
         let label = |row: &Option<usize>| QueueLabel {
             title: row.map_or("Gone [Hard]".into(), |row| self.maps[row].title.clone()),
             viewer: (*row == Some(3)).then(|| "mochi_tan".into()),
+            stars: (*row == Some(2)).then_some(7.77),
+            mods: (*row == Some(2)).then(|| standard(mods::HR | mods::DT)),
         };
         let labels = rows.iter().map(label).collect();
         let saved = vec![("Evening".into(), 3)];
@@ -139,6 +145,48 @@ fn a_right_click_on_a_queued_map_offers_more() {
 }
 
 #[test]
+fn a_row_shows_its_mods_and_can_take_the_current_ones() {
+    let mut p = with(&ALL);
+    let codes = |p: &Player| {
+        let texts = p.texts();
+        let shown = |code: &str| texts.iter().any(|t| t.text == code);
+        ["HR", "DT", "HD"].map(shown)
+    };
+    assert_eq!(codes(&p), [true, true, false]);
+    assert!(p.says("★ 7.77"), "the stars are those of its mods");
+    let at = p.rect(("queue-row", 1usize)).center();
+    p.click_at(at, PointerButton::Secondary);
+    let action = p.picks("Use the current mods");
+    assert!(matches!(action, Action::Queue(Command::Mods(1))));
+}
+
+#[test]
+fn twitch_is_switched_on_from_the_queue() {
+    let mut p = with(&ALL);
+    assert!(p.says("Twitch requests") && p.says("No channel"));
+    p.click("queue-reads");
+    assert!(p.client.settings_open(), "it asks for the channel");
+    let mut p = with(&ALL);
+    p.settings.twitch.channel = "some_channel".into();
+    p.frame(vec![]);
+    assert!(p.says("Off · #some_channel"));
+    assert!(!p.has("queue-open"));
+    let asked = p.click("queue-reads");
+    assert!(matches!(
+        asked,
+        Action::Twitch(twitch::Command::Enable(true))
+    ));
+    p.settings.twitch.enabled = true;
+    p.frame(vec![]);
+    assert!(p.says("Connecting · #some_channel"));
+    let asked = p.click("queue-reads");
+    assert!(matches!(
+        asked,
+        Action::Twitch(twitch::Command::Enable(false))
+    ));
+}
+
+#[test]
 fn rows_move_with_the_pointer() {
     let mut p = with(&ALL);
     let row = p.rect(("queue-row", 0usize));
@@ -205,7 +253,6 @@ fn queues_are_saved_and_come_back() {
 #[test]
 fn requests_from_twitch_wait_above_the_queue() {
     let mut p = with(&ALL);
-    assert!(!p.says("Twitch requests"));
     let request = |id, row: Option<usize>, resolving| twitch::Request {
         id,
         viewer: "lateralus7".into(),
@@ -224,8 +271,9 @@ fn requests_from_twitch_wait_above_the_queue() {
         ],
     });
     p.settings.twitch.enabled = true;
+    p.settings.twitch.channel = "channel".into();
     p.frame(vec![]);
-    assert!(p.says("Twitch requests") && p.says("Connected"));
+    assert!(p.says("Twitch requests") && p.says("Connected · #channel"));
     assert!(p.says("Easy · requested by lateralus7"));
     let twitch = |action| match action {
         Action::Twitch(asked) => asked,

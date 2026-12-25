@@ -471,6 +471,13 @@ impl Ends {
 
 type Asked = (PathBuf, Rules);
 
+/// The stars of a queued difficulty being worked out.
+pub(super) struct Job {
+    id: String,
+    mods: Picked,
+    stars: JoinHandle<Option<f64>>,
+}
+
 #[derive(Default)]
 pub(super) struct Songs {
     known: VecDeque<(Asked, Option<Arc<Insight>>)>,
@@ -509,7 +516,18 @@ impl App {
             let rules = Rules::Standard(self.config.clone());
             return Some(((path.clone(), rules), Reader::File(path)));
         };
-        let (path, reader, converted) = match self.modes.current()? {
+        let (path, reader, converted) = self.opened(self.modes.current()?)?;
+        let rules = Rules::Native {
+            mode,
+            bits: self.mode_bits(),
+            rate: self.mode_rate(),
+            converted,
+        };
+        Some(((path, rules), reader))
+    }
+
+    fn opened(&self, source: &mode_index::Source) -> Option<(PathBuf, Reader, bool)> {
+        Some(match source {
             mode_index::Source::Native(entry) => (
                 entry.path.clone(),
                 Reader::Entry(Box::new(entry.clone())),
@@ -519,14 +537,65 @@ impl App {
                 let path = self.lib.source(*row).ok()?;
                 (path.clone(), Reader::File(path), true)
             }
+        })
+    }
+
+    /// The stars of the queued difficulties with their own mods, one at a time.
+    /// Those with the current mods are already in the library.
+    pub(super) fn queue_stars(&mut self, ctx: &egui::Context) {
+        let job = &mut self.queue.job;
+        if job.as_ref().is_some_and(|job| job.stars.is_finished()) {
+            let Job { id, mods, stars } = job.take().unwrap();
+            let stars = stars.join().ok().flatten();
+            self.queue.rated(id, mods, stars);
+        }
+        if self.queue.job.is_some()
+            || self.screen != Screen::Select
+            || !self.ui.queue_is_open()
+            || self.link.busy()
+        {
+            return;
+        }
+        let Some((id, row, mods)) = self.queue.unrated(&self.picked()) else {
+            return;
         };
-        let rules = Rules::Native {
-            mode,
-            bits: self.mode_bits(),
-            rate: self.mode_rate(),
-            converted,
+        let found = match &mods {
+            Picked::Standard(config) => self.lib.source(row).ok().map(|path| {
+                let rules = Rules::Standard(config.clone());
+                (Reader::File(path), rules)
+            }),
+            &Picked::Flags {
+                mode, bits, rate, ..
+            } => {
+                let source = self.modes.row(row);
+                source.and_then(|s| self.opened(s)).map(|found| {
+                    let rules = Rules::Native {
+                        mode,
+                        bits,
+                        rate,
+                        converted: found.2,
+                    };
+                    (found.1, rules)
+                })
+            }
         };
-        Some(((path, rules), reader))
+        let Some((reader, rules)) = found else {
+            self.queue.rated(id, mods, None);
+            return;
+        };
+        let ctx = ctx.clone();
+        let stars = std::thread::Builder::new()
+            .name("queue-stars".into())
+            .spawn(move || {
+                let found = reader
+                    .read()
+                    .and_then(|bytes: Vec<u8>| rated(&bytes, &rules));
+                ctx.request_repaint();
+                found.map(|found| found.difficulty.stars)
+            });
+        if let Ok(stars) = stars {
+            self.queue.job = Some(Job { id, mods, stars });
+        }
     }
 
     /// The 4.0 screen is out. The Stable one shows none of this.
@@ -538,6 +607,7 @@ impl App {
     }
 
     pub(super) fn song_frame(&mut self, ctx: &egui::Context) {
+        self.queue_stars(ctx);
         if !self.wants_song() {
             return;
         }
