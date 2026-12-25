@@ -383,7 +383,6 @@ impl App {
                 let row = self.score_map(play)?;
                 if matches!(action, Action::QueueScore(_)) {
                     self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![row]), audio)?;
-                    self.ui.say(ritsu_lang::tr("continue.added").into());
                 } else {
                     self.command(Action::Select(row), audio)?;
                     self.ui.reveal_difficulty(row);
@@ -1473,6 +1472,7 @@ mod bar_check;
 mod find_check;
 mod menu_check;
 mod mods_check;
+mod queue_check;
 mod screen_check;
 mod select_check;
 mod song_check;
@@ -1504,6 +1504,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-mods") {
         return mods_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-queue") {
+        return queue_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );

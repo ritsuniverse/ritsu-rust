@@ -488,7 +488,7 @@ impl Client {
                 self.reveal_map();
                 self.search_index.filter(Some(id));
             }
-            Deed::Requests => self.open_requests(),
+            Deed::Requests => self.open_queue(),
             Deed::Open(popup) => topbar::open(ctx, popup),
             Deed::Bar => {
                 let said = topbar::toggle(ctx);

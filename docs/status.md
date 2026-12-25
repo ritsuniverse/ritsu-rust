@@ -2,6 +2,19 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.3 · File de lecture · 25 décembre 2026
+
+> Auteur : claude
+
+- Panneau repris du client C# (`RitsuQueuePanel`) et de l’aperçu validé, en anglais et en français. Il remplace l’ancienne fenêtre partout, modèle Stable compris. L’écran derrière reste utilisable : flèches et Entrée continuent à choisir et lancer une map.
+- `client/src/queue.rs` le relie aux écrans, `queue/panel.rs` place et dessine ses parties, `queue/rows.rs` les lignes et leur déplacement. `desktop/src/queue.rs` garde la file, avec le titre et le spectateur de chaque difficulté.
+- Une difficulté absente du mode ou de la bibliothèque garde son titre et sa place. Start queue la saute.
+- « Play next » au clic droit dans la liste, Ctrl+Q et Ctrl+Maj+Q, modifiables. Les listes enregistrées de l’ancienne fenêtre sont conservées, sous le bouton ⋯ : ce bouton n’est pas dans l’aperçu.
+- Le bouton Open ou Closed des demandes Twitch est enregistré dans le profil. Une difficulté acceptée garde le nom du spectateur.
+- Comparé à l’œil et aux mesures de l’aperçu avec `--self-test-queue` : Vulkan en 1920 × 1080 et 1024 × 768, DX11 en 1920 × 1080, français et anglais. Médiane de 0,5 à 2,5 ms par image (RTX 3060 portable). Jamais joué à la main, demandes Twitch vues seulement avec des exemples.
+- Reste : ouvrir le panneau par-dessus Library et Get beatmaps, et y glisser une map, avec ces écrans en 4.5. Bouton « Next in the queue » des résultats en 4.4. Ajout automatique des demandes Twitch : absent du moteur Rust.
+- 989 tests réussis, 15 ignorés, Clippy strict et format validés.
+
 ## 4.3 · Écran des mods · 25 décembre 2026
 
 > Auteur : claude
@@ -15,7 +28,6 @@
 - Comparé à l’œil avec l’aperçu avec `--self-test-mods` : Vulkan en 1920 × 1080 et 1024 × 768, DX11 en 1920 × 1080, français et anglais, osu!, Mania et Taiko. Catch vérifié par test. Médiane de 1 à 4 ms par image selon l’état et les passages, au plus lent avec la liste Detailed (RTX 3060 portable). La musique continue pendant qu’on choisit ses mods. Jamais joué à la main.
 - Absents : Pitch Adjust, Wind Up, Wind Down et Adaptive Speed, que le moteur Rust ne joue pas. Pas de réglage « Keep AR and OD », « Adjust pitch » ni de relance automatique pour SD et PF. Préréglages en osu! seulement. Le bouton « ? » de l’aperçu attend le portage des guides.
 - 970 tests réussis, 15 ignorés, Clippy strict et format validés.
-- Reste dans 4.3 : file de lecture.
 
 ## 4.3 · Song Select · 25 décembre 2026
 
@@ -27,7 +39,7 @@
 - La difficulté choisie garde sa place quand la fenêtre change de taille ou quand les étoiles arrivent après la liste.
 - Dessin plus rapide pour tous les écrans : les panneaux partagent leurs points, le texte est retrouvé plus vite. Une image de Song Select est passée de 3,1 ms à 1,7–2,3 ms selon les passages.
 - Comparé à l’œil avec l’aperçu avec `--self-test-song` : Vulkan et DX11 en 1920 × 1080, Vulkan en 1024 × 768, français et anglais, quatre modes. Médiane de 0,8 à 2,3 ms selon l’état. Avec 10 600 difficultés, 1,2 à 2,5 ms, et 4,2 ms au plus pour 99 % des images (RTX 3060 portable).
-- Limites : arrêts des parties comptés depuis cette version, en osu! seulement. Pas d’origine des PP en Catch et Mania. Pas de date de classement. « Practise from there », « Play next », suppression d’une map ou des scores locaux et « Show in Library » restent à faire.
+- Limites : arrêts des parties comptés depuis cette version, en osu! seulement. Pas d’origine des PP en Catch et Mania. Pas de date de classement. « Practise from there », suppression d’une map ou des scores locaux et « Show in Library » restent à faire.
 - Une copie de Lazer avec « Use skin artwork for beatmap panels » habille les panneaux de set avec l’image du skin. Vu seulement en test sans fenêtre.
 - 862 tests réussis, 14 ignorés, Clippy strict et format validés.
 - **Validé par Nathan le 25 décembre 2026**, avec deux demandes faites dans la foulée :

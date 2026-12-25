@@ -129,8 +129,12 @@ pub const CHAT: Drawing =
 pub const KEYBOARD: Drawing =
     Drawing::full("M4 4.5h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-16a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z")
         .cut("M7 9h.1M12 9h.1M17 9h.1M7.5 15h9");
+pub const LINK: Drawing = Drawing::line(
+    "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+);
 #[cfg(test)]
 const ALL: &[Drawing] = &[
+    LINK,
     HEART_LINE,
     BOOK,
     EYE_CLOSED,

@@ -71,7 +71,6 @@ impl Client {
             && !self.catalogue_open()
             && !self.collections_open()
             && !self.ranked_open()
-            && !self.queue.open
             && self.scores.open.is_none()
             && !self.song.modal()
             && !self.data_source.open

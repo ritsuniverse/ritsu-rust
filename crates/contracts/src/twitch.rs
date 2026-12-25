@@ -142,10 +142,22 @@ pub enum Command {
     Accept(u64),
     Dismiss(u64),
     Search(u64),
+    /// Whether links of the chat are read. Remembered at once.
+    Open(bool),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum State {
+    #[default]
+    Off,
+    Connecting,
+    Connected,
+    Retrying,
 }
 
 #[derive(Default, Debug, Clone)]
 pub struct Status {
+    pub state: State,
     pub connection: String,
     pub requests: Vec<Request>,
 }
@@ -154,8 +166,12 @@ pub struct Status {
 pub struct Request {
     pub id: u64,
     pub viewer: String,
+    /// What is known of it while `row` is empty.
     pub title: String,
-    pub installed: bool,
+    /// In the library on screen.
+    pub row: Option<usize>,
+    /// Address of its page.
+    pub link: String,
     pub resolving: bool,
 }
 

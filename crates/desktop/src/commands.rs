@@ -382,7 +382,7 @@ impl App {
                     .iter()
                     .enumerate()
                     .find_map(|(n, item)| item.map(|_| n))
-                    .ok_or("No available difficulty in queue")?;
+                    .ok_or_else(|| ritsu_lang::tr("queue.none_playable"))?;
                 self.queue_command(Q::Reveal(n), audio)?;
                 self.queue_command(Q::Remove(n), audio)?;
             }

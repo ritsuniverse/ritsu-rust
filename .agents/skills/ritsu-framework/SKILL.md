@@ -21,6 +21,8 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Icône | [Drawing](../../../crates/framework/src/ui/drawing.rs) | [Boutons du menu](../../../crates/client/src/menu/draw.rs) |
 | Champ de texte dans la police de Ritsu | [kit::Field](../../../crates/framework/src/ui/kit/field.rs) | [Recherche](../../../crates/client/src/finder/draw.rs), [playlist](../../../crates/client/src/media/player.rs) |
 | Recherche globale : écrans, maps, réglages, commandes | [finder](../../../crates/client/src/finder.rs) | [desktop](../../../crates/desktop/src/commands.rs) |
+| Panneau sur un côté, l’écran répond toujours, lignes à déplacer | [queue](../../../crates/client/src/queue.rs) | [Song Select et menu](../../../crates/client/src/lib.rs) |
+| Écran posé sur un autre, effet montré avant le clic | [mods](../../../crates/client/src/mods.rs) | [Song Select](../../../crates/client/src/song_select/modern/mods.rs) |
 | Menu d’actions au clic droit | [kit::Menu, Entry](../../../crates/framework/src/ui/kit/menu.rs) | [Cartes du menu](../../../crates/client/src/menu.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
 | Volumes, sourdines, fondus et filtres de la musique | [mixer](../../../crates/framework/src/mixer.rs), [shape](../../../crates/framework/src/shape.rs) | [Cadrans](../../../crates/client/src/volume.rs), [desktop](../../../crates/desktop/src/volume.rs) |

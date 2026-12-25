@@ -90,7 +90,6 @@ mod media;
 mod mode_select;
 mod notices;
 mod queue;
-mod queue_panel;
 mod ranked;
 mod song_select;
 mod sorting;
@@ -258,7 +257,7 @@ impl Client {
         self.home = false;
         self.search.clear();
         self.search_index.show_all();
-        self.queue.open = false;
+        self.close_queue();
         self.data_source.open = false;
         self.song = Default::default();
         self.close_score_details();
@@ -328,7 +327,6 @@ impl Client {
             Destination::Select
         };
         let blocked = self.settings_open()
-            || self.queue.open
             || self.song.modal()
             || self.data_source.open
             || self.menu.confirming_exit();
@@ -346,9 +344,11 @@ impl Client {
                 && !topbar::is_open(ctx)
                 && next == Destination::None;
             // Over the music button, the bar already asked for the master.
-            if enabled && wheel_now(ctx).is_none() {
+            if enabled && wheel_now(ctx).is_none() && !self.over_queue(ctx) {
                 let_wheel_set_volume(ctx, Wheel::Volume);
             }
+            // A name is being typed in the queue.
+            let enabled = enabled && !(self.queue.open && ctx.wants_keyboard_input());
             let playing = view.maps.get(view.selected);
             let choice = self.menu.show(
                 ctx,
@@ -565,7 +565,6 @@ impl Client {
         }
         let free = view.screen == Screen::Select
             && !self.settings_open()
-            && !self.queue.open
             && !self.ranked_open()
             && !self.collections_open()
             && !self.data_source.open
@@ -684,7 +683,7 @@ impl Client {
         match view.screen {
             Screen::Select => {
                 self.game.reset();
-                if !self.home
+                let tab = !self.home
                     && !self.settings_open()
                     && !self.data_source.open
                     && !self.song.modal()
@@ -695,15 +694,21 @@ impl Client {
                     && !ctx.wants_keyboard_input()
                     && !kit::Menu::is_open(ctx)
                     && !kit::Select::is_open(ctx)
-                    && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab))
-                {
-                    self.queue.open = !self.queue.open;
+                    && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab));
+                if tab {
+                    self.toggle_queue();
                 }
-                if self.queue.open {
-                    underlay(ctx, || self.browse(ctx, view, &mut Action::None));
-                    action = self.queue_panel(ctx, view);
-                } else {
-                    self.browse(ctx, view, &mut action);
+                let asked = self.queue_panel(ctx, view);
+                self.browse(ctx, view, &mut action);
+                if !matches!(asked, Action::None) {
+                    action = asked;
+                }
+                if matches!(action, Action::Play | Action::PlayRow(_)) {
+                    self.close_queue();
+                }
+                // egui also moved the keyboard to a control on Tab.
+                if tab && let Some(id) = ctx.memory(|m| m.focused()) {
+                    ctx.memory_mut(|m| m.surrender_focus(id));
                 }
             }
             Screen::Playing | Screen::Paused => {

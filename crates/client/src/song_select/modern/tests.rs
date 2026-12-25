@@ -1,5 +1,6 @@
 //! A player in front of the 4.0 Song Select.
 mod mods;
+mod queue;
 
 use super::*;
 use crate::song_select::tests::{fixture_map, select_view};
@@ -349,7 +350,7 @@ fn every_button_of_the_footer_works() {
     p.client.song.mods_open = false;
     p.footer(Module::Queue);
     assert!(p.client.queue.open);
-    p.client.queue.open = false;
+    p.press(Key::Escape);
     p.footer(Module::Collections);
     assert!(p.client.collections_open());
 

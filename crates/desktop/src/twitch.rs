@@ -4,7 +4,7 @@ mod irc;
 mod resolver;
 use crate::{queue, App, Audio, Library};
 use ritsu_contracts::{
-    twitch::{Command, Link, Request, Settings, Status},
+    twitch::{self, Command, Link, Request, Settings, Status},
     QueueAction,
 };
 use std::{
@@ -17,7 +17,6 @@ struct Pending {
     viewer: String,
     link: Link,
     row: Option<usize>,
-    stars: f64,
     resolving: bool,
     sent: bool,
 }
@@ -66,7 +65,6 @@ impl State {
                 viewer: user.clone(),
                 link,
                 row: None,
-                stars: 0.,
                 resolving: true,
                 sent: false,
             });
@@ -135,14 +133,13 @@ impl State {
             }
             if rows.is_empty() {
                 self.inbox[i].resolving = false;
-            } else if let Some((row, stars)) = rows.into_iter().find(|&(row, stars)| {
+            } else if let Some((row, _)) = rows.into_iter().find(|&(row, stars)| {
                 rules.allows(stars)
                     && !self.inbox.iter().any(|p| p.row == Some(row))
                     && !queue.contains_row(lib, row)
             }) {
                 let p = &mut self.inbox[i];
                 p.row = Some(row);
-                p.stars = stars;
                 p.resolving = false;
             } else {
                 self.inbox.remove(i);
@@ -155,26 +152,29 @@ impl State {
             return Status::default();
         };
         Status {
+            state: match self.status {
+                "Connected" => twitch::State::Connected,
+                "Retrying" => twitch::State::Retrying,
+                _ => twitch::State::Connecting,
+            },
             connection: format!("{} · #{}", self.status, chat.channel),
             requests: self
                 .inbox
                 .iter()
                 .map(|p| {
-                    let title = if let Some(map) = p.row.and_then(|i| lib.maps.get(i)) {
-                        format!(
-                            "{:.2}★ {} – {} [{}]",
-                            p.stars, map.artist, map.title, map.version
-                        )
-                    } else if let Some(mid) = p.link.map {
-                        format!("Beatmap #{mid}")
-                    } else {
-                        format!("Set #{}", p.link.set.unwrap_or_default())
+                    let (title, link) = match (p.link.map, p.link.set) {
+                        (Some(id), _) => (format!("Beatmap #{id}"), format!("b/{id}")),
+                        (_, set) => {
+                            let id = set.unwrap_or_default();
+                            (format!("Set #{id}"), format!("beatmapsets/{id}"))
+                        }
                     };
                     Request {
                         id: p.id,
                         viewer: p.viewer.clone(),
                         title,
-                        installed: p.row.is_some(),
+                        row: p.row.filter(|&row| row < lib.maps.len()),
+                        link: format!("https://osu.ppy.sh/{link}"),
                         resolving: p.resolving,
                     }
                 })
@@ -199,6 +199,13 @@ impl App {
     pub(super) fn twitch_command(&mut self, cmd: Command, audio: &mut Audio) -> Result<(), String> {
         let id = match cmd {
             Command::Accept(i) | Command::Dismiss(i) | Command::Search(i) => i,
+            Command::Open(open) => {
+                let mut settings = self.settings.clone();
+                settings.twitch.open = open;
+                crate::settings::save(&self.lib.dir, &self.settings, &settings)?;
+                self.settings = settings;
+                return Ok(());
+            }
         };
         let Some(i) = self.twitch.inbox.iter().position(|p| p.id == id) else {
             return Ok(());
@@ -211,7 +218,10 @@ impl App {
                 }
                 let row = p.row.ok_or("Request not installed")?;
                 if !self.queue.contains_row(self.browser_library(), row) {
+                    let viewer = p.viewer.clone();
                     self.queue_command(QueueAction::AddMany(vec![row]), audio)?;
+                    let lib = self.modes.projection.as_ref().unwrap_or(&self.lib);
+                    self.queue.credit(lib, row, viewer);
                 }
             }
             Command::Search(_) => {
@@ -220,12 +230,25 @@ impl App {
                 }
                 return Ok(());
             }
-            Command::Dismiss(_) => {}
+            Command::Dismiss(_) | Command::Open(_) => {}
         }
         self.twitch.inbox.remove(i);
         self.twitch.dirty = true;
         Ok(())
     }
+}
+
+#[test]
+fn a_click_closes_the_queue_to_the_chat_and_is_remembered() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::new(dir.path().to_owned(), None).unwrap();
+    let mut audio = Audio::default();
+    assert!(app.settings.twitch.open);
+    app.twitch_command(Command::Open(false), &mut audio)
+        .unwrap();
+    assert!(!app.settings.twitch.open);
+    let again = App::new(dir.path().to_owned(), None).unwrap();
+    assert!(!again.settings.twitch.open);
 }
 
 #[test]

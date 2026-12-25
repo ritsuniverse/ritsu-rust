@@ -224,7 +224,7 @@ impl Client {
             .input(|i| i.pointer.hover_pos())
             .is_some_and(|at| !scrolls(at));
         let free = !blocked && !Menu::is_open(ctx) && !Select::is_open(ctx);
-        if aside && free && crate::wheel_now(ctx).is_none() {
+        if aside && free && crate::wheel_now(ctx).is_none() && !self.over_queue(ctx) {
             crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
         }
 
@@ -509,7 +509,7 @@ impl Client {
                     self.previous_random(ctx, view, action);
                 }
                 Module::Random if clicked => self.random_map(ctx, view, action),
-                Module::Queue if clicked => self.open_queue(),
+                Module::Queue if clicked => self.toggle_queue(),
                 Module::Collections if clicked => self.open_collections(),
                 // The manager opens on the collections of this difficulty.
                 Module::Collections if second => self.open_collections(),
@@ -552,6 +552,12 @@ impl Client {
                 self.open_settings(view.settings);
                 self.select_settings_category("Library");
             }
+        }
+        if Cmd::QueueAdd.once(ctx) && !self.song.empty {
+            *action = Action::Queue(QueueAction::Add);
+        }
+        if Cmd::QueueNext.once(ctx) && !self.song.empty {
+            *action = Action::Queue(QueueAction::Next);
         }
         if Cmd::BeatmapStats.once(ctx) && look.stats != StatsView::Open {
             return Some(Look {
@@ -647,10 +653,8 @@ impl Client {
             Some(Asked::Select(row)) => *action = Action::Select(row),
             Some(Asked::Now(row, deed)) => match deed {
                 Deed::Play => *action = Action::Play,
-                Deed::Queue => {
-                    self.notices.say(tr("continue.added").into());
-                    *action = Action::Queue(QueueAction::AddMany(vec![row]));
-                }
+                Deed::After => *action = Action::Queue(QueueAction::First(row)),
+                Deed::Queue => *action = Action::Queue(QueueAction::AddMany(vec![row])),
                 Deed::Favourite => *action = Action::Favorite(row),
                 Deed::Simulate => *action = Action::Simulate,
                 Deed::Edit => *action = Action::BeatmapEditor,

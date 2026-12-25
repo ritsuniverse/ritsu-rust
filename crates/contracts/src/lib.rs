@@ -185,12 +185,22 @@ pub enum LocalAction {
     Ratings,
     Offsets,
 }
+/// What the queue says of a difficulty, even when it is not in the library.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QueueLabel {
+    pub title: String,
+    /// Who asked for it on Twitch.
+    pub viewer: Option<String>,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QueueAction {
     Close,
     Add,
     AddMany(Vec<usize>),
+    /// The selected difficulty, before all others.
     Next,
+    /// The same for a row of the library.
+    First(usize),
     Play(usize),
     Reveal(usize),
     Remove(usize),

@@ -240,7 +240,11 @@ pub(super) fn click(ctx: &egui::Context, pos: egui::Pos2, button: egui::PointerB
         pressed,
         modifiers: Modifiers::NONE,
     };
-    let events = [Event::PointerMoved(pos), event(true), event(false)];
+    mouse(ctx, [Event::PointerMoved(pos), event(true), event(false)]);
+}
+
+/// Any other gesture, one event per frame.
+pub(super) fn mouse(ctx: &egui::Context, events: impl IntoIterator<Item = Event>) {
     ctx.data_mut(|d| d.get_temp_mut_or_default::<Hand>(hand()).extend(events));
 }
 

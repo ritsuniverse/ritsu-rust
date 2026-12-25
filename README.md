@@ -31,7 +31,19 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 
 Pour capturer cet écran, `--self-test-mods` prend les mêmes arguments que `--self-test-song`, sans `copies`. Les préréglages affichés sont inventés.
 
-Les arrêts de parties sont comptés à partir de cette version, en osu! seulement. Les PP par origine n’existent pas pour Catch et Mania. La file est encore l’ancienne.
+Les arrêts de parties sont comptés à partir de cette version, en osu! seulement. Les PP par origine n’existent pas pour Catch et Mania.
+
+### File de lecture
+
+**Tab** ou le bouton Queue dans Song Select, la carte de la file dans le menu principal, ou Ctrl+K. C’est le même panneau partout, et l’écran derrière continue de répondre.
+
+- En haut, la difficulté choisie avec **Add to queue** et **Play next**. Aussi **Ctrl+Q**, **Ctrl+Maj+Q** et le clic droit sur une difficulté. Une difficulté n’est dans la file qu’une fois.
+- Glisser une ligne la déplace. Un clic la montre dans Song Select. Les boutons au survol et le clic droit la lancent ou la retirent.
+- **Start queue** lance la première. Après chaque partie, la suivante est choisie dans Song Select, à lancer soi-même.
+- **⋯** enregistre la file sous un nom, puis l’ajoute, la remplace ou la supprime. La file en cours n’est pas gardée à la fermeture du jeu.
+- Avec les demandes Twitch activées, elles attendent au-dessus de la file. Rien ne se télécharge tout seul : **Find** cherche la map dans Get beatmaps.
+
+Pour capturer ce panneau, `--self-test-queue` prend les mêmes arguments que `--self-test-mods`. Les demandes Twitch affichées sont inventées.
 
 Pour capturer l’écran, exécuter `ritsu-desktop.exe --self-test-song <dossier-lazer> <nouveau-dossier-captures> [largeur hauteur] [langue] [copies]`. Mêmes règles que pour le menu. Les scores affichés sont inventés. `copies` répète la bibliothèque pour essayer une très grande liste : 25 copies de 424 difficultés en donnent 10 600.
 

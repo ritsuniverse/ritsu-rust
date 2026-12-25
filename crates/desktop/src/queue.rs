@@ -1,6 +1,7 @@
 //! Local queue based on RitsuBeatmapQueue and OsuGame.RitsuLibrary (MIT).
 use super::*;
-use ritsu_contracts::QueueAction as Cmd;
+use ritsu_contracts::{QueueAction as Cmd, QueueLabel};
+use ritsu_lang::{count, fill, tr};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -37,6 +38,8 @@ pub(super) struct Store {
     by_key: HashMap<String, usize>,
     items: Vec<String>,
     current: Option<String>,
+    /// Of the queued difficulties, for those the library on screen lacks.
+    labels: HashMap<String, QueueLabel>,
     lists: Vec<Playlist>,
     read_error: Option<String>,
     dirty: bool,
@@ -47,6 +50,13 @@ impl Store {
     pub(super) fn contains_row(&self, lib: &Library, row: usize) -> bool {
         key(lib, row).is_some_and(|id| self.items.contains(&id))
     }
+    /// Who asked for this difficulty.
+    pub(super) fn credit(&mut self, lib: &Library, row: usize, viewer: String) {
+        if let Some(id) = key(lib, row).filter(|id| self.items.contains(id)) {
+            self.labels.entry(id).or_default().viewer = Some(viewer);
+            self.dirty = true;
+        }
+    }
     pub(super) fn blocks_profile_switch(&self) -> bool {
         !self.items.is_empty() || self.current.is_some()
     }
@@ -56,12 +66,17 @@ impl Store {
         self.pending_advance = self.current.is_some();
     }
 
+    /// As after the first beatmap of a queue, for the captures.
+    pub(super) fn run_for_check(&mut self) {
+        self.current = self.items.first().cloned();
+        self.dirty = true;
+    }
     fn lookup(&self, n: usize) -> Result<usize, String> {
         self.items
             .get(n)
             .and_then(|id| self.by_key.get(id))
             .copied()
-            .ok_or_else(|| "Difficulty missing from this library".into())
+            .ok_or_else(|| tr("queue.missing").into())
     }
     fn first(&self) -> Option<(usize, usize)> {
         self.items
@@ -77,22 +92,35 @@ impl Store {
     fn change(&mut self, cmd: Cmd, lib: &Library, selected: usize) -> Result<String, String> {
         let mut message = String::new();
         match cmd {
-            Cmd::Add | Cmd::Next => {
-                let id = key(lib, selected).ok_or("Select a difficulty first")?;
-                if cmd == Cmd::Next {
-                    self.items.retain(|k| k != &id);
-                    self.items.insert(0, id);
-                } else if self.items.contains(&id) {
-                    return Err("Already queued".into());
-                } else {
-                    self.items.push(id);
+            Cmd::Next => return self.change(Cmd::First(selected), lib, selected),
+            Cmd::First(row) => {
+                let id = key(lib, row).ok_or_else(|| tr("queue.choose_first"))?;
+                let name = title(lib, row);
+                if self.items.first() == Some(&id) {
+                    return Err(fill("queue.said_first", &[("name", &name)]));
                 }
-                message = "Added to play queue".into();
+                self.items.retain(|k| k != &id);
+                self.items.insert(0, id);
+                message = fill("queue.said_after", &[("name", &name)]);
             }
-            Cmd::AddMany(indices) => {
+            Cmd::Add => {
+                if key(lib, selected).is_none() {
+                    return Err(tr("queue.choose_first").into());
+                }
+                return self.change(Cmd::AddMany(vec![selected]), lib, selected);
+            }
+            Cmd::AddMany(rows) => {
                 let old = self.items.len();
-                self.insert(indices.into_iter().filter_map(|i| key(lib, i)));
-                message = format!("{} added to play queue", self.items.len() - old);
+                let one = <[usize; 1]>::try_from(rows.as_slice()).ok();
+                self.insert(rows.into_iter().filter_map(|i| key(lib, i)));
+                let added = self.items.len() - old;
+                message = match one {
+                    Some([row]) if added == 0 => {
+                        return Err(fill("queue.said_there", &[("name", &title(lib, row))]))
+                    }
+                    Some([row]) => fill("queue.said_added", &[("name", &title(lib, row))]),
+                    None => count("queue.said_many", added),
+                };
             }
             Cmd::Clear => {
                 self.items.clear();
@@ -127,11 +155,9 @@ impl Store {
                     .iter()
                     .filter(|id| !self.by_key.contains_key(*id))
                     .count();
-                message = if missing > 0 {
-                    format!("{missing} unavailable in this library")
-                } else {
-                    format!("Loaded {}", list.name)
-                };
+                if missing > 0 {
+                    message = count("queue.said_missing", missing);
+                }
             }
             Cmd::Save(_) | Cmd::Delete(_) => {
                 if let Some(err) = &self.read_error {
@@ -156,13 +182,13 @@ impl Store {
                     } else {
                         next.push(entry);
                     }
-                    message = format!("Saved {name}");
+                    message = fill("queue.said_saved", &[("name", &name)]);
                 } else if let Cmd::Delete(i) = cmd {
                     if i >= next.len() {
                         return Err("Unknown playlist".into());
                     }
-                    next.remove(i);
-                    message = "Deleted playlist".into();
+                    let gone = next.remove(i);
+                    message = fill("queue.said_deleted", &[("name", &gone.name)]);
                 }
                 atomic(
                     &lib.dir.join("playlists.json"),
@@ -207,8 +233,19 @@ impl App {
         }
         let q = &mut self.queue;
         if std::mem::take(&mut q.dirty) {
+            let lib = self.modes.projection.as_ref().unwrap_or(&self.lib);
+            let (items, playing) = (&q.items, &q.current);
+            let queued: HashSet<_> = items.iter().chain(playing).collect();
+            q.labels.retain(|id, _| queued.contains(id));
+            for id in items {
+                if let Some(&row) = q.by_key.get(id) {
+                    q.labels.entry(id.clone()).or_default().title = title(lib, row);
+                }
+            }
+            let label = |id| q.labels.get(id).cloned().unwrap_or_default();
             self.ui.set_queue(
                 q.items.iter().map(|id| q.by_key.get(id).copied()).collect(),
+                q.items.iter().map(label).collect(),
                 q.current.is_some(),
                 q.lists
                     .iter()
@@ -234,6 +271,7 @@ impl App {
     ) -> Result<(), String> {
         self.queue_action(Action::Select(index), audio)?;
         if play {
+            self.ui.close_queue();
             self.queue_action(Action::Play, audio)?;
         }
         self.ui.reveal_difficulty(index);
@@ -256,7 +294,7 @@ impl App {
                 let (n, i) = self
                     .queue
                     .first()
-                    .ok_or("No available difficulty in queue")?;
+                    .ok_or_else(|| tr("queue.none_playable"))?;
                 self.take_queued(n, i, true, true, audio)?;
             }
             Cmd::Play(n) => self.take_queued(
@@ -270,7 +308,7 @@ impl App {
                 let lib = self.modes.projection.as_ref().unwrap_or(&self.lib);
                 let msg = self.queue.change(cmd, lib, self.browser_selected())?;
                 if !msg.is_empty() {
-                    self.ui.queue_message(msg);
+                    self.ui.queue_done(msg);
                 }
             }
         }
@@ -296,15 +334,61 @@ impl App {
         } else {
             self.queue.current = None;
             self.queue.dirty = true;
-            self.ui.notify("Play queue finished".into());
+            self.ui.notify(tr("queue.done").into());
         }
         Ok(())
     }
 }
 
+/// A difficulty as the messages name it.
+fn title(lib: &Library, row: usize) -> String {
+    let map = lib.maps.get(row);
+    map.map_or(String::new(), |m| format!("{} [{}]", m.title, m.version))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_queued_difficulty_keeps_who_asked_for_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let mut audio = Audio::default();
+        app.queue_command(Cmd::AddMany(vec![0, 1]), &mut audio)
+            .unwrap();
+        app.queue.credit(&app.lib, 1, "mochi_tan".into());
+        app.queue_command(Cmd::First(1), &mut audio).unwrap();
+        let id = app.queue.items[0].clone();
+        assert_eq!(app.queue.labels[&id].viewer.as_deref(), Some("mochi_tan"));
+        assert_eq!(app.queue.labels[&id].title, title(&app.lib, 1));
+        // The name stays when the library on screen has it no more.
+        app.queue.by_key.remove(&id);
+        app.queue.dirty = true;
+        app.sync_queue();
+        assert_eq!(app.ui.command_queue(), &[None, Some(0)]);
+        assert_eq!(app.queue.labels[&id].title, title(&app.lib, 1));
+        app.queue_command(Cmd::Remove(0), &mut audio).unwrap();
+        assert!(!app.queue.labels.contains_key(&id));
+    }
+    #[test]
+    fn a_difficulty_is_queued_only_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let mut audio = Audio::default();
+        app.queue_command(Cmd::Add, &mut audio).unwrap();
+        let name = title(&app.lib, 0);
+        let said = |refused: Result<(), String>| refused.unwrap_err();
+        assert_eq!(
+            said(app.queue_command(Cmd::Add, &mut audio)),
+            format!("{name} is already in the queue")
+        );
+        assert_eq!(
+            said(app.queue_command(Cmd::First(0), &mut audio)),
+            format!("{name} already plays next")
+        );
+        assert_eq!(app.queue.items.len(), 1);
+    }
     #[test]
     fn playlists_roundtrip_reorder_and_isolate_profiles() {
         let dir = tempfile::tempdir().unwrap();

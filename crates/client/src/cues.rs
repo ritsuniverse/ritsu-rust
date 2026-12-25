@@ -138,7 +138,7 @@ impl Client {
             Action::Play
                 | Action::PlayRow(_)
                 | Action::Continue(Resume::Play)
-                | Action::Queue(QueueAction::Start)
+                | Action::Queue(QueueAction::Start | QueueAction::Play(_))
                 | Action::Replay
                 | Action::ReplayScore(_)
         );

@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche et Song Select (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select et l’écran des mods (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
 
 ## Ranger le code
 
@@ -246,4 +246,31 @@ Faire une passe en Vulkan, une avec `RITSU_RENDERER=dx11` et une en 1024 × 768,
 
 - Ne rien dessiner d’un volet fermé : ses contrôles resteraient accessibles avec Tab.
 - `library_revision` : les 32 bits du bas changent avec la bibliothèque et ramènent la liste à la map choisie. Ceux du haut signalent seulement des valeurs arrivées après.
-- Dans un test en français, régler `settings.language` : `client.show` choisit la langue d’après lui.
+- Dans un test en français, régler `settings.language` **dans** `ritsu_lang::with("fr", || …)` : `client.show` choisit la langue d’après ce réglage, et hors de `with` il la change pour tous les tests qui tournent à côté.
+
+## Écran posé sur un autre : mods
+
+| Besoin | Où | À savoir |
+| --- | --- | --- |
+| Donner et recevoir | `Facts` et `Answer` dans [mods.rs](../../../../crates/client/src/mods.rs) | L’écran lit une structure empruntée et rend ce que le joueur demande. L’hôte applique |
+| Un choix de mods, quel que soit le mode | `Picked` dans [picked.rs](../../../../crates/contracts/src/picked.rs) | Ne pas tester le mode de jeu dans l’écran |
+| Montrer l’effet avant le clic | `mods_asked` et `set_mods_insight` | L’écran dit ce qu’il veut savoir, desktop calcule dans un fil à part et répond plus tard. Court délai au survol |
+| Valeur qu’on fait glisser | `draft` dans mods.rs | Affichée tout de suite, appliquée au relâchement |
+| Colonne inclinée qui défile | `Scroll::leaning` | Passer le rectangle droit, sur son bord inférieur |
+| Icône d’un mod | [icons.rs](../../../../crates/client/src/mods/icons.rs), `chips.rs` pour la pastille | Suivre `mod_badges` : icône, texte ou les deux |
+| Masquer entièrement l’écran dessous | `risen` dans mods.rs | Une fois l’ouverture finie, ne plus le dessiner |
+
+Un choix répété pendant qu’une liste se recalcule doit compter à chaque fois : garder la demande (`hold`), ne pas la perdre.
+
+## Panneau qui laisse l’écran répondre : file
+
+[queue.rs](../../../../crates/client/src/queue.rs), pour tout panneau posé sur un côté.
+
+- Le dessiner **avant** l’écran, dans une `Area` en `Order::Middle` avec `Sense::click()` : il prend d’abord ses touches, et un clic dans un vide ne traverse pas.
+- Ne pas passer par `underlay`, qui coupe toutes les entrées de l’écran.
+- La molette règle le volume partout où rien ne défile : ajouter le panneau au test, comme `over_queue`.
+- Il s’ouvre avec Tab : egui a aussi déplacé le clavier sur un contrôle. Le lui retirer à la fin de l’image, sinon Entrée actionne ce contrôle.
+- Une seule Échap pour tout le panneau. Elle annule d’abord ce qui est en cours (`Look::cancel`), puis ferme.
+- Ligne qu’on déplace : garder le geste dans l’état de l’écran, comme `Drag` dans [rows.rs](../../../../crates/client/src/queue/rows.rs). Une ligne sortie de la vue n’existe plus pour egui. Déplacer aussi la copie locale au relâchement, desktop répond une image plus tard.
+- Un nouveau menu ne se voit qu’à la deuxième image, egui le mesure d’abord. En tenir compte dans un test.
+- Pour capturer un geste, `mouse` dans [screen_check.rs](../../../../crates/desktop/src/screen_check.rs) donne un événement par image. `send` ne suffit pas pour un bouton de souris tenu.

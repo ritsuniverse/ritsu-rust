@@ -132,7 +132,6 @@ impl Client {
         let close_mode_mods =
             stable && !standard && self.song.mods_open && shortcuts::Command::Mods.once(ctx);
         let covered = self.settings_open()
-            || self.queue.open
             || self.data_source.open
             || self.collections_open()
             || self.song.modes
@@ -253,6 +252,7 @@ impl Client {
                     .is_some_and(|p| !list.contains(p));
                 if aside
                     && !blocked
+                    && !self.over_queue(ctx)
                     && !ctx.memory(|m| m.any_popup_open())
                     && crate::wheel_now(ctx).is_none()
                 {

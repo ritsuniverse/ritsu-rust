@@ -33,6 +33,8 @@ pub(crate) enum Asked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Deed {
     Play,
+    /// Before the rest of the queue.
+    After,
     Queue,
     Favourite,
     Simulate,
@@ -200,6 +202,7 @@ impl Carousel {
         };
         let mut entries = vec![
             (Entry::new(tr("select.play"), drawing::PLAY), Deed::Play),
+            (Entry::new(tr("queue.after"), drawing::NEXT), Deed::After),
             (Entry::new(tr("continue.add"), drawing::QUEUE), Deed::Queue),
             (Entry::new(favourite, drawing::HEART), Deed::Favourite),
         ];
@@ -234,7 +237,7 @@ impl Carousel {
     /// difficulty, so another one is selected first.
     pub(crate) fn asked(&mut self, selected: usize) -> Option<Asked> {
         let (index, deed) = self.asked?;
-        let direct = matches!(deed, Deed::Queue | Deed::Favourite);
+        let direct = matches!(deed, Deed::Queue | Deed::After | Deed::Favourite);
         if direct || index == selected {
             self.asked = None;
             self.moved = false;

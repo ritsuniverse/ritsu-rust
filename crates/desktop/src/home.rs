@@ -158,7 +158,6 @@ impl App {
             .ok_or_else(|| ritsu_lang::tr("continue.missing"))?;
         if what == Resume::Queue {
             self.queue_command(ritsu_contracts::QueueAction::AddMany(vec![last.row]), audio)?;
-            self.ui.say(ritsu_lang::tr("continue.added").into());
             return Ok(());
         }
         self.command(Action::Select(last.row), audio)?;
