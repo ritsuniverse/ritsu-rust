@@ -20,6 +20,7 @@ use ritsu_contracts::{
     profiles::PlayConfig,
     run::{Before, Clicks},
 };
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Grid, Label, Panel, Picture, Region,
     colors::*,
@@ -93,7 +94,7 @@ impl Client {
         if let Some(crate::notices::Follow::Volume) = self.toasts(ctx, unit, false) {
             self.restore_volume();
         }
-        answer.paused |= self.notices.over();
+        answer.paused |= self.notices.over() || self.guide.holds_launch(settings);
         answer
     }
 
@@ -167,11 +168,17 @@ impl Client {
             answer.visual_hover = set.visual;
             answer.paused |= set.busy;
         }
+        if tucked < 1. {
+            spot::mark(ctx, "launch.quick", panel, Form::Upright);
+        }
         if tucked > 0. {
             let strip = Rect::from_min_max(
                 pos2(screen.right() - 6. * u, screen.top()),
                 pos2(screen.right(), screen.bottom() - footer::HEIGHT * u),
             );
+            if tucked >= 1. {
+                spot::mark(ctx, "launch.quick", strip, Form::Upright);
+            }
             let p = &mut ui.painter().clone();
             p.multiply_opacity(tucked);
             Panel::new(RAISED).paint(p, Region::new(strip));
@@ -225,7 +232,9 @@ impl Client {
             strong: settings.play.start_key,
             ..Tile::new(id.with("start"), tr("launch.start"), drawing::PLAY, PINK)
         };
-        answer.start = start.show(ui, footer::place(screen, u, 0, 2), u).0;
+        let place = footer::place(screen, u, 0, 2);
+        spot::mark(ctx, "launch.start", slanted(place), Form::Leaning);
+        answer.start = start.show(ui, place, u).0;
         if !page.replay {
             let key = Cmd::Mods.active(ctx).label();
             let green = Color32::from_rgb(178, 255, 102);
@@ -322,6 +331,8 @@ impl Client {
         let x = room.center().x;
         let mut y = room.center().y - height * r * 0.5;
         let cover = Rect::from_min_size(pos2(x - column.cover.x * 0.5, y), column.cover);
+        let all = cover.with_max_y(cover.top() + height * r);
+        spot::mark(ctx, "launch.map", all, Form::Upright);
         self.launch_cover(&ui, cover, r, hold);
         y = cover.bottom();
         let side = 13. * r;

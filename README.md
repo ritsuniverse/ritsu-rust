@@ -10,6 +10,7 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 - **Échec** : **F1** enregistre le replay.
 - **Résultats** : **A** ouvre l’analyse, **S** les scores, **F1** le replay, **F2** l’enregistre, **N** passe à la map suivante de la file. Cliquer sur une erreur de la frise la montre dans le replay.
 - **Settings → Screens** règle ce que chaque écran affiche.
+- **Guides** : chaque écran a le sien, ouvert à la première visite. **F7** ou le bouton « ? » le remontre. Forme et arrêt dans Settings → Screens → Menus. Limiter les images par seconde passe sur **Ctrl+F7**.
 
 ## Song Select 4.0
 
@@ -72,6 +73,8 @@ Pour capturer ce panneau, `--self-test-queue` prend les mêmes arguments que `--
 - **Still to come**, à la fin de chaque catégorie, nomme les réglages du client C# qui ne sont pas encore portés.
 
 L’Interface Workshop et l’assistant de premier lancement gardent leur ancien rendu à l’intérieur. Le graphique des PP et le rang estimé, visibles seulement dans les anciens réglages, attendent la page de profil.
+
+Pour capturer les guides, `--self-test-guides` prend les mêmes arguments que `--self-test-mods`. Ajouter `guides` après la langue à `--self-test-play` montre ceux des résultats, de l’analyse et du replay.
 
 Pour capturer ce panneau, `--self-test-settings` prend les mêmes arguments que `--self-test-mods`. Les profils affichés sont inventés.
 

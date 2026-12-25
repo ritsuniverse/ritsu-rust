@@ -1467,6 +1467,23 @@
     "menu_motion": {
       "name": "Animated background"
     },
+    "guides": {
+      "name": "Show a guide on each new screen",
+      "note": "The ? button shows it again at any time.",
+      "words": "guide help tutorial aide tutoriel"
+    },
+    "guide_style": {
+      "name": "Guide style",
+      "words": "guide help tutorial aide tutoriel",
+      "steps": "Step by step",
+      "all": "All at once",
+      "try": "Try it yourself"
+    },
+    "guides_again": {
+      "name": "Guides",
+      "words": "guide help tutorial aide tutoriel",
+      "go": "Show them all again"
+    },
     "panels": {
       "name": "Beatmap panels",
       "slanted": "Slanted",
@@ -1883,6 +1900,7 @@
     "Taiko": "osu!taiko",
     "Catch": "osu!catch",
     "Mania": "osu!mania",
+    "Guide": "Show the guide",
     "ToggleBar": "Show or hide the top bar",
     "VolumeUp": "Volume up",
     "VolumeDown": "Volume down",
@@ -2201,5 +2219,212 @@
     "centred_late": "Clicks are centred, {n} ms late on average",
     "early": "Clicks are {n} ms early on average. The offset can correct that",
     "late": "Clicks are {n} ms late on average. The offset can correct that"
+  },
+  "guide": {
+    "show": "Show the guide of this screen",
+    "off": "Guides are off. The ? button still shows them",
+    "again": "Every guide will show again",
+    "none": "No guide here",
+    "done": "Done",
+    "finish": "Done",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip",
+    "close": "Close the guide",
+    "skip_step": "Skip this step",
+    "turn_off": "Turn off guides",
+    "ok": "Got it",
+    "home": {
+      "name": "Main menu",
+      "play": {
+        "title": "Play",
+        "text": "The logo opens Song Select, where your beatmaps are.",
+        "go": "Click the logo."
+      },
+      "library": {
+        "title": "Library",
+        "text": "Your installed beatmaps, sorted into collections."
+      },
+      "create": {
+        "title": "Create",
+        "text": "The beatmap editor, and two workshops for your skin and your screens."
+      },
+      "resume": {
+        "title": "Pick up where you left off",
+        "text": "Continue plays your last difficulty again, with the same mods."
+      },
+      "find": {
+        "title": "Go anywhere",
+        "text": "Screens, beatmaps, settings and commands are all in here. Type a few letters, then Enter.",
+        "go": "Open the search, look around, then close it with Esc."
+      },
+      "guide": {
+        "title": "Every screen has a guide",
+        "text": "It opens the first time you get there. Click here to see it again."
+      }
+    },
+    "select": {
+      "name": "Song Select",
+      "list": {
+        "title": "Pick a beatmap",
+        "text": "Click one to hear it and see its difficulties. Click the selected difficulty again to play it.",
+        "go": "Choose another beatmap."
+      },
+      "filter": {
+        "title": "Narrow the list",
+        "text": "Just start typing to search. The star bar has two ends: drag them to keep the difficulties you want.",
+        "go": "Type a word, or drag one end of the star bar."
+      },
+      "info": {
+        "title": "What you are about to play",
+        "text": "Stars, length, speed, and the pp it would give at several accuracies. Your mods are already counted."
+      },
+      "ranking": {
+        "title": "Your scores",
+        "text": "Your plays on this difficulty. Details shows what it asks for, and where you struggle.",
+        "go": "Open the Details tab."
+      },
+      "mods": {
+        "title": "Mods",
+        "text": "Make it easier, harder, or just different. Right-click here to remove them all.",
+        "go": "Open the mods."
+      },
+      "play": {
+        "title": "Play",
+        "text": "Click the logo, or press Enter.",
+        "go": "Ready? Click the logo."
+      }
+    },
+    "queue": {
+      "name": "Play queue",
+      "add": {
+        "title": "Add a beatmap",
+        "text": "The one selected in the list. Put it at the end of the queue, or play it next.",
+        "go": "Add this beatmap to the queue."
+      },
+      "next": {
+        "title": "Up next",
+        "text": "Drag a beatmap to change the order. Right-click it for the rest."
+      },
+      "start": {
+        "title": "Start",
+        "text": "After each beatmap, the next one is ready in Song Select.",
+        "go": "Start the queue."
+      }
+    },
+    "mods": {
+      "name": "Mod Select",
+      "columns": {
+        "title": "One column per kind",
+        "text": "Click a mod to turn it on or off. Point at one to see what it would change. Some have a letter: press it.",
+        "go": "Turn on a mod."
+      },
+      "presets": {
+        "title": "Presets",
+        "text": "Mods you often use together, in one click."
+      },
+      "effects": {
+        "title": "What it changes",
+        "text": "Stars, speed, pp and score, before and after your mods."
+      },
+      "customise": {
+        "title": "Fine-tune your mods",
+        "text": "Change their settings, like the speed of Double Time. Right-clicking a mod does the same."
+      },
+      "done": {
+        "title": "Done",
+        "text": "Back to Song Select. Your mods stay on.",
+        "go": "Happy with it? Go back to Song Select."
+      }
+    },
+    "launch": {
+      "name": "Loading",
+      "look": {
+        "title": "One last look",
+        "text": "The beatmap, your mods and the score to beat. The game starts by itself."
+      },
+      "quick": {
+        "title": "Quick settings",
+        "text": "Background, volume and offset. The game waits while your cursor is here."
+      },
+      "start": {
+        "title": "No need to wait",
+        "text": "Start right away."
+      },
+      "playing": {
+        "title": "Once you play",
+        "text": "These work during the whole beatmap.",
+        "pause": "Pause",
+        "skip": "Skip the intro, or a break if you press it twice",
+        "retry": "Start again",
+        "board": "Show or hide the leaderboard"
+      }
+    },
+    "results": {
+      "name": "Results",
+      "score": {
+        "title": "Your score",
+        "text": "Compared with your best, or with your last attempt."
+      },
+      "grade": {
+        "title": "Your grade",
+        "text": "The wheel shows what separates you from the next one. Click it for the full analysis.",
+        "go": "Click the wheel."
+      },
+      "mistakes": {
+        "title": "Where it went wrong",
+        "text": "Each mark is a miss, or a hit that was early or late. Click one to watch it in the replay."
+      },
+      "after": {
+        "title": "And now?",
+        "text": "Try again, or watch your play."
+      }
+    },
+    "analysis": {
+      "name": "Analysis",
+      "causes": {
+        "title": "What the replay shows",
+        "text": "Your mistakes, grouped by cause."
+      },
+      "each": {
+        "title": "One by one",
+        "text": "Choose a mistake to see where your cursor was, and when you clicked."
+      },
+      "whole": {
+        "title": "The whole play",
+        "text": "Combo, accuracy, timing and click positions, and where you lost pp."
+      }
+    },
+    "replay": {
+      "name": "Replay",
+      "timeline": {
+        "title": "Timeline",
+        "text": "Click anywhere to jump there."
+      },
+      "controls": {
+        "title": "Controls",
+        "text": "Play, pause, or move by one or ten seconds."
+      },
+      "closer": {
+        "title": "Look closer",
+        "text": "Point here to go frame by frame, jump between your misses, or show your clicks and the path of your cursor."
+      }
+    },
+    "settings": {
+      "name": "Settings",
+      "search": {
+        "title": "Just type",
+        "text": "The search covers every category. No need to know where a setting is.",
+        "go": "Search for something, like “volume”."
+      },
+      "browse": {
+        "title": "Or browse",
+        "text": "You, the game, how it looks and sounds, and the system."
+      },
+      "change": {
+        "title": "Change what you want",
+        "text": "It applies right away. Click a number to type it."
+      }
+    }
   }
 }

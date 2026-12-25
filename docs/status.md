@@ -2,6 +2,19 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.4 bis · Guides · 26 décembre 2026
+
+- Un guide par écran déjà porté : menu, Song Select, file, mods, lancement, résultats, analyse, replay, réglages. Même comportement que la démo du 24 décembre, choisi par Nathan.
+- Il s’ouvre seul à la première visite, 0,7 s après l’arrivée. Ensuite, bouton « ? » ou F7. « Couper les guides » est proposé sur la première carte.
+- Trois formes, réglables dans Écrans › Menus : pas à pas (par défaut), tout d’un coup, à toi d’essayer. La même forme sert à l’ouverture automatique et au bouton.
+- Pendant une étape, l’écran ne reçoit ni souris ni clavier, le lancement d’une partie attend, un replay se met en pause puis repart. Rien ne s’affiche pendant une partie.
+- Les guides vus sont dans `guides.json`, à la racine des données : communs à tous les profils. Profil temporaire et captures n’en ouvrent pas.
+- Limiter les images par seconde passe de F7 à Ctrl+F7. Un raccourci déjà changé par le joueur est gardé.
+- « À toi d’essayer » devient « pas à pas » sur les écrans sans geste à faire (lancement, analyse, replay). Pas de guide pour les écrans de l’ancien rendu, ni pour les résultats dont les panneaux ont été déplacés.
+- Captures avec `--self-test-guides` et `--self-test-play … guides` : Vulkan 1920 × 1080 en anglais et 1024 × 768 en français, comparées à la démo. Jamais essayé à la main.
+- Pas encore là : guides de Library, Profil et Edit, qui viennent avec leur écran.
+- 1085 tests réussis, 17 ignorés, Clippy strict et format validés, avec les ajouts de Codex (Twitch, installateur) présents dans le dossier.
+
 ## 4.4 · Lancement, HUD, pause et résultats · 25 décembre 2026
 
 > Auteur : claude

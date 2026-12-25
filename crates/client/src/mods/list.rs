@@ -13,6 +13,7 @@ use ritsu_contracts::{
     profiles::PlayConfig,
     song_select::{ModBadges, ModList},
 };
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Region, SLANT,
     colors::*,
@@ -265,6 +266,15 @@ impl Screen {
         for (i, width) in widths.iter().enumerate() {
             let column = Rect::from_x_y_ranges(x..=x + width, columns_area.y_range());
             x += width + u;
+            let name = match (presets, i) {
+                (true, 0) => "mods.presets",
+                (true, 1) | (false, 0) => "mods.column",
+                _ => "",
+            };
+            if !name.is_empty() {
+                let whole = column.with_max_x(column.right() + SLANT * column.height());
+                spot::mark(ui.ctx(), name, whole, Form::Leaning);
+            }
             let parts = if presets { i.checked_sub(1) } else { Some(i) };
             let mut at = Rect::NOTHING;
             if let Some(parts) = parts.map(|i| columns[i]) {
@@ -325,6 +335,7 @@ impl Screen {
             pos2(rect.right() - width, y - 2.1 * u),
             pos2(rect.right(), y + 2.1 * u),
         );
+        spot::mark(ui.ctx(), "mods.customise", button, Form::Upright);
         let able = now.codes().iter().any(|code| now.customisable(code));
         let shape = Panel::new(RAISED).rounded(0.8 * u);
         let sense = if able { Sense::click() } else { Sense::hover() };

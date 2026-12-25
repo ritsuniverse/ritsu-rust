@@ -56,6 +56,10 @@ fn flow(widths: &[f32], room: f32) -> Vec<(usize, f32, f32)> {
 }
 
 impl SearchIndex {
+    /// In tenths.
+    pub(crate) fn star_range(&self) -> [u8; 2] {
+        self.filters.stars
+    }
     fn items(&self) -> Vec<Item> {
         let filter = &self.mode_filter;
         let converted = if filter.conversions_only {

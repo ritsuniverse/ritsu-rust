@@ -73,6 +73,8 @@ pub(super) struct Frame {
     pub title: Option<(f32, f32)>,
     pub clock: Rect,
     pub bell: Rect,
+    /// The guide of the screen, next to the notifications.
+    pub help: Rect,
     pub profile: Rect,
     pub name: Option<(f32, f32)>,
 }
@@ -131,7 +133,7 @@ impl Frame {
             BarPart::Music => 2. * pad + 2.1 * u + 1.25 * u + title.map_or(0., |w| w + 0.9 * u),
             BarPart::Clock => 2. * side + if dial { 2.6 * u } else { 0. } + between + text,
             BarPart::Profile => 2. * pad + 3. * u + name.map_or(0., |w| w + u),
-            BarPart::Notices => button,
+            BarPart::Notices => 2. * button,
         };
         let mut right = bar.right();
         let mut parts = [Rect::NOTHING; 4];
@@ -139,7 +141,8 @@ impl Frame {
             right -= width(part);
             parts[part as usize] = cell(right, width(part));
         }
-        let [music, clock, profile, bell] = parts;
+        let [music, clock, profile, notices] = parts;
+        let (help, bell) = notices.split_left_right_at_x(notices.center().x);
         let after = |x: f32, width: Option<f32>| width.map(|w| (x, x + w));
         Self {
             level,
@@ -152,6 +155,7 @@ impl Frame {
             title: after(music.left() + pad + 3. * u, title),
             clock,
             bell,
+            help,
             profile,
             name: after(profile.left() + pad, name),
         }
@@ -162,7 +166,7 @@ impl Frame {
     pub fn all(&self) -> Vec<Rect> {
         let mut all = self.left.to_vec();
         all.extend(self.modes);
-        let mut right = [self.music, self.clock, self.bell, self.profile];
+        let mut right = [self.music, self.clock, self.help, self.bell, self.profile];
         right.sort_by(|a, b| a.left().total_cmp(&b.left()));
         all.push(self.find);
         all.extend(right);
@@ -203,10 +207,9 @@ mod tests {
         // Nathan put the profile before the bell since the approved page.
         near(frame.bell.left(), 1873.);
         near(frame.bell.right(), 1920.);
-        near(frame.name.unwrap().0, 1781.);
-        // The approved page has one more button here, for the guide.
-        near(frame.clock.right(), 1768.);
-        near(frame.clock.left() + 12. + 26. + 8., 1660.);
+        near(frame.name.unwrap().0, 1734.);
+        near(frame.clock.right(), 1721.);
+        near(frame.clock.left() + 12. + 26. + 8., 1613.);
         near(frame.title.unwrap().1 - frame.title.unwrap().0, 91.);
     }
 
@@ -251,7 +254,7 @@ mod tests {
             texts(),
             [Notices, Time, Music, Profile],
         );
-        assert_eq!(frame.right, frame.bell.left());
+        assert_eq!(frame.right, frame.help.left());
         assert_eq!(frame.bell.right(), frame.clock.left());
         assert_eq!(frame.clock.right(), frame.music.left());
         assert_eq!(frame.music.right(), frame.profile.left());

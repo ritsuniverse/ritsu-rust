@@ -182,6 +182,7 @@ enum Deed {
     Requests,
     Open(Popup),
     Bar,
+    Guide,
     Mods,
     Random,
     Play,
@@ -460,6 +461,11 @@ impl Client {
         row.key = k;
         row.words = "top bar toolbar barre haut".into();
 
+        let k = all.key(Cmd::Guide);
+        let row = all.add("do:guide", tr("guide.show"), drawing::HELP, Deed::Guide);
+        row.key = k;
+        row.words = "guide help tutorial visit aide tutoriel visite".into();
+
         let row = all.add("do:exit", tr("find.exit"), drawing::CROSS, Deed::Exit);
         row.words = "exit quit quitter fermer".into();
     }
@@ -490,6 +496,7 @@ impl Client {
             }
             Deed::Requests => self.open_queue(),
             Deed::Open(popup) => topbar::open(ctx, popup),
+            Deed::Guide => crate::guide::ask(ctx),
             Deed::Bar => {
                 let said = topbar::toggle(ctx);
                 self.notices.say(said);

@@ -47,6 +47,7 @@ pub use background::PreparedBackground;
 mod footer;
 pub mod fragments;
 mod gameplay;
+mod guide;
 pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
@@ -99,6 +100,7 @@ mod status;
 mod theme;
 mod topbar;
 mod volume;
+pub use guide::{Around, News};
 pub use media::{Transport, Volume};
 pub use menu::BARS;
 pub use theme::{field, game_field};
@@ -147,6 +149,7 @@ pub struct Client {
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
     heading: scene::LibraryHeading,
+    guide: guide::Guide,
     /// Chosen in the search, to do with the next frame.
     found: Option<finder::Do>,
 }
@@ -678,6 +681,9 @@ impl Client {
         if let Some(to) = self.settings.host.go.take() {
             self.show_behind(to);
         }
+        if std::mem::take(&mut self.settings.host.forget_guides) {
+            self.forget_guides();
+        }
         if std::mem::take(&mut self.settings.host.local.setup_requested) {
             self.settings.begin_setup(false);
         }
@@ -811,10 +817,9 @@ pub fn screen_overlay(ctx: &Context) -> egui::Painter {
     ))
 }
 
-/// Keep clocks, viewport, layout and resource uploads live while routing all
-/// pointer, text, wheel and keyboard input exclusively to the overlay.
-pub fn underlay<T>(ctx: &Context, draw: impl FnOnce() -> T) -> T {
-    let empty = ctx.input(|i| {
+/// The clock and the window go on, without a pointer or a key.
+pub(crate) fn without_input(ctx: &Context) -> egui::InputState {
+    ctx.input(|i| {
         egui::InputState::default().begin_pass(
             egui::RawInput {
                 screen_rect: Some(i.screen_rect()),
@@ -827,7 +832,13 @@ pub fn underlay<T>(ctx: &Context, draw: impl FnOnce() -> T) -> T {
             i.pixels_per_point(),
             &Default::default(),
         )
-    });
+    })
+}
+
+/// Keep clocks, viewport, layout and resource uploads live while routing all
+/// pointer, text, wheel and keyboard input exclusively to the overlay.
+pub fn underlay<T>(ctx: &Context, draw: impl FnOnce() -> T) -> T {
+    let empty = without_input(ctx);
     let saved = ctx.input_mut(|input| std::mem::replace(input, empty));
     let value = draw();
     ctx.input_mut(|input| *input = saved);

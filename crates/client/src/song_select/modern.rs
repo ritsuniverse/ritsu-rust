@@ -4,6 +4,7 @@ use super::{geometry, *};
 use crate::carousel::modern::{Asked, Deed, Extras};
 use egui::Id;
 use ritsu_contracts::song_select::{Changes, Look, Score, Song, StatsView};
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Region, drawing,
     kit::{Entry, Menu, Select},
@@ -247,6 +248,27 @@ impl Client {
             // Nothing of the rest can be told apart under them.
             self.modern_mods(&mut front, view, action, place, unit, parts, reached);
             return;
+        }
+
+        let bar = if visible(Slot::Footer) {
+            bottom
+        } else {
+            screen.bottom()
+        };
+        for (slot, name) in [
+            (Slot::List, "select.list"),
+            (Slot::Search, "select.filter"),
+            (Slot::Info, "select.info"),
+            (Slot::Ranking, "select.ranking"),
+        ] {
+            if visible(slot) {
+                let part = area(slot);
+                let part = part.with_max_y(part.bottom().min(bar - 0.9 * unit));
+                spot::mark(ctx, name, part, Form::Upright);
+            }
+        }
+        if visible(Slot::Play) {
+            spot::mark(ctx, "select.logo", area(Slot::Play), Form::Round);
         }
 
         let mut choices = crate::library::Choices {
@@ -495,6 +517,7 @@ impl Client {
             if let Some((rect, u)) = place {
                 (clicked, second) = module.show(ui, rect, u, &key, badge, enabled);
                 if module == Module::Mods {
+                    spot::mark(ctx, "select.mods", draw::slanted(rect), Form::Leaning);
                     footer::bubble(ui, rect, u, &mods);
                 }
             }

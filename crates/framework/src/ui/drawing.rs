@@ -124,6 +124,8 @@ pub const DOTS: Drawing = Drawing::full(
 );
 pub const DOWN: Drawing = Drawing::full("M12 5v14M19 12l-7 7-7-7");
 pub const UP: Drawing = Drawing::full("M12 19V5M5 12l7-7 7 7");
+pub const HELP: Drawing = Drawing::full("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z")
+    .cut("M9.2 9.3a2.9 2.9 0 0 1 5.6 0.9c0 1.9-2.8 2.4-2.8 4M12 17v.1");
 pub const CHAT: Drawing =
     Drawing::full("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z");
 pub const KEYBOARD: Drawing =
@@ -191,6 +193,7 @@ const ALL: &[Drawing] = &[
     DOTS,
     DOWN,
     UP,
+    HELP,
     CHAT,
     KEYBOARD,
     GEAR,

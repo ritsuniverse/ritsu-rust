@@ -291,6 +291,19 @@ Un choix répété pendant qu’une liste se recalcule doit compter à chaque fo
 | Boutons du bas | [footer.rs](../../../../crates/client/src/footer.rs) | `strong` pour la suite, `open` pour un panneau ouvert |
 | Capturer toute la chaîne | `--self-test-play` | Une machine joue avec des erreurs. La pause sans le focus y est coupée |
 
+## Guides : en ajouter un
+
+Un écran dit seulement où sont ses parties. Le guide fait le reste, dans [guide.rs](../../../../crates/client/src/guide.rs).
+
+1. Pendant le dessin : `spot::mark(ctx, "profile.score", rect, Form::Upright)`. `Leaning` pour un bouton penché, avec le rectangle qui contient sa forme (`slanted`), `Round` pour un cercle. À refaire à chaque image, une partie absente est sautée.
+2. Dans [steps.rs](../../../../crates/client/src/guide/steps.rs) : une `Place`, sa liste de `step!`, puis `guide_place` dans guide.rs. `go` est le geste attendu par « à toi d’essayer », une comparaison entre deux `Facts`.
+3. Textes `guide.<écran>.<étape>.title`, `text` et `go` dans les deux langues. Un titre court, une ou deux phrases, le geste à l’impératif.
+4. Sans barre du haut, donner une place au bouton « ? » dans `button` de [draw.rs](../../../../crates/client/src/guide/draw.rs).
+
+- Ne pas placer une carte à la main (`card`) sans raison : [place.rs](../../../../crates/client/src/guide/place.rs) évite déjà les autres cartes et le bouton du bas.
+- Un écran qui se met en veille ou cache sa barre doit attendre le guide : `menu.stay`, `guide_holds_replay`.
+- Les guides ne tournent qu’après `start_guides`. Un test ou une capture sans cet appel n’en voit aucun.
+
 ## Réglages : ajouter une ligne
 
 Tout part de [tree.rs](../../../../crates/client/src/settings/tree.rs). Une ligne y suffit pour la page, la recherche, Ctrl+K et la remise à zéro.

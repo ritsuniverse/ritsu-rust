@@ -7,6 +7,7 @@ use ritsu_contracts::{
     Action, CaptureMode, LocalAction, MouseConfinement, Performance, PrecalcAction, PrecalcMode,
     ProfileAction, RendererPreference, Settings,
     catalogue::Source,
+    guide::Style,
     profiles::Edit,
     run::{Before, Board, Pace, Resume, Under},
 };
@@ -715,6 +716,9 @@ pub(super) static ALL: &[Category] = &[
             ).word(0., "set.exit_hold.ask"))),
             switch!("tips", menu_tips).on(Seen::Home),
             switch!("menu_motion", menu_motion).on(Seen::Home),
+            switch!("guides", guides.open),
+            pick!("guide_style", guides.style, [Style::Steps => "steps", Style::All => "all", Style::Try => "try"]),
+            buttons!("guides_again", ["go" => |h| h.forget_guides = true]),
         ]),
         part!("select", &[
             pick!("panels", song_select.panels, [Panels::Slanted => "slanted", Panels::Classic => "classic"]).on(Seen::Select),

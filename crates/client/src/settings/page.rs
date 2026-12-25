@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{finder::fold, theme::*};
 use egui::{Align2, Color32, Event, Id, Key, Modifiers, Rect, Sense, Ui, UiBuilder, pos2, vec2};
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Label, Panel, Region,
     cue::{self, Cue, Voice},
@@ -249,6 +250,12 @@ impl Page {
         let top = self.head(host, ui, rect, u, error);
         let body = rect.with_min_y(top);
         let view = body.height() / u;
+        spot::mark(
+            ui.ctx(),
+            "settings.page",
+            body.shrink(0.9 * u),
+            Form::Upright,
+        );
         // What it goes to has to be open.
         let now = ui.input(|i| i.time);
         let part = self.to.as_ref().and_then(To::folded);
@@ -574,7 +581,8 @@ impl Page {
         let changed = tree::items().filter(|(_, _, item)| (item.there)(host) && item.changed(host));
         let changed = changed.count();
         if changed > 0 || self.changed {
-            self.pill(ui, title, u, changed);
+            // The button of the guide is on its right.
+            self.pill(ui, title.with_max_x(title.right() - 5. * u), u, changed);
         }
         let field = take(4.4, 1.2);
         let hint = tr("set.search");
@@ -590,6 +598,7 @@ impl Page {
             u,
             &mut self.search,
         );
+        spot::mark(ui.ctx(), "settings.search", field, Form::Upright);
         let mut say = |ui: &Ui, text: &str, fill: Color32| {
             let label = Label::new(1.45 * u, TEXT);
             let lines = label.lines(ui.ctx(), text, (PANE_WIDTH - 3.2) * u);
@@ -796,6 +805,12 @@ impl Page {
     /// The categories, with the parts of the one in view.
     pub fn nav(&mut self, host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
         let id = Id::new("settings-nav");
+        spot::mark(
+            ui.ctx(),
+            "settings.nav",
+            rect.shrink(0.9 * u),
+            Form::Upright,
+        );
         let mut lines = vec![];
         let mut y = 1.2;
         let mut group = "";

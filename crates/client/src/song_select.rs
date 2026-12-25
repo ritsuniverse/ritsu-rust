@@ -24,7 +24,7 @@ pub(super) struct State {
     carousel: carousel::Carousel,
     last: Option<usize>,
     muted: bool,
-    details: bool,
+    pub(crate) details: bool,
     pub(super) all_profiles: bool,
     modes: bool,
     options: bool,

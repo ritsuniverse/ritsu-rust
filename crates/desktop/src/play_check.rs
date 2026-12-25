@@ -16,7 +16,7 @@ const STAGES: [Stage; 13] = [
     ("results", 2600),
     ("analysis", 900),
     ("scores", 900),
-    ("watch", 1500),
+    ("watch", 2500),
     ("back", 2600),
 ];
 
@@ -40,7 +40,21 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let end = chart.info.duration_ms;
     let rest = chart.drain.breaks().first().copied();
     let rest = rest.unwrap_or((end * 0.5, end * 0.5));
+    // The guides of these screens, when the last argument asks for them.
+    let guides = std::env::args().nth(7).is_some_and(|arg| arg == "guides");
+    if guides {
+        check
+            .app
+            .start_guides(check.temp.path().join("guides.json"));
+        check.app.settings.guides.style = ritsu_contracts::guide::Style::All;
+    }
     check.run(&STAGES, move |stage, app, ctx, audio| {
+        let help = |app: &mut super::App| {
+            send(app, ctx, audio, press(Key::F7, Modifiers::NONE));
+        };
+        if guides && matches!(stage, "scores" | "watch" | "back") {
+            help(app);
+        }
         let screen = ctx.screen_rect();
         let part = |x: f32, y: f32| screen.min + screen.size() * egui::vec2(x, y);
         let seek = |ms: f64| audio.lock().unwrap().seek_ms(ms);
@@ -73,19 +87,29 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             }
             "again" => app.command(Action::Retry, &mut audio.lock().unwrap())?,
             "results" => seek(end + 400.),
+            // With the guides, this one is still about the results.
+            "analysis" if guides => {}
+            "scores" if guides => send(app, ctx, audio, press(Key::A, Modifiers::NONE)),
             "analysis" => {
                 let part = press(Key::A, Modifiers::NONE);
                 send(app, ctx, audio, part);
             }
             "scores" => send(app, ctx, audio, press(Key::S, Modifiers::NONE)),
             "watch" => {
+                // No guide opens by itself while the machine plays.
+                app.bot = None;
                 app.command(Action::WatchFrom(end * 0.5), &mut audio.lock().unwrap())?;
             }
+            // The guide of the replay opened by itself, and holds it.
+            "back" if guides => {}
             "back" => {
                 let mut audio = audio.lock().unwrap();
                 app.command(Action::ReplaySeek(end - 200.), &mut audio)?;
             }
             _ => {}
+        }
+        if guides && matches!(stage, "analysis" | "scores") {
+            help(app);
         }
         Ok(())
     })

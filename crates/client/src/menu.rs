@@ -22,6 +22,7 @@ use ritsu_contracts::{
     MapInfo, Settings,
     home::{Beat, LastPlay, Resume},
 };
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Panel, Press, Region,
     colors::LILAC,
@@ -194,6 +195,10 @@ impl Menu {
     pub(crate) fn alone(&self) -> bool {
         self.view == View::Closed
     }
+    /// Its first buttons are out.
+    pub(crate) fn at_top(&self) -> bool {
+        self.view == View::Top
+    }
     /// Shows the buttons, whatever was there before.
     pub(crate) fn open(&mut self) {
         self.view = View::Top;
@@ -321,6 +326,11 @@ impl Menu {
         } else {
             self.lean = target;
         }
+    }
+
+    /// The player is there, even without a gesture.
+    pub(crate) fn stay(&mut self, ctx: &Context) {
+        self.touched = ctx.input(|i| i.time);
     }
 
     /// Six seconds without the player leave the logo alone.
@@ -662,6 +672,15 @@ impl Menu {
             }
             let lit = shown && (self.over == Some(item) || self.focus == Some(item));
             let light = motion::toggle(ctx, id.with((view, item, "light")), lit, 0.15);
+            let name = match item {
+                Item::Library => "home.library",
+                Item::Create => "home.create",
+                _ => "",
+            };
+            if shown && !name.is_empty() {
+                let seen = draw::visible(&frame, item, rect);
+                spot::mark(ctx, name, layout::slanted(seen), Form::Leaning);
+            }
             let mut p = p.clone();
             p.set_opacity(opacity);
             draw::Button {
@@ -682,6 +701,7 @@ impl Menu {
                 let lit = self.over == Some(item) || self.focus == Some(item);
                 let light = motion::toggle(ctx, id.with((item, "light")), lit, 0.15);
                 if item == Item::Resume {
+                    spot::mark(ctx, "home.resume", layout::slanted(rect), Form::Leaning);
                     draw::resume(&p, &frame, rect, light, home, &mut self.covers);
                 } else {
                     draw::queue(&p, u, rect, light, home);
@@ -731,6 +751,7 @@ impl Menu {
         let (at, side) = self.travel(ctx, true, center + pull, rest * swell);
         let art = self.artwork.as_ref().expect("loaded above");
         let disc = Rect::from_center_size(at, Vec2::splat(side * 0.97));
+        spot::mark(ctx, "home.logo", disc, Form::Round);
         let shadow = Color32::from_black_alpha(119)
             .lerp_to_gamma(Color32::from_rgba_unmultiplied(205, 176, 251, 136), glow);
         Panel::new(Color32::from_rgb(33, 28, 48))

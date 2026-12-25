@@ -201,7 +201,7 @@ impl App {
         if let Err(e) = prepare {
             self.load_error(&mut audio, e);
         } else {
-            self.frame(ctx, &mut audio);
+            self.guided_frame(ctx, &mut audio);
         }
         let map_ms = self.game.input.ms;
         if self.screen == Screen::Playing

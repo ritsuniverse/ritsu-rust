@@ -5,6 +5,7 @@ use crate::{
     settings::shortcuts::Command as Cmd, song_select::stats::time,
 };
 use egui::{Align2, Color32, Painter, Pos2, Ui, Vec2, pos2, vec2};
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Press, Region, SLANT,
     colors::*,
@@ -161,6 +162,13 @@ pub(super) fn show(
     facts: &Facts<'_>,
 ) -> Option<Ask> {
     let u = frame.u;
+    if let Some(card) = frame.card {
+        let card = card.with_min_y(card.top() - 3. * u);
+        spot::mark(ui.ctx(), "queue.card", card, Form::Upright);
+    }
+    let rows = frame.next.union(frame.list);
+    spot::mark(ui.ctx(), "queue.next", rows, Form::Upright);
+    spot::mark(ui.ctx(), "queue.start", leaning(frame.start), Form::Leaning);
     Panel::new(BACKGROUND)
         .corners([1.1 * u, 0., 0., 1.1 * u])
         .shadow(vec2(0., u), 4. * u, Color32::from_black_alpha(170))

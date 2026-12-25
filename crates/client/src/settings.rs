@@ -64,6 +64,8 @@ pub(super) struct Host {
     pub more_skins: Option<PathBuf>,
     skin_name: String,
     skin_of: Option<(PathBuf, String)>,
+    /// Every guide shows again.
+    pub forget_guides: bool,
     /// Asks for the window of the data folders.
     pub manage: bool,
     pub can_manage: bool,
@@ -180,6 +182,19 @@ impl SettingsPanel {
 
     pub(super) fn interface_open(&self) -> bool {
         self.open && self.host.pane == Pane::Interface
+    }
+
+    /// Its categories are there, not the setup or what takes their place.
+    pub(super) fn on_page(&self) -> bool {
+        self.open && self.wizard.is_none() && self.host.pane == Pane::None
+    }
+    /// What is looked for.
+    pub(super) fn looked_for(&self) -> &str {
+        &self.page.search
+    }
+    /// Turned off from the guide itself, maybe over the settings.
+    pub(super) fn host_guides_off(&mut self) {
+        self.host.now.guides.open = false;
     }
 
     /// Lends the settings to the screen behind for as long as it is drawn.

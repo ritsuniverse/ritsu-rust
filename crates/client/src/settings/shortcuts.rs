@@ -37,6 +37,7 @@ Standard, "GENERAL", "osu!standard", 3, Num1, 1;
 Taiko, "GENERAL", "osu!taiko", 3, Num2, 1;
 Catch, "GENERAL", "osu!catch", 3, Num3, 1;
 Mania, "GENERAL", "osu!mania", 3, Num4, 1;
+Guide, "GENERAL", "Show the guide", 199, F7, 0;
 ToggleBar, "GENERAL", "Show or hide the top bar", 3, T, 1;
 VolumeUp, "GENERAL", "Volume up", 255, ArrowUp, 4;
 VolumeDown, "GENERAL", "Volume down", 255, ArrowDown, 4;
@@ -62,7 +63,7 @@ Random, "SONG SELECT", "Random", 2, F2, 0;
 PreviousRandom, "SONG SELECT", "Previous random beatmap", 2, F2, 2;
 MapOptions, "SONG SELECT", "Options", 2, F3, 0;
 RefreshMaps, "SONG SELECT", "Refresh library", 2, F5, 0;
-LimitFrames, "SONG SELECT", "Cycle frame limit", 2, F7, 0;
+LimitFrames, "SONG SELECT", "Cycle frame limit", 2, F7, 1;
 ChatInfo, "SONG SELECT", "Chat availability", 2, F8, 0;
 BeatmapStats, "SONG SELECT", "Beatmap stats", 2, F9, 0;
 ModChanges, "SONG SELECT", "Mod changes", 2, F9, 2;
@@ -224,6 +225,7 @@ impl Command {
                 | Self::PauseTrack
                 | Self::NextTrack
                 | Self::Leaderboard
+                | Self::Guide
         ) {
             for flags in [chord.1, 2, 1, 3, 4, 5, 6, 7] {
                 chord.1 = flags;

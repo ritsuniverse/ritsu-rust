@@ -146,6 +146,7 @@ struct App {
     /// The scores of the play, once they are shown again.
     board: ritsu_contracts::run::Board,
     normal_speed: Option<f64>,
+    guides: guides::Guides,
     error: Option<String>,
 }
 /// Which skin failed, then why.
@@ -288,6 +289,7 @@ impl App {
             replay_options: None,
             unsaved: false,
             board: Default::default(),
+            guides: Default::default(),
             normal_speed: None,
             error,
         })
@@ -1555,6 +1557,8 @@ impl App {
 }
 mod bar_check;
 mod find_check;
+mod guide_check;
+mod guides;
 mod menu_check;
 mod mods_check;
 mod queue_check;
@@ -1597,6 +1601,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-queue") {
         return queue_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-guides") {
+        return guide_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );
@@ -1691,10 +1702,12 @@ fn main() -> Result<(), String> {
         .unwrap_or_else(std::env::temp_dir)
         .join("RitsuRust");
     preferences::check_directory(&dir)?;
+    let guides = dir.join("guides.json");
     let dir = preferences::current(&dir);
     let first_run = !dir.exists();
     let mut app = App::new(dir, std::env::args_os().nth(1).map(PathBuf::from))?;
     app.init_profiles();
+    app.start_guides(guides);
     if std::env::args_os().nth(1).is_none() {
         app.ui.home();
         if first_run {

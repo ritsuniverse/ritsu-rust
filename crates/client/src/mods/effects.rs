@@ -15,6 +15,7 @@ use ritsu_contracts::{
     picked::Picked,
     song_select::{ACCURACIES, Changes, Insight},
 };
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Label, Panel, Region,
     colors::*,
@@ -212,6 +213,7 @@ impl Screen {
         // Another choice may list the beatmaps again, without one for a moment.
         let values = self.kept.as_ref();
         let values = values.filter(|kept| row.is_none_or(|row| row == kept.map));
+        spot::mark(ui.ctx(), "mods.effects", slanted(rect), Form::Leaning);
         let id = Id::new("mods-numbers");
         let late = if fresh.is_some() { 0. } else { 0.15 };
         let ink = if fresh.is_some() { 1. } else { 0.5 };

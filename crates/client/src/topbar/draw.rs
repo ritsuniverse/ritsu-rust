@@ -3,6 +3,7 @@ use super::{Destination, Popup, State, layout::*};
 use crate::shortcuts::Command as Cmd;
 use egui::{Align2, Color32, Context, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use ritsu_contracts::{Clock, interface::BarPart, profiles::Ruleset};
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Press, Region,
     colors::*,
@@ -177,6 +178,7 @@ pub(super) fn bar(
     music(&bar, &frame, state, full, hit);
     clock(&bar, &frame, state, [time, running], &up, hit);
     bell(&bar, &frame, state, full, hit);
+    help(&bar, &frame, full);
 
     let cell = frame.profile;
     let tip = with_key(ctx, tr("bar.profile"), Cmd::Profile);
@@ -356,6 +358,21 @@ fn clock(
     if second {
         running.paint(p, cell(0.85), Align2::LEFT_CENTER, up);
     }
+}
+
+/// The guide of the screen below.
+fn help(bar: &Bar<'_>, frame: &Frame, on: bool) {
+    let ctx = bar.ui.ctx();
+    let lit = crate::guide::is_open(ctx);
+    if bar
+        .button("guide", frame.help, on, lit, &crate::guide::tip(ctx))
+        .clicked
+    {
+        crate::guide::ask(ctx);
+    }
+    bar.icon(drawing::HELP, frame.help.center(), on);
+    spot::mark(ctx, "bar.guide", frame.help, Form::Upright);
+    spot::mark(ctx, "bar.find", frame.find, Form::Upright);
 }
 
 fn bell(bar: &Bar<'_>, frame: &Frame, state: &State, on: bool, hit: &mut Hit) {

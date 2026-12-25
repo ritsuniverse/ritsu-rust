@@ -7,6 +7,7 @@ use crate::{
 };
 use egui::{Align2, Area, Context, CursorIcon, Id, Order, Rect, Sense, Ui, pos2, vec2};
 use ritsu_contracts::{Action, ReviewCommand, Screen, View};
+use ritsu_framework::ui::spot::{self, Form};
 
 #[derive(Clone, Copy)]
 pub struct Playback {
@@ -65,6 +66,7 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
     let f = ritsu_framework::ui::motion::toggle(ctx, id.with("expand"), open, 0.18);
     let origin = screen.right_top() + vec2(-365. * f, 142.) * s;
     let gear = Rect::from_min_size(origin - vec2(53., 0.) * s, vec2(48., 48.) * s);
+    spot::mark(ctx, "replay.closer", gear, Form::Upright);
     Area::new(id.with("area"))
         .order(Order::Middle)
         .fixed_pos(gear.min)
@@ -441,6 +443,8 @@ impl Playback {
                     .rect_filled(panel, 10. * s, BACKGROUND.gamma_multiply(0.96));
                 let inner = panel.shrink2(vec2(12., 6.) * s);
                 let timeline = inner.with_max_y(inner.top() + 30. * s);
+                spot::mark(ctx, "replay.bar", panel, Form::Upright);
+                spot::mark(ctx, "replay.timeline", timeline, Form::Upright);
                 let track = timeline.shrink2(vec2(55. * s, 0.));
                 let seek = slider(ui, "seek", track, s, self.position / self.end.max(1.));
                 let position = seek.map_or(self.position, |f| f * self.end);
@@ -462,6 +466,7 @@ impl Playback {
                 } else {
                     row.with_max_x(row.left() + 376. * s)
                 };
+                spot::mark(ctx, "replay.controls", controls, Form::Upright);
                 self.buttons(ui, controls, s, action);
                 let rate = if compact {
                     row.translate(vec2(0., 34. * s))

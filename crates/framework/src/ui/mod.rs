@@ -21,6 +21,7 @@ pub mod motion;
 pub mod paint;
 mod panel;
 mod press;
+pub mod spot;
 mod text;
 
 pub use label::{Label, Painted, painted, turned};

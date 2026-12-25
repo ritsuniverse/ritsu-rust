@@ -3,6 +3,7 @@
 use super::modern::{LOW, Play, change};
 use crate::song_select::modern::draw::SOFT;
 use egui::{Align2, Color32, Id, Mesh, Painter, Pos2, Rect, Shape, Ui, Vec2, pos2, vec2};
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{Gradient, Label, Panel, Region, colors::*, kit, motion, press, turned};
 use ritsu_lang::{fill, tr};
 
@@ -144,6 +145,7 @@ pub(super) fn show(ui: &Ui, c: Pos2, u: f32, play: &Play<'_>, come: f32) -> bool
     let ctx = ui.ctx();
     let id = Id::new("results-ring");
     let area = Rect::from_center_size(c, Vec2::splat(2. * (RADIUS + 1.) * u));
+    spot::mark(ctx, "results.grade", area, Form::Round);
     let disc = Panel::new(BACKGROUND).rounded(area.width() * 0.5);
     let hit = press(ui, id, &disc, area);
     let mut p = ui.painter().clone();

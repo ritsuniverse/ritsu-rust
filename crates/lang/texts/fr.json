@@ -1467,6 +1467,23 @@
     "menu_motion": {
       "name": "Fond animé"
     },
+    "guides": {
+      "name": "Afficher un guide sur chaque nouvel écran",
+      "note": "Le bouton ? l’affiche quand tu veux.",
+      "words": "guide help tutorial aide tutoriel"
+    },
+    "guide_style": {
+      "name": "Forme des guides",
+      "words": "guide help tutorial aide tutoriel",
+      "steps": "Pas à pas",
+      "all": "Tout d’un coup",
+      "try": "À toi d’essayer"
+    },
+    "guides_again": {
+      "name": "Guides",
+      "words": "guide help tutorial aide tutoriel",
+      "go": "Tout remontrer"
+    },
     "panels": {
       "name": "Panneaux des maps",
       "slanted": "Inclinés",
@@ -1883,6 +1900,7 @@
     "Taiko": "osu!taiko",
     "Catch": "osu!catch",
     "Mania": "osu!mania",
+    "Guide": "Afficher le guide",
     "ToggleBar": "Afficher ou cacher la barre du haut",
     "VolumeUp": "Monter le volume",
     "VolumeDown": "Baisser le volume",
@@ -2201,5 +2219,212 @@
     "centred_late": "Clics centrés, {n} ms en retard en moyenne",
     "early": "Clics {n} ms en avance en moyenne. L’offset peut corriger ça",
     "late": "Clics {n} ms en retard en moyenne. L’offset peut corriger ça"
+  },
+  "guide": {
+    "show": "Afficher le guide de cet écran",
+    "off": "Guides coupés. Le bouton ? les affiche toujours",
+    "again": "Tous les guides s’afficheront à nouveau",
+    "none": "Pas de guide ici",
+    "done": "C’est fait",
+    "finish": "Terminer",
+    "next": "Suivant",
+    "back": "Retour",
+    "skip": "Passer",
+    "close": "Fermer le guide",
+    "skip_step": "Passer cette étape",
+    "turn_off": "Couper les guides",
+    "ok": "Compris",
+    "home": {
+      "name": "Menu principal",
+      "play": {
+        "title": "Jouer",
+        "text": "Le logo ouvre Song Select, où sont tes maps.",
+        "go": "Clique sur le logo."
+      },
+      "library": {
+        "title": "Bibliothèque",
+        "text": "Tes maps installées, rangées en collections."
+      },
+      "create": {
+        "title": "Créer",
+        "text": "L’éditeur de maps, et deux ateliers pour ton skin et tes écrans."
+      },
+      "resume": {
+        "title": "Reprends où tu en étais",
+        "text": "Continuer relance ta dernière difficulté, avec les mêmes mods."
+      },
+      "find": {
+        "title": "Va où tu veux",
+        "text": "Écrans, maps, réglages et commandes : tout est là. Tape quelques lettres, puis Entrée.",
+        "go": "Ouvre la recherche, regarde un peu, puis ferme-la avec Échap."
+      },
+      "guide": {
+        "title": "Chaque écran a son guide",
+        "text": "Il s’ouvre à ta première visite. Clique ici pour le revoir."
+      }
+    },
+    "select": {
+      "name": "Song Select",
+      "list": {
+        "title": "Choisis une map",
+        "text": "Clique dessus pour l’écouter et voir ses difficultés. Clique encore sur la difficulté choisie pour la jouer.",
+        "go": "Choisis une autre map."
+      },
+      "filter": {
+        "title": "Réduis la liste",
+        "text": "Tape directement pour chercher. La barre d’étoiles a deux bouts : fais-les glisser pour garder les difficultés que tu veux.",
+        "go": "Tape un mot, ou fais glisser un bout de la barre d’étoiles."
+      },
+      "info": {
+        "title": "Ce que tu vas jouer",
+        "text": "Étoiles, durée, vitesse, et les pp à plusieurs précisions. Tes mods sont déjà comptés."
+      },
+      "ranking": {
+        "title": "Tes scores",
+        "text": "Tes parties sur cette difficulté. Détails montre ce qu’elle demande, et où tu as du mal.",
+        "go": "Ouvre l’onglet Détails."
+      },
+      "mods": {
+        "title": "Mods",
+        "text": "Rends la map plus facile, plus dure, ou juste différente. Un clic droit ici les enlève tous.",
+        "go": "Ouvre les mods."
+      },
+      "play": {
+        "title": "Jouer",
+        "text": "Clique sur le logo, ou appuie sur Entrée.",
+        "go": "C’est prêt ? Clique sur le logo."
+      }
+    },
+    "queue": {
+      "name": "File de lecture",
+      "add": {
+        "title": "Ajoute une map",
+        "text": "Celle qui est choisie dans la liste. Mets-la à la fin de la file, ou joue-la juste après.",
+        "go": "Ajoute cette map à la file."
+      },
+      "next": {
+        "title": "À suivre",
+        "text": "Fais glisser une map pour changer l’ordre. Le clic droit donne le reste."
+      },
+      "start": {
+        "title": "Lancer",
+        "text": "Après chaque map, la suivante est prête dans Song Select.",
+        "go": "Lance la file."
+      }
+    },
+    "mods": {
+      "name": "Choix des mods",
+      "columns": {
+        "title": "Une colonne par famille",
+        "text": "Clique sur un mod pour l’activer ou le couper. Passe dessus pour voir ce qu’il changerait. Certains ont une lettre : appuie dessus.",
+        "go": "Active un mod."
+      },
+      "presets": {
+        "title": "Préréglages",
+        "text": "Les mods que tu utilises souvent ensemble, en un clic."
+      },
+      "effects": {
+        "title": "Ce que ça change",
+        "text": "Étoiles, vitesse, pp et score, avant et après tes mods."
+      },
+      "customise": {
+        "title": "Règle tes mods",
+        "text": "Change leurs réglages, comme la vitesse de Double Time. Un clic droit sur un mod fait pareil."
+      },
+      "done": {
+        "title": "Terminé",
+        "text": "Retour à Song Select. Tes mods restent actifs.",
+        "go": "Ça te va ? Reviens à Song Select."
+      }
+    },
+    "launch": {
+      "name": "Chargement",
+      "look": {
+        "title": "Un dernier coup d’œil",
+        "text": "La map, tes mods et le score à battre. La partie démarre toute seule."
+      },
+      "quick": {
+        "title": "Réglages rapides",
+        "text": "Fond, volume et offset. La partie attend tant que ton curseur est ici."
+      },
+      "start": {
+        "title": "Pas besoin d’attendre",
+        "text": "Lance tout de suite."
+      },
+      "playing": {
+        "title": "Une fois en jeu",
+        "text": "Ces touches marchent pendant toute la map.",
+        "pause": "Mettre en pause",
+        "skip": "Passer l’intro, ou un break en appuyant deux fois",
+        "retry": "Recommencer",
+        "board": "Afficher ou masquer le classement"
+      }
+    },
+    "results": {
+      "name": "Résultats",
+      "score": {
+        "title": "Ton score",
+        "text": "Comparé à ton record, ou à ton dernier essai."
+      },
+      "grade": {
+        "title": "Ton rang",
+        "text": "La roue montre ce qui te sépare du suivant. Clique dessus pour l’analyse complète.",
+        "go": "Clique sur la roue."
+      },
+      "mistakes": {
+        "title": "Où ça a coincé",
+        "text": "Chaque marque est un miss, ou un clic en avance ou en retard. Clique dessus pour le voir dans le replay."
+      },
+      "after": {
+        "title": "Et maintenant ?",
+        "text": "Réessaie, ou regarde ta partie."
+      }
+    },
+    "analysis": {
+      "name": "Analyse",
+      "causes": {
+        "title": "Ce que montre le replay",
+        "text": "Tes erreurs, rangées par cause."
+      },
+      "each": {
+        "title": "Une par une",
+        "text": "Choisis une erreur pour voir où était ton curseur, et quand tu as cliqué."
+      },
+      "whole": {
+        "title": "Toute la partie",
+        "text": "Combo, précision, timing et position des clics, et où tu as perdu des pp."
+      }
+    },
+    "replay": {
+      "name": "Replay",
+      "timeline": {
+        "title": "Barre de temps",
+        "text": "Clique n’importe où pour y aller."
+      },
+      "controls": {
+        "title": "Commandes",
+        "text": "Lecture, pause, ou un saut d’une ou dix secondes."
+      },
+      "closer": {
+        "title": "Regarde de plus près",
+        "text": "Passe ici pour avancer image par image, aller d’un miss à l’autre, ou voir tes clics et le trajet du curseur."
+      }
+    },
+    "settings": {
+      "name": "Réglages",
+      "search": {
+        "title": "Tape simplement",
+        "text": "La recherche couvre toutes les catégories. Pas besoin de savoir où est un réglage.",
+        "go": "Cherche quelque chose, comme « volume »."
+      },
+      "browse": {
+        "title": "Ou parcours",
+        "text": "Toi, le jeu, son apparence, ses sons et le système."
+      },
+      "change": {
+        "title": "Change ce que tu veux",
+        "text": "C’est appliqué tout de suite. Clique sur un nombre pour le taper."
+      }
+    }
   }
 }

@@ -35,9 +35,9 @@ const MODES: [Pos2; 4] = [
     pos2(373., 20.),
 ];
 const FIND: Pos2 = pos2(900., 20.);
-const CLOCK: Pos2 = pos2(1745., 20.);
+const CLOCK: Pos2 = pos2(1698., 20.);
 const BELL: Pos2 = pos2(1896., 20.);
-const PROFILE: Pos2 = pos2(1840., 20.);
+const PROFILE: Pos2 = pos2(1793., 20.);
 /// Inside the music player, from its left and top in units.
 fn music(x: f32, y: f32) -> Pos2 {
     pos2(1450. + 10. * x, 48. + 10. * y)
@@ -247,7 +247,7 @@ fn keys_reach_what_the_bar_offers() {
 fn a_click_outside_a_panel_only_closes_it() {
     let mut player = Player::new();
     let heart = pos2(40., 184.);
-    for button in [BELL, pos2(1590., 20.)] {
+    for button in [BELL, pos2(1543., 20.)] {
         player.click(button);
         assert!(player.popup().is_some());
         assert!(is_open(&player.ctx));
@@ -259,9 +259,9 @@ fn a_click_outside_a_panel_only_closes_it() {
     assert!(matches!(player.click(heart), Action::Favorite(_)));
     // One panel at a time, and the same button closes it.
     player.click(BELL);
-    player.click(pos2(1590., 20.));
+    player.click(pos2(1543., 20.));
     assert_eq!(player.popup(), Some(Popup::Music));
-    player.click(pos2(1590., 20.));
+    player.click(pos2(1543., 20.));
     assert_eq!(player.popup(), None);
 }
 
@@ -344,7 +344,7 @@ fn the_player_sets_the_volume() {
         crate::wheel_sets_volume(&player.ctx),
         Some(crate::Wheel::Volume)
     );
-    let over = vec![Event::PointerMoved(pos2(1590., 20.))];
+    let over = vec![Event::PointerMoved(pos2(1543., 20.))];
     player.frames(vec![over, vec![]]);
     assert_eq!(
         crate::wheel_sets_volume(&player.ctx),

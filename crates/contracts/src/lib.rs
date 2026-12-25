@@ -3,6 +3,7 @@ pub mod automation;
 pub mod catalogue;
 pub mod challenges;
 pub mod collections;
+pub mod guide;
 pub mod home;
 pub mod interface;
 pub mod mania_keys;
@@ -535,6 +536,7 @@ pub struct Settings {
     pub reduce_motion: bool,
     pub bar: Bar,
     pub menu_tips: bool,
+    pub guides: guide::Guides,
     /// Main menu buttons one under the other instead of side by side.
     pub menu_stacked: bool,
     /// How long Escape is held to close Ritsu. Zero always asks.
@@ -709,6 +711,7 @@ impl Default for Settings {
             reduce_motion: false,
             bar: Bar::default(),
             menu_tips: true,
+            guides: Default::default(),
             menu_stacked: false,
             exit_hold_ms: 200,
             select_blur: 0.,

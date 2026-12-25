@@ -23,6 +23,7 @@ use ritsu_contracts::{
     run::{Kind, Review, Run, Under},
     song_select::{Score, ScoreSort},
 };
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Gradient, Grid, Label, Panel, Region,
     colors::*,
@@ -68,6 +69,16 @@ pub(crate) struct State {
     /// Only the mistakes with this cause.
     pub(super) only: Option<Kind>,
     pub(super) percent: bool,
+}
+impl State {
+    /// The one its guide is about.
+    pub(crate) fn guide_place(&self) -> Option<crate::guide::Place> {
+        match self.pane {
+            Pane::None => Some(crate::guide::Place::Results),
+            Pane::Analysis => Some(crate::guide::Place::Analysis),
+            Pane::Scores => None,
+        }
+    }
 }
 
 /// What the play is compared with.
@@ -356,6 +367,19 @@ impl Client {
                 Do::Simulate | Do::Library => false,
             };
             let area = footer::place(screen, u, i, count);
+            let name = match what {
+                Do::Retry => "results.retry",
+                Do::Watch => "results.watch",
+                _ => "",
+            };
+            if !name.is_empty() {
+                spot::mark(
+                    ctx,
+                    name,
+                    crate::song_select::modern::draw::slanted(area),
+                    Form::Leaning,
+                );
+            }
             if !tile.show(ui, area, u).0 && !(free && key) {
                 continue;
             }
@@ -404,6 +428,8 @@ fn body(
         header(&child, origin, u, play, action);
         numbers(&child, origin, u, play, action);
     }
+    let score = Rect::from_min_max(at(3., 23.), at(87., 40.));
+    spot::mark(ctx, "results.score", score, Form::Upright);
     let wide = screen.width() / u;
     let center = at(0.5 * (wide + 94.8), 30.6);
     if ring::show(ui, center, u, play, come) {
@@ -425,6 +451,7 @@ fn body(
         timeline::bars(ui.painter(), bars, u, play);
         return;
     }
+    spot::mark(ctx, "results.timeline", band.shrink(0.9 * u), Form::Upright);
     timeline::show(ui, band, u, play, state, action);
 }
 

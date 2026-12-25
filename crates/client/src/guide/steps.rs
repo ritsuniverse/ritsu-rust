@@ -1,0 +1,250 @@
+//! What each guide says, in order. Written once for the three styles.
+use crate::shortcuts::Command as Cmd;
+use egui::Context;
+use ritsu_lang::tr;
+
+/// Where the player is, for the screens that have a guide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Place {
+    Home,
+    Select,
+    Queue,
+    Mods,
+    Launch,
+    Results,
+    Analysis,
+    Replay,
+    Settings,
+}
+
+impl Place {
+    #[cfg(test)]
+    pub(super) const ALL: [Self; 9] = [
+        Self::Home,
+        Self::Select,
+        Self::Queue,
+        Self::Mods,
+        Self::Launch,
+        Self::Results,
+        Self::Analysis,
+        Self::Replay,
+        Self::Settings,
+    ];
+    /// Saved once its guide was seen.
+    pub(super) fn id(self) -> &'static str {
+        match self {
+            Self::Home => "home",
+            Self::Select => "select",
+            Self::Queue => "queue",
+            Self::Mods => "mods",
+            Self::Launch => "launch",
+            Self::Results => "results",
+            Self::Analysis => "analysis",
+            Self::Replay => "replay",
+            Self::Settings => "settings",
+        }
+    }
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Home => tr("guide.home.name"),
+            Self::Select => tr("guide.select.name"),
+            Self::Queue => tr("guide.queue.name"),
+            Self::Mods => tr("guide.mods.name"),
+            Self::Launch => tr("guide.launch.name"),
+            Self::Results => tr("guide.results.name"),
+            Self::Analysis => tr("guide.analysis.name"),
+            Self::Replay => tr("guide.replay.name"),
+            Self::Settings => tr("guide.settings.name"),
+        }
+    }
+}
+
+/// What the gestures of the player change.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Facts {
+    pub place: Option<Place>,
+    pub selected: usize,
+    pub filter: (String, [u8; 2]),
+    pub mods: Vec<String>,
+    pub queued: usize,
+    pub details: bool,
+    /// The search over everything was opened, then closed.
+    pub searched: bool,
+    /// Typed in the settings.
+    pub asked: String,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Shown {
+    Command(Cmd),
+    Key(&'static str),
+    /// In quarter turns from the one that points up.
+    Arrow(u8),
+}
+impl Shown {
+    pub fn text(self, ctx: &Context) -> String {
+        match self {
+            Self::Command(command) => command.active(ctx).label(),
+            Self::Key(name) => name.into(),
+            Self::Arrow(_) => String::new(),
+        }
+    }
+}
+
+/// The gesture is done, compared with the start of the step.
+type Done = fn(&Facts, &Facts) -> bool;
+
+pub(super) struct Step {
+    /// Marked by the screen. Several make one frame, none is a card alone.
+    pub at: &'static [&'static str],
+    title: &'static str,
+    text: &'static str,
+    pub keys: &'static [Shown],
+    /// What to do in the hands-on style, which skips the steps without one.
+    go: Option<(&'static str, Done)>,
+    /// Ends the guide of a screen: asked last.
+    pub last: bool,
+    /// Place of its small card, in units of a 16:9 screen.
+    pub card: Option<[f32; 2]>,
+    /// Keys and what they do.
+    pub table: &'static [(Shown, &'static str)],
+}
+impl Step {
+    pub fn title(&self) -> &'static str {
+        tr(self.title)
+    }
+    pub fn text(&self) -> &'static str {
+        tr(self.text)
+    }
+    pub fn gesture(&self) -> Option<&'static str> {
+        self.go.map(|(text, _)| tr(text))
+    }
+    pub fn done(&self, before: &Facts, now: &Facts) -> bool {
+        self.go.is_some_and(|(_, done)| done(before, now))
+    }
+}
+
+macro_rules! step {
+    ($key:literal, [$($at:literal),*] $(, $field:ident: $value:expr)* $(,)?) => {
+        #[allow(clippy::needless_update)]
+        Step {
+            $($field: $value,)*
+            ..Step {
+                at: &[$($at),*],
+                title: concat!("guide.", $key, ".title"),
+                text: concat!("guide.", $key, ".text"),
+                keys: &[],
+                go: None,
+                last: false,
+                card: None,
+                table: &[],
+            }
+        }
+    };
+}
+
+use Shown::{Arrow, Command as Keys, Key};
+
+pub(super) fn steps(place: Place) -> &'static [Step] {
+    match place {
+        Place::Home => HOME,
+        Place::Select => SELECT,
+        Place::Queue => QUEUE,
+        Place::Mods => MODS,
+        Place::Launch => LAUNCH,
+        Place::Results => RESULTS,
+        Place::Analysis => ANALYSIS,
+        Place::Replay => REPLAY,
+        Place::Settings => SETTINGS,
+    }
+}
+
+static HOME: &[Step] = &[
+    step!("home.play", ["home.logo"], keys: &[Keys(Cmd::Play)], last: true,
+        go: Some(("guide.home.play.go", |_, now| now.place == Some(Place::Select)))),
+    step!("home.library", ["home.library"], keys: &[Keys(Cmd::OpenLibrary)]),
+    step!("home.create", ["home.create"], keys: &[Keys(Cmd::Create)]),
+    step!("home.resume", ["home.resume"], keys: &[Keys(Cmd::Continue)]),
+    step!("home.find", ["bar.find"], keys: &[Keys(Cmd::Find)],
+        go: Some(("guide.home.find.go", |_, now| now.searched))),
+    step!("home.guide", ["bar.guide"], keys: &[Keys(Cmd::Guide)]),
+];
+
+static SELECT: &[Step] = &[
+    step!("select.list", ["select.list"], keys: &[Arrow(0), Arrow(2)], card: Some([158., 34.]),
+        go: Some(("guide.select.list.go", |a, b| a.selected != b.selected))),
+    step!("select.filter", ["select.filter"], card: Some([108., 22.5]),
+        go: Some(("guide.select.filter.go", |a, b| a.filter != b.filter))),
+    step!("select.info", ["select.info"], card: Some([59., 7.])),
+    step!("select.ranking", ["select.ranking"], card: Some([24., 82.]),
+        go: Some(("guide.select.ranking.go", |_, now| now.details))),
+    step!("select.mods", ["select.mods"], keys: &[Keys(Cmd::Mods)],
+        go: Some(("guide.select.mods.go", |_, now| now.place == Some(Place::Mods)))),
+    step!("select.play", ["select.logo"], keys: &[Keys(Cmd::Start)], last: true,
+        go: Some(("guide.select.play.go", |_, now| now.place == Some(Place::Launch)))),
+];
+
+static QUEUE: &[Step] = &[
+    step!("queue.add", ["queue.card"], keys: &[Keys(Cmd::QueueAdd)],
+        go: Some(("guide.queue.add.go", |a, b| b.queued > a.queued))),
+    step!("queue.next", ["queue.next"]),
+    step!("queue.start", ["queue.start"], last: true,
+        go: Some(("guide.queue.start.go", |_, now| now.place == Some(Place::Launch)))),
+];
+
+static MODS: &[Step] = &[
+    step!("mods.columns", ["mods.column"], card: Some([69., 40.]),
+        go: Some(("guide.mods.columns.go", |a, b| b.mods.len() > a.mods.len()))),
+    step!("mods.presets", ["mods.presets"]),
+    step!("mods.effects", ["mods.effects"]),
+    step!("mods.customise", ["mods.customise"]),
+    step!("mods.done", ["mods.done"], keys: &[Keys(Cmd::Mods)], last: true,
+        go: Some(("guide.mods.done.go", |_, now| now.place != Some(Place::Mods)))),
+];
+
+static LAUNCH: &[Step] = &[
+    step!("launch.look", ["launch.map"], card: Some([30., 40.])),
+    step!("launch.quick", ["launch.quick"]),
+    step!("launch.start", ["launch.start"], keys: &[Key("Enter")]),
+    step!("launch.playing", [], card: Some([30., 58.]), table: &[
+        (Keys(Cmd::Pause), "guide.launch.playing.pause"),
+        (Key("Space"), "guide.launch.playing.skip"),
+        (Keys(Cmd::Retry), "guide.launch.playing.retry"),
+        (Keys(Cmd::Leaderboard), "guide.launch.playing.board"),
+    ]),
+];
+
+static RESULTS: &[Step] = &[
+    step!("results.score", ["results.score"]),
+    step!("results.grade", ["results.grade"], keys: &[Key("A")],
+        go: Some(("guide.results.grade.go", |_, now| now.place == Some(Place::Analysis)))),
+    step!("results.mistakes", ["results.timeline"]),
+    step!("results.after", ["results.retry", "results.watch"], keys: &[Keys(Cmd::Retry)]),
+];
+
+static ANALYSIS: &[Step] = &[
+    step!("analysis.causes", ["analysis.causes"]),
+    step!("analysis.each", ["analysis.each"], keys: &[Arrow(3), Arrow(1)]),
+    step!("analysis.whole", ["analysis.whole"]),
+];
+
+static REPLAY: &[Step] = &[
+    step!("replay.timeline", ["replay.timeline"]),
+    step!("replay.controls", ["replay.controls"], keys: &[Keys(Cmd::Toggle)]),
+    step!("replay.closer", ["replay.closer"]),
+];
+
+static SETTINGS: &[Step] = &[
+    step!("settings.search", ["settings.search"],
+        go: Some(("guide.settings.search.go", |a, b| a.asked != b.asked))),
+    step!("settings.browse", ["settings.nav"]),
+    step!("settings.change", ["settings.page"]),
+];
+
+#[cfg(test)]
+pub(super) fn keys(step: &Step) -> Vec<&'static str> {
+    let mut all = vec![step.title, step.text];
+    all.extend(step.go.map(|(text, _)| text));
+    all.extend(step.table.iter().map(|(_, text)| *text));
+    all
+}

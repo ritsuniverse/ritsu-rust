@@ -20,6 +20,7 @@ use ritsu_contracts::{
     Action,
     run::{Event, Kind, Review},
 };
+use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Label, Panel, Region,
     colors::*,
@@ -225,6 +226,19 @@ pub(super) fn show(
     }
     let column = Rect::from_min_max(at(4.4, 7.6), at(49., split));
     said(ui, column, u, play, &review, state);
+    for (name, part) in [
+        ("analysis.causes", column),
+        (
+            "analysis.each",
+            Rect::from_min_max(at(52., 6.6), at(wide - 3., split - 0.6)),
+        ),
+        (
+            "analysis.whole",
+            Rect::from_min_max(at(3., split + 0.9), at(wide - 3., split + 29.)),
+        ),
+    ] {
+        spot::mark(ctx, name, part, Form::Upright);
+    }
     let side = wide - 39.;
     if list.is_empty() {
         let text = if review.events.is_empty() {

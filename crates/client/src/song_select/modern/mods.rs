@@ -2,6 +2,7 @@
 use super::{footer::Module, *};
 use crate::mods::{Answer, Facts};
 use ritsu_contracts::{picked::Picked, presets::Edit};
+use ritsu_framework::ui::spot::{self, Form};
 use shortcuts::Command as Cmd;
 
 /// The change of mods, for the program.
@@ -14,8 +15,11 @@ fn applied(picked: Picked) -> Action {
 
 impl Client {
     pub(crate) fn picked(&self, view: &View<'_>) -> Picked {
+        self.mods_of(view.config)
+    }
+    pub(crate) fn mods_of(&self, config: &ritsu_contracts::profiles::PlayConfig) -> Picked {
         if self.mode.ruleset == Ruleset::Osu {
-            return Picked::Standard(view.config.clone());
+            return Picked::Standard(config.clone());
         }
         Picked::Flags {
             mode: self.mode.ruleset,
@@ -131,6 +135,9 @@ impl Client {
                 };
                 let rect = geometry::module(ui.max_rect(), i);
                 let enabled = module != Module::Reset || some;
+                if module == Module::Done {
+                    spot::mark(ctx, "mods.done", draw::slanted(rect), Form::Leaning);
+                }
                 (clicked[i], _) = module.show(ui, rect, u, &key, 0, enabled);
             }
         }
