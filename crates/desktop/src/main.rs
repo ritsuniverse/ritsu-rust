@@ -559,6 +559,7 @@ impl App {
             }
             Action::ChooseMode(mode) => self.switch_mode(mode)?,
             Action::ModeMod(bit) => self.toggle_mode_mod(bit)?,
+            Action::ModeMods(bits, rate) => self.set_mode_config(bits, rate)?,
             Action::ModeAdvanced => self.mode_action(Action::ModeAdvanced, audio)?,
             Action::Catch => {
                 self.catch = native_hub::Hub::new(self);
@@ -1304,6 +1305,7 @@ impl App {
                         | Action::Collection(_)
                         | Action::Mods(_)
                         | Action::ApplyMods(_)
+                        | Action::ModeMods(..)
                         | Action::Preset(_)
                         | Action::Back
                         | Action::Folder(_)
@@ -1470,6 +1472,7 @@ impl App {
 mod bar_check;
 mod find_check;
 mod menu_check;
+mod mods_check;
 mod screen_check;
 mod select_check;
 mod song_check;
@@ -1494,6 +1497,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-find") {
         return find_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-mods") {
+        return mods_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );

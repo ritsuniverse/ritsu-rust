@@ -18,8 +18,9 @@ mod draw;
 mod footer;
 mod graph;
 mod info;
+mod mods;
 mod ranking;
-mod stats;
+pub(crate) mod stats;
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +41,13 @@ impl Client {
     }
     pub fn set_song(&mut self, song: Song) {
         self.about.song = song;
+    }
+    /// Only the numbers: the rest of the difficulty stays the same.
+    pub fn set_song_insight(
+        &mut self,
+        insight: Option<std::sync::Arc<ritsu_contracts::song_select::Insight>>,
+    ) {
+        self.about.song.insight = insight;
     }
     pub fn song_insight(&self) -> Option<&std::sync::Arc<ritsu_contracts::song_select::Insight>> {
         self.about.song.insight.as_ref()
@@ -162,10 +170,19 @@ impl Client {
         let settings = &view.settings.interface;
         let look = &view.settings.song_select;
         backdrop(ui.painter(), screen);
+        crate::chips::set_badges(ctx, look.mod_badges);
         self.heading
             .draw_selection_cover(ui, screen, view.settings.select_blur, true, false);
         shade(ui.painter(), screen);
+        // The mods are chosen in front of all this.
+        let choosing = self.song.mods_open;
+        let mut front = ui.new_child(egui::UiBuilder::new().max_rect(screen));
+        let reached = !blocked;
+        let blocked = blocked || choosing;
         if covered {
+            front.disable();
+        }
+        if covered || choosing {
             ui.disable();
         }
 
@@ -209,6 +226,24 @@ impl Client {
         let free = !blocked && !Menu::is_open(ctx) && !Select::is_open(ctx);
         if aside && free && crate::wheel_now(ctx).is_none() {
             crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
+        }
+
+        let bottom = area(Slot::Footer).top();
+        let bottom = if visible(Slot::Footer) {
+            bottom
+        } else {
+            screen.bottom()
+        };
+        let place = Rect::from_min_max(
+            egui::pos2(screen.left(), screen.top() + top),
+            egui::pos2(screen.right(), bottom),
+        );
+        let parts =
+            [Slot::Footer, Slot::Back].map(|slot| visible(slot).then(|| (area(slot), u(slot))));
+        if choosing && self.mods.risen(ctx) {
+            // Nothing of the rest can be told apart under them.
+            self.modern_mods(&mut front, view, action, place, unit, parts, reached);
+            return;
         }
 
         let mut choices = crate::library::Choices {
@@ -255,6 +290,11 @@ impl Client {
             let fill = Color32::from_rgba_unmultiplied(20, 21, 29, 247);
             ui.painter().rect_filled(bar, 0., fill);
         }
+        if choosing {
+            self.modern_mods(&mut front, view, action, place, unit, parts, reached);
+            return;
+        }
+        self.mods.leave();
         self.modern_footer(ui, view, action, keys, |slot| {
             visible(slot).then(|| (area(slot), u(slot)))
         });
@@ -320,21 +360,10 @@ impl Client {
         );
     }
 
-    /// Codes of the chosen mods and their speed.
+    /// Codes of the chosen mods.
     fn chosen_mods(&self, view: &View<'_>) -> Vec<String> {
-        if self.mode.ruleset == Ruleset::Osu {
-            let codes = view.config.codes().into_iter();
-            return codes.map(Into::into).collect();
-        }
-        if self.mode.mods == 0 {
-            return Vec::new();
-        }
-        self.mode
-            .label()
-            .split(' ')
-            .filter(|code| !code.is_empty())
-            .map(Into::into)
-            .collect()
+        let codes = self.picked(view).codes().into_iter();
+        codes.map(Into::into).collect()
     }
 
     fn modern_song(
@@ -429,7 +458,7 @@ impl Client {
         use shortcuts::Command as Cmd;
         let ctx = ui.ctx();
         let screen = ui.max_rect();
-        let mods = self.chosen_mods(view);
+        let mods = crate::mods::labels(&self.picked(view));
         let any = !self.song.empty && !view.lazer_busy;
         let footer = area(Slot::Footer);
         for (i, module) in Module::ALL.into_iter().enumerate() {
@@ -438,7 +467,7 @@ impl Client {
                 Module::Random => Some(Cmd::Random),
                 Module::Options => Some(Cmd::MapOptions),
                 Module::Edit => Some(Cmd::EditInterface),
-                Module::Queue | Module::Collections => None,
+                _ => None,
             };
             let enabled = match module {
                 Module::Mods => !view.lazer_busy,

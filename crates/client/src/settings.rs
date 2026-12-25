@@ -103,6 +103,11 @@ impl SettingsPanel {
         self.pane = true;
     }
 
+    /// The Interface Workshop starts from the mod screen.
+    pub(super) fn show_mods(&mut self) {
+        self.editor.show_mods();
+    }
+
     pub(super) fn interface_open(&self) -> bool {
         self.pane && self.is_open()
     }
@@ -143,7 +148,7 @@ impl SettingsPanel {
             })
         });
         if self.pane && self.editor.preview_input(ctx, escape) {
-            self.editor.preview_results(
+            self.editor.preview_boxes(
                 ctx,
                 if self.editor.comparing {
                     &current.interface

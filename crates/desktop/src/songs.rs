@@ -4,6 +4,7 @@ use super::{difficulty, mode_index, preferences, profiles, App, Screen};
 use crate::{catch_maps, mania_maps, native_maps, taiko_maps};
 use ritsu_contracts::{
     interface::Preset,
+    picked::Picked,
     profiles::{grade, Book, PlayConfig, Ruleset},
     song_select::{Insight, Score, Scores, Skill, Song, ACCURACIES, CURVE, SLICES},
     Difficulty, MapInfo,
@@ -23,7 +24,8 @@ use std::{
     thread::JoinHandle,
 };
 
-const KEPT: usize = 64;
+/// Every mod looked at on one difficulty fits.
+const KEPT: usize = 160;
 const ENDS: &str = "run-ends-v1.json";
 
 /// The mods, in the terms of the mode that is played.
@@ -56,6 +58,43 @@ impl Rules {
         match self {
             Self::Standard(config) => config.supports_pp(),
             Self::Native { .. } => true,
+        }
+    }
+    /// What they make of a score.
+    fn multiplier(&self) -> f64 {
+        match self {
+            Self::Standard(config) => config.multiplier(),
+            &Self::Native {
+                mode, bits, rate, ..
+            } => match mode {
+                Ruleset::Taiko => ritsu_core::taiko::score_multiplier(bits, rate),
+                Ruleset::Catch => ritsu_core::catch::score_multiplier(bits, rate),
+                Ruleset::Mania => ritsu_core::mania::score_multiplier(bits, rate),
+                Ruleset::Osu => 1.,
+            },
+        }
+    }
+    /// The same difficulty with another choice of mods.
+    fn with(&self, picked: &Picked) -> Option<Self> {
+        match (self, picked) {
+            (Self::Standard(_), Picked::Standard(config)) => Some(Self::Standard(config.clone())),
+            (
+                Self::Native {
+                    mode, converted, ..
+                },
+                Picked::Flags {
+                    mode: other,
+                    bits,
+                    rate,
+                    ..
+                },
+            ) if mode == other => Some(Self::Native {
+                mode: *mode,
+                bits: *bits,
+                rate: *rate,
+                converted: *converted,
+            }),
+            _ => None,
         }
     }
 }
@@ -226,26 +265,18 @@ fn insight(bytes: &[u8], rules: &Rules) -> Option<Insight> {
     let mut result = Insight {
         plain: plain.as_ref().unwrap_or(&now).difficulty,
         now: now.difficulty,
+        multiplier: rules.multiplier(),
         curve: scaled(curve),
         plain_curve: scaled(plain_curve),
         ..Default::default()
     };
+    let (plain_pp, _) = worth(plain.as_ref().unwrap_or(&now));
+    result.plain_pp = plain_pp;
     if rules.supports_pp() {
-        let all = ACCURACIES.map(|accuracy| {
-            now.attributes
-                .clone()
-                .performance()
-                .mods(now.flags)
-                .clock_rate(now.rate)
-                .lazer(true)
-                .accuracy(accuracy)
-                .misses(0)
-                .calculate()
-        });
-        let pp = [0, 1, 2, 3].map(|i| all[i].pp());
-        if pp.iter().all(|v| v.is_finite()) {
-            result.skills = skills(&all[3]);
-            result.pp = Some(pp);
+        let (pp, best) = worth(&now);
+        if pp.is_some() {
+            result.skills = skills(&best);
+            result.pp = pp;
         }
     }
     if let Ok(about) = rosu_map::from_bytes::<rosu_map::section::metadata::Metadata>(bytes) {
@@ -259,6 +290,25 @@ fn insight(bytes: &[u8], rules: &Rules) -> Option<Insight> {
             .collect();
     }
     Some(result)
+}
+
+/// The pp for each of `ACCURACIES`, and all about the last one.
+fn worth(rated: &Rated) -> (Option<[f64; 4]>, PerformanceAttributes) {
+    let all = ACCURACIES.map(|accuracy| {
+        rated
+            .attributes
+            .clone()
+            .performance()
+            .mods(rated.flags)
+            .clock_rate(rated.rate)
+            .lazer(true)
+            .accuracy(accuracy)
+            .misses(0)
+            .calculate()
+    });
+    let pp = [0, 1, 2, 3].map(|i| all[i].pp());
+    let [.., best] = all;
+    (pp.iter().all(|v| v.is_finite()).then_some(pp), best)
 }
 
 /// Shares of the whole, so that they add up to the pp shown above them.
@@ -435,7 +485,23 @@ pub(super) struct Songs {
     ends: Ends,
 }
 
+impl Songs {
+    /// None as long as it was not worked out.
+    fn find(&self, asked: &Asked) -> Option<&Option<Arc<Insight>>> {
+        let mut known = self.known.iter();
+        known
+            .find(|(known, _)| known == asked)
+            .map(|(_, insight)| insight)
+    }
+}
+
 impl App {
+    /// The same file with the mods the player only looks at.
+    fn looked_at(&self, asked: &Asked) -> Option<Asked> {
+        let rules = asked.1.with(self.ui.mods_asked()?)?;
+        Some((asked.0.clone(), rules))
+    }
+
     /// The rules of the selected difficulty and how to read its file.
     fn asked(&self) -> Option<(Asked, Reader)> {
         let Some(mode) = self.modes.mode else {
@@ -443,7 +509,7 @@ impl App {
             let rules = Rules::Standard(self.config.clone());
             return Some(((path.clone(), rules), Reader::File(path)));
         };
-        let (path, reader, converted) = match self.modes.source()? {
+        let (path, reader, converted) = match self.modes.current()? {
             mode_index::Source::Native(entry) => (
                 entry.path.clone(),
                 Reader::Entry(Box::new(entry.clone())),
@@ -494,9 +560,12 @@ impl App {
         let Some((asked, reader)) = self.asked() else {
             return;
         };
-        if self.songs.known.iter().any(|(known, _)| *known == asked) {
+        // The selection first, then the mod under the pointer.
+        let looked = self.looked_at(&asked);
+        let new = |asked: &Asked| self.songs.find(asked).is_none();
+        let Some(asked) = [Some(asked), looked].into_iter().flatten().find(new) else {
             return;
-        }
+        };
         let (rules, ctx) = (asked.1.clone(), ctx.clone());
         let job = std::thread::Builder::new()
             .name("song-insight".into())
@@ -553,6 +622,16 @@ impl App {
         }
     }
 
+    /// What is known for the selection, then for the mod under the pointer.
+    fn answers(&self) -> (Option<Arc<Insight>>, Option<Arc<Insight>>) {
+        let Some((asked, _)) = self.asked() else {
+            return (None, None);
+        };
+        let find = |asked: &Asked| self.songs.find(asked)?.clone();
+        let looked = self.looked_at(&asked);
+        (find(&asked), looked.as_ref().and_then(find))
+    }
+
     fn show_song(&mut self) {
         let mode = self.modes.mode.unwrap_or(Ruleset::Osu);
         let revision = if mode == Ruleset::Osu {
@@ -569,6 +648,15 @@ impl App {
             self.ui.set_grades(grades);
             self.songs.graded = Some(key);
         }
+        if self.modes.preparing() {
+            // The numbers of the new mods do not wait for the whole list.
+            if self.modes.current().is_some() {
+                let (known, looked) = self.answers();
+                self.ui.set_mods_insight(looked);
+                self.ui.set_song_insight(known);
+            }
+            return;
+        }
         let row = self.browser_selected();
         let library = self.browser_library();
         let Some(file) = library.files.get(row) else {
@@ -577,10 +665,8 @@ impl App {
         let id = library.ids[row].clone();
         let name = file.file_name().unwrap_or_default().to_string_lossy();
         let name = name.into_owned();
-        let known = self.asked().and_then(|(asked, _)| {
-            let found = self.songs.known.iter().find(|(known, _)| *known == asked);
-            found.and_then(|(_, insight)| insight.clone())
-        });
+        let (known, looked) = self.answers();
+        self.ui.set_mods_insight(looked);
         let key = (
             self.songs.generation,
             revision,
@@ -729,6 +815,57 @@ mod tests {
             assert!(found.now.stars > found.plain.stars, "{mode:?}");
             assert!(found.pp.unwrap()[3] > 0., "{mode:?}");
             assert_eq!(found.skills.is_empty(), mode != Ruleset::Taiko, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn another_choice_of_mods_keeps_the_difficulty() {
+        let picked = Picked::Standard(PlayConfig::standard(mods::HR));
+        assert_eq!(standard(0).with(&picked), Some(standard(mods::HR)));
+        let found = insight(PULSE, &standard(mods::HR)).unwrap();
+        assert_eq!(found.multiplier, 1.09);
+        assert!(found.plain_pp.unwrap()[1] > 0.);
+
+        let rules = |bits, rate| Rules::Native {
+            mode: Ruleset::Mania,
+            bits,
+            rate,
+            converted: true,
+        };
+        let picked = Picked::Flags {
+            mode: Ruleset::Mania,
+            bits: mods::DT,
+            rate: 1.3,
+            all: super::super::mode_launch::mods(Ruleset::Mania),
+        };
+        assert_eq!(rules(0, 1.).with(&picked), Some(rules(mods::DT, 1.3)));
+        assert_eq!(standard(0).with(&picked), None, "the mode just changed");
+        assert_eq!(rules(mods::EZ, 1.).multiplier(), 0.5);
+    }
+
+    #[test]
+    fn hard_rock_drains_more_in_every_mode() {
+        for mode in [Ruleset::Taiko, Ruleset::Catch, Ruleset::Mania] {
+            let rules = Rules::Native {
+                mode,
+                bits: mods::HR | mods::SD,
+                rate: 1.,
+                converted: true,
+            };
+            let found = insight(PULSE, &rules).unwrap();
+            assert!(found.now.hp > found.plain.hp, "{mode:?} {}", found.now.hp);
+        }
+    }
+
+    #[test]
+    fn the_mod_screen_knows_every_mod_of_every_mode() {
+        for mode in [Ruleset::Taiko, Ruleset::Catch, Ruleset::Mania] {
+            for (flag, code) in super::super::mode_launch::mods(mode) {
+                let name = ritsu_client::Client::mod_name(code);
+                assert!(!name.is_empty(), "{mode:?} {code}");
+                let bits = ritsu_contracts::picked::toggle_flag(mode, 0, *flag);
+                assert_eq!(bits, *flag, "{mode:?} {code}");
+            }
         }
     }
 

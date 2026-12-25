@@ -140,7 +140,6 @@ impl Category {
                     (
                         "Mods",
                         &[
-                            "Show difficulty statistics in mod selection",
                             "Increase first object visibility on visual impairment mods",
                         ],
                     ),
@@ -201,7 +200,7 @@ impl Category {
             Self::Menus => (
                 "LOOK & SOUND",
                 "Menus",
-                "reduce animations motion parallax auto-hide toolbar menu tips main menu buttons side by side stacked hold escape to exit confirm background animation random selection algorithm beatmap panels slanted classic beatmap stats mod changes your best sort titles song select background blur show converted beatmaps expand all groups",
+                "reduce animations motion parallax auto-hide toolbar menu tips main menu buttons side by side stacked hold escape to exit confirm background animation random selection algorithm beatmap panels slanted classic beatmap stats mod changes your best sort titles mod list detailed compact tiles mod badges icon text mod select hotkey style classic sequential automatically focus search text box in mod select show difficulty statistics in mod selection song select background blur show converted beatmaps expand all groups",
                 &[
                     (
                         "Cursor & menus",
@@ -219,8 +218,6 @@ impl Category {
                     (
                         "Song select",
                         &[
-                            "Mod select hotkey style",
-                            "Automatically focus search text box in mod select",
                             "Strictly vertical UI (no slant)",
                             "Use stable font (Aller)",
                         ],

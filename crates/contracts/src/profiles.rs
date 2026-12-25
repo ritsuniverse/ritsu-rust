@@ -243,6 +243,24 @@ impl Book {
                     .as_ref()
                     .is_some_and(|s| self.excluded_sets.contains(s)))
     }
+    /// The chosen mods that keep a play out of the local pp.
+    pub fn mods_without_pp(&self, config: &PlayConfig) -> Vec<&'static str> {
+        let strict = self.ranked_only && !self.ignore_unranked_mods;
+        let usual = if config.active("DC") {
+            0.75
+        } else {
+            crate::mods::rate(config.mods)
+        };
+        let unknown: Vec<_> = config.without_pp().collect();
+        let mut codes = config.codes();
+        codes.retain(|code| {
+            let speed = ["DT", "NC", "HT", "DC"].contains(code);
+            unknown.contains(code)
+                || ["AT", "CN"].contains(code)
+                || strict && (["DA", "MR"].contains(code) || speed && config.rate() != usual)
+        });
+        codes
+    }
     /// Reasons are shared by statistics and the management panel. Explicit
     /// exclusions always win, even with permissive local ranking settings.
     pub fn pp_reason(&self, p: &Play) -> Option<&'static str> {
@@ -358,6 +376,38 @@ impl Book {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mods_that_give_no_pp_are_named() {
+        let mut book = Book {
+            ranked_only: true,
+            ..Default::default()
+        };
+        let mut config = PlayConfig::standard(crate::mods::HD | crate::mods::DT);
+        assert!(book.mods_without_pp(&config).is_empty());
+        config.toggle("MR");
+        config.set_value("DT", "speed_change", 1.3);
+        assert_eq!(book.mods_without_pp(&config), ["DT", "MR"]);
+        book.ranked_only = false;
+        assert!(book.mods_without_pp(&config).is_empty());
+        // A setting that the calculation does not know.
+        config.set_value("HD", "only_fade_approach_circles", 1.);
+        config.toggle("BL");
+        assert_eq!(book.mods_without_pp(&config), ["HD", "BL"]);
+        assert!(!config.supports_pp());
+        // Relax has no calculation, even when stored estimates count.
+        let with = |code| {
+            let mut config = PlayConfig::standard(0);
+            config.toggle(code);
+            config
+        };
+        assert_eq!(book.mods_without_pp(&with("AT")), ["AT"]);
+        let relax = with("RX");
+        assert_eq!(book.mods_without_pp(&relax), ["RX"]);
+        book.assist = true;
+        assert_eq!(book.mods_without_pp(&relax), ["RX"]);
+    }
+
     #[test]
     fn grades_follow_each_played_mode() {
         assert_eq!(mode_grade(Ruleset::Catch, 97.99, 0, false), "A");

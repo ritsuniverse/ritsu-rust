@@ -66,6 +66,32 @@ impl ScoreSort {
     ];
 }
 
+/// How much each mod shows in the mod screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ModList {
+    #[default]
+    Detailed,
+    Compact,
+    Tiles,
+}
+/// What the label of a mod shows, wherever there is one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ModBadges {
+    #[default]
+    Both,
+    Icon,
+    Text,
+}
+/// Which letters choose the mods.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ModKeys {
+    /// Those of osu!stable.
+    #[default]
+    Classic,
+    /// One row of the keyboard for each of three columns.
+    Sequential,
+}
+
 /// Remembered per profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -88,6 +114,13 @@ pub struct Look {
     pub pp_step: u16,
     /// Work out what is missing for the chosen mods.
     pub pp_calc: bool,
+    pub mod_list: ModList,
+    pub mod_badges: ModBadges,
+    pub mod_keys: ModKeys,
+    /// The mod screen opens with its search ready to be typed in.
+    pub mod_search: bool,
+    /// The mod screen shows what the mods change.
+    pub mod_effects: bool,
 }
 /// The sizes offered for these groups.
 pub const PP_STEPS: [u16; 7] = [10, 20, 50, 100, 200, 500, 1000];
@@ -107,6 +140,11 @@ impl Default for Look {
             advanced: false,
             pp_step: 100,
             pp_calc: true,
+            mod_list: ModList::Detailed,
+            mod_badges: ModBadges::Both,
+            mod_keys: ModKeys::Classic,
+            mod_search: false,
+            mod_effects: true,
         }
     }
 }
@@ -134,8 +172,12 @@ pub struct Insight {
     /// Without mods.
     pub plain: Difficulty,
     pub now: Difficulty,
+    /// What the mods make of a score: 1 changes nothing.
+    pub multiplier: f64,
     /// For each of `ACCURACIES`, without a miss. Absent when the mods give no pp.
     pub pp: Option<[f64; 4]>,
+    /// The same without mods.
+    pub plain_pp: Option<[f64; 4]>,
     pub skills: Vec<(Skill, f64)>,
     /// One is the hardest moment without mods.
     pub curve: Vec<f32>,
@@ -203,6 +245,11 @@ mod tests {
         assert_eq!(look, Look::default());
         assert!(look.open && look.all_profiles && !look.same_mods);
         assert!(!look.advanced && look.pp_calc && look.pp_step == 100);
+        assert_eq!(
+            (look.mod_list, look.mod_badges, look.mod_keys),
+            (ModList::Detailed, ModBadges::Both, ModKeys::Classic)
+        );
+        assert!(look.mod_effects && !look.mod_search);
         assert_eq!(
             (look.stats, look.changes, look.best),
             (StatsView::Swap, Changes::Both, Best::Follow)

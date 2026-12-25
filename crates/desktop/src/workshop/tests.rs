@@ -294,9 +294,13 @@ fn song_select_shortcuts_obey_modal_and_selection() {
     };
     assert!(matches!(frame(egui::Key::F2), Action::Select(1 | 2)));
     assert!(matches!(frame(egui::Key::F1), Action::None));
-    assert!(matches!(frame(egui::Key::V), Action::None));
-    assert!(matches!(frame(egui::Key::Enter), Action::ApplyMods(cfg) if cfg.active("AT")));
+    // The mods come in with the next frame.
+    assert!(matches!(frame(egui::Key::F20), Action::None));
+    // A mod counts at once, and Enter closes the mods without playing.
+    assert!(matches!(frame(egui::Key::V), Action::ApplyMods(cfg) if cfg.active("AT")));
+    assert!(matches!(frame(egui::Key::Enter), Action::None));
     assert!(matches!(frame(egui::Key::F1), Action::None));
+    assert!(matches!(frame(egui::Key::F20), Action::None));
     assert!(matches!(frame(egui::Key::Escape), Action::None));
     assert!(matches!(frame(egui::Key::Enter), Action::Play));
     assert!(matches!(frame(egui::Key::F4), Action::None));

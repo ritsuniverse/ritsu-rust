@@ -224,6 +224,14 @@ fn only_ours(ctx: &egui::Context, raw: &mut egui::RawInput) {
     }
 }
 
+/// Leaves the pointer somewhere.
+pub(super) fn point(ctx: &egui::Context, pos: egui::Pos2) {
+    ctx.data_mut(|d| {
+        let hand = d.get_temp_mut_or_default::<Hand>(hand());
+        hand.push_back(Event::PointerMoved(pos));
+    });
+}
+
 /// Clicks over the next frames, like a real mouse.
 pub(super) fn click(ctx: &egui::Context, pos: egui::Pos2, button: egui::PointerButton) {
     let event = |pressed| Event::PointerButton {

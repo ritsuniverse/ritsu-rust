@@ -5,11 +5,12 @@ use super::{
     layout::{Frame, slanted},
     state::{Item, View},
 };
+#[cfg(test)]
 pub(super) use crate::chips::fit;
 use crate::{
     carousel::{star_color, thumbnails::Cache},
+    chips::Chips,
     map_panel::pill,
-    mod_picker,
     presentation::lazer::star_ink,
     shortcuts::Command as Cmd,
     theme::{BACKGROUND, PINK, RAISED, SECONDARY, TEXT},
@@ -308,7 +309,6 @@ pub(super) fn resume(
         ) + 1.2 * u;
     }
     let text = Label::new(1.55 * u, LINE);
-    let small = Label::new(1.4 * u, Color32::from_rgb(23, 19, 31)).weight(800);
     let elapsed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -318,23 +318,12 @@ pub(super) fn resume(
     let right = rect.right() - 2.6 * u;
     // The name gives way first, then the mods.
     let room = right - x - text.measure(p.ctx(), &end).x - 1.2 * u;
-    let mut chips: Vec<_> = last
-        .config
-        .codes()
-        .into_iter()
-        .map(|code| (code, small.measure(p.ctx(), code).x + 1.6 * u))
-        .collect();
-    let mut more = String::new();
-    let widths: Vec<_> = chips.iter().map(|(_, width)| *width).collect();
-    let count = text.measure(p.ctx(), &format!("+{}", chips.len())).x;
-    let shown = fit(&widths, 0.4 * u, count, room);
-    if shown < chips.len() {
-        more = format!("+{}", chips.len() - shown);
-        chips.truncate(shown);
-    }
-    let mut used: f32 = chips.iter().map(|(_, width)| width + 0.4 * u).sum();
-    if !more.is_empty() {
-        used += text.measure(p.ctx(), &more).x + 0.4 * u;
+    let picked = ritsu_contracts::picked::Picked::Standard(last.config.clone());
+    let codes = crate::mods::labels(&picked);
+    let chips = Chips::new(p.ctx(), u, &codes, room, usize::MAX);
+    let mut used = chips.width(p.ctx());
+    if used > 0. {
+        used += 0.4 * u;
     }
     let name = room - used - 1.2 * u;
     if name > 3. * u {
@@ -344,18 +333,7 @@ pub(super) fn resume(
             .right()
             + 1.2 * u;
     }
-    for (code, width) in &chips {
-        let chip = Rect::from_min_size(pos2(x, y - 1.1 * u), vec2(*width, 2.2 * u));
-        Panel::new(mod_picker::color(code))
-            .rounded(0.6 * u)
-            .slanted()
-            .paint(p, Region::new(chip));
-        small.at(p, chip.center(), Align2::CENTER_CENTER, code);
-        x += width + 0.4 * u;
-    }
-    if !more.is_empty() {
-        x = text.at(p, pos2(x, y), start, &more).right() + 0.4 * u;
-    }
+    x = chips.paint(p, x, y);
     if used > 0. {
         x += 0.8 * u;
     }

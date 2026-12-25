@@ -43,18 +43,6 @@ fn group(code: &str) -> usize {
     }
 }
 
-/// Fill of a mod's label, by family.
-pub(crate) fn color(code: &str) -> Color32 {
-    let hex: u32 = match group(code) {
-        0 => 0xb2ff66,
-        1 => 0xff6666,
-        2 => 0x66ccff,
-        3 => 0x8c66ff,
-        _ => 0xff66ab,
-    };
-    Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
-}
-
 #[derive(Clone, Copy)]
 struct Entry {
     code: &'static str,

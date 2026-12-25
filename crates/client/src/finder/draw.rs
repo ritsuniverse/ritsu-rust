@@ -2,8 +2,8 @@
 use super::{Event, Finder, Graph, Icon, Row, words::matched};
 use crate::{
     carousel::{star_color, thumbnails::Cache},
+    chips::Chip,
     map_panel::{grade_pill, pill, pill_width},
-    mod_picker,
     presentation::lazer::star_ink,
     theme::*,
     topbar,
@@ -40,7 +40,6 @@ const LONGEST: usize = 180;
 const LINES: [Color32; 4] = [PINK, BLUE, LIME, GOLD];
 const ARMED: Color32 = Color32::from_rgb(255, 138, 138);
 const ICON: Color32 = Color32::from_rgb(214, 210, 230);
-const CHIP: Color32 = Color32::from_rgb(23, 19, 31);
 
 #[derive(Default)]
 pub(super) struct Picture {
@@ -469,19 +468,13 @@ impl View<'_> {
             }
             right -= gap;
         }
-        let small = Label::new(1.35 * u, CHIP).weight(800);
         for code in row.chips.iter().rev() {
-            let width = (small.measure(p.ctx(), code).x + 1.4 * u).max(3.8 * u);
+            let chip = Chip::new(p.ctx(), u, code);
+            let width = chip.width(p.ctx());
             if right - width < start + 12. * u {
                 break;
             }
-            let chip =
-                Rect::from_min_size(pos2(right - width, middle - 1.1 * u), vec2(width, 2.2 * u));
-            Panel::new(mod_picker::color(code))
-                .rounded(0.6 * u)
-                .slanted()
-                .paint(&faded, Region::new(chip));
-            small.at(&faded, chip.center(), Align2::CENTER_CENTER, code);
+            chip.paint(&faded, right - width, middle);
             right -= width + 0.5 * u;
         }
         if !row.chips.is_empty() {

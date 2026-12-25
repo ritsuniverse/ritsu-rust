@@ -641,3 +641,40 @@ fn a_list_that_fits_has_no_scroll_bar() {
     // Heights worked out twice may differ by a rounding.
     assert!(!barred(200.0001));
 }
+
+#[test]
+fn the_wheel_turns_the_column_under_it_then_the_whole() {
+    let mut hands = Hands::new();
+    let whole = at(100., 100., 300., 210.);
+    let column = at(100., 100., 80., 200.);
+    let mut states = [Scroll::default(); 2];
+    let turn = |hands: &mut Hands, states: &mut [Scroll; 2], x: f32, y: f32, tall: f32| {
+        let wheel = Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0., -40.),
+            modifiers: Modifiers::NONE,
+        };
+        for events in [vec![Event::PointerMoved(pos2(x, y)), wheel], vec![], vec![]] {
+            hands.frame(events, |ui: &Ui| {
+                states[0].leaning(ui, Id::new("column"), column, tall, U, 0.2);
+                states[1].across(ui, Id::new("whole"), whole, 600., U);
+            });
+        }
+        states.map(|s| s.offset() > 0.)
+    };
+    // At the top of the column, its place is further to the right.
+    assert_eq!(
+        turn(&mut hands, &mut states, 105., 105., 400.),
+        [false, true]
+    );
+    states = Default::default();
+    assert_eq!(
+        turn(&mut hands, &mut states, 215., 105., 400.),
+        [true, false]
+    );
+    states = Default::default();
+    assert_eq!(
+        turn(&mut hands, &mut states, 215., 105., 150.),
+        [false, true]
+    );
+}

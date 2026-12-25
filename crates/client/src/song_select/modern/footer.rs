@@ -19,6 +19,9 @@ pub(super) enum Module {
     Collections,
     Options,
     Edit,
+    /// In place of the others while the mods are chosen.
+    Reset,
+    Done,
 }
 
 impl Module {
@@ -38,6 +41,8 @@ impl Module {
             Self::Collections => (tr("select.collections"), drawing::BOOK, 0xff9966),
             Self::Options => (tr("select.options"), drawing::GEAR, 0x8c66ff),
             Self::Edit => (tr("select.edit"), drawing::WINDOW, 0xcdb0fb),
+            Self::Reset => (tr("mods.reset"), drawing::UNDO, 0xff6666),
+            Self::Done => (tr("mods.done"), drawing::CHECK, 0xb2ff66),
         }
     }
     fn hint(self) -> &'static str {
@@ -46,6 +51,7 @@ impl Module {
             Self::Collections => tr("select.collections_tip"),
             Self::Edit => tr("select.edit_tip"),
             Self::Random => tr("select.random_tip"),
+            Self::Reset => tr("mods.reset_mods"),
             _ => "",
         }
     }

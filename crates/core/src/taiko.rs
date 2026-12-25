@@ -38,7 +38,7 @@ pub fn validate_mods(mods: u32) -> Result<(), String> {
     Ok(())
 }
 
-fn score_multiplier(mods: u32, rate: f64) -> f64 {
+pub fn score_multiplier(mods: u32, rate: f64) -> f64 {
     [
         (NF, 0.5),
         (EZ, 0.5),

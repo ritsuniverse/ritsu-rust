@@ -1,4 +1,6 @@
 //! A player in front of the 4.0 Song Select.
+mod mods;
+
 use super::*;
 use crate::song_select::tests::{fixture_map, select_view};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput};
@@ -16,6 +18,7 @@ struct Player {
     maps: Vec<MapInfo>,
     selected: usize,
     revision: u64,
+    config: ritsu_contracts::profiles::PlayConfig,
     textures: Vec<egui::TextureId>,
     size: egui::Vec2,
     time: f64,
@@ -92,6 +95,7 @@ impl Player {
             ],
             selected: 1,
             revision: 1,
+            config: ritsu_contracts::profiles::PlayConfig::standard(16),
             size: vec2(1920., 1080.),
             time: 0.,
             texts: vec![],
@@ -110,6 +114,8 @@ impl Player {
                 plain: difficulty(plain),
                 now: difficulty(now),
                 pp: Some([180., 210., 230., 260.]),
+                plain_pp: Some([90., 105., 115., 130.]),
+                multiplier: 1.12,
                 skills: vec![
                     (Skill::Aim, 140.),
                     (Skill::Speed, 70.),
@@ -142,6 +148,8 @@ impl Player {
         let view = View {
             selected: self.selected,
             library_revision: self.revision,
+            config: &self.config,
+            mods: self.config.mods,
             ..select_view(&self.maps, settings, &stats)
         };
         let output = self.ctx.run(input, |ctx| {
@@ -159,6 +167,13 @@ impl Player {
             Action::SongSelect(look) => self.settings.song_select = *look,
             Action::ShowConverted(shown) => self.settings.show_converted = *shown,
             Action::Select(row) => self.selected = *row,
+            Action::ApplyMods(config) => self.config = config.clone(),
+            Action::ModeMods(bits, rate) => {
+                let mode = &self.client.mode;
+                let (mode, options) = (mode.ruleset, mode.options);
+                self.client.select_ruleset(mode, *bits, options);
+                self.client.set_mode_rate(*rate);
+            }
             _ => {}
         }
         action

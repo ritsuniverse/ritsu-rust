@@ -10,19 +10,19 @@ use std::cmp::Ordering;
 
 use egui::Color32;
 
-pub(super) const UP: Color32 = Color32::from_rgb(255, 138, 138);
-pub(super) const DOWN: Color32 = Color32::from_rgb(178, 255, 102);
+pub(crate) const UP: Color32 = Color32::from_rgb(255, 138, 138);
+pub(crate) const DOWN: Color32 = Color32::from_rgb(178, 255, 102);
 
 /// A value of the beatmap, without mods and with them.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Stat {
+pub(crate) struct Stat {
     pub kind: Kind,
     pub plain: f64,
     pub now: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Kind {
+pub(crate) enum Kind {
     Size,
     Approach,
     Accuracy,
@@ -58,7 +58,7 @@ impl Kind {
 }
 
 /// Only what each mode uses.
-pub(super) fn stats(mode: Ruleset, plain: &Difficulty, now: &Difficulty) -> Vec<Stat> {
+pub(crate) fn stats(mode: Ruleset, plain: &Difficulty, now: &Difficulty) -> Vec<Stat> {
     let kinds: &[Kind] = match mode {
         Ruleset::Osu => &[Kind::Size, Kind::Approach, Kind::Accuracy, Kind::Drain],
         Ruleset::Taiko => &[Kind::Accuracy, Kind::Drain],
@@ -106,7 +106,7 @@ fn number(kind: Kind, value: f64) -> String {
     }
 }
 
-pub(super) fn hue(change: Ordering) -> Color32 {
+pub(crate) fn hue(change: Ordering) -> Color32 {
     match change {
         Ordering::Greater => UP,
         Ordering::Less => DOWN,
@@ -115,7 +115,7 @@ pub(super) fn hue(change: Ordering) -> Color32 {
 }
 
 /// Text and colour of a value the mods may have changed.
-pub(super) fn pieces(
+pub(crate) fn pieces(
     plain: f64,
     now: f64,
     change: Ordering,
@@ -142,7 +142,7 @@ pub(super) fn pieces(
     vec![(write(now), ink), (format!("{arrow} {}", write(gap)), ink)]
 }
 
-pub(super) fn time(ms: f64) -> String {
+pub(crate) fn time(ms: f64) -> String {
     let seconds = (ms.max(0.) / 1000.).round() as u64;
     if seconds >= 3600 {
         let (hours, rest) = (seconds / 3600, seconds % 3600);

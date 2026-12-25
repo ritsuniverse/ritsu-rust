@@ -64,15 +64,7 @@ fn names(bits: u32) -> String {
     }
 }
 pub(super) fn toggle(bits: u32, bit: u32) -> u32 {
-    let group = match bit {
-        1 | 32 | 16416 => 16417,
-        2 | 16 => 18,
-        256 | 64 | 576 => 832,
-        8 | 1048576 => 8 | 1048576,
-        k if k & KEY_MODS != 0 => KEY_MODS,
-        _ => bit,
-    };
-    (bits & !group) | if bits & group == bit { 0 } else { bit }
+    ritsu_contracts::picked::toggle_flag(ritsu_contracts::profiles::Ruleset::Mania, bits, bit)
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Choice {

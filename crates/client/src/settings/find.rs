@@ -4,7 +4,9 @@ use crate::finder::{Group, Icon, Row, Run};
 use egui::Context;
 #[cfg(test)]
 use egui::Id;
-use ritsu_contracts::song_select::{Best, Changes, Panels, StatsView, Titles};
+use ritsu_contracts::song_select::{
+    Best, Changes, ModBadges, ModKeys, ModList, Panels, StatsView, Titles,
+};
 use ritsu_contracts::{MouseConfinement, PrecalcMode, Settings, catalogue::Source};
 use ritsu_framework::ui::drawing::{self, Drawing};
 use ritsu_lang::tr;
@@ -460,6 +462,39 @@ const PAGES: &[(Category, &[Part])] = &[
                         }
                         .into()
                     }),
+                    ("Mod list", "mods detailed compact tiles", |s| {
+                        match s.song_select.mod_list {
+                            ModList::Detailed => "Detailed",
+                            ModList::Compact => "Compact",
+                            ModList::Tiles => "Tiles",
+                        }
+                        .into()
+                    }),
+                    ("Mod badges", "mods icon text", |s| {
+                        match s.song_select.mod_badges {
+                            ModBadges::Both => "Icon and text",
+                            ModBadges::Icon => "Icon",
+                            ModBadges::Text => "Text",
+                        }
+                        .into()
+                    }),
+                    ("Mod select hotkey style", "mods keys shortcuts", |s| {
+                        match s.song_select.mod_keys {
+                            ModKeys::Classic => "Classic",
+                            ModKeys::Sequential => "Sequential",
+                        }
+                        .into()
+                    }),
+                    (
+                        "Automatically focus search text box in mod select",
+                        "mods",
+                        |s| yes(s.song_select.mod_search),
+                    ),
+                    (
+                        "Show difficulty statistics in mod selection",
+                        "mods pp stars",
+                        |s| yes(s.song_select.mod_effects),
+                    ),
                 ],
             ),
         ],

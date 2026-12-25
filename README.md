@@ -17,7 +17,21 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 - **Settings → Menus → Song select** ou l’Interface Workshop (Ctrl+Maj+S) règle la forme des panneaux (Slanted ou Classic), le bouton Stats, l’écriture des mods, le meilleur score affiché et les titres des tris.
 - Interface Workshop → **Top bar** : faire glisser Music, Clock, Profile et Notifications pour changer leur ordre à droite de la barre, sur tous les écrans. Alt+flèches au clavier. Un modèle protégé est d’abord copié.
 
-Les arrêts de parties sont comptés à partir de cette version, en osu! seulement. Les PP par origine n’existent pas pour Catch et Mania. L’écran des mods et la file sont encore les anciens.
+### Choix des mods
+
+**F1** ou le bouton Mods, dans les quatre modes.
+
+- Un clic ajoute ou retire un mod tout de suite. Ceux qu’il remplace sont grisés, et cliquer dessus fait l’échange.
+- La bande du bas montre étoiles, BPM, durée, difficulté, PP à 98 % et multiplicateur de score avant et après. Survoler un mod montre ce qu’il changerait. Elle dit aussi si la partie comptera dans les PP locaux, et sinon à cause de quels mods.
+- **Clic droit** sur un mod, ou **Customise** : ses réglages. Un point jaune signale un mod réglé. Le nombre se modifie au clavier en cliquant dessus.
+- **Tab** va à la recherche, **Entrée** ajoute le mod entouré, ou ferme l’écran quand rien n’est cherché.
+- Raccourcis Classic (Q W E, A S D F G, Z X V) ou Sequential (colonne, puis place dans la colonne), au choix.
+- **Personal Presets**, en osu! : ajouter les mods en cours, utiliser, renommer, remplacer, supprimer par clic droit.
+- **Settings → Menus → Song select** et l’onglet Mods de l’Interface Workshop règlent la liste (Detailed, Compact ou Tiles), les badges (icône, texte ou les deux), les raccourcis, la recherche active dès l’ouverture et l’affichage des valeurs de difficulté.
+
+Pour capturer cet écran, `--self-test-mods` prend les mêmes arguments que `--self-test-song`, sans `copies`. Les préréglages affichés sont inventés.
+
+Les arrêts de parties sont comptés à partir de cette version, en osu! seulement. Les PP par origine n’existent pas pour Catch et Mania. La file est encore l’ancienne.
 
 Pour capturer l’écran, exécuter `ritsu-desktop.exe --self-test-song <dossier-lazer> <nouveau-dossier-captures> [largeur hauteur] [langue] [copies]`. Mêmes règles que pour le menu. Les scores affichés sont inventés. `copies` répète la bibliothèque pour essayer une très grande liste : 25 copies de 424 difficultés en donnent 10 600.
 
@@ -497,6 +511,8 @@ Pour contrôler visuellement un virage et un croisement, lancer `./ritsu-desktop
 Le logo et le fond Silk proviennent du client C# de Ritsu. [Crédits et licence du menu](crates/client/assets/menu/LICENCE.txt).
 
 Polices : [Nunito](crates/framework/assets/fonts/Nunito-OFL.txt), The Nunito Project Authors, et [Noto Sans JP](crates/framework/assets/fonts/NotoSansJP-OFL.txt), Adobe, sous SIL Open Font License 1.1. Fichiers d’origine de Google Fonts, sans modification.
+
+Icônes des mods : osu-resources, ppy, sous CC BY-NC 4.0, et dessins du client C# de Ritsu. [Crédits et licence des mods](crates/client/assets/mods/LICENCE.txt).
 
 Icônes : tracés de [Lucide](crates/framework/assets/Lucide-ISC.txt) 0.468, licence ISC, remplis et adaptés pour Ritsu.
 

@@ -39,9 +39,13 @@ pub enum Slot {
     ResultScore,
     ResultAccuracy,
     ResultPerformance,
+    ModList,
+    ModEffects,
 }
 
 impl Slot {
+    /// Parts of the mod screen.
+    pub const MODS: [Slot; 2] = [Self::ModList, Self::ModEffects];
     pub const RESULTS: [Slot; 4] = [
         Self::ResultHeader,
         Self::ResultScore,
@@ -75,6 +79,8 @@ impl Slot {
             Self::ResultScore => "Score & judgements",
             Self::ResultAccuracy => "Accuracy",
             Self::ResultPerformance => "Performance",
+            Self::ModList => "Mod list",
+            Self::ModEffects => "Mod changes",
         }
     }
 }

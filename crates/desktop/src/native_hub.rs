@@ -143,13 +143,7 @@ pub(super) fn speed_label(mut label: String, rate: Option<f64>) -> String {
     label
 }
 pub(super) fn toggle(bits: u32, bit: u32) -> u32 {
-    let group = match bit {
-        1 | 32 | 16416 => 16417,
-        2 | 16 => 18,
-        256 | 64 | 576 => 832,
-        _ => bit,
-    };
-    (bits & !group) | if bits & group == bit { 0 } else { bit }
+    ritsu_contracts::picked::toggle_flag(ritsu_contracts::profiles::Ruleset::Taiko, bits, bit)
 }
 pub(super) fn valid<const N: usize>(keys: [u16; N]) -> bool {
     keys.iter()

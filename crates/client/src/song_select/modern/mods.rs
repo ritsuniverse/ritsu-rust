@@ -1,0 +1,153 @@
+//! The mod screen in Song Select, and the footer while it is there.
+use super::{footer::Module, *};
+use crate::mods::{Answer, Facts};
+use ritsu_contracts::{picked::Picked, presets::Edit};
+use shortcuts::Command as Cmd;
+
+/// The change of mods, for the program.
+fn applied(picked: Picked) -> Action {
+    match picked {
+        Picked::Standard(config) => Action::ApplyMods(config),
+        Picked::Flags { bits, rate, .. } => Action::ModeMods(bits, rate),
+    }
+}
+
+impl Client {
+    pub(super) fn picked(&self, view: &View<'_>) -> Picked {
+        if self.mode.ruleset == Ruleset::Osu {
+            return Picked::Standard(view.config.clone());
+        }
+        Picked::Flags {
+            mode: self.mode.ruleset,
+            bits: self.mode.mods,
+            rate: self.mode.rate,
+            all: self.mode.options,
+        }
+    }
+
+    /// The mods in `area`, then the footer and Back where they are. `reached`:
+    /// nothing else takes the pointer and the keys.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn modern_mods(
+        &mut self,
+        ui: &mut Ui,
+        view: &View<'_>,
+        action: &mut Action,
+        area: Rect,
+        unit: f32,
+        [footer, back]: [Option<(Rect, f32)>; 2],
+        reached: bool,
+    ) {
+        if let Some((bar, _)) = footer {
+            let fill = Color32::from_rgb(20, 21, 29);
+            ui.painter().rect_filled(bar, 0., fill);
+        }
+        self.choose_mods(ui, view, action, area, unit, reached);
+        let footer = footer.map(|footer| footer.1);
+        self.mods_footer(ui, view, action, footer, back, reached);
+    }
+
+    fn choose_mods(
+        &mut self,
+        ui: &mut Ui,
+        view: &View<'_>,
+        action: &mut Action,
+        area: Rect,
+        u: f32,
+        reached: bool,
+    ) {
+        let ctx = &ui.ctx().clone();
+        if reached && !ctx.wants_keyboard_input() && Cmd::Mods.once(ctx) {
+            self.song.mods_open = false;
+            return;
+        }
+        let picked = self.picked(view);
+        let map = view.maps.get(view.selected);
+        let facts = Facts {
+            picked,
+            presets: &self.presets,
+            book: &self.settings.local.book,
+            look: &view.settings.song_select,
+            insight: self.about.song.insight.as_ref(),
+            map: map.map(|map| (view.selected, map)),
+        };
+        let settings = &view.settings.interface;
+        let Answer {
+            picked,
+            edit,
+            say,
+            close,
+        } = self.mods.show(ui, area, u, settings, &facts);
+        if let Some(text) = say {
+            self.notices.say(text);
+        }
+        if close {
+            self.song.mods_open = false;
+        }
+        if let Some(edit) = edit {
+            debug_assert!(!matches!(edit, Edit::Import(_) | Edit::Export(..)));
+            *action = Action::Preset(edit);
+        }
+        if let Some(picked) = picked {
+            if matches!(action, Action::None) {
+                *action = applied(picked);
+            } else {
+                self.mods.hold(picked);
+            }
+        }
+        self.preset_news();
+    }
+
+    /// What became of the last change of the presets.
+    fn preset_news(&mut self) {
+        if let Some(message) = self.preset_status.take() {
+            self.notices.say(message);
+        }
+    }
+
+    fn mods_footer(
+        &mut self,
+        ui: &Ui,
+        view: &View<'_>,
+        action: &mut Action,
+        footer: Option<f32>,
+        back: Option<(Rect, f32)>,
+        reached: bool,
+    ) {
+        let ctx = ui.ctx();
+        let some = !self.picked(view).is_empty();
+        let keys = reached && !ctx.wants_keyboard_input();
+        let edit = keys && Cmd::EditInterface.pressed(ctx);
+        let mut clicked = [false; 3];
+        if let Some(u) = footer {
+            for (i, module) in [Module::Reset, Module::Done, Module::Edit]
+                .into_iter()
+                .enumerate()
+            {
+                let key = match module {
+                    Module::Reset => egui::Key::Backspace.name().to_owned(),
+                    Module::Done => Cmd::Mods.active(ctx).label(),
+                    _ => Cmd::EditInterface.active(ctx).label(),
+                };
+                let rect = geometry::module(ui.max_rect(), i);
+                let enabled = module != Module::Reset || some;
+                (clicked[i], _) = module.show(ui, rect, u, &key, 0, enabled);
+            }
+        }
+        let [reset, done, opened] = clicked;
+        if reset && matches!(action, Action::None) {
+            cue::play(ctx, Cue::Off);
+            let mut picked = self.picked(view);
+            picked.clear();
+            *action = applied(picked);
+        }
+        if done || back.is_some_and(|(area, u)| footer::back(ui, area, u)) {
+            self.song.mods_open = false;
+        }
+        if edit || opened {
+            self.open_settings(view.settings);
+            self.settings.open_interface();
+            self.settings.show_mods();
+        }
+    }
+}

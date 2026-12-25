@@ -7,6 +7,7 @@ pub mod home;
 pub mod interface;
 pub mod mania_keys;
 pub mod mods;
+pub mod picked;
 pub mod presets;
 pub mod profiles;
 pub mod ranked;
@@ -207,6 +208,8 @@ pub enum QueueAction {
 pub enum Action {
     ChooseMode(profiles::Ruleset),
     ModeMod(u32),
+    /// All the mods of a mode other than osu!, and its speed.
+    ModeMods(u32, f64),
     ModeAdvanced,
     TaikoPractice,
     Catch,

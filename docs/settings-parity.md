@@ -31,7 +31,7 @@ Twitch anonyme, options du catalogue et maintenance du profil sont accessibles d
 
 ### Lignes encore grisées
 
-Le catalogue Rust contient 67 lignes désactivées depuis le tri du 25 décembre 2026, contre 96 en 3.16 et 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
+Le catalogue Rust contient 64 lignes désactivées depuis l’écran des mods, 67 après le tri du 25 décembre 2026, contre 96 en 3.16 et 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
 
 | Page | Groupe | Lignes |
 |---|---|---|
@@ -48,12 +48,12 @@ Le catalogue Rust contient 67 lignes désactivées depuis le tri du 25 décembre
 | Gameplay | Beatmap | Beatmap skins · Storyboard / video |
 | Gameplay | HUD | Always show gameplay leaderboard · Always show hold for menu button · Show health display even when you can't fail |
 | Gameplay | Input | Disable Windows key during gameplay |
-| Gameplay | Mods | Show difficulty statistics in mod selection · Increase first object visibility on visual impairment mods |
+| Gameplay | Mods | Increase first object visibility on visual impairment mods |
 | Appearance | Theme | Skin interfaces override the current interface when they exist · Interface style · UI theme · Custom UI hue · UI hue · Separate accent hue · Accent hue |
 | Appearance | Backgrounds | Interface background · Background source · Ritsu background · Seasonal backgrounds |
 | Menus | Cursor & menus | Rotate cursor when dragging · Menu cursor size · Menu cursor style · Parallax during gameplay |
 | Menus | Main menu | Interface voices · g0v0! music theme · Intro sequence |
-| Menus | Song select | Mod select hotkey style · Automatically focus search text box in mod select · Strictly vertical UI (no slant) · Use stable font (Aller) |
+| Menus | Song select | Strictly vertical UI (no slant) · Use stable font (Aller) |
 | Audio | Devices | Exclusive audio device access |
 | Audio | Offset | Adjust beatmap offset automatically |
 | Audio | Exclusive audio | Device period |
@@ -73,7 +73,7 @@ Tri validé par Nathan le 25 décembre 2026.
 
 | Étape | Lignes | Contenu |
 |---|---|---|
-| 4.3 Song Select et mods | 6 | Menus › Song select, statistiques dans les mods, titres en langue d’origine |
+| 4.3 Song Select et mods | 3 | Menus › Song select, titres en langue d’origine. Les trois lignes des mods sont faites |
 | 4.4 Jeu | 12 | Gameplay, parallaxe en jeu, vidéo accélérée, offset automatique |
 | 4.5 Library et données | 8 | Changement de dossier, restauration des maps, suppressions par type |
 | 4.6 Profils et apparence | 25 | Local profiles, Appearance, curseur du menu, menu principal |

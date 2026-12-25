@@ -13,7 +13,7 @@ use ritsu_contracts::interface::{Alignment, InterfaceSettings, Preset, Slot};
 pub(super) struct Editor {
     pub(super) comparing: bool,
     full: bool,
-    results: bool,
+    tab: Tab,
     file_error: Option<String>,
     slot: Slot,
     name: String,
@@ -26,13 +26,49 @@ pub(super) struct Editor {
     pending: Option<InterfaceSettings>,
 }
 
+/// The screens that can be arranged.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Tab {
+    #[default]
+    Select,
+    Mods,
+    Results,
+}
+
+impl Tab {
+    const ALL: [(Self, &'static str); 3] = [
+        (Self::Select, "Song Select"),
+        (Self::Mods, "Mod Select"),
+        (Self::Results, "Results"),
+    ];
+    fn slots(self) -> &'static [Slot] {
+        match self {
+            Self::Select => &Slot::ALL,
+            Self::Mods => &Slot::MODS,
+            Self::Results => &Slot::RESULTS,
+        }
+    }
+    /// Where its parts are, for those that only show here as boxes.
+    fn frames(self, screen: Rect, layout: &InterfaceSettings) -> Vec<(Slot, Rect)> {
+        match self {
+            Self::Select => vec![],
+            Self::Mods => {
+                let area = song_select::mods_area(screen, layout);
+                let unit = song_select::unit(screen);
+                crate::mods::frames(area, unit, layout).to_vec()
+            }
+            Self::Results => crate::results::workshop_frames(screen, layout).to_vec(),
+        }
+    }
+}
+
 impl Default for Editor {
     fn default() -> Self {
         Self {
             slot: Slot::List,
             comparing: false,
             full: false,
-            results: false,
+            tab: Tab::Select,
             file_error: None,
             name: String::new(),
             confirm: false,
@@ -57,7 +93,7 @@ fn moved(start: [f32; 2], delta: egui::Vec2, unit: f32) -> [f32; 2] {
 impl Editor {
     /// Whether the choices of the 4.0 Song Select belong under the preview.
     pub(super) fn shows_song_select(&self, current: &InterfaceSettings) -> bool {
-        !self.results && !self.comparing && current.preset() != Preset::Stable
+        self.tab != Tab::Results && !self.comparing && current.preset() != Preset::Stable
     }
 
     pub(super) fn preview_input(&mut self, ctx: &egui::Context, escape: bool) -> bool {
@@ -90,8 +126,13 @@ impl Editor {
         false
     }
 
-    pub(super) fn preview_results(&self, ctx: &egui::Context, layout: &InterfaceSettings) {
-        if !self.results || !self.full {
+    pub(super) fn show_mods(&mut self) {
+        self.tab = Tab::Mods;
+        self.slot = Slot::ModList;
+    }
+
+    pub(super) fn preview_boxes(&self, ctx: &egui::Context, layout: &InterfaceSettings) {
+        if self.tab == Tab::Select || !self.full {
             return;
         }
         let p = ctx.layer_painter(egui::LayerId::new(
@@ -100,7 +141,7 @@ impl Editor {
         ));
         let screen = ctx.screen_rect();
         p.rect_filled(screen, 0., Color32::from_rgb(21, 19, 32));
-        for (slot, r) in crate::results::workshop_frames(screen, layout) {
+        for (slot, r) in self.tab.frames(screen, layout) {
             if layout.placement(slot).visible {
                 p.rect_filled(r, 5., Color32::from_rgb(57, 49, 78));
                 p.rect_stroke(r, 5., Stroke::new(1_f32, PINK), StrokeKind::Inside);
@@ -116,7 +157,7 @@ impl Editor {
         p.text(
             screen.center_bottom() - egui::vec2(0., 24.),
             Align2::CENTER_CENTER,
-            "Results layout · Esc to return",
+            "Layout · Esc to return",
             FontId::proportional(15.),
             TEXT,
         );
@@ -191,15 +232,16 @@ impl Editor {
     ) {
         form::group(ui, "Interface Workshop");
         ui.horizontal_wrapped(|ui| {
-            let previous = self.results;
-            ui.selectable_value(&mut self.results, false, "Song Select");
-            ui.selectable_value(&mut self.results, true, "Results");
-            if self.results != previous {
+            let previous = self.tab;
+            for (tab, name) in Tab::ALL {
+                ui.selectable_value(&mut self.tab, tab, name);
+            }
+            if self.tab != previous {
                 self.drag = None;
-                self.slot = if self.results {
-                    Slot::ResultScore
-                } else {
-                    Slot::List
+                self.slot = match self.tab {
+                    Tab::Select => Slot::List,
+                    Tab::Mods => Slot::ModList,
+                    Tab::Results => Slot::ResultScore,
                 };
             }
         });
@@ -294,7 +336,7 @@ impl Editor {
             }
             {
                 let mut priority = current.skin_priority();
-                if !self.results {
+                if self.tab == Tab::Select {
                     toggle(ui, &mut priority, "Use skin artwork for beatmap panels");
                 }
                 if priority != current.skin_priority() {
@@ -332,11 +374,7 @@ impl Editor {
     fn inspector(&mut self, ui: &mut Ui, current: &mut InterfaceSettings) {
         ui.label("Layers");
         ui.horizontal_wrapped(|ui| {
-            for &slot in if self.results {
-                Slot::RESULTS.as_slice()
-            } else {
-                Slot::ALL.as_slice()
-            } {
+            for &slot in self.tab.slots() {
                 let ink = if current.placement(slot).visible {
                     TEXT
                 } else {
@@ -452,8 +490,8 @@ impl Editor {
             ui.allocate_exact_size(screen.size() * scale, Sense::click_and_drag());
         let bar = current.placement(Slot::TopBar);
         let height = topbar::selection_height(ui.ctx(), bar);
-        let frames = if self.results {
-            crate::results::workshop_frames(screen, current).to_vec()
+        let frames = if self.tab != Tab::Select {
+            self.tab.frames(screen, current)
         } else {
             let mut list = song_select::frames(screen, height, current, song_select::OPEN).to_vec();
             list.push((Slot::TopBar, topbar::bar_rect(screen, height, bar)));

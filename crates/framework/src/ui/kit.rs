@@ -49,7 +49,7 @@ pub fn row(ui: &Ui, id: Id, rect: Rect, u: f32, name: &str) -> Region {
 }
 
 /// Gold arrow next to a changed value. Clicking it restores the usual one.
-fn reset(ui: &Ui, id: Id, right: egui::Pos2, u: f32) -> bool {
+pub fn reset(ui: &Ui, id: Id, right: egui::Pos2, u: f32) -> bool {
     let rect = Rect::from_center_size(right - vec2(1.2 * u, 0.), vec2(2.4, 2.4) * u);
     let shape = Panel::new(HOVER).rounded(0.5 * u);
     // Not a stop of its own for Tab: the control resets with Delete.

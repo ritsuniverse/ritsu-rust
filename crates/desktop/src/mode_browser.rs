@@ -24,6 +24,8 @@ pub(super) struct Browser {
     selected: usize,
     // Read-only rows while a new projection is being calculated.
     previous: Option<(Vec<MapInfo>, usize, u64)>,
+    /// The file of its selected row.
+    before: Option<Source>,
     prefer: Option<PathBuf>,
     revision: u64,
     library: u64,
@@ -66,6 +68,10 @@ impl Browser {
     pub(super) fn source(&self) -> Option<&Source> {
         self.index.as_ref()?.get(self.selected)
     }
+    /// Also while the same rows are worked out again with other mods.
+    pub(super) fn current(&self) -> Option<&Source> {
+        self.source().or(self.before.as_ref())
+    }
     fn invalidate_media(&mut self) {
         self.generation = self.generation.wrapping_add(1);
         self.requested = false;
@@ -93,11 +99,14 @@ impl Browser {
         } else {
             self.previous.take()
         };
+        let before = self.current().cloned();
         self.invalidate(dir);
         self.previous = previous;
+        self.before = before;
     }
     fn invalidate(&mut self, dir: &Path) {
         self.previous = None;
+        self.before = None;
         self.plays += u64::from(self.refresh_after_play);
         self.refresh_after_play = false;
         self.projection = self.active().then(|| Library::new(dir.to_owned()));
@@ -176,6 +185,7 @@ impl App {
             self.modes.bits[mode as usize],
             mode_launch::mods(mode),
         );
+        self.ui.set_mode_rate(self.mode_rate());
         Ok(())
     }
     pub(super) fn toggle_mode_mod(&mut self, bit: u32) -> Result<(), String> {
@@ -212,6 +222,7 @@ impl App {
     pub(super) fn set_mode_rate(&mut self, rate: f64) -> Result<(), String> {
         self.set_mode_config(mode_launch::speed_bits(self.mode_bits(), rate), rate)
     }
+    /// All its mods at once, and its speed.
     pub(super) fn set_mode_config(&mut self, bits: u32, rate: f64) -> Result<(), String> {
         use ritsu_contracts::mods::{native_rate, validate_native_rate};
         validate_native_rate(bits, rate)?;
@@ -229,6 +240,7 @@ impl App {
             self.modes.speeds[mode as usize] = speed;
             self.modes.reproject(&self.lib.dir);
             self.ui.select_ruleset(mode, bits, mode_launch::mods(mode));
+            self.ui.set_mode_rate(self.mode_rate());
         }
     }
     pub(super) fn tick_mode_index(&mut self) -> Result<(), String> {
@@ -302,6 +314,7 @@ impl App {
                 projection.ids = idx.ids;
                 self.modes.projection = Some(projection);
                 self.modes.previous = None;
+                self.modes.before = None;
                 self.modes.index = Some(idx.rows);
                 self.modes.revision = self.modes.revision.wrapping_add(1);
                 return Ok(());
@@ -463,6 +476,7 @@ impl App {
                 self.mode_action(Action::Play, audio)?;
             }
             Action::ModeMod(bit) => self.toggle_mode_mod(bit)?,
+            Action::ModeMods(bits, rate) => self.set_mode_config(bits, rate)?,
             Action::ChooseMode(next) => self.switch_mode(next)?,
             Action::Bar(_)
             | Action::SongSelect(_)
@@ -536,6 +550,15 @@ impl App {
             return;
         }
         if self.modes.preparing() && !self.link.busy() && !self.ui.settings_open() {
+            // The mods do not depend on the rows: several can be chosen quickly.
+            if self.ui.choosing_mods() {
+                if let action @ Action::ModeMods(..) = self.draw(ctx) {
+                    if let Err(e) = self.mode_action(action, audio) {
+                        self.ui.warn(e);
+                    }
+                }
+                return;
+            }
             // Never route input for an old row to a different ruleset.
             ritsu_client::underlay(ctx, || self.draw(ctx));
             return;
@@ -630,6 +653,77 @@ mod tests {
             assert_eq!(app.statistics.mode, Some(mode));
             app.player.open = false;
         }
+    }
+    #[test]
+    fn mods_chosen_quickly_all_count() {
+        use egui::{Key, Modifiers};
+        use ritsu_contracts::mods::{HD, HR};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let mut audio = Audio::default();
+        let ctx = Context::default();
+        app.switch_mode(Ruleset::Mania).unwrap();
+        wait(&mut app);
+        let mut frame = |app: &mut App, key: Option<Key>| {
+            let press = |key, pressed| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            };
+            let size = egui::vec2(1920., 1080.);
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                events: key.map_or(vec![], |k| vec![press(k, true), press(k, false)]),
+                focused: true,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| app.mode_frame(ctx, &mut audio));
+        };
+        app.ui.reveal_map();
+        frame(&mut app, None);
+        frame(&mut app, None);
+        frame(&mut app, Some(Key::F1));
+        frame(&mut app, None);
+        assert!(app.ui.choosing_mods());
+        frame(&mut app, Some(Key::A));
+        assert_eq!(app.mode_bits(), HR);
+        assert!(app.modes.preparing());
+        frame(&mut app, Some(Key::F));
+        assert_eq!(app.mode_bits(), HR | HD);
+        // Any other key still waits for the new rows.
+        frame(&mut app, Some(Key::Enter));
+        assert!(app.mania.is_none() && app.modes.preparing());
+        app.modes.invalidate(&app.lib.dir);
+    }
+    #[test]
+    fn the_chosen_mods_are_worked_out_before_the_new_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let ctx = Context::default();
+        app.switch_mode(Ruleset::Mania).unwrap();
+        wait(&mut app);
+        app.ui.reveal_map();
+        let answer = |app: &mut App, harder: bool| {
+            let start = std::time::Instant::now();
+            loop {
+                app.song_frame(&ctx);
+                let known = app.ui.song_insight();
+                if known.is_some_and(|i| (i.now.hp > i.plain.hp) == harder) {
+                    return;
+                }
+                assert!(start.elapsed() < Duration::from_secs(10), "{harder}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        answer(&mut app, false);
+        app.set_mode_config(ritsu_contracts::mods::HR, 1.).unwrap();
+        app.song_frame(&ctx);
+        assert!(app.ui.song_insight().is_none(), "not the former numbers");
+        answer(&mut app, true);
+        assert!(app.modes.preparing());
+        app.modes.invalidate(&app.lib.dir);
     }
     #[test]
     fn rapid_switch_rejects_stale_rows_and_preserves_standard() {

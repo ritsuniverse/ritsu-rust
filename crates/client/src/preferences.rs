@@ -5,7 +5,9 @@ use crate::{
 use egui::Ui;
 mod local_controls;
 use ritsu_contracts::profiles::{Book, Edit, Summary};
-use ritsu_contracts::song_select::{Best, Changes, Look, Panels, StatsView, Titles};
+use ritsu_contracts::song_select::{
+    Best, Changes, Look, ModBadges, ModKeys, ModList, Panels, StatsView, Titles,
+};
 use ritsu_contracts::{Action, LocalAction, Settings};
 
 #[derive(Default)]
@@ -806,5 +808,49 @@ pub(super) fn looks(ui: &mut Ui, look: &mut Look) {
             (Titles::Panel, "Panel"),
             (Titles::Border, "Border"),
         ],
+    );
+    choice(
+        ui,
+        "Mod list",
+        &mut look.mod_list,
+        default.mod_list,
+        &[
+            (ModList::Detailed, "Detailed"),
+            (ModList::Compact, "Compact"),
+            (ModList::Tiles, "Tiles"),
+        ],
+    );
+    choice(
+        ui,
+        "Mod badges",
+        &mut look.mod_badges,
+        default.mod_badges,
+        &[
+            (ModBadges::Both, "Icon and text"),
+            (ModBadges::Icon, "Icon"),
+            (ModBadges::Text, "Text"),
+        ],
+    );
+    choice(
+        ui,
+        "Mod select hotkey style",
+        &mut look.mod_keys,
+        default.mod_keys,
+        &[
+            (ModKeys::Classic, "Classic"),
+            (ModKeys::Sequential, "Sequential"),
+        ],
+    );
+    crate::settings::toggle_default(
+        ui,
+        &mut look.mod_search,
+        default.mod_search,
+        "Automatically focus search text box in mod select",
+    );
+    crate::settings::toggle_default(
+        ui,
+        &mut look.mod_effects,
+        default.mod_effects,
+        "Show difficulty statistics in mod selection",
     );
 }

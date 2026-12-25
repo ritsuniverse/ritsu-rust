@@ -61,6 +61,45 @@ fn transform(screen: Rect, rect: Rect, anchor: Align2, placement: Placement) -> 
     anchor.anchor_size(origin, rect.size() * placement.scale)
 }
 
+/// Where the player moved a part.
+pub(crate) fn placed(
+    screen: Rect,
+    rect: Rect,
+    anchor: Align2,
+    settings: &InterfaceSettings,
+    slot: Slot,
+) -> Rect {
+    let placement = settings.placement(slot);
+    let Some(alignment) = settings.alignment(slot) else {
+        return transform(screen, rect, anchor, placement);
+    };
+    let grid = |index: u8| {
+        let axis = [egui::Align::Min, egui::Align::Center, egui::Align::Max];
+        Align2([axis[index as usize % 3], axis[index as usize / 3]])
+    };
+    let point = grid(alignment.anchor).pos_in_rect(&screen);
+    let origin = grid(alignment.origin);
+    transform(
+        screen,
+        origin.anchor_size(point, rect.size()),
+        origin,
+        placement,
+    )
+}
+
+/// What the mod screen covers: from the top bar to the footer.
+pub(crate) fn mods_area(screen: Rect, settings: &InterfaceSettings) -> Rect {
+    let u = unit(screen);
+    let bar = settings.placement(Slot::TopBar);
+    let top = if bar.visible { 4. * u * bar.scale } else { 0. };
+    let footer = if settings.placement(Slot::Footer).visible {
+        6. * u
+    } else {
+        0.
+    };
+    Rect::from_min_max(screen.min + vec2(0., top), screen.max - vec2(0., footer))
+}
+
 /// Unit of the 4.0 screen: ten pixels at 1080p.
 pub(crate) fn unit(screen: Rect) -> f32 {
     if narrow(screen) {
@@ -223,27 +262,7 @@ fn place(screen: Rect, areas: [Rect; 8], settings: &InterfaceSettings) -> [(Slot
         (Slot::Back, back, Align2::LEFT_BOTTOM),
         (Slot::Play, play, Align2::RIGHT_BOTTOM),
     ]
-    .map(|(slot, rect, anchor)| {
-        (
-            slot,
-            if let Some(alignment) = settings.alignment(slot) {
-                let grid = |index: u8| {
-                    let axis = [egui::Align::Min, egui::Align::Center, egui::Align::Max];
-                    Align2([axis[index as usize % 3], axis[index as usize / 3]])
-                };
-                let point = grid(alignment.anchor).pos_in_rect(&screen);
-                let origin = grid(alignment.origin);
-                transform(
-                    screen,
-                    origin.anchor_size(point, rect.size()),
-                    origin,
-                    settings.placement(slot),
-                )
-            } else {
-                transform(screen, rect, anchor, settings.placement(slot))
-            },
-        )
-    })
+    .map(|(slot, rect, anchor)| (slot, placed(screen, rect, anchor, settings, slot)))
 }
 
 #[cfg(test)]

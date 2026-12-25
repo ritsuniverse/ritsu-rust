@@ -19,6 +19,21 @@ const NC: u32 = 512;
 const FL: u32 = 1024;
 const PF: u32 = 16384;
 pub const MIRROR: u32 = 1 << 30;
+
+pub fn score_multiplier(mods: u32, rate: f64) -> f64 {
+    [
+        (NF, 0.5),
+        (EZ, 0.5),
+        (HT, crate::score::native_speed_multiplier(rate)),
+        (HR, 1.12),
+        (DT | NC, crate::score::native_speed_multiplier(rate)),
+        (HD, 1.06),
+        (FL, 1.12),
+    ]
+    .into_iter()
+    .filter_map(|(flag, x)| (mods & flag != 0).then_some(x))
+    .product()
+}
 pub const SUPPORTED_MODS: u32 = NF | EZ | HD | HR | SD | DT | HT | NC | FL | PF | MIRROR;
 
 pub fn validate_mods(mods: u32) -> Result<(), String> {
@@ -436,18 +451,7 @@ impl Engine {
         let base = (1_000_000. - share * f64::from(tiny)) * self.points / self.possible.max(1.)
             + share * f64::from(self.tiny)
             + 200. * f64::from(self.bananas);
-        let multiplier: f64 = [
-            (NF, 0.5),
-            (EZ, 0.5),
-            (HT, crate::score::native_speed_multiplier(self.rate)),
-            (HR, 1.12),
-            (DT | NC, crate::score::native_speed_multiplier(self.rate)),
-            (HD, 1.06),
-            (FL, 1.12),
-        ]
-        .into_iter()
-        .filter_map(|(flag, x)| (self.mods & flag != 0).then_some(x))
-        .product();
+        let multiplier = score_multiplier(self.mods, self.rate);
         (base.round_ties_even() * multiplier).round_ties_even() as u32
     }
     pub fn pp(&self) -> Option<f64> {

@@ -18,6 +18,28 @@ pub struct Setting {
     pub step: f64,
     pub default: f64,
 }
+impl Setting {
+    pub fn decimals(&self) -> usize {
+        (0..6)
+            .find(|&count| {
+                let scale = 10_f64.powi(count);
+                [self.step, self.min]
+                    .iter()
+                    .all(|value| (value * scale - (value * scale).round()).abs() < 1e-6)
+            })
+            .unwrap_or(6) as usize
+    }
+
+    /// The closest value it can have.
+    pub fn snap(&self, value: f64) -> f64 {
+        let mut value = value.clamp(self.min, self.max);
+        if self.step > 0. && value != self.max {
+            value = self.min + ((value - self.min) / self.step).round() * self.step;
+        }
+        let scale = 10_f64.powi(self.decimals() as i32);
+        ((value * scale).round() / scale).clamp(self.min, self.max)
+    }
+}
 const FAST: Setting = Setting {
     key: "speed_change",
     label: "Speed",
@@ -145,6 +167,21 @@ impl PlayConfig {
                 .insert(key.into(), value.to_string());
         }
     }
+    /// Snaps to a step. Defaults are not stored, so equal choices compare equal.
+    pub fn store(&mut self, code: &str, setting: &Setting, value: f64) {
+        let value = setting.snap(value);
+        if (value - setting.default).abs() > 1e-9 {
+            self.set_value(code, setting.key, value);
+            return;
+        }
+        if let Some(values) = self.parameters.get_mut(code) {
+            values.remove(setting.key);
+            // For the other mods, the empty entry is what keeps them active.
+            if values.is_empty() && bit(code).is_some() {
+                self.parameters.remove(code);
+            }
+        }
+    }
     /// Short names, in the order of the mod screen.
     pub fn codes(&self) -> Vec<&'static str> {
         let bits = mods::ALL
@@ -214,9 +251,13 @@ impl PlayConfig {
         }
     }
     pub fn supports_pp(&self) -> bool {
-        self.parameters
-            .keys()
-            .all(|key| matches!(key.as_str(), "DT" | "HT" | "NC" | "DC" | "DA" | "MR"))
+        self.without_pp().next().is_none()
+    }
+    /// The mods, or their settings, that pp cannot be worked out with.
+    pub fn without_pp(&self) -> impl Iterator<Item = &str> {
+        let known = ["DT", "HT", "NC", "DC", "DA", "MR"];
+        let codes = self.parameters.keys().map(String::as_str);
+        codes.filter(move |code| !known.contains(code))
     }
     pub fn rate(&self) -> f64 {
         for name in ["DT", "NC", "HT", "DC"] {

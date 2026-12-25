@@ -72,6 +72,7 @@ pub mod finder;
 pub mod map_panel;
 mod menu;
 mod mod_picker;
+mod mods;
 pub mod performance;
 mod preferences;
 pub use preferences::choose_profile_image;
@@ -123,6 +124,7 @@ pub struct Client {
     search_index: library::SearchIndex,
     picker: mod_picker::Picker,
     presets: Vec<ritsu_contracts::presets::Preset>,
+    mods: mods::Screen,
     preset_status: Option<String>,
     data_source: library::DataSourceDialog,
     media: media::Media,
@@ -221,7 +223,30 @@ impl Client {
         }
         self.mode.ruleset = mode;
         self.mode.mods = mods;
+        self.mode.rate = ritsu_contracts::mods::native_rate(mods);
         self.mode.options = options;
+    }
+    /// When it is not the usual one of the mods. After `select_ruleset`.
+    pub fn set_mode_rate(&mut self, rate: f64) {
+        self.mode.rate = rate;
+    }
+    /// Its name in the mod screen, which lists nothing that it cannot name.
+    pub fn mod_name(code: &str) -> &'static str {
+        mods::name(code)
+    }
+    pub fn choosing_mods(&self) -> bool {
+        self.song.mods_open
+    }
+    /// The choice of mods whose numbers the mod screen waits for.
+    pub fn mods_asked(&self) -> Option<&ritsu_contracts::picked::Picked> {
+        self.mods.asked().filter(|_| self.song.mods_shown())
+    }
+    /// What was worked out for `mods_asked`.
+    pub fn set_mods_insight(
+        &mut self,
+        insight: Option<std::sync::Arc<ritsu_contracts::song_select::Insight>>,
+    ) {
+        self.mods.answer(insight);
     }
     pub fn is_home(&self) -> bool {
         self.home
@@ -824,9 +849,11 @@ impl Client {
         message: Option<String>,
     ) {
         self.presets = list;
-        self.preset_status = message;
+        // In the player's language when the mod screen asked for it.
+        self.preset_status = self.mods.done.take().or(message);
     }
     pub fn preset_message(&mut self, message: String) {
+        self.mods.done = None;
         self.preset_status = Some(message);
     }
 }

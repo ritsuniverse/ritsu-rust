@@ -25,6 +25,7 @@ impl Client {
         let mode = mode_select::ModeSelect {
             ruleset,
             mods,
+            rate: 1.,
             options,
         };
         let label = if mods == 0 {
@@ -52,6 +53,7 @@ impl Client {
         filter.sync(&mode_select::ModeSelect {
             ruleset,
             mods,
+            rate: 1.,
             options: &[],
         });
         if (converted.is_some() && (ruleset == Ruleset::Osu || filter.conversions_only))

@@ -6,6 +6,8 @@ use ritsu_contracts::{Action, MapInfo, profiles::Ruleset};
 pub(crate) struct ModeSelect {
     pub(crate) ruleset: Ruleset,
     pub(crate) mods: u32,
+    /// Speed of these mods.
+    pub(crate) rate: f64,
     pub(crate) options: &'static [(u32, &'static str)],
 }
 impl Default for ModeSelect {
@@ -13,6 +15,7 @@ impl Default for ModeSelect {
         Self {
             ruleset: Ruleset::Osu,
             mods: 0,
+            rate: 1.,
             options: &[],
         }
     }
@@ -260,6 +263,7 @@ mod tests {
         let mut mode = ModeSelect {
             ruleset: Ruleset::Taiko,
             mods: 64 | 32,
+            rate: 1.,
             options: &[(64, "DT"), (576, "NC"), (32, "SD"), (16416, "PF")],
         };
         assert_eq!(mode.label(), "DT SD");

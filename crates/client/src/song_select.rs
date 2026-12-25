@@ -4,13 +4,13 @@ use ritsu_contracts::profiles::Ruleset;
 mod geometry;
 mod modern;
 pub(crate) use geometry::mode_x;
-pub(crate) use modern::About;
+pub(crate) use modern::{About, stats};
 #[cfg(test)]
 pub(crate) mod tests;
 use crate::presentation::{lazer, stable as classic};
 use crate::select_skin::Part;
 use controls::Icon;
-pub(crate) use geometry::frames;
+pub(crate) use geometry::{frames, mods_area, placed, unit};
 use ritsu_contracts::interface::{Preset, Slot};
 use ritsu_framework::ui::cue::{self, Cue};
 /// Height of the beatmap's information with its graph, in units.
@@ -28,7 +28,7 @@ pub(super) struct State {
     pub(super) all_profiles: bool,
     modes: bool,
     options: bool,
-    mods_open: bool,
+    pub(super) mods_open: bool,
     pub(crate) empty: bool,
     notice: Option<(String, f64)>,
     random_history: std::collections::VecDeque<usize>,
@@ -89,6 +89,9 @@ impl State {
         self.last = None;
         self.random_history.clear();
     }
+    pub(super) fn mods_shown(&self) -> bool {
+        self.mods_open
+    }
     pub(super) fn open_mods(&mut self) {
         self.mods_open = true;
     }
@@ -125,14 +128,17 @@ impl Client {
         self.search_index.pp_step = view.settings.song_select.pp_step;
         let standard = self.mode.ruleset == Ruleset::Osu;
         let modes_were_open = self.song.modes;
+        let stable = view.settings.interface.preset() == Preset::Stable;
         let close_mode_mods =
-            !standard && self.song.mods_open && shortcuts::Command::Mods.once(ctx);
+            stable && !standard && self.song.mods_open && shortcuts::Command::Mods.once(ctx);
         let covered = self.settings_open()
             || self.queue.open
             || self.data_source.open
             || self.collections_open()
-            || self.song.modal();
-        if view.settings.interface.preset() == Preset::Stable {
+            || self.song.modes
+            || self.song.options
+            || stable && self.song.mods_open;
+        if stable {
             self.stable(ctx, view, action, covered);
         } else {
             self.modern(ctx, view, action, covered);
@@ -146,7 +152,7 @@ impl Client {
             }
         } else if close_mode_mods {
             self.song.mods_open = false;
-        } else if self.song.modal() {
+        } else if self.song.modal() && (stable || self.song.options) {
             self.dialog(ctx, view, action);
         }
         if self.data_source.open {
