@@ -355,23 +355,26 @@ fn fits(size: egui::Vec2) {
     ];
     for list in [ModList::Detailed, ModList::Compact, ModList::Tiles] {
         for (badges, lang) in looks {
-            let mut p = Player::new();
-            p.size = size;
-            p.settings.language = lang.into();
-            p.settings.song_select.mod_list = list;
-            p.settings.song_select.mod_badges = badges;
-            p.config = standard(&["HR", "DT", "HD", "FL", "WG"]);
-            p.press(Key::F1);
-            p.over(("mod", "EZ"));
-            let screen = Rect::from_min_size(Pos2::ZERO, size);
-            for text in p.texts() {
-                let shown = text.rect.intersect(text.clip);
-                assert!(
-                    !shown.is_positive() || screen.expand(1.).contains_rect(shown),
-                    "{size:?} {list:?} {badges:?} {lang}: {}",
-                    text.text
-                );
-            }
+            // The other tests, side by side, stay in English.
+            ritsu_lang::with(lang, || {
+                let mut p = Player::new();
+                p.size = size;
+                p.settings.language = lang.into();
+                p.settings.song_select.mod_list = list;
+                p.settings.song_select.mod_badges = badges;
+                p.config = standard(&["HR", "DT", "HD", "FL", "WG"]);
+                p.press(Key::F1);
+                p.over(("mod", "EZ"));
+                let screen = Rect::from_min_size(Pos2::ZERO, size);
+                for text in p.texts() {
+                    let shown = text.rect.intersect(text.clip);
+                    assert!(
+                        !shown.is_positive() || screen.expand(1.).contains_rect(shown),
+                        "{size:?} {list:?} {badges:?} {lang}: {}",
+                        text.text
+                    );
+                }
+            });
         }
     }
 }
@@ -396,4 +399,26 @@ fn the_keyboard_goes_from_the_search_to_the_mods() {
     p.press(Key::Tab);
     p.press(Key::Space);
     assert_eq!(p.config, standard(&["WG"]));
+}
+
+#[test]
+fn a_chosen_mod_does_not_show_its_colour_around_the_icon() {
+    for list in [ModList::Detailed, ModList::Compact] {
+        let mut p = choosing();
+        p.settings.song_select.mod_list = list;
+        p.config = standard(&["HR"]);
+        p.frame(vec![]);
+        let u = p.size.y / 108.;
+        let row = p.rect(("mod", "HR"));
+        let red = p.painted_in(egui::Color32::from_rgb(0xff, 0x66, 0x66));
+        let row_red: Vec<_> = red
+            .iter()
+            .filter(|at| row.expand(1.).contains(**at))
+            .collect();
+        assert!(!row_red.is_empty());
+        assert!(
+            row_red.iter().all(|at| at.x > row.left() + 4. * u),
+            "{row_red:?}"
+        );
+    }
 }

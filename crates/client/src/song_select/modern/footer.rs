@@ -86,21 +86,11 @@ impl Module {
             p.multiply_opacity(0.45);
         }
         let fill = RAISED.lerp_to_gamma(CONTROL, light);
+        let line = (0.6 * u).max(2.);
         shape
             .shadow(vec2(0., 0.), u, Color32::from_black_alpha(80))
+            .gradient(Gradient::foot(fill, color, shown, line))
             .paint(&p, Region::new(shown));
-        // The line in its colour, then the rest of the same shape above it.
-        let line = (0.6 * u).max(2.);
-        Panel::new(color)
-            .corners([u, u, 0., 0.])
-            .slanted()
-            .paint(&p, Region::new(shown));
-        let above = shown.with_max_y(shown.bottom() - line);
-        let inner = p.with_clip_rect(above.intersect(p.clip_rect()));
-        Panel::new(fill)
-            .corners([u, u, 0., 0.])
-            .slanted()
-            .paint(&inner, Region::new(shown));
 
         let label = Label::new(1.6 * u, TEXT);
         let middle = area.center().y - 0.4 * u;

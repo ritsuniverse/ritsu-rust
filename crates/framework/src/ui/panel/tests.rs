@@ -119,6 +119,39 @@ fn equal_stops_blend_over_one_physical_pixel() {
 }
 
 #[test]
+fn two_colours_never_mix_on_the_edge() {
+    let r = rect(80., 40.);
+    let panel = Panel::new(C::RED).corners([6., 6., 0., 0.]).slanted();
+    let foot = all(
+        panel.gradient(Gradient::foot(C::RED, C::BLUE, r, 4.)),
+        r,
+        1.,
+    );
+    let start = all(
+        panel.gradient(Gradient::start(C::BLUE, C::RED, r, 10.)),
+        r,
+        1.,
+    );
+    let seen = |v: &&egui::epaint::Vertex| v.color == C::BLUE;
+    assert!(foot.vertices.iter().any(|v| seen(&v)));
+    assert!(
+        foot.vertices
+            .iter()
+            .filter(seen)
+            .all(|v| v.pos.y > r.bottom() - 4.)
+    );
+    assert!(start.vertices.iter().any(|v| seen(&v)));
+    let edge = |y: f32| r.left() + 10. + (r.bottom() - y) * SLANT;
+    assert!(
+        start
+            .vertices
+            .iter()
+            .filter(seen)
+            .all(|v| v.pos.x < edge(v.pos.y))
+    );
+}
+
+#[test]
 fn hit_test_follows_the_visible_outline() {
     let r = rect(100., 40.);
     let region = Region::new(r);

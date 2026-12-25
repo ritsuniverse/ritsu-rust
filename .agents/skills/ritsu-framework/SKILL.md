@@ -33,6 +33,8 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Liste de maps, sélection, regroupement | [Carousel](../../../crates/client/src/carousel.rs), puis [paint](../../../crates/client/src/carousel/paint.rs) | presentation/lazer.rs et presentation/stable.rs dans crates/client/src |
 | Navigation, paramètres et actions | [Client](../../../crates/client/src/lib.rs), [contrats](../../../crates/contracts/src/lib.rs) | [Top bar](../../../crates/client/src/topbar.rs), [desktop](../../../crates/desktop/src/main.rs) |
 
+Pour deux couleurs dans une même forme (ligne sous un bouton, case d’icône), peindre un seul Panel avec `Gradient::foot` ou `Gradient::start`. Deux formes superposées laissent un liseré coloré sur les bords.
+
 Conserver les règles de jeu dans core. Ensuite, une seule question : ce code sait-il ce qu’est une beatmap, un profil, un score ou un skin ?
 
 | Réponse | Place |

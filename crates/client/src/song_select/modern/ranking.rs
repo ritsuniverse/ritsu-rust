@@ -8,7 +8,7 @@ use crate::{chips::Chips, map_panel::grade_pill, sorting::Sorting};
 use egui::{Align2, Color32, Id, Rect, Sense, Ui, pos2, vec2};
 use ritsu_contracts::song_select::{Look, Score, ScoreSort};
 use ritsu_framework::ui::{
-    Label, Panel, Region,
+    Gradient, Label, Panel, Region,
     colors::*,
     cue::{self, Cue, Voice},
     kit::{self, Scroll, Select},
@@ -142,19 +142,12 @@ pub(super) fn tabs(
 
 fn tab(p: &egui::Painter, cell: Rect, fill: Color32, on: bool, u: f32) {
     let area = slanted(cell);
-    Panel::new(if on { PINK } else { fill })
+    let line = if on { PINK } else { fill };
+    Panel::new(fill)
+        .gradient(Gradient::foot(fill, line, area, 0.3 * u))
         .rounded(0.6 * u)
         .slanted()
         .paint(p, Region::new(area));
-    if on {
-        // Same shape, cut above its last pixels: a line that follows the corners.
-        let clip = area.with_max_y(area.bottom() - 0.3 * u);
-        let p = p.with_clip_rect(clip.intersect(p.clip_rect()));
-        Panel::new(fill)
-            .rounded(0.6 * u)
-            .slanted()
-            .paint(&p, Region::new(area));
-    }
 }
 
 pub(super) fn show(ui: &mut Ui, area: Rect, scene: &Scene<'_>) -> Choice {

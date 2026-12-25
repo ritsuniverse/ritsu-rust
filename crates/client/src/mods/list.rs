@@ -14,7 +14,7 @@ use ritsu_contracts::{
     song_select::{ModBadges, ModList},
 };
 use ritsu_framework::ui::{
-    Label, Panel, Region, SLANT,
+    Gradient, Label, Panel, Region, SLANT,
     colors::*,
     cue::{self, Cue, Voice},
     drawing::{self, Drawing},
@@ -581,25 +581,31 @@ impl Screen {
         let color = about::family(code).color();
         let on = motion::toggle(ui.ctx(), id.with("on"), active, 0.15);
         let p = ui.painter();
-        shape_of(
-            RAISED
-                .lerp_to_gamma(CONTROL, hit.hover)
-                .lerp_to_gamma(color, on),
-            radius,
-        )
-        .paint(p, Region::new(shown));
-
-        let mut q = p.clone();
-        if !replaced.is_empty() {
-            q.multiply_opacity(0.42 + 0.38 * hit.hover);
-        }
+        let ground = RAISED
+            .lerp_to_gamma(CONTROL, hit.hover)
+            .lerp_to_gamma(color, on);
         let soft = mix(color, 0.28, Color32::from_rgb(35, 33, 47));
+        let mark = soft.lerp_to_gamma(if m.tiles { color } else { Color32::WHITE }, on);
+        let mut q = p.clone();
+        let mark = if replaced.is_empty() {
+            mark
+        } else {
+            let faint = 0.42 + 0.38 * hit.hover;
+            q.multiply_opacity(faint);
+            ground.lerp_to_gamma(mark, faint)
+        };
+        let face = if m.tiles {
+            shape_of(mark, radius)
+        } else {
+            shape_of(ground, radius).gradient(Gradient::start(mark, ground, shown, m.icon * u))
+        };
+        face.paint(p, Region::new(shown));
+
         let light = mix(color, 0.7, Color32::WHITE).lerp_to_gamma(DARK, on);
         let badges = chips::badges(ui.ctx());
         let key = keys::of(now, code, facts.look.mod_keys).map(|key| key.name());
         let grey = SECONDARY.lerp_to_gamma(Color32::from_rgb(52, 44, 50), on);
         if m.tiles {
-            shape_of(soft.lerp_to_gamma(color, on), radius).paint(&q, Region::new(shown));
             badge(&q, rect.center(), u, code, badges, light, Size::Tile);
             if let Some(key) = key {
                 let corner =
@@ -608,10 +614,6 @@ impl Screen {
             }
         } else {
             let part = rect.with_max_x(rect.left() + m.icon * u);
-            Panel::new(soft.lerp_to_gamma(Color32::WHITE, on))
-                .corners([radius, 0., 0., radius])
-                .slanted()
-                .paint(&q, Region::new(slanted(part)));
             let size = if m.small { Size::Small } else { Size::Row };
             badge(&q, part.center(), u, code, badges, light, size);
             let mut right = rect.right() - 0.9 * u;

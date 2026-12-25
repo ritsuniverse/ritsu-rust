@@ -54,6 +54,24 @@ impl Gradient {
         }
     }
 
+    /// One colour, then another over the last `line` points of `rect`. Painted in
+    /// one piece: two panels one over the other would mix on the smooth edges.
+    pub fn foot(color: Color32, line: Color32, rect: Rect, width: f32) -> Self {
+        let at = (1. - width / rect.height()).clamp(0., 1.);
+        Self::vertical(color, line).cut(at)
+    }
+
+    /// Like `foot`, `width` points from the left of a panel leaning by `slanted`.
+    pub fn start(first: Color32, rest: Color32, rect: Rect, width: f32) -> Self {
+        let run = rect.width() - rect.height() * SLANT;
+        Self::horizontal(first, rest).cut((width / run).clamp(0., 1.))
+    }
+
+    fn cut(self, at: f32) -> Self {
+        let (a, b) = (self.stops[0].1, self.stops[1].1);
+        self.stops(&[(0., a), (at, a), (at, b), (1., b)])
+    }
+
     /// Up to twelve stops in increasing order, from 0 to 1. Further ones are ignored.
     pub fn stops(mut self, stops: &[(f32, Color32)]) -> Self {
         if let Some(&last) = stops.last() {

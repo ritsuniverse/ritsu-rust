@@ -20,6 +20,7 @@ struct Player {
     revision: u64,
     config: ritsu_contracts::profiles::PlayConfig,
     textures: Vec<egui::TextureId>,
+    shapes: Vec<egui::epaint::ClippedShape>,
     size: egui::Vec2,
     time: f64,
     texts: Vec<ritsu_framework::ui::Painted>,
@@ -100,6 +101,7 @@ impl Player {
             time: 0.,
             texts: vec![],
             textures: vec![],
+            shapes: vec![],
             cues: vec![],
         };
         player.know(4.6, 4.6);
@@ -162,6 +164,7 @@ impl Player {
         self.texts = ritsu_framework::ui::painted(&self.ctx);
         let textures = output.shapes.iter().map(|s| s.shape.texture_id());
         self.textures = textures.collect();
+        self.shapes = output.shapes;
         // What desktop does with these.
         match &action {
             Action::SongSelect(look) => self.settings.song_select = *look,
@@ -177,6 +180,18 @@ impl Player {
             _ => {}
         }
         action
+    }
+    /// Points painted in exactly this colour, where they may be seen.
+    fn painted_in(&self, color: egui::Color32) -> Vec<Pos2> {
+        let mut found = vec![];
+        for clipped in &self.shapes {
+            if let egui::Shape::Mesh(mesh) = &clipped.shape {
+                let same = mesh.vertices.iter().filter(|v| v.color == color);
+                let seen = same.filter(|v| clipped.clip_rect.contains(v.pos));
+                found.extend(seen.map(|v| v.pos));
+            }
+        }
+        found
     }
     fn rect(&mut self, id: impl std::hash::Hash + std::fmt::Debug) -> Rect {
         // egui answers with the frame before the last one.
@@ -790,6 +805,30 @@ fn the_wheel_scrolls_the_lists_and_sets_the_volume_elsewhere() {
     assert!(over(egui::pos2(300., 150.)));
     assert!(!over(list));
     assert!(!over(egui::pos2(1700., 600.)));
+}
+
+#[test]
+fn a_coloured_line_stays_at_the_foot_of_its_button() {
+    let mut p = Player::new();
+    let u = p.size.y / 108.;
+    let queue = p.rect(("song-footer", 2u8));
+    let tab = p.rect(("song-tab", "ranking"));
+    let gold = egui::Color32::from_rgb(0xff, 0xd9, 0x66);
+    for (button, color, line) in [
+        (queue, gold, 0.6 * u),
+        (tab, ritsu_framework::ui::colors::PINK, 0.3 * u),
+    ] {
+        let points = p.painted_in(color);
+        // Without the icon, in the middle.
+        let inside = points
+            .iter()
+            .filter(|at| button.expand(1.).contains(**at))
+            .filter(|at| (at.x - button.center().x).abs() > 2. * u);
+        let (above, below): (Vec<Pos2>, Vec<_>) =
+            inside.partition(|at| at.y < button.bottom() - line - 1.);
+        assert!(!below.is_empty(), "{color:?}");
+        assert!(above.is_empty(), "{color:?} {above:?}");
+    }
 }
 
 #[test]
