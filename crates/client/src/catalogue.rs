@@ -327,8 +327,8 @@ impl Panel {
                                     ui.selectable_value(&mut self.query.sort, s, label);
                                 }
                             });
-                        ui.checkbox(&mut self.query.explicit, "Explicit");
-                        ui.checkbox(&mut video, "Include video").on_hover_text("Store video files if available. Playback is unavailable.");
+                        ritsu_framework::ui::controls::checkbox(ui, &mut self.query.explicit, "Explicit");
+                        ritsu_framework::ui::controls::checkbox(ui, &mut video, "Include video").on_hover_text("Store video files if available. Playback is unavailable.");
                         if (self.query.source, self.query.explicit, video) !=
                            (view.settings.catalogue_source, view.settings.catalogue_explicit, view.settings.catalogue_video) {
                             let mut settings = view.settings.clone();

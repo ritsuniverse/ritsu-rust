@@ -1,4 +1,10 @@
-use super::super::{Panel, Region, colors::*, keyboard, press::hold_keys};
+use super::super::{
+    Panel, Region,
+    colors::*,
+    cue::{self, Cue, Voice},
+    keyboard,
+    press::hold_keys,
+};
 use super::scroll::Scroll;
 use egui::{EventFilter, Id, Key, Modifiers, PointerButton, Rect, Sense, Ui, Vec2, vec2};
 
@@ -120,6 +126,15 @@ impl List {
             (rect.contains(pointer) && inside && row < self.rows).then_some(row)
         };
         let over = hit.hover_pos().and_then(at);
+        // The rows answer, not the list as a whole.
+        cue::voice(ui.ctx(), id, Voice(None, Some(Cue::Click)));
+        let was = ui.data_mut(|d| {
+            let last = d.get_temp_mut_or_default::<Option<usize>>(id.with("over"));
+            std::mem::replace(last, over)
+        });
+        if over.is_some() && over != was || *selected != before {
+            cue::play(ui.ctx(), Cue::Hover);
+        }
         if let Some(row) = hit.interact_pointer_pos().and_then(at) {
             if hit.clicked_by(PointerButton::Primary) {
                 *selected = row;

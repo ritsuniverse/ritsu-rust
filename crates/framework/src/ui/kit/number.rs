@@ -2,6 +2,7 @@
 use super::super::{
     Label, Panel, Region,
     colors::*,
+    cue::{self, Cue},
     keyboard,
     press::{escape, hold_keys, take_keys},
 };
@@ -309,7 +310,19 @@ impl Number<'_> {
             done = Some(false);
         }
         let keys = take_keys(ctx, editing);
+        if !keys.text.is_empty() {
+            cue::play(ctx, Cue::Letter);
+        }
         for (key, modifiers) in keys.pressed {
+            let sound = match key {
+                Key::Backspace | Key::Delete => Some(Cue::Erase),
+                Key::Enter => Some(Cue::Submit),
+                Key::ArrowLeft | Key::ArrowRight => Some(Cue::Caret),
+                _ => None,
+            };
+            if let Some(sound) = sound {
+                cue::play(ctx, sound);
+            }
             match key {
                 Key::Escape => done = Some(false),
                 Key::Enter | Key::Tab | Key::ArrowUp | Key::ArrowDown => {

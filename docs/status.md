@@ -60,6 +60,20 @@
 - 777 tests réussis, 14 ignorés, Clippy strict et format validés. Menu capturé en 1600 × 900. La barre a été vue en 1920 × 1080 sur l’accueil et le lecteur, avant la retouche de la loupe et de Taiko. DX11 et 1024 × 768 non revus.
 - À examiner : `--self-test-menu` a débordé de la pile une fois avec une version compilée sans optimisation. La version normale passe.
 
+## 4.2 · Sons de l’interface · 25 décembre 2026
+
+> Auteur : claude
+
+- 43 sons créés pour Ritsu, calculés au démarrage dans `framework/src/voices.rs` : aucun fichier audio, aucun son d’osu!. Leurs notes viennent toutes de la gamme japonaise ritsu (ré, mi, sol, la, si). Les moments où ils se jouent et leurs niveaux suivent le client C#, un peu plus bas pour les plus longs.
+- Tout ce qui se clique répond au survol et au clic, y compris les anciens écrans : `ui::cue::take` lit une fois par image ce qui se trouve sous le pointeur. Un composant demande un autre son avec `cue::voice`, un écran avec `cue::play`. Les ouvertures et fermetures sont comparées d’une image à l’autre dans `client/src/cues.rs`, quel que soit le raccourci ou le bouton utilisé.
+- Survol, clic, interrupteurs, onglets, listes, menus, curseurs, champs de texte, panneaux, écrans, question pour quitter, Échap maintenu, notifications, choix d’une map, d’une difficulté ou d’un groupe, map au hasard, lancement. Le logo bat avec la musique sous le pointeur.
+- Un son par mode de jeu. La musique baisse à 25 % et perd ses aigus pendant 0,5 s, 0,75 s pour mania.
+- Ils suivent le volume **Effects**. Pendant une partie, seul le bruit des volumes reste.
+- Pas repris du C# : sons de l’écran de résultats, de l’intro et de la fermeture, de la capture d’écran, d’un élément déplacé dans une liste, des scores qui apparaissent dans Song Select.
+- `RITSU_SOUNDS=<dossier>` avec le test ignoré `write_every_sound` écrit chaque son en WAV.
+- Contrôlés par des tests et des mesures (niveau, crête, durée, note), jamais à l’oreille. Dans la vraie fenêtre, `--self-test-bar` demande les bons sons aux bons moments, et préparer une image prend 0,2 à 1,3 ms en médiane (Vulkan, 1280 × 720, RTX 3060 portable).
+- 875 tests réussis, 15 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
+
 ## 4.2 · Son · 25 décembre 2026
 
 > Auteur : claude
@@ -72,8 +86,7 @@ Gestion du volume et de la musique reprise du client C# (`VolumeOverlay`, `Volum
 - Une boîte de dialogue ou une recherche sans résultat étouffe la musique un moment. Les morceaux s’enchaînent en fondu, et la musique revient lentement après une partie.
 - Une carte prévient une fois quand la musique d’une map serait inaudible. Son bouton enlève la sourdine et remet au moins 50 %.
 - Nouveaux profils : 60 % partout, 25 % hors focus. Un ancien fichier sans l’un de ces réglages garde 100 %.
-- Le bruit du cadran est synthétisé par Ritsu, pas repris d’osu!.
-- Pas repris : les sons de l’interface (survol, clic, ouverture des panneaux, choix du mode de jeu) et la baisse de musique liée au choix du mode.
+- Le bruit du cadran est synthétisé par Ritsu, pas repris d’osu!. Les autres sons de l’interface ont leur section, au-dessus.
 - `framework` : `mixer` (volumes, fondus), `shape` (filtres, entrées et sorties), `preview`. `client/src/volume` dessine les cadrans, `desktop/src/volume.rs` lit la molette et enregistre.
 - Capturé avec `--self-test-bar` : Vulkan en 1920 × 1080 en français, DX11 en 1024 × 768 en anglais. Préparer une image avec les cadrans prend 1,5 à 2 ms en médiane (RTX 3060 portable). La carte de silence a été vue sur l’écran de chargement. Fondus et filtres contrôlés sur les échantillons par des tests, jamais à l’oreille.
 - 853 tests réussis, 14 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.

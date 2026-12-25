@@ -1,4 +1,6 @@
-use super::super::{Gradient, Label, Panel, Region, colors::*, keyboard, motion, press::hold_keys};
+use super::super::{
+    Gradient, Label, Panel, Region, colors::*, cue, keyboard, motion, press::hold_keys,
+};
 use super::number::{Format, Number, is_typed};
 use super::reset;
 use egui::{Align, Align2, Color32, EventFilter, Id, Key, Modifiers, Rect, Response, Sense, Ui};
@@ -56,6 +58,14 @@ impl Scale {
             at.ceil()
         };
         clean((self.min + (from + steps) * self.step).clamp(self.min, self.max))
+    }
+
+    /// The tick of a value that moved. Returns whether it did.
+    fn heard(&self, ui: &Ui, before: f64, value: f64) -> bool {
+        if value != before {
+            cue::tick(ui.ctx(), self.position(value));
+        }
+        value != before
     }
 
     /// Arrows, Page and Home/End of a focused handle.
@@ -234,7 +244,7 @@ impl<'a> Slider<'a> {
             *value = usual;
         }
         rail(ui, id, &hit, rect, center(*value), u);
-        *value != before
+        self.scale.heard(ui, before, *value)
     }
 
     /// Name and number above the line, or everything on one line when the
@@ -367,7 +377,7 @@ impl<'a> Slider<'a> {
         if focused {
             shape.ring(0.25 * u, LILAC).paint(p, Region::new(rect));
         }
-        *value != before
+        self.scale.heard(ui, before, *value)
     }
 }
 
@@ -535,6 +545,7 @@ impl<'a> Range<'a> {
             }
             super::tip::hint(ui, &hits[i], u, "Click to type a value");
         }
-        *value != before
+        let moved = usize::from(before[0] == value[0]);
+        self.scale.heard(ui, before[moved], value[moved])
     }
 }

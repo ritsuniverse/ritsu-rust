@@ -94,6 +94,9 @@ impl App {
         self.commands.finder = finder;
         ctx.memory_mut(|m| m.close_popup());
     }
+    pub(super) fn finds(&self) -> bool {
+        self.commands.finder.is_open()
+    }
     /// The search takes the frame while it is open.
     pub(super) fn commands_frame(&mut self, ctx: &Context, audio: &mut Audio) -> bool {
         let paused = self.screen == Screen::Paused

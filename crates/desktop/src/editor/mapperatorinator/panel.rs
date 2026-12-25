@@ -122,19 +122,19 @@ impl Panel {
                 .text("Target stars"),
         );
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut p.hitsounds, "Hitsounds");
-            ui.checkbox(&mut p.timing, "Variable BPM · slower");
+            ritsu_client::controls::checkbox(ui, &mut p.hitsounds, "Hitsounds");
+            ritsu_client::controls::checkbox(ui, &mut p.timing, "Variable BPM · slower");
         });
         ui.horizontal_wrapped(|ui| {
             let mut fixed = p.seed.is_some();
-            if ui.checkbox(&mut fixed, "Fixed seed").changed() {
+            if ritsu_client::controls::checkbox(ui, &mut fixed, "Fixed seed").changed() {
                 p.seed = fixed.then_some(0)
             }
             if let Some(seed) = &mut p.seed {
                 ui.add(egui::DragValue::new(seed));
             }
             let mut year = p.year.is_some();
-            if ui.checkbox(&mut year, "Style year").changed() {
+            if ritsu_client::controls::checkbox(ui, &mut year, "Style year").changed() {
                 p.year = year.then_some(2023)
             }
             if let Some(year) = &mut p.year {
@@ -143,7 +143,8 @@ impl Panel {
                 ui.add(egui::DragValue::new(year).range(2007..=max));
             }
         });
-        ui.checkbox(
+        ritsu_client::controls::checkbox(
+            ui,
             &mut self.models,
             "Allow Hugging Face model downloads for this run · several GB",
         );

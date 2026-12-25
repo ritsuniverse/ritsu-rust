@@ -5,6 +5,7 @@ mod draw;
 mod tests;
 
 use ritsu_contracts::catalogue::Download;
+use ritsu_framework::ui::cue::Cue;
 use std::{collections::VecDeque, time::Instant};
 
 /// Texts are written when they are drawn, so they follow the language.
@@ -90,6 +91,8 @@ pub(crate) struct Notices {
     last: Option<f64>,
     hovered: Option<Card>,
     next: u64,
+    /// What the newest card says, once.
+    cue: Option<Cue>,
 }
 
 impl Notices {
@@ -130,8 +133,17 @@ impl Notices {
             }
             return;
         }
-        let todo = matches!(card, Card::Notice(id)
-            if self.list.iter().any(|n| n.id == id && n.todo()));
+        let about = match card {
+            Card::Notice(id) => self.list.iter().find(|n| n.id == id),
+            Card::Said(_) => None,
+        };
+        self.cue = Some(match about.map(|n| &n.about) {
+            None => Cue::Toast,
+            Some(About::Message(_) | About::Silence) => Cue::Notice,
+            Some(About::Ready { .. }) => Cue::Done,
+            Some(About::Problem(_) | About::Failed { .. }) => Cue::Problem,
+        });
+        let todo = about.is_some_and(Notice::todo);
         self.toasts.insert(
             0,
             Toast {

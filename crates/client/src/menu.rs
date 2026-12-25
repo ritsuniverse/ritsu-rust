@@ -25,6 +25,7 @@ use ritsu_contracts::{
 use ritsu_framework::ui::{
     Panel, Press, Region,
     colors::LILAC,
+    cue::{self, Cue},
     drawing, kit,
     motion::{self, animate, out_elastic, out_expo, out_quint},
 };
@@ -117,6 +118,8 @@ pub(crate) struct Menu {
     released: Option<f64>,
     logo: Option<Logo>,
     travel: Option<(Logo, f64)>,
+    /// The beat of the last frame.
+    beat: Option<i64>,
 }
 
 impl Menu {
@@ -234,6 +237,9 @@ impl Menu {
             self.leave.show(ctx, now, u, art, &home.downloads);
         }
         if let Some(item) = item {
+            if let Some(cue) = item.cue() {
+                cue::play(ctx, cue);
+            }
             choice = self.activate(now, item, home);
             ctx.request_repaint();
         }
@@ -282,6 +288,15 @@ impl Menu {
             self.music = music::Music::default();
         } else {
             self.music.update(elapsed, home.beat, home.levels);
+        }
+        // Under the pointer, the logo is heard to beat with the song.
+        let beat = home.beat.map(|beat| beat.index);
+        if let (Some(new), Some(old)) = (beat, std::mem::replace(&mut self.beat, beat))
+            && new != old
+            && self.over == Some(Item::Logo)
+        {
+            let first = new.rem_euclid(4) == 0;
+            cue::play(ctx, if first { Cue::Downbeat } else { Cue::Beat });
         }
         if home.beat.is_some() && !still || self.music.moving() {
             ctx.request_repaint();
@@ -364,11 +379,13 @@ impl Menu {
                 self.leave.hold(now);
                 ctx.request_repaint();
             } else if any_key(ctx) {
+                cue::play(ctx, Cue::Logo);
                 self.reopen(now);
             }
             return None;
         }
         if escape {
+            cue::play(ctx, Cue::Fold);
             self.focus = None;
             self.view = match self.view {
                 View::Create => View::Top,
@@ -396,6 +413,9 @@ impl Menu {
                 self.focus = state::tab(self.focus, back, buttons, &cards);
                 moved = true;
             }
+        }
+        if moved {
+            cue::play(ctx, Cue::HoverButton);
         }
         let other = ctx.memory(|m| m.focused());
         if let Some(id) = other.filter(|_| moved) {
@@ -592,6 +612,7 @@ impl Menu {
             ctx.request_repaint();
             if over.is_some() {
                 self.focus = None;
+                cue::play(ctx, Cue::HoverButton);
             }
         }
         self.over = over;

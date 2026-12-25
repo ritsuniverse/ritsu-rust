@@ -1,6 +1,7 @@
 use super::super::{
     Label, Panel, Region,
     colors::*,
+    cue::{self, Cue, Voice},
     keyboard, motion, press,
     press::{escape, hold_keys, take_keys},
 };
@@ -96,6 +97,8 @@ impl<'a> Select<'a> {
         let shape = |fill| Panel::new(fill).rounded(0.7 * u);
         let hit = press(ui, id, &shape(CONTROL), rect);
         let mut open = current(ctx).filter(|open| open.owner == id);
+        let was = open.is_some();
+        cue::voice(ctx, id, Voice(Some(Cue::HoverButton), None));
         let now = ctx.input(|i| i.time);
         if hit.focused {
             let down = ui.input_mut(|i| {
@@ -114,6 +117,9 @@ impl<'a> Select<'a> {
             if open.is_none() {
                 ui.data_mut(|d| d.remove::<Open>(key()));
             }
+        }
+        if was != open.is_some() {
+            cue::play(ctx, if was { Cue::Close } else { Cue::Open });
         }
         let p = ui.painter();
         let fill = CONTROL.lerp_to_gamma(HOVER, hit.hover);
@@ -235,6 +241,7 @@ impl<'a> Select<'a> {
                 // Holding the focus keeps arrows and Tab from leaving the list.
                 let keys = list.with("keys");
                 let hit = ui.interact(area, keys, Sense::click());
+                cue::voice(ctx, keys, Voice::SILENT);
                 ctx.memory_mut(|m| {
                     if !m.has_focus(keys) {
                         m.request_focus(keys);
@@ -331,6 +338,12 @@ impl<'a> Select<'a> {
         if let Some(row) = pick.filter(|row| !self.disabled.contains(row)) {
             *selected = row;
             close = true;
+            cue::play(ctx, Cue::Click);
+        } else if open.row != before && !fresh {
+            cue::play(ctx, Cue::Hover);
+        }
+        if close {
+            cue::play(ctx, Cue::Close);
         }
         let by_key = open.by_key;
         ctx.data_mut(|d| {

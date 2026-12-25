@@ -13,6 +13,7 @@ use ritsu_contracts::{
     presets::{Edit, Preset},
     profiles::PlayConfig,
 };
+use ritsu_framework::ui::cue::{self, Cue};
 
 mod cards;
 mod keys;
@@ -178,6 +179,7 @@ impl Picker {
         // The key that opened the dialog must not close it in the same pass.
         let opening = self.draft.is_none();
         let mut draft = self.draft.take().unwrap_or_else(|| current.clone());
+        let before = draft.clone();
         let escape = !opening && ctx.input(|i| i.key_pressed(Key::Escape));
         let toggle = !opening && pressed(ctx, Key::F1);
         if !opening && !self.typing && matches!(self.pending, Pending::None) {
@@ -253,6 +255,11 @@ impl Picker {
                 return result;
             }
             None => {}
+        }
+        let count = |c: &PlayConfig| c.mods.count_ones() as usize + c.parameters.len();
+        let (was, now) = (count(&before), count(&draft));
+        if was != now || before.mods != draft.mods {
+            cue::play(ctx, if now < was { Cue::Off } else { Cue::On });
         }
         self.draft = Some(draft);
         self.typing = ctx

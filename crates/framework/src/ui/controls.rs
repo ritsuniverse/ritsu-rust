@@ -1,6 +1,11 @@
 //! Shared controls for Ritsu's desktop editors. Based on Ritsu's C#
 //! WorkshopListRow, WorkshopCategoryList and Argon footer (MIT).
-use super::{Gradient, Panel, Region, colors::*, paint::*};
+use super::{
+    Gradient, Panel, Region,
+    colors::*,
+    cue::{self, Cue, Voice},
+    paint::*,
+};
 use egui::{
     Align2, Color32, CursorIcon, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2,
     vec2,
@@ -342,6 +347,15 @@ fn hover_color(response: &Response, active: bool) -> Color32 {
     }
 }
 
+/// The checkbox of egui, with the sounds of a switch.
+pub fn checkbox(ui: &mut Ui, on: &mut bool, text: impl Into<egui::WidgetText>) -> Response {
+    let response = ui.checkbox(on, text);
+    if response.changed() {
+        cue::play(ui.ctx(), if *on { Cue::On } else { Cue::Off });
+    }
+    response
+}
+
 pub fn button(ui: &mut Ui, label: &str, active: bool) -> Response {
     let s = scale(ui);
     let galley = ui
@@ -349,6 +363,7 @@ pub fn button(ui: &mut Ui, label: &str, active: bool) -> Response {
         .layout_no_wrap(label.to_owned(), FontId::proportional(13. * s), TEXT);
     let (r, response) =
         ui.allocate_exact_size(vec2(galley.size().x + 20. * s, 28. * s), Sense::click());
+    cue::voice(ui.ctx(), response.id, Voice::BUTTON);
     ui.painter()
         .rect_filled(r, 5, hover_color(&response, active));
     if active {
@@ -444,6 +459,8 @@ pub fn tab_at(ui: &Ui, r: Rect, label: &str, active: bool) -> Response {
 
 fn paint_tab(ui: &Ui, r: Rect, label: &str, active: bool, response: Response) -> Response {
     let s = scale(ui);
+    let voice = Voice(Some(Cue::HoverButton), Some(Cue::Tab));
+    cue::voice(ui.ctx(), response.id, voice);
     let color = hover_color(&response, active);
     plate(ui.painter(), r, color, color);
     if active {
@@ -517,6 +534,9 @@ pub fn dropdown(ui: &Ui, r: Rect, label: &str, current: &str, contents: impl FnO
         ui.memory_mut(|m| m.toggle_popup(id));
     }
     let open = ui.memory(|m| m.is_popup_open(id));
+    let click = if open { Cue::Open } else { Cue::Close };
+    let voice = Voice(Some(Cue::HoverButton), Some(click));
+    cue::voice(ui.ctx(), response.id, voice);
     let bg = if open || response.hovered() || response.has_focus() {
         CONTROL
     } else {
@@ -581,6 +601,7 @@ impl FooterModule<'_> {
                 Sense::hover()
             },
         );
+        cue::voice(ui.ctx(), response.id, Voice::BUTTON);
         let back = matches!(self.kind, Icon::Back);
         let hover = self.enabled && (response.hovered() || response.has_focus());
         let lit = self.active || hover;

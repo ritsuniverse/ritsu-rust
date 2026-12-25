@@ -529,12 +529,16 @@ impl Panel {
         section(ui, "HUD layout");
         ui.add_enabled_ui(!self.original, |ui| {
             source_picker(ui, "Open layout", &mut p.sources.layout);
-            ui.checkbox(&mut p.sources.prefer_skin, "Prefer skin layout");
+            ritsu_framework::ui::controls::checkbox(
+                ui,
+                &mut p.sources.prefer_skin,
+                "Prefer skin layout",
+            );
             ui.add_space(12.);
             section(ui, "Skin");
             source_picker(ui, "Open C# edits", &mut p.sources.retouches);
             if p.local_map {
-                ui.checkbox(&mut self.map_preview, "Map graphics");
+                ritsu_framework::ui::controls::checkbox(ui, &mut self.map_preview, "Map graphics");
             }
         });
     }

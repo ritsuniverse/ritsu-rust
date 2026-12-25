@@ -11,7 +11,10 @@ use egui::{
     StrokeKind, TextureHandle, Ui, Vec2, pos2, vec2,
 };
 use ritsu_contracts::MapInfo;
-use ritsu_framework::ui::motion::{animate, out_quint, reduced};
+use ritsu_framework::ui::{
+    cue::{self, Voice},
+    motion::{animate, out_quint, reduced},
+};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 // OverlayColourProvider, Blue scheme (hue 200).
@@ -926,6 +929,7 @@ impl FooterButton<'_> {
             Sense::hover()
         };
         let response = ui.interact(r, ui.id().with(self.label), sense);
+        cue::voice(ui.ctx(), response.id, Voice::BUTTON);
         let s = r.height() / 56.;
         let over = self.enabled && (response.hovered() || response.has_focus());
         let id = ui.id().with(("footer", self.glyph as u8));

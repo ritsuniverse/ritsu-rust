@@ -6,6 +6,7 @@ use ritsu_contracts::{Clock, profiles::Ruleset};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Press, Region,
     colors::*,
+    cue::{self, Voice},
     drawing::{self, Drawing},
     kit, motion, press_with,
 };
@@ -62,6 +63,7 @@ impl Bar<'_> {
         };
         let shape = Panel::new(Color32::WHITE);
         let hit = press_with(self.ui, self.ui.id().with(name), &shape, rect, sense);
+        cue::voice(self.ui.ctx(), hit.response.id, Voice::BUTTON);
         let light = if self.enabled && on { hit.hover } else { 0. };
         let light = (light * 31.).max(if lit { 36. } else { 0. });
         let p = self.ui.painter();

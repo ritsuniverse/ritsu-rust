@@ -1,6 +1,7 @@
 use super::super::{
     Label, Panel, Region,
     colors::*,
+    cue::{self, Cue, Voice},
     keyboard, motion,
     press::{hold_keys, press_with},
 };
@@ -54,6 +55,7 @@ impl<'a> Choice<'a> {
             let right = if i == last { r } else { 0. };
             let shape = Panel::new(PINK).corners([left, right, right, left]);
             let hit = press_with(ui, id.with(i), &shape, cell, Sense::CLICK);
+            cue::voice(ui.ctx(), id.with(i), Voice(Some(Cue::HoverButton), None));
             if hit.clicked {
                 *selected = i;
             }
@@ -75,6 +77,9 @@ impl<'a> Choice<'a> {
         }
         if whole.has_focus() && keyboard(ui.ctx()) {
             row.ring(0.25 * u, LILAC).paint(p, Region::new(rect));
+        }
+        if *selected != before {
+            cue::play(ui.ctx(), Cue::Tab);
         }
         *selected != before
     }

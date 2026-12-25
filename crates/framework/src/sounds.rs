@@ -148,42 +148,9 @@ pub(super) fn stock(index: usize) -> SamplesBuffer {
     SamplesBuffer::new(1.try_into().unwrap(), RATE.try_into().unwrap(), samples)
 }
 
-/// The tick of a volume that turns. Original and synthesized, like the hits.
-pub(super) fn notch(level: f32) -> SamplesBuffer {
-    const RATE: u32 = 48_000;
-    let level = level.clamp(0., 1.);
-    let mut pitch = 1. + 0.1 * level;
-    if level < 0.005 || level >= 0.995 {
-        pitch -= 0.5;
-    }
-    let samples = (0..RATE * 30 / 1000)
-        .map(|n| {
-            let t = n as f32 / RATE as f32;
-            let sine = |hz: f32| (t * hz * pitch * std::f32::consts::TAU).sin();
-            let ends = (t / 0.0005).min(1.) * ((0.03 - t) / 0.004).clamp(0., 1.);
-            ends * (-t * 220.).exp() * (0.2 * sine(1900.) + 0.08 * sine(3100.))
-        })
-        .collect::<Vec<_>>();
-    SamplesBuffer::new(1.try_into().unwrap(), RATE.try_into().unwrap(), samples)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_notch_rises_with_the_volume_and_drops_at_both_ends() {
-        let waves = |level| {
-            let samples: Vec<f32> = notch(level).take(960).collect();
-            assert_eq!(samples[0], 0.);
-            samples
-                .windows(2)
-                .filter(|p| p[0] < 0. && p[1] >= 0.)
-                .count()
-        };
-        assert!(waves(0.98) > waves(0.01));
-        assert!(waves(0.) < waves(0.01) && waves(1.) < waves(0.01));
-    }
 
     #[test]
     fn stock_hits_are_finite_distinct_and_fade_at_boundaries() {

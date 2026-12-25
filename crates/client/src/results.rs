@@ -803,7 +803,13 @@ impl Picker {
                     for row in rows.iter().filter(|row| row.query.is_none()) {
                         let mut included = row.maps.contains(&selected);
                         if ui
-                            .push_id(row.id, |ui| ui.checkbox(&mut included, &row.path))
+                            .push_id(row.id, |ui| {
+                                ritsu_framework::ui::controls::checkbox(
+                                    ui,
+                                    &mut included,
+                                    &row.path,
+                                )
+                            })
                             .inner
                             .changed()
                         {

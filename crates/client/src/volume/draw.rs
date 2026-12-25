@@ -6,7 +6,11 @@ use egui::{
 };
 use ritsu_contracts::volume::Meter;
 use ritsu_framework::ui::{
-    Gradient, Label, Panel, Region, drawing, motion, paint::arc_from, press_with,
+    Gradient, Label, Panel, Region,
+    cue::{self, Cue},
+    drawing, motion,
+    paint::arc_from,
+    press_with,
 };
 use ritsu_lang::tr;
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -119,6 +123,9 @@ impl VolumePanel {
             });
         let before = *volumes;
         let was = self.selected;
+        if self.heard.replace(was).is_some_and(|heard| heard != was) {
+            cue::play(ctx, Cue::HoverButton);
+        }
         for (i, disc) in discs(screen).into_iter().enumerate() {
             let label = Label::new(13.5 * u, TEXT).bold();
             let text = name(Meter::ALL[i]);

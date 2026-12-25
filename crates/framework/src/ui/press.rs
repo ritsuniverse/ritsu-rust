@@ -1,7 +1,7 @@
 //! Pointer and keyboard behaviour shared by every control. The keyboard ring
 //! only shows for players who use the keyboard, and Escape closes one thing at
 //! a time, the most recent first.
-use super::{Panel, Region, colors::LILAC, motion};
+use super::{Panel, Region, colors::LILAC, cue, motion};
 use egui::{Context, CursorIcon, Event, Id, Key, Modifiers, Painter, Rect, Response, Sense, Ui};
 
 /// What happened to a control this frame.
@@ -40,12 +40,16 @@ pub fn press_with(ui: &Ui, id: Id, panel: &Panel, rect: Rect, sense: Sense) -> P
     let pointer = response.clicked_by(egui::PointerButton::Primary);
     let key = response.clicked() && !pointer;
     if key {
+        cue::pressed(ctx, id);
         ctx.input_mut(|i| {
             i.consume_key(Modifiers::NONE, Key::Enter);
             i.consume_key(Modifiers::NONE, Key::Space);
         });
     }
     let over = response.hovered() && inside;
+    if response.hovered() && !inside {
+        cue::voice(ctx, id, cue::Voice::SILENT);
+    }
     if over && sense.senses_click() {
         ctx.set_cursor_icon(CursorIcon::PointingHand);
     }

@@ -9,7 +9,7 @@ use egui::{
 };
 use ritsu_contracts::catalogue::UNREACHABLE;
 use ritsu_framework::ui::{
-    Label, Panel, Region,
+    Label, Panel, Region, cue,
     drawing::{self, Drawing},
     kit::{self, Scroll},
     motion, press_with,
@@ -435,6 +435,9 @@ impl crate::Client {
 
     /// The cards of the corner. `free` when a card may lead somewhere else.
     pub(crate) fn toasts(&mut self, ctx: &Context, u: f32, free: bool) -> Option<Follow> {
+        if let Some(cue) = self.notices.cue.take() {
+            cue::play(ctx, cue);
+        }
         let screen = ctx.screen_rect();
         let mut top = screen.top() + 4.8 * u;
         let (mut hovered, mut touched) = (None, None);

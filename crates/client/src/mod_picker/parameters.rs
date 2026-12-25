@@ -171,13 +171,12 @@ fn row(ui: &mut Ui, draft: &mut PlayConfig, code: &str, setting: &Setting, s: f3
     ui.horizontal_wrapped(|ui| {
         if toggles(setting) {
             let mut on = value != 0.;
-            if ui.checkbox(&mut on, setting.label).changed() {
+            if ritsu_framework::ui::controls::checkbox(ui, &mut on, setting.label).changed() {
                 next = Some(f64::from(u8::from(on)));
             }
         } else if keeps_map(code, setting) {
             let mut custom = value >= 0.;
-            if ui
-                .checkbox(&mut custom, setting.label)
+            if ritsu_framework::ui::controls::checkbox(ui, &mut custom, setting.label)
                 .on_hover_text("Leave unchecked to keep the beatmap value.")
                 .changed()
             {

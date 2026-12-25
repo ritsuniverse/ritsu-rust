@@ -136,6 +136,11 @@ fn said(ctx: &Context, gone: bool) -> String {
     }
 }
 
+/// The music player or the notifications, not the menu of the profile.
+pub(crate) fn shows_panel(ctx: &Context) -> bool {
+    state(ctx, |s| s.popup.is_some())
+}
+
 /// The list behind the bell is open.
 pub(crate) fn shows_notices(ctx: &Context) -> bool {
     state(ctx, |s| s.popup == Some(Popup::Notices))

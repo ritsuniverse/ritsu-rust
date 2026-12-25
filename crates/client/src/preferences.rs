@@ -186,26 +186,35 @@ impl Local {
             ui.label("Local estimate from your best play per difficulty. Each next play weighs 95% of the previous one. PP rules save immediately. Display choices use Apply.");
             subpart(ui, "STANDARD PP RULES");
             let mut all_ranked = !book.ranked_only;
-            if ui
-                .checkbox(&mut all_ranked, "Count every map and play as ranked")
-                .changed()
+            if ritsu_framework::ui::controls::checkbox(
+                ui,
+                &mut all_ranked,
+                "Count every map and play as ranked",
+            )
+            .changed()
             {
                 *command = edit(Edit::RankedOnly(!all_ranked));
             }
             if book.ranked_only {
                 let mut ignore = book.ignore_unranked_mods;
-                if ui
-                    .checkbox(&mut ignore, "Allow unranked mods on ranked maps")
-                    .changed()
+                if ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut ignore,
+                    "Allow unranked mods on ranked maps",
+                )
+                .changed()
                 {
                     *command = edit(Edit::IgnoreUnrankedMods(ignore));
                 }
                 ui.label("Only ranked and approved maps count. Unknown status and LOCAL maps are excluded.");
             } else {
                 let mut local = !book.exclude_modified;
-                if ui
-                    .checkbox(&mut local, "Count LOCAL maps towards PP")
-                    .changed()
+                if ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut local,
+                    "Count LOCAL maps towards PP",
+                )
+                .changed()
                 {
                     *command = edit(Edit::ExcludeModified(!local));
                 }
@@ -213,9 +222,12 @@ impl Local {
             }
             {
                 let mut assist = book.assist;
-                if ui
-                    .checkbox(&mut assist, "Include Relax and Autopilot")
-                    .changed()
+                if ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut assist,
+                    "Include Relax and Autopilot",
+                )
+                .changed()
                 {
                     *command = edit(Edit::Assist(assist));
                 }
@@ -323,17 +335,20 @@ impl Local {
                         ui.horizontal_wrapped(|ui| {
                             ui.label("Include in PP");
                             let mut score = !p.excluded;
-                            if ui.checkbox(&mut score, "Play").changed() {
+                            if ritsu_framework::ui::controls::checkbox(ui, &mut score, "Play")
+                                .changed()
+                            {
                                 *command = edit(Edit::Score(i, score));
                             }
                             let mut map = book.includes_map(p);
-                            if ui.checkbox(&mut map, "Difficulty").changed() {
+                            if ritsu_framework::ui::controls::checkbox(ui, &mut map, "Difficulty")
+                                .changed()
+                            {
                                 *command = edit(Edit::Map(i, map));
                             }
                             if let Some(set) = &p.set {
                                 let mut included = !book.excluded_sets.contains(set);
-                                if ui
-                                    .checkbox(&mut included, "Set")
+                                if ritsu_framework::ui::controls::checkbox(ui, &mut included, "Set")
                                     .on_hover_text("Also resets difficulty overrides for this set")
                                     .changed()
                                 {

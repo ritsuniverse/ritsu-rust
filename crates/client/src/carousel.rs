@@ -4,7 +4,10 @@ use crate::library::SearchIndex;
 use crate::presentation::stable::motion as classic;
 use egui::{Key, Rect, Ui, pos2, vec2};
 use ritsu_contracts::{Action, MapInfo, View};
-use ritsu_framework::ui::motion::{animate, out_quint};
+use ritsu_framework::ui::{
+    cue::{self, Cue},
+    motion::{animate, out_quint},
+};
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -463,6 +466,7 @@ impl Carousel {
                             .on_hover_cursor(egui::CursorIcon::PointingHand);
                         if response.clicked() && active != Some(g) {
                             picked_group = Some(g);
+                            cue::play(ui.ctx(), Cue::Group);
                         }
                     }
                     match (&kind, row) {

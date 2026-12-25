@@ -250,7 +250,7 @@ impl Tempo {
         }
         *confirm = input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         if matches!(self.original, Setup::Standard(_)) {
-            ui.checkbox(&mut self.keep, "Keep original approach rate");
+            ritsu_client::controls::checkbox(ui, &mut self.keep, "Keep original approach rate");
         } else {
             ui.horizontal_wrapped(|ui| {
                 for rate in [0.75, 1., 1.5] {

@@ -464,7 +464,11 @@ impl Panel {
             );
             match f.tab {
                 Tab::Players if !me.country.is_empty() => {
-                    ui.checkbox(&mut f.country, format!("Only {}", me.country));
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        &mut f.country,
+                        format!("Only {}", me.country),
+                    );
                 }
                 Tab::Scores(p) => {
                     if p == b.active {
@@ -496,8 +500,8 @@ impl Panel {
                         });
                 }
                 Tab::Maps => {
-                    ui.checkbox(&mut f.played, "My plays");
-                    ui.checkbox(&mut f.installed, "Indexed here");
+                    ritsu_framework::ui::controls::checkbox(ui, &mut f.played, "My plays");
+                    ritsu_framework::ui::controls::checkbox(ui, &mut f.installed, "Indexed here");
                 }
                 _ => {}
             }

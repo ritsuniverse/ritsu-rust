@@ -1,4 +1,10 @@
-use super::super::{Label, Panel, Press, Region, colors::*, controls, press};
+use super::super::{
+    Label, Panel, Press, Region,
+    colors::*,
+    controls,
+    cue::{self, Cue, Voice},
+    press,
+};
 use egui::{Align2, Color32, Id, Rect, Ui, vec2};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -78,6 +84,11 @@ impl<'a> Button<'a> {
             egui::Sense::hover()
         };
         let mut hit = press::press_with(ui, id, &shape(self.fill), rect, sense);
+        if self.enabled {
+            cue::voice(ui.ctx(), id, Voice::BUTTON);
+        } else if hit.response.hovered() && ui.input(|i| i.pointer.primary_clicked()) {
+            cue::play(ui.ctx(), Cue::Refused);
+        }
         let (fade, hover) = if self.enabled {
             (1., hit.hover)
         } else {

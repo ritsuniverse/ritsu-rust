@@ -79,6 +79,13 @@ impl Duck {
         fade: Duration::from_millis(250),
         restore: Duration::from_millis(2000),
     };
+    /// The sound of a mode that was chosen.
+    pub const MODE: Self = Self {
+        volume: 0.25,
+        cutoff: 300.,
+        fade: Duration::ZERO,
+        restore: Duration::from_millis(500),
+    };
 }
 
 /// Above every audible note: the filter does nothing.

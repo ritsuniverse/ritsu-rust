@@ -4,7 +4,10 @@ use super::{atomic, settings, App, Audio, Context, Screen};
 use egui::{Event, Id, MouseWheelUnit};
 use ritsu_client::{Turn, VolumePanel, Volumes, Wheel};
 use ritsu_contracts::volume::{Meter, Mutes};
-use ritsu_framework::{Duck, Levels, Scene};
+use ritsu_framework::{
+    ui::cue::{self, Cue, Said},
+    Duck, Levels, Scene,
+};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -74,6 +77,8 @@ pub(super) struct Volume {
     /// The player was told that nothing can be heard. Once is enough.
     warned: bool,
     found_nothing: bool,
+    /// Pages, panels and the launch of a map, as last seen.
+    open: Option<(u8, u8, bool)>,
 }
 impl Volume {
     fn flush(&mut self) -> Result<(), String> {
@@ -162,8 +167,36 @@ impl App {
         self.send_volumes(audio);
         let ticks = self.volume.panel.take_ticks();
         if let Some(level) = ticks.last() {
-            audio.lock().unwrap().notch(*level);
+            cue::tick(ctx, *level);
         }
+        let said = self.cues(ctx);
+        if !said.is_empty() {
+            let mut audio = audio.lock().unwrap();
+            said.into_iter().for_each(|said| audio.say(said));
+        }
+    }
+
+    /// The sounds of the interface. A play is only heard through its own.
+    fn cues(&mut self, ctx: &Context) -> Vec<Said> {
+        let bit = |open, place: u8| u8::from(open) << place;
+        let game = self.practice.is_some() || self.catch.is_some() || self.mania.is_some();
+        let pages = bit(self.workshop.is_some(), 0) | bit(self.editor.is_some(), 1) | bit(game, 2);
+        let panels = bit(self.finds(), 0) | bit(self.sessions.open(), 1);
+        let launch = self.launch.is_some();
+        let now = (pages, panels, launch);
+        if let Some(was) = self.volume.open.replace(now) {
+            ritsu_client::moved(ctx, was.0, pages, [Cue::ScreenIn, Cue::Back]);
+            ritsu_client::moved(ctx, was.1, panels, [Cue::PanelIn, Cue::PanelOut]);
+            if was.2 && !launch && self.screen == Screen::Select {
+                cue::play(ctx, Cue::Back);
+            }
+        }
+        let testing = self.playtest.as_ref().map(|test| test.app.screen);
+        let plays = testing.unwrap_or(self.screen) == Screen::Playing && self.playback.is_none();
+        let quiet = (plays || self.native_game()) && !self.ui.settings_open();
+        let mut said = cue::take(ctx);
+        said.retain(|said| !quiet || said.cue == Cue::Tick);
+        said
     }
 
     fn set_volumes(&mut self, new: Volumes) {
@@ -313,6 +346,34 @@ mod tests {
         fn master(&self) -> f32 {
             self.app.settings.master
         }
+        /// What a frame of the whole game says.
+        fn cues(&mut self, events: Vec<Event>) -> Vec<Cue> {
+            let raw = self.input(events);
+            let ctx = self.ctx.clone();
+            let mut said = vec![];
+            let _ = ctx.run(raw, |ctx| {
+                self.app.volume_frame(ctx, &self.audio);
+                self.app.draw(ctx);
+                said = self.app.cues(ctx);
+            });
+            said.into_iter().map(|said| said.cue).collect()
+        }
+        fn click(&mut self, x: f32, y: f32) -> Vec<Cue> {
+            let pos = egui::pos2(x, y);
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            self.cues(vec![Event::PointerMoved(pos)]);
+            self.cues(vec![]);
+            [button(true), button(false)]
+                .into_iter()
+                .flat_map(|event| self.cues(vec![event]))
+                .filter(|cue| *cue != Cue::Tap)
+                .collect()
+        }
     }
 
     #[test]
@@ -408,6 +469,63 @@ mod tests {
             assert_eq!(p.wheel(Modifiers::NONE) == 0, taken);
             assert_eq!(p.wheel(Modifiers::ALT), 0);
         }
+    }
+
+    #[test]
+    fn what_opens_and_closes_is_heard_whatever_opened_it() {
+        let mut p = Player::new();
+        p.app.ui.reveal_map();
+        p.cues(vec![]);
+        assert_eq!(p.cues(vec![]), []);
+        let settings = p.app.settings.clone();
+        p.app.ui.open_settings(&settings);
+        assert_eq!(p.cues(vec![]), [Cue::PanelIn]);
+        assert_eq!(p.cues(vec![]), []);
+        p.app.ui.home();
+        assert!(p.cues(vec![]).contains(&Cue::Back));
+    }
+
+    #[test]
+    fn the_menu_of_the_profile_sounds_like_a_menu_only() {
+        let mut p = Player::new();
+        p.app.ui.reveal_map();
+        p.cues(vec![]);
+        p.cues(vec![]);
+        ritsu_client::open_profiles(&p.ctx);
+        let mut heard = p.cues(vec![]);
+        heard.extend(p.cues(vec![]));
+        assert_eq!(heard, [Cue::Open]);
+    }
+
+    #[test]
+    fn each_mode_has_its_own_sound() {
+        let mut p = Player::new();
+        p.app.ui.reveal_map();
+        for _ in 0..3 {
+            p.cues(vec![]);
+        }
+        p.app
+            .ui
+            .select_ruleset(ritsu_contracts::profiles::Ruleset::Taiko, 0, &[]);
+        assert_eq!(p.cues(vec![]), [Cue::Taiko]);
+    }
+
+    #[test]
+    fn a_play_hears_only_its_own_sounds() {
+        let mut p = Player::new();
+        let chart = ritsu_core::Chart::load(&p.app.lib.source(0).unwrap()).unwrap();
+        p.app.game = super::super::Game::prepared(&chart);
+        p.app.chart = Some(chart.into());
+        p.app.screen = Screen::Playing;
+        p.cues(vec![]);
+        assert_eq!(p.click(600., 400.), []);
+        assert_eq!(p.wheel(Modifiers::ALT), 0);
+        p.wheel(Modifiers::ALT);
+        cue::tick(&p.ctx, 0.5);
+        assert_eq!(p.cues(vec![]), [Cue::Tick]);
+        p.app.screen = Screen::Paused;
+        cue::play(&p.ctx, Cue::Press);
+        assert!(p.cues(vec![]).contains(&Cue::Press));
     }
 
     #[test]

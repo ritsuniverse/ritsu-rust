@@ -467,7 +467,7 @@ impl Session {
                 }
             }
             let mut combo = n.kind & 4 != 0;
-            if ui.checkbox(&mut combo, "New combo").changed() {
+            if ritsu_client::controls::checkbox(ui, &mut combo, "New combo").changed() {
                 n.kind ^= 4
             }
             ui.add(

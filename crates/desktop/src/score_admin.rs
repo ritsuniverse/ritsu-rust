@@ -315,14 +315,14 @@ impl App {
             let mut ignore = book.ignore_unranked_mods;
             let mut modified = book.exclude_modified;
             let mut assist = book.assist;
-            ui.checkbox(&mut ranked,"Only ranked or approved difficulties");
+            ritsu_client::controls::checkbox(ui, &mut ranked,"Only ranked or approved difficulties");
             if ranked {
                 ui.weak("Scores without recorded status are excluded. Recalculate to look up available status.");
-                if native.is_none(){ui.checkbox(&mut ignore,"Allow unranked mods with supported estimates");}
+                if native.is_none(){ritsu_client::controls::checkbox(ui, &mut ignore,"Allow unranked mods with supported estimates");}
             } else {
-                ui.checkbox(&mut modified,"Exclude locally modified difficulties");
+                ritsu_client::controls::checkbox(ui, &mut modified,"Exclude locally modified difficulties");
             }
-            if native.is_none(){ui.checkbox(&mut assist,"Include stored Relax / Autopilot estimates");}
+            if native.is_none(){ritsu_client::controls::checkbox(ui, &mut assist,"Include stored Relax / Autopilot estimates");}
             ui.weak("Only the best eligible estimate per difficulty counts. Exclusions leave scores and replays intact.");
             if (ranked,ignore,modified,assist) != (book.ranked_only,book.ignore_unranked_mods,book.exclude_modified,book.assist) {
                 action = Some(Action::Options(ranked,ignore,modified,assist));

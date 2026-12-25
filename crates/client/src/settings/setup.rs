@@ -189,7 +189,7 @@ impl Wizard {
                 );
                 ui.add_space(16.);
                 ui.label(RichText::new("Sample text").size(18. * draft.ui_scale));
-                ui.checkbox(&mut draft.fullscreen, "Fullscreen");
+                ritsu_framework::ui::controls::checkbox(ui, &mut draft.fullscreen, "Fullscreen");
             }
             2 => {
                 ui.strong(format!("{} beatmaps in your library", view.maps.len()));
@@ -205,7 +205,11 @@ impl Wizard {
                         *command = Action::Folder(path);
                     }
                 }
-                ui.checkbox(&mut draft.random_sets, "Random selects a beatmap set");
+                ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut draft.random_sets,
+                    "Random selects a beatmap set",
+                );
             }
             3 => {
                 ui.label("Add skins from osu!stable to Current skin and the Skin Workshop.");
@@ -248,10 +252,26 @@ impl Wizard {
                         }
                     }
                 });
-                ui.checkbox(&mut draft.menu_motion, "Menu animations");
-                ui.checkbox(&mut draft.reduce_motion, "Reduce animations");
-                ui.checkbox(&mut draft.menu_parallax, "Menu parallax");
-                ui.checkbox(&mut draft.numbers, "Show hit circle numbers");
+                ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut draft.menu_motion,
+                    "Menu animations",
+                );
+                ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut draft.reduce_motion,
+                    "Reduce animations",
+                );
+                ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut draft.menu_parallax,
+                    "Menu parallax",
+                );
+                ritsu_framework::ui::controls::checkbox(
+                    ui,
+                    &mut draft.numbers,
+                    "Show hit circle numbers",
+                );
                 ui.add_space(10.);
                 ui.colored_label(
                     SECONDARY,

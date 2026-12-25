@@ -91,10 +91,13 @@ impl Panel {
                     .and_then(|id| editor.group_for_part(id))
                     == Some(self.selected);
                 if (p.can_drag || linked)
-                    && ui
-                        .checkbox(&mut linked, "Move progress with group")
-                        .on_hover_text("Move the default Legacy progress circle with this artwork.")
-                        .changed()
+                    && ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        &mut linked,
+                        "Move progress with group",
+                    )
+                    .on_hover_text("Move the default Legacy progress circle with this artwork.")
+                    .changed()
                 {
                     p.sources.progress_group = linked.then_some(g.id());
                 }

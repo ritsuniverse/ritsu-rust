@@ -1,4 +1,9 @@
-use super::super::{Panel, colors::*, motion, press};
+use super::super::{
+    Panel,
+    colors::*,
+    cue::{self, Cue, Voice},
+    motion, press,
+};
 use super::{reset, row};
 use egui::{Align2, Id, Key, Modifiers, Rect, Ui, vec2};
 
@@ -24,6 +29,7 @@ impl<'a> Switch<'a> {
         let before = *value;
         let shape = Panel::new(SURFACE).rounded(0.8 * u);
         let hit = press(ui, id, &shape, rect);
+        cue::voice(ui.ctx(), id, Voice(Some(Cue::Hover), None));
         *value ^= hit.clicked;
         let free = row(ui, id, rect, u, self.name);
         let track = free.anchor(Align2::RIGHT_CENTER, vec2(4.8, 2.2) * u);
@@ -50,6 +56,9 @@ impl<'a> Switch<'a> {
             .border(0.3 * u, edge)
             .paint(ui.painter(), track);
         hit.ring(ui.painter(), shape, rect, u);
+        if *value != before {
+            cue::play(ui.ctx(), if *value { Cue::On } else { Cue::Off });
+        }
         *value != before
     }
 }

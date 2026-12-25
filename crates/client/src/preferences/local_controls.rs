@@ -76,7 +76,11 @@ impl Local {
                 if rule.required == 0 {
                     ui.label("No mods only");
                 } else {
-                    ui.checkbox(&mut rule.exact, "Require exactly these mods");
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        &mut rule.exact,
+                        "Require exactly these mods",
+                    );
                 }
             });
         }

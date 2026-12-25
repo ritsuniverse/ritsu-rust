@@ -31,14 +31,14 @@ impl Gain {
     }
 }
 
-pub(super) struct Balanced {
-    stream: UniformSourceIterator<SamplesBuffer>,
+pub(super) struct Balanced<S: Source> {
+    stream: UniformSourceIterator<S>,
     levels: [f32; 2],
     channel: usize,
     gain: Gain,
 }
-impl Balanced {
-    pub fn new(source: SamplesBuffer, volume: f32, pan: f32, gain: Gain) -> Self {
+impl<S: Source> Balanced<S> {
+    pub fn new(source: S, volume: f32, pan: f32, gain: Gain) -> Self {
         let volume = mixer::gain(volume);
         let rate = source.sample_rate();
         let pan = pan.clamp(-1., 1.);
@@ -50,7 +50,7 @@ impl Balanced {
         }
     }
 }
-impl Iterator for Balanced {
+impl<S: Source> Iterator for Balanced<S> {
     type Item = f32;
     fn next(&mut self) -> Option<f32> {
         let value = self.stream.next()? * self.levels[self.channel] * self.gain.get();
@@ -58,7 +58,7 @@ impl Iterator for Balanced {
         Some(value)
     }
 }
-impl Source for Balanced {
+impl<S: Source> Source for Balanced<S> {
     fn channels(&self) -> ChannelCount {
         self.stream.channels()
     }

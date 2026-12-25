@@ -15,6 +15,7 @@ mod sounds;
 mod spectrum;
 mod tempo;
 pub mod ui;
+mod voices;
 
 pub use input::{GameplayInput, GameplayInputKind, tablet_status};
 pub use mixer::{Duck, Levels, Scene};
@@ -76,7 +77,10 @@ pub struct Audio {
     playback: Option<Playback>,
     buffer_ms: f64,
     mix: Mix,
-    notch: Option<Instant>,
+    /// Stops the last long sound of the interface.
+    ringing: Option<Arc<std::sync::atomic::AtomicBool>>,
+    /// No output answered at this time.
+    deaf: Option<Instant>,
     jingle: Option<Player>,
     window: WindowPreferences,
     fps_limit: Option<u32>,
@@ -155,7 +159,8 @@ impl Default for Audio {
             playback: None,
             buffer_ms: 0.0,
             mix: Mix::default(),
-            notch: None,
+            ringing: None,
+            deaf: None,
             jingle: None,
             window: WindowPreferences::default(),
             fps_limit: None,
@@ -632,29 +637,6 @@ impl Audio {
         }
     }
 
-    /// The tick of a volume that turns, higher as `level` rises and low at both ends.
-    pub fn notch(&mut self, level: f32) {
-        let now = Instant::now();
-        if self
-            .notch
-            .is_some_and(|last| now.duration_since(last) <= Duration::from_millis(30))
-        {
-            return;
-        }
-        // Opens the output if nothing played yet.
-        if self.open_player().is_err() {
-            return;
-        }
-        self.notch = Some(now);
-        if let Some(device) = &self.device {
-            let gain = balance::Gain::effects(&self.mix.bus);
-            let tick = sounds::notch(level);
-            device
-                .mixer()
-                .add(balance::Balanced::new(tick, 1., 0., gain));
-        }
-    }
-
     pub fn configure_window(&mut self, settings: &ritsu_contracts::Settings) {
         #[cfg(windows)]
         if let Some(capture) = self.capture.as_mut() {
@@ -1124,6 +1106,7 @@ pub fn run_shared_with_input(
     app: impl FnMut(&egui::Context, &Arc<Mutex<Audio>>) + 'static,
     input_hook: Option<InputHook>,
 ) -> Result<(), String> {
+    voices::prepare();
     let smoke_frames = std::env::var("RITSU_SMOKE").ok().map(|value| {
         value
             .parse::<u32>()

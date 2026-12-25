@@ -9,6 +9,7 @@ use crate::select_skin::Part;
 use controls::{Icon, caption, plate};
 pub(crate) use geometry::frames;
 use ritsu_contracts::interface::{Preset, Slot};
+use ritsu_framework::ui::cue::{self, Cue};
 #[derive(Default)]
 pub(super) struct State {
     carousel: carousel::Carousel,
@@ -420,6 +421,7 @@ impl Client {
                             0 => self.song.mods_open = true,
                             1 => {
                                 self.random_map(ctx, view, action);
+                                cue::play(ctx, Cue::Random);
                             }
                             _ => self.song.options = true,
                         }
@@ -562,7 +564,9 @@ impl Client {
                             });
                         if let Some(index) = previous {
                             *action = Action::Select(index);
+                            cue::play(ctx, Cue::Random);
                         } else {
+                            cue::play(ctx, Cue::Refused);
                             self.song.notice =
                                 Some(("No previous random beatmap".into(), time + 2.));
                         }
@@ -908,7 +912,11 @@ impl Client {
                     {
                         *action = Action::Queue(ritsu_contracts::QueueAction::Add);
                     }
-                    ui.checkbox(self.reverse_sort(), "Reverse sort order");
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        self.reverse_sort(),
+                        "Reverse sort order",
+                    );
                     if !view.lazer_busy
                         && ui.button("Import .osz…").clicked()
                         && let Some(import) = crate::library::pick_osz()

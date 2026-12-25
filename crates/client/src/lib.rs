@@ -56,6 +56,8 @@ pub use skin::{
 };
 mod carousel;
 mod collections;
+mod cues;
+pub use cues::moved;
 pub use ritsu_framework::ui::controls;
 mod intermission;
 pub mod native_play;
@@ -122,6 +124,7 @@ pub struct Client {
     data_source: library::DataSourceDialog,
     media: media::Media,
     notices: notices::Notices,
+    watch: cues::Watch,
     queue: queue::State,
     song: song_select::State,
     scores: score_details::State,
@@ -514,6 +517,7 @@ impl Client {
         {
             action = Action::Catalogue(request);
         }
+        self.hear(ctx, view, &action);
         action
     }
 

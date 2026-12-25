@@ -17,6 +17,8 @@ struct Player {
     time: f64,
     pointer: Pos2,
     closed: bool,
+    beat: Option<Beat>,
+    cues: Vec<Cue>,
 }
 
 fn key(key: Key, pressed: bool, modifiers: Modifiers) -> Event {
@@ -62,6 +64,8 @@ impl Player {
             time: 0.,
             pointer: pos2(-10., -10.),
             closed: false,
+            beat: None,
+            cues: vec![],
         }
     }
     fn at_top() -> Self {
@@ -87,7 +91,7 @@ impl Player {
             queue: &self.queue,
             empty: self.empty,
             song: ("Glass Harbor", "Ritsu"),
-            beat: None,
+            beat: self.beat,
             levels: &[0.; BARS],
             downloads: self.downloads.clone(),
         };
@@ -95,6 +99,7 @@ impl Player {
         let output = self.ctx.run(input, |ctx| {
             ritsu_framework::ui::motion::set_reduced(ctx, home.settings.reduce_motion);
             choice = self.menu.show(ctx, self.enabled, &home);
+            self.cues = cue::take(ctx).iter().map(|said| said.cue).collect();
         });
         self.closed |= output
             .viewport_output
@@ -867,5 +872,58 @@ fn no_name_goes_behind_the_logo() {
                 }
             }
         });
+    }
+}
+
+#[test]
+fn the_menu_says_what_it_does() {
+    let mut p = Player::at_top();
+    p.frame(vec![key(Key::ArrowRight, true, Modifiers::NONE)]);
+    assert_eq!(p.cues, [Cue::HoverButton]);
+    p.frame(vec![key(Key::Escape, true, Modifiers::NONE)]);
+    assert_eq!(p.cues, [Cue::Fold]);
+    p.frame(vec![key(Key::Escape, false, Modifiers::NONE)]);
+    p.frame(vec![key(Key::Space, true, Modifiers::NONE)]);
+    assert_eq!(p.cues, [Cue::Logo]);
+    p.menu.ask_exit();
+    p.frame(vec![]);
+    assert_eq!(p.cues, [Cue::DialogIn]);
+    p.frame(vec![key(Key::Escape, true, Modifiers::NONE)]);
+    assert_eq!(p.cues, [Cue::Cancel]);
+    p.frame(vec![]);
+    assert_eq!(p.cues, [Cue::DialogOut]);
+}
+
+#[test]
+fn the_logo_beats_only_under_the_pointer() {
+    let mut p = Player::new();
+    let beat = |index| {
+        Some(Beat {
+            index,
+            phase: 0.,
+            length_ms: 400.,
+            kiai: false,
+        })
+    };
+    p.beat = beat(3);
+    p.frame(vec![]);
+    p.beat = beat(4);
+    p.frame(vec![]);
+    assert_eq!(p.cues, []);
+    let (center, _) =
+        Frame::new(Rect::from_min_size(Pos2::ZERO, vec2(1920., 1080.)), false).logo(false);
+    p.frame(vec![Event::PointerMoved(center)]);
+    p.frame(vec![]);
+    for (index, cue) in [
+        (5, Cue::Beat),
+        (6, Cue::Beat),
+        (7, Cue::Beat),
+        (8, Cue::Downbeat),
+    ] {
+        p.beat = beat(index);
+        p.frame(vec![]);
+        assert_eq!(p.cues, [cue], "{index}");
+        p.frame(vec![]);
+        assert_eq!(p.cues, []);
     }
 }

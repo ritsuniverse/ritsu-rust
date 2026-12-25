@@ -5,7 +5,11 @@ use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Rect, Sense, ViewportCommand, pos2,
     vec2,
 };
-use ritsu_framework::ui::{Gradient, Label, Panel, Picture, Region, motion, press_with};
+use ritsu_framework::ui::{
+    Gradient, Label, Panel, Picture, Region,
+    cue::{self, Cue, Voice},
+    motion, press_with,
+};
 use ritsu_lang::{count, tr};
 
 const FADE: f32 = 1.4;
@@ -31,6 +35,8 @@ enum Step {
 #[derive(Default)]
 pub(super) struct Leave {
     step: Step,
+    /// The question was open the frame before.
+    asked: bool,
 }
 
 impl Leave {
@@ -57,6 +63,10 @@ impl Leave {
     }
 
     pub fn update(&mut self, ctx: &Context, now: f64, enabled: bool, ms: u16, busy: &[String]) {
+        let asks = matches!(self.step, Step::Ask { .. });
+        if std::mem::replace(&mut self.asked, asks) != asks {
+            cue::play(ctx, if asks { Cue::DialogIn } else { Cue::DialogOut });
+        }
         match self.step {
             Step::Hold(since) => {
                 let (focused, held) = ctx.input(|i| (i.focused, i.key_down(Key::Escape)));
@@ -66,6 +76,8 @@ impl Leave {
                     self.ask();
                 } else if now - since >= f64::from(ms) / 1000. {
                     self.close(now, busy);
+                } else {
+                    cue::hold(ctx, (now - since) as f32 * 1000. / f32::from(ms));
                 }
                 ctx.request_repaint();
             }
@@ -105,7 +117,7 @@ impl Leave {
         let Step::Ask { mut exit } = self.step else {
             return;
         };
-        let mut answer = None;
+        let (mut answer, mut turned) = (None, false);
         ctx.input_mut(|i| {
             for key in [
                 Key::ArrowUp,
@@ -116,6 +128,7 @@ impl Leave {
             ] {
                 if i.consume_key(Modifiers::NONE, key) || i.consume_key(Modifiers::SHIFT, key) {
                     exit = !exit;
+                    turned = true;
                 }
             }
             for key in [Key::Enter, Key::Space] {
@@ -127,6 +140,9 @@ impl Leave {
                 answer = Some(false);
             }
         });
+        if turned {
+            cue::play(ctx, Cue::HoverButton);
+        }
         let named = downloads.len().min(NAMED);
         let more = downloads.len() - named;
         let list = if named == 0 {
@@ -218,6 +234,7 @@ impl Leave {
                     line(1.2);
                     let shape = Panel::new(fill).rounded(0.8 * u);
                     let hit = press_with(ui, ui.id().with(leaves), &shape, rect, Sense::CLICK);
+                    cue::voice(ctx, hit.response.id, Voice(Some(Cue::HoverButton), None));
                     let fill = fill.lerp_to_gamma(over, hit.hover);
                     let shape = Panel::new(fill).rounded(0.8 * u);
                     shape.paint(p, Region::new(rect));
@@ -249,7 +266,8 @@ impl Leave {
             Some(false) => Step::Idle,
             None => Step::Ask { exit },
         };
-        if answer.is_some() {
+        if let Some(exit) = answer {
+            cue::play(ctx, if exit { Cue::Confirm } else { Cue::Cancel });
             ctx.request_repaint();
         }
     }

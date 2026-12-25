@@ -1,4 +1,10 @@
-use super::super::{Label, Panel, Region, colors::*, drawing::Drawing, escape};
+use super::super::{
+    Label, Panel, Region,
+    colors::*,
+    cue::{self, Cue},
+    drawing::Drawing,
+    escape,
+};
 use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Pos2, Rect, Sense, Ui, pos2, vec2,
 };
@@ -87,6 +93,7 @@ impl Menu {
         let corner = open.at.min(screen.max - size).max(screen.min);
         let panel = Rect::from_min_size(corner, size);
 
+        let row = open.row;
         let mut close = escape(ctx, owner.with("menu"));
         let mut chosen = None;
         ctx.input_mut(|i| {
@@ -156,6 +163,15 @@ impl Menu {
                     && !open.fresh
                     && !panel.contains(hit.interact_pointer_pos().unwrap_or(panel.min));
             });
+        let cue = match (chosen, close, open.fresh) {
+            (Some(_), ..) => Some(Cue::Click),
+            (_, true, _) => Some(Cue::Close),
+            (.., true) => Some(Cue::Open),
+            _ => (open.row != row).then_some(Cue::Hover),
+        };
+        if let Some(cue) = cue {
+            cue::play(ctx, cue);
+        }
         open.fresh = false;
         ctx.data_mut(|d| {
             if close || chosen.is_some() {

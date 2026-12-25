@@ -161,11 +161,20 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
             egui::ScrollArea::vertical()
                 .max_height((r.height() - 120.).max(60.))
                 .show(ui, |ui| {
-                    ui.checkbox(&mut draft.show_hud, "Show HUD");
-                    ui.checkbox(&mut draft.show_keys, "Show keys");
-                    ui.checkbox(&mut draft.low_health_red, "Red border at low health");
-                    ui.checkbox(&mut draft.hold_to_pause, "Hold to pause");
-                    ui.checkbox(
+                    ritsu_framework::ui::controls::checkbox(ui, &mut draft.show_hud, "Show HUD");
+                    ritsu_framework::ui::controls::checkbox(ui, &mut draft.show_keys, "Show keys");
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        &mut draft.low_health_red,
+                        "Red border at low health",
+                    );
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        &mut draft.hold_to_pause,
+                        "Hold to pause",
+                    );
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
                         &mut draft.show_replay_settings,
                         "Show replay controls by default",
                     );
@@ -175,8 +184,16 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
                     match mode {
                         Ruleset::Mania => {
                             ui.separator();
-                            ui.checkbox(&mut draft.mania_scroll_up, "Scroll upwards");
-                            ui.checkbox(&mut draft.mania_timing_colours, "Timing colours");
+                            ritsu_framework::ui::controls::checkbox(
+                                ui,
+                                &mut draft.mania_scroll_up,
+                                "Scroll upwards",
+                            );
+                            ritsu_framework::ui::controls::checkbox(
+                                ui,
+                                &mut draft.mania_timing_colours,
+                                "Timing colours",
+                            );
                             ui.add(
                                 egui::Slider::new(&mut draft.mania_scroll_speed, 1.0..=40.0)
                                     .text("Scroll speed"),
@@ -184,9 +201,14 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
                         }
                         Ruleset::Taiko => {
                             ui.separator();
-                            ui.checkbox(&mut draft.taiko_hit_animations, "Hit animations");
+                            ritsu_framework::ui::controls::checkbox(
+                                ui,
+                                &mut draft.taiko_hit_animations,
+                                "Hit animations",
+                            );
                             ui.add_enabled_ui(draft.taiko_hit_animations, |ui| {
-                                ui.checkbox(
+                                ritsu_framework::ui::controls::checkbox(
+                                    ui,
                                     &mut draft.taiko_rate_adjusted,
                                     "Adjust animations to rate",
                                 );

@@ -121,6 +121,9 @@ fn show(ui: &Ui, active: bool) -> Choice {
 | Molette = volume sur un écran | `let_wheel_set_volume(ctx, Wheel::Volume)` à chaque image | Seulement là où rien ne défile sous le pointeur. Tester `wheel_now` : la barre a pu demander le volume général avant |
 | Étouffer la musique tant que quelque chose est ouvert | `audio.hold_duck("nom", ouvert.then_some(Duck::DIALOG))` à chaque image | `duck_for` pour un moment. Sans effet si le volume des effets est à zéro |
 | Jouer un son | `hit_*` pour une frappe, `jingle` pour un son du skin | Passer le volume propre au son, jamais ceux des paramètres : le mélangeur les applique, même en cours de lecture |
+| Son d’un composant | Rien à faire : survol et clic sont automatiques. `cue::voice(ctx, id, Voice::BUTTON)` pour un bouton peint à la main, `Voice(survol, clic)` pour d’autres sons | À appeler à chaque image, le premier appel gagne. Ce qui se glisse ou couvre l’écran reste muet et se dit avec `play` |
+| Son d’un écran | `cue::play(ctx, Cue::Set)` une seule fois, au moment de l’action | Un son qui répond au clic remplace le clic habituel. Nouveau panneau ou écran : ajouter son bit dans [cues.rs](../../../../crates/client/src/cues.rs) |
+| Nouveau son | Une entrée dans `Cue` et `ALL`, sa recette dans `voices.rs`, avec des notes de `step` | Fréquent = discret (−20 à −28 dB). Aucun fichier audio, aucun échantillon d’osu! |
 | Changer de morceau | `preview_music(musique, ms, Entrance::Change)` | Lâcher l’ancien `PreviewPlayer` le fait sortir en fondu. `cut` l’arrête net |
 | Afficher ce qui tient | `fit` dans [draw.rs](../../../../crates/client/src/menu/draw.rs) | Compter le reste avec « +n », ne jamais déborder. Propre au menu : le sortir dans un module partagé dès qu’un second écran en a besoin |
 

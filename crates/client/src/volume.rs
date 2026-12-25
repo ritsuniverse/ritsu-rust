@@ -8,6 +8,7 @@ mod tests;
 use crate::shortcuts::{Command as Cmd, consume, repeat};
 use egui::Context;
 use ritsu_contracts::volume::{Meter, Mutes};
+use ritsu_framework::ui::cue::{self, Cue};
 
 /// In the order of `Meter::ALL`.
 pub type Volumes = [f32; 4];
@@ -76,6 +77,8 @@ pub struct VolumePanel {
     hovered: Option<usize>,
     knobs: [Knob; 4],
     ticks: Vec<f32>,
+    /// The one selected when its sound was last played.
+    heard: Option<usize>,
 }
 
 impl VolumePanel {
@@ -89,6 +92,7 @@ impl VolumePanel {
     pub fn reveal(&mut self, now: f64) {
         if self.until.is_none() {
             self.selected = 0;
+            self.heard = None;
         }
         self.until = Some(now + STAYS);
     }
@@ -131,6 +135,8 @@ impl VolumePanel {
         }
         if consume(ctx, Cmd::Mute) {
             self.mute(Meter::Master, now);
+            let muted = self.mutes[Meter::Master as usize];
+            cue::play(ctx, if muted { Cue::Off } else { Cue::On });
         }
     }
     /// Loudness of each tick to play since the last call.

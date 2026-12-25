@@ -389,9 +389,9 @@ impl SettingsPanel {
                                     ui.label("Beatmap catalogue");
                                     crate::catalogue::provider(ui, &mut draft.catalogue_source);
                                     overlay::reach(ui, "Include video when available");
-                                    ui.checkbox(&mut draft.catalogue_video, "Include video when available");
+                                    ritsu_framework::ui::controls::checkbox(ui, &mut draft.catalogue_video, "Include video when available");
                                     overlay::reach(ui, "Show explicit content in search results");
-                                    ui.checkbox(&mut draft.catalogue_explicit, "Show explicit content in search results");
+                                    ritsu_framework::ui::controls::checkbox(ui, &mut draft.catalogue_explicit, "Show explicit content in search results");
                                     ui.weak("Auto tries Torii first, then Hinai. Videos are stored only.");
                                 });
                             }
@@ -584,7 +584,8 @@ fn diagnostics(ui: &mut Ui, status: &ProfileStatus, gpu: &mut bool, command: &mu
             ui.label("Saving report…");
         } else {
             if cfg!(windows) {
-                ui.checkbox(
+                ritsu_framework::ui::controls::checkbox(
+                    ui,
                     gpu,
                     "Sample NVIDIA clocks, power, load, temperature and limits",
                 );
@@ -648,6 +649,7 @@ pub(super) fn toggle(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Resp
 }
 fn switch(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Response {
     use egui::{Color32, Rect, Sense, Stroke, StrokeKind, vec2};
+    use ritsu_framework::ui::cue::{self, Cue};
     let u = overlay::unit(ui.ctx());
     let width = ui.available_width();
     let ink = if ui.is_enabled() {
@@ -667,6 +669,7 @@ fn switch(ui: &mut Ui, current: &mut bool, label: &str) -> egui::Response {
     );
     if response.clicked() {
         *current = !*current;
+        cue::play(ui.ctx(), if *current { Cue::On } else { Cue::Off });
         response.mark_changed();
     }
     response.widget_info(|| {

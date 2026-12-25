@@ -1,5 +1,6 @@
 //! What the menu shows and what its keys do. Nothing here is drawn.
 use egui::Key;
+use ritsu_framework::ui::cue::Cue;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(super) enum View {
@@ -29,6 +30,18 @@ pub(super) enum Item {
     Link,
 }
 use Item::*;
+impl Item {
+    /// The last play and the queue say it themselves as they start.
+    pub fn cue(self) -> Option<Cue> {
+        match self {
+            Logo => Some(Cue::Logo),
+            Back => Some(Cue::Fold),
+            Resume | Queue => None,
+            Settings | Exit | Catalogue | Link => Some(Cue::Press),
+            _ => Some(Cue::Menu),
+        }
+    }
+}
 
 impl View {
     /// In the order of the screen.
