@@ -82,6 +82,7 @@ Decrease, "LAUNCH", "Decrease value", 4, ArrowLeft, 0;
 Increase, "LAUNCH", "Increase value", 4, ArrowRight, 0;
 Pause, "GAMEPLAY", "Pause / resume", 40, Escape, 0;
 Retry, "GAMEPLAY", "Retry", 40, R, 0;
+Leaderboard, "GAMEPLAY", "Show or hide the leaderboard", 8, Tab, 0;
 Above, "PAUSE MENU", "Previous", 32, ArrowUp, 0;
 Below, "PAUSE MENU", "Next", 32, ArrowDown, 0;
 Choose, "PAUSE MENU", "Confirm", 32, Enter, 0;
@@ -222,6 +223,7 @@ impl Command {
                 | Self::PreviousTrack
                 | Self::PauseTrack
                 | Self::NextTrack
+                | Self::Leaderboard
         ) {
             for flags in [chord.1, 2, 1, 3, 4, 5, 6, 7] {
                 chord.1 = flags;

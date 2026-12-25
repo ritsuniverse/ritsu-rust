@@ -16,7 +16,7 @@ use crate::{
 };
 use egui::{Align2, Color32, Context, Id, Key, Painter, Rect, Ui, pos2, vec2};
 use ritsu_contracts::{
-    Action, MapInfo, Settings,
+    MapInfo, Settings,
     profiles::PlayConfig,
     run::{Before, Clicks},
 };
@@ -64,7 +64,6 @@ pub struct Response {
     pub paused: bool,
     pub settings: bool,
     pub visual_hover: bool,
-    pub action: Action,
 }
 
 /// Height of each part of the column in the middle.
@@ -154,10 +153,7 @@ impl Client {
             }
             let mut side = ui.new_child(egui::UiBuilder::new().max_rect(panel));
             side.multiply_opacity(sides);
-            let host = &self.settings.host;
-            let names = crate::settings::skin::names(host);
             let quick = Quick {
-                skins: Some((&names, crate::settings::skin::current(host))),
                 offset: (!page.replay).then_some(Offset {
                     value: offset,
                     clicks: page.clicks,
@@ -170,11 +166,6 @@ impl Client {
             let set = quick.show(&mut side, id.with("quick"), panel, u);
             answer.visual_hover = set.visual;
             answer.paused |= set.busy;
-            if let Some(row) = set.skin
-                && let Some(path) = crate::settings::skin::path(host, row)
-            {
-                answer.action = Action::Skin(path);
-            }
         }
         if tucked > 0. {
             let strip = Rect::from_min_max(

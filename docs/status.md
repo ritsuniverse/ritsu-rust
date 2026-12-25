@@ -15,10 +15,12 @@
 - Réglages : Écrans › Avant une partie, Pendant une partie, Résultats.
 - Corrigé au passage : le bouton des réglages du replay recouvrait les PP.
 - Captures avec `--self-test-play` : Vulkan 1920 × 1080 en anglais, DX11 1024 × 768 en français, comparées à l’aperçu. Médiane sous 4 ms par image (RTX 3060 portable). Une machine y joue une map avec des erreurs, sans son.
-- Jamais joué à la main. Les PP de l’analyse par compétence sont une répartition des totaux de rosu-pp.
+- Validé par Nathan en jeu le 25 décembre 2026, avec ses retours : curseur du skin qui suit la souris à la reprise, choix du skin retiré des réglages rapides, classement compact, complet ou masqué avec Tab (`Command::Leaderboard`), menu d’échec après 1 s au lieu de 2,5 s (`FALL`).
+- Corrigé : une page des réglages pouvait bouger d’une ligne en changeant la taille de la fenêtre.
+- Les PP de l’analyse par compétence sont une répartition des totaux de rosu-pp.
 - Reste sur l’ancien rendu : barre du replay, résultats en Taiko, Catch et Mania, et résultats dont les panneaux ont été déplacés dans l’Interface Workshop.
 - Pas encore là : autres dispositions du HUD et des résultats et leur édition (4.7), storyboard et skin de la map dans les réglages rapides, bouton Capture d’écran, replay d’un échec à regarder sans passer par le fichier.
-- 1066 tests réussis, 15 ignorés, Clippy strict et format validés.
+- 1069 tests réussis, 16 ignorés, Clippy strict et format validés, avec les ajouts Twitch de Codex présents dans le dossier.
 
 ## 4.3 bis · Réglages · 25 décembre 2026
 

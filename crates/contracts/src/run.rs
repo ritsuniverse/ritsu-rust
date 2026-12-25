@@ -16,10 +16,12 @@ pub enum Before {
 /// The scores listed during a play.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Board {
+    /// Folded while playing, open in breaks.
     #[default]
-    All,
-    /// Only the next one to pass.
-    Next,
+    #[serde(alias = "All", alias = "Next")]
+    Compact,
+    /// Always open.
+    Full,
     Hidden,
 }
 /// When the distance to the best score shows.
@@ -74,7 +76,7 @@ impl Default for Look {
             before: Before::Score,
             quick_edge: false,
             start_key: false,
-            board: Board::All,
+            board: Board::Compact,
             pace: Pace::Breaks,
             break_details: true,
             pause_details: true,
@@ -315,6 +317,14 @@ mod tests {
         assert_eq!(old.play, Look::default());
         assert!(old.play.break_details && old.play.pause_details && old.play.next_up);
         assert!(!old.play.quick_edge && !old.play.start_key && !old.play.last_attempt);
+    }
+
+    #[test]
+    fn the_board_reads_the_modes_it_had_before() {
+        for old in ["All", "Next"] {
+            let look: Look = serde_json::from_str(&format!("{{\"board\":\"{old}\"}}")).unwrap();
+            assert_eq!(look.board, Board::Compact);
+        }
     }
 
     #[test]

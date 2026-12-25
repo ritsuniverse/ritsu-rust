@@ -564,6 +564,22 @@ mod tests {
     }
 
     #[test]
+    fn tab_hides_the_board_and_brings_it_back() {
+        use ritsu_contracts::run::Board;
+        let (_dir, mut app) = app();
+        app.settings.play.board = Board::Full;
+        app.flip_board();
+        assert_eq!(app.settings.play.board, Board::Hidden);
+        app.flip_board();
+        assert_eq!(app.settings.play.board, Board::Full);
+        // Hidden in the settings: the usual one comes.
+        app.settings.play.board = Board::Hidden;
+        app.board = Board::default();
+        app.flip_board();
+        assert_eq!(app.settings.play.board, Board::Compact);
+    }
+
+    #[test]
     fn a_pause_waits_for_one_second_of_play() {
         let mut track = Track::default();
         assert!(track.may_pause(0.));

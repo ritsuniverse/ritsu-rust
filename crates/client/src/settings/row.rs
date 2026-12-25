@@ -94,9 +94,11 @@ pub(super) fn shape(
     ctx: &Context,
     item: &'static Item,
     width: f32,
-    u: f32,
     alone: bool,
 ) -> Shape {
+    // Letters round differently at each size: the lines are cut at this one, so
+    // that another window size never moves the page.
+    let u = 10.;
     let inner = width - 2. * PAD;
     let asking = host.asking == Some(item.key);
     let place = match &item.kind {

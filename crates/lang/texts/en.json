@@ -1336,7 +1336,7 @@
       "note": "Without time to get ready."
     },
     "later_gameplay": {
-      "words": "Score display mode, star fountains, beatmap skins, storyboard and video, in-game leaderboard, hold for menu button, health bar when you cannot fail, disabling the Windows key, first object visibility with mods."
+      "words": "Score display mode, star fountains, beatmap skins, storyboard and video, button to hold for the menu, health bar when you cannot fail, disabling the Windows key, first object visibility with mods."
     },
     "snake_in": {
       "name": "Snaking in sliders"
@@ -1565,10 +1565,11 @@
       "name": "Wait for a key before starting"
     },
     "board": {
-      "name": "Scores listed",
-      "words": "leaderboard",
-      "all": "All",
-      "next": "Next one only",
+      "name": "In-game leaderboard",
+      "note": "Tab shows or hides it while playing.",
+      "words": "leaderboard scores",
+      "compact": "Compact",
+      "full": "Full",
       "hidden": "Hidden"
     },
     "pace": {
@@ -1927,6 +1928,7 @@
     "Increase": "Increase value",
     "Pause": "Pause / resume",
     "Retry": "Retry",
+    "Leaderboard": "Show or hide the leaderboard",
     "Above": "Previous",
     "Below": "Next",
     "Choose": "Confirm",
@@ -1987,7 +1989,6 @@
   "play": {
     "you": "You",
     "pace": "Against your best",
-    "to_pass": "{n} more to pass",
     "progress": "Current progress",
     "grade": "Grade",
     "misses": "Misses",

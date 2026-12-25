@@ -125,7 +125,6 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
             let area = Rect::from_min_size(origin + vec2(10., 98.) * s, vec2(345., 546.) * s);
             let quick = crate::quick::Quick {
                 settings: &mut draft,
-                skins: None,
                 offset: None,
                 input: false,
             };

@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select et l’écran des mods (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select, l’écran des mods, puis le lancement, le HUD, la pause et les résultats (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
 
 ## Ranger le code
 
@@ -279,6 +279,18 @@ Un choix répété pendant qu’une liste se recalcule doit compter à chaque fo
 - Interrupteur dans une ligne qui dit déjà son nom : `Switch::bare()`, dans un rectangle de 4,8 × 2,2 unités.
 - Dans une capture, ne rien connecter : `twitch.staged` coupe le chat et montre des demandes inventées.
 
+## Autour d’une partie : lancement, HUD, pause, résultats
+
+| Besoin | Où | À savoir |
+| --- | --- | --- |
+| Donnée d’une partie en cours ou finie | `Run`, `Live`, `Review` dans [run.rs](../../../../crates/contracts/src/run.rs) | desktop les remplit dans son [run.rs](../../../../crates/desktop/src/run.rs), l’écran ne fait que lire |
+| Erreurs d’un replay | [review.rs](../../../../crates/core/src/review.rs) | Calculées sur un fil à part. Tant qu’elles manquent, l’écran le dit, il n’invente rien |
+| Dessiner par-dessus le HUD | `Extras` dans [extras.rs](../../../../crates/client/src/gameplay/extras.rs) | Reste sous le curseur du skin. Un calque egui passerait au-dessus |
+| Faire bouger le curseur quand le temps est arrêté | `Extras::back` et `App::pointed` | Passer par `live::convert`, sinon la sensibilité est oubliée. Pas de traînée, elle ne s’effacerait pas |
+| Réglage changé pendant une pause | `Action::Quick` | Appliqué tout de suite, écrit sur le disque hors d’une partie |
+| Boutons du bas | [footer.rs](../../../../crates/client/src/footer.rs) | `strong` pour la suite, `open` pour un panneau ouvert |
+| Capturer toute la chaîne | `--self-test-play` | Une machine joue avec des erreurs. La pause sans le focus y est coupée |
+
 ## Réglages : ajouter une ligne
 
 Tout part de [tree.rs](../../../../crates/client/src/settings/tree.rs). Une ligne y suffit pour la page, la recherche, Ctrl+K et la remise à zéro.
@@ -296,6 +308,7 @@ part!("cursor", &[
 4. Le test `every_setting_has_its_texts_in_every_language` signale un texte oublié, `everything_draws_at_every_size_and_changes_nothing` un texte coupé.
 
 - `Host.now` porte les valeurs en cours. Les modifier suffit, [keep.rs](../../../../crates/client/src/settings/keep.rs) enregistre. Une action passe par `host.ask(..)`, ou `host.leave(..)` si elle ferme les réglages : elle part après les réglages en attente.
+- Couper un texte en lignes à une taille fixe, comme `shape` dans [row.rs](../../../../crates/client/src/settings/row.rs) : l’arrondi des lettres change avec la fenêtre et déplacerait la page.
 - Ouvrir une page : `select_settings_category("audio")`, ou `open_setting(ctx, settings, "audio", "offset")` pour un réglage.
 - Une page plus haute que l’écran ne dessine que ses lignes proches, sinon Tab s’arrête à la dernière dessinée : garder une marge plus grande que le plus long texte (`BEYOND`).
 - Un fond cliquable prend `Sense::CLICK`, pas `Sense::click()`, qui s’ajoute au parcours de Tab.

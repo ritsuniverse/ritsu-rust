@@ -12,6 +12,9 @@ use std::f32::consts::TAU;
 mod preview;
 mod slider;
 pub use extras::Skip;
+
+/// Seconds between a failure and its menu: shorter than the 2.5 of osu!.
+pub const FALL: f32 = 1.;
 pub use slider::SliderMetrics;
 
 const WHITE: Color32 = Color32::WHITE;
@@ -75,7 +78,8 @@ impl Gameplay {
     /// For a seek, reset and replay earlier snapshots in order. Only the
     /// final snapshot goes to draw_view. Warmup never submits geometry.
     pub fn advance(&self, state: &mut GameplayState, screen: Rect, view: &GameplaySnapshot<'_>) {
-        state.advance(&self.skin, screen, view);
+        let still = self.extras.as_ref().is_some_and(|e| e.back.is_some());
+        state.advance(&self.skin, screen, view, still);
     }
 
     /// Prepare shared textures once before drawing all views in the frame.
@@ -144,7 +148,8 @@ impl GameplayState {
         &self.hud_items
     }
 
-    fn advance(&mut self, skin: &Skin, screen: Rect, view: &GameplaySnapshot<'_>) {
+    /// `still`: the play waits for the cursor, so no trail could fade.
+    fn advance(&mut self, skin: &Skin, screen: Rect, view: &GameplaySnapshot<'_>, still: bool) {
         if self.last_time.is_some_and(|last| view.time_ms < last) {
             self.reset();
         }
@@ -178,7 +183,7 @@ impl GameplayState {
         }
         if view.show_cursor {
             let field_scale = game_field(screen, view.settings).width() / 512.;
-            self.advance_cursor(skin, field_scale, view);
+            self.advance_cursor(skin, field_scale, view, still);
         }
         self.flashlight = if view.mods & mods::FL != 0 {
             Some(visibility::Flashlight::advance(
@@ -253,7 +258,7 @@ impl GameplayState {
             painter.rect_filled(
                 screen,
                 0,
-                Color32::from_black_alpha((178. * (t * 2.5 / 0.06).min(1.)) as u8),
+                Color32::from_black_alpha((178. * (t * FALL / 0.06).min(1.)) as u8),
             );
         }
         if view.settings.low_health_red && view.health < 0.3 {
@@ -524,6 +529,9 @@ impl GameplayState {
                 extras.draw(ctx, painter, screen, view);
             }
         }
+        if let Some(back) = assets.extras.as_ref().and_then(|e| e.back) {
+            back.draw(painter, screen, view.settings, view.cursor);
+        }
 
         let cursor_alpha = self.cursor_alpha.unwrap_or(1.);
         if view.show_cursor && cursor_alpha > 0.001 {
@@ -534,7 +542,13 @@ impl GameplayState {
         }
     }
 
-    fn advance_cursor(&mut self, skin: &Skin, field_scale: f32, view: &GameplaySnapshot<'_>) {
+    fn advance_cursor(
+        &mut self,
+        skin: &Skin,
+        field_scale: f32,
+        view: &GameplaySnapshot<'_>,
+        still: bool,
+    ) {
         while self
             .ripples
             .front()
@@ -551,7 +565,7 @@ impl GameplayState {
         // Sampling interpolated positions keeps the short trail continuous when the
         // frame rate is lower than the mouse report rate. Map time makes pause and
         // replay deterministic.
-        if view.settings.trail {
+        if view.settings.trail && !still {
             let (legacy_trail, disjoint, fade_duration) = trail_style(skin);
             while self
                 .trail

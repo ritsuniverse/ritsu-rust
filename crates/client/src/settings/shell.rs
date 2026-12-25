@@ -240,7 +240,7 @@ fn workshop(
                 ui.add_space(2. * u);
                 for item in find::of_the_workshop() {
                     let width = ui.available_width();
-                    let shape = row::shape(host, ui.ctx(), item, width / u, u, false);
+                    let shape = row::shape(host, ui.ctx(), item, width / u, false);
                     let (_, at) = ui.allocate_space(vec2(width, shape.height * u));
                     let look = row::Look {
                         u,

@@ -162,7 +162,6 @@ impl App {
         self.launch = Some(page);
         self.song_frame(ctx);
         page = self.launch.take().unwrap();
-        let replay = self.loader.pending_replay();
         if self.ui.settings_open() {
             ritsu_client::underlay(ctx, || self.launch_page(ctx, &mut page, false));
             let action = self.draw_layer(ctx, true);
@@ -182,7 +181,7 @@ impl App {
             self.launch = Some(page);
             return Ok(true);
         }
-        let mut response = self.launch_page(ctx, &mut page, true);
+        let response = self.launch_page(ctx, &mut page, true);
         self.ui.settings_transition(ctx);
         if response.back || response.mods || response.settings {
             page.save(self, audio)?;
@@ -194,18 +193,6 @@ impl App {
                 if response.mods {
                     self.ui.open_mods();
                 }
-            }
-            return Ok(true);
-        }
-        let action = std::mem::replace(&mut response.action, Action::None);
-        if !matches!(action, Action::None) {
-            // Another skin: what was loaded for the play is loaded again.
-            page.save(self, audio)?;
-            page.free = Some(Instant::now());
-            self.launch = Some(page);
-            self.command(action, audio)?;
-            if !self.loader.pending() {
-                self.start(audio, replay)?;
             }
             return Ok(true);
         }

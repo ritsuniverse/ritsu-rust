@@ -17,7 +17,7 @@ use ritsu_contracts::{
     run::{Board, Live, Pace, Run},
 };
 use ritsu_framework::ui::{Grid, Label, Panel, Region, colors::*, motion};
-use ritsu_lang::{fill, tr};
+use ritsu_lang::tr;
 use std::sync::Arc;
 
 pub(crate) const LABEL: Color32 = Color32::from_rgb(153, 221, 255);
@@ -91,6 +91,14 @@ impl Skip {
     }
 }
 
+/// The play waits for the cursor, or for the end of a countdown.
+#[derive(Clone, Copy)]
+pub(crate) struct Back {
+    /// Where it was, on the playfield.
+    pub at: [f32; 2],
+    pub elapsed: f32,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Extras {
     pub skip: Option<Skip>,
@@ -98,6 +106,8 @@ pub(crate) struct Extras {
     pub covered: bool,
     pub run: Arc<Run>,
     pub live: Live,
+    /// The place to take back after a pause.
+    pub back: Option<Back>,
     /// The counters of a skin replace the pp.
     pub skinned: bool,
 }
@@ -172,13 +182,12 @@ impl Extras {
         }
         if look.board != Board::Hidden && !view.replay {
             let before = view.time_ms < view.first_hit_ms - 1000.;
-            let open = Id::new("play-board");
-            let open = motion::toggle(
-                ctx,
-                open,
-                before || view.break_progress > 0. || self.covered,
-                0.3,
-            );
+            let calm = before || view.break_progress > 0. || self.covered;
+            // Open, it never covers the notes of a narrow window.
+            let field = crate::game_field(screen, view.settings);
+            let room = field.left() - screen.left() >= (5.1 + 31.6) * u;
+            let open = calm || look.board == Board::Full && room;
+            let open = motion::toggle(ctx, Id::new("play-board"), open, 0.3);
             self.board(ctx, painter, screen, u, view, open);
         }
         let mut right = screen.top() + 13.6 * u;
@@ -249,10 +258,6 @@ impl Extras {
         if rows.len() < 2 {
             return;
         }
-        let mine = rows.iter().position(|row| row.index.is_none()).unwrap();
-        let next = view.settings.play.board == Board::Next;
-        let first = if next { mine.saturating_sub(1) } else { 0 };
-        let shown = if next { 2 } else { ROWS };
         // Never over the notes of a narrow window.
         let field = crate::game_field(screen, view.settings);
         let left = screen.left() + 5.1 * u;
@@ -260,10 +265,10 @@ impl Extras {
             return;
         }
         let pitch = (4.62 + 0.2 * open) * u;
-        for (rank, row) in rows.iter().enumerate().skip(first).take(shown) {
+        for (rank, row) in rows.iter().enumerate().take(ROWS) {
             let own = row.index.is_none();
             let place = Id::new(("play-board", row.index));
-            let y = (rank - first) as f32;
+            let y = rank as f32;
             let y = motion::animate(ctx, place, y, y, 0.35, motion::out_quint);
             let width = if own {
                 9.5 + 22.1 * open
@@ -317,12 +322,6 @@ impl Extras {
             };
             let label = Label::new(1.35 * u, soft).weight(700).tabular();
             let y = area.top() + 3.3 * u;
-            if next && !own {
-                let more = thousands((row.points + 1).saturating_sub(view.stats.score));
-                let text = fill("play.to_pass", &[("n", &more)]);
-                label.at(&p, pos2(x, y), Align2::LEFT_CENTER, &text);
-                continue;
-            }
             let mut x = x;
             for text in [
                 thousands(row.points),
@@ -587,6 +586,7 @@ mod tests {
             run: Arc::new(run()),
             live,
             skip: None,
+            back: None,
             covered: false,
             skinned: false,
         };
@@ -624,16 +624,15 @@ mod tests {
     }
 
     #[test]
-    fn the_board_folds_while_playing_and_can_show_only_the_next_one() {
+    fn the_board_is_compact_full_or_hidden() {
         let mut settings = Settings::default();
         let playing = texts(&settings, Live::default(), 200, 9500., 0.);
         assert!(playing.contains(&"#4".into()) && !playing.contains(&"High".into()));
         let rest = texts(&settings, Live::default(), 200, 5000., 1.);
         assert!(rest.contains(&"High".into()) && rest.contains(&"900".into()));
-        settings.play.board = Board::Next;
-        let next = texts(&settings, Live::default(), 200, 5000., 1.);
-        assert!(next.contains(&"Mid".into()) && !next.contains(&"High".into()));
-        assert!(next.contains(&"301 more to pass".into()), "{next:?}");
+        settings.play.board = Board::Full;
+        let full = texts(&settings, Live::default(), 200, 9500., 0.);
+        assert!(full.contains(&"High".into()) && full.contains(&"900".into()));
         settings.play.board = Board::Hidden;
         let none = texts(&settings, Live::default(), 200, 5000., 1.);
         assert!(!none.contains(&"Mid".into()));

@@ -387,6 +387,32 @@ fn visibility_mods_render_with_approach_and_flashlight() {
 }
 
 #[test]
+fn the_cursor_moves_without_a_trail_while_the_play_waits() {
+    let ctx = Context::default();
+    set_renderer(&ctx, Some(Arc::new(Recorder::default())));
+    let mut game = Gameplay::default();
+    let (settings, stats) = (Settings::default(), Stats::default());
+    let mut trail = |back: Option<extras::Back>| {
+        game.extras = Some(extras::Extras {
+            back,
+            ..Default::default()
+        });
+        for x in 0..20 {
+            let mut view = snapshot(&settings, &stats, &[], 1000.);
+            view.cursor = [x as f32 * 20., 100.];
+            let _ = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+        }
+        game.player.trail.len()
+    };
+    assert!(trail(None) > 0);
+    let back = extras::Back {
+        at: [100., 100.],
+        elapsed: 1.,
+    };
+    assert_eq!(trail(Some(back)), 0);
+}
+
+#[test]
 fn cinema_only_renders_the_background() {
     let ctx = Context::default();
     let recorder = Arc::new(Recorder::default());

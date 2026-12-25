@@ -173,7 +173,7 @@ impl Page {
     }
 
     /// Everything that shows, with its place from the top of the page.
-    fn lines(&self, host: &Host, ctx: &egui::Context, u: f32) -> Vec<Line> {
+    fn lines(&self, host: &Host, ctx: &egui::Context) -> Vec<Line> {
         let mut lines = vec![];
         let mut y = 0.;
         let mut push = |what, before: f32, height: f32| {
@@ -213,7 +213,7 @@ impl Page {
                 }
                 for (item, alone) in items {
                     let width = PANE_WIDTH - indent(item);
-                    let shape = row::shape(host, ctx, item, width, u, alone);
+                    let shape = row::shape(host, ctx, item, width, alone);
                     let height = shape.height;
                     if height > 0. {
                         lines.push(push(What::Item(item, shape), 0., height));
@@ -255,7 +255,7 @@ impl Page {
         if let Some(part) = part {
             self.unfold(part, now);
         }
-        let lines = self.lines(host, ui.ctx(), u);
+        let lines = self.lines(host, ui.ctx());
         let mut height = lines.last().map_or(0., |line| line.top + line.height) + 3.;
         let last = lines.iter().rev();
         let last = last.filter_map(|line| match line.what {

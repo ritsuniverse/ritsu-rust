@@ -759,7 +759,7 @@ pub(super) static ALL: &[Category] = &[
             switch!("start_key", play.start_key),
         ]),
         part!("during", &[
-            pick!("board", play.board, [Board::All => "all", Board::Next => "next", Board::Hidden => "hidden"])
+            pick!("board", play.board, [Board::Compact => "compact", Board::Full => "full", Board::Hidden => "hidden"])
                 .needs("hud", |h| h.now.show_hud).on(Seen::Play),
             pick!("pace", play.pace, [Pace::Breaks => "breaks", Pace::Always => "always", Pace::Never => "never"])
                 .needs("hud", |h| h.now.show_hud).on(Seen::Play),

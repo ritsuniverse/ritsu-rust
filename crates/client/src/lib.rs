@@ -50,7 +50,7 @@ mod gameplay;
 pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
-pub use gameplay::{Gameplay, GameplayState, Skip, SliderMetrics};
+pub use gameplay::{FALL, Gameplay, GameplayState, Skip, SliderMetrics};
 pub use skin::{
     Component, ComponentData, ComponentEdits, LinkedSkin, Provider, SkinArchive, SkinOptions,
     SkinReport, skin_name,
@@ -138,6 +138,7 @@ pub struct Client {
     run: std::sync::Arc<ritsu_contracts::run::Run>,
     live: ritsu_contracts::run::Live,
     skip: Option<Skip>,
+    back: Option<gameplay::extras::Back>,
     /// Of the last finished play of this difficulty.
     clicks: Option<ritsu_contracts::run::Clicks>,
     review: Option<std::sync::Arc<ritsu_contracts::run::Review>>,
@@ -753,6 +754,7 @@ impl Client {
                     live: self.live,
                     skinned: self.game.skin.active,
                     covered: view.screen == Screen::Paused && !view.replay,
+                    back: self.back.take(),
                     skip: self.skip.filter(|_| view.screen == Screen::Playing),
                 });
                 self.game

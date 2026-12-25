@@ -3,7 +3,7 @@
 //! Copyright (c) ppy Pty Ltd <contact@ppy.sh>. MIT licence.
 use crate::{
     Client,
-    gameplay::extras::{UP, progress_graph, signed},
+    gameplay::extras::{Back, UP, progress_graph, signed},
     quick::{Offset, Quick},
     song_select::modern::{
         draw::{SOFT, white},
@@ -251,36 +251,55 @@ impl Client {
     /// Before the play goes on, at the place of the cursor. True once the
     /// player is ready.
     pub fn resume(
-        &self,
+        &mut self,
         ctx: &Context,
         settings: &Settings,
+        back: [f32; 2],
         cursor: [f32; 2],
         elapsed: f32,
     ) -> bool {
-        let screen = ctx.screen_rect();
-        let u = Grid::new(screen).unit;
-        let p = crate::screen_overlay(ctx);
         ctx.request_repaint();
+        self.back = Some(Back { at: back, elapsed });
         if settings.play.resume == Resume::Countdown {
-            return countdown(&p, screen, u, elapsed);
+            return elapsed >= COUNTDOWN;
         }
-        ctx.set_cursor_icon(egui::CursorIcon::Default);
-        let field = crate::game_field(screen, settings);
-        let scale = field.width() / 512.;
-        let at = field.min + Vec2::from(cursor) * scale;
-        let at = at.clamp(
-            screen.min + Vec2::splat(2. * u),
-            screen.max - Vec2::splat(2. * u),
-        );
-        let radius = (14. * scale * settings.cursor_scale).max(1.6 * u);
-        let over = ctx
-            .pointer_latest_pos()
-            .is_some_and(|pointer| pointer.distance(at) <= radius);
-        let beat = 0.5 + 0.5 * (elapsed * 5.).sin();
+        // The cursor of the game, which moves faster or slower than the pointer.
+        let (at, radius, field) = target(ctx.screen_rect(), settings, back);
+        let cursor = field.min + Vec2::from(cursor) * field.width() / 512.;
+        cursor.distance(at) <= radius
+            && ctx.input(|i| i.pointer.primary_pressed() || tapped(i, settings.keys))
+    }
+}
+
+/// Middle and size of the place to click, inside the window, and the playfield.
+fn target(screen: Rect, settings: &Settings, back: [f32; 2]) -> (Pos2, f32, Rect) {
+    let u = Grid::new(screen).unit;
+    let field = crate::game_field(screen, settings);
+    let scale = field.width() / 512.;
+    let at = field.min + Vec2::from(back) * scale;
+    let edge = Vec2::splat(2. * u);
+    let at = at.clamp(screen.min + edge, screen.max - edge);
+    (
+        at,
+        (14. * scale * settings.cursor_scale).max(1.6 * u),
+        field,
+    )
+}
+
+impl Back {
+    /// Under the cursor of the game.
+    pub fn draw(self, p: &Painter, screen: Rect, settings: &Settings, cursor: [f32; 2]) {
+        let u = Grid::new(screen).unit;
+        if settings.play.resume == Resume::Countdown {
+            return countdown(p, screen, u, self.elapsed);
+        }
+        let (at, radius, field) = target(screen, settings, self.at);
+        let cursor = field.min + Vec2::from(cursor) * field.width() / 512.;
+        let beat = 0.5 + 0.5 * (self.elapsed * 5.).sin();
         let orange = Color32::from_rgb(255, 153, 51);
         let halo = radius * (1.25 + 0.3 * beat);
         p.circle_filled(at, halo, orange.gamma_multiply(0.28));
-        let face = if over {
+        let face = if cursor.distance(at) <= radius {
             orange.lerp_to_gamma(Color32::WHITE, 0.3)
         } else {
             orange
@@ -290,8 +309,7 @@ impl Client {
         let label = Label::new(2.6 * u, TEXT)
             .bold()
             .shadow(vec2(0., 0.2 * u), Color32::from_black_alpha(160));
-        label.at(&p, top, Align2::CENTER_CENTER, tr("pause.resume"));
-        over && ctx.input(|i| i.pointer.primary_pressed() || tapped(i, settings.keys))
+        label.at(p, top, Align2::CENTER_CENTER, tr("pause.resume"));
     }
 }
 
@@ -312,13 +330,14 @@ fn tapped(input: &egui::InputState, keys: [u16; 2]) -> bool {
     })
 }
 
+const COUNTDOWN: f32 = 2.2;
+
 /// Three, two, one, as in DelayedResumeOverlay.
-fn countdown(p: &Painter, screen: Rect, u: f32, elapsed: f32) -> bool {
-    const WHOLE: f32 = 2.;
-    let at = ((elapsed - 0.2) / WHOLE).max(0.);
+fn countdown(p: &Painter, screen: Rect, u: f32, elapsed: f32) {
+    let at = ((elapsed - 0.2) / (COUNTDOWN - 0.2)).max(0.);
     let left = 3 - (at * 3.) as i32;
     if at >= 1. {
-        return true;
+        return;
     }
     let c = screen.center();
     p.circle_filled(c, 9. * u, BACKGROUND.gamma_multiply(0.7));
@@ -333,7 +352,6 @@ fn countdown(p: &Painter, screen: Rect, u: f32, elapsed: f32) -> bool {
     p.add(Shape::line(ring, Stroke::new(0.8 * u, PINK)));
     let label = Label::new(8. * u, TEXT).bold().tabular();
     label.at(p, c, Align2::CENTER_CENTER, &left.to_string());
-    false
 }
 
 /// For the modes that keep their own numbers: `info` is one line for each.
@@ -689,12 +707,9 @@ impl Client {
     ) {
         let mut draft = settings.clone();
         let mut offset = settings.map_offset_ms;
-        let host = &self.settings.host;
-        let names = crate::settings::skin::names(host);
         let mut side = ui.new_child(UiBuilder::new().max_rect(place));
         let quick = Quick {
             settings: &mut draft,
-            skins: Some((&names, crate::settings::skin::current(host))),
             offset: Some(Offset {
                 value: &mut offset,
                 clicks: self.clicks.as_ref(),
@@ -703,13 +718,8 @@ impl Client {
             }),
             input: true,
         };
-        let answer = quick.show(&mut side, id.with("quick"), place, u);
-        if let Some(path) = answer
-            .skin
-            .and_then(|row| crate::settings::skin::path(host, row))
-        {
-            *action = Action::Skin(path);
-        } else if draft != *settings {
+        quick.show(&mut side, id.with("quick"), place, u);
+        if draft != *settings {
             *action = Action::Quick(draft);
         }
     }
@@ -909,13 +919,14 @@ mod tests {
     #[test]
     fn the_play_goes_on_from_the_place_of_the_cursor() {
         let ctx = Context::default();
-        let client = Client::default();
+        let mut client = Client::default();
         let mut settings = Settings::default();
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(1920., 1080.));
         let field = crate::game_field(screen, &settings);
         let place = field.min + vec2(100., 200.) * field.width() / 512.;
-        let press = |settings: &Settings, pos, elapsed| {
+        let mut press = |settings: &Settings, pos: Pos2, elapsed| {
             let mut ready = false;
+            let cursor = ((pos - field.min) * 512. / field.width()).into();
             let button = |pressed| egui::Event::PointerButton {
                 pos,
                 button: egui::PointerButton::Primary,
@@ -933,7 +944,7 @@ mod tests {
                     ..Default::default()
                 };
                 let _ = ctx.run(input, |ctx| {
-                    ready |= client.resume(ctx, settings, [100., 200.], elapsed);
+                    ready |= client.resume(ctx, settings, [100., 200.], cursor, elapsed);
                 });
             }
             ready

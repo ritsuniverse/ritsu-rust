@@ -7,7 +7,7 @@ use ritsu_framework::ui::{
     Label, Panel, Region,
     colors::*,
     drawing,
-    kit::{Button, Kind, Scroll, Select, Slider, Switch},
+    kit::{Button, Kind, Scroll, Slider, Switch},
     motion, press_with,
 };
 use ritsu_lang::{fill, tr};
@@ -29,15 +29,12 @@ pub(crate) struct Offset<'a> {
 
 pub(crate) struct Quick<'a> {
     pub settings: &'a mut Settings,
-    /// Names, and the one in use.
-    pub skins: Option<(&'a [String], usize)>,
     pub offset: Option<Offset<'a>>,
     pub input: bool,
 }
 
 #[derive(Default)]
 pub(crate) struct Answer {
-    pub skin: Option<usize>,
     /// The pointer is on what changes the picture.
     pub visual: bool,
     /// Something is being set.
@@ -73,10 +70,7 @@ fn note_lines(ui: &Ui, u: f32, width: f32, offset: &Offset) -> Vec<String> {
 impl Quick<'_> {
     fn height(&self, ui: &Ui, group: Group, u: f32, width: f32) -> f32 {
         let rows = match group {
-            Group::Visual => {
-                let skin = if self.skins.is_some() { 4.6 } else { 0. };
-                skin + 5. * 3. + 3.9
-            }
+            Group::Visual => 5. * 3. + 3.9,
             Group::Audio => {
                 let offset = self.offset.as_ref().map_or(0., |offset| {
                     let lines = note_lines(ui, u, width - 2. * PAD * u, offset).len();
@@ -136,7 +130,7 @@ impl Quick<'_> {
             ui.set_clip_rect(clip.intersect(face));
             let rows = face.with_min_y(face.top() + HEAD * u);
             match group {
-                Group::Visual => self.visual(&mut ui, id, rows, u, &mut answer),
+                Group::Visual => self.visual(&mut ui, id, rows, u),
                 Group::Audio => self.audio(&mut ui, id, rows, u),
                 Group::Input => {
                     let row = rows.with_max_y(rows.top() + 3.9 * u);
@@ -148,7 +142,7 @@ impl Quick<'_> {
         scroll.save(ui, id);
         let held = ctx.input(|i| i.pointer.any_down());
         let focus = ctx.memory(|m| m.focused()).is_some() && ritsu_framework::ui::keyboard(&ctx);
-        answer.busy = ui.rect_contains_pointer(area) && held || focus || Select::is_open(&ctx);
+        answer.busy = ui.rect_contains_pointer(area) && held || focus;
         answer
     }
 
@@ -173,27 +167,8 @@ impl Quick<'_> {
         hit.ring(p, shape, area, u);
     }
 
-    fn visual(&mut self, ui: &mut Ui, id: Id, rows: Rect, u: f32, answer: &mut Answer) {
+    fn visual(&mut self, ui: &mut Ui, id: Id, rows: Rect, u: f32) {
         let mut y = rows.top();
-        if let Some((names, current)) = self.skins {
-            let row = Rect::from_min_size(pos2(rows.left(), y), vec2(rows.width(), 4.2 * u));
-            let inner = Region::new(row).pad_xy(PAD * u, 0.);
-            let name = Label::new(1.6 * u, TEXT).paint(
-                ui.painter(),
-                inner,
-                Align2::LEFT_CENTER,
-                tr("set.part.skin.name"),
-            );
-            let left = (inner.rect.right() - 20. * u).max(name.right() + u);
-            let field = inner.rect.with_min_x(left).shrink2(vec2(0., 0.4 * u));
-            let names: Vec<_> = names.iter().map(String::as_str).collect();
-            let mut row = current;
-            let list = Select::new(&names).search(tr("set.skin.search"), tr("set.skin.none"));
-            if list.show(ui, id.with("skin"), field, u, &mut row) && row != current {
-                answer.skin = Some(row);
-            }
-            y += 4.6 * u;
-        }
         let usual = Settings::default();
         let s = &mut *self.settings;
         let row = |y: f32, height: f32| {

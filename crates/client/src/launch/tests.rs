@@ -2,7 +2,7 @@ use super::*;
 use crate::song_select::tests::fixture_map;
 use egui::{Event, Modifiers, PointerButton, Pos2, RawInput};
 use ritsu_contracts::{
-    Difficulty, SkinChoice,
+    Difficulty,
     song_select::{Insight, Score, Song},
 };
 use ritsu_framework::ui::Painted;
@@ -254,22 +254,6 @@ fn keys_and_buttons_start_go_back_and_open_the_mods() {
     p.frame(vec![]);
     p.frame(vec![]);
     assert!(!p.press(Key::F1).mods);
-}
-
-#[test]
-fn another_skin_is_asked_for() {
-    let mut p = Player::new();
-    p.client.settings.host.skins = vec![SkinChoice {
-        path: "white".into(),
-        name: "White".into(),
-        active: false,
-        pinned: false,
-        lazer: false,
-    }];
-    p.click(quick("skin"));
-    p.press(Key::ArrowDown);
-    let chosen = p.press(Key::Enter);
-    assert!(matches!(chosen.action, Action::Skin(Some(path)) if path.ends_with("white")));
 }
 
 #[test]

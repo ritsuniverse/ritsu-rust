@@ -143,6 +143,8 @@ struct App {
     replay_options: Option<Settings>,
     /// Changed during a pause, not written yet.
     unsaved: bool,
+    /// The scores of the play, once they are shown again.
+    board: ritsu_contracts::run::Board,
     normal_speed: Option<f64>,
     error: Option<String>,
 }
@@ -285,6 +287,7 @@ impl App {
             pause_held_since: None,
             replay_options: None,
             unsaved: false,
+            board: Default::default(),
             normal_speed: None,
             error,
         })
@@ -686,6 +689,25 @@ impl App {
         }
         Ok(())
     }
+    /// Where the pointer puts the cursor of the game.
+    fn pointed(&self, ctx: &Context) -> [f32; 2] {
+        ctx.input(|i| i.pointer.latest_pos())
+            .map_or(self.game.input.pos, |pos| {
+                let field = ritsu_client::game_field(ctx.screen_rect(), &self.settings);
+                live::convert([pos.x, pos.y], field, self.settings.sensitivity)
+            })
+    }
+    /// Hides the scores of the play, or shows them as before.
+    fn flip_board(&mut self) {
+        use ritsu_contracts::run::Board;
+        let board = &mut self.settings.play.board;
+        if *board == Board::Hidden {
+            *board = self.board;
+        } else {
+            self.board = std::mem::replace(board, Board::Hidden);
+        }
+        self.unsaved = true;
+    }
     /// Notes are waiting: the player first takes the cursor back.
     fn wanted_back(&self) -> bool {
         let ms = self.game.input.ms;
@@ -928,7 +950,7 @@ impl App {
             retries: self.retries,
             failure_progress: self
                 .failure
-                .map(|t| (t.elapsed().as_secs_f32() / 2.5).min(1.))
+                .map(|t| (t.elapsed().as_secs_f32() / ritsu_client::FALL).min(1.))
                 .or_else(|| {
                     (self.screen == Screen::Paused
                         && self.game.health.failed
@@ -966,19 +988,12 @@ impl App {
             preempt_ms: self.chart.as_ref().map_or(1200., |c| c.preempt),
             radius: self.chart.as_ref().map_or(32., |c| c.radius),
             // The lead-in is drawn before the simulation starts consuming raw input.
-            cursor: if self.screen == Screen::Playing
-                && self.playback.is_none()
-                && (self.loader.armed || self.loader.display.is_some())
+            cursor: if self.playback.is_none()
+                && (self.resuming.is_some()
+                    || self.screen == Screen::Playing
+                        && (self.loader.armed || self.loader.display.is_some()))
             {
-                ctx.input(|i| i.pointer.latest_pos())
-                    .map(|pos| {
-                        live::convert(
-                            [pos.x, pos.y],
-                            ritsu_client::game_field(ctx.screen_rect(), &self.settings),
-                            self.settings.sensitivity,
-                        )
-                    })
-                    .unwrap_or(self.game.input.pos)
+                self.pointed(ctx)
             } else {
                 self.game.input.pos
             },
@@ -1375,10 +1390,11 @@ impl App {
             if ctx.input(|i| !i.focused || Cmd::Pause.binding(&self.settings).pressed(i)) {
                 self.resuming = None;
             } else if self.wanted_back() {
-                let _ = self.draw(ctx);
                 let after = since.elapsed().as_secs_f32();
-                let cursor = self.game.input.pos;
-                if self.ui.resume(ctx, &self.settings, cursor, after) {
+                let (back, cursor) = (self.game.input.pos, self.pointed(ctx));
+                let ready = self.ui.resume(ctx, &self.settings, back, cursor, after);
+                let _ = self.draw(ctx);
+                if ready {
                     self.resuming = None;
                     if let Err(e) = self.command(Action::Resume, audio) {
                         self.load_error(audio, e);
@@ -1398,7 +1414,7 @@ impl App {
             }
         }
         if let Some(since) = self.failure {
-            let t = since.elapsed().as_secs_f32() / 2.5;
+            let t = since.elapsed().as_secs_f32() / ritsu_client::FALL;
             if t >= 1. || !ctx.input(|i| i.focused) {
                 audio.stop();
                 self.failure = None;
@@ -1413,7 +1429,9 @@ impl App {
         {
             self.ui.open_settings(&self.settings);
         }
-        if self.unsaved && !ctx.input(|i| i.pointer.any_down()) {
+        // Never written in the middle of a play.
+        let playing = self.screen == Screen::Playing;
+        if self.unsaved && !playing && !ctx.input(|i| i.pointer.any_down()) {
             self.unsaved = false;
             if let Err(e) = settings::save(&self.lib.dir, &self.settings, &self.settings) {
                 self.ui.warn(e);
@@ -1444,6 +1462,9 @@ impl App {
                 self.advance(ctx, audio);
             }
         } else if self.screen == Screen::Playing {
+            if Cmd::Leaderboard.once(ctx) {
+                self.flip_board();
+            }
             if self.bot.is_none() && audio.gameplay_input_focus_lost()
                 || settings::pause_requested(ctx, &self.settings, &mut self.pause_held_since)
                     && self.track.may_pause(self.game.input.ms)

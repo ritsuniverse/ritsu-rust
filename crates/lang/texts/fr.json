@@ -1336,7 +1336,7 @@
       "note": "Sans temps pour te préparer."
     },
     "later_gameplay": {
-      "words": "Affichage du score, fontaines d’étoiles, skins des maps, storyboard et vidéo, classement en jeu, bouton maintenir pour le menu, barre de vie quand tu ne peux pas perdre, blocage de la touche Windows, visibilité du premier objet avec des mods."
+      "words": "Affichage du score, fontaines d’étoiles, skins des maps, storyboard et vidéo, bouton maintenir pour le menu, barre de vie quand tu ne peux pas perdre, blocage de la touche Windows, visibilité du premier objet avec des mods."
     },
     "snake_in": {
       "name": "Sliders qui se dessinent"
@@ -1565,11 +1565,12 @@
       "name": "Attendre une touche avant de commencer"
     },
     "board": {
-      "name": "Scores affichés",
-      "words": "classement",
-      "all": "Tous",
-      "next": "Le prochain",
-      "hidden": "Aucun"
+      "name": "Classement en jeu",
+      "note": "Tab l’affiche ou le masque pendant la partie.",
+      "words": "classement scores leaderboard",
+      "compact": "Compact",
+      "full": "Complet",
+      "hidden": "Masqué"
     },
     "pace": {
       "name": "Écart avec ton record",
@@ -1927,6 +1928,7 @@
     "Increase": "Monter la valeur",
     "Pause": "Pause / reprise",
     "Retry": "Recommencer",
+    "Leaderboard": "Afficher ou masquer le classement",
     "Above": "Précédent",
     "Below": "Suivant",
     "Choose": "Confirmer",
@@ -1987,7 +1989,6 @@
   "play": {
     "you": "Toi",
     "pace": "Face à ton meilleur score",
-    "to_pass": "encore {n} à dépasser",
     "progress": "Où tu en es",
     "grade": "Rang",
     "misses": "Ratés",
