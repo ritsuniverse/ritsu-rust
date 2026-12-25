@@ -8,7 +8,7 @@
 
 - Lancement (`launch.rs`) : map, étoiles avec les mods, record à battre ou courbe, réglages rapides à droite, offset proposé d’après la dernière partie. Le pointeur posé sur un réglage retient le départ. L’image de la map reste la même jusqu’au jeu.
 - HUD Argon (`gameplay/hud/argon.rs`, `gameplay/extras.rs`) : placement de l’aperçu, PP en direct, classement local, écart avec le replay du record, breaks avec leur bilan, bouton Passer. Un break se passe avec deux appuis sur Espace.
-- Pause et échec (`intermission.rs`) : essais, progression, courbe, essais précédents, raison de l’échec, replay d’un échec enregistrable. Chaque pause retire 7 % des PP affichés, comme dans le client C#. La reprise attend que le curseur revienne à sa place, ou compte à rebours.
+- Pause et échec (`intermission.rs`) : essais, progression, courbe, essais précédents, raison de l’échec, replay d’un échec enregistrable. Option Jeu › Pauses, coupée par défaut : chaque pause retire 7 % des PP affichés. Le profil garde les PP entiers. La reprise attend que le curseur revienne à sa place, ou compte à rebours.
 - Résultats en osu! (`results/modern.rs`, `ring.rs`, `timeline.rs`) : comparaison avec le record ou le dernier essai, dix rangs, ce qui manque pour le suivant, frise des erreurs. Cliquer sur la frise lance le replay deux secondes avant l’erreur, sans écran d’attente (`Action::WatchFrom`).
 - Analyse (`results/analysis.rs`) : causes des erreurs, gros plan avec le chemin du curseur, courbes de la partie, timing, position des clics, détail des PP. Tout vient de `core/src/review.rs`, qui rejoue les entrées sur un thread. Rien n’est affiché sans replay.
 - Regarder le replay de la partie qu’on vient de finir garde sa comparaison et sa place dans la file (`Run::again`).

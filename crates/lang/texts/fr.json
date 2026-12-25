@@ -1314,6 +1314,11 @@
     "hold_pause": {
       "name": "Maintenir la touche pour la pause"
     },
+    "pause_penalty": {
+      "name": "Les pauses font baisser les pp",
+      "note": "Chaque pause retire 7 % des pp affichés dans le menu de pause et les résultats. Ton profil ne change pas.",
+      "words": "pénalité performance"
+    },
     "confirm": {
       "name": "Confirmer après une longue partie",
       "note": "Avant de recommencer ou de quitter."

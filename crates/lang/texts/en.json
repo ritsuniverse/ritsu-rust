@@ -1314,6 +1314,11 @@
     "hold_pause": {
       "name": "Hold the key to pause"
     },
+    "pause_penalty": {
+      "name": "Pauses lower the pp",
+      "note": "Each pause takes 7% of the pp shown in the pause menu and the results. Your profile does not change.",
+      "words": "penalty performance"
+    },
     "confirm": {
       "name": "Confirm on long attempts",
       "note": "Before retrying or quitting."

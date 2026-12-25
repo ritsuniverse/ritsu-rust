@@ -60,6 +60,8 @@ pub struct Look {
     pub break_details: bool,
     pub pause_details: bool,
     pub resume: Resume,
+    /// Pauses take a part of the pp shown.
+    pub pause_penalty: bool,
     /// Compare with the attempt before instead of the best score.
     pub last_attempt: bool,
     pub under: Under,
@@ -77,6 +79,7 @@ impl Default for Look {
             break_details: true,
             pause_details: true,
             resume: Resume::Cursor,
+            pause_penalty: false,
             last_attempt: false,
             under: Under::Timeline,
             next_up: true,
@@ -165,12 +168,18 @@ pub struct Run {
     /// Absent when the queue is not being played.
     pub queue: Option<(usize, String)>,
 }
-impl Run {
-    /// Each one takes seven per cent of the pp, as in the C# client
-    /// (ToriiPausePenalty.cs).
-    pub fn kept(pauses: u32) -> f64 {
-        0.93f64.powi(pauses.min(1000) as i32)
+impl Look {
+    /// The part of the pp left after those pauses: each one takes seven per
+    /// cent, only if the player asked for it.
+    pub fn kept(&self, pauses: u32) -> f64 {
+        if self.pause_penalty {
+            0.93f64.powi(pauses.min(1000) as i32)
+        } else {
+            1.
+        }
     }
+}
+impl Run {
     pub fn best(&self) -> Option<&crate::song_select::Score> {
         let own = self.song.scores.iter().filter(|s| s.own);
         own.max_by_key(|s| s.points)
@@ -309,10 +318,13 @@ mod tests {
     }
 
     #[test]
-    fn every_pause_takes_seven_per_cent_of_what_is_left() {
-        assert_eq!(Run::kept(0), 1.);
-        assert!((Run::kept(1) - 0.93).abs() < 1e-9);
-        assert!((Run::kept(2) - 0.8649).abs() < 1e-9);
+    fn pauses_cost_nothing_unless_the_player_asks() {
+        let mut look = Look::default();
+        assert_eq!(look.kept(3), 1.);
+        look.pause_penalty = true;
+        assert_eq!(look.kept(0), 1.);
+        assert!((look.kept(1) - 0.93).abs() < 1e-9);
+        assert!((look.kept(2) - 0.8649).abs() < 1e-9);
     }
 
     #[test]

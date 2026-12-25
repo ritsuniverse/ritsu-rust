@@ -299,7 +299,7 @@ fn the_play_is_compared_with_my_best_or_my_last_attempt() {
 }
 
 #[test]
-fn pauses_take_their_part_of_the_pp() {
+fn pauses_take_a_part_of_the_pp_only_when_asked() {
     let mut p = Player::new();
     let run = Run {
         pauses: 2,
@@ -307,7 +307,10 @@ fn pauses_take_their_part_of_the_pp() {
     };
     p.client.set_run(run);
     p.settle();
-    let text = format!("{:.0}", 241. * Run::kept(2));
+    assert!(p.says("241") && !p.says("for 2 pauses"));
+    p.settings.play.pause_penalty = true;
+    p.settle();
+    let text = format!("{:.0}", 241. * p.settings.play.kept(2));
     assert!(p.says(&text) && p.says("for 2 pauses"), "{:?}", p.all());
 }
 

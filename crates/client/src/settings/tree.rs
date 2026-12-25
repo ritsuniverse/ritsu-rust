@@ -624,6 +624,7 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("pauses", &[
             switch!("hold_pause", hold_to_pause),
+            switch!("pause_penalty", play.pause_penalty),
             switch!("confirm", confirm_long_attempts),
             switch!("skip", skip_breaks),
             switch!("skip_once", skip_once).needs("skip", |h| h.now.skip_breaks),

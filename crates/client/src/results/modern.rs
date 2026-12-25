@@ -133,7 +133,7 @@ impl<'a> Play<'a> {
         Self {
             pp: report
                 .and_then(|r| r.pp)
-                .map(|pp| pp * Run::kept(run.pauses)),
+                .map(|pp| pp * view.settings.play.kept(run.pauses)),
             timing: Timing::from_hits(view.timing, view.config.rate()),
             grade: badge(accuracy, view.stats.misses, failed, &mods),
             review: client.review.clone(),
@@ -593,11 +593,12 @@ fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) 
     let gap = gap.map(|gap| change(gap, format!("{:.0}", gap.abs()), false));
     let full = play.review.as_ref().and_then(|r| r.full_combo_pp);
     let perfect = insight.and_then(|i| i.pp).map(|pp| pp[3]);
+    let kept = play.view.settings.play.kept(play.run.pauses);
     let note = match (play.pp, full, perfect) {
         _ if failed => tr("results.pp_failed").into(),
         (None, ..) => tr("results.pp_none").into(),
-        _ if play.run.pauses > 0 => {
-            let lost = 100. * (1. - Run::kept(play.run.pauses));
+        _ if kept < 1. => {
+            let lost = 100. * (1. - kept);
             let lost = format!("{lost:.1}");
             let n = count("results.pauses", play.run.pauses as usize);
             let values: [(&str, &dyn std::fmt::Display); 2] =

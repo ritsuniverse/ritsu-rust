@@ -166,9 +166,13 @@ fn report<'a>(view: &View<'_>, run: &'a Run, live: Live) -> Report<'a> {
             accuracy,
         ];
         if !view.replay {
-            let lost = 100. * (1. - Run::kept(run.pauses));
+            let lost = 100. * (1. - look.kept(run.pauses));
             let pauses = Fact::new(tr("pause.pauses"), run.pauses.to_string());
-            facts.push(pauses.note(format!("−{} pp", short(lost))));
+            facts.push(if lost > 0. {
+                pauses.note(format!("−{} pp", short(lost)))
+            } else {
+                pauses
+            });
         }
         if let Some(ahead) = live.ahead.filter(|_| look.pace != Pace::Never) {
             let (text, ink) = signed(ahead);
@@ -832,15 +836,13 @@ mod tests {
     fn a_pause_says_where_the_play_is_and_what_it_costs() {
         let mut player = Player::new(vec2(1920., 1080.));
         player.frame(vec![]);
-        for text in [
-            "74%",
-            "2",
-            "−13.5% pp",
-            "+45",
-            "Audio offset (this beatmap)",
-        ] {
+        for text in ["74%", "2", "+45", "Audio offset (this beatmap)"] {
             assert!(player.says(text), "{text} {:?}", player.texts);
         }
+        assert!(!player.texts.iter().any(|t| t.text.contains("% pp")));
+        player.settings.play.pause_penalty = true;
+        player.frame(vec![]);
+        assert!(player.says("−13.5% pp"));
         assert!(matches!(player.click("Continue").0, Action::Resume));
         player.frame(vec![]);
         assert!(player.click("All settings").1);
