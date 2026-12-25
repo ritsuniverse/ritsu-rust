@@ -1114,7 +1114,11 @@ fn another_skin_can_be_chosen_when_the_current_one_is_gone() {
     let mut page = Appearance::open(root.clone());
     // The player learns which one is missing.
     let error = page.app.error.clone().unwrap();
-    assert!(error.contains("gone.osk"), "{error}");
+    let folder = files.path().file_name().unwrap().to_string_lossy();
+    assert_eq!(
+        error,
+        format!("gone.osk is no longer in {folder}. Using Argon until you choose another skin.")
+    );
     page.click("Current skin");
     page.click("Second");
     page.frame(vec![]);

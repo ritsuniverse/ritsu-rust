@@ -6,7 +6,6 @@ use egui::{
 pub(super) struct Artwork {
     pub circle: TextureHandle,
     pub small_circle: TextureHandle,
-    pub logo: TextureHandle,
     pub silk: TextureHandle,
 }
 
@@ -40,7 +39,6 @@ impl Artwork {
                 "menu-circle",
                 include_bytes!("../../assets/menu/circle.png"),
             ),
-            logo: load("menu-play", include_bytes!("../../assets/menu/logo.png")),
             silk: load("menu-silk", include_bytes!("../../assets/menu/silk.png")),
         }
     }

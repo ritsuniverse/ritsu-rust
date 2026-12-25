@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèle validé par Nathan le 24 décembre 2026 : le menu principal. Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut et les icônes (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu » et « Approved: 4.0 top bar and icons » du guide ritsu-ui.
 
 ## Ranger le code
 
@@ -68,7 +68,6 @@ fn show(ui: &Ui, active: bool) -> Choice {
         p,
         play.left_center() + vec2(5. * u, 0.),
         4. * u,
-        1.7,
         TEXT,
         0.,
     );
@@ -114,8 +113,7 @@ fn show(ui: &Ui, active: bool) -> Choice {
 
 | Besoin | Appel | À savoir |
 | --- | --- | --- |
-| Petit dessin au trait | `drawing::GEAR.paint(p, centre, taille, 1.7, TEXT, angle)` | L’épaisseur est dans l’unité du carré de 24, elle suit la taille |
-| Nouveau dessin | `pub const NOM: Drawing = Drawing("M6 6l12 12")` dans [drawing.rs](../../../../crates/framework/src/ui/drawing.rs) | Copier le `path` SVG de l’aperçu. Commandes lues : M L H V C S A Z, en majuscules et minuscules. Pas de Q ni T |
+| Icône | `drawing::GEAR.paint(p, centre, taille, TEXT, angle)` | Voir « Icônes » plus bas |
 | Actions au clic droit | `Menu::open`, puis `Menu::show` à chaque image | Un seul menu à la fois. `danger()` : rouge, sous un trait. Tester `Menu::is_open` avant de lire les touches de l’écran |
 | Suivre le rythme | `Chart::beat(ms)` renvoie `Beat { index, phase, length_ms, kiai }` | Règle dans [pulse.rs](../../../../crates/core/src/pulse.rs). `None` sans tempo utilisable |
 | Volume par bande | `PreviewPlayer::levels(&mut [f32])`, de 0 à 1, du grave à l’aigu | Zéro en pause. Desktop le lit, l’écran le reçoit |
@@ -124,6 +122,37 @@ fn show(ui: &Ui, active: bool) -> Choice {
 | Afficher ce qui tient | `fit` dans [draw.rs](../../../../crates/client/src/menu/draw.rs) | Compter le reste avec « +n », ne jamais déborder. Propre au menu : le sortir dans un module partagé dès qu’un second écran en a besoin |
 
 Couleurs, étoiles et mods : reprendre `star_color`, `star_ink`, `map_panel::pill` et les couleurs de mods de `mod_picker`.
+
+## Icônes
+
+Toutes les icônes sont dans [drawing.rs](../../../../crates/framework/src/ui/drawing.rs), tracées dans un carré de 24 et dessinées comme des lettres. Y ajouter la nouvelle plutôt que dans l’écran, et jamais en image.
+
+| Forme | Déclaration | Exemple |
+| --- | --- | --- |
+| Remplie, le cas courant | `Drawing::full("M…Z")` | `FOLDER` |
+| Au trait, quand le vide porte le sens | `Drawing::line("M…")` | `CIRCLED_ONE` : cercle et 1 du bouton Play |
+| Creux dans une forme remplie | `Drawing::full("M…Z").cut("M…")` | `GEAR` |
+
+- Partir d’un tracé Lucide et garder son crédit (`assets/Lucide-ISC.txt`). Commandes lues : M L H V C S A Z, en majuscules et minuscules. Pas de Q ni T.
+- Ajouter la constante à `ALL` : les tests vérifient alors son tracé.
+- Mettre les traits droits sur les coordonnées du carré, le dessin les cale sur des pixels entiers. Regarder l’icône à sa taille réelle dans une capture, agrandie sans lissage.
+- Pour un blanc transparent, ne pas utiliser `Color32::from_white_alpha`, qui éclaircit trop. Prendre `white` dans [topbar/draw.rs](../../../../crates/client/src/topbar/draw.rs) ou `TEXT.gamma_multiply`.
+
+## Barre du haut, panneaux et notifications
+
+| Besoin | Appel | À savoir |
+| --- | --- | --- |
+| Hauteur prise par la barre | `topbar::height(ctx)` | Laisser cette place en haut de l’écran |
+| Barre sur un écran à part | `topbar::show(ctx, Destination::…, enabled)` | Sans musique ni notifications. Les autres écrans passent par `top_bar` de `Client` |
+| Nouvelle destination | `Destination` dans [topbar.rs](../../../../crates/client/src/topbar.rs), puis sa résolution dans [lib.rs](../../../../crates/client/src/lib.rs) | Tester dans `every_button_leads_where_it_says` |
+| Savoir si un panneau couvre l’écran | `topbar::is_open(ctx)` | Ne lire aucune touche de l’écran tant que c’est vrai |
+| Rien ne réagit derrière un panneau | `shield` dans topbar.rs | Un clic dehors ferme le panneau et ne fait que ça |
+| Place selon la largeur | `Level` dans [layout.rs](../../../../crates/client/src/topbar/layout.rs) | Cacher des textes dans un ordre fixe, jamais un bouton |
+| Dire quelque chose au joueur | `Client::notify`, `warn` pour un problème, `note` sans carte, `say` pour un message qui ne reste pas dans la liste | Pendant une partie, les cartes attendent la fin |
+
+Un message d’erreur nomme l’objet, dit ce qui s’est passé et ce que le jeu fait à la place. Ne pas montrer tel quel le texte de Windows quand la cause est connue : « X.osk is no longer in Downloads. Using Argon until you choose another skin. »
+
+Pour les captures de la barre et de ses panneaux : `--self-test-bar`, avec les mêmes arguments que `--self-test-menu`, d’après [bar_check.rs](../../../../crates/desktop/src/bar_check.rs).
 
 ## Écrire les textes
 

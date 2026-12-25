@@ -37,6 +37,9 @@ pub const GLOBE: Drawing = Drawing::full(
 );
 pub const PLAY: Drawing =
     Drawing::full("M6 4.6a1 1 0 0 1 1.52-.85l12 7.4a1 1 0 0 1 0 1.7l-12 7.4A1 1 0 0 1 6 19.4Z");
+/// A circle with a 1 inside.
+pub const CIRCLED_ONE: Drawing =
+    Drawing::line("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM9.6 9.4L12.6 7.2V16.8");
 pub const PAUSE: Drawing = Drawing::full(
     "M6 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1ZM16 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z",
 );
@@ -79,9 +82,37 @@ pub const BULB: Drawing = Drawing::full(
 );
 #[cfg(test)]
 const ALL: &[Drawing] = &[
-    GEAR, BACK, FOLDER, BRUSH, CROSS, PENCIL, RINGS, WINDOW, WAND, BULB, PLAY, QUEUE, NOTE, TRASH,
-    HOUSE, DOWNLOAD, SEARCH, BELL, USER, CHECK, PLUS, GLOBE, PAUSE, NEXT, PREVIOUS, SHUFFLE, LIST,
-    SOUND, MUTE, WARNING,
+    GEAR,
+    BACK,
+    FOLDER,
+    BRUSH,
+    CROSS,
+    PENCIL,
+    RINGS,
+    WINDOW,
+    WAND,
+    BULB,
+    PLAY,
+    QUEUE,
+    NOTE,
+    TRASH,
+    HOUSE,
+    DOWNLOAD,
+    SEARCH,
+    BELL,
+    USER,
+    CHECK,
+    PLUS,
+    GLOBE,
+    PAUSE,
+    NEXT,
+    PREVIOUS,
+    SHUFFLE,
+    LIST,
+    SOUND,
+    MUTE,
+    WARNING,
+    CIRCLED_ONE,
 ];
 
 impl Drawing {

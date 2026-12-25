@@ -13,7 +13,7 @@ use crate::{
     shortcuts::Command as Cmd,
     theme::{BACKGROUND, PINK, RAISED, SECONDARY, TEXT},
 };
-use egui::{Align2, Color32, Context, Painter, Rect, TextureHandle, Vec2, pos2, vec2};
+use egui::{Align2, Color32, Context, Painter, Rect, Vec2, pos2, vec2};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Region,
     drawing::{self, Drawing},
@@ -57,6 +57,7 @@ fn color(item: Item) -> Color32 {
 fn icon(item: Item) -> Option<Drawing> {
     Some(match item {
         Item::Settings => drawing::GEAR,
+        Item::Play => drawing::CIRCLED_ONE,
         Item::Library => drawing::FOLDER,
         Item::Create => drawing::BRUSH,
         Item::Exit => drawing::CROSS,
@@ -102,7 +103,7 @@ pub(super) fn button_shape(frame: &Frame) -> Panel {
     Panel::new(Color32::WHITE).rounded(radius).slanted()
 }
 
-pub(super) struct Button<'a> {
+pub(super) struct Button {
     pub view: View,
     pub item: Item,
     pub rect: Rect,
@@ -110,10 +111,9 @@ pub(super) struct Button<'a> {
     pub light: f32,
     /// Angle and height of the icon, which dances on the beat.
     pub dance: (f32, f32),
-    pub logo: &'a TextureHandle,
 }
 
-impl Button<'_> {
+impl Button {
     pub fn paint(&self, p: &Painter, frame: &Frame) {
         let (u, rect) = (frame.u, self.rect);
         let gain = 1. + 0.22 * self.light;
@@ -127,16 +127,14 @@ impl Button<'_> {
         let p = p.with_clip_rect(rect.intersect(p.clip_rect()));
         let label = Label::new(frame.text(), TEXT).bold();
         let (turn, hop) = self.dance;
-        let picture = |at: egui::Pos2, size: f32, logo: f32| {
-            let at = at - vec2(0., hop * u);
-            match icon(self.item) {
-                Some(drawing) => drawing.paint(&p, at, size, TEXT, turn),
-                None => super::art::sprite(&p, self.logo, at, logo, turn, Color32::WHITE),
+        let picture = |at: egui::Pos2, size: f32| {
+            if let Some(drawing) = icon(self.item) {
+                drawing.paint(&p, at - vec2(0., hop * u), size, TEXT, turn);
             }
         };
         if frame.stacked {
             let h = rect.height();
-            let picture_room = icon_room(self.item) * h;
+            let picture_room = ICON * h;
             let right = rect.right() - 5. * u - picture_room;
             let left = rect.left() + frame.logo(true).1 * 0.5 + 4. * u;
             let cell =
@@ -144,19 +142,18 @@ impl Button<'_> {
             label.paint(&p, Region::new(cell), Align2::LEFT_CENTER, name(self.item));
             picture(
                 pos2(right + picture_room * 0.5, rect.center().y),
-                0.48 * h,
-                0.62 * h,
+                picture_room,
             );
             return;
         }
         let inner = visible(frame, self.item, rect);
-        let size = if self.item == Item::Play { 5.6 } else { 4.2 } * u;
+        let size = 4.2 * u;
         let lines = lines(p.ctx(), frame, self.view, self.item);
         let line = 1.15 * frame.text();
         let height = size + u + line * lines.len() as f32;
         let top = rect.center().y - height * 0.5;
         let x = inner.center().x;
-        picture(pos2(x, top + size * 0.5), 4.2 * u, 5.6 * u);
+        picture(pos2(x, top + size * 0.5), size);
         for (i, text) in lines.iter().enumerate() {
             let y = top + size + u + line * (i as f32 + 0.5);
             label.at(&p, pos2(x, y), Align2::CENTER_CENTER, text);
@@ -165,9 +162,7 @@ impl Button<'_> {
 }
 
 /// Height of the icon of a stacked button, compared with the button.
-fn icon_room(item: Item) -> f32 {
-    if item == Item::Play { 0.62 } else { 0.48 }
-}
+const ICON: f32 = 0.48;
 
 /// The part of a button in the row that its content is centred on. The logo
 /// hides the inner end of its two neighbours.
@@ -192,7 +187,7 @@ pub(super) fn room(frame: &Frame, view: View, item: Item) -> f32 {
     let u = frame.u;
     if frame.stacked {
         let logo = frame.logo(true).1 * 0.5 + 4. * u;
-        let icon = icon_room(item) * frame.height() + 6.4 * u;
+        let icon = ICON * frame.height() + 6.4 * u;
         return frame.width(view, item, false) - logo - icon;
     }
     let usual = frame.width(view, Item::Library, false) - if frame.small() { 0.6 } else { 1.6 } * u;

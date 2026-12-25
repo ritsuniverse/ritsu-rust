@@ -2,6 +2,16 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.2 · Icône Play et message de skin · 25 décembre 2026
+
+> Auteur : claude
+
+- Bouton Play : cercle avec un 1 (`drawing::CIRCLED_ONE`) à la place du logo, même taille que les autres icônes. Demande de Nathan. `assets/menu/logo.png` n’est plus affiché.
+- Skin choisi introuvable : le message nomme le skin et le dossier, sans le texte de Windows.
+- Menu et barre du haut validés par Nathan. Guides `ritsu-framework` et `ritsu-ui` complétés, exemple du guide recompilé.
+- Menu capturé sous Vulkan en 1600 × 900, boutons côte à côte et empilés. DX11 non revu.
+- 781 tests réussis, 14 ignorés, Clippy strict et format validés.
+
 ## 4.2 · Skins et comparaison avec la 3.16 · 25 décembre 2026
 
 > Auteur : claude
@@ -21,7 +31,7 @@
 
 - Texte : les bords des lettres étaient trop éclaircis (`Color32::from_white_alpha` attend une lumière linéaire). La couverture est maintenant posée telle quelle.
 - Icônes : `ui::drawing` dessine chaque icône une seule fois, dans l’atlas du texte, avec les traits droits posés sur des pixels entiers. `Drawing::line` au trait, `Drawing::full` rempli, `cut` pour les creux.
-- Nouvelles icônes pleines, tracés Lucide (ISC) adaptés. En attente de validation par Nathan.
+- Nouvelles icônes pleines, tracés Lucide (ISC) adaptés. Validées par Nathan le 25 décembre 2026.
 - 777 tests réussis, 14 ignorés, Clippy strict et format validés. Menu capturé en 1600 × 900. La barre a été vue en 1920 × 1080 sur l’accueil et le lecteur, avant la retouche de la loupe et de Taiko. DX11 et 1024 × 768 non revus.
 - À examiner : `--self-test-menu` a débordé de la pile une fois avec une version compilée sans optimisation. La version normale passe.
 
@@ -38,7 +48,7 @@
 - Pas repris : bouton d’aide « ? », conseil de décalage audio dans les notifications. Library n’étant pas portée, les actions mènent à Song Select.
 - Capturé avec `--self-test-bar` : Vulkan et DX11 en 1920 × 1080, Vulkan en 1024 × 768, français et anglais. Comparé à l’œil avec l’aperçu. Préparer une image prend 0,2 à 1,4 ms en médiane, 2,3 ms au plus pour 99 % des images (RTX 3060 portable, Vulkan, 1920 × 1080).
 - 772 tests réussis, 14 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
-- Pas encore essayé à la main : souris, son audible, vrai téléchargement avec avancement et annulation. Les autres affichages de l’horloge ne sont vus qu’en test sans fenêtre. En attente de validation par Nathan.
+- Pas encore essayé à la main : souris, son audible, vrai téléchargement avec avancement et annulation. Les autres affichages de l’horloge ne sont vus qu’en test sans fenêtre. Validé par Nathan le 25 décembre 2026.
 
 ## 4.2 · Langues · 24 décembre 2026
 

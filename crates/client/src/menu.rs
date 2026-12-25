@@ -644,7 +644,6 @@ impl Menu {
                 rect,
                 light,
                 dance: if lit { (turn, hop) } else { (0., 0.) },
-                logo: &art.logo,
             }
             .paint(&p, &frame);
         }

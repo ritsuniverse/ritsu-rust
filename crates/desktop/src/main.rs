@@ -139,8 +139,15 @@ struct App {
 }
 /// Which skin failed, then why.
 fn skin_error(path: Option<&std::path::Path>, reason: &str) -> String {
-    let name = path.and_then(|p| p.file_name()).unwrap_or_default();
-    format!("{} was not loaded. {reason}", name.to_string_lossy())
+    let name = |p: Option<&std::path::Path>| {
+        let name = p.and_then(|p| p.file_name()).unwrap_or_default();
+        name.to_string_lossy().into_owned()
+    };
+    if path.is_some_and(|p| matches!(p.try_exists(), Ok(false))) {
+        let folder = name(path.and_then(|p| p.parent()));
+        return format!("{} is no longer in {folder}.", name(path));
+    }
+    format!("{} was not loaded. {reason}", name(path))
 }
 
 impl App {
@@ -175,7 +182,10 @@ impl App {
                 error = Some(format!("Using original graphics. {e}"));
                 if let Err(e) = ui.set_skin(skin_source.as_deref()) {
                     let lost = skin_source.take();
-                    error = Some(format!("{} Using Argon.", skin_error(lost.as_deref(), &e)));
+                    error = Some(format!(
+                        "{} Using Argon until you choose another skin.",
+                        skin_error(lost.as_deref(), &e)
+                    ));
                 }
             }
         }
