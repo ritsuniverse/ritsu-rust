@@ -4,6 +4,7 @@ use crate::finder::{Group, Icon, Row, Run};
 use egui::Context;
 #[cfg(test)]
 use egui::Id;
+use ritsu_contracts::song_select::{Best, Changes, Panels, StatsView, Titles};
 use ritsu_contracts::{MouseConfinement, PrecalcMode, Settings, catalogue::Source};
 use ritsu_framework::ui::drawing::{self, Drawing};
 use ritsu_lang::tr;
@@ -419,6 +420,46 @@ const PAGES: &[(Category, &[Part])] = &[
                         }
                         .into()
                     }),
+                    ("Beatmap panels", "slanted classic list carousel", |s| {
+                        match s.song_select.panels {
+                            Panels::Slanted => "Slanted",
+                            Panels::Classic => "Classic",
+                        }
+                        .into()
+                    }),
+                    ("Beatmap stats", "graph circle size approach", |s| {
+                        match s.song_select.stats {
+                            StatsView::Swap => "Swap places",
+                            StatsView::Keep => "Stay on top",
+                            StatsView::Open => "Always open",
+                        }
+                        .into()
+                    }),
+                    ("Mod changes", "difference before after colour", |s| {
+                        match s.song_select.changes {
+                            Changes::Difference => "Difference",
+                            Changes::Both => "Before and after",
+                            Changes::Colour => "Colour only",
+                        }
+                        .into()
+                    }),
+                    ("Your best", "score accuracy pp", |s| {
+                        match s.song_select.best {
+                            Best::Follow => "Follow score sort",
+                            Best::Accuracy => "Accuracy",
+                            Best::Pp => "PP",
+                            Best::Score => "Score",
+                        }
+                        .into()
+                    }),
+                    ("Sort titles", "group collection", |s| {
+                        match s.song_select.titles {
+                            Titles::Colour => "Colour",
+                            Titles::Panel => "Panel",
+                            Titles::Border => "Border",
+                        }
+                        .into()
+                    }),
                 ],
             ),
         ],
@@ -539,7 +580,7 @@ const PAGES: &[(Category, &[Part])] = &[
 fn icon(page: Category) -> Drawing {
     use Category::*;
     match page {
-        General | Online => drawing::GEAR,
+        General => drawing::GEAR,
         Library => drawing::FOLDER,
         Profiles => drawing::USER,
         Twitch => drawing::CHAT,
@@ -748,6 +789,25 @@ mod tests {
             }
         }
         assert!(lost.is_empty(), "cannot be found: {lost:#?}");
+    }
+
+    #[test]
+    fn the_workshop_also_has_the_choices_of_song_select() {
+        use ritsu_contracts::interface::Preset;
+        for preset in [Preset::Lazer, Preset::Stable] {
+            let mut settings = Settings::default();
+            settings.interface.select(preset.label());
+            let ctx = Context::default();
+            let mut panel = SettingsPanel::default();
+            panel.open(&settings);
+            panel.open_interface();
+            page(&mut panel, &ctx, &settings);
+            let met = met(&ctx);
+            for name in ["Beatmap panels", "Beatmap stats", "Sort titles"] {
+                let there = met.iter().any(|met| met == name);
+                assert_eq!(there, preset == Preset::Lazer, "{name} {preset:?}");
+            }
+        }
     }
 
     #[test]

@@ -76,6 +76,7 @@ pub(super) fn build(
                     {
                         ids.push(item.id());
                         history(&dir, mode, &item.id(), &mut info);
+                        describe(&mut info, &bytes, &item.path);
                         maps.push(info);
                         rows.push(Source::Native(item));
                     }
@@ -103,6 +104,7 @@ pub(super) fn build(
         {
             let id = hash.to_hex().to_string();
             history(&dir, mode, &id, &mut info);
+            describe(&mut info, &bytes, &path);
             ids.push(id);
             maps.push(info);
             rows.push(Source::Convert(i));
@@ -115,6 +117,12 @@ pub(super) fn build(
     }
     cache.save();
     Ok(Index { maps, rows, ids })
+}
+
+/// What the search and the sorts read, besides the rating.
+fn describe(info: &mut MapInfo, bytes: &[u8], path: &Path) {
+    info.catalogue.tags = crate::difficulty::tags(bytes);
+    info.catalogue.added = path.metadata().ok().and_then(|m| m.created().ok());
 }
 
 fn history(dir: &Path, mode: Ruleset, id: &str, info: &mut MapInfo) {
@@ -180,7 +188,7 @@ pub(super) fn calculator(
     Some((map, flags, keys))
 }
 
-fn rate(
+pub(super) fn rate(
     bytes: &[u8],
     mode: GameMode,
     mods: u32,

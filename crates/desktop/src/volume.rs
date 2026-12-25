@@ -181,7 +181,8 @@ impl App {
         let bit = |open, place: u8| u8::from(open) << place;
         let game = self.practice.is_some() || self.catch.is_some() || self.mania.is_some();
         let pages = bit(self.workshop.is_some(), 0) | bit(self.editor.is_some(), 1) | bit(game, 2);
-        let panels = bit(self.finds(), 0) | bit(self.sessions.open(), 1);
+        let panels =
+            bit(self.finds(), 0) | bit(self.sessions.open(), 1) | bit(self.analysis.is_some(), 2);
         let launch = self.launch.is_some();
         let now = (pages, panels, launch);
         if let Some(was) = self.volume.open.replace(now) {
@@ -440,13 +441,13 @@ mod tests {
         assert_eq!(p.wheel(Modifiers::NONE), 0);
         p.wheel(Modifiers::NONE);
         assert!(p.master() > 0.5);
-        // In Song Select, the list on the right keeps its wheel.
+        // In Song Select, the beatmaps and the scores keep their wheel.
         p.app.ui.reveal_map();
-        for (x, left) in [(1100., 1), (300., 0)] {
-            let over = Event::PointerMoved(egui::pos2(x, 400.));
+        for (x, y, left) in [(1100., 400., 1), (300., 400., 1), (300., 100., 0)] {
+            let over = Event::PointerMoved(egui::pos2(x, y));
             p.frame(vec![over], true, false);
             p.frame(vec![], true, false);
-            assert_eq!(p.wheel(Modifiers::NONE), left, "{x}");
+            assert_eq!(p.wheel(Modifiers::NONE), left, "{x} {y}");
         }
     }
 

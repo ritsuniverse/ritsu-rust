@@ -1,11 +1,11 @@
 use super::atlas::{Atlas, Slot};
+use ahash::{HashMap, HashMapExt};
 use cosmic_text::{
     Attrs, Buffer, CacheKey, Ellipsize, EllipsizeHeightLimit, Fallback, Family, FeatureTag,
     FontFeatures, FontSystem, LayoutGlyph, Metrics, Shaping, SwashCache, SwashContent, Weight,
     Wrap, fontdb,
 };
 use egui::{Color32, ColorImage, Context, Id, Mesh, Pos2, Rect, pos2, vec2};
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use unicode_script::Script;
 
@@ -123,6 +123,8 @@ pub(in crate::ui) struct Engine {
     lines: HashMap<(Style, Option<u32>), HashMap<Box<str>, Cached>>,
     pass: u64,
     system_fonts: bool,
+    /// Texts painted since the last `label::painted`, once it was called.
+    pub(super) heard: Option<Vec<super::Painted>>,
 }
 
 impl Engine {
@@ -140,6 +142,7 @@ impl Engine {
             lines: HashMap::new(),
             pass: 0,
             system_fonts: false,
+            heard: None,
         }
     }
 
@@ -340,7 +343,10 @@ impl Engine {
             let tint = if g.coloured { white(color.a()) } else { color };
             let Slot { page, uv } = g.slot;
             if meshes.last().is_none_or(|(p, _)| *p != page) {
-                meshes.push((page, Mesh::with_texture(self.atlas.texture(page))));
+                let mut mesh = Mesh::with_texture(self.atlas.texture(page));
+                mesh.reserve_vertices(4 * line.glyphs.len());
+                mesh.reserve_triangles(2 * line.glyphs.len());
+                meshes.push((page, mesh));
             }
             let mesh = &mut meshes.last_mut().expect("just added").1;
             mesh.add_rect_with_uv(rect / dpi, uv, tint);

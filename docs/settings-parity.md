@@ -31,48 +31,63 @@ Twitch anonyme, options du catalogue et maintenance du profil sont accessibles d
 
 ### Lignes encore grisées
 
-Le catalogue Rust contient 96 lignes désactivées contre 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
+Le catalogue Rust contient 67 lignes désactivées depuis le tri du 25 décembre 2026, contre 96 en 3.16 et 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
 
 | Page | Groupe | Lignes |
 |---|---|---|
 | General | Quick actions | Export logs |
-| General | Language | Language · Prefer metadata in original language |
+| General | Language | Prefer metadata in original language |
 | General | Updates | Release stream · Automatically check for and download Ritsu updates · Check for updates |
 | Library | Data folders | Change folder location... |
-| Library | Downloads | Automatically download missing beatmaps |
 | Local profiles | Profiles | Create profiles with mod rules · Suggest syncing plays saved under the same name · Extend SD/PF death timer to 1 minute · Reset SD/PF/SP profile count |
 | Local profiles | Profile colours | Color profile pages |
-| Local profiles | Danger zone | Delete profiles without asking. Keeps their scores · Delete profiles without asking WITH their scores · Remove scores for beatmaps that can't be calculated · Remove every play dated before the year 2000 |
+| Local profiles | Danger zone | Delete profiles without asking. Keeps their scores · Delete profiles without asking WITH their scores · Remove scores for beatmaps that can't be calculated |
 | Input | Mouse | High precision mouse |
-| Input | Devices | Joystick deadzone threshold · Pen sensitivity · Disable taps during gameplay |
+| Input | Devices | Joystick deadzone threshold · Pen sensitivity |
 | Gameplay | General | Score display mode · Star fountains |
 | Gameplay | Beatmap | Beatmap skins · Storyboard / video |
 | Gameplay | HUD | Always show gameplay leaderboard · Always show hold for menu button · Show health display even when you can't fail |
-| Gameplay | Input | Show gameplay cursor during touch input · Disable Windows key during gameplay |
+| Gameplay | Input | Disable Windows key during gameplay |
 | Gameplay | Mods | Show difficulty statistics in mod selection · Increase first object visibility on visual impairment mods |
-| osu!taiko | Gameplay | Touch control scheme |
-| osu!mania | Gameplay | Touch overlay |
 | Appearance | Theme | Skin interfaces override the current interface when they exist · Interface style · UI theme · Custom UI hue · UI hue · Separate accent hue · Accent hue |
 | Appearance | Backgrounds | Interface background · Background source · Ritsu background · Seasonal backgrounds |
-| Menus | Cursor & menus | Rotate cursor when dragging · Menu cursor size · Menu cursor style · Parallax during gameplay · Hold-to-confirm activation time |
+| Menus | Cursor & menus | Rotate cursor when dragging · Menu cursor size · Menu cursor style · Parallax during gameplay |
 | Menus | Main menu | Interface voices · g0v0! music theme · Intro sequence |
 | Menus | Song select | Mod select hotkey style · Automatically focus search text box in mod select · Strictly vertical UI (no slant) · Use stable font (Aller) |
-| Audio | Devices | Low-latency audio (Oboe) · Use legacy audio mode · Exclusive audio device access |
+| Audio | Devices | Exclusive audio device access |
 | Audio | Offset | Adjust beatmap offset automatically |
 | Audio | Exclusive audio | Device period |
-| Graphics | Layout | Display · Shrink game to safe area |
-| Graphics | Renderer | Input/audio thread rate · Threading mode · Override frame rate warnings · Force SDL3 |
+| Graphics | Layout | Display |
+| Graphics | Renderer | Input/audio thread rate |
 | Graphics | Video playback | Use hardware acceleration |
 | Graphics | Screenshots | Screenshot format · Show menu cursor in screenshots |
-| Online | Alerts and privacy | Notify on friend presence changes · Notify on mentions · Notify on private messages · Allow private messages from friends only · Hide country flags · External link warning |
-| Online | Integration | Discord Rich Presence |
-| Online | Torii | Show user auras · My equipped aura · Show server pulse on toolbar · Show NSFW profile media · Generate new briefing |
 | Maintenance | General | Run latency certifier |
 | Maintenance | Beatmaps | Restore all recently deleted beatmaps |
 | Maintenance | Danger zone | Delete ALL skins · Delete ALL collections · Delete ALL scores · Delete ALL beatmaps · Delete ALL beatmap videos · Delete ALL mod presets |
-| Debug | Memory | Clear all caches · GC mode |
-| Debug | Interface inspector | Open interface inspector (Ctrl+F1) |
-| Debug | Rendering | Bypass front-to-back render pass · Show log overlay |
+| Debug | Memory | Clear all caches |
+| Debug | Rendering | Show log overlay |
+
+### Étape prévue pour chaque ligne
+
+Tri validé par Nathan le 25 décembre 2026.
+
+| Étape | Lignes | Contenu |
+|---|---|---|
+| 4.3 Song Select et mods | 6 | Menus › Song select, statistiques dans les mods, titres en langue d’origine |
+| 4.4 Jeu | 12 | Gameplay, parallaxe en jeu, vidéo accélérée, offset automatique |
+| 4.5 Library et données | 8 | Changement de dossier, restauration des maps, suppressions par type |
+| 4.6 Profils et apparence | 25 | Local profiles, Appearance, curseur du menu, menu principal |
+| Lot système, à part | 13 | Souris haute précision, manette, stylet, audio exclusif, écran, fréquence des entrées, captures, logs, caches, test de latence |
+| À la distribution | 3 | Updates |
+
+### Lignes retirées
+
+Ces 27 réglages du client C# ne seront pas portés.
+
+- **En ligne (12)** : toute la page Online. Ritsu Rust n’a ni compte ni serveur social.
+- **Propres au client C# (8)** : Low-latency audio (Oboe), Use legacy audio mode, Shrink game to safe area, Threading mode, Override frame rate warnings, Force SDL3, GC mode, Bypass front-to-back render pass.
+- **Écran tactile (4)** : Disable taps during gameplay, Show gameplay cursor during touch input, Touch control scheme, Touch overlay.
+- **Sans usage (3)** : Automatically download missing beatmaps, Open interface inspector, Remove every play dated before the year 2000.
 
 ## Mise à jour 3.4.5
 

@@ -8,6 +8,8 @@ use crate::{
 use egui::{Align2, Color32, CursorIcon, FontId, Key, Modifiers, Rect, Sense, Stroke, Ui, vec2};
 use ritsu_contracts::MapInfo;
 
+#[path = "panel.rs"]
+pub(crate) mod panel;
 #[path = "saved_ui.rs"]
 pub(super) mod saved_ui;
 
@@ -33,10 +35,7 @@ fn field(p: &egui::Painter, r: Rect, fill: Color32, edge: Option<Color32>) {
     }
 }
 
-fn hint(stable: bool, size: f32) -> egui::WidgetText {
-    if !stable {
-        return "Search...".into();
-    }
+fn hint(size: f32) -> egui::WidgetText {
     let mut job = egui::text::LayoutJob::default();
     for (text, color) in [("Search:  ", LABEL), ("Type to search!", Color32::WHITE)] {
         let format = egui::TextFormat::simple(FontId::proportional(size), color);
@@ -52,7 +51,6 @@ impl SearchIndex {
         query: &mut String,
         maps: &[MapInfo],
         revision: u64,
-        stable: bool,
         chrome: Option<&Chrome>,
     ) -> bool {
         let r = ui.max_rect();
@@ -60,7 +58,7 @@ impl SearchIndex {
         if s <= 0. {
             return self.update(maps, revision, query);
         }
-        if stable && ui.ctx().screen_rect().aspect_ratio() >= 1.14 {
+        if ui.ctx().screen_rect().aspect_ratio() >= 1.14 {
             let baked = chrome.is_some_and(Chrome::baked_tabs);
             let s = r.width() / 640.;
             let rect = |x, y, w, h| Rect::from_min_size(r.min + vec2(x, y) * s, vec2(w, h) * s);
@@ -78,6 +76,7 @@ impl SearchIndex {
                     (Group::Played, "Last Played"),
                     (Group::Length, "Length"),
                     (Group::Mapper, "Mapper"),
+                    (Group::Status, "Ranked Status"),
                 ],
                 Some(GROUP_BLUE),
             );
@@ -98,6 +97,7 @@ impl SearchIndex {
                     (Sort::Bpm, "BPM"),
                     (Sort::Score, "Score"),
                     (Sort::LastPlayed, "Last Played"),
+                    (Sort::Added, "Date Added"),
                 ],
                 Some(SORT_GREEN),
             );
@@ -157,7 +157,7 @@ impl SearchIndex {
                 ui.set_width(268. * s);
                 ui.label("Star rating");
                 let (_, r) = ui.allocate_space(vec2(268., 27.) * s);
-                self.range(ui, r, s, true);
+                self.range(ui, r, s);
                 let mut options = vec![
                     (Collection::All, "All beatmaps"),
                     (Collection::Favorites, "Favorites"),
@@ -274,12 +274,7 @@ impl SearchIndex {
         let rect = |x, y, w, h| Rect::from_min_size(origin + vec2(x, y) * s, vec2(w, h) * s);
         let p = ui.painter().clone();
         let box_rect = rect(9., 2., 568., 48.);
-        if stable {
-            p.rect_filled(box_rect, 5. * s, GLASS);
-        } else {
-            plate(&p, box_rect, TAG, TAG);
-            plate(&p, rect(9., 2., 525., 48.), PANEL, PANEL);
-        }
+        p.rect_filled(box_rect, 5. * s, GLASS);
         let id = ui.id().with("local_search");
         let find = ui
             .interact(rect(534., 2., 43., 48.), id.with("find"), Sense::click())
@@ -314,16 +309,13 @@ impl SearchIndex {
                 .margin(0)
                 .font(FontId::proportional(15. * s))
                 .desired_width(input.width())
-                .hint_text(hint(stable, 15. * s)),
+                .hint_text(hint(15. * s)),
         );
         self.complete(ui, query, &response, accept);
         let star = rect(505., 2., 28., 48.);
-        self.saved_searches(ui, query, &response, star, stable, s);
+        self.saved_searches(ui, query, &response, star, true, s);
 
         // Stable has no rating filter. It keeps the control in the same boxes.
-        if !stable {
-            plate(&p, rect(3., 55., 91., 26.), PANEL, PANEL);
-        }
         text(
             &p,
             rect(4., 55., 91., 26.).center(),
@@ -332,7 +324,7 @@ impl SearchIndex {
             12. * s,
             TEXT,
         );
-        self.range(ui, rect(87., 55., 387., 26.), s, stable);
+        self.range(ui, rect(87., 55., 387., 26.), s);
         let fav = rect(477., 55., 115., 26.);
         let response = ui
             .interact(fav, id.with("favorites"), Sense::click())
@@ -349,12 +341,10 @@ impl SearchIndex {
             PINK
         } else if response.hovered() {
             TEXT
-        } else if stable {
-            GLASS
         } else {
-            BLUE
+            GLASS
         };
-        field(&p, fav, fill, stable.then_some(PINK));
+        field(&p, fav, fill, Some(PINK));
         text(
             &p,
             fav.center(),
@@ -381,8 +371,9 @@ impl SearchIndex {
                 (Sort::Length, "Length"),
                 (Sort::Score, "Score"),
                 (Sort::LastPlayed, "Last Played"),
+                (Sort::Added, "Date Added"),
             ],
-            stable.then_some(SORT_GREEN),
+            Some(SORT_GREEN),
         );
         menu(
             &mut self.saved,
@@ -398,8 +389,9 @@ impl SearchIndex {
                 (Group::Difficulty, "Difficulty"),
                 (Group::Length, "Length"),
                 (Group::Played, "Last Played"),
+                (Group::Status, "Ranked Status"),
             ],
-            stable.then_some(GROUP_BLUE),
+            Some(GROUP_BLUE),
         );
         let previous = self.filters.collection;
         let mut options = vec![
@@ -421,7 +413,7 @@ impl SearchIndex {
             "Collection",
             &mut self.filters.collection,
             &options,
-            stable.then_some(TEXT),
+            Some(TEXT),
         );
         if self.filters.collection == Collection::Manage {
             self.filters.collection = previous;
@@ -441,7 +433,7 @@ impl SearchIndex {
         changed
     }
 
-    fn range(&mut self, ui: &Ui, r: Rect, s: f32, stable: bool) {
+    fn range(&mut self, ui: &Ui, r: Rect, s: f32) {
         let response = ui
             .interact(r, ui.id().with("star_range"), Sense::click_and_drag())
             .on_hover_cursor(CursorIcon::ResizeHorizontal);
@@ -469,15 +461,9 @@ impl SearchIndex {
         }
         let p = ui.painter();
         // Stable's boxes are straight. The handles and their reach do not move.
-        let shape = |r: Rect, fill: Color32| {
-            if stable {
-                p.rect_filled(r, 3. * s, fill);
-            } else {
-                plate(p, r, fill, fill);
-            }
-        };
+        let shape = |r: Rect, fill: Color32| p.rect_filled(r, 3. * s, fill);
         shape(r, PANEL);
-        let slant = if stable { 0. } else { 4. * s };
+        let slant = 0.;
         // Share interior vertices between spectrum stops, feather only the perimeter.
         let half = 0.5 / p.pixels_per_point();
         let mut mesh = egui::Mesh::default();

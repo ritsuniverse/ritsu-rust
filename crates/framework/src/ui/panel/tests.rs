@@ -232,3 +232,15 @@ fn long_spectrums_keep_every_colour() {
         );
     }
 }
+
+#[test]
+fn one_colour_shares_its_points_between_bands() {
+    let corners = 4 * 11;
+    let panel = Panel::new(C::RED).rounded(20.).slanted();
+    let mesh = all(panel, rect(200., 50.), 1.);
+    assert!(
+        mesh.vertices.len() <= 3 * corners,
+        "{}",
+        mesh.vertices.len()
+    );
+}

@@ -19,7 +19,13 @@ struct Seen {
 }
 
 #[derive(Default)]
-pub(crate) struct Watch(Option<Seen>);
+pub(crate) struct Watch {
+    seen: Option<Seen>,
+    /// When the mode last changed. Its list then selects a beatmap by itself.
+    mode: Option<f64>,
+}
+/// Seconds a mode takes, at most, to show its own beatmaps.
+const SETTLES: f64 = 1.5;
 
 fn bits<const N: usize>(open: [bool; N]) -> u8 {
     open.iter()
@@ -64,10 +70,15 @@ impl Client {
                 self.collections_open(),
             ]),
         };
-        let Some(was) = self.watch.0.replace(now) else {
+        let Some(was) = self.watch.seen.replace(now) else {
             return;
         };
+        let (time, by_hand) = ctx.input(|i| {
+            let hand = i.pointer.any_click() || !i.keys_down.is_empty();
+            (i.time, hand)
+        });
         if now.mode != was.mode {
+            self.watch.mode = Some(time);
             cue::play(ctx, mode(now.mode));
         }
         moved(ctx, was.panels, now.panels, [Cue::PanelIn, Cue::PanelOut]);
@@ -88,9 +99,16 @@ impl Client {
         if select && start {
             cue::play(ctx, Cue::Start);
         }
+        if select && let Some(cue) = changed(view, action) {
+            cue::play(ctx, cue);
+        }
         if let Action::Select(next) = *action
             && select
             && !now.home
+            // Not what a filter or the end of a song selects.
+            && by_hand
+            && !ctx.wants_keyboard_input()
+            && self.watch.mode.is_none_or(|at| time - at > SETTLES)
             && next != view.selected
             // A wheel that turned or a group that opened already said it.
             && !cue::answered(ctx)
@@ -99,6 +117,28 @@ impl Client {
             let near = same_set(old, new);
             cue::play(ctx, if near { Cue::Difficulty } else { Cue::Set });
         }
+    }
+}
+
+/// What a button or a key switched in Song Select.
+fn changed(view: &View<'_>, action: &Action) -> Option<Cue> {
+    let either = |on, yes, no| Some(if on { yes } else { no });
+    match action {
+        Action::Favorite(row) => {
+            let on = !view.maps.get(*row)?.favorite;
+            either(on, Cue::On, Cue::Off)
+        }
+        Action::SongSelect(new) => {
+            let old = &view.settings.song_select;
+            if new.open != old.open {
+                either(new.open, Cue::Open, Cue::Close)
+            } else if new.same_mods != old.same_mods {
+                either(new.same_mods, Cue::On, Cue::Off)
+            } else {
+                None
+            }
+        }
+        _ => None,
     }
 }
 

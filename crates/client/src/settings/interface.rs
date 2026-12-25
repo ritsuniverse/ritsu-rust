@@ -8,7 +8,7 @@ use crate::{
     topbar,
 };
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
-use ritsu_contracts::interface::{Alignment, InterfaceSettings, Slot};
+use ritsu_contracts::interface::{Alignment, InterfaceSettings, Preset, Slot};
 
 pub(super) struct Editor {
     pub(super) comparing: bool,
@@ -55,6 +55,11 @@ fn moved(start: [f32; 2], delta: egui::Vec2, unit: f32) -> [f32; 2] {
 }
 
 impl Editor {
+    /// Whether the choices of the 4.0 Song Select belong under the preview.
+    pub(super) fn shows_song_select(&self, current: &InterfaceSettings) -> bool {
+        !self.results && !self.comparing && current.preset() != Preset::Stable
+    }
+
     pub(super) fn preview_input(&mut self, ctx: &egui::Context, escape: bool) -> bool {
         use egui::Key;
         if self.full {
@@ -448,7 +453,7 @@ impl Editor {
         let frames = if self.results {
             crate::results::workshop_frames(screen, current).to_vec()
         } else {
-            let mut list = song_select::frames(screen, height, current).to_vec();
+            let mut list = song_select::frames(screen, height, current, song_select::OPEN).to_vec();
             list.push((Slot::TopBar, topbar::bar_rect(screen, height, bar)));
             list
         };

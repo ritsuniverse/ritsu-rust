@@ -15,6 +15,7 @@ pub(super) enum Sort {
     MaxPp,
     Farmability,
     Score,
+    Added,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -27,6 +28,7 @@ pub(super) enum Group {
     Difficulty,
     Length,
     Played,
+    Status,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -41,9 +43,13 @@ pub(super) enum Collection {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub(super) struct Filters {
     pub sort: Sort,
     pub reverse: bool,
+    pub reverse_groups: bool,
+    /// Of the names in the list, not of their beatmaps.
+    pub reverse_collection: bool,
     pub group: Group,
     pub collection: Collection,
     // Tenths of a star. The last upper stop means no upper limit.
@@ -55,6 +61,8 @@ impl Default for Filters {
         Self {
             sort: Sort::Title,
             reverse: false,
+            reverse_groups: false,
+            reverse_collection: false,
             group: Group::None,
             collection: Collection::All,
             stars: [0, 100],
@@ -271,6 +279,9 @@ impl SearchIndex {
                     |d| format!("{:02} stars", d.stars.floor() as u32),
                 ),
                 Group::Length => format!("{:02} min", (m.duration_ms / 60000.) as u32),
+                Group::Status => crate::status::label(m.catalogue.set_status)
+                    .unwrap_or("Unknown")
+                    .into(),
                 Group::Played => if m.best > 0 { "Played" } else { "Unplayed" }.into(),
             }
         };
@@ -283,6 +294,7 @@ impl SearchIndex {
                 Sort::Length => ma.duration_ms.total_cmp(&mb.duration_ms),
                 Sort::LastPlayed => mb.catalogue.last_played.cmp(&ma.catalogue.last_played),
                 Sort::Score => mb.best.cmp(&ma.best),
+                Sort::Added => mb.catalogue.added.cmp(&ma.catalogue.added),
                 Sort::MaxPp | Sort::Farmability => {
                     let value = |m: &MapInfo| {
                         m.difficulty
@@ -319,7 +331,12 @@ impl SearchIndex {
         }
         self.groups.clear();
         if filters.group != Group::None {
-            self.matches.sort_by_cached_key(|&i| group(i));
+            if filters.reverse_groups {
+                self.matches
+                    .sort_by_cached_key(|&i| std::cmp::Reverse(group(i)));
+            } else {
+                self.matches.sort_by_cached_key(|&i| group(i));
+            }
             for (p, &index) in self.matches.iter().enumerate() {
                 let name = group(index);
                 if let Some((prev, range)) = self.groups.last_mut()
@@ -367,10 +384,12 @@ impl Term<'_> {
                     != negate
             }
             Self::Text(field, needle, negate) => {
-                field.map_or_else(
-                    || k.iter().any(|s| s.contains(needle)),
-                    |n| k[n].contains(needle),
-                ) != negate
+                let tags = &m.catalogue.tags;
+                let found = match field {
+                    None => k.iter().any(|s| s.contains(needle)) || tags.contains(needle),
+                    Some(n) => k.get(n).map_or(&**tags, String::as_str).contains(needle),
+                };
+                found != negate
             }
             Self::Flag(key, expected) => {
                 let value = match key {
@@ -447,7 +466,7 @@ pub(super) const NUMERIC: &[&str] = &[
     "keys",
     "lastplayed",
 ];
-pub(super) const FIELDS: &[&str] = &["title", "artist", "mapper", "diff"];
+pub(super) const FIELDS: &[&str] = &["title", "artist", "mapper", "diff", "tag"];
 pub(super) const FLAGS: &[&str] = &["played", "favorite", "native", "converted"];
 
 pub(super) fn split(token: &str) -> Option<(&str, &str, &str)> {
@@ -602,6 +621,7 @@ fn session_restores_filters_and_rejects_missing_collections() {
         reverse: true,
         collection: Collection::Favorites,
         stars: [25, 55],
+        ..Default::default()
     };
     let saved = client.session_search().unwrap();
     client.reveal_map();

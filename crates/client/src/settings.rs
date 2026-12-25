@@ -84,7 +84,7 @@ impl SettingsPanel {
         if let Some(c) = Category::ALL
             .iter()
             .copied()
-            .find(|c| overlay::visible(*c, "") && c.title().eq_ignore_ascii_case(label))
+            .find(|c| c.title().eq_ignore_ascii_case(label))
         {
             self.binding = None;
             self.binding_error = None;
@@ -236,11 +236,8 @@ impl SettingsPanel {
                     _ => input,
                 };
                 let previous = self.category;
-                let first = Category::ALL
-                    .iter()
-                    .copied()
-                    .find(|&c| overlay::visible(c, &query));
-                if !overlay::visible(self.category, &query)
+                let first = Category::ALL.iter().copied().find(|c| c.matches(&query));
+                if !self.category.matches(&query)
                     && let Some(next) = first
                 {
                     self.category = next;
@@ -294,6 +291,10 @@ impl SettingsPanel {
                     ui.add_space(14. * u);
                     if self.pane {
                         self.editor.show(ui, &mut draft.interface, &current.interface);
+                        if self.editor.shows_song_select(&draft.interface) {
+                            form::group(ui, "Song select");
+                            crate::preferences::looks(ui, &mut draft.song_select);
+                        }
                         ui.add_space(24. * u);
                         return;
                     }
@@ -416,7 +417,6 @@ impl SettingsPanel {
                                     self.appearance.cancel();
                                 }
                             }
-                            _ => {}
                         }
                     }
                     // Appearance shows it below the skin actions.

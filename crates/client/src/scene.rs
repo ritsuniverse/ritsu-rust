@@ -214,6 +214,7 @@ impl LibraryHeading {
         bounds: egui::Rect,
         blur: f32,
         animate: bool,
+        veil: bool,
     ) {
         if !animate {
             self.backdrop.clear();
@@ -225,7 +226,7 @@ impl LibraryHeading {
             self.backdrop.clear();
         }
         let painter = ui.painter().with_clip_rect(bounds);
-        self.backdrop.draw(&painter, bounds, latest);
+        self.backdrop.draw(&painter, bounds, latest, veil);
     }
 
     pub fn draw_cover(&mut self, ui: &mut egui::Ui, bounds: egui::Rect, blur: f32) {

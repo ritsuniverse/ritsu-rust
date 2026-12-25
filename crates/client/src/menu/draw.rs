@@ -1,10 +1,11 @@
 //! How the buttons, the cards and the tip look.
 use super::{
     Home,
-    cards::{ago, codes, outcome},
+    cards::{ago, outcome},
     layout::{Frame, slanted},
     state::{Item, View},
 };
+pub(super) use crate::chips::fit;
 use crate::{
     carousel::{star_color, thumbnails::Cache},
     map_panel::pill,
@@ -317,7 +318,9 @@ pub(super) fn resume(
     let right = rect.right() - 2.6 * u;
     // The name gives way first, then the mods.
     let room = right - x - text.measure(p.ctx(), &end).x - 1.2 * u;
-    let mut chips: Vec<_> = codes(&last.config)
+    let mut chips: Vec<_> = last
+        .config
+        .codes()
         .into_iter()
         .map(|code| (code, small.measure(p.ctx(), code).x + 1.6 * u))
         .collect();
@@ -357,23 +360,6 @@ pub(super) fn resume(
         x += 0.8 * u;
     }
     text.paint(p, cell(rect, u, x, 6.95), start, &end);
-}
-
-/// How many chips to show in a width. The others need room for their count.
-pub(super) fn fit(widths: &[f32], gap: f32, count: f32, room: f32) -> usize {
-    let (mut used, mut shown) = (0., 0);
-    for (i, width) in widths.iter().enumerate() {
-        used += width;
-        if used <= room && i + 1 == widths.len() {
-            return widths.len();
-        }
-        used += gap;
-        if used + count > room {
-            break;
-        }
-        shown = i + 1;
-    }
-    shown
 }
 
 pub(super) fn queue(p: &Painter, u: f32, rect: Rect, lit: f32, home: &Home<'_>) {

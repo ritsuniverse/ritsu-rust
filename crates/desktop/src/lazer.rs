@@ -236,6 +236,7 @@ fn parse_rows(
                 status: row.status,
                 set_status: row.set_status,
                 set_id: row.set_id,
+                ..Default::default()
             },
             source: String::new(),
             difficulty: None,

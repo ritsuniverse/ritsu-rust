@@ -3,7 +3,7 @@
 //! See assets/menu/LICENCE.txt for artwork and implementation credits.
 mod art;
 mod cards;
-pub(crate) use cards::{ago, codes};
+pub(crate) use cards::ago;
 mod draw;
 mod layout;
 mod leave;

@@ -10,6 +10,7 @@ pub mod mods;
 pub mod presets;
 pub mod profiles;
 pub mod ranked;
+pub mod song_select;
 pub mod twitch;
 pub mod variants;
 pub mod visual_mods;
@@ -60,6 +61,9 @@ pub struct Catalogue {
     pub online_offset_ms: i16,
     pub linked_library: Option<std::sync::Arc<str>>,
     pub thumbnail: Option<PathBuf>,
+    /// Lower case, for the search. Empty until the file was read.
+    pub tags: std::sync::Arc<str>,
+    pub added: Option<std::time::SystemTime>,
     pub media_root: Option<PathBuf>,
     pub last_played: Option<std::time::SystemTime>,
     pub set_id: Option<String>,
@@ -227,6 +231,11 @@ pub enum Action {
     ImportOsz(PathBuf),
     /// Remembered at once, without a word to the player.
     Bar(Bar),
+    /// Same, for the choices made in Song Select.
+    SongSelect(song_select::Look),
+    HideDifficulty,
+    /// Work out a score on the selected difficulty.
+    Simulate,
     LinkLazer(PathBuf),
     RefreshLazer,
     UnlinkLazer,
@@ -504,6 +513,7 @@ pub struct Settings {
     pub exit_hold_ms: u16,
     pub select_blur: f32,
     pub random_sets: bool,
+    pub song_select: song_select::Look,
     pub cycle_pinned_skins: bool,
     pub playfield_scale: u8,
     pub playfield_x: u8,
@@ -673,6 +683,7 @@ impl Default for Settings {
             exit_hold_ms: 200,
             select_blur: 0.,
             random_sets: false,
+            song_select: Default::default(),
             cycle_pinned_skins: false,
             playfield_scale: 100,
             playfield_x: 50,

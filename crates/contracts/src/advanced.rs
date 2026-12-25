@@ -145,6 +145,17 @@ impl PlayConfig {
                 .insert(key.into(), value.to_string());
         }
     }
+    /// Short names, in the order of the mod screen.
+    pub fn codes(&self) -> Vec<&'static str> {
+        let bits = mods::ALL
+            .iter()
+            .map(|m| m.1)
+            .filter(|code| self.active(code));
+        let others = all()
+            .map(|spec| spec.code)
+            .filter(|code| !mods::ALL.iter().any(|m| m.1 == *code) && self.active(code));
+        bits.chain(others).collect()
+    }
     pub fn label(&self) -> String {
         if self.parameters.is_empty() {
             return mods::label(self.mods);

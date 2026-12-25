@@ -2,6 +2,30 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.3 · Song Select · 25 décembre 2026
+
+> Auteur : claude
+
+- Song Select porté depuis l’aperçu validé, en anglais et en français : liste Slanted ou Classic, infos de la map, classement, Details, recherche et tris, pied de page. Pour le modèle Lazer et ses copies. Le modèle Stable passe par l’ancien code.
+- `client/src/song_select/modern` dessine l’écran, `carousel/modern.rs` les lignes, `library/panel.rs` la recherche. `chips.rs` et `sorting.rs` sont partagés. `desktop/src/songs.rs` calcule courbe, PP, origine des PP et arrêts des parties dans un fil à part.
+- Choix par profil dans Settings → Menus → Song select et dans l’Interface Workshop, trouvables avec Ctrl+K. Nouveaux raccourcis F9, Maj+F9 et Ctrl+Maj+S, modifiables.
+- La difficulté choisie garde sa place quand la fenêtre change de taille ou quand les étoiles arrivent après la liste.
+- Dessin plus rapide pour tous les écrans : les panneaux partagent leurs points, le texte est retrouvé plus vite. Une image de Song Select est passée de 3,1 ms à 1,7–2,3 ms selon les passages.
+- Comparé à l’œil avec l’aperçu avec `--self-test-song` : Vulkan et DX11 en 1920 × 1080, Vulkan en 1024 × 768, français et anglais, quatre modes. Médiane de 0,8 à 2,3 ms selon l’état. Avec 10 600 difficultés, 1,2 à 2,5 ms, et 4,2 ms au plus pour 99 % des images (RTX 3060 portable).
+- Limites : arrêts des parties comptés depuis cette version, en osu! seulement. Pas d’origine des PP en Catch et Mania. Pas de date de classement. « Practise from there », « Play next », suppression d’une map ou des scores locaux et « Show in Library » restent à faire.
+- Restent dans 4.3 : écran des mods et file de lecture.
+- Une copie de Lazer avec « Use skin artwork for beatmap panels » habille les panneaux de set avec l’image du skin. Vu seulement en test sans fenêtre.
+- 862 tests réussis, 14 ignorés, Clippy strict et format validés. Pas encore validé par Nathan.
+
+## 4.2 · Tri des réglages grisés · 25 décembre 2026
+
+> Auteur : claude
+
+- 27 lignes grisées retirées sur 94, tri validé par Nathan : la page Online, les réglages propres au client C#, l’écran tactile et trois lignes sans usage. Aucun réglage actif n’est touché.
+- Les 67 autres restent grisées jusqu’à leur étape. Liste et étapes dans [la carte des paramètres](settings-parity.md#étape-prévue-pour-chaque-ligne).
+- 829 tests réussis, 14 ignorés, Clippy strict et format validés. Panneau non revu en capture.
+- Skins d’osu!lazer validés par Nathan.
+
 ## 4.2 · Recherche Ctrl+K · 25 décembre 2026
 
 > Auteur : claude
@@ -69,10 +93,11 @@
 - Survol, clic, interrupteurs, onglets, listes, menus, curseurs, champs de texte, panneaux, écrans, question pour quitter, Échap maintenu, notifications, choix d’une map, d’une difficulté ou d’un groupe, map au hasard, lancement. Le logo bat avec la musique sous le pointeur.
 - Un son par mode de jeu. La musique baisse à 25 % et perd ses aigus pendant 0,5 s, 0,75 s pour mania.
 - Ils suivent le volume **Effects**. Pendant une partie, seul le bruit des volumes reste.
+- Réuni avec le Song Select 4.0 sur `claude/4.3-son-song-select` : boutons du bas, onglets, favori, graphique, mêmes mods, menus, groupes et map au hasard ont leur son. Une map sélectionnée sans le joueur (filtre, changement de mode, fin du morceau) reste muette. La molette y règle le volume hors de la liste des maps et des scores.
 - Pas repris du C# : sons de l’écran de résultats, de l’intro et de la fermeture, de la capture d’écran, d’un élément déplacé dans une liste, des scores qui apparaissent dans Song Select.
 - `RITSU_SOUNDS=<dossier>` avec le test ignoré `write_every_sound` écrit chaque son en WAV.
 - Contrôlés par des tests et des mesures (niveau, crête, durée, note), jamais à l’oreille. Dans la vraie fenêtre, `--self-test-bar` demande les bons sons aux bons moments, et préparer une image prend 0,2 à 1,3 ms en médiane (Vulkan, 1280 × 720, RTX 3060 portable).
-- 875 tests réussis, 15 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
+- 912 tests réussis avec Song Select, 15 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
 
 ## 4.2 · Son · 25 décembre 2026
 

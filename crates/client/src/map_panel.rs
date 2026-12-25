@@ -4,7 +4,7 @@
 use crate::carousel::{STARS, star_color};
 use crate::presentation::lazer::star_ink;
 use crate::status;
-use egui::{Align2, Color32, Id, Painter, Pos2, Rect, Sense, Stroke, TextureId, Ui, Vec2};
+use egui::{Align2, Color32, Id, Painter, Pos2, Rect, Sense, TextureId, Ui, Vec2};
 use egui::{pos2, vec2};
 use ritsu_contracts::profiles::Ruleset;
 use ritsu_framework::ui::{
@@ -37,6 +37,8 @@ pub struct Set<'a> {
     pub status: Option<i32>,
     pub stars: &'a [f64],
     pub cover: Option<(TextureId, Vec2)>,
+    /// Only this difficulty, when the list does not go by sets.
+    pub alone: Option<Difficulty<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -172,6 +174,10 @@ impl Shape {
             let (fill, ink) = status::colors(set.status);
             x = pill(p, pos2(x, middle), u, name, 1.1, fill, ink) + u;
         }
+        if let Some(map) = &set.alone {
+            single(p, pos2(x, middle), edge, u, map);
+            return hit;
+        }
         for (i, stars) in set.stars.iter().enumerate() {
             if i == DOTS || x + 0.7 * u > edge {
                 let more = format!("+{}", set.stars.len() - i);
@@ -220,7 +226,7 @@ impl Shape {
                 }
                 shape.paint(p, region);
                 let x = self.left(rect, rect.center().y, u, 2.8);
-                mode_icon(p, pos2(x, rect.center().y), 2.4 * u, map.mode, ink);
+                crate::topbar::mode_icon(p, pos2(x, rect.center().y), 2.4 * u, map.mode, ink);
                 5.2
             }
             Self::Classic => {
@@ -249,7 +255,7 @@ impl Shape {
                 let dark = map.stars.is_some_and(|s| s >= 6.5);
                 let mark = if dark { ink } else { BACKGROUND };
                 let at = pos2(rect.left() + 0.75 * u, rect.center().y);
-                mode_icon(p, at, 1.1 * u, map.mode, mark);
+                crate::topbar::mode_icon(p, at, 1.1 * u, map.mode, mark);
                 if let Some(grade) = map.grade {
                     grade_pill(p, pos2(rect.left() + 2.2 * u, rect.center().y), u, grade);
                     6.6
@@ -271,7 +277,7 @@ impl Shape {
         let drawn = named.paint(p, cell(left), Align2::LEFT_CENTER, map.name);
         // A few letters of a mapper's name say nothing: all of it or a real part.
         if !map.mapper.is_empty() && drawn.right() + 9. * u < edge {
-            let mapper = format!("mapped by {}", map.mapper);
+            let mapper = mapped_by(map.mapper);
             Label::new(1.35 * u, SECONDARY).paint(
                 p,
                 cell(drawn.right() + 0.6 * u),
@@ -356,6 +362,42 @@ impl Shape {
     }
 }
 
+/// Last line of a set that holds one difficulty.
+fn single(p: &Painter, at: Pos2, mut edge: f32, u: f32, map: &Difficulty<'_>) {
+    let value = map.stars.map_or("★ —".into(), |s| format!("★ {s:.2}"));
+    let hue = map.stars.map_or(SECONDARY, star_color);
+    let ink = map.stars.map_or(BACKGROUND, star_ink);
+    let x = pill(p, at, u, &value, 1.25, hue, ink) + 0.8 * u;
+    if let Some(grade) = map.grade {
+        edge -= 4.4 * u;
+        grade_pill(p, pos2(edge + 0.8 * u, at.y), u, grade);
+    }
+    let line = |left: f32| {
+        Region::new(Rect::from_min_max(
+            pos2(left, at.y - 1.2 * u),
+            pos2(edge.max(left), at.y + 1.2 * u),
+        ))
+    };
+    let shade = Color32::from_black_alpha(200);
+    let label = Label::new(1.6 * u, TEXT).shadow(vec2(0., 0.1 * u), shade);
+    let name = label.bold();
+    let drawn = name.paint(p, line(x), Align2::LEFT_CENTER, map.name);
+    if !map.mapper.is_empty() && drawn.right() + 9. * u < edge {
+        let mapper = mapped_by(map.mapper);
+        let label = Label::new(1.35 * u, TEXT).shadow(vec2(0., 0.1 * u), shade);
+        label.paint(
+            p,
+            line(drawn.right() + 0.7 * u),
+            Align2::LEFT_CENTER,
+            &mapper,
+        );
+    }
+}
+
+fn mapped_by(name: &str) -> String {
+    ritsu_lang::fill("select.mapped", &[("name", &name)])
+}
+
 pub(crate) fn pill_width(ctx: &egui::Context, u: f32, text: &str, size: f32) -> f32 {
     let label = Label::new(size * u, TEXT).weight(800).tabular();
     label.measure(ctx, text).x + 1.7 * u
@@ -413,37 +455,6 @@ pub(crate) fn grade_pill(p: &Painter, at: Pos2, u: f32, grade: &str) {
         .at(p, rect.center(), Align2::CENTER_CENTER, grade);
 }
 
-/// Small line drawing of a mode, on a 24 unit square like the preview.
-fn mode_icon(p: &Painter, center: Pos2, size: f32, mode: Ruleset, color: Color32) {
-    let s = size / 24.;
-    let stroke = Stroke::new((2.2 * s).max(1.), color);
-    p.circle_stroke(center, 8.5 * s, stroke);
-    let bar = |x: f32, half: f32| {
-        let at = center + vec2(x, 0.) * s;
-        p.line_segment([at - vec2(0., half) * s, at + vec2(0., half) * s], stroke);
-    };
-    match mode {
-        Ruleset::Osu => {
-            p.circle_filled(center, 4. * s, color);
-        }
-        Ruleset::Taiko => {
-            bar(0., 4.5);
-            bar(-4., 2.5);
-            bar(4., 2.5);
-        }
-        Ruleset::Catch => {
-            for (x, y) in [(-2.5, -3.2), (2.5, 0.), (-2.5, 3.2)] {
-                p.circle_filled(center + vec2(x, y) * s, 1.6 * s, color);
-            }
-        }
-        Ruleset::Mania => {
-            bar(-3.5, 3.);
-            bar(0., 5.);
-            bar(3.5, 3.);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -499,6 +510,7 @@ mod tests {
                     status: Some(1),
                     stars: &[3.; 80],
                     cover: None,
+                    alone: Some(map),
                 };
                 shape.set(ui, Id::new("s"), rect, 10., false, &set);
             });

@@ -153,6 +153,13 @@ impl Label {
                 draw(engine, painter, &line, origin + offset * dpi, color);
             }
             draw(engine, painter, &line, origin, self.color);
+            if let Some(heard) = &mut engine.heard {
+                heard.push(Painted {
+                    text: text.into(),
+                    rect: bounds,
+                    clip: painter.clip_rect(),
+                });
+            }
             bounds
         })
     }
@@ -167,6 +174,20 @@ impl Label {
             text,
         )
     }
+}
+
+/// A text as it was painted.
+#[derive(Clone, Debug)]
+pub struct Painted {
+    pub text: String,
+    pub rect: Rect,
+    pub clip: Rect,
+}
+
+/// For the tests of a screen: letters are only triangles once painted. The first
+/// call starts the record, the next ones return what was painted in between.
+pub fn painted(ctx: &Context) -> Vec<Painted> {
+    Engine::with(ctx, |engine| engine.heard.replace(vec![])).unwrap_or_default()
 }
 
 fn draw(engine: &mut Engine, painter: &Painter, line: &engine::Line, origin: Pos2, color: Color32) {

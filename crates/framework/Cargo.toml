@@ -11,6 +11,8 @@ eframe = { version = "0.31.1", default-features = false, features = ["default_fo
 rodio = { version = "0.22.2", default-features = false, features = ["playback", "mp3", "wav", "vorbis", "mp4", "flac"] }
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
 unicode-script = "0.5.9"
+# Already used by egui.
+ahash = "0.8"
 # Already used by cosmic-text.
 zeno = "0.3.3"
 

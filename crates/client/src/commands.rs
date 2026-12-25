@@ -106,6 +106,25 @@ pub(crate) struct MenuOrder {
 }
 
 impl MenuOrder {
+    /// The entries as the player ordered them.
+    pub(crate) fn arrange<T: Copy + serde::Serialize>(&self, options: &mut Vec<(T, String)>) {
+        let mut rows: Vec<_> = options
+            .iter()
+            .enumerate()
+            .map(|(i, (v, name))| {
+                let key = serde_json::to_string(v).unwrap_or_default();
+                (key, name.as_str(), i)
+            })
+            .collect();
+        self.sorted(&mut rows);
+        let order: Vec<_> = rows.into_iter().map(|row| row.2).collect();
+        *options = order.into_iter().map(|i| options[i].clone()).collect();
+    }
+    pub(crate) fn used<T: serde::Serialize>(&mut self, value: &T) {
+        let key = serde_json::to_string(value).unwrap_or_default();
+        let count = self.uses.entry(key).or_default();
+        *count = count.saturating_add(1);
+    }
     fn sorted(&self, rows: &mut [(String, &str, usize)]) {
         let ranks: BTreeMap<_, _> = self
             .manual

@@ -55,6 +55,7 @@ pub use skin::{
     SkinReport, skin_name,
 };
 mod carousel;
+mod chips;
 mod collections;
 mod cues;
 pub use cues::moved;
@@ -91,6 +92,7 @@ mod queue;
 mod queue_panel;
 mod ranked;
 mod song_select;
+mod sorting;
 mod status;
 mod theme;
 mod topbar;
@@ -103,6 +105,7 @@ pub use volume::{Turn, VolumePanel, Volumes};
 
 use egui::{Align2, Color32, Context, Key, Rect, RichText, Sense, Ui, vec2};
 use ritsu_contracts::{Action, MapInfo, QueueAction, Screen, View};
+use ritsu_framework::ui::kit;
 use theme::*;
 
 #[derive(Default)]
@@ -127,6 +130,7 @@ pub struct Client {
     watch: cues::Watch,
     queue: queue::State,
     song: song_select::State,
+    about: song_select::About,
     scores: score_details::State,
     themed: bool,
     game: gameplay::Gameplay,
@@ -371,11 +375,15 @@ impl Client {
                 );
             }
         } else {
+            let typing = std::mem::take(&mut self.song.typing);
             if !blocked
                 && !popup
+                && !typing
                 && !topbar::is_open(ctx)
                 && !ctx.wants_keyboard_input()
                 && !ctx.memory(|m| m.any_popup_open())
+                && !kit::Menu::is_open(ctx)
+                && !kit::Select::is_open(ctx)
                 && ctx.input(|i| i.key_pressed(Key::Escape))
             {
                 next = Destination::Home;
@@ -660,6 +668,8 @@ impl Client {
                     && !self.ranked_open()
                     && !topbar::is_open(ctx)
                     && !ctx.wants_keyboard_input()
+                    && !kit::Menu::is_open(ctx)
+                    && !kit::Select::is_open(ctx)
                     && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab))
                 {
                     self.queue.open = !self.queue.open;

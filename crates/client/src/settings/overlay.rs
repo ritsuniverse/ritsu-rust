@@ -482,7 +482,6 @@ fn icon(category: Category) -> Icon {
         Menus => Icon::Layers,
         Audio => Icon::Sounds,
         Display => Icon::Full,
-        Online => Icon::Compare,
         Maintenance => Icon::Reset,
         Debug => Icon::Slider,
     }
@@ -500,7 +499,7 @@ pub(super) fn nav(ui: &mut Ui, bounds: Rect, current: &mut Category, query: &str
         .show(&mut rail, |ui| {
             ui.add_space(4. * u);
             let mut last = "";
-            for &c in Category::ALL.iter().filter(|c| visible(**c, query)) {
+            for &c in Category::ALL.iter().filter(|c| c.matches(query)) {
                 let group = c.info().0;
                 if last != group {
                     if compact {
@@ -636,10 +635,6 @@ fn entry(
             .with_max_x(tile.right() - 3. * u);
         line(ui, label, c.title(), font(ui, 13.4 * scale, false), ink);
     }
-}
-
-pub(super) fn visible(c: Category, query: &str) -> bool {
-    c != Category::Online && c.matches(query)
 }
 
 pub(super) fn begin_sections(ui: &mut Ui, c: Category) {

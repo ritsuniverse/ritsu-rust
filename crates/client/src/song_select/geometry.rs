@@ -61,34 +61,108 @@ fn transform(screen: Rect, rect: Rect, anchor: Align2, placement: Placement) -> 
     anchor.anchor_size(origin, rect.size() * placement.scale)
 }
 
+/// Unit of the 4.0 screen: ten pixels at 1080p.
+pub(crate) fn unit(screen: Rect) -> f32 {
+    if narrow(screen) {
+        (screen.width() / 96.).min(screen.height() / 140.)
+    } else {
+        super::topbar::unit(screen)
+    }
+}
+
+/// Everything under everything, instead of two columns.
+pub(super) fn narrow(screen: Rect) -> bool {
+    screen.width() < screen.height() * 1.14
+}
+
+/// The 4.0 screen, before the player moves anything. `info` is the height of
+/// the beatmap's information, which opens and closes.
+fn modern(screen: Rect, top_height: f32, info: f32) -> [Rect; 8] {
+    let u = unit(screen);
+    let narrow = narrow(screen);
+    let width = |units: f32, part: f32| {
+        let part = if narrow { 1. } else { part };
+        (units * u).min(screen.width() * part)
+    };
+    let top = screen.top() + top_height + u;
+    let info = Rect::from_min_size(pos2(screen.left(), top), vec2(width(92., 0.495), info * u));
+    let ranking = Rect::from_min_max(
+        pos2(screen.left(), info.bottom() + 0.9 * u),
+        pos2(
+            screen.left() + width(82., 0.435),
+            if narrow {
+                info.bottom() + 17. * u
+            } else {
+                screen.bottom() - 10. * u
+            },
+        ),
+    );
+    let start = if narrow {
+        ranking.bottom() + 0.9 * u
+    } else {
+        top
+    };
+    let search = Rect::from_min_size(
+        pos2(screen.right() - width(86., 0.46), start),
+        vec2(width(86., 0.46), 15.7 * u),
+    );
+    let list = Rect::from_min_max(
+        pos2(screen.right() - width(84., 0.46), start + 17.4 * u),
+        screen.max,
+    );
+    let footer = Rect::from_min_max(pos2(screen.left(), screen.bottom() - 6. * u), screen.max);
+    let back = Rect::from_min_size(
+        pos2(screen.left() + 2. * u, screen.bottom() - 7.6 * u),
+        vec2(if narrow { 16. } else { 26. }, 6.6) * u,
+    );
+    let mods = module(screen, 0);
+    let play = Rect::from_min_size(screen.max - vec2(25., 23.) * u, vec2(31., 31.) * u);
+    [search, list, info, ranking, mods, footer, back, play]
+}
+
+/// Buttons on the right of Back, up to the logo.
+pub(super) fn module(screen: Rect, index: usize) -> Rect {
+    let u = unit(screen);
+    let left = if narrow(screen) { 21.2 } else { 31.2 } * u;
+    let room = screen.width() - left - 24. * u;
+    let pitch = (room / 6.).min(15.4 * u);
+    Rect::from_min_size(
+        screen.left_bottom() + vec2(left + pitch * index as f32, -8.4 * u),
+        vec2(pitch - 0.8 * u, 8.4 * u),
+    )
+}
+
 // Rendering, input and the editor preview all use these frames. Hidden slots
 // retain their geometry so restoring them doesn't displace their neighbours.
 pub(crate) fn frames(
     screen: Rect,
     top_height: f32,
     settings: &InterfaceSettings,
+    info: f32,
 ) -> [(Slot, Rect); 8] {
-    let screen = canvas(screen, settings.preset());
-    let narrow = screen.width() < screen.height() * 1.14;
-    let stable = settings.preset() == Preset::Stable;
-    let (width, height) = match (stable, narrow) {
-        (true, false) => (1366., 768.),
-        (false, false) => (1280., 720.),
-        (_, true) => (650., 900.),
-    };
+    if settings.preset() == Preset::Stable {
+        return place(screen, classic(screen, top_height), settings);
+    }
+    place(screen, modern(screen, top_height, info), settings)
+}
+
+fn classic(screen: Rect, top_height: f32) -> [Rect; 8] {
+    let screen = canvas(screen, Preset::Stable);
+    let narrow = narrow(screen);
+    let (width, height) = if narrow { (650., 900.) } else { (1366., 768.) };
     let s = (screen.width() / width).min(screen.height() / height);
     let top = screen.top() + top_height + 2. * s;
     let f = if narrow { s * 0.72 } else { s };
-    let bottom = screen.bottom() - if stable { 76. } else { 56. } * f;
-    let list_width = if stable { 640. } else { 605. } * s;
-    let info_height = if stable { 100. } else { 178. } * s;
+    let bottom = screen.bottom() - 76. * f;
+    let list_width = 640. * s;
+    let info_height = 100. * s;
     let start = top + if narrow { info_height + 78. * s } else { 0. };
     let search = Rect::from_min_size(
         pos2(screen.right() - list_width, start),
         // LegacyListTop is 108 units below the toolbar, including the 2-unit inset.
         vec2(
             list_width,
-            if stable && !narrow {
+            if !narrow {
                 106. * s
             } else {
                 115. * list_width / 605.
@@ -97,45 +171,35 @@ pub(crate) fn frames(
     );
     let list = Rect::from_min_max(search.left_bottom(), pos2(screen.right(), bottom));
     let info = Rect::from_min_size(
-        pos2(screen.left() + if stable { 5. * s } else { 0. }, top),
-        vec2(if stable { 640. } else { 625. } * s, info_height),
+        pos2(screen.left() + 5. * s, top),
+        vec2(640. * s, info_height),
     );
-    let rank_top = info.bottom() + if stable && !narrow { 17. } else { 4. } * s;
-    let rank_width = if stable && !narrow { 410. } else { 625. } * s;
+    let rank_top = info.bottom() + if narrow { 4. } else { 17. } * s;
+    let rank_width = if !narrow { 410. } else { 625. } * s;
     let rank_height = if narrow {
         68. * s
-    } else if stable {
+    } else {
         // Personal Best follows the footer, including on 4:3 and 16:10.
         bottom - rank_top - 35. * s
-    } else {
-        (bottom - rank_top - 4. * s).min(530. * s)
     };
     let ranking = Rect::from_min_size(
         pos2(screen.left() + 2. * s, rank_top),
         vec2(rank_width, rank_height),
     );
     let footer = Rect::from_min_max(pos2(screen.left(), bottom), screen.max);
-    let back = Rect::from_min_size(
-        footer.min + vec2(14., if stable { 16. } else { 6. }) * f,
-        vec2(if stable { 155. } else { 218. }, 44.) * f,
-    );
-    let mods = if stable && !narrow {
+    let back = Rect::from_min_size(footer.min + vec2(14., 16.) * f, vec2(155., 44.) * f);
+    let mods = if !narrow {
         stable_button(screen, footer, s, 0)
     } else {
-        Rect::from_min_size(
-            footer.min
-                + vec2(
-                    if stable { 186. } else { 268. },
-                    if stable { 10. } else { 0. },
-                ) * f,
-            vec2(108., 56.) * f,
-        )
+        Rect::from_min_size(footer.min + vec2(186., 10.) * f, vec2(108., 56.) * f)
     };
-    let play = if stable {
-        Rect::from_min_size(screen.max - vec2(142., 142.) * f, vec2(136., 136.) * f)
-    } else {
-        Rect::from_center_size(screen.max - vec2(67., 31.) * f, vec2(180., 180.) * f)
-    };
+    let play = Rect::from_min_size(screen.max - vec2(142., 142.) * f, vec2(136., 136.) * f);
+    [search, list, info, ranking, mods, footer, back, play]
+}
+
+fn place(screen: Rect, areas: [Rect; 8], settings: &InterfaceSettings) -> [(Slot, Rect); 8] {
+    let screen = canvas(screen, settings.preset());
+    let [search, list, info, ranking, mods, footer, back, play] = areas;
     [
         (Slot::Search, search, Align2::RIGHT_TOP),
         (Slot::List, list, Align2::RIGHT_TOP),
@@ -185,7 +249,7 @@ mod tests {
             let outer = Rect::from_min_size(pos2(19., 41.), size);
             let area = canvas(outer, Preset::Stable);
             let s = area.width() / 1366.;
-            let slots = frames(outer, 0., &settings);
+            let slots = frames(outer, 0., &settings, 39.);
             let search = slots[0].1;
             let footer = slots[5].1;
             assert!(search.contains(area.min + vec2(1230., 95.) * s));
@@ -207,7 +271,7 @@ mod tests {
         let screen = Rect::from_min_size(pos2(0., 0.), vec2(1366., 768.));
         let mut settings = InterfaceSettings::default();
         settings.select("Stable");
-        let slots = frames(screen, 0., &settings);
+        let slots = frames(screen, 0., &settings, 39.);
         let footer = slots[5].1;
         for (i, x) in [316.16, 392.96, 469.76].into_iter().enumerate() {
             let button = stable_button(screen, footer, 1., i);
@@ -241,7 +305,7 @@ mod tests {
                     (_, footer),
                     (_, back),
                     (_, play),
-                ] = frames(screen, 38. * (size.y / 720.).min(size.x / 580.), &settings);
+                ] = frames(screen, 4. * unit(screen), &settings, 28.7);
                 for rect in [search, list, info, ranking, mods, footer, back] {
                     assert!(
                         rect.is_positive() && screen.expand(0.01).contains_rect(rect),
@@ -250,11 +314,46 @@ mod tests {
                 }
                 assert!(screen.contains(play.center()));
                 assert!(info.bottom() <= ranking.top());
-                assert!(search.bottom() <= list.top() && list.bottom() <= footer.top());
+                assert!(search.bottom() <= list.top());
+                // The 4.0 list goes on behind the footer.
+                assert!(preset == Preset::Lazer || list.bottom() <= footer.top());
                 assert!(!info.intersects(search) && !ranking.intersects(list));
                 assert!(!mods.intersects(back) && !ranking.intersects(mods));
                 assert!(list.height() > search.height());
             }
+        }
+    }
+
+    #[test]
+    fn full_hd_matches_the_approved_measures() {
+        let screen = Rect::from_min_size(pos2(0., 0.), vec2(1920., 1080.));
+        let settings = InterfaceSettings::default();
+        let slots = frames(screen, 40., &settings, 38.95);
+        let want = [
+            (Slot::Info, [0., 50., 920., 389.5]),
+            (Slot::Ranking, [0., 448.5, 820., 531.5]),
+            (Slot::Search, [1060., 50., 860., 157.]),
+            (Slot::List, [1080., 224., 840., 856.]),
+            (Slot::Back, [20., 1004., 260., 66.]),
+            (Slot::Mods, [312., 996., 146., 84.]),
+            (Slot::Play, [1670., 850., 310., 310.]),
+        ];
+        for (slot, [x, y, w, h]) in want {
+            let rect = slots.iter().find(|s| s.0 == slot).unwrap().1;
+            let want = Rect::from_min_size(pos2(x, y), vec2(w, h));
+            assert!((rect.min - want.min).length() < 1., "{slot:?} {rect:?}");
+            assert!((rect.size() - want.size()).length() < 1., "{slot:?}");
+        }
+        assert!((module(screen, 5).left() - 1082.).abs() < 1.);
+    }
+
+    #[test]
+    fn footer_buttons_stop_before_the_logo() {
+        for size in [vec2(1920., 1080.), vec2(1024., 768.), vec2(420., 720.)] {
+            let screen = Rect::from_min_size(pos2(0., 0.), size);
+            let play = modern(screen, 0., 28.)[7];
+            assert!(module(screen, 5).right() <= play.left() + 1.5 * unit(screen));
+            assert!(module(screen, 0).left() > modern(screen, 0., 28.)[6].right());
         }
     }
 
@@ -280,7 +379,7 @@ mod tests {
         for size in [vec2(1366., 768.), vec2(900., 1300.)] {
             let screen = Rect::from_min_size(pos2(31., 14.), size);
             let unit = (size.x / 1366.).min(size.y / 768.);
-            let rect = frames(screen, 0., &settings)[1].1;
+            let rect = frames(screen, 0., &settings, 39.)[1].1;
             assert!((rect.max - screen.center() - vec2(20., -10.) * unit).length() < 0.001);
         }
     }
@@ -290,7 +389,7 @@ mod tests {
         let screen = Rect::from_min_size(pos2(31., 14.), vec2(683., 384.));
         let mut settings = InterfaceSettings::default();
         assert!(settings.select("Stable"));
-        let original = frames(screen, 0., &settings);
+        let original = frames(screen, 0., &settings, 39.);
         assert_eq!(original[1].1.left(), 394.);
         assert_eq!(original[2].1.size(), vec2(320., 50.));
         assert_eq!(original[3].1.width(), 205.);
@@ -303,7 +402,7 @@ mod tests {
                 visible: false
             }
         ));
-        let changed = frames(screen, 0., &settings);
+        let changed = frames(screen, 0., &settings, 39.);
         for ((slot, before), (_, after)) in original.into_iter().zip(changed) {
             if slot == Slot::List {
                 assert_eq!(after.right_top(), before.right_top() + vec2(-50., 10.));
@@ -313,6 +412,6 @@ mod tests {
             }
         }
         assert!(settings.select("Stable"));
-        assert_eq!(frames(screen, 0., &settings), original);
+        assert_eq!(frames(screen, 0., &settings, 39.), original);
     }
 }

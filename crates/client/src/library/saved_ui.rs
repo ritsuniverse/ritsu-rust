@@ -440,7 +440,7 @@ mod tests {
         ctx: egui::Context,
         index: SearchIndex,
         query: String,
-        stable: bool,
+        wide: bool,
         time: f64,
     }
 
@@ -448,8 +448,13 @@ mod tests {
         fn frame(&mut self, events: Vec<egui::Event>) -> egui::FullOutput {
             self.time += 0.1;
             let ctx = self.ctx.clone();
+            let size = if self.wide {
+                vec2(1280., 720.)
+            } else {
+                vec2(700., 900.)
+            };
             let input = egui::RawInput {
-                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1280., 720.))),
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, size)),
                 time: Some(self.time),
                 events,
                 ..Default::default()
@@ -458,11 +463,10 @@ mod tests {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::NONE)
                     .show(ctx, |ui| {
-                        let width = if self.stable { 640. } else { 605. };
+                        let width = if self.wide { 640. } else { 605. };
                         let area = Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 115.));
                         let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(area));
-                        self.index
-                            .header(&mut ui, &mut self.query, &[], 1, self.stable, None);
+                        self.index.header(&mut ui, &mut self.query, &[], 1, None);
                     });
             })
         }
@@ -500,22 +504,22 @@ mod tests {
         fn press(&mut self, label: &str) {
             let pos = self
                 .find(label)
-                .unwrap_or_else(|| panic!("no {label}, stable={}", self.stable));
+                .unwrap_or_else(|| panic!("no {label}, wide={}", self.wide));
             self.click(pos);
         }
     }
 
     #[test]
-    fn both_presentations_star_pin_recall_and_clear_searches() {
-        for stable in [false, true] {
+    fn wide_and_narrow_windows_star_pin_recall_and_clear_searches() {
+        for wide in [false, true] {
             let mut bench = Bench {
                 ctx: egui::Context::default(),
                 index: SearchIndex::default(),
                 query: String::new(),
-                stable,
+                wide,
                 time: 0.,
             };
-            let (field, star) = if stable {
+            let (field, star) = if wide {
                 (egui::pos2(400., 93.), egui::pos2(619., 93.))
             } else {
                 (egui::pos2(200., 20.), egui::pos2(519., 26.))
@@ -527,8 +531,8 @@ mod tests {
                 bench.frame(vec![]);
             }
             bench.click(field);
-            assert!(bench.find("Favorites").is_some(), "stable {stable}");
-            assert!(bench.find("camellia").is_some(), "stable {stable}");
+            assert!(bench.find("Favorites").is_some(), "wide {wide}");
+            assert!(bench.find("camellia").is_some(), "wide {wide}");
             bench.index.filters.stars = [50, 100];
             bench.press("Pin current search");
             bench.index.filters.stars = [0, 100];

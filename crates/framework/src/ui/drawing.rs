@@ -87,6 +87,16 @@ pub const CALCULATOR: Drawing =
 pub const HEART: Drawing = Drawing::full(
     "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
 );
+/// The heart of what is not a favourite.
+pub const HEART_LINE: Drawing = Drawing::line(
+    "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
+);
+pub const BOOK: Drawing =
+    Drawing::full("M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z")
+        .cut("M6.75 17.5H18v2H6.75a1 1 0 0 1 0-2Z");
+pub const EYE_CLOSED: Drawing = Drawing::line(
+    "M15 18l-.72-3.25M2 8a10.65 10.65 0 0 0 20 0M20 15l-1.73-2.05M4 15l1.73-2.05M9 18l.72-3.25",
+);
 pub const CLOCK: Drawing = Drawing::line("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM12 6v6l4 2");
 pub const TROPHY: Drawing = Drawing::full(
     "M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z",
@@ -119,6 +129,9 @@ pub const KEYBOARD: Drawing =
         .cut("M7 9h.1M12 9h.1M17 9h.1M7.5 15h9");
 #[cfg(test)]
 const ALL: &[Drawing] = &[
+    HEART_LINE,
+    BOOK,
+    EYE_CLOSED,
     CHART,
     CALCULATOR,
     HEART,

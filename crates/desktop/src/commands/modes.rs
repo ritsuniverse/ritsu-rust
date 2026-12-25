@@ -19,7 +19,7 @@ pub(super) fn label(mode: Ruleset, bits: u32) -> String {
         names.join(" ")
     }
 }
-pub(super) fn codes(mode: Ruleset, bits: u32) -> Vec<String> {
+pub(crate) fn codes(mode: Ruleset, bits: u32) -> Vec<String> {
     let label = label(mode, bits);
     let codes = label.split(' ').filter(|code| *code != "NM");
     codes.map(Into::into).collect()

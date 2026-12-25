@@ -6,6 +6,7 @@ use ritsu_contracts::{Action, View};
 use std::path::PathBuf;
 
 mod header;
+pub(crate) use header::panel::EXTRA;
 mod saved;
 pub use header::saved_ui::Saved as SavedSearches;
 

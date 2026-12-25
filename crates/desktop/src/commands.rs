@@ -11,6 +11,7 @@ use ritsu_lang::{fill, tr};
 mod combos;
 mod list;
 mod modes;
+pub(super) use modes::codes as mode_codes;
 mod native_files;
 mod reports;
 mod values;
@@ -20,6 +21,8 @@ pub(super) struct Palette {
     finder: Finder,
     /// Asked for by the top bar, for the next frame.
     wanted: bool,
+    /// With the simulated pp of the selected difficulty.
+    simulating: bool,
     /// What the rows of the answers do, by number.
     choices: Vec<Choice>,
     /// The command that was answered last.
@@ -73,6 +76,15 @@ enum Choice {
 impl App {
     pub(super) fn open_palette(&mut self) {
         self.commands.wanted = true;
+    }
+    /// The pp of a play that was not made. The other modes answer in the search.
+    pub(super) fn simulate(&mut self) {
+        if self.modes.active() {
+            self.commands.wanted = true;
+            self.commands.simulating = true;
+        } else {
+            self.open_analysis(true, false);
+        }
     }
     fn found_rows(&self, ctx: &Context) -> Vec<Row> {
         let map = self.browser_library().maps.get(self.browser_selected());
@@ -137,6 +149,15 @@ impl App {
                 return false;
             }
             self.open_finder(ctx, paused);
+            if std::mem::take(&mut self.commands.simulating) && !paused {
+                match self.mode_analysis("simulate", "") {
+                    Ok(report) => {
+                        let sheet = self.commands.sheet(report);
+                        self.commands.finder.answer(sheet);
+                    }
+                    Err(why) => self.commands.finder.say(why),
+                }
+            }
         }
         ritsu_client::underlay(ctx, || self.draw(ctx));
         self.poll_combos(ctx);

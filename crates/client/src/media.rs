@@ -207,6 +207,10 @@ impl crate::Client {
     }
 }
 impl Media {
+    /// Of the song playing now, in seconds.
+    pub(crate) fn position(&self) -> Option<f64> {
+        self.status.map(|status| status.0)
+    }
     pub(crate) fn request(&mut self, what: Transport) {
         self.request = Some(what);
     }

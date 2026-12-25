@@ -139,15 +139,35 @@ fn variants(n: usize) -> Vec<PlayConfig> {
     out
 }
 
+/// What the file of a difficulty and its scores say.
+struct Known {
+    rating: Difficulty,
+    best: u64,
+    played: Option<std::time::SystemTime>,
+    tags: Arc<str>,
+    added: Option<std::time::SystemTime>,
+}
+
+/// The tags line of a beatmap file, for the search.
+pub(super) fn tags(bytes: &[u8]) -> Arc<str> {
+    let line = bytes
+        .split(|&b| b == b'\n')
+        .take(200)
+        .find_map(|line| line.strip_prefix(b"Tags:"));
+    let line = String::from_utf8_lossy(line.unwrap_or_default());
+    line.trim().to_lowercase().into()
+}
+
 fn load(
     row: &Library,
     db: &Cache,
     grid: &[PlayConfig],
     stop: &AtomicBool,
     config: &PlayConfig,
-) -> Option<(Difficulty, u64, Option<std::time::SystemTime>)> {
+) -> Option<Known> {
     const LIMIT: u64 = 8_000_000;
     let file = std::fs::File::open(row.source(0).ok()?).ok()?;
+    let added = file.metadata().ok().and_then(|m| m.created().ok());
     let mut bytes = vec![];
     file.take(LIMIT + 1).read_to_end(&mut bytes).ok()?;
     if bytes.len() as u64 > LIMIT {
@@ -229,12 +249,15 @@ fn load(
     } else {
         (row.maps[0].best, row.played_at(&row.ids[0]))
     };
-    Some((rating, best, played))
+    Some(Known {
+        rating,
+        best,
+        played,
+        tags: tags(&bytes),
+        added,
+    })
 }
-type RatingResult = (
-    usize,
-    Option<(Difficulty, u64, Option<std::time::SystemTime>)>,
-);
+type RatingResult = (usize, Option<Known>);
 
 // Lazer's content-addressed filename stays stable when selection fills in the
 // initially empty replay ID. Extracted maps have their content ID at scan time.
@@ -551,10 +574,13 @@ impl Ratings {
                 } else {
                     self.coverage[index] = self.coverage[index].max(self.grid as u8);
                 }
-                if let Some((value, best, played)) = rating {
-                    lib.maps[index].catalogue.last_played =
-                        lib.maps[index].catalogue.last_played.max(played);
-                    lib.maps[index].best = lib.maps[index].best.max(best);
+                if let Some(read) = rating {
+                    let map = &mut lib.maps[index];
+                    map.catalogue.last_played = map.catalogue.last_played.max(read.played);
+                    map.catalogue.tags = read.tags;
+                    map.catalogue.added = read.added;
+                    map.best = map.best.max(read.best);
+                    let value = read.rating;
                     self.cache
                         .get_mut(mods)
                         .expect("current ratings")
@@ -598,10 +624,17 @@ mod tests {
                 &PlayConfig::standard(0)
             )
             .unwrap()
-            .1,
+            .best,
             123
         );
     }
+    #[test]
+    fn tags_come_from_the_file_in_lower_case() {
+        let file = b"[Metadata]\r\nTags:Electronic Jumps\r\nBeatmapID:1\r\n";
+        assert_eq!(&*tags(file), "electronic jumps");
+        assert_eq!(&*tags(b"[Metadata]\nTitle:Tags:no"), "");
+    }
+
     #[test]
     fn grids_reuse_parse_without_leaking_custom_stats() {
         let dir = tempfile::tempdir().unwrap();
@@ -621,7 +654,7 @@ mod tests {
         assert!(variants(8).iter().all(|c| all.contains(c)));
         let v = load(&row, &db, &all, &AtomicBool::new(false), &custom)
             .unwrap()
-            .0;
+            .rating;
         assert_eq!(v.cs, 7.);
         let db = Cache::new(dir.path());
         for cfg in all {
@@ -808,7 +841,7 @@ mod tests {
             let mut results = vec![None; rows.len()];
             for _ in &rows {
                 let (i, r) = queue.results.recv_timeout(Duration::from_secs(30)).unwrap();
-                results[i] = Some(r.unwrap().0);
+                results[i] = Some(r.unwrap().rating);
             }
             println!(
                 "ratings {pass}: {} maps {} threads {:.2} ms",
