@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut et les icônes (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu » et « Approved: 4.0 top bar and icons » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes et la recherche (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
 
 ## Ranger le code
 
