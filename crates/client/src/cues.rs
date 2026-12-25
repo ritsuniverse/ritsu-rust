@@ -23,7 +23,18 @@ pub(crate) struct Watch {
     seen: Option<Seen>,
     /// When the mode last changed. Its list then selects a beatmap by itself.
     mode: Option<f64>,
+    ended: Option<Ended>,
 }
+/// Results on the screen.
+struct Ended {
+    /// Last frame that showed them, and when they came.
+    pass: u64,
+    since: f64,
+    /// The new record was said.
+    record: bool,
+}
+/// Seconds before a new record: what the play was worth is heard first.
+const RECORD: f64 = 1.1;
 /// Seconds a mode takes, at most, to show its own beatmaps.
 const SETTLES: f64 = 1.5;
 
@@ -38,6 +49,41 @@ pub fn moved(ctx: &Context, was: u8, now: u8, cues: [Cue; 2]) {
         cue::play(ctx, cues[0]);
     } else if was & !now != 0 {
         cue::play(ctx, cues[1]);
+    }
+}
+
+impl Watch {
+    /// Call at each frame that shows results.
+    pub(crate) fn results(&mut self, ctx: &Context, grade: &str, best: bool) {
+        let (pass, now) = (ctx.cumulative_pass_nr(), ctx.input(|i| i.time));
+        let shown = self.ended.take().filter(|e| pass <= e.pass + 1);
+        let mut ended = shown.unwrap_or_else(|| {
+            cue::play(ctx, worth(grade));
+            Ended {
+                pass,
+                since: now,
+                record: false,
+            }
+        });
+        ended.pass = pass;
+        if best && !ended.record {
+            let left = ended.since + RECORD - now;
+            if left <= 0. {
+                cue::play(ctx, Cue::Record);
+                ended.record = true;
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+            }
+        }
+        self.ended = Some(ended);
+    }
+}
+fn worth(grade: &str) -> Cue {
+    match grade {
+        "SS" | "X" => Cue::Perfect,
+        "S" | "A" => Cue::Great,
+        "B" | "C" => Cue::Fair,
+        _ => Cue::Poor,
     }
 }
 
@@ -171,6 +217,50 @@ mod tests {
         assert_eq!(heard(first, second), [Cue::PanelIn]);
         assert_eq!(heard(first, first), []);
         assert_eq!(heard(first | second, second), [Cue::PanelOut]);
+    }
+
+    #[test]
+    fn results_say_what_the_play_was_worth_then_the_record() {
+        let ctx = Context::default();
+        let mut watch = Watch::default();
+        let mut time = 0.;
+        // A frame with these results, or with another screen.
+        let mut frame = |wait: f64, shown: Option<(&str, bool)>| {
+            time += wait;
+            let input = egui::RawInput {
+                time: Some(time),
+                ..Default::default()
+            };
+            let mut cues = vec![];
+            let _ = ctx.run(input, |ctx| {
+                if let Some((grade, best)) = shown {
+                    watch.results(ctx, grade, best);
+                }
+                cues = cue::take(ctx).iter().map(|said| said.cue).collect();
+            });
+            cues
+        };
+        for (grade, cue) in [
+            ("SS", Cue::Perfect),
+            ("S", Cue::Great),
+            ("A", Cue::Great),
+            ("B", Cue::Fair),
+            ("C", Cue::Fair),
+            ("D", Cue::Poor),
+            ("F", Cue::Poor),
+        ] {
+            assert_eq!(frame(0.1, Some((grade, false))), [cue], "{grade}");
+            assert_eq!(frame(5., Some((grade, false))), []);
+            assert_eq!(frame(0.1, None), []);
+        }
+        assert_eq!(frame(0.1, Some(("A", true))), [Cue::Great]);
+        assert_eq!(frame(0.5, Some(("A", true))), []);
+        assert_eq!(frame(0.7, Some(("A", true))), [Cue::Record]);
+        assert_eq!(frame(5., Some(("A", true))), []);
+        // Left before the record: it is not heard on another screen.
+        assert_eq!(frame(0.1, None), []);
+        assert_eq!(frame(0.1, Some(("S", true))), [Cue::Great]);
+        assert_eq!(frame(5., None), []);
     }
 
     #[test]

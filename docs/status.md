@@ -94,10 +94,14 @@
 - Un son par mode de jeu. La musique baisse à 25 % et perd ses aigus pendant 0,5 s, 0,75 s pour mania.
 - Ils suivent le volume **Effects**. Pendant une partie, seul le bruit des volumes reste.
 - Réuni avec le Song Select 4.0 sur `claude/4.3-son-song-select` : boutons du bas, onglets, favori, graphique, mêmes mods, menus, groupes et map au hasard ont leur son. Une map sélectionnée sans le joueur (filtre, changement de mode, fin du morceau) reste muette. La molette y règle le volume hors de la liste des maps et des scores.
-- Pas repris du C# : sons de l’écran de résultats, de l’intro et de la fermeture, de la capture d’écran, d’un élément déplacé dans une liste, des scores qui apparaissent dans Song Select.
+- Ouverture et fermeture de Ritsu, résultats selon la note (SS, S et A, B et C, D et échec), puis nouveau record 1,1 s après, dans les quatre modes. L’écran de résultats Rust est fixe : les sons du compteur C# ne sont pas repris. Animations réduites : pas de son de fermeture, la fenêtre part tout de suite.
+- Son de miss de Ritsu remplacé (`voices::miss`). Un skin qui a son `combobreak` garde le sien. Choix de Nathan attendu parmi huit pistes.
+- `Cue::Shutter` est prêt mais relié à rien : le client Rust ne prend pas encore de capture d’écran.
+- Vu en vraie fenêtre, muet : ouverture, résultats et son de miss (avec WhiteCat 1.0) arrivent à la sortie audio. La fermeture est vérifiée par des tests seulement. Rien n’a été écouté.
+- Pas repris du C# : intro animée, déplacement d’un élément, scores du classement.
 - `RITSU_SOUNDS=<dossier>` avec le test ignoré `write_every_sound` écrit chaque son en WAV.
 - Contrôlés par des tests et des mesures (niveau, crête, durée, note), jamais à l’oreille. Dans la vraie fenêtre, `--self-test-bar` demande les bons sons aux bons moments, et préparer une image prend 0,2 à 1,3 ms en médiane (Vulkan, 1280 × 720, RTX 3060 portable).
-- 912 tests réussis avec Song Select, 15 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
+- 919 tests réussis, 15 ignorés, Clippy strict et format validés. Une partie des tests a été écrite après le code.
 
 ## 4.2 · Son · 25 décembre 2026
 

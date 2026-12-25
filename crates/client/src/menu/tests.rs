@@ -927,3 +927,45 @@ fn the_logo_beats_only_under_the_pointer() {
         assert_eq!(p.cues, []);
     }
 }
+
+#[test]
+fn ritsu_says_hello_once_and_goodbye_as_it_fades() {
+    let mut player = Player::new();
+    player.settings.reduce_motion = false;
+    player.frame(vec![]);
+    assert_eq!(player.cues, [Cue::Welcome]);
+    player.frame(vec![]);
+    assert_eq!(player.cues, []);
+    // Back from another screen: the menu was already open.
+    let _ = player.ctx.run(RawInput::default(), |_| {});
+    let _ = player.ctx.run(RawInput::default(), |_| {});
+    player.frame(vec![]);
+    assert!(!player.cues.contains(&Cue::Welcome));
+
+    player.menu.ask_exit();
+    player.frame(vec![]);
+    assert_eq!(player.cues, [Cue::DialogIn]);
+    player.hold(Key::ArrowDown);
+    player.hold(Key::Enter);
+    let mut heard = player.cues.clone();
+    for _ in 0..10 {
+        player.frame(vec![]);
+        heard.extend(player.cues.clone());
+    }
+    assert_eq!(heard, [Cue::Goodbye]);
+    assert!(!player.closed, "the window waits for the sound");
+    player.wait(1.5);
+    assert!(player.closed);
+}
+
+#[test]
+fn without_animation_the_window_closes_at_once_and_says_less() {
+    let mut player = Player::at_top();
+    player.menu.ask_exit();
+    player.frame(vec![]);
+    player.hold(Key::ArrowDown);
+    player.hold(Key::Enter);
+    assert_eq!(player.cues, [Cue::Confirm]);
+    player.frame(vec![]);
+    assert!(!player.cues.contains(&Cue::Goodbye));
+}

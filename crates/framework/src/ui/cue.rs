@@ -62,10 +62,22 @@ pub enum Cue {
     Taiko,
     Catch,
     Mania,
+    /// Ritsu opens, then closes.
+    Welcome,
+    Goodbye,
+    /// How a play ended, by its grade: SS, then S and A, B and C, and the rest.
+    Perfect,
+    Great,
+    Fair,
+    Poor,
+    /// Better than every play before it.
+    Record,
+    /// A picture of the screen is taken.
+    Shutter,
 }
 
 impl Cue {
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 51] = [
         Self::Hover,
         Self::HoverButton,
         Self::Tap,
@@ -109,6 +121,14 @@ impl Cue {
         Self::Taiko,
         Self::Catch,
         Self::Mania,
+        Self::Welcome,
+        Self::Goodbye,
+        Self::Perfect,
+        Self::Great,
+        Self::Fair,
+        Self::Poor,
+        Self::Record,
+        Self::Shutter,
     ];
 
     /// It says what the click did, so the usual click stays silent.
@@ -138,6 +158,7 @@ impl Cue {
                 | Taiko
                 | Catch
                 | Mania
+                | Goodbye
         )
     }
 
@@ -146,7 +167,21 @@ impl Cue {
         use Cue::*;
         matches!(
             self,
-            Start | Logo | Menu | Fold | Back | Osu | Taiko | Catch | Mania
+            Start
+                | Logo
+                | Menu
+                | Fold
+                | Back
+                | Osu
+                | Taiko
+                | Catch
+                | Mania
+                | Welcome
+                | Goodbye
+                | Perfect
+                | Great
+                | Fair
+                | Poor
         )
     }
 }

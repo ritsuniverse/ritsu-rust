@@ -202,6 +202,7 @@ impl crate::Client {
             map.and_then(|m| m.catalogue.thumbnail.as_deref()),
             revision,
         );
+        self.watch.results(ctx, row.grade, false);
         let mut action = Action::None;
         let picking = self.result_collections.open && map.is_some();
         let mut draw = || {

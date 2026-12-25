@@ -751,7 +751,7 @@ impl Audio {
     }
 
     pub fn prepare_break_fallback(&mut self, path: &Path) {
-        let _ = self.cache_sample(path, sounds::stock(4));
+        let _ = self.cache_sample(path, voices::miss());
     }
     fn cache_sample(&mut self, path: &Path, decoded: SamplesBuffer) -> Result<(), String> {
         // Bounded 64 MiB total, with immutable predecoded samples shared

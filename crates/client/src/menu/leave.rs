@@ -35,8 +35,9 @@ enum Step {
 #[derive(Default)]
 pub(super) struct Leave {
     step: Step,
-    /// The question was open the frame before.
+    /// The question was open the frame before, or Ritsu was closing.
     asked: bool,
+    closing: bool,
 }
 
 impl Leave {
@@ -64,7 +65,14 @@ impl Leave {
 
     pub fn update(&mut self, ctx: &Context, now: f64, enabled: bool, ms: u16, busy: &[String]) {
         let asks = matches!(self.step, Step::Ask { .. });
-        if std::mem::replace(&mut self.asked, asks) != asks {
+        let closes = matches!(self.step, Step::Closing { .. });
+        let asked = std::mem::replace(&mut self.asked, asks);
+        if std::mem::replace(&mut self.closing, closes) != closes {
+            // Without the fade, the window is gone before anything is heard.
+            if closes && !motion::reduced(ctx) {
+                cue::play(ctx, Cue::Goodbye);
+            }
+        } else if asked != asks {
             cue::play(ctx, if asks { Cue::DialogIn } else { Cue::DialogOut });
         }
         match self.step {
@@ -267,7 +275,10 @@ impl Leave {
             None => Step::Ask { exit },
         };
         if let Some(exit) = answer {
-            cue::play(ctx, if exit { Cue::Confirm } else { Cue::Cancel });
+            // Leaving has its own sound, which starts with the fade.
+            if !exit || motion::reduced(ctx) {
+                cue::play(ctx, if exit { Cue::Confirm } else { Cue::Cancel });
+            }
             ctx.request_repaint();
         }
     }

@@ -715,6 +715,8 @@ impl Client {
                     .report
                     .as_ref()
                     .filter(|_| !view.replay && !view.failed);
+                let best = report.is_some_and(|report| report.best);
+                self.watch.results(ctx, results::grade(view), best);
                 results::show(
                     ctx,
                     view,

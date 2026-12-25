@@ -250,6 +250,7 @@ impl Menu {
     fn arrive(&mut self, ctx: &Context, now: f64, first: bool, home: &Home<'_>) {
         if first {
             self.opened = Some(now - 0.2);
+            cue::play(ctx, Cue::Welcome);
             self.song_start = self.title_visible(home).then_some(now);
         } else {
             self.view = View::Top;

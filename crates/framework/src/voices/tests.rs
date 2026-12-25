@@ -17,7 +17,14 @@ fn every_sound_is_clean() {
         let samples = make(cue);
         let peak = samples.iter().fold(0_f32, |a, v| a.max(v.abs()));
         assert!(peak.is_finite() && peak <= PEAK + 1e-3, "{cue:?} {peak}");
-        assert!(samples.len() < RATE as usize * 3 / 2, "{cue:?} is too long");
+        let limit = match cue {
+            Cue::Welcome => 2.4,
+            Cue::Perfect | Cue::Great | Cue::Fair | Cue::Poor => 2.1,
+            // The window closes a second and a half after the choice.
+            _ => 1.5,
+        };
+        let seconds = samples.len() as f32 / RATE as f32;
+        assert!(seconds < limit, "{cue:?} lasts {seconds}");
         // Nothing that clicks at either end, no offset that would thump.
         assert!(samples[0].abs() < 0.02, "{cue:?} {}", samples[0]);
         assert!(samples.last().unwrap().abs() < 1e-3, "{cue:?}");
@@ -138,4 +145,35 @@ fn write_every_sound() {
         }
         std::fs::write(dir.join(format!("{cue:?}.wav")), wav).unwrap();
     }
+}
+
+#[test]
+fn a_better_play_sounds_better() {
+    let db = |cue| 20. * loudness(&make(cue)).log10();
+    let ends = [Cue::Perfect, Cue::Great, Cue::Fair, Cue::Poor].map(db);
+    assert!(ends.windows(2).all(|two| two[0] > two[1]), "{ends:?}");
+}
+
+#[test]
+fn a_miss_is_short_clean_and_clearer_than_a_hit() {
+    let miss: Vec<f32> = miss().collect();
+    assert!(miss.len() < RATE as usize / 4);
+    assert!(miss[0].abs() < 0.02 && miss.last().unwrap().abs() < 1e-3);
+    assert!(miss.iter().all(|v| v.abs() <= PEAK + 1e-3));
+    let hit: Vec<f32> = sounds::stock(0).collect();
+    assert!(loudness(&miss) > loudness(&hit));
+    // It does not fall like the one it replaces: its note stays.
+    let (start, end) = miss.split_at(RATE as usize * 40 / 1000);
+    for part in [start, &end[..RATE as usize * 40 / 1000]] {
+        assert!(strength(part, step(-5)) > strength(part, 0.75 * step(-5)));
+    }
+}
+
+#[test]
+fn a_skin_without_its_own_miss_gets_the_one_of_ritsu() {
+    let mut audio = Audio::default();
+    let place = Path::new("skin/combobreak");
+    audio.prepare_break_fallback(place);
+    let ready: Vec<f32> = audio.samples[place].clone().collect();
+    assert_eq!(ready, miss().collect::<Vec<_>>());
 }

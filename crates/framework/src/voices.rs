@@ -150,6 +150,32 @@ fn loudness(samples: &[f32]) -> f32 {
     parts.fold(1e-12, f32::max).sqrt()
 }
 
+/// `chord` is strummed on the drum, `bells` climb after it.
+fn end(chord: &[i32], bells: &[i32], strength: f32) -> Draft {
+    const DRUM: f32 = 150.;
+    let mut draft = Draft::default()
+        .air(0., 230., [350., 2200.], 0.62, 0.9 * strength)
+        .slide(DRUM, [210., 73.4], 24., 1.1 * strength, 460.)
+        .touch(DRUM, 1200., 1.4 * strength, 40.);
+    for (i, &n) in chord.iter().enumerate() {
+        draft = draft.note(STRING, DRUM + 28. * i as f32, step(n), 0.6, 1400.);
+    }
+    for (i, &n) in bells.iter().enumerate() {
+        draft = draft.note(BELL, DRUM + 130. + 75. * i as f32, step(n), 0.42, 1200.);
+    }
+    draft
+}
+
+/// The combo is lost: a string stopped by the hand. Short, and unlike a hit.
+pub(super) fn miss() -> SamplesBuffer {
+    let draft = Draft::default()
+        .note(STRING, 0., step(-5), 1., 190.)
+        .note(STRING, 4., step(-5) * 1.059, 0.55, 120.)
+        .touch(0., 2400., 0.9, 16.)
+        .touch(95., 500., 0.8, 40.);
+    buffer(draft.finish(-14.))
+}
+
 fn make(cue: Cue) -> Vec<f32> {
     let new = Draft::default;
     let (draft, decibels) = match cue {
@@ -465,6 +491,59 @@ fn make(cue: Cue) -> Vec<f32> {
                     (key, db)
                 })
         }
+
+        // Ritsu opens and closes: the same strings, up then down.
+        Cue::Welcome => (
+            new()
+                .air(0., 700., [220., 1800.], 0.55, 0.9)
+                .note(STRING, 60., step(-5), 0.9, 1500.)
+                .note(STRING, 230., step(0), 0.8, 1500.)
+                .note(STRING, 400., step(3), 0.8, 1500.)
+                .note(STRING, 570., step(5), 0.7, 1500.)
+                .note(BELL, 740., step(8), 0.5, 1500.)
+                .note(BELL, 830., step(10), 0.4, 1500.),
+            -14.,
+        ),
+        // Over before the window is.
+        Cue::Goodbye => (
+            new()
+                .note(BELL, 0., step(8), 0.4, 900.)
+                .note(STRING, 0., step(5), 0.8, 900.)
+                .note(STRING, 140., step(3), 0.8, 950.)
+                .note(STRING, 290., step(0), 0.8, 1000.)
+                .note(STRING, 460., step(-5), 0.9, 920.)
+                .air(80., 900., [1200., 200.], 0.3, 0.5),
+            -15.,
+        ),
+
+        // The end of a play: a breath, the drum, then what it was worth.
+        Cue::Perfect => (
+            end(&[-5, 0, 2, 5], &[5, 7, 8, 10, 12, 13], 1.).note(BELL, 740., step(15), 0.4, 1300.),
+            -11.,
+        ),
+        Cue::Great => (end(&[-5, 0, 3, 5], &[5, 8, 10], 1.), -12.),
+        Cue::Fair => (end(&[-5, -2, 0], &[3], 0.7), -14.),
+        Cue::Poor => (end(&[-8, -5], &[], 0.5), -16.),
+        Cue::Record => (
+            [8, 10, 11, 13, 15]
+                .into_iter()
+                .enumerate()
+                .fold(new(), |draft, (i, n)| {
+                    let ring = 420. + 130. * i as f32;
+                    draft.note(BELL, 62. * i as f32, step(n), 0.7, ring)
+                })
+                .touch(0., 4200., 0.4, 14.),
+            -15.,
+        ),
+        // Two blades that pass.
+        Cue::Shutter => (
+            new()
+                .touch(0., 3600., 1.4, 20.)
+                .note(WOOD, 0., step(11), 0.3, 40.)
+                .touch(72., 2100., 1.6, 34.)
+                .note(WOOD, 72., step(6), 0.35, 70.),
+            -17.,
+        ),
     };
     draft.finish(decibels)
 }
@@ -536,6 +615,10 @@ fn voiced(sound: &SamplesBuffer, said: ui::cue::Said, mix: &Mix) -> impl Source 
 }
 
 impl Audio {
+    /// False for the first moments, while the sounds are being made.
+    pub fn can_say() -> bool {
+        ALL.get().is_some()
+    }
     /// A sound of the interface, at the volume of the effects.
     pub fn say(&mut self, said: ui::cue::Said) {
         let Some(all) = ALL.get() else { return };

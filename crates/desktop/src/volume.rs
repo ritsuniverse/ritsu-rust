@@ -79,6 +79,8 @@ pub(super) struct Volume {
     found_nothing: bool,
     /// Pages, panels and the launch of a map, as last seen.
     open: Option<(u8, u8, bool)>,
+    /// Said before the sounds were made: Ritsu opens faster than that.
+    early: Option<Said>,
 }
 impl Volume {
     fn flush(&mut self) -> Result<(), String> {
@@ -104,6 +106,13 @@ impl App {
         self.practice.as_ref().is_some_and(|s| s.in_game())
             || self.catch.as_ref().is_some_and(|s| s.in_game())
             || self.mania.as_ref().is_some_and(|s| s.in_game())
+    }
+
+    /// The results of a mode, which its game still holds.
+    fn native_ended(&mut self) -> bool {
+        self.practice.as_mut().and_then(|s| s.results()).is_some()
+            || self.catch.as_mut().and_then(|s| s.results()).is_some()
+            || self.mania.as_mut().and_then(|s| s.results()).is_some()
     }
 
     /// Before the screen.
@@ -169,7 +178,16 @@ impl App {
         if let Some(level) = ticks.last() {
             cue::tick(ctx, *level);
         }
-        let said = self.cues(ctx);
+        let mut said = self.cues(ctx);
+        if Audio::can_say() {
+            said.extend(self.volume.early.take());
+        } else {
+            let welcome = said.iter().find(|said| said.cue == Cue::Welcome);
+            self.volume.early = self.volume.early.or(welcome.copied());
+            if self.volume.early.is_some() {
+                ctx.request_repaint();
+            }
+        }
         if !said.is_empty() {
             let mut audio = audio.lock().unwrap();
             said.into_iter().for_each(|said| audio.say(said));
@@ -194,7 +212,8 @@ impl App {
         }
         let testing = self.playtest.as_ref().map(|test| test.app.screen);
         let plays = testing.unwrap_or(self.screen) == Screen::Playing && self.playback.is_none();
-        let quiet = (plays || self.native_game()) && !self.ui.settings_open();
+        let quiet =
+            (plays || self.native_game() && !self.native_ended()) && !self.ui.settings_open();
         let mut said = cue::take(ctx);
         said.retain(|said| !quiet || said.cue == Cue::Tick);
         said
@@ -527,6 +546,68 @@ mod tests {
         p.app.screen = Screen::Paused;
         cue::play(&p.ctx, Cue::Press);
         assert!(p.cues(vec![]).contains(&Cue::Press));
+    }
+
+    #[test]
+    fn the_end_of_a_play_is_heard_in_every_mode() {
+        use ritsu_contracts::{profiles::Ruleset, Action};
+        let worth = |cues: Vec<Cue>| {
+            let ends = [Cue::Perfect, Cue::Great, Cue::Fair, Cue::Poor];
+            cues.into_iter().filter(|cue| ends.contains(cue)).count()
+        };
+        let mut p = Player::new();
+        p.cues(vec![]);
+        let chart = ritsu_core::Chart::load(&p.app.lib.source(0).unwrap()).unwrap();
+        p.app.game = super::super::Game::prepared(&chart);
+        p.app.chart = Some(chart.into());
+        p.app.screen = Screen::Results;
+        assert_eq!(worth(p.cues(vec![])), 1);
+        assert_eq!(worth(p.cues(vec![])), 0);
+
+        // The other modes draw their results themselves.
+        let whole = |p: &mut Player| {
+            let raw = p.input(vec![]);
+            let ctx = p.ctx.clone();
+            let mut said = vec![];
+            let _ = ctx.run(raw, |ctx| {
+                p.app.frame(ctx, &mut p.audio.lock().unwrap());
+                said = p.app.cues(ctx);
+            });
+            said.into_iter().map(|said| said.cue).collect::<Vec<_>>()
+        };
+        let mut p = Player::new();
+        p.app.switch_mode(Ruleset::Taiko).unwrap();
+        let start = Instant::now();
+        while p.app.browser_library().maps.is_empty() {
+            p.app.tick_mode_index().unwrap();
+            assert!(start.elapsed() < Duration::from_secs(30));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let audio = p.audio.clone();
+        let mut audio = audio.lock().unwrap();
+        p.app.mode_action(Action::Play, &mut audio).unwrap();
+        audio.start_silent(false);
+        drop(audio);
+        let start = Instant::now();
+        while !p.app.native_game() {
+            whole(&mut p);
+            assert!(start.elapsed() < Duration::from_secs(30));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!p.app.native_ended());
+        cue::play(&p.ctx, Cue::Press);
+        assert_eq!(whole(&mut p), [], "a play is only heard through its own");
+        p.audio.lock().unwrap().seek_with_lead_in(600000.);
+        let start = Instant::now();
+        let mut heard = 0;
+        while !p.app.native_ended() {
+            heard += worth(whole(&mut p));
+            assert!(start.elapsed() < Duration::from_secs(30));
+        }
+        for _ in 0..3 {
+            heard += worth(whole(&mut p));
+        }
+        assert_eq!(heard, 1);
     }
 
     #[test]

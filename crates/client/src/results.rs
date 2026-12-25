@@ -422,16 +422,15 @@ fn score(c: &Canvas<'_>, width: f32, panel: Panel<'_>) {
     timing(c.p, c.rect(32., 470., width, 86.), s, view);
 }
 
+pub(super) fn grade(view: &View<'_>) -> &'static str {
+    let accuracy = view.stats.accuracy().into();
+    ritsu_contracts::profiles::grade(accuracy, view.stats.misses, view.failed)
+}
+
 // Same thresholds as the gameplay HUD: ScoreProcessor and OsuScoreProcessor (ppy, MIT).
 fn accuracy(p: &Painter, center: Pos2, s: f32, panel: Panel<'_>) {
     let (value, rank) = match panel {
-        Panel::Standard(view, _) => {
-            let value = view.stats.accuracy();
-            (
-                value,
-                ritsu_contracts::profiles::grade(value.into(), view.stats.misses, view.failed),
-            )
-        }
+        Panel::Standard(view, _) => (view.stats.accuracy(), grade(view)),
         Panel::Native(row, _) => (row.accuracy as f32, row.grade),
     };
     let tint = match rank {
