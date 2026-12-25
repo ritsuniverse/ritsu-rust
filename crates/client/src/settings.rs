@@ -318,6 +318,7 @@ impl SettingsPanel {
                             Category::Audio => audio(ui, draft),
                             Category::Display => display(ui, draft),
                             Category::Debug => {
+                                miss_sounds(ui, draft);
                                 diagnostics(ui, &self.status, &mut self.gpu, &mut command);
                                 if cfg!(windows) {
                                     part(ui, "Renderer benchmark", |ui| {
@@ -630,6 +631,23 @@ pub(super) fn setting_label<T: PartialEq>(ui: &mut Ui, label: &str, value: &mut 
         }
     });
 }
+/// Temporary: every sound a miss could have. A click plays it, Apply keeps it.
+fn miss_sounds(ui: &mut Ui, settings: &mut Settings) {
+    use ritsu_framework::{ui::cue, voices::misses};
+    part(ui, "Miss sound", |ui| {
+        ui.label("Temporary. Heard in osu!standard when the skin has no sound of its own.");
+        ui.columns(3, |columns| {
+            for (n, name) in (0_u8..).zip(misses::NAMES) {
+                let ui = &mut columns[usize::from(n) % 3];
+                if action(ui, name, settings.miss_sound == n).clicked() {
+                    settings.miss_sound = n;
+                    cue::play(ui.ctx(), cue::Cue::Miss(n));
+                }
+            }
+        });
+    });
+}
+
 pub(super) fn toggle_default(ui: &mut Ui, value: &mut bool, default: bool, label: &str) {
     overlay::reach(ui, label);
     if *value == default {
@@ -1431,7 +1449,9 @@ mod tests {
     }
     use super::*;
     fn panel_clicks() -> impl Fn(&mut SettingsPanel, &str) -> Action {
-        let ctx = Context::default();
+        clicks_in(Context::default())
+    }
+    fn clicks_in(ctx: Context) -> impl Fn(&mut SettingsPanel, &str) -> Action {
         let settings = Settings::default();
         move |panel: &mut SettingsPanel, text: &str| {
             let mut action = Action::None;
@@ -1523,6 +1543,25 @@ mod tests {
         assert!(panel.is_open());
     }
 
+    #[test]
+    fn a_click_on_a_miss_sound_plays_it_and_keeps_it() {
+        use ritsu_framework::{ui::cue, voices::misses};
+        let settings = Settings::default();
+        let mut panel = SettingsPanel {
+            category: Category::Debug,
+            ..Default::default()
+        };
+        panel.open(&settings);
+        let ctx = Context::default();
+        let click = clicks_in(ctx.clone());
+        for (n, name) in (0_u8..).zip(misses::NAMES) {
+            click(&mut panel, name);
+            assert_eq!(panel.draft.as_ref().unwrap().miss_sound, n, "{name}");
+            let cues: Vec<_> = cue::take(&ctx).iter().map(|said| said.cue).collect();
+            assert!(cues.contains(&cue::Cue::Miss(n)), "{name} {cues:?}");
+            assert!(!cues.contains(&cue::Cue::Press), "{name} {cues:?}");
+        }
+    }
     #[test]
     fn debug_buttons_control_continuous_capture_without_applying_settings() {
         let settings = Settings::default();

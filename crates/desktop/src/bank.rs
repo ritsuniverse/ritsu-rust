@@ -8,6 +8,8 @@ pub struct Bank {
     nodes: Arc<[Vec<Vec<Layer>>]>,
     positions: Arc<[f32]>,
     presses: Option<Arc<HitSounder>>,
+    /// The skin has a sound for a lost combo.
+    own_break: bool,
 }
 
 // Hit Sounder adapted from Torii / osu! (ppy Pty Ltd, MIT).
@@ -87,12 +89,10 @@ impl Bank {
             .and_then(|d| d.canonicalize().ok());
         let skin: HashMap<_, _> = skin_sounds.map(|(n, b)| (n.to_lowercase(), b)).collect();
         let break_key = Path::new(BREAK);
-        if !candidates("combobreak").iter().any(|name| {
+        let own_break = candidates("combobreak").iter().any(|name| {
             skin.get(name)
                 .is_some_and(|bytes| audio.prepare_sample_bytes(break_key, bytes).is_ok())
-        }) {
-            audio.prepare_break_fallback(break_key);
-        }
+        });
         // Only skins have one.
         for name in candidates("failsound") {
             if skin
@@ -193,6 +193,7 @@ impl Bank {
         });
         Self {
             nodes,
+            own_break,
             presses,
             positions: chart
                 .objects
@@ -210,7 +211,11 @@ impl Bank {
 
     pub fn play(&self, audio: &mut Audio, game: &mut Game, settings: &Settings) {
         if game.take_combo_break(settings.first_combo_break) {
-            audio.hit_file(Path::new(BREAK), 1.);
+            if self.own_break {
+                audio.hit_file(Path::new(BREAK), 1.);
+            } else {
+                audio.miss(settings.miss_sound);
+            }
         }
         let mut play = |layer: &Layer, pan: f32| {
             let gain = if settings.constant_hitsounds {
@@ -334,4 +339,21 @@ fn slider_ticks_are_opt_in_without_muting_edges() {
         }
     }
     assert!(edges >= 2 && ticks > 0);
+}
+
+#[test]
+fn a_skin_keeps_its_own_miss_and_ritsu_has_one_for_the_others() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = App::new(dir.path().to_owned(), None).unwrap();
+    let chart = Chart::load(&app.lib.files[0]).unwrap();
+    let own = |files: &[(&str, &[u8])]| {
+        let mut audio = Audio::default();
+        Bank::new(&chart, &app.lib, 0, files.iter().copied(), &mut audio).own_break
+    };
+    // One millisecond of silence.
+    let mut wav = b"RIFF\x54\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data\x30\0\0\0".to_vec();
+    wav.extend([0; 48]);
+    assert!(!own(&[]));
+    assert!(own(&[("ComboBreak.wav", &wav)]));
+    assert!(!own(&[("combobreak.wav", b"nothing")]), "a broken file");
 }

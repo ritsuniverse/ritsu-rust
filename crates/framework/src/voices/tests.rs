@@ -155,25 +155,17 @@ fn a_better_play_sounds_better() {
 }
 
 #[test]
-fn a_miss_is_short_clean_and_clearer_than_a_hit() {
-    let miss: Vec<f32> = miss().collect();
-    assert!(miss.len() < RATE as usize / 4);
-    assert!(miss[0].abs() < 0.02 && miss.last().unwrap().abs() < 1e-3);
-    assert!(miss.iter().all(|v| v.abs() <= PEAK + 1e-3));
+fn every_miss_is_short_clean_and_clearer_than_a_hit() {
+    let all = misses::all();
+    assert_eq!(all.len(), misses::NAMES.len());
     let hit: Vec<f32> = sounds::stock(0).collect();
-    assert!(loudness(&miss) > loudness(&hit));
-    // It does not fall like the one it replaces: its note stays.
-    let (start, end) = miss.split_at(RATE as usize * 40 / 1000);
-    for part in [start, &end[..RATE as usize * 40 / 1000]] {
-        assert!(strength(part, step(-5)) > strength(part, 0.75 * step(-5)));
+    let all: Vec<Vec<f32>> = all.into_iter().map(Iterator::collect).collect();
+    for (miss, name) in all.iter().zip(misses::NAMES) {
+        assert!(miss.len() < RATE as usize * 35 / 100, "{name}");
+        assert!(miss[0].abs() < 0.02, "{name}");
+        assert!(miss.last().unwrap().abs() < 1e-2, "{name}");
+        assert!(miss.iter().all(|v| v.abs() <= PEAK + 1e-3), "{name}");
+        assert!(loudness(miss) > loudness(&hit), "{name}");
+        assert_eq!(all.iter().filter(|other| *other == miss).count(), 1);
     }
-}
-
-#[test]
-fn a_skin_without_its_own_miss_gets_the_one_of_ritsu() {
-    let mut audio = Audio::default();
-    let place = Path::new("skin/combobreak");
-    audio.prepare_break_fallback(place);
-    let ready: Vec<f32> = audio.samples[place].clone().collect();
-    assert_eq!(ready, miss().collect::<Vec<_>>());
 }

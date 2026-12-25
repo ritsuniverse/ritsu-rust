@@ -15,7 +15,7 @@ mod sounds;
 mod spectrum;
 mod tempo;
 pub mod ui;
-mod voices;
+pub mod voices;
 
 pub use input::{GameplayInput, GameplayInputKind, tablet_status};
 pub use mixer::{Duck, Levels, Scene};
@@ -750,9 +750,6 @@ impl Audio {
         self.cache_sample(name, decoded)
     }
 
-    pub fn prepare_break_fallback(&mut self, path: &Path) {
-        let _ = self.cache_sample(path, voices::miss());
-    }
     fn cache_sample(&mut self, path: &Path, decoded: SamplesBuffer) -> Result<(), String> {
         // Bounded 64 MiB total, with immutable predecoded samples shared
         // by playback. Never open a file from the judgement path.

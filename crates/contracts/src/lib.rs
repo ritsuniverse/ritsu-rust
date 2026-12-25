@@ -460,6 +460,8 @@ pub struct Settings {
     pub lighten_breaks: bool,
     pub slider_tick_sounds: bool,
     pub first_combo_break: bool,
+    /// Temporary: which sound a miss has when the skin has none.
+    pub miss_sound: u8,
     pub constant_hitsounds: bool,
     pub master: f32,
     pub inactive_master: f32,
@@ -629,6 +631,7 @@ impl Default for Settings {
             lighten_breaks: false,
             slider_tick_sounds: false,
             first_combo_break: true,
+            miss_sound: 0,
             constant_hitsounds: false,
             audio_output: None,
             twitch: Default::default(),

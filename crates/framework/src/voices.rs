@@ -9,6 +9,8 @@ use std::f32::consts::TAU;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
+pub mod misses;
+
 pub(super) const RATE: u32 = 48_000;
 
 /// A step of the scale: 0 is the D above middle C, 5 the next one.
@@ -166,19 +168,10 @@ fn end(chord: &[i32], bells: &[i32], strength: f32) -> Draft {
     draft
 }
 
-/// The combo is lost: a string stopped by the hand. Short, and unlike a hit.
-pub(super) fn miss() -> SamplesBuffer {
-    let draft = Draft::default()
-        .note(STRING, 0., step(-5), 1., 190.)
-        .note(STRING, 4., step(-5) * 1.059, 0.55, 120.)
-        .touch(0., 2400., 0.9, 16.)
-        .touch(95., 500., 0.8, 40.);
-    buffer(draft.finish(-14.))
-}
-
 fn make(cue: Cue) -> Vec<f32> {
     let new = Draft::default;
     let (draft, decibels) = match cue {
+        Cue::Miss(_) => unreachable!("made in misses"),
         // Under the pointer: barely there, they come by the dozen.
         Cue::Hover => (
             new()
@@ -557,10 +550,15 @@ fn buffer(samples: Vec<f32>) -> SamplesBuffer {
 }
 /// Empty until `prepare` is done: nothing is heard before, nor in a test.
 static ALL: OnceLock<Vec<SamplesBuffer>> = OnceLock::new();
+static MISSES: OnceLock<Vec<SamplesBuffer>> = OnceLock::new();
 
 /// Makes them all away from the frame, which takes a fraction of a second.
 pub(super) fn prepare() {
-    std::thread::spawn(|| ALL.set(Cue::ALL.map(|cue| buffer(make(cue))).to_vec()));
+    std::thread::spawn(|| {
+        // Before the others, which say that everything is ready.
+        let _ = MISSES.set(misses::all());
+        let _ = ALL.set(Cue::ALL.map(|cue| buffer(make(cue))).to_vec());
+    });
 }
 
 /// Fades out quickly once `stop` is set.
@@ -615,6 +613,17 @@ fn voiced(sound: &SamplesBuffer, said: ui::cue::Said, mix: &Mix) -> impl Source 
 }
 
 impl Audio {
+    /// The combo is lost, and the skin has no sound for it.
+    pub fn miss(&mut self, chosen: u8) -> bool {
+        let made = MISSES.get().and_then(|all| all.get(usize::from(chosen)));
+        let (Some(device), Some(made)) = (&self.device, made) else {
+            return false;
+        };
+        let gain = balance::Gain::hitsounds(&self.mix.bus);
+        let sound = balance::Balanced::new(made.clone(), 1., 0., gain);
+        device.mixer().add(sound);
+        true
+    }
     /// False for the first moments, while the sounds are being made.
     pub fn can_say() -> bool {
         ALL.get().is_some()
@@ -636,8 +645,12 @@ impl Audio {
         {
             stop.store(true, Relaxed);
         }
-        let place = Cue::ALL.iter().position(|cue| *cue == said.cue).unwrap();
-        let sound = voiced(&all[place], said, &self.mix);
+        let made = match said.cue {
+            Cue::Miss(n) => MISSES.get().and_then(|misses| misses.get(usize::from(n))),
+            cue => Cue::ALL.iter().position(|c| *c == cue).map(|i| &all[i]),
+        };
+        let Some(made) = made else { return };
+        let sound = voiced(made, said, &self.mix);
         match &self.ringing {
             Some(stop) if said.cue.alone() => device.mixer().add(Stopped {
                 inner: sound,

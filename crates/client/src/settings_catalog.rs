@@ -284,7 +284,7 @@ impl Category {
             Self::Debug => (
                 "SYSTEM",
                 "Debug",
-                "compare renderers benchmark replay vulkan dx12 directx frame profiler capture start continuous recording stop open profiles folder spikes gpu nvidia power temperature clocks",
+                "miss sound combo break compare renderers benchmark replay vulkan dx12 directx frame profiler capture start continuous recording stop open profiles folder spikes gpu nvidia power temperature clocks",
                 &[
                     ("Memory", &["Clear all caches"]),
                     (

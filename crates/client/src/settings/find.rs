@@ -574,7 +574,10 @@ const PAGES: &[(Category, &[Part])] = &[
             ("Danger zone", &[]),
         ],
     ),
-    (Category::Debug, &[("Frame profiler", &[])]),
+    (
+        Category::Debug,
+        &[("Miss sound", &[]), ("Frame profiler", &[])],
+    ),
 ];
 
 fn icon(page: Category) -> Drawing {

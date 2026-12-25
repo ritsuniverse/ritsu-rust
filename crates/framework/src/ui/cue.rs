@@ -74,6 +74,8 @@ pub enum Cue {
     Record,
     /// A picture of the screen is taken.
     Shutter,
+    /// Temporary: one of the sounds a miss could have, tried in the settings.
+    Miss(u8),
 }
 
 impl Cue {
@@ -159,6 +161,7 @@ impl Cue {
                 | Catch
                 | Mania
                 | Goodbye
+                | Miss(_)
         )
     }
 
