@@ -2,7 +2,7 @@
 use super::{Destination, Popup, State, layout::*};
 use crate::shortcuts::Command as Cmd;
 use egui::{Align2, Color32, Context, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
-use ritsu_contracts::{Clock, profiles::Ruleset};
+use ritsu_contracts::{Clock, interface::BarPart, profiles::Ruleset};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Press, Region,
     colors::*,
@@ -112,6 +112,7 @@ pub(super) fn bar(
             running: running.measure(ctx, &up).x,
             name: plain.measure(ctx, &live.profile).x,
         },
+        live.order.unwrap_or(BarPart::USUAL),
     );
     let bar = Bar { ui, u, enabled };
     let p = ui.painter();

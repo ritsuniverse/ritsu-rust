@@ -317,6 +317,14 @@ impl SearchIndex {
                 format!("{lo:.1}–{hi:.1} stars")
             });
         }
+        let [lo, hi] = filters.pp;
+        if filters.pp != PP {
+            parts.push(if hi == PP[1] {
+                format!("{lo}+ pp")
+            } else {
+                format!("{lo}–{hi} pp")
+            });
+        }
         match filters.collection {
             Collection::Favorites => parts.push("Favorites".into()),
             Collection::Played => parts.push("Played".into()),

@@ -62,6 +62,8 @@ pub const WARNING: Drawing =
     Drawing::full("M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z")
         .cut("M12 9v4M12 16.7a0.3 0.3 0 1 0 0 0.6 0.3 0.3 0 0 0 0-0.6Z");
 pub const QUEUE: Drawing = Drawing::full("M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6");
+pub const SLIDERS: Drawing =
+    Drawing::line("M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 3v4M8 10v4M16 17v4");
 pub const TRASH: Drawing = Drawing::full(
     "M3 6h18M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6Z",
 )

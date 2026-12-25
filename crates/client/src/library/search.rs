@@ -29,6 +29,7 @@ pub(super) enum Group {
     Length,
     Played,
     Status,
+    MaxPp,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -54,7 +55,12 @@ pub(super) struct Filters {
     pub collection: Collection,
     // Tenths of a star. The last upper stop means no upper limit.
     pub stars: [u8; 2],
+    // Same for the pp of a perfect play.
+    pub pp: [u16; 2],
 }
+
+/// All of them.
+pub(super) const PP: [u16; 2] = [0, 3000];
 
 impl Default for Filters {
     fn default() -> Self {
@@ -66,11 +72,17 @@ impl Default for Filters {
             group: Group::None,
             collection: Collection::All,
             stars: [0, 100],
+            pp: PP,
         }
     }
 }
 
 impl Filters {
+    pub(super) fn show_all(&mut self) {
+        self.stars = [0, 100];
+        self.pp = PP;
+        self.collection = Collection::All;
+    }
     fn accepts(
         self,
         m: &MapInfo,
@@ -86,7 +98,12 @@ impl Filters {
             Collection::Unplayed => m.best == 0,
         };
         let [lo, hi] = self.stars;
+        let [least, most] = self.pp;
         included
+            && (self.pp == PP
+                || m.difficulty.and_then(|d| d.max_pp).is_some_and(|pp| {
+                    pp >= f64::from(least) && (most == PP[1] || pp <= f64::from(most))
+                }))
             && (self.stars == [0, 100]
                 || m.difficulty.as_ref().is_some_and(|d| {
                     d.stars >= f64::from(lo) / 10. && (hi == 100 || d.stars <= f64::from(hi) / 10.)
@@ -114,9 +131,22 @@ pub(crate) struct SearchIndex {
     hidden: std::collections::BTreeSet<usize>,
     pub(super) filters: Filters,
     applied: Filters,
+    /// Size of the groups by pp.
+    pub(crate) pp_step: u16,
+    applied_step: u16,
     pub(super) active_handle: usize,
     pub(super) suggestion: usize,
     age_refresh: Option<std::time::Instant>,
+}
+
+#[cfg(test)]
+impl SearchIndex {
+    pub(crate) fn set_pp(&mut self, pp: [u16; 2]) {
+        self.filters.pp = pp;
+    }
+    pub(crate) fn group_by_pp(&mut self) {
+        self.filters.group = Group::MaxPp;
+    }
 }
 
 impl SearchIndex {
@@ -125,8 +155,7 @@ impl SearchIndex {
     }
     pub(crate) fn show_all(&mut self) {
         self.mode_filter.clear();
-        self.filters.stars = [0, 100];
-        self.filters.collection = Collection::All;
+        self.filters.show_all();
     }
     pub(crate) fn set_named(&mut self, rows: Vec<ritsu_contracts::collections::Row>, reset: bool) {
         if let Collection::Named(id) = self.filters.collection
@@ -153,7 +182,7 @@ impl SearchIndex {
         matches!(
             self.filters.sort,
             Sort::Difficulty | Sort::MaxPp | Sort::Farmability
-        ) || self.filters.group == Group::Difficulty
+        ) || matches!(self.filters.group, Group::Difficulty | Group::MaxPp)
             || (self.filters.sort == Sort::LastPlayed && self.filters.group == Group::Played)
     }
     pub(crate) fn tab(&self) -> Option<usize> {
@@ -190,6 +219,11 @@ impl SearchIndex {
         let query = query.to_lowercase();
         let filters = self.filters;
         let mode = self.mode_filter;
+        let step = if filters.group == Group::MaxPp {
+            self.pp_step.max(10)
+        } else {
+            0
+        };
         // Relative filters must expire even when no new score is recorded.
         if self
             .age_refresh
@@ -221,13 +255,15 @@ impl SearchIndex {
             && query == self.query
             && mode == self.applied_mode
             && filters == self.applied
+            && step == self.applied_step
         {
             return false;
         }
         let reveal = mode != self.applied_mode
             || library_changed
             || query != self.query
-            || filters != self.applied;
+            || filters != self.applied
+            || step != self.applied_step;
         self.age_refresh = (query.contains("lastplayed")
             || self.named.iter().any(|r| {
                 r.query
@@ -238,6 +274,7 @@ impl SearchIndex {
         self.generation = self.generation.wrapping_add(1);
         self.applied_mode = mode;
         self.applied = filters;
+        self.applied_step = step;
         self.query = query;
         let terms = parse(&self.query);
         let keys = &self.metadata;
@@ -282,6 +319,10 @@ impl SearchIndex {
                 Group::Status => crate::status::label(m.catalogue.set_status)
                     .unwrap_or("Unknown")
                     .into(),
+                Group::MaxPp => match m.difficulty {
+                    None => "Unknown".into(),
+                    Some(d) => pp_group(d.max_pp, step.into()),
+                },
                 Group::Played => if m.best > 0 { "Played" } else { "Unplayed" }.into(),
             }
         };
@@ -355,6 +396,23 @@ impl SearchIndex {
         }
         reveal
     }
+}
+
+/// Its zeros keep the groups in order. See `pp_group_name`.
+fn pp_group(pp: Option<f64>, step: u32) -> String {
+    let Some(pp) = pp.filter(|v| *v > 0.) else {
+        return "No pp".into();
+    };
+    let start = ((pp / f64::from(step)).ceil() - 1.) as u32 * step;
+    format!("{start:06}–{} pp", start + step)
+}
+
+/// A group by pp as it is read, None for any other group.
+pub(crate) fn pp_group_name(name: &str) -> Option<&str> {
+    let (start, _) = name.strip_suffix(" pp")?.split_once('–')?;
+    start.parse::<u32>().ok()?;
+    let zeros = start.len() - start.trim_start_matches('0').len();
+    Some(&name[zeros.min(start.len() - 1)..])
 }
 
 enum Term<'a> {
@@ -588,8 +646,15 @@ impl crate::Client {
         let SessionSearch { query, filters } =
             serde_json::from_value(data).map_err(|e| e.to_string())?;
         let [lo, hi] = filters.stars;
-        if lo > hi || hi > 100 || query.len() > 4096 || query.contains(char::is_control) {
-            return Err("Invalid search or star range in this session.".into());
+        let [least, most] = filters.pp;
+        if lo > hi
+            || hi > 100
+            || least > most
+            || most > PP[1]
+            || query.len() > 4096
+            || query.contains(char::is_control)
+        {
+            return Err("Invalid search, star or pp range in this session.".into());
         }
         match filters.collection {
             Collection::Named(id) if !self.search_index.named.iter().any(|r| r.id == id) => {
@@ -621,12 +686,16 @@ fn session_restores_filters_and_rejects_missing_collections() {
         reverse: true,
         collection: Collection::Favorites,
         stars: [25, 55],
+        pp: [100, 300],
         ..Default::default()
     };
     let saved = client.session_search().unwrap();
     client.reveal_map();
     client.prepare_session_search(saved.clone()).unwrap()(&mut client);
     assert_eq!(saved, client.session_search().unwrap());
+    let mut wrong = saved.clone();
+    wrong["filters"]["pp"] = serde_json::json!([300, 100]);
+    assert!(client.prepare_session_search(wrong).is_err());
     let mut missing = saved.clone();
     missing["filters"]["collection"] = serde_json::json!({"Named":42});
     assert!(client.prepare_session_search(missing).is_err());

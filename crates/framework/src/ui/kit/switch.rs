@@ -12,11 +12,22 @@ use egui::{Align2, Id, Key, Modifiers, Rect, Ui, vec2};
 pub struct Switch<'a> {
     name: &'a str,
     usual: Option<bool>,
+    tip: &'a str,
 }
 
 impl<'a> Switch<'a> {
     pub const fn new(name: &'a str) -> Self {
-        Self { name, usual: None }
+        Self {
+            name,
+            usual: None,
+            tip: "",
+        }
+    }
+
+    /// Explains it after a short pause.
+    pub const fn tip(mut self, tip: &'a str) -> Self {
+        self.tip = tip;
+        self
     }
 
     /// Shows a reset arrow when the value differs.
@@ -56,6 +67,7 @@ impl<'a> Switch<'a> {
             .border(0.3 * u, edge)
             .paint(ui.painter(), track);
         hit.ring(ui.painter(), shape, rect, u);
+        super::tip(ui, &hit, u, self.tip);
         if *value != before {
             cue::play(ui.ctx(), if *value { Cue::On } else { Cue::Off });
         }

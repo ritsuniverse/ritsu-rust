@@ -466,6 +466,7 @@ impl App {
             Action::ChooseMode(next) => self.switch_mode(next)?,
             Action::Bar(_)
             | Action::SongSelect(_)
+            | Action::ShowConverted(_)
             | Action::HideDifficulty
             | Action::Simulate
             | Action::Palette

@@ -15,7 +15,12 @@
 - Limites : arrêts des parties comptés depuis cette version, en osu! seulement. Pas d’origine des PP en Catch et Mania. Pas de date de classement. « Practise from there », « Play next », suppression d’une map ou des scores locaux et « Show in Library » restent à faire.
 - Restent dans 4.3 : écran des mods et file de lecture.
 - Une copie de Lazer avec « Use skin artwork for beatmap panels » habille les panneaux de set avec l’image du skin. Vu seulement en test sans fenêtre.
-- 862 tests réussis, 14 ignorés, Clippy strict et format validés. Pas encore validé par Nathan.
+- 862 tests réussis, 14 ignorés, Clippy strict et format validés.
+- **Validé par Nathan le 25 décembre 2026**, avec deux demandes faites dans la foulée :
+  - Bouton Avancé, d’après la ligne de filtres du client C# : PP max de 0 à 3000 par pas de 10, groupes de PP (« Max pp » dans Group, de 10 à 1000 PP), Calculate pp et Show converts. Le choix des touches de Mania y passe aussi. Le choix « seulement les converties » devient la recherche `converted=yes`. L’intervalle de PP n’est pas gardé après la fermeture du jeu, comme celui des étoiles ; le pas, le calcul, les converties et l’ouverture du volet le sont.
+  - Calculate pp désactivé ne lit que les valeurs déjà calculées pour les mods choisis, et garde toujours les étoiles sans mods. En osu! seulement : les autres modes les calculent avec la liste.
+  - Profil placé avant les notifications. Ordre de la partie droite de la barre modifiable dans l’Interface Workshop, enregistré avec la copie et son export.
+  - 920 tests réussis, 15 ignorés, Clippy strict et format validés. Captures Vulkan en 1920 × 1080 et 1024 × 768, en français. Glisser-déposer dans l’éditeur vérifié seulement par test, sans fenêtre.
 
 ## 4.2 · Tri des réglages grisés · 25 décembre 2026
 

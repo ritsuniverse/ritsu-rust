@@ -114,6 +114,42 @@ pub struct Alignment {
     pub origin: u8,
 }
 
+/// What sits on the right of the top bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BarPart {
+    Music,
+    Clock,
+    Profile,
+    Notices,
+}
+
+impl BarPart {
+    /// From left to right.
+    pub const USUAL: [Self; 4] = [Self::Music, Self::Clock, Self::Profile, Self::Notices];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Music => "Music",
+            Self::Clock => "Clock",
+            Self::Profile => "Profile",
+            Self::Notices => "Notifications",
+        }
+    }
+
+    fn usual() -> [Self; 4] {
+        Self::USUAL
+    }
+
+    fn is_usual(order: &[Self; 4]) -> bool {
+        *order == Self::USUAL
+    }
+
+    /// Each part once.
+    fn whole(order: &[Self; 4]) -> bool {
+        Self::USUAL.iter().all(|part| order.contains(part))
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Export {
@@ -130,6 +166,8 @@ struct Layout {
     preset: Preset,
     skin_priority: bool,
     placements: BTreeMap<Slot, Placement>,
+    #[serde(default = "BarPart::usual", skip_serializing_if = "BarPart::is_usual")]
+    bar: [BarPart; 4],
 }
 
 impl Layout {
@@ -139,6 +177,7 @@ impl Layout {
             skin_priority: preset.skin_priority(),
             placements: BTreeMap::new(),
             alignments: BTreeMap::new(),
+            bar: BarPart::USUAL,
         }
     }
 }
@@ -176,6 +215,7 @@ impl InterfaceSettings {
             && self.names().any(|name| name == self.active)
             && self.copies.iter().all(|(name, layout)| {
                 valid_name(name)
+                    && BarPart::whole(&layout.bar)
                     && names.insert(name.to_lowercase())
                     && layout.placements.values().all(Placement::valid)
                     && layout
@@ -216,6 +256,23 @@ impl InterfaceSettings {
             .and_then(|l| l.placements.get(&slot))
             .copied()
             .unwrap_or_else(|| self.initial(slot))
+    }
+
+    /// The right of the top bar, from left to right.
+    pub fn bar(&self) -> [BarPart; 4] {
+        let copy = self.copies.get(&self.active);
+        copy.map_or(BarPart::USUAL, |layout| layout.bar)
+    }
+
+    pub fn set_bar(&mut self, order: [BarPart; 4]) -> bool {
+        let Some(layout) = self.copies.get_mut(&self.active) else {
+            return false;
+        };
+        if !BarPart::whole(&order) {
+            return false;
+        }
+        layout.bar = order;
+        true
     }
 
     pub fn skin_priority(&self) -> bool {
@@ -345,7 +402,9 @@ impl InterfaceSettings {
     }
 
     pub fn reset_component(&mut self, slot: Slot) -> bool {
-        self.set_alignment(slot, None) && self.set_placement(slot, self.initial(slot))
+        self.set_alignment(slot, None)
+            && self.set_placement(slot, self.initial(slot))
+            && (slot != Slot::TopBar || self.set_bar(BarPart::USUAL))
     }
 
     fn initial(&self, slot: Slot) -> Placement {
@@ -404,6 +463,31 @@ mod tests {
         scale: 1.5,
         visible: false,
     };
+
+    #[test]
+    fn the_right_of_the_bar_has_an_order_of_its_own_in_a_copy() {
+        use BarPart::{Clock, Music, Notices, Profile};
+        let mut sets = InterfaceSettings::default();
+        assert_eq!(sets.bar(), [Music, Clock, Profile, Notices]);
+        let moved = [Clock, Notices, Music, Profile];
+        assert!(!sets.set_bar(moved), "a preset is protected");
+        sets.make_editable();
+        assert!(!serde_json::to_string(&sets).unwrap().contains("bar"));
+        assert!(sets.set_bar(moved));
+        assert!(!sets.set_bar([Clock, Clock, Music, Profile]));
+        let saved = serde_json::to_string(&sets).unwrap();
+        let mut back: InterfaceSettings = serde_json::from_str(&saved).unwrap();
+        assert!(back.valid());
+        assert_eq!(back.bar(), moved);
+        let mut other = InterfaceSettings::default();
+        other.import_set(&back.export_set().unwrap()).unwrap();
+        assert_eq!(other.bar(), moved);
+        assert!(back.reset_component(Slot::TopBar));
+        assert_eq!(back.bar(), BarPart::USUAL);
+        let twice = saved.replace("Notices", "Clock");
+        let twice: InterfaceSettings = serde_json::from_str(&twice).unwrap();
+        assert!(!twice.valid());
+    }
 
     #[test]
     fn transfer_is_single_set_atomic_and_collision_safe() {

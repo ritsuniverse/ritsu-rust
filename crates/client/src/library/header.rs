@@ -73,6 +73,7 @@ impl SearchIndex {
                     (Group::Artist, "Artist"),
                     (Group::Title, "Title"),
                     (Group::Difficulty, "Difficulty"),
+                    (Group::MaxPp, "Max PP"),
                     (Group::Played, "Last Played"),
                     (Group::Length, "Length"),
                     (Group::Mapper, "Mapper"),
@@ -117,6 +118,7 @@ impl SearchIndex {
             });
             let active = ui.memory(|m| m.is_popup_open(id))
                 || self.filters.stars != [0, 100]
+                || self.filters.pp != PP
                 || self.filters.collection != Collection::All;
             let intensity = motion::tween(
                 ui.ctx(),
@@ -182,8 +184,7 @@ impl SearchIndex {
                 ui.separator();
                 if ui.button("Clear filters").clicked() {
                     self.mode_filter.clear();
-                    self.filters.stars = [0, 100];
-                    self.filters.collection = Collection::All;
+                    self.filters.show_all();
                 }
             });
             for (n, (label, group)) in [
@@ -387,6 +388,7 @@ impl SearchIndex {
                 (Group::Artist, "Artist"),
                 (Group::Mapper, "Mapper"),
                 (Group::Difficulty, "Difficulty"),
+                (Group::MaxPp, "Max PP"),
                 (Group::Length, "Length"),
                 (Group::Played, "Last Played"),
                 (Group::Status, "Ranked Status"),

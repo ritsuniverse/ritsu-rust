@@ -11,9 +11,11 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 - **Ranking** trie les scores locaux par score, précision, combo, misses, date ou PP. **Selected Mods** ne garde que ceux joués avec les mods choisis. Cliquer sur un score l’ouvre.
 - **Details** montre d’où viennent les PP, tes parties dans le temps, l’endroit où elles s’arrêtent, et les tags. Cliquer sur un tag le cherche.
 - Clic droit sur une map ou une difficulté : jouer, file, favori, simuler un score, éditeur, collections, masquer.
+- **Avancé**, à droite des favoris, ouvre d’autres filtres : intervalle de **PP max**, taille des groupes de PP, calcul des PP pour les mods choisis, maps converties, et touches en osu!mania. Un point rose signale un filtre encore actif quand le panneau est fermé.
 - Cliquer sur le titre d’un tri pour l’inverser. Clic droit pour ranger ses choix.
 - **Échap** quitte d’abord le texte de la recherche, puis l’écran.
 - **Settings → Menus → Song select** ou l’Interface Workshop (Ctrl+Maj+S) règle la forme des panneaux (Slanted ou Classic), le bouton Stats, l’écriture des mods, le meilleur score affiché et les titres des tris.
+- Interface Workshop → **Top bar** : faire glisser Music, Clock, Profile et Notifications pour changer leur ordre à droite de la barre, sur tous les écrans. Alt+flèches au clavier. Un modèle protégé est d’abord copié.
 
 Les arrêts de parties sont comptés à partir de cette version, en osu! seulement. Les PP par origine n’existent pas pour Catch et Mania. L’écran des mods et la file sont encore les anciens.
 

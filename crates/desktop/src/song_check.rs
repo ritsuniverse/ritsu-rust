@@ -13,7 +13,7 @@ use ritsu_contracts::{
 };
 use std::path::PathBuf;
 
-const STAGES: [Stage; 17] = [
+const STAGES: [Stage; 18] = [
     ("select", 5000),
     ("closed", 900),
     ("keep", 900),
@@ -24,6 +24,7 @@ const STAGES: [Stage; 17] = [
     ("grouped", 1200),
     ("panel", 900),
     ("border", 900),
+    ("advanced", 1000),
     ("nomods", 1200),
     ("menu", 700),
     ("options", 700),
@@ -119,6 +120,10 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 titles: Titles::Panel,
                 changes: Changes::Colour,
                 reversed: true,
+                ..look
+            },
+            "advanced" | "mania" => Look {
+                advanced: true,
                 ..look
             },
             "border" => Look {

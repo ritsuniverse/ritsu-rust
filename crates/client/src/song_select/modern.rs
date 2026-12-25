@@ -7,6 +7,7 @@ use ritsu_contracts::song_select::{Changes, Look, Score, Song, StatsView};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Region, drawing,
     kit::{Entry, Menu, Select},
+    motion::{animate, out_quint},
     press,
 };
 use ritsu_lang::tr;
@@ -169,12 +170,23 @@ impl Client {
         }
 
         let top = topbar::selection_height(ctx, settings.placement(Slot::TopBar));
-        let height = info::height(look, info::opened(ctx, look));
-        let areas = frames(screen, top, settings, height);
-        let area = |slot| areas.iter().find(|a| a.0 == slot).map_or(screen, |a| a.1);
-        let visible = |slot| settings.placement(slot).visible;
+        let mut heights = geometry::Heights {
+            info: info::height(look, info::opened(ctx, look)),
+            filters: 0.,
+        };
         let unit = geometry::unit(screen);
         let u = |slot| unit * settings.placement(slot).scale;
+        let id = Id::new("song-advanced-open");
+        let open = animate(ctx, id, f32::from(look.advanced), 0., 0.25, out_quint);
+        if open > 0. {
+            // Their number of lines depends on the width, which stays the same.
+            let width = frames(screen, top, settings, heights)[0].1.width();
+            let u = u(Slot::Search);
+            heights.filters = open * self.search_index.advanced_height(ctx, width, u);
+        }
+        let areas = frames(screen, top, settings, heights);
+        let area = |slot| areas.iter().find(|a| a.0 == slot).map_or(screen, |a| a.1);
+        let visible = |slot| settings.placement(slot).visible;
 
         self.song.typing = ctx.wants_keyboard_input();
         // An open list or menu keeps the keys to itself.
@@ -199,19 +211,19 @@ impl Client {
             crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
         }
 
+        let mut choices = crate::library::Choices {
+            look: *look,
+            converted: view.settings.show_converted,
+        };
         let changed = if visible(Slot::Search) {
-            let mut area = area(Slot::Search);
-            if self.mode.ruleset != Ruleset::Osu {
-                area.max.y += crate::library::EXTRA * u(Slot::Search);
-            }
             self.search_index.panel(
                 ui,
-                area,
+                area(Slot::Search),
                 u(Slot::Search),
                 &mut self.search,
                 view.maps,
                 view.library_revision,
-                look.titles,
+                &mut choices,
             )
         } else {
             self.search_index
@@ -258,6 +270,11 @@ impl Client {
         }
         if keys && let Some(look) = self.shortcuts(ctx, view, action) {
             *action = Action::SongSelect(look);
+        }
+        if choices.look != *look {
+            *action = Action::SongSelect(choices.look);
+        } else if choices.converted != view.settings.show_converted {
+            *action = Action::ShowConverted(choices.converted);
         }
         self.options(ui, view, action, unit);
         self.follow_menu(view, action);

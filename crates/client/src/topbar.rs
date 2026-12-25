@@ -15,7 +15,7 @@ use crate::{
 use egui::{Area, Context, Id, Order, Rect, Sense, TextureId, pos2, vec2};
 use ritsu_contracts::{
     Action, Clock, LocalAction, View,
-    interface::{Placement, Slot},
+    interface::{BarPart, Placement, Slot},
     profiles::Ruleset,
 };
 use ritsu_framework::ui::{
@@ -70,6 +70,8 @@ pub(crate) struct Live {
     clock_24h: bool,
     hide: bool,
     placement: Placement,
+    /// None before the first frame.
+    order: Option<[BarPart; 4]>,
 }
 
 #[derive(Clone, Default)]
@@ -374,6 +376,7 @@ impl crate::Client {
             clock_24h: view.settings.clock_24h,
             hide: view.settings.hide_toolbar,
             placement: view.settings.interface.placement(Slot::TopBar),
+            order: Some(view.settings.interface.bar()),
         }
     }
 

@@ -7,7 +7,7 @@ description: Concevoir, implémenter ou revoir des composants visuels dans Ritsu
 
 Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guide [ritsu-ui](../../../../ritsu/skills/ritsu-ui/SKILL.md) du dépôt C# voisin fournit les références approuvées. Traduire leur comportement avec les primitives Rust ci-dessous. Si le dépôt voisin manque, utiliser les captures fournies et signaler les choix visuels à valider.
 
-Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 4.0](references/ecran-4.0.md) : rangement des fichiers, exemple complet, branchement, pièges et captures, icônes, notifications, d’après le menu principal et la barre du haut validés.
+Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 4.0](references/ecran-4.0.md) : rangement des fichiers, exemple complet, branchement, pièges et captures, icônes, notifications, d’après le menu principal, la barre du haut et Song Select validés.
 
 ## Choisir le bon niveau
 

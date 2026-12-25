@@ -157,6 +157,7 @@ impl Player {
         // What desktop does with these.
         match &action {
             Action::SongSelect(look) => self.settings.song_select = *look,
+            Action::ShowConverted(shown) => self.settings.show_converted = *shown,
             Action::Select(row) => self.selected = *row,
             _ => {}
         }
@@ -475,12 +476,98 @@ fn the_other_modes_choose_their_beatmaps_here() {
         p.click_at(at, PointerButton::Primary),
         Action::ModeAdvanced
     ));
-    p.client.search_index.mode_filter.converted = Some(false);
+    p.click("song-advanced");
+    p.frame(vec![]);
+    assert!(matches!(
+        p.click("song-converted"),
+        Action::ShowConverted(false)
+    ));
     p.frame(vec![]);
     assert_eq!(p.client.search_index.matches, [2, 3]);
-    for id in ["song-origin", "song-keys"] {
-        assert!(p.ctx.read_response(Id::new(id)).is_some(), "{id}");
+    assert!(matches!(
+        p.click("song-converted"),
+        Action::ShowConverted(true)
+    ));
+    p.frame(vec![]);
+    assert_eq!(p.client.search_index.matches.len(), 4);
+    p.rect("song-keys");
+    // The mods of the keys only play converted beatmaps.
+    p.client
+        .select_ruleset(Ruleset::Mania, 1 << 15, &[(1 << 15, "4K")]);
+    p.frame(vec![]);
+    p.frame(vec![]);
+    assert_eq!(p.client.search_index.matches, [0, 1]);
+    assert!(p.says("Key mods only play converted beatmaps"));
+}
+
+#[test]
+fn the_advanced_filters_come_out_and_go_away() {
+    let mut p = Player::new();
+    for (map, pp) in p.maps.iter_mut().zip([90., 210., 0., 400.]) {
+        map.difficulty.as_mut().unwrap().max_pp = Some(pp);
     }
+    p.revision += 1 << 32;
+    p.frame(vec![]);
+    assert!(!p.says("Show converts"));
+    assert!(p.ctx.read_response(Id::new(("song-pp", 0))).is_none());
+    assert!(matches!(p.click("song-advanced"), Action::SongSelect(l) if l.advanced));
+    p.frame(vec![]);
+    p.frame(vec![]);
+    for text in ["Max pp", "pp groups", "Calculate pp", "Show converts"] {
+        assert!(p.says(text), "{text}");
+    }
+    // In osu! this is only remembered for the other modes.
+    assert!(matches!(
+        p.click("song-converted"),
+        Action::ShowConverted(false)
+    ));
+    p.frame(vec![]);
+    assert_eq!(p.client.search_index.matches.len(), 4);
+    assert!(matches!(p.click("song-pp-calc"), Action::SongSelect(l) if !l.pp_calc));
+
+    // From 100 to 300 pp.
+    p.client.search_index.set_pp([100, 300]);
+    p.frame(vec![]);
+    assert_eq!(p.client.search_index.matches, [1]);
+    p.click("song-advanced");
+    p.frame(vec![]);
+    p.frame(vec![]);
+    assert!(!p.says("Show converts"));
+    assert_eq!(p.client.search_index.matches, [1], "still in use");
+    p.client.search = "nothing at all".into();
+    p.frame(vec![]);
+    p.frame(vec![]);
+    p.click(("song-nothing", 0));
+    p.frame(vec![]);
+    assert_eq!(p.client.search_index.matches.len(), 4);
+}
+
+#[test]
+fn beatmaps_can_be_grouped_by_pp() {
+    let mut p = Player::new();
+    for (map, pp) in p.maps.iter_mut().zip([90., 200., 0., 1240.]) {
+        map.difficulty.as_mut().unwrap().max_pp = Some(pp);
+    }
+    p.revision += 1 << 32;
+    p.client.search_index.group_by_pp();
+    p.settings.expand_all_groups = true;
+    p.frame(vec![]);
+    p.frame(vec![]);
+    let names = |p: &Player| -> Vec<String> {
+        let groups = p.client.search_index.groups().iter();
+        groups
+            .map(|(name, _)| crate::library::pp_group_name(name).unwrap_or(name).into())
+            .collect()
+    };
+    // As in the C# client, 200 pp end a group instead of starting the next.
+    assert_eq!(
+        names(&p),
+        ["0–100 pp", "100–200 pp", "1200–1300 pp", "No pp"]
+    );
+    assert!(p.says("100–200 pp"));
+    p.settings.song_select.pp_step = 500;
+    p.frame(vec![]);
+    assert_eq!(names(&p), ["0–500 pp", "1000–1500 pp", "No pp"]);
 }
 
 #[test]
@@ -566,12 +653,17 @@ fn everything_stays_in_the_window() {
                 (StatsView::Keep, Titles::Panel),
                 (StatsView::Open, Titles::Border),
             ] {
+                let mania = stats == StatsView::Keep;
                 ritsu_lang::with(lang, || {
                     let mut p = Player::new();
                     p.size = size;
                     p.settings.language = lang.into();
                     p.settings.song_select.stats = stats;
                     p.settings.song_select.titles = titles;
+                    p.settings.song_select.advanced = stats != StatsView::Swap;
+                    if mania {
+                        p.client.select_ruleset(Ruleset::Mania, 0, &[(1, "NF")]);
+                    }
                     for map in &mut p.maps {
                         map.title = "A very long title that never seems to end ".repeat(4);
                         map.version = "An endless difficulty name ".repeat(4);
@@ -585,6 +677,19 @@ fn everything_stays_in_the_window() {
                         let rect = p.rect(id);
                         let inside = screen.expand(size.y * 0.02).contains_rect(rect);
                         assert!(inside, "{id} {rect:?} {size:?}");
+                    }
+                    if stats != StatsView::Swap {
+                        let mut wanted = vec!["song-pp-step", "song-converted"];
+                        wanted.push(if mania { "song-keys" } else { "song-pp-calc" });
+                        wanted.push("song-advanced");
+                        let mut seen: Vec<Rect> = vec![];
+                        for id in wanted {
+                            let cell = p.rect(id);
+                            assert!(screen.contains_rect(cell), "{id} {cell:?} {size:?}");
+                            let free = seen.iter().all(|r| !r.shrink(0.5).intersects(cell));
+                            assert!(free && cell.is_positive(), "{id} {cell:?} {size:?}");
+                            seen.push(cell);
+                        }
                     }
                     let list = frames(screen, 0., &p.settings.interface, OPEN)[1].1;
                     assert!(p.texts().len() > 40);

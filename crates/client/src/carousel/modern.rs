@@ -62,6 +62,10 @@ pub(super) fn group_name(name: &str) -> String {
         "Played" => tr("select.played").into(),
         "Unplayed" => tr("select.unplayed").into(),
         "Unknown" => tr("select.unknown").into(),
+        "No pp" => tr("select.without_pp").into(),
+        _ if crate::library::pp_group_name(name).is_some() => {
+            crate::library::pp_group_name(name).unwrap_or(name).into()
+        }
         _ => number(" stars")
             .map(|n| ritsu_lang::count("select.stars", n as usize))
             .or_else(|| number(" min").map(|n| ritsu_lang::count("select.minutes", n as usize)))

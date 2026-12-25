@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes et la recherche (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche et Song Select (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
 
 ## Ranger le code
 
@@ -153,6 +153,7 @@ Toutes les icônes sont dans [drawing.rs](../../../../crates/framework/src/ui/dr
 | Nouvelle destination | `Destination` dans [topbar.rs](../../../../crates/client/src/topbar.rs), puis sa résolution dans [lib.rs](../../../../crates/client/src/lib.rs) | Tester dans `every_button_leads_where_it_says` |
 | Savoir si un panneau couvre l’écran | `topbar::is_open(ctx)` | Ne lire aucune touche de l’écran tant que c’est vrai |
 | Rien ne réagit derrière un panneau | `shield` dans topbar.rs | Un clic dehors ferme le panneau et ne fait que ça |
+| Ordre de la partie droite | `BarPart` et `InterfaceSettings::bar` dans [interface.rs](../../../../crates/contracts/src/interface.rs) | Passer par `Frame`, ne jamais supposer qui est à droite de qui |
 | Place selon la largeur | `Level` dans [layout.rs](../../../../crates/client/src/topbar/layout.rs) | Cacher des textes dans un ordre fixe, jamais un bouton |
 | Dire quelque chose au joueur | `Client::notify`, `warn` pour un problème, `note` sans carte, `say` pour un message qui ne reste pas dans la liste | Pendant une partie, les cartes attendent la fin |
 
@@ -230,3 +231,19 @@ Faire une passe en Vulkan, une avec `RITSU_RENDERER=dx11` et une en 1024 × 768,
 
 - `Field::bare()` retire le cadre quand le panneau est lui-même le champ. `Field` place le curseur d’après `Label::columns` : ne pas dessiner un autre texte par-dessus un `TextEdit`.
 - Rien ne s’applique avant Entrée. Une réponse calculée à chaque lettre ne modifie pas l’état.
+
+## Song Select
+
+| Besoin | Où | À savoir |
+| --- | --- | --- |
+| Place des parties | `frames` et `Heights` dans [geometry.rs](../../../../crates/client/src/song_select/geometry.rs) | L’Interface Workshop s’en sert aussi. Une partie qui s’ouvre ajoute sa hauteur à `Heights`, et ses voisines suivent |
+| Choix gardé avec l’écran | champ de `Look` dans [song_select.rs](../../../../crates/contracts/src/song_select.rs), puis `Action::SongSelect` | Enregistré sans message. Un champ ajouté a une valeur par défaut |
+| Filtre de plus | `Filters` et `accepts` dans [search.rs](../../../../crates/client/src/library/search.rs), contrôle dans [advanced.rs](../../../../crates/client/src/library/advanced.rs) | L’ajouter à `show_all`, au nom des recherches gardées, à `prepare_session_search` et à `narrowed` pour le point rose |
+| Contrôles de largeurs différentes sur une ligne | `flow` dans advanced.rs | Remplit chaque ligne et passe à la suivante quand la fenêtre est étroite |
+| Groupe de plus | `Group` dans search.rs, `group_name` dans [carousel/modern.rs](../../../../crates/client/src/carousel/modern.rs) | La clé sert au tri : des zéros devant les nombres, retirés à l’affichage |
+| Bouton du bas | `Module` dans [footer.rs](../../../../crates/client/src/song_select/modern/footer.rs) | Clic droit pour l’action inverse, dite dans l’infobulle |
+| Captures | `--self-test-song`, étapes dans [song_check.rs](../../../../crates/desktop/src/song_check.rs) | Un dernier nombre répète la bibliothèque pour essayer une très grande liste |
+
+- Ne rien dessiner d’un volet fermé : ses contrôles resteraient accessibles avec Tab.
+- `library_revision` : les 32 bits du bas changent avec la bibliothèque et ramènent la liste à la map choisie. Ceux du haut signalent seulement des valeurs arrivées après.
+- Dans un test en français, régler `settings.language` : `client.show` choisit la langue d’après lui.

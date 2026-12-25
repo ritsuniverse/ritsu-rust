@@ -1,6 +1,6 @@
 //! Where everything goes in the bar. Nothing is drawn here.
 use egui::{Rect, pos2, vec2};
-use ritsu_contracts::Clock;
+use ritsu_contracts::{Clock, interface::BarPart};
 
 /// Height of the bar in units. One unit is ten pixels in 1080p.
 pub(super) const HEIGHT: f32 = 4.;
@@ -66,6 +66,8 @@ pub(super) struct Frame {
     pub line: f32,
     pub modes: [Rect; 4],
     pub find: Rect,
+    /// Of the parts on the right, whose order the player chooses.
+    pub right: f32,
     pub music: Rect,
     /// Left and right ends of the title inside the music button.
     pub title: Option<(f32, f32)>,
@@ -76,13 +78,13 @@ pub(super) struct Frame {
 }
 
 impl Frame {
-    pub fn new(bar: Rect, clock: Clock, texts: Texts) -> Self {
+    pub fn new(bar: Rect, clock: Clock, texts: Texts, order: [BarPart; 4]) -> Self {
         let u = bar.height() / HEIGHT;
         let mut level = Level::of(bar.width() / u);
         loop {
-            let frame = Self::at(bar, u, level, clock, texts);
-            let free = frame.modes[3].right() <= frame.find.left()
-                && frame.find.right() <= frame.music.left();
+            let frame = Self::at(bar, u, level, clock, texts, order);
+            let free =
+                frame.modes[3].right() <= frame.find.left() && frame.find.right() <= frame.right;
             if free || level.0 == 4 {
                 return frame;
             }
@@ -90,7 +92,14 @@ impl Frame {
         }
     }
 
-    fn at(bar: Rect, u: f32, level: Level, clock: Clock, texts: Texts) -> Self {
+    fn at(
+        bar: Rect,
+        u: f32,
+        level: Level,
+        clock: Clock,
+        texts: Texts,
+        order: [BarPart; 4],
+    ) -> Self {
         let pad = level.pad() * u;
         let button = 2.1 * u + 2. * pad;
         let cell =
@@ -103,18 +112,11 @@ impl Frame {
         let size = vec2(level.find(), if level.find_text() { 3. } else { HEIGHT }) * u;
         let find = Rect::from_center_size(bar.center(), size);
 
-        let mut right = bar.right();
-        let mut take = |width: f32| {
-            right -= width;
-            cell(right, width)
-        };
         let shown = |width: f32, most: f32| {
             let width = width.min(most * u);
             (width > 0. && most > 0.).then_some(width)
         };
         let name = shown(texts.name, level.name());
-        let profile = take(2. * pad + 3. * u + name.map_or(0., |w| w + u));
-        let bell = take(button);
         let side = level.pad().min(1.2) * u;
         let dial = level.dial(clock);
         let text = match clock {
@@ -124,9 +126,20 @@ impl Frame {
             Clock::Full | Clock::Run => texts.time,
         };
         let between = if dial && text > 0. { 0.8 * u } else { 0. };
-        let clock = take(2. * side + if dial { 2.6 * u } else { 0. } + between + text);
         let title = shown(texts.title, level.title());
-        let music = take(2. * pad + 2.1 * u + 1.25 * u + title.map_or(0., |w| w + 0.9 * u));
+        let width = |part| match part {
+            BarPart::Music => 2. * pad + 2.1 * u + 1.25 * u + title.map_or(0., |w| w + 0.9 * u),
+            BarPart::Clock => 2. * side + if dial { 2.6 * u } else { 0. } + between + text,
+            BarPart::Profile => 2. * pad + 3. * u + name.map_or(0., |w| w + u),
+            BarPart::Notices => button,
+        };
+        let mut right = bar.right();
+        let mut parts = [Rect::NOTHING; 4];
+        for part in order.into_iter().rev() {
+            right -= width(part);
+            parts[part as usize] = cell(right, width(part));
+        }
+        let [music, clock, profile, bell] = parts;
         let after = |x: f32, width: Option<f32>| width.map(|w| (x, x + w));
         Self {
             level,
@@ -134,6 +147,7 @@ impl Frame {
             line,
             modes,
             find,
+            right,
             music,
             title: after(music.left() + pad + 3. * u, title),
             clock,
@@ -148,7 +162,10 @@ impl Frame {
     pub fn all(&self) -> Vec<Rect> {
         let mut all = self.left.to_vec();
         all.extend(self.modes);
-        all.extend([self.find, self.music, self.clock, self.bell, self.profile]);
+        let mut right = [self.music, self.clock, self.bell, self.profile];
+        right.sort_by(|a, b| a.left().total_cmp(&b.left()));
+        all.push(self.find);
+        all.extend(right);
         all
     }
 }
@@ -172,7 +189,7 @@ mod tests {
 
     #[test]
     fn full_hd_matches_the_approved_measures() {
-        let frame = Frame::new(bar(192.), Clock::Full, texts());
+        let frame = Frame::new(bar(192.), Clock::Full, texts(), BarPart::USUAL);
         let near = |a: f32, b: f32| assert!((a - b).abs() < 1.5, "{a} is not {b}");
         for (i, x) in [23.5, 70.5, 117.5, 164.5].into_iter().enumerate() {
             near(frame.left[i].center().x, x);
@@ -183,9 +200,10 @@ mod tests {
         }
         assert_eq!(frame.find.x_range(), egui::Rangef::new(740., 1180.));
         assert_eq!(frame.find.y_range(), egui::Rangef::new(5., 35.));
-        near(frame.bell.left(), 1768.);
-        near(frame.bell.right(), 1815.);
-        near(frame.name.unwrap().0, 1828.);
+        // Nathan put the profile before the bell since the approved page.
+        near(frame.bell.left(), 1873.);
+        near(frame.bell.right(), 1920.);
+        near(frame.name.unwrap().0, 1781.);
         // The approved page has one more button here, for the guide.
         near(frame.clock.right(), 1768.);
         near(frame.clock.left() + 12. + 26. + 8., 1660.);
@@ -208,7 +226,9 @@ mod tests {
             for text in [texts(), long, short] {
                 for width in NARROWEST as u32..420 {
                     let bar = bar(width as f32);
-                    let frame = Frame::new(bar, clock, text);
+                    let mut order = BarPart::USUAL;
+                    order.rotate_left(width as usize % 4);
+                    let frame = Frame::new(bar, clock, text, order);
                     assert_eq!(frame.find.center().x, bar.center().x);
                     let mut x = 0.;
                     for r in frame.all() {
@@ -223,8 +243,27 @@ mod tests {
     }
 
     #[test]
+    fn the_player_orders_the_right_of_the_bar() {
+        use BarPart::{Clock as Time, Music, Notices, Profile};
+        let frame = Frame::new(
+            bar(192.),
+            Clock::Full,
+            texts(),
+            [Notices, Time, Music, Profile],
+        );
+        assert_eq!(frame.right, frame.bell.left());
+        assert_eq!(frame.bell.right(), frame.clock.left());
+        assert_eq!(frame.clock.right(), frame.music.left());
+        assert_eq!(frame.music.right(), frame.profile.left());
+        assert_eq!(frame.profile.right(), 1920.);
+        // What is inside a part follows it.
+        assert!(frame.music.x_range().contains(frame.title.unwrap().0));
+        assert!(frame.profile.x_range().contains(frame.name.unwrap().0));
+    }
+
+    #[test]
     fn a_narrow_window_hides_the_title_then_the_running_time_then_the_name() {
-        let at = |width| Frame::new(bar(width), Clock::Full, texts());
+        let at = |width| Frame::new(bar(width), Clock::Full, texts(), BarPart::USUAL);
         assert!(at(168.).title.is_some() && at(166.).title.is_none());
         assert!(at(136.).level.running() && !at(134.).level.running());
         assert!(at(117.).name.is_some() && at(115.).name.is_none());

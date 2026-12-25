@@ -82,7 +82,15 @@ pub struct Look {
     pub all_profiles: bool,
     /// Only the scores with the mods chosen now.
     pub same_mods: bool,
+    /// Whether the advanced filters are out.
+    pub advanced: bool,
+    /// Size of a group when the beatmaps are grouped by pp.
+    pub pp_step: u16,
+    /// Work out what is missing for the chosen mods.
+    pub pp_calc: bool,
 }
+/// The sizes offered for these groups.
+pub const PP_STEPS: [u16; 7] = [10, 20, 50, 100, 200, 500, 1000];
 impl Default for Look {
     fn default() -> Self {
         Self {
@@ -96,6 +104,9 @@ impl Default for Look {
             reversed: false,
             all_profiles: true,
             same_mods: false,
+            advanced: false,
+            pp_step: 100,
+            pp_calc: true,
         }
     }
 }
@@ -191,6 +202,7 @@ mod tests {
         let look: Look = serde_json::from_str("{}").unwrap();
         assert_eq!(look, Look::default());
         assert!(look.open && look.all_profiles && !look.same_mods);
+        assert!(!look.advanced && look.pp_calc && look.pp_step == 100);
         assert_eq!(
             (look.stats, look.changes, look.best),
             (StatsView::Swap, Changes::Both, Best::Follow)

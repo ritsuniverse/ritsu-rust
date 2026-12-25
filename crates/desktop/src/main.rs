@@ -348,6 +348,14 @@ impl App {
                     Err(e) => self.ui.warn(e),
                 }
             }
+            Action::ShowConverted(shown) => {
+                let mut settings = self.settings.clone();
+                settings.show_converted = shown;
+                match settings::save(&self.lib.dir, &self.settings, &settings) {
+                    Ok(()) => self.settings = settings,
+                    Err(e) => self.ui.warn(e),
+                }
+            }
             Action::Simulate => self.simulate(),
             Action::HideDifficulty => {
                 let message = self.change_hidden(true)?;
@@ -1144,6 +1152,7 @@ impl App {
             }
             self.ratings
                 .configure(self.settings.precalc_mode, self.settings.precalc_workers);
+            self.ratings.calculate(self.settings.song_select.pp_calc);
             if !blocked
                 && (self.ui.in_selection() || self.ui.settings_open() || self.ratings.background())
                 && self.ratings.tick_config(
@@ -1269,7 +1278,10 @@ impl App {
                 ctx.set_cursor_icon(egui::CursorIcon::Progress);
                 ctx.request_repaint();
                 // Nothing the loading depends on.
-                if matches!(action, Action::Bar(_) | Action::SongSelect(_)) {
+                if matches!(
+                    action,
+                    Action::Bar(_) | Action::SongSelect(_) | Action::ShowConverted(_)
+                ) {
                     if let Err(e) = self.command(action, audio) {
                         self.ui.warn(e);
                     }
