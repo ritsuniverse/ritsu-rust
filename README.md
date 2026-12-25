@@ -13,7 +13,7 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 - Clic droit sur une map ou une difficulté : jouer, file, favori, simuler un score, éditeur, collections, masquer.
 - Cliquer sur le titre d’un tri pour l’inverser. Clic droit pour ranger ses choix.
 - **Échap** quitte d’abord le texte de la recherche, puis l’écran.
-- **Settings → Menus → Song select** règle la forme des panneaux (Slanted ou Classic), le bouton Stats, l’écriture des mods, le meilleur score affiché et les titres des tris.
+- **Settings → Menus → Song select** ou l’Interface Workshop (Ctrl+Maj+S) règle la forme des panneaux (Slanted ou Classic), le bouton Stats, l’écriture des mods, le meilleur score affiché et les titres des tris.
 
 Les arrêts de parties sont comptés à partir de cette version, en osu! seulement. Les PP par origine n’existent pas pour Catch et Mania. L’écran des mods et la file sont encore les anciens.
 

@@ -792,6 +792,25 @@ mod tests {
     }
 
     #[test]
+    fn the_workshop_also_has_the_choices_of_song_select() {
+        use ritsu_contracts::interface::Preset;
+        for preset in [Preset::Lazer, Preset::Stable] {
+            let mut settings = Settings::default();
+            settings.interface.select(preset.label());
+            let ctx = Context::default();
+            let mut panel = SettingsPanel::default();
+            panel.open(&settings);
+            panel.open_interface();
+            page(&mut panel, &ctx, &settings);
+            let met = met(&ctx);
+            for name in ["Beatmap panels", "Beatmap stats", "Sort titles"] {
+                let there = met.iter().any(|met| met == name);
+                assert_eq!(there, preset == Preset::Lazer, "{name} {preset:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_row_opens_its_setting_in_view() {
         let settings = Settings::default();
         let ctx = Context::default();

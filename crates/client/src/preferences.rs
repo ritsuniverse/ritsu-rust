@@ -724,7 +724,7 @@ pub(crate) fn language(ui: &mut Ui, s: &mut Settings) -> Vec<(&'static str, egui
 }
 
 /// How Song Select shows its parts, outside the Stable preset.
-fn looks(ui: &mut Ui, look: &mut Look) {
+pub(super) fn looks(ui: &mut Ui, look: &mut Look) {
     fn choice<T: PartialEq + Copy>(
         ui: &mut Ui,
         label: &'static str,

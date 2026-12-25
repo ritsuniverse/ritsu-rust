@@ -283,6 +283,10 @@ impl SettingsPanel {
                     ui.add_space(14. * u);
                     if self.pane {
                         self.editor.show(ui, &mut draft.interface, &current.interface);
+                        if self.editor.shows_song_select(&draft.interface) {
+                            form::group(ui, "Song select");
+                            crate::preferences::looks(ui, &mut draft.song_select);
+                        }
                         ui.add_space(24. * u);
                         return;
                     }

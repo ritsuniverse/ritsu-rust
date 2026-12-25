@@ -8,14 +8,14 @@
 
 - Song Select porté depuis l’aperçu validé, en anglais et en français : liste Slanted ou Classic, infos de la map, classement, Details, recherche et tris, pied de page. Pour le modèle Lazer et ses copies. Le modèle Stable passe par l’ancien code.
 - `client/src/song_select/modern` dessine l’écran, `carousel/modern.rs` les lignes, `library/panel.rs` la recherche. `chips.rs` et `sorting.rs` sont partagés. `desktop/src/songs.rs` calcule courbe, PP, origine des PP et arrêts des parties dans un fil à part.
-- Choix par profil dans Settings → Menus → Song select, trouvables avec Ctrl+K. Nouveaux raccourcis F9, Maj+F9 et Ctrl+Maj+S, modifiables.
+- Choix par profil dans Settings → Menus → Song select et dans l’Interface Workshop, trouvables avec Ctrl+K. Nouveaux raccourcis F9, Maj+F9 et Ctrl+Maj+S, modifiables.
 - La difficulté choisie garde sa place quand la fenêtre change de taille ou quand les étoiles arrivent après la liste.
 - Dessin plus rapide pour tous les écrans : les panneaux partagent leurs points, le texte est retrouvé plus vite. Une image de Song Select est passée de 3,1 ms à 1,7–2,3 ms selon les passages.
 - Comparé à l’œil avec l’aperçu avec `--self-test-song` : Vulkan et DX11 en 1920 × 1080, Vulkan en 1024 × 768, français et anglais, quatre modes. Médiane de 0,8 à 2,3 ms selon l’état. Avec 10 600 difficultés, 1,2 à 2,5 ms, et 4,2 ms au plus pour 99 % des images (RTX 3060 portable).
 - Limites : arrêts des parties comptés depuis cette version, en osu! seulement. Pas d’origine des PP en Catch et Mania. Pas de date de classement. « Practise from there », « Play next », suppression d’une map ou des scores locaux et « Show in Library » restent à faire.
 - Restent dans 4.3 : écran des mods et file de lecture.
 - Une copie de Lazer avec « Use skin artwork for beatmap panels » habille les panneaux de set avec l’image du skin. Vu seulement en test sans fenêtre.
-- 861 tests réussis, 14 ignorés, Clippy strict et format validés. Pas encore validé par Nathan.
+- 862 tests réussis, 14 ignorés, Clippy strict et format validés. Pas encore validé par Nathan.
 
 ## 4.2 · Tri des réglages grisés · 25 décembre 2026
 
