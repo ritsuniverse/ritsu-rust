@@ -396,7 +396,7 @@ fn every_option_leads_somewhere() {
         Action::Queue(QueueAction::AddMany(rows)) if rows == [1]
     ));
     choose("Local ranked");
-    assert!(p.client.ranked_open());
+    assert!(p.client.profile_open());
 }
 
 #[test]

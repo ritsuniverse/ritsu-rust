@@ -585,7 +585,7 @@ impl Client {
                             TEXT,
                         );
                         if !blocked && classic::hotspot(ui, profile, "Profile", artwork) {
-                            *action = Action::PlayerProfile;
+                            self.open_profile(None);
                         }
                     }
                     if click(Cmd::Settings, "Settings") {

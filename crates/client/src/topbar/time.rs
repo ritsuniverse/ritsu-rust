@@ -57,6 +57,26 @@ fn wall_time() -> u64 {
     u64::from(time.wHour) * 3600 + u64::from(time.wMinute) * 60 + u64::from(time.wSecond)
 }
 
+/// Seconds that the clock of the player is ahead of UTC, to the minute.
+#[cfg(windows)]
+pub fn zone() -> i64 {
+    let mut time = windows_sys::Win32::Foundation::SYSTEMTIME::default();
+    // SAFETY: GetSystemTime writes a single SYSTEMTIME synchronously.
+    unsafe { windows_sys::Win32::System::SystemInformation::GetSystemTime(&mut time) };
+    let there = i64::from(time.wHour) * 60 + i64::from(time.wMinute);
+    ahead(wall_time() as i64 / 60 - there) * 60
+}
+#[cfg(not(windows))]
+pub fn zone() -> i64 {
+    0
+}
+/// Minutes between two clocks, whatever the day: from -12 to +14 hours. They
+/// are read one after the other, so a minute may pass between them.
+fn ahead(minutes: i64) -> i64 {
+    let round = (minutes + 7).div_euclid(15) * 15;
+    (round + 12 * 60 - 1).rem_euclid(24 * 60) - 12 * 60 + 1
+}
+
 #[cfg(not(windows))]
 fn wall_time() -> u64 {
     std::time::SystemTime::now()
@@ -66,6 +86,12 @@ fn wall_time() -> u64 {
         % 86400
 }
 
+#[test]
+fn the_zone_is_the_same_whatever_the_day() {
+    for (minutes, zone) in [(60, 60), (59, 60), (-1380, 60), (1140, -300), (345, 345)] {
+        assert_eq!(ahead(minutes), zone);
+    }
+}
 #[test]
 fn the_clock_reads_like_a_clock() {
     assert_eq!(hms(0), "00:00:00");

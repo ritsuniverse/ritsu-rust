@@ -255,8 +255,9 @@ fn stable_controls_follow_their_artwork_after_resize() {
         click(&mut client, 600., 100.);
         assert!(!client.song.modes);
         client.settings = Default::default();
-        let profile = click(&mut client, 740., -55.);
-        assert!(matches!(profile, Action::PlayerProfile), "{size:?}");
+        click(&mut client, 740., -55.);
+        assert!(client.profile_open(), "{size:?}");
+        client.close_profile();
         click(&mut client, 100., -40.);
         assert!(client.home);
         client.home = false;

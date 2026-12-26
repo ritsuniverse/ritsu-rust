@@ -102,9 +102,9 @@ Use for a tree beside a list, for drag and drop, and for a page of online result
 - **The buttons at the bottom have one size and place everywhere**, those of Song Select. Take them from `footer.rs`, never from a screen.
 - **A smart collection is a combination of conditions**, on anything, never a search already filled in.
 
-## Chosen in the preview: blocks of conditions (Nathan, 2026-12-26)
+## Approved: blocks of conditions (Nathan, 2026-12-26)
 
-Use where the player combines conditions. Built in `crates/client/src/shelf/rule.rs`. Preview: `comparer-conditions.html`, third form. To be tried in game by Nathan.
+Use where the player combines conditions. Built in `crates/client/src/shelf/rule.rs`. Preview: `comparer-conditions.html`, third form. Nathan moved on to the next step after they were built.
 
 - **Buttons to click, no lists to unfold.** The plus of a block opens every condition as a button, sorted by what it is about.
 - **Everything in a block has to be met, one block is enough.** The word between two blocks says so.

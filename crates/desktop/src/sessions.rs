@@ -194,7 +194,7 @@ impl App {
             || self.link.busy()
             || self.launch.is_some()
             || self.ui.settings_open()
-            || self.ui.ranked_open()
+            || self.ui.profile_open()
             || self.ui.library_open()
             || self.practice.is_some()
             || self.mania.is_some()

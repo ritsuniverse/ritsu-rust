@@ -431,25 +431,50 @@ pub(crate) fn grade_pill(p: &Painter, at: Pos2, u: f32, grade: &str) {
         let color = Color32::from_rgb(r, g, b);
         Gradient::horizontal(color, color)
     };
+    // With Hidden: the same grade, in gold letters.
+    let hidden = grade.len() > 1 && grade.ends_with('H');
+    let grade = grade.trim_end_matches('H');
     let gradient = match grade {
-        "SS" | "X" | "XH" | "SSH" => {
-            ink = Color32::from_rgb(42, 36, 64);
+        "X" => {
+            ink = Color32::from_rgb(28, 16, 48);
             Gradient::horizontal(Color32::WHITE, Color32::WHITE).stops(&[
-                (0., Color32::from_rgb(143, 192, 251)),
-                (0.5, Color32::WHITE),
-                (1., Color32::from_rgb(247, 166, 216)),
+                (0., Color32::from_rgb(138, 112, 255)),
+                (0.22, Color32::from_rgb(102, 204, 255)),
+                (0.4, Color32::WHITE),
+                (0.58, Color32::from_rgb(255, 122, 184)),
+                (0.74, Color32::from_rgb(201, 184, 255)),
+                (1., Color32::from_rgb(102, 204, 255)),
             ])
         }
-        "S" | "SH" => fill(12, 151, 168),
+        "SSS" => {
+            ink = Color32::from_rgb(58, 38, 0);
+            Gradient::horizontal(Color32::WHITE, Color32::WHITE).stops(&[
+                (0., Color32::from_rgb(200, 140, 10)),
+                (0.24, Color32::from_rgb(255, 215, 94)),
+                (0.42, Color32::from_rgb(255, 243, 176)),
+                (0.62, Color32::from_rgb(255, 184, 31)),
+                (0.8, Color32::from_rgb(255, 240, 160)),
+                (1., Color32::from_rgb(201, 133, 0)),
+            ])
+        }
+        "SS" => fill(208, 48, 152),
+        "S" => fill(12, 151, 168),
         "A" => fill(79, 174, 43),
         "B" => fill(47, 134, 232),
         "C" => fill(217, 138, 18),
+        "E" => fill(128, 96, 120),
+        "F" => {
+            ink = Color32::from_rgb(255, 138, 138);
+            fill(66, 53, 60)
+        }
         _ => fill(210, 63, 85),
     };
-    Panel::new(CONTROL)
-        .gradient(gradient)
-        .rounded(0.9 * u)
-        .paint(p, Region::new(rect));
+    let mut pill = Panel::new(CONTROL).gradient(gradient).rounded(0.9 * u);
+    if hidden {
+        ink = Color32::from_rgb(255, 226, 122);
+        pill = pill.border(0.14 * u, Color32::from_rgb(255, 212, 90));
+    }
+    pill.paint(p, Region::new(rect));
     Label::new(1.25 * u, ink)
         .weight(800)
         .at(p, rect.center(), Align2::CENTER_CENTER, grade);

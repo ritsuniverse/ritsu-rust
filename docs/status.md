@@ -2,6 +2,19 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.6 · Profil, Ranking et notifications · 26 décembre 2026
+
+- Une seule page, d’après la démo du 24 décembre, avec ses quatre dispositions. Elle remplace les fenêtres Profile, Statistics, Scores and PP, Ranked et Speedrun. Les chiffres sont calculés à part, l’écran reste fluide.
+- Ranking est une section de cette page. Le classement en ligne de la démo n’est pas repris : pas de compte ni d’envoi de score dans ce client.
+- Cinq sortes de profil : normal, avec des règles de mods, SD, PF, speedrun. Un profil SD ou PF perdu en partie réelle rejoint les archives après l’écran d’échec, sans proposer de recommencer. Un replay ne le termine jamais.
+- « Supprimer » de la démo est ici « Archiver » : le dossier reste sur le PC sous `archived-…`. Le premier profil ne s’archive pas.
+- Règles et couleur dans `profile-sheet-v1.json`, à côté des scores. Les anciens profils s’ouvrent tels quels.
+- Temps de jeu : une partie sans durée connue donne « ≥ ».
+- Rang estimé : courbe locale de novembre 2026, jamais présentée comme un rang officiel.
+- Notifications : le décalage audio est proposé après dix parties standard au même écart, 4 ms au moins et huit parties sur dix du même côté. Les parties gardent maintenant le décalage utilisé. Celles d’avant ne comptent pas, ni Relax.
+- Écarts avec la démo : pas de synchronisation des parties au même nom, pas de parties « à analyser ».
+- Contrôles : 1180 tests réussis, 19 ignorés. Captures comparées à la démo avec `--self-test-profile`, en 1920 × 1080 et en 1024 × 768 français. Cette capture demande une version optimisée : sans optimisation, le changement de profil dépasse la pile. Pas encore essayé en jeu par Nathan.
+
 ## 4.5 · Library, collections et téléchargement · 26 décembre 2026
 
 - Les écrans Collections et Catalogue de l’ancien rendu sont remplacés par Library et Get beatmaps, d’après la démo du 24 décembre. Mêmes parties : arbre, liste, détails, glisser-déposer, menus, filtres. Ouverts depuis le menu, la barre, Song Select, le lecteur, Ctrl+K et Ctrl+B.

@@ -112,7 +112,7 @@ impl Client {
             ]),
             pages: bits([
                 self.catalogue_open(),
-                self.ranked_open(),
+                self.profile_open(),
                 self.collections_open(),
             ]),
         };

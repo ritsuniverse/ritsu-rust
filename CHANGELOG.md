@@ -6,6 +6,23 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 
 ## Unreleased
 
+## [0.4.6] - 2026-12-26
+
+### Added
+
+- **Profile** (**Ctrl+P**) is one page: your flag and picture, a banner, the PP graph, an estimated global rank, your grades, your best and recent plays, Mod Mastery, your history, what made your PP move and the closest goals. Choose between four layouts, a profile header or the PP first, and which sections to show and in which order.
+- **Profiles with rules.** A profile can allow, block or select mods. An SD or PF profile ends at the first miss, or at the first play that is not an SS, and moves to your archives. A speedrun profile has a PP or rank goal and a timer.
+- **Ranking** compares the profiles of this PC: best plays, beatmaps, and two profiles side by side.
+- Each profile can have its own colour.
+- When your last ten plays are regularly early or late, a notification offers the audio offset that corrects it. A finished download says which collection it went to.
+- The guide of the Profile page.
+
+### Changed
+
+- The old Profile, Statistics, Scores and PP, Ranked and Speedrun windows are replaced by this page.
+- The SS badge is magenta and SSS and X have their own colours, on every screen.
+- Archiving a profile keeps its scores in your folder. The first profile cannot be archived.
+
 ## [0.4.5] - 2026-12-26
 
 ### Added

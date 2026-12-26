@@ -94,6 +94,13 @@ pub(super) fn create(
     atomic(&dir.join("name.txt"), name.as_bytes())?;
     Ok(dir)
 }
+pub(super) fn rename(root: &Path, id: &str, name: &str) -> Result<(), String> {
+    if !profiles(root).iter().any(|(known, _)| known == id) {
+        return Err("Unknown profile".into());
+    }
+    let name = validate_name(root, name, Some(id))?;
+    atomic(&root.join(id).join("name.txt"), name.as_bytes())
+}
 fn backup_offsets(dir: &Path) -> Result<String, String> {
     let mut files = vec![];
     for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
@@ -227,6 +234,7 @@ impl App {
             self.ui
                 .set_profiles(id.to_string_lossy().into_owned(), profiles(root));
         }
+        self.load_sheet();
     }
     pub(super) fn activate_profile(
         &mut self,
@@ -314,6 +322,7 @@ impl App {
             }
             LocalAction::ProfileEdit(edit) => {
                 self.edit_profile_book(edit)?;
+                self.page_changed();
                 Ok("Profile updated".into())
             }
             LocalAction::RenameProfile(name) => {
@@ -356,13 +365,23 @@ impl App {
             LocalAction::Create(name) => {
                 self.activate_profile(audio, |root| create(root, &name, None))
             }
-            LocalAction::Switch(id) => self.activate_profile(audio, |root| {
-                if profiles(root).iter().any(|p| p.0 == id) {
-                    Ok(root.join(id))
-                } else {
-                    Err("Unknown profile".into())
+            LocalAction::Switch(id) => {
+                // From its page, the page of the other one follows.
+                let page = self.ui.profile_open();
+                let mode = self.modes.mode.unwrap_or_default();
+                let done = self.activate_profile(audio, |root| {
+                    if profiles(root).iter().any(|p| p.0 == id) {
+                        Ok(root.join(id))
+                    } else {
+                        Err("Unknown profile".into())
+                    }
+                })?;
+                if page {
+                    self.switch_mode(mode)?;
+                    self.ui.open_profile(None);
                 }
-            }),
+                Ok(done)
+            }
             LocalAction::Open => {
                 #[cfg(windows)]
                 let program = "explorer.exe";

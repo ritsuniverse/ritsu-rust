@@ -39,9 +39,11 @@ enum Choice {
     Settings,
 }
 
-fn options(failed: bool) -> &'static [Choice] {
+fn options(failed: bool, over: bool) -> &'static [Choice] {
     use Choice::*;
-    if failed {
+    if over {
+        &[Quit, Settings]
+    } else if failed {
         &[Retry, Quit, Settings]
     } else {
         &[Continue, Retry, Quit, Settings]
@@ -121,6 +123,8 @@ struct Report<'a> {
     graph: Option<Track<'a>>,
     /// The inputs of the attempt can be kept.
     save: bool,
+    /// The profile ends with this play.
+    over: bool,
 }
 struct Track<'a> {
     insight: &'a ritsu_contracts::song_select::Insight,
@@ -193,7 +197,9 @@ fn report<'a>(view: &View<'_>, run: &'a Run, live: Live) -> Report<'a> {
         }
     });
     Report {
+        over: view.failed && run.over,
         reason: view.failed.then(|| match run.cause {
+            _ if run.over => tr("prof.over"),
             Cause::Health => tr("pause.health"),
             Cause::Miss => tr("pause.miss"),
             Cause::Perfect => tr("pause.perfect"),
@@ -369,6 +375,7 @@ pub fn pause_menu(
         facts: facts.collect(),
         graph: None,
         save: false,
+        over: false,
     };
     menu(ctx, settings, failed, elapsed, report, None, action)
 }
@@ -451,7 +458,7 @@ fn column(
     action: &mut Action,
 ) -> Option<Choice> {
     let ctx = &ui.ctx().clone();
-    let choices = options(failed);
+    let choices = options(failed, report.over);
     let buttons = choices.len() - 1;
     let graph = match &report.graph {
         Some(_) if failed => 14.4,
@@ -731,14 +738,16 @@ mod tests {
 
     #[test]
     fn failure_cannot_resume_and_navigation_wraps() {
-        let failed = options(true);
+        let failed = options(true, false);
+        // The profile ended with the play: nothing to try again with.
+        assert!(!options(true, true).contains(&Choice::Retry));
         assert!(!failed.contains(&Choice::Continue));
         let mut menu = Menu::default();
         menu.navigate(failed.len(), true);
         assert_eq!(failed[menu.selected.unwrap()], Choice::Retry);
         menu.navigate(failed.len(), false);
         assert_eq!(failed[menu.selected.unwrap()], Choice::Settings);
-        assert_eq!(options(false)[0], Choice::Continue);
+        assert_eq!(options(false, false)[0], Choice::Continue);
     }
 
     struct Player {

@@ -247,6 +247,8 @@ impl App {
                 &self.game.result_timing,
                 config.rate(),
             ),
+            // Relax hits by itself: it says nothing of the player.
+            offset_ms: (!config.active("RX")).then_some(self.settings.offset_ms),
             source: if self.lib.linked_for(self.selected).is_some() {
                 self.lib.files[self.selected]
                     .file_name()
@@ -268,7 +270,20 @@ impl App {
                 .unwrap_or_default()
                 .as_secs(),
         });
+        self.advise_offset(&book.plays);
         self.save_profile_book(book)
+    }
+    /// Said once, then again after as many plays if nothing changed.
+    fn advise_offset(&mut self, plays: &[Play]) {
+        use ritsu_contracts::profiles::advice::Advice;
+        self.unadvised += 1;
+        if self.unadvised < 0 {
+            return;
+        }
+        if let Some(advice) = Advice::new(plays, self.settings.offset_ms) {
+            self.unadvised = -(Advice::PLAYS as i32);
+            self.ui.advise_offset(advice);
+        }
     }
 }
 #[cfg(test)]
@@ -294,6 +309,33 @@ mod tests {
             assert_eq!(fs::read(&path).unwrap(), before);
             assert!(read(&dir).unwrap().plays.is_empty());
         }
+    }
+    #[test]
+    fn ten_early_plays_suggest_an_offset_once() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = App::new(temp.path().join("local-001"), None).unwrap();
+        app.game.stats.score = 123;
+        app.game.result_timing = vec![(0., -7.), (1., -5.)];
+        let unread = app.ui.unread();
+        for _ in 0..9 {
+            app.record_profile_play(PlayConfig::standard(0), None)
+                .unwrap();
+        }
+        assert_eq!(app.ui.unread(), unread);
+        // Relax hits by itself.
+        let mut relax = PlayConfig::standard(0);
+        relax.toggle("RX");
+        app.record_profile_play(relax, None).unwrap();
+        assert_eq!(app.ui.unread(), unread);
+        app.record_profile_play(PlayConfig::standard(0), None)
+            .unwrap();
+        assert_eq!(app.ui.unread(), unread + 1);
+        app.record_profile_play(PlayConfig::standard(0), None)
+            .unwrap();
+        assert!(app.unadvised < 0);
+        let plays = read(&app.lib.dir).unwrap().plays;
+        assert_eq!(plays[0].offset_ms, Some(0));
+        assert_eq!(plays[9].offset_ms, None);
     }
     #[test]
     fn seeded_attempt_restores_settings_without_changing_live_selection() {

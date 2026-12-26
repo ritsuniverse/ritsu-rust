@@ -9,6 +9,7 @@ mod head;
 pub(crate) mod items;
 mod menus;
 mod rows;
+pub(crate) use rows::picture;
 mod rule;
 pub(crate) mod shop;
 #[cfg(test)]

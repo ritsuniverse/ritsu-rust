@@ -33,7 +33,7 @@ Twitch anonyme, options du catalogue et maintenance du profil sont accessibles d
 
 Depuis la 4.3 bis, ces lignes ne sont plus affichées une par une : chaque catégorie les nomme dans « Still to come ». Les pages ci-dessous sont celles de l’ancien écran. Menus s’appelle maintenant Screens.
 
-Le catalogue Rust contient 64 lignes désactivées depuis l’écran des mods, 67 après le tri du 25 décembre 2026, contre 96 en 3.16 et 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
+Le catalogue Rust contient 64 lignes désactivées depuis l’écran des mods, 67 après le tri du 25 décembre 2026, 65 depuis la 4.6, contre 96 en 3.16 et 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
 
 | Page | Groupe | Lignes |
 |---|---|---|
@@ -41,8 +41,7 @@ Le catalogue Rust contient 64 lignes désactivées depuis l’écran des mods, 6
 | General | Language | Prefer metadata in original language |
 | General | Updates | Release stream · Automatically check for and download Ritsu updates · Check for updates |
 | Library | Data folders | Change folder location... |
-| Local profiles | Profiles | Create profiles with mod rules · Suggest syncing plays saved under the same name · Extend SD/PF death timer to 1 minute · Reset SD/PF/SP profile count |
-| Local profiles | Profile colours | Color profile pages |
+| Local profiles | Profiles | Suggest syncing plays saved under the same name · Extend SD/PF death timer to 1 minute · Reset SD/PF/SP profile count |
 | Local profiles | Danger zone | Delete profiles without asking. Keeps their scores · Delete profiles without asking WITH their scores · Remove scores for beatmaps that can't be calculated |
 | Input | Mouse | High precision mouse |
 | Input | Devices | Joystick deadzone threshold · Pen sensitivity |

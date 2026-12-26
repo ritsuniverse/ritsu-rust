@@ -25,10 +25,7 @@ impl App {
 
     fn around(&self) -> Around<'_> {
         let sessions = self.catch.is_some() || self.mania.is_some() || self.practice.is_some();
-        let windows = self.sessions.open()
-            || self.analysis.is_some()
-            || self.player.open
-            || self.speedrun.is_open();
+        let windows = self.sessions.open() || self.analysis.is_some();
         Around {
             screen: self.screen,
             replay: self.playback.is_some(),

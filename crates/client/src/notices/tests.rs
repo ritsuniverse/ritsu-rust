@@ -17,6 +17,7 @@ fn downloaded(id: u64, title: &str) -> About {
     About::Ready {
         sets: vec![(set(id, title).set_id(), title.into())],
         downloaded: true,
+        into: None,
     }
 }
 fn failed(id: u64, title: &str) -> About {
@@ -193,4 +194,45 @@ fn a_play_is_never_disturbed_and_the_last_three_come_after_it() {
     assert!(corner(&notices).is_empty());
     notices.update(100.7, false, false);
     assert_eq!(corner(&notices), ["c", "b", "a"]);
+}
+
+#[test]
+fn an_advice_on_the_offset_waits_until_it_is_followed() {
+    let mut notices = Notices::default();
+    let advice = |ms| About::Offset(Advice { ms, offset: ms });
+    notices.add(advice(-5), false);
+    notices.add(advice(-6), false);
+    assert_eq!(notices.list().len(), 1);
+    notices.clear();
+    notices.offset_is(0);
+    assert_eq!(notices.list()[0].about, advice(-6));
+    assert_eq!(follow(&advice(-6)), Some(Follow::Offset(-6)));
+    // Set by hand in the settings.
+    notices.offset_is(-6);
+    assert!(notices.list().is_empty());
+    assert_eq!([signed(-6), signed(0), signed(6)], ["−6", "0", "+6"]);
+}
+
+#[test]
+fn downloads_say_their_collection_while_they_share_one() {
+    let into = |id, name: Option<&str>| {
+        let About::Ready { sets, .. } = downloaded(id, "Song") else {
+            unreachable!()
+        };
+        About::Ready {
+            sets,
+            downloaded: true,
+            into: name.map(Into::into),
+        }
+    };
+    let mut notices = Notices::default();
+    let named = |notices: &Notices| match &notices.list()[0].about {
+        About::Ready { into, .. } => into.clone(),
+        other => panic!("{other:?}"),
+    };
+    notices.add(into(1, Some("Streams")), false);
+    notices.add(into(2, Some("Streams")), false);
+    assert_eq!(named(&notices).as_deref(), Some("Streams"));
+    notices.add(into(3, None), false);
+    assert_eq!(named(&notices), None);
 }

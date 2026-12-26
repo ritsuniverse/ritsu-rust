@@ -8,7 +8,10 @@ use ritsu_contracts::{
     ProfileAction, RendererPreference, Settings,
     catalogue::Source,
     guide::Style,
-    profiles::Edit,
+    profiles::{
+        Edit,
+        page::{GradesView, Layout, ScoreRows, Section, Showcase},
+    },
     run::{Before, Board, Pace, Resume, Under},
 };
 use ritsu_framework::ui::{
@@ -296,6 +299,19 @@ macro_rules! item {
 }
 macro_rules! switch {
     ($key:literal, $($field:tt)+) => { item!($key, Kind::Switch(|s| &s.$($field)+, |s| &mut s.$($field)+)) };
+}
+/// A section of the profile page.
+macro_rules! section {
+    ($key:literal, $section:ident) => {
+        item!(
+            $key,
+            Kind::Switch(
+                |s| s.profile.section(Section::$section),
+                |s| s.profile.section_mut(Section::$section)
+            )
+        )
+        .on(Seen::Profile)
+    };
 }
 macro_rules! number {
     ($key:literal, $field:ident : $type:ty, $slider:expr) => {
@@ -759,6 +775,24 @@ pub(super) static ALL: &[Category] = &[
             pick!("list_grouped", library.grouped, [false => "single", true => "set"]).on(Seen::Library),
             pick!("list_details", library.details, [Details::Side => "side", Details::Under => "under"]).on(Seen::Library),
             pick!("list_catalogue", library.catalogue, [Catalogue::Cards => "cards", Catalogue::List => "list"]).on(Seen::Get),
+        ]),
+        part!("profile_page", &[
+            pick!("profile_layout", profile.layout, [
+                Layout::Page => "page", Layout::Progress => "progress", Layout::Card => "card", Layout::Journal => "journal",
+            ]).on(Seen::Profile),
+            pick!("profile_first", profile.performance_first, [false => "rank", true => "pp"]).on(Seen::Profile),
+            pick!("profile_showcase", profile.showcase, [
+                Showcase::Highest => "highest", Showcase::Closest => "closest", Showcase::Hidden => "hidden",
+            ]).on(Seen::Profile),
+            pick!("profile_grades", profile.grades, [GradesView::Badges => "badges", GradesView::Bars => "bars"]).on(Seen::Profile),
+            pick!("profile_rows", profile.rows, [ScoreRows::Detailed => "detailed", ScoreRows::Compact => "compact"]).on(Seen::Profile),
+            switch!("profile_coloured", profile.coloured).on(Seen::Profile),
+            section!("profile_scores", Scores),
+            section!("profile_mastery", Mastery),
+            section!("profile_history", History),
+            section!("profile_changes", Changes),
+            section!("profile_goals", Goals),
+            section!("profile_ranking", Ranking),
         ]),
         part!("playing", &[
             switch!("hud", show_hud).on(Seen::Play),

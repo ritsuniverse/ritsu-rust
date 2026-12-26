@@ -2,7 +2,7 @@
 
 Where the Rust client stands and what comes next. What each version brought is in the [changelog](CHANGELOG.md). Checks and known limits are in [docs/status.md](docs/status.md).
 
-The current version is **0.4.5**. The first public release will be **0.5.0**. Each step below raises the last number.
+The current version is **0.4.6**. The first public release will be **0.5.0**. Each step below raises the last number.
 
 This is a separate client from the C# one, with its own versions and its own repository. Ideas that began there are listed here in the form they should take in this client.
 
@@ -18,10 +18,11 @@ This is a separate client from the C# one, with its own versions and its own rep
 - **Four game modes.** osu!, osu!taiko, osu!catch and osu!mania, with scores, replays and local profiles for each.
 - **Library.** Local folders, linked osu!lazer and osu!stable folders, file imports, nested collections with mods saved per difficulty, and smart collections filled by blocks of conditions on your plays and beatmaps.
 - **Beatmap catalogues.** Searches, extracts and downloads from Torii and hinai, without an account.
-- **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library and Get beatmaps. English and French.
+- **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library, Get beatmaps and Profile. English and French.
 - **Guides.** One for each finished screen, on the first visit or with F7.
+- **Local profiles.** One page for the numbers, the plays, Mod Mastery and the ranking between profiles, with mod rules, SD, PF and speedrun profiles.
 - **Local PP.** Per profile, with the calculator version kept with each score.
-- **Modosu mods and variants**, mod presets, sessions, target BPM and speedrun profiles.
+- **Modosu mods and variants**, mod presets, sessions, and target BPM.
 - **Anonymous Twitch requests**, off by default.
 - **Skin Workshop, Interface Workshop and standard editor**, still in their previous look.
 
@@ -29,9 +30,9 @@ This is a separate client from the C# one, with its own versions and its own rep
 
 | Version | Step | State |
 | --- | --- | --- |
-| 0.4.5 | Library, collections, catalogue and their guides | Approved by Nathan on 2026-12-26. The blocks of conditions, chosen in the web preview, are to be tried in game |
-| 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guides | Next |
-| 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Planned |
+| 0.4.5 | Library, collections, catalogue and their guides | Approved by Nathan on 2026-12-26, with the blocks of conditions |
+| 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guide | Built, to be tried in game by Nathan |
+| 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Next |
 | 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Planned |
 | 0.4.9 | Accessibility, proofreading of both languages, performance on a modest computer, finishing touches | Planned |
 | 0.5.0 | Complete check in game by Nathan, installer and first public release | Planned |

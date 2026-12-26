@@ -6,6 +6,7 @@ mod layout;
 #[cfg(test)]
 mod tests;
 mod time;
+pub use time::zone;
 
 use crate::{
     media,
@@ -493,6 +494,13 @@ impl crate::Client {
         match follow {
             Follow::Retry(sets) => self.download(sets),
             Follow::Volume => self.restore_volume(),
+            Follow::Offset(ms) => {
+                let mut settings = view.settings.clone();
+                settings.offset_ms = ms;
+                *action = Action::Settings(settings);
+                let ms = crate::notices::signed(ms);
+                self.notices.say(fill("notice.applied", &[("ms", &ms)]));
+            }
             Follow::Play(set) => match row(&set) {
                 Some(row) => {
                     self.reveal_difficulty(row);

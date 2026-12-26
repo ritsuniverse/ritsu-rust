@@ -38,6 +38,28 @@ impl crate::Client {
     pub fn speedrun_label(&self) -> Option<&str> {
         self.settings.host.local.speedrun.as_deref()
     }
+    /// The run of this profile, under the bar of every screen but its page.
+    pub fn speedrun_note(&self, ctx: &egui::Context) {
+        use ritsu_framework::ui::{Label, Panel, Region, colors::*};
+        let Some(text) = self.speedrun_label() else {
+            return;
+        };
+        if self.profile_open() || self.settings_open() {
+            return;
+        }
+        let screen = ctx.screen_rect();
+        let u = crate::song_select::unit(screen);
+        let bar = crate::topbar::selection_height(ctx, Default::default());
+        let label = Label::new(1.5 * u, TEXT).bold().tabular();
+        let size = label.measure(ctx, text) + egui::vec2(3.2, 1.3) * u;
+        let at = screen.center_top() + egui::vec2(0., bar + 1. * u + size.y * 0.5);
+        let rect = egui::Rect::from_center_size(at, size);
+        let p = &crate::screen_overlay(ctx);
+        Panel::new(RAISED.gamma_multiply(0.94))
+            .rounded(size.y * 0.5)
+            .paint(p, Region::new(rect));
+        label.at(p, at, egui::Align2::CENTER_CENTER, text);
+    }
     pub fn player_avatar(&mut self, ctx: &egui::Context) -> Option<egui::TextureId> {
         let local = &mut self.settings.host.local;
         if let Some(pic) = local.picture.take() {
@@ -79,7 +101,7 @@ impl crate::Client {
             .update(&book, appended, local.summary.pp - previous_pp);
         local.country = book.country.clone();
         local.book = book;
-        if self.all_profiles_selected() && !self.ranked_open() {
+        if self.wants_ranked() {
             self.request_song_scores();
         }
     }

@@ -7,7 +7,7 @@ use crate::{
 use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Pos2, Rect, Sense, Ui, pos2, vec2,
 };
-use ritsu_contracts::catalogue::UNREACHABLE;
+use ritsu_contracts::{catalogue::UNREACHABLE, profiles::advice::Advice};
 use ritsu_framework::ui::{
     Label, Panel, Region, cue,
     drawing::{self, Drawing},
@@ -15,6 +15,7 @@ use ritsu_framework::ui::{
     motion, press_with,
 };
 use ritsu_lang::{count, fill, tr};
+use std::borrow::Cow;
 
 /// In units, like every measure here.
 const WIDTH: f32 = 44.;
@@ -41,7 +42,7 @@ struct Face {
     detail: String,
     done: Option<f32>,
     /// Text of the button, and whether it is the expected answer.
-    button: Option<(&'static str, bool)>,
+    button: Option<(Cow<'static, str>, bool)>,
     side: String,
     new: bool,
     /// What the cross does, without a cross for a passing word.
@@ -82,7 +83,11 @@ impl Face {
                 face.icon = drawing::WARNING;
                 face.ink = RED;
             }
-            About::Ready { sets, downloaded } => {
+            About::Ready {
+                sets,
+                downloaded,
+                into,
+            } => {
                 let several = if *downloaded {
                     "notice.downloads"
                 } else {
@@ -96,18 +101,36 @@ impl Face {
                     } else {
                         fill("notice.imported", title)
                     };
-                    face.button = Some((tr("notice.play"), false));
+                    face.button = Some((tr("notice.play").into(), false));
                 } else {
                     face.title = count(several, sets.len());
                     face.detail = names(sets.iter().map(|(_, title)| title.as_str()));
-                    face.button = Some((tr("notice.show"), false));
+                    face.button = Some((tr("notice.show").into(), false));
+                }
+                if let Some(name) = into {
+                    let into = fill("notice.into", &[("name", name)]);
+                    face.detail = [into, std::mem::take(&mut face.detail)].join("\n");
+                    face.detail.truncate(face.detail.trim_end().len());
                 }
             }
             About::Silence => {
                 face.icon = drawing::MUTE;
                 face.ink = RED;
                 face.title = tr("notice.silence").into();
-                face.button = Some((tr("notice.restore"), true));
+                face.button = Some((tr("notice.restore").into(), true));
+            }
+            About::Offset(advice) => {
+                face.icon = drawing::METRONOME;
+                face.ink = GOLD;
+                let key = if advice.ms < 0 {
+                    "notice.early"
+                } else {
+                    "notice.late"
+                };
+                face.title = fill(key, &[("n", &advice.ms.abs())]);
+                face.detail = fill("notice.plays", &[("n", &Advice::PLAYS)]);
+                let to = super::signed(advice.offset);
+                face.button = Some((fill("notice.apply", &[("ms", &to)]).into(), true));
             }
             About::Failed { sets, reason } => {
                 face.icon = drawing::WARNING;
@@ -125,7 +148,7 @@ impl Face {
                     let titles = names(sets.iter().map(|set| set.title.as_str()));
                     face.detail = format!("{reason}\n{titles}");
                 }
-                face.button = Some((tr("notice.retry"), true));
+                face.button = Some((tr("notice.retry").into(), true));
             }
         }
         let minutes = (notice.at.elapsed().as_secs() / 60) as usize;
@@ -257,11 +280,11 @@ impl Laid {
         }
         let mut touch = Touch::None;
         let mut focused = false;
-        if let Some((text, first)) = face.button {
+        if let Some((text, first)) = &face.button {
             y += 0.9 * u;
             let width = wide(text, ui.ctx(), u).min(rect.right() - left - u);
             let place = Rect::from_min_size(pos2(left, y), vec2(width, BUTTON * u));
-            let button = action(text, first).show(ui, id.with("button"), place, u);
+            let button = action(text, *first).show(ui, id.with("button"), place, u);
             focused = button.focused;
             if button.clicked || hit.clicked {
                 touch = Touch::Follow;

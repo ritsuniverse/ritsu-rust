@@ -62,21 +62,23 @@ use std::path::PathBuf;
 mod editor;
 mod editor_flow;
 mod home;
+mod page;
 mod play_check;
-mod player;
-mod playtime;
+mod profile_check;
 mod run;
-mod score_admin;
 mod score_transfer;
 mod songs;
 mod speedrun;
-mod statistics;
 mod twitch;
 struct App {
     modes: mode_browser::Browser,
-    player: player::Page,
-    statistics: statistics::State,
-    score_admin: score_admin::State,
+    /// Plays since the last advice on the offset, negative while it is too soon.
+    unadvised: i32,
+    page: page::State,
+    /// How the profile in use is played.
+    sheet: ritsu_contracts::profiles::page::Sheet,
+    /// Its last play has just failed.
+    over: bool,
     speedrun: speedrun::State,
     twitch: twitch::State,
     commands: commands::Palette,
@@ -256,9 +258,10 @@ impl App {
             practice: None,
             modes: Default::default(),
             commands: Default::default(),
-            player: Default::default(),
-            statistics: Default::default(),
-            score_admin: Default::default(),
+            unadvised: 0,
+            page: Default::default(),
+            sheet: Default::default(),
+            over: false,
             speedrun: Default::default(),
             twitch: Default::default(),
             sessions: Default::default(),
@@ -428,6 +431,7 @@ impl App {
                 self.loader.invalidate();
                 self.config = config;
                 self.filter_revision = self.filter_revision.wrapping_add(1);
+                self.keep_rules();
             }
             Action::Twitch(cmd) => self.twitch_command(cmd, audio)?,
             Action::Local(cmd) => {
@@ -441,14 +445,22 @@ impl App {
                     return Ok(());
                 }
                 if matches!(action, Action::Speedrun) {
-                    if !self.ui.can_leave_preferences(&self.settings) {
-                        self.ui
-                            .settings_message("Your last change is being saved. Try again.".into());
-                        return Ok(());
-                    }
-                    self.open_speedrun();
+                    self.ui.open_speedrun();
                 } else {
-                    self.open_player(false, false);
+                    self.open_player(None);
+                }
+            }
+            Action::Page(ask) => {
+                if let Err(e) = self.page_ask(ask, audio) {
+                    self.ui.warn(e);
+                }
+            }
+            Action::ProfileLook(look) => {
+                let mut settings = self.settings.clone();
+                settings.profile = look;
+                match settings::save(&self.lib.dir, &self.settings, &settings) {
+                    Ok(()) => self.settings = settings,
+                    Err(e) => self.ui.warn(e),
                 }
             }
             Action::Profile(cmd) => self.profile_command(cmd),
@@ -589,6 +601,7 @@ impl App {
                 if !self.synthetic {
                     self.switch_for_play(audio)?;
                 }
+                self.keep_rules();
                 self.ui.clear_result_report();
                 self.retries = 0;
                 if !self.synthetic {
@@ -597,6 +610,7 @@ impl App {
                 }
                 self.start(audio, false)?;
             }
+            Action::Retry if self.over => return self.command(Action::Back, audio),
             Action::Retry => {
                 self.count_run();
                 self.ui.clear_result_report();
@@ -877,6 +891,7 @@ impl App {
                 audio.jingle(std::path::Path::new(bank::FAIL));
             }
             self.screen = Screen::Paused;
+            self.over = self.is_over();
             let frames = std::mem::take(&mut self.frames);
             self.tell_run();
             self.review_run(frames);
@@ -1056,22 +1071,13 @@ impl App {
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
         use ritsu_client::shortcuts::{self, Command as Cmd};
         shortcuts::install(ctx, &self.settings);
-        let speed_dialog = self.speedrun.is_open();
-        if speed_dialog {
-            ritsu_client::underlay(ctx, || {
-                self.draw(ctx);
-            });
-        }
         if self.screen == Screen::Select {
             self.poll_twitch();
         }
-        self.speedrun_frame(ctx, audio);
-        if speed_dialog || self.speedrun.is_open() {
-            return;
-        }
+        self.speedrun_frame();
+        self.bury(audio);
+        self.page_frame(ctx);
         if self.screen == Screen::Select
-            && !self.player.open
-            && !self.ui.settings_open()
             && self.launch.is_none()
             && self.workshop.is_none()
             && self.editor.is_none()
@@ -1079,23 +1085,7 @@ impl App {
             && self.catch.is_none()
             && self.mania.is_none()
         {
-            if let Some(label) = self.ui.speedrun_label() {
-                egui::Area::new("active-speedrun".into())
-                    .anchor(egui::Align2::CENTER_TOP, [0., 55.])
-                    .interactable(false)
-                    .show(ctx, |ui| {
-                        egui::Frame::popup(ui.style()).show(ui, |ui| {
-                            ui.colored_label(egui::Color32::LIGHT_GREEN, label);
-                        });
-                    });
-            }
-        }
-        if self.player.open {
-            ritsu_client::underlay(ctx, || {
-                self.draw(ctx);
-            });
-            self.player_frame(ctx, audio);
-            return;
+            self.ui.speedrun_note(ctx);
         }
         if self.editor.is_some() {
             self.editor_frame(ctx, audio);
@@ -1348,7 +1338,10 @@ impl App {
                 // Nothing the loading depends on.
                 if matches!(
                     action,
-                    Action::Bar(_) | Action::SongSelect(_) | Action::ShowConverted(_)
+                    Action::Bar(_)
+                        | Action::SongSelect(_)
+                        | Action::ProfileLook(_)
+                        | Action::ShowConverted(_)
                 ) {
                     if let Err(e) = self.command(action, audio) {
                         self.ui.warn(e);
@@ -1364,6 +1357,7 @@ impl App {
                         | Action::Palette
                         | Action::PlayRow(_)
                         | Action::PlayerProfile
+                        | Action::Page(_)
                         | Action::Speedrun
                         | Action::QueueScore(_)
                         | Action::RevealScore(_)
@@ -1616,6 +1610,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-library") {
         return library_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-profile") {
+        return profile_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );

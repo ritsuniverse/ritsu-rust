@@ -257,6 +257,10 @@ pub enum Action {
     Bar(Bar),
     /// Same, for the choices made in Song Select.
     SongSelect(song_select::Look),
+    /// How the profile page looks.
+    ProfileLook(profiles::page::Look),
+    /// Something on the profile page that needs its files.
+    Page(profiles::page::Ask),
     /// Whether the other modes list the beatmaps converted from osu!.
     ShowConverted(bool),
     HideDifficulty,
@@ -548,6 +552,7 @@ pub struct Settings {
     pub random_sets: bool,
     pub song_select: song_select::Look,
     pub library: shelf::Look,
+    pub profile: profiles::page::Look,
     pub play: run::Look,
     pub cycle_pinned_skins: bool,
     pub playfield_scale: u8,
@@ -722,6 +727,7 @@ impl Default for Settings {
             random_sets: false,
             song_select: Default::default(),
             library: Default::default(),
+            profile: Default::default(),
             play: Default::default(),
             cycle_pinned_skins: false,
             playfield_scale: 100,

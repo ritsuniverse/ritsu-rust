@@ -17,11 +17,12 @@ pub enum Place {
     Settings,
     Library,
     Get,
+    Profile,
 }
 
 impl Place {
     #[cfg(test)]
-    pub(super) const ALL: [Self; 11] = [
+    pub(super) const ALL: [Self; 12] = [
         Self::Home,
         Self::Select,
         Self::Queue,
@@ -33,6 +34,7 @@ impl Place {
         Self::Settings,
         Self::Library,
         Self::Get,
+        Self::Profile,
     ];
     /// Saved once its guide was seen.
     pub(super) fn id(self) -> &'static str {
@@ -48,6 +50,7 @@ impl Place {
             Self::Settings => "settings",
             Self::Library => "library",
             Self::Get => "get",
+            Self::Profile => "profile",
         }
     }
     pub(super) fn name(self) -> &'static str {
@@ -63,6 +66,7 @@ impl Place {
             Self::Settings => tr("guide.settings.name"),
             Self::Library => tr("guide.library.name"),
             Self::Get => tr("guide.get.name"),
+            Self::Profile => tr("guide.profile.name"),
         }
     }
 }
@@ -83,6 +87,7 @@ pub(super) struct Facts {
     /// The collection of the Library, and the lines chosen in it.
     pub node: Option<u64>,
     pub chosen: String,
+    pub period: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -169,6 +174,7 @@ pub(super) fn steps(place: Place) -> &'static [Step] {
         Place::Settings => SETTINGS,
         Place::Library => LIBRARY,
         Place::Get => GET,
+        Place::Profile => PROFILE,
     }
 }
 
@@ -267,6 +273,14 @@ static GET: &[Step] = &[
     step!("get.search", ["get.search"]),
     step!("get.download", ["get.card"]),
     step!("get.into", ["get.into"]),
+];
+
+static PROFILE: &[Step] = &[
+    step!("profile.chips", ["profile.chips"], card: Some([63., 14.])),
+    step!("profile.numbers", ["profile.numbers"],
+        go: Some(("guide.profile.numbers.go", |a, b| a.period != b.period))),
+    step!("profile.mastery", ["profile.mastery"]),
+    step!("profile.more", ["profile.tabs"], card: Some([82., 77.])),
 ];
 
 #[cfg(test)]

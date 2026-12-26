@@ -179,7 +179,8 @@ fn every_button_leads_where_it_says() {
         assert!(!player.client.is_home());
     }
     assert!(matches!(player.click(FIND), Action::Palette));
-    assert!(matches!(player.click(PROFILE), Action::PlayerProfile));
+    player.click(PROFILE);
+    assert!(player.client.profile_open());
     player.click(GET);
     assert!(player.client.catalogue_open());
     // The bar stays above the catalogue, and the same button leaves it.
@@ -212,7 +213,8 @@ fn keys_reach_what_the_bar_offers() {
     let mut player = Player::new();
     let ctrl = Modifiers::CTRL;
     assert!(matches!(player.key(Key::K, ctrl), Action::Palette));
-    assert!(matches!(player.key(Key::P, ctrl), Action::PlayerProfile));
+    player.key(Key::P, ctrl);
+    assert!(player.client.profile_open());
     let taiko = player.key(Key::Num2, ctrl);
     assert!(matches!(taiko, Action::ChooseMode(Ruleset::Taiko)));
     player.key(Key::Home, Modifiers::ALT);
@@ -286,10 +288,10 @@ fn a_right_click_on_the_profile_switches_to_another() {
     assert!(!is_open(&player.ctx));
     let mut player = open();
     player.click(row(2.3));
-    assert!(player.client.settings_open());
+    assert!(player.client.profile_open());
     let mut player = open();
     player.click(row(3.3));
-    assert!(player.client.ranked_open());
+    assert!(player.client.profile_open());
     let mut player = open();
     player.key(Key::Escape, Modifiers::NONE);
     assert!(!is_open(&player.ctx) && !player.client.is_home());

@@ -6,7 +6,10 @@ use ritsu_client::{
     finder::{Event, Finder, Graph, Row, Run, Sheet},
     shortcuts::{consume, Command},
 };
-use ritsu_contracts::{profiles::PlayConfig, CaptureMode as Mode, ProfileAction, QueueAction as Q};
+use ritsu_contracts::{
+    profiles::{page::Section, PlayConfig},
+    CaptureMode as Mode, ProfileAction, QueueAction as Q,
+};
 use ritsu_lang::{fill, tr};
 mod combos;
 mod list;
@@ -294,7 +297,7 @@ impl App {
                 return Ok(None);
             }
             Choice::Ranking => {
-                self.open_player(true, false);
+                self.open_player(Some(Section::Ranking));
                 return Ok(None);
             }
         };
@@ -326,15 +329,14 @@ impl App {
             "map" | "simulate" | "compare score" => {
                 self.open_analysis(name == "simulate", name == "compare score")
             }
-            "profile" | "scores manage" => self.open_player(false, name == "scores manage"),
-            "ranking" => self.open_player(true, false),
-            "mastery" | "timeline" => {
-                self.open_player(false, false);
-                self.statistics.open(name == "mastery");
-            }
+            "profile" => self.open_player(None),
+            "scores manage" => self.open_player(Some(Section::Scores)),
+            "ranking" => self.open_player(Some(Section::Ranking)),
+            "mastery" => self.open_player(Some(Section::Mastery)),
+            "timeline" => self.open_player(Some(Section::History)),
             "mods reset" if self.modes.active() => self.toggle_mode_mod(0)?,
             "mods reset" => self.command(Action::ApplyMods(PlayConfig::standard(0)), audio)?,
-            "speedrun" => self.open_speedrun(),
+            "speedrun" => self.ui.open_speedrun(),
             "recent" => {
                 let i = self
                     .ui

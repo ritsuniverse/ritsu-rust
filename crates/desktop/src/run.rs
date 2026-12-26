@@ -348,6 +348,7 @@ impl App {
             .collect();
         track.run.cause = cause(&self.game, chart);
         track.run.queue = self.queue.waiting();
+        track.run.over = self.over;
         self.ui.set_run(track.run.clone());
     }
 

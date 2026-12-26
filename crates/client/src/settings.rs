@@ -39,6 +39,7 @@ pub(crate) enum Seen {
     Mods,
     Library,
     Get,
+    Profile,
     Play,
 }
 
@@ -105,6 +106,7 @@ impl Host {
             "select" => Some(Seen::Select),
             "mods" => Some(Seen::Mods),
             "lists" => Some(Seen::Library),
+            "profile_page" => Some(Seen::Profile),
             _ => None,
         }
         .filter(|to| !playing && self.behind != Some(*to));

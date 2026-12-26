@@ -1,11 +1,7 @@
 //! LocalSpeedrun and LocalProfileManager.Speedrun (Ritsu contributors, MIT).
 //! A run follows its profile and ruleset, independent of the selected map or tab.
+use crate::profiles::native::{History, Sources};
 use crate::{library::atomic, preferences, App, Audio};
-use crate::{
-    profiles::native::{History, Sources},
-    statistics::rank_name,
-};
-use egui::{Context, Key};
 use ritsu_contracts::profiles::{ranks, Ruleset};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -23,7 +19,16 @@ fn label(mode: Ruleset) -> &'static str {
     }
 }
 
-const FILE: &str = "speedrun-v1.json";
+/// Its name in the tables of ranks.
+fn rank_name(mode: Ruleset) -> &'static str {
+    match mode {
+        Ruleset::Catch => "fruits",
+        Ruleset::Osu => "osu",
+        other => label(other),
+    }
+}
+
+pub(super) const FILE: &str = "speedrun-v1.json";
 const INTERVAL: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq)]
@@ -225,25 +230,13 @@ impl Timer {
     }
 }
 
-struct Dialog {
-    mode: Ruleset,
-    text: String,
-    error: Option<String>,
-    focused: bool,
-}
-
 #[derive(Default)]
 pub(super) struct State {
     timer: Option<Timer>,
-    dialog: Option<Dialog>,
     result: Option<Ruleset>,
 }
 
 impl State {
-    pub(super) fn is_open(&self) -> bool {
-        self.dialog.is_some()
-    }
-
     pub(super) fn load(&mut self, dir: &Path) -> Result<(), String> {
         // Archiving another profile refreshes the picker on the same App.
         if self.timer.is_some() {
@@ -324,17 +317,19 @@ impl Drop for State {
 }
 
 impl App {
-    pub(super) fn open_speedrun(&mut self) {
-        self.open_speedrun_for(self.modes.mode.unwrap_or(Ruleset::Osu));
-    }
-
-    pub(super) fn open_speedrun_for(&mut self, mode: Ruleset) {
-        self.speedrun.dialog = Some(Dialog {
-            mode,
-            text: String::new(),
-            error: None,
-            focused: false,
-        });
+    /// A new profile with this goal, in use at once.
+    pub(super) fn start_speedrun(
+        &mut self,
+        mode: Ruleset,
+        goal: &str,
+        audio: &mut Audio,
+    ) -> Result<(), String> {
+        let goal = Goal::parse(goal)?;
+        self.activate_profile(audio, |root| create_run(root, mode, goal))?;
+        self.switch_mode(mode)?;
+        let text = ritsu_lang::fill("prof.run_started", &[("mode", &label(mode))]);
+        self.ui.notify(text);
+        Ok(())
     }
 
     fn speedrun_total(&mut self) -> Result<(), String> {
@@ -374,7 +369,7 @@ impl App {
         Ok(())
     }
 
-    pub(super) fn speedrun_frame(&mut self, ctx: &Context, audio: &mut Audio) {
+    pub(super) fn speedrun_frame(&mut self) {
         if let Err(e) = self.speedrun_total() {
             self.ui.warn(format!("Speedrun PP unavailable. {e}"));
         }
@@ -403,79 +398,6 @@ impl App {
                 self.ui.set_speedrun(Some(display));
             }
         }
-        let Some(mut d) = self.speedrun.dialog.take() else {
-            return;
-        };
-        let mut start = false;
-        let mut cancel = false;
-        let response = egui::Modal::new("speedrun_goal".into()).show(ctx, |ui| {
-            ui.set_width((ctx.screen_rect().width() - 72.).clamp(180., 380.));
-            ui.heading("New speedrun profile");
-            ui.horizontal_wrapped(|ui| {
-                for mode in [Ruleset::Osu, Ruleset::Taiko, Ruleset::Catch, Ruleset::Mania] {
-                    if ui.selectable_value(&mut d.mode, mode, label(mode)).changed() {
-                        d.error = None;
-                        d.focused = false;
-                    }
-                }
-            });
-            ui.separator();
-            ui.label("Only the chosen mode counts. Start from zero. Time includes menus and other modes. Switch profiles to pause.");
-            ui.label("Local PP or estimated #rank");
-            let field = ui.add(egui::TextEdit::singleline(&mut d.text)
-                .desired_width(f32::INFINITY).char_limit(16).hint_text("1000 or #10000"));
-            if !d.focused {
-                field.request_focus();
-                d.focused = true;
-            }
-            if field.changed() {
-                d.error = None;
-            }
-            start = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            let goal = Goal::parse(&d.text);
-            if let Some(e) = &d.error {
-                ui.colored_label(ui.visuals().error_fg_color, e);
-            } else if let Ok(goal) = goal {
-                ui.strong(goal.describe(d.mode));
-            } else if d.text.is_empty() {
-                ui.weak("Enter a goal to preview its estimate.");
-            } else if let Err(e) = goal {
-                ui.colored_label(ui.visuals().error_fg_color, e);
-            }
-            ui.horizontal_wrapped(|ui| {
-                let text = egui::RichText::new("Start the run").strong().color(ui.visuals().hyperlink_color);
-                start |= ui.add_enabled(goal.is_ok(), egui::Button::new(text)).clicked();
-                cancel = ui.button("Cancel").clicked();
-            });
-        });
-        if cancel || response.should_close() || ctx.input(|i| i.key_pressed(Key::Escape)) {
-            return;
-        }
-        if start {
-            match Goal::parse(&d.text)
-                .map_err(str::to_owned)
-                .and_then(|goal| {
-                    self.activate_profile(audio, |root| create_run(root, d.mode, goal))
-                }) {
-                Ok(_) => {
-                    if let Err(e) = self.switch_mode(d.mode) {
-                        self.ui.warn(format!(
-                            "Speedrun started. Select {} manually. {e}",
-                            label(d.mode)
-                        ));
-                    } else {
-                        self.ui
-                            .notify(format!("{} speedrun started", label(d.mode)));
-                    }
-                    return;
-                }
-                Err(e) => {
-                    d.error = Some(e);
-                    d.focused = false;
-                }
-            }
-        }
-        self.speedrun.dialog = Some(d);
     }
 }
 
@@ -566,27 +488,7 @@ mod tests {
         let mut app = App::new(root.join("local-001"), None).unwrap();
         let mut audio = Audio::default();
         let goal = Goal::parse("#1").unwrap();
-        app.open_speedrun();
-        assert_eq!(preferences::profiles(root).len(), 1);
-        let ctx = Context::default();
-        let mut input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(320., 360.),
-            )),
-            ..Default::default()
-        };
-        let _ = ctx.run(input.clone(), |ctx| app.speedrun_frame(ctx, &mut audio));
-        assert!(app.speedrun.is_open());
-        input.events.push(egui::Event::Key {
-            key: Key::Escape,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: input.modifiers,
-        });
-        let _ = ctx.run(input, |ctx| app.speedrun_frame(ctx, &mut audio));
-        assert!(!app.speedrun.is_open());
+        assert!(app.start_speedrun(Ruleset::Osu, "0", &mut audio).is_err());
         assert_eq!(preferences::profiles(root).len(), 1);
         assert!(!root.join("speedrun-count.txt").exists());
         app.local_action(
@@ -619,35 +521,12 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_creation_keeps_the_selected_mode_in_a_narrow_window() {
+    fn a_run_starts_in_the_mode_it_was_asked_for() {
         let temp = tempfile::tempdir().unwrap();
         let mut app = App::new(temp.path().join("local-001"), None).unwrap();
         let mut audio = Audio::default();
-        let ctx = Context::default();
-        app.switch_mode(Ruleset::Catch).unwrap();
-        app.open_speedrun();
-        for events in [
-            vec![],
-            vec![egui::Event::Text("#10000".into())],
-            vec![egui::Event::Key {
-                key: Key::Enter,
-                physical_key: Some(Key::Enter),
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-        ] {
-            let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(320., 360.),
-                )),
-                events,
-                ..Default::default()
-            };
-            let _ = ctx.run(input, |ctx| app.speedrun_frame(ctx, &mut audio));
-        }
-        assert!(!app.speedrun.is_open());
+        app.start_speedrun(Ruleset::Catch, "#10000", &mut audio)
+            .unwrap();
         let record = &app.speedrun.timer.as_ref().unwrap().record;
         assert_eq!(record.mode, Ruleset::Catch);
         assert_eq!(record.goal.rank, Some(10000));
@@ -754,8 +633,7 @@ mod tests {
             text.contains("taiko") && text.contains("102.08pp"),
             "{text}"
         );
-        let mut audio = Audio::default();
-        app.speedrun_frame(&Context::default(), &mut audio);
+        app.speedrun_frame();
         assert!(app
             .speedrun
             .timer

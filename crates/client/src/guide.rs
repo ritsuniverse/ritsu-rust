@@ -338,10 +338,10 @@ impl Client {
         }
         match now.screen {
             Screen::Select => {
-                let over =
-                    self.ranked_open() || self.scores.open.is_some() || self.menu.confirming_exit();
-                if over {
+                if self.scores.open.is_some() || self.menu.confirming_exit() {
                     None
+                } else if self.profile_open() {
+                    self.page.at_rest().then_some(Place::Profile)
                 } else if !self.home && !self.library_open() && self.song.mods_shown() {
                     Some(Place::Mods)
                 } else if self.queue.open {
@@ -380,6 +380,7 @@ impl Client {
             asked: self.settings.looked_for().into(),
             node: self.shelf.node(),
             chosen: self.shelf.marked(),
+            period: now.settings.profile.period as usize,
         }
     }
 

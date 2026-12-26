@@ -509,6 +509,8 @@ impl App {
             Action::ChooseMode(next) => self.switch_mode(next)?,
             Action::Bar(_)
             | Action::SongSelect(_)
+            | Action::ProfileLook(_)
+            | Action::Page(_)
             | Action::ShowConverted(_)
             | Action::HideDifficulty
             | Action::Simulate
@@ -677,10 +679,9 @@ mod tests {
         for mode in [Ruleset::Taiko, Ruleset::Catch, Ruleset::Mania] {
             app.switch_mode(mode).unwrap();
             app.mode_action(Action::PlayerProfile, &mut audio).unwrap();
-            assert!(app.player.open);
+            assert!(app.ui.profile_open());
             assert_eq!(app.modes.mode, Some(mode));
-            assert_eq!(app.statistics.mode, Some(mode));
-            app.player.open = false;
+            app.ui.home();
         }
     }
     #[test]

@@ -137,6 +137,9 @@ pub struct Play {
     pub stats: Option<crate::Stats>,
     #[serde(default)]
     pub timing: Option<Timing>,
+    /// The offset of the settings during this play. Absent on older ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset_ms: Option<i32>,
     /// Content hash of the recorded inputs in this profile.
     #[serde(default)]
     pub replay: Option<String>,
@@ -183,7 +186,12 @@ impl Summary {
         ranks::estimate("osu", self.pp)
     }
 }
+pub mod advice;
+pub mod calendar;
+pub mod mastery;
+pub mod page;
 pub mod ranks;
+pub mod report;
 impl Book {
     pub fn edit(&mut self, edit: Edit) -> Result<(), String> {
         match edit {

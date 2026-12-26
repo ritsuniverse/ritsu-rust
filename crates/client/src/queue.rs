@@ -96,7 +96,7 @@ impl Client {
     pub(super) fn queue_panel(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         let elsewhere = self.settings_open()
             || self.data_source.open
-            || self.ranked_open()
+            || self.profile_open()
             || self.song.modal();
         if self.queue.home != self.home {
             self.queue.home = self.home;

@@ -76,6 +76,7 @@ mod mod_picker;
 mod mods;
 pub mod performance;
 mod preferences;
+mod profile;
 mod quick;
 pub use preferences::choose_profile_image;
 mod presentation;
@@ -100,6 +101,7 @@ mod sorting;
 mod status;
 mod theme;
 mod topbar;
+pub use topbar::zone;
 mod volume;
 pub use guide::{Around, News};
 pub use media::{Transport, Volume};
@@ -117,7 +119,8 @@ use theme::*;
 pub struct Client {
     pub(crate) mode: mode_select::ModeSelect,
     catalogue: catalogue::Panel,
-    ranked: ranked::Panel,
+    ranked: ranked::Ranked,
+    page: profile::Page,
     menu: menu::Menu,
     home: bool,
     last_play: Option<ritsu_contracts::home::LastPlay>,
@@ -195,7 +198,7 @@ impl Client {
     ) {
         if self.mode.ruleset != mode {
             // The Library stays on the screen, with the beatmaps of this mode.
-            self.home &= self.shelf.open();
+            self.home &= self.shelf.open() || self.profile_open();
             self.song.changed_mode();
             self.picker = Default::default();
             self.close_score_details();
@@ -265,12 +268,14 @@ impl Client {
         self.search_index.show_all();
         self.close_queue();
         self.close_library();
+        self.close_profile();
         self.data_source.open = false;
         self.song = Default::default();
         self.close_score_details();
     }
     pub fn home(&mut self) {
         self.home = true;
+        self.close_profile();
         self.close_library();
     }
     /// With the buttons out, not the logo alone.
@@ -299,8 +304,8 @@ impl Client {
     fn browse(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         use topbar::Destination;
         self.run_found(ctx, view, action);
-        if self.ranked_open() {
-            self.show_ranked(ctx, view, action);
+        if self.profile_open() {
+            self.profile_page(ctx, view, action);
             return;
         }
         if self.library_open() {
@@ -424,11 +429,8 @@ impl Client {
             // The same button leaves it.
             Destination::Catalogue if self.catalogue_open() => self.leave_catalogue(),
             Destination::Catalogue => self.open_catalogue(),
-            Destination::Profiles => *action = Action::PlayerProfile,
-            Destination::NewProfile => {
-                self.open_settings(view.settings);
-                self.select_settings_category("profiles");
-            }
+            Destination::Profiles => self.open_profile(None),
+            Destination::NewProfile => self.create_profile(),
             Destination::Palette => *action = Action::Palette,
             Destination::Home => self.open_menu(),
             Destination::Select => {
@@ -436,7 +438,7 @@ impl Client {
                 self.close_library();
             }
             Destination::Mode(mode) => {
-                self.home &= self.library_open();
+                self.home &= self.library_open() || self.profile_open();
                 *action = Action::ChooseMode(mode);
             }
             Destination::Settings => self.open_settings(view.settings),
@@ -550,13 +552,14 @@ impl Client {
         let now = ctx.input(|i| i.time);
         let playing = matches!(view.screen, Screen::Playing | Screen::Paused);
         let list = topbar::shows_notices(ctx);
+        self.notices.offset_is(view.settings.offset_ms);
         self.notices.update(now, playing, list);
         if playing {
             return;
         }
         let free = view.screen == Screen::Select
             && !self.settings_open()
-            && !self.ranked_open()
+            && !self.profile_open()
             && !self.data_source.open
             && !self.song.modal()
             && !self.menu.confirming_exit()
@@ -639,6 +642,7 @@ impl Client {
             || self.settings.host.status.comparing;
         self.settings.host.local.linked = view.lazer_linked.is_some();
         self.settings.host.behind = Some(match view.screen {
+            Screen::Select if self.profile_open() => settings::Seen::Profile,
             Screen::Select if self.catalogue_open() => settings::Seen::Get,
             Screen::Select if self.library_open() => settings::Seen::Library,
             Screen::Select if self.home => settings::Seen::Home,
@@ -683,7 +687,7 @@ impl Client {
     /// The screen under the settings, without what was open over it.
     fn show_behind(&mut self, to: settings::Seen) {
         use settings::Seen;
-        self.close_ranked();
+        self.close_profile();
         self.close_library();
         self.close_queue();
         self.song.changed_screen();
@@ -696,6 +700,7 @@ impl Client {
             }
             Seen::Library => self.open_library(),
             Seen::Get => self.open_catalogue(),
+            Seen::Profile => self.open_profile(None),
             Seen::Play => {}
         }
     }
@@ -710,7 +715,7 @@ impl Client {
                     && !self.data_source.open
                     && !self.song.modal()
                     && !self.library_open()
-                    && !self.ranked_open()
+                    && !self.profile_open()
                     && !topbar::is_open(ctx)
                     && !ctx.wants_keyboard_input()
                     && !kit::Menu::is_open(ctx)

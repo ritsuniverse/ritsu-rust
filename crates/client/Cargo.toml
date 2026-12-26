@@ -12,7 +12,7 @@ serde_json="1"
 egui = { workspace = true }
 ritsu-contracts = { workspace = true }
 rfd = "0.15"
-image = { version = "0.25", default-features = false, features = ["png","jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png","jpeg","webp"] }
 zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
 ritsu-framework = { path = "../framework" }
 ritsu-lang = { path = "../lang" }

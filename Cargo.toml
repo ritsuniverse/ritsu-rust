@@ -8,7 +8,7 @@ ritsu-contracts = { path = "crates/contracts" }
 
 # The version of every crate, and the one the game shows.
 [workspace.package]
-version = "0.4.5"
+version = "0.4.6"
 
 [patch.crates-io]
 rosu-pp = { path = "vendor/rosu-pp" }

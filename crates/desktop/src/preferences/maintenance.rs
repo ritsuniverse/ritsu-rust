@@ -78,7 +78,7 @@ impl App {
             LocalAction::RebuildStatistics => {
                 let dir = dir.clone();
                 self.load_profile_book()?;
-                self.statistics = Default::default();
+                self.page_changed();
                 let sources = MODES.map(|mode| Sources::for_total(self, mode));
                 self.transfer = Some(std::thread::spawn(move || rebuild(&dir, sources)));
                 Ok("Rebuilding play statistics…".into())

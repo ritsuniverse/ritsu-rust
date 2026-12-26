@@ -4,7 +4,7 @@ use egui::{Key, Modifiers};
 use ritsu_contracts::{guide::Style, Action, QueueAction};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 24] = [
+const STAGES: [Stage; 26] = [
     ("home-1", 5000),
     ("home-2", 700),
     ("home-3", 700),
@@ -27,16 +27,22 @@ const STAGES: [Stage; 24] = [
     ("library-all", 1500),
     ("library-1", 1200),
     ("get-all", 2500),
+    ("profile-all", 2500),
+    ("profile-1", 1200),
     ("launch-all", 3000),
     ("launch-last", 1500),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let mut check = Check::new(root, out)?;
-    check.app.init_profiles();
     check
         .app
         .start_guides(check.temp.path().join("guides.json"));
+    let plays = super::profile_check::book(&check.app, 400, 0);
+    let plays = serde_json::to_vec(&plays).map_err(|e| e.to_string())?;
+    let file = super::profiles::HISTORY;
+    super::atomic(&check.app.lib.dir.join(file), &plays)?;
+    check.app.init_profiles();
     let staged = super::library_check::staged(&check.app, &check.songs);
     check.app.discover.staged = Some(staged);
     check.app.ui.open_menu();
@@ -97,6 +103,12 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 app.settings.guides.style = Style::All;
                 app.ui.open_catalogue();
             }
+            "profile-all" => {
+                key(app, Key::Escape);
+                app.settings.guides.style = Style::All;
+                app.ui.open_profile(None);
+            }
+            "profile-1" => again(app, Style::Steps),
             "launch-all" => {
                 app.ui.reveal_map();
                 key(app, Key::Escape);

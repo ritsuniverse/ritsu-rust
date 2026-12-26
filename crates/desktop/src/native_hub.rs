@@ -788,6 +788,7 @@ impl App {
         use ritsu_contracts::Action;
         let selected = self.browser_selected();
         let revision = self.browser_revision();
+        let over = self.is_over();
         let Some((result, command, mods)) = self
             .practice
             .as_mut()
@@ -801,6 +802,7 @@ impl App {
         self.speedrun.observe_result(
             (!result.replay && !result.failed).then(|| result.judgements.ruleset()),
         );
+        self.over = result.failed && !result.replay && over;
         // An advanced session or opened replay need not be the selected row.
         // Never apply library edits to a different difficulty.
         let lib = self.modes.projection.as_ref().unwrap_or(&self.lib);
@@ -836,6 +838,8 @@ impl App {
             Action::Back | Action::Retry | Action::Replay => {
                 *command = Some(match action {
                     Action::Back => Cmd::Back,
+                    // There is no other try.
+                    Action::Retry if self.over => Cmd::Back,
                     Action::Retry => {
                         *mods = result.bits;
                         Cmd::PlayAgain

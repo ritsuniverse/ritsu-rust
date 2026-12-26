@@ -169,6 +169,8 @@ pub struct Run {
     /// How many beatmaps wait in the queue, and the name of the next one.
     /// Absent when the queue is not being played.
     pub queue: Option<(usize, String)>,
+    /// It ended its profile too: there is no other try.
+    pub over: bool,
 }
 impl Look {
     /// The part of the pp left after those pauses: each one takes seven per

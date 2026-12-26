@@ -1,6 +1,6 @@
 # Ritsu Rust
 
-Version 0.4.5. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+Version 0.4.6. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
@@ -161,13 +161,14 @@ Le lecteur lazer Windows fourni avec ce dépôt expose le même schéma par diff
 
 ## Phase 3.13 · Profils, speedrun et statistiques
 
-Ouvrir **View and manage local profiles** dans le menu du profil, ou utiliser **Ctrl+Maj+P** avec **/profile**, **/profile compare**, **/scores manage** ou **/speedrun**. Le panneau se trouve aussi dans **Settings → Local profiles**. **Manage profiles** ramène aux réglages de nom, de pays, de création et d’archivage. Les flèches dans **Switch profile** enregistrent l’ordre des profils, indépendamment de leurs noms.
+**Ctrl+P** ouvre la page **Profile**. Tout s’y trouve : chiffres, courbe de PP, parties, Mod Mastery, historique, objectifs et **Ranking** entre les profils de ce PC. **/profile**, **/profile compare**, **/scores manage** et **/speedrun** y mènent aussi depuis Ctrl+K.
 
-**Change banner** importe une image PNG ou JPEG de 16 Mio maximum. Déplacer l’image et régler le zoom de 1 à 4, puis choisir **Save banner**. Le fichier du profil garde l’image et le cadrage. **Reframe** reprend ce cadrage et **Remove banner** enlève la copie du profil. L’image source reste intacte.
-
-- **New speedrun** crée un profil standard vide avec un objectif entier de PP ou de rang estimé, par exemple `1500` ou `#10000`. Le temps du profil actif est enregistré chaque minute, au changement de profil et à la fermeture normale. Un objectif atteint arrête le chrono. Le rang est une estimation locale basée sur l’échantillon Ritsu du 5 novembre 2026.
-- **Statistics and comparisons** regroupe les statistiques, l’activité hebdomadaire et mensuelle en UTC, la maîtrise des mods, les scores et la comparaison avec un second profil. Les modes secondaires utilisent les historiques disponibles, avec des identifiants abrégés pour les difficultés sans titre. Le total pondéré de PP du profil et les speedruns concernent le standard.
-- **Scores and PP** filtre les parties standard et gère les exclusions par score, difficulté ou set. Les nouvelles règles de classement sont facultatives. Le recalcul travaille sur les fichiers locaux, présente un aperçu et exige une confirmation. Un historique modifié depuis l’aperçu impose un nouveau calcul. Les résultats incompatibles, les estimations d’une version plus récente et les maps manquantes sont conservés.
+- **Edit** choisit entre quatre dispositions, l’en-tête, les badges et les sections. Glisser un onglet change l’ordre. Les mêmes choix sont dans **Settings → Screens → Profile**.
+- Clic sur un profil en haut de la page : jouer avec. Glisser : changer l’ordre. Clic droit : renommer, réglages, archives.
+- **New profile** propose cinq sortes : normal, avec des règles de mods, SD, PF et speedrun. Un profil SD ou PF s’arrête à la première partie manquée et rejoint les archives, sans rien supprimer. Le premier profil reste toujours là.
+- **Speedrun** demande un objectif entier de PP ou de rang estimé, par exemple `1500` ou `#10000`. Le temps du profil actif est enregistré chaque minute, au changement de profil et à la fermeture normale. Un objectif atteint arrête le chrono. Le rang est une estimation locale basée sur l’échantillon Ritsu du 5 novembre 2026.
+- **Profile settings** : photo, drapeau, bannière PNG ou JPEG de 16 Mio maximum, couleur, ce qui compte pour les PP, règles de mods, export des 50 meilleurs replays. Les images d’origine restent intactes.
+- **Work out** recalcule les PP à partir des replays enregistrés, montre un aperçu et demande une confirmation. Les résultats incompatibles, les estimations d’une version plus récente et les maps manquantes sont conservés.
 - **Transfer score** déplace une entrée d’historique entre profils ordinaires après confirmation. Chaque profil conserve une sauvegarde de son historique avant transfert. Le replay est copié si disponible. Le fichier de replay original et le record local de la map restent sur le profil source. Aucune opération sur les scores de l’installation lazer liée.
 
 ## Recherche globale

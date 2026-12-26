@@ -108,6 +108,10 @@ impl crate::Client {
         self.notices.add(About::Problem(message), false);
     }
     /// A map starts, and its music cannot be heard.
+    /// The last plays were regularly early or late.
+    pub fn advise_offset(&mut self, advice: ritsu_contracts::profiles::advice::Advice) {
+        self.notices.add(About::Offset(advice), false);
+    }
     pub fn warn_silence(&mut self) {
         self.notices.add(About::Silence, false);
     }

@@ -856,7 +856,7 @@ impl Shelf {
     }
 }
 
-pub(super) fn picture(cover: lazer::Cover) -> Picture {
+pub(crate) fn picture(cover: lazer::Cover) -> Picture {
     Picture {
         texture: cover.texture,
         size: cover.size,

@@ -99,7 +99,7 @@ fn read_board(root: &Path, mut active: Player, mode: Ruleset) -> Board {
 
 impl App {
     pub(super) fn refresh_ranked(&mut self) {
-        if !self.ui.ranked_open() && !self.ui.all_profiles_selected() {
+        if !self.ui.wants_ranked() {
             self.ranked.0 = None;
             return;
         }

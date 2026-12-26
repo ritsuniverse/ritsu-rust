@@ -30,6 +30,10 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Forme et texte inclinés d’un angle | [turned](../../../crates/framework/src/ui/label.rs) | [Rangs](../../../crates/client/src/results/ring.rs) |
 | Menu d’actions au clic droit | [kit::Menu, Entry](../../../crates/framework/src/ui/kit/menu.rs) | [Cartes du menu](../../../crates/client/src/menu.rs) |
 | Petit panneau sous le bouton qui l’ouvre | [kit::Bubble](../../../crates/framework/src/ui/kit/bubble.rs) | [Conditions](../../../crates/client/src/shelf/rule.rs) |
+| Longue page à sections, onglets qui suivent le défilement, panneau de réglages, dispositions au choix | [profile](../../../crates/client/src/profile.rs) | [Parties de la page](../../../crates/client/src/profile/), [desktop](../../../crates/desktop/src/page.rs) |
+| Chiffres d’un profil, calculés hors de l’écran | [report](../../../crates/contracts/src/profiles/report.rs), [page](../../../crates/contracts/src/profiles/page.rs) | [desktop](../../../crates/desktop/src/page.rs) |
+| Badge de rang | [map_panel::grade_pill](../../../crates/client/src/map_panel.rs) | [Lignes du profil](../../../crates/client/src/profile/rows.rs) |
+| Notification, avec ou sans bouton | [notices](../../../crates/client/src/notices.rs) | [Décalage audio](../../../crates/desktop/src/profiles.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
 | Volumes, sourdines, fondus et filtres de la musique | [mixer](../../../crates/framework/src/mixer.rs), [shape](../../../crates/framework/src/shape.rs) | [Cadrans](../../../crates/client/src/volume.rs), [desktop](../../../crates/desktop/src/volume.rs) |
 | Sons de l’interface | [cue](../../../crates/framework/src/ui/cue.rs), [voices](../../../crates/framework/src/voices.rs) | [Écrans](../../../crates/client/src/cues.rs), [desktop](../../../crates/desktop/src/volume.rs) |
@@ -42,6 +46,8 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Navigation, paramètres et actions | [Client](../../../crates/client/src/lib.rs), [contrats](../../../crates/contracts/src/lib.rs) | [Top bar](../../../crates/client/src/topbar.rs), [desktop](../../../crates/desktop/src/main.rs) |
 
 Pour deux couleurs dans une même forme (ligne sous un bouton, case d’icône), peindre un seul Panel avec `Gradient::foot` ou `Gradient::start`. Deux formes superposées laissent un liseré coloré sur les bords.
+
+Un blanc transparent de la démo paraît trop clair avec `from_white_alpha`. Mélanger la couleur du fond et le blanc avec `lerp_to_gamma`, comme `veil` dans [profile](../../../crates/client/src/profile.rs).
 
 Conserver les règles de jeu dans core. Ensuite, une seule question : ce code sait-il ce qu’est une beatmap, un profil, un score ou un skin ?
 

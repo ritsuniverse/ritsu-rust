@@ -4,7 +4,7 @@ mod draw;
 #[cfg(test)]
 mod tests;
 
-use ritsu_contracts::catalogue::Download;
+use ritsu_contracts::{catalogue::Download, profiles::advice::Advice};
 use ritsu_framework::ui::cue::Cue;
 use std::{collections::VecDeque, time::Instant};
 
@@ -17,6 +17,8 @@ pub(crate) enum About {
     Ready {
         sets: Vec<(String, String)>,
         downloaded: bool,
+        /// The collection they were put in.
+        into: Option<String>,
     },
     Failed {
         sets: Vec<Download>,
@@ -24,6 +26,8 @@ pub(crate) enum About {
     },
     /// The volume is too low to hear the music.
     Silence,
+    /// The last plays were regularly early or late.
+    Offset(Advice),
 }
 
 pub(crate) struct Notice {
@@ -36,7 +40,7 @@ pub(crate) struct Notice {
 impl Notice {
     /// It waits for an answer of the player.
     pub fn todo(&self) -> bool {
-        matches!(self.about, About::Failed { .. })
+        matches!(self.about, About::Failed { .. } | About::Offset(_))
     }
 }
 
@@ -47,6 +51,7 @@ pub(crate) enum Follow {
     Show(String),
     Retry(Vec<Download>),
     Volume,
+    Offset(i32),
 }
 
 /// A download on its way. Without a part done, it waits for its turn.
@@ -139,7 +144,7 @@ impl Notices {
         };
         self.cue = Some(match about.map(|n| &n.about) {
             None => Cue::Toast,
-            Some(About::Message(_) | About::Silence) => Cue::Notice,
+            Some(About::Message(_) | About::Silence | About::Offset(_)) => Cue::Notice,
             Some(About::Ready { .. }) => Cue::Done,
             Some(About::Problem(_) | About::Failed { .. }) => Cue::Problem,
         });
@@ -247,6 +252,14 @@ impl Notices {
         }
         self.toasts.retain(|t| !t.leaving || t.left > 0.);
     }
+    /// The offset in use. The advice leaves once it is followed, here or in
+    /// the settings.
+    pub fn offset_is(&mut self, now: i32) {
+        let done = |n: &&Notice| matches!(n.about, About::Offset(a) if a.offset == now);
+        if let Some(id) = self.list.iter().find(done).map(|n| n.id) {
+            self.remove(id);
+        }
+    }
     /// The pointer is on a card of the corner.
     pub fn over(&self) -> bool {
         self.hovered.is_some()
@@ -274,6 +287,7 @@ fn replaces(new: &About, old: &Notice) -> bool {
             a == b && old.new
         }
         (About::Failed { .. }, About::Failed { .. }) => true,
+        (About::Offset(_), About::Offset(_)) => true,
         (new, old) => new == old,
     }
 }
@@ -281,15 +295,24 @@ fn replaces(new: &About, old: &Notice) -> bool {
 fn join(old: About, new: About) -> About {
     match (old, new) {
         (
-            About::Ready { mut sets, .. },
+            About::Ready {
+                mut sets,
+                into: before,
+                ..
+            },
             About::Ready {
                 sets: more,
                 downloaded,
+                into,
             },
         ) => {
             sets.retain(|set| !more.contains(set));
             sets.extend(more);
-            About::Ready { sets, downloaded }
+            About::Ready {
+                sets,
+                downloaded,
+                into: into.filter(|name| before.as_ref() == Some(name)),
+            }
         }
         (About::Failed { mut sets, .. }, About::Failed { sets: more, reason }) => {
             sets.retain(|set| more.iter().all(|new| new.id != set.id));
@@ -297,6 +320,15 @@ fn join(old: About, new: About) -> About {
             About::Failed { sets, reason }
         }
         (_, new) => new,
+    }
+}
+
+/// With its sign, and a true minus.
+pub(crate) fn signed(ms: i32) -> String {
+    match ms {
+        ..0 => format!("\u{2212}{}", ms.unsigned_abs()),
+        0 => "0".into(),
+        _ => format!("+{ms}"),
     }
 }
 
@@ -313,5 +345,6 @@ pub(crate) fn follow(about: &About) -> Option<Follow> {
         }
         About::Failed { sets, .. } => Some(Follow::Retry(sets.clone())),
         About::Silence => Some(Follow::Volume),
+        About::Offset(advice) => Some(Follow::Offset(advice.offset)),
     }
 }

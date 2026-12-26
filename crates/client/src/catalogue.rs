@@ -72,6 +72,13 @@ impl super::Client {
         let landed = std::mem::take(&mut self.catalogue.landed);
         let filed = landed.iter().filter_map(|d| Some((d.into?, d.set_id())));
         self.catalogue.filing.extend(filed);
+        // Nothing is said of a collection when each one went to its own.
+        let mut asked = landed.iter().map(|d| d.into);
+        let into = asked.next().flatten();
+        let into = into.filter(|id| asked.all(|other| other == Some(*id)));
+        let rows = &self.search_index.named;
+        let into = into.and_then(|id| rows.iter().find(|row| row.id == id));
+        let mut into = into.map(|row| row.name.clone());
         let landed: Vec<_> = landed
             .iter()
             .map(|d| (d.set_id(), d.title.clone()))
@@ -79,7 +86,13 @@ impl super::Client {
         new.retain(|(id, _)| landed.iter().all(|(other, _)| id != other));
         for (sets, downloaded) in [(landed, true), (new, false)] {
             if !sets.is_empty() {
-                self.notices.add(About::Ready { sets, downloaded }, false);
+                let into = into.take().filter(|_| downloaded);
+                let about = About::Ready {
+                    sets,
+                    downloaded,
+                    into,
+                };
+                self.notices.add(about, false);
             }
         }
     }
@@ -235,6 +248,7 @@ fn downloads_go_on_after_the_catalogue_closes() {
     let ready = |id: &str, title: &str, downloaded| About::Ready {
         sets: vec![(id.into(), title.into())],
         downloaded,
+        into: None,
     };
     assert_eq!(
         about,
