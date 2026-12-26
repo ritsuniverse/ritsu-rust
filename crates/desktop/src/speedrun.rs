@@ -325,7 +325,12 @@ impl App {
         audio: &mut Audio,
     ) -> Result<(), String> {
         let goal = Goal::parse(goal)?;
-        self.activate_profile(audio, |root| create_run(root, mode, goal))?;
+        let like = crate::preferences::Setup::of(self);
+        self.activate_profile(audio, |root| {
+            let dir = create_run(root, mode, goal)?;
+            like.set_up(&dir);
+            Ok(dir)
+        })?;
         self.switch_mode(mode)?;
         let text = ritsu_lang::fill("prof.run_started", &[("mode", &label(mode))]);
         self.ui.notify(text);

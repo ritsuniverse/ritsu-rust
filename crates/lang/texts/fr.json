@@ -31,6 +31,9 @@
     "days": { "one": "il y a {n} jour", "other": "il y a {n} jours" }
   },
   "prof": {
+    "wait": "Ta bibliothèque est en cours de lecture. Ça vient juste après.",
+    "everyone": "Tous les profils",
+    "alone": "Avec un deuxième profil, tu verras ici les meilleures parties des deux et une comparaison.",
     "title": "Profil",
     "settings": "Réglages",
     "new": "Nouveau profil",

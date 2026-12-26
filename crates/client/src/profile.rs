@@ -328,6 +328,19 @@ impl Client {
         self.open_profile(None);
         self.page.creating = true;
     }
+    /// Another profile is in use, and its page takes the place of this one: the
+    /// profiles, the pictures and the section stay on the screen.
+    pub fn follow_profile_page(&mut self, old: &mut Self) {
+        self.open_profile(None);
+        let (page, old) = (&mut self.page, &mut old.page);
+        page.cards = std::mem::take(&mut old.cards);
+        page.faces = std::mem::take(&mut old.faces);
+        page.covers = std::mem::take(&mut old.covers);
+        page.badges = std::mem::take(&mut old.badges);
+        page.rivals = old.rivals;
+        let first = old.tops.first().map(|(tab, _)| *tab);
+        page.lead = old.tab.filter(|tab| Some(*tab) != first);
+    }
     pub(crate) fn close_profile(&mut self) {
         self.page.shut();
     }
@@ -632,7 +645,8 @@ impl Page {
         let foot = footer::HEIGHT * u + 4. * u;
         let head = 5. * u;
         let mut led = None;
-        if let Some(tab) = self.lead.take() {
+        // The sections have their place once the numbers are there.
+        if let Some(tab) = self.lead.take_if(|_| !facts.reading) {
             if facts.look.layout == Layout::Page {
                 match self.tops.iter().find(|(known, _)| *known == tab) {
                     Some((_, top)) => {

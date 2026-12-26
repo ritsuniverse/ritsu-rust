@@ -38,12 +38,17 @@ impl Page {
         let first = top;
         let y = if left == right { top + 2. * u } else { y };
         let head = y + 1.7 * u;
+        let at = pos2(right.left(), head);
+        heading(ui.painter(), at, u, tr("prof.everyone"), "");
+        if facts.cards.len() < 2 {
+            // The same plays are already above.
+            return nothing(ui, right, y + 3.2 * u, u, tr("prof.alone")).max(first);
+        }
         let names = [tr("prof.top_plays"), tr("prof.top_maps"), tr("prof.versus")];
         let all = [Rivals::Plays, Rivals::Maps, Rivals::Versus];
         let now = all.iter().position(|r| *r == self.rivals).unwrap_or(0);
         let id = Id::new("profile-rivals");
-        let width = segments_width(ui.ctx(), u, &names);
-        let at = pos2(right.left() + width, head);
+        let at = pos2(right.right(), head);
         if let Some(to) = segments(ui, id, at, facts, &names, now) {
             self.rivals = all[to];
             self.more.remove(&List::Plays);

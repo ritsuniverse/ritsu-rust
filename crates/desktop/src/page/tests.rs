@@ -223,3 +223,133 @@ fn working_the_pp_out_again_leaves_the_other_scores_as_they_are() {
     // What changed since then is not overwritten.
     assert!(app.keep_estimates(&preview).is_err());
 }
+
+#[test]
+fn the_page_is_read_again_after_every_change_of_profile() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut app = app(tmp.path());
+    let book = Book {
+        plays: vec![play(&app, 0, 50.)],
+        ..Default::default()
+    };
+    app.save_profile_book(book).unwrap();
+    app.init_profiles();
+    let (ctx, mut audio) = (Context::default(), Audio::default());
+    app.command(Action::PlayerProfile, &mut audio).unwrap();
+    settle(&mut app, &ctx, &mut audio);
+    let check = |app: &mut App, audio: &mut Audio, active: &str, count: usize, plays: usize| {
+        settle(app, &ctx, audio);
+        let cards = app.ui.profile_cards();
+        assert_eq!(cards.len(), count, "{active}");
+        let one = cards.iter().find(|c| c.name == active).expect("its card");
+        assert!(one.known && one.plays == plays, "{one:?}");
+        assert_eq!(app.ui.profile_report().entries.len(), plays, "{active}");
+        assert!(app.ui.profile_open() && app.ui.player_name() == active);
+    };
+    for name in ["Two", "Three"] {
+        ask(&mut app, Ask::Create(Kind::Normal, name.into()), &mut audio);
+    }
+    check(&mut app, &mut audio, "Three", 3, 0);
+    let id = |app: &App, name: &str| {
+        let cards = app.ui.profile_cards().iter();
+        cards.clone().find(|c| c.name == name).unwrap().id.clone()
+    };
+    let (two, three) = (id(&app, "Two"), id(&app, "Three"));
+    let go = LocalAction::Switch(preferences::FIRST.into());
+    app.command(Action::Local(go), &mut audio).unwrap();
+    check(&mut app, &mut audio, "Local", 3, 1);
+    // Another one, then the one in use.
+    ask(&mut app, Ask::Archive(two), &mut audio);
+    check(&mut app, &mut audio, "Local", 2, 1);
+    let go = LocalAction::Switch(three.clone());
+    app.command(Action::Local(go), &mut audio).unwrap();
+    check(&mut app, &mut audio, "Three", 2, 0);
+    ask(&mut app, Ask::Archive(three), &mut audio);
+    check(&mut app, &mut audio, "Local", 1, 1);
+}
+
+/// A linked osu!lazer folder with one difficulty, already read once.
+fn linked(root: &Path) -> std::path::PathBuf {
+    let folder = root.join("osu");
+    let first = root.join(preferences::FIRST);
+    let source = crate::demo(&first).unwrap().join("pulse.osu");
+    let chart = crate::Chart::load(&source).unwrap();
+    std::fs::create_dir_all(folder.join("files")).unwrap();
+    let files = folder.join("files").canonicalize().unwrap();
+    let (map, song) = ("aa".repeat(32), "bb".repeat(32));
+    for (hash, path) in [(&map, source), (&song, chart.audio)] {
+        let target = crate::lazer::hashed(&files, hash).unwrap();
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::copy(path, target).unwrap();
+    }
+    let head = serde_json::json!({"layout": "53+", "hasOffset": false});
+    let row = serde_json::json!({"map": map, "audio": song, "hits": [null, null, null, null],
+        "artist": "Ritsu", "title": "Linked", "creator": "", "version": "Pulse",
+        "count": 16, "duration_ms": 13000});
+    let rows = format!("{head}\n{row}\n");
+    crate::atomic(
+        &crate::lazer::snapshot_path(&first, &files),
+        rows.as_bytes(),
+    )
+    .unwrap();
+    crate::atomic(
+        &first.join("lazer.txt"),
+        folder.to_str().unwrap().as_bytes(),
+    )
+    .unwrap();
+    first
+}
+
+#[test]
+fn the_page_answers_while_the_linked_library_is_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let first = linked(tmp.path());
+    let mut app = App::new(first.clone(), None).unwrap();
+    app.settings.language = "fr".into();
+    app.init_profiles();
+    let (ctx, mut audio) = (Context::default(), Audio::default());
+    assert!(app.link.busy());
+    app.command(Action::PlayerProfile, &mut audio).unwrap();
+    app.command(Action::Page(Ask::Read(Ruleset::Osu)), &mut audio)
+        .unwrap();
+    assert!(app.page.reader.is_some(), "the page was never read");
+    // This one needs the library: it is done as soon as it is there.
+    let create = Ask::Create(Kind::Normal, "Two".into());
+    app.command(Action::Page(create), &mut audio).unwrap();
+    assert!(app.waiting.is_some());
+    let start = Instant::now();
+    while app.ui.player_name() != "Two" {
+        let _ = ctx.run(Default::default(), |ctx| app.frame(ctx, &mut audio));
+        assert!(start.elapsed() < Duration::from_secs(20), "never created");
+        thread::sleep(Duration::from_millis(2));
+    }
+    // It has the same library at once, and the same settings.
+    assert!(!app.link.busy() && app.waiting.is_none());
+    assert_eq!(&*app.lib.maps[app.selected].title, "Linked");
+    assert_eq!(app.settings.language, "fr");
+    settle(&mut app, &ctx, &mut audio);
+    assert_eq!(app.ui.profile_cards().len(), 2);
+    let id = app.ui.player_list().0.to_owned();
+    app.command(Action::Page(Ask::Archive(id)), &mut audio)
+        .unwrap();
+    settle(&mut app, &ctx, &mut audio);
+    let cards = app.ui.profile_cards();
+    assert!(cards.len() == 1 && cards[0].known && cards[0].name == "Local");
+    assert_eq!(app.lib.dir, first);
+}
+
+#[test]
+fn the_guides_go_on_with_another_profile() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut app = app(tmp.path());
+    let file = tmp.path().join("guides.json");
+    std::fs::write(&file, b"[\"home\"]").unwrap();
+    app.start_guides(file);
+    let mut audio = Audio::default();
+    ask(
+        &mut app,
+        Ask::Create(Kind::Normal, "Two".into()),
+        &mut audio,
+    );
+    assert!(app.has_guides());
+}

@@ -9,7 +9,7 @@ use ritsu_contracts::{
         report::{Input, Map, Native, Report},
         Book, Edit, Play, Ruleset, PP_VERSION,
     },
-    LocalAction,
+    Action, LocalAction,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -261,12 +261,28 @@ impl App {
             }
         }
         if self.page.ready && self.page.rows != Some(self.page_library()) {
+            // Lengths and stars come from it.
+            self.page.stale = true;
             self.page.rows = Some(self.page_library());
             let rows = self.page_rows(&self.ui.profile_report().clone());
             self.ui.set_profile_rows(rows);
         }
         if self.page.reader.is_some() || self.page.others.is_some() || self.page.job.is_some() {
             ctx.request_repaint_after(Duration::from_millis(60));
+        }
+    }
+    /// What waited for the library.
+    pub(super) fn ask_again(&mut self, audio: &mut Audio) {
+        if self.link.busy() {
+            return;
+        }
+        let Some(action) = self.waiting.take() else {
+            return;
+        };
+        if self.screen == crate::Screen::Select && self.launch.is_none() {
+            if let Err(e) = self.command(action, audio) {
+                self.ui.warn(e);
+            }
         }
     }
     fn page_library(&self) -> (u64, usize) {
@@ -543,8 +559,10 @@ impl App {
                 },
                 ..Default::default()
             };
+            let like = preferences::Setup::of(self);
             self.activate_profile(audio, |root| {
                 let dir = preferences::create(root, name, None)?;
+                like.set_up(&dir);
                 sheet::save(&dir, &sheet)?;
                 Ok(dir)
             })?;
@@ -567,7 +585,12 @@ impl App {
             self.leave_profile(audio)?;
         }
         self.local_action(LocalAction::ArchiveProfile(id.into()), audio)?;
-        self.ui.open_profile(None);
+        if !self.ui.profile_open() {
+            self.ui.open_profile(None);
+        }
+        // Its card is gone now, the others are read again.
+        self.read_page(self.modes.mode.unwrap_or(Ruleset::Osu))?;
+        self.read_cards()?;
         Ok(())
     }
     fn leave_profile(&mut self, audio: &mut Audio) -> Result<(), String> {
@@ -666,6 +689,21 @@ impl App {
     /// The page, or one of its sections.
     pub(super) fn open_player(&mut self, section: Option<Section>) {
         self.ui.open_profile(section);
+    }
+}
+
+/// These use the files of the library, or change the profile in use.
+pub(super) fn needs_library(action: &Action) -> bool {
+    match action {
+        Action::Page(ask) => matches!(
+            ask,
+            Ask::Create(..) | Ask::Archive(_) | Ask::Transfer(..) | Ask::Estimate
+        ),
+        Action::Local(ask) => matches!(
+            ask,
+            LocalAction::Switch(_) | LocalAction::Create(_) | LocalAction::ArchiveProfile(_)
+        ),
+        _ => false,
     }
 }
 

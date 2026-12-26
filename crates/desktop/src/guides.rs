@@ -23,6 +23,17 @@ impl App {
         self.guides.file = Some(file);
     }
 
+    #[cfg(test)]
+    pub(super) fn has_guides(&self) -> bool {
+        self.guides.file.is_some()
+    }
+    /// Another profile was opened: the guides go on.
+    pub(super) fn keep_guides(&mut self, old: &mut Self) {
+        if let Some(file) = old.guides.file.take() {
+            self.start_guides(file);
+        }
+    }
+
     fn around(&self) -> Around<'_> {
         let sessions = self.catch.is_some() || self.mania.is_some() || self.practice.is_some();
         let windows = self.sessions.open() || self.analysis.is_some();

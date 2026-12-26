@@ -345,15 +345,19 @@ fn catalogue(dir: &Path, files: &Path, bytes: &[u8], cached: bool) -> Result<Lib
     Ok(lib)
 }
 
+/// Bound to the canonical store: another link never finds these hashes.
+pub(crate) fn snapshot_path(dir: &Path, files: &Path) -> PathBuf {
+    let key = blake3::hash(files.as_os_str().as_encoded_bytes());
+    dir.join(format!("linked-{key}.jsonl"))
+}
+
 fn snapshot(
     dir: &Path,
     files: &Path,
     fresh: Result<Vec<u8>, String>,
     restore: bool,
 ) -> Result<Library, String> {
-    // Bind each snapshot to the canonical store, never reuse another link's hashes.
-    let key = blake3::hash(files.as_os_str().as_encoded_bytes());
-    let path = dir.join(format!("linked-{key}.jsonl"));
+    let path = snapshot_path(dir, files);
     let result = fresh.and_then(|bytes| {
         let lib = catalogue(dir, files, &bytes, false)?;
         if let Err(e) = atomic(&path, &bytes) {
@@ -390,6 +394,30 @@ fn open_library(dir: PathBuf, root: &Path, restore: bool) -> Result<Library, Str
         Err("Missing client.realm".into())
     };
     snapshot(&dir, &files, fresh, restore)
+}
+
+/// This file, or the first difficulty that can be played.
+fn usable(lib: &mut Library, file: Option<&PathBuf>) -> Result<usize, String> {
+    let index = lib.files.iter().position(|p| Some(p) == file).unwrap_or(0);
+    if lib.select_linked(index).is_ok() {
+        return Ok(index);
+    }
+    (0..lib.maps.len())
+        .find(|&i| lib.select_linked(i).is_ok())
+        .ok_or_else(|| "No readable lazer beatmaps. Check the files folder.".into())
+}
+
+/// The rows of a linked folder, as they were last read.
+pub struct Shared {
+    root: PathBuf,
+    files: PathBuf,
+    rows: Vec<u8>,
+    file: Option<PathBuf>,
+}
+impl Shared {
+    pub fn is_of(&self, root: &Path) -> bool {
+        self.root == root
+    }
 }
 
 #[derive(Default)]
@@ -429,6 +457,43 @@ impl Link {
         Ok(())
     }
 
+    /// What another profile linked to the same folder can start from.
+    pub fn share(&self, lib: &Library, selected: usize) -> Option<Shared> {
+        let root = self.root.clone().filter(|_| !self.busy())?;
+        lib.linked.as_ref()?;
+        let files = root.join("files").canonicalize().ok()?;
+        let rows = std::fs::read(snapshot_path(&lib.dir, &files)).ok()?;
+        let file = lib.files.get(selected).cloned();
+        Some(Shared {
+            root,
+            files,
+            rows,
+            file,
+        })
+    }
+    /// The library that was just in use, without reading osu!lazer again.
+    pub fn adopt(
+        &mut self,
+        lib: &mut Library,
+        selected: &mut usize,
+        shared: &Shared,
+    ) -> Result<(), String> {
+        let rows = Ok(shared.rows.clone());
+        let mut next = snapshot(&lib.dir, &shared.files, rows, false)?;
+        let first = usable(&mut next, shared.file.as_ref())?;
+        self.local = Some((std::mem::replace(lib, next), *selected));
+        self.root = Some(shared.root.clone());
+        self.revision += 1;
+        *selected = first;
+        self.list_skins(&lib.dir, &shared.root);
+        Ok(())
+    }
+    fn list_skins(&mut self, profile: &Path, root: &Path) {
+        let (profile, linked) = (profile.to_owned(), root.to_owned());
+        self.skins =
+            valid_root(root).then(|| std::thread::spawn(move || skins::refresh(&profile, &linked)));
+    }
+
     pub fn busy(&self) -> bool {
         self.task.is_some()
     }
@@ -440,9 +505,7 @@ impl Link {
             return;
         }
         self.pending = root.clone();
-        let (profile, linked) = (dir.clone(), root.clone());
-        self.skins = valid_root(&root)
-            .then(|| std::thread::spawn(move || skins::refresh(&profile, &linked)));
+        self.list_skins(&dir, &root);
         self.task = Some(std::thread::spawn(move || {
             open_library(dir, &root, restore)
         }));
@@ -464,17 +527,7 @@ impl Link {
             task.join()
                 .unwrap_or_else(|_| Err("Lazer reader stopped.".into()))
                 .and_then(|mut next| {
-                    let previous = lib.files.get(*selected);
-                    let index = next
-                        .files
-                        .iter()
-                        .position(|p| Some(p) == previous)
-                        .unwrap_or(0);
-                    let first = next.select_linked(index).map(|_| index).or_else(|_| {
-                        (0..next.maps.len())
-                            .find(|&i| next.select_linked(i).is_ok())
-                            .ok_or("No readable lazer beatmaps. Check the files folder.")
-                    })?;
+                    let first = usable(&mut next, lib.files.get(*selected))?;
                     let config = lib.dir.join("lazer.txt");
                     if self.root.as_ref() != Some(&self.pending) {
                         atomic(

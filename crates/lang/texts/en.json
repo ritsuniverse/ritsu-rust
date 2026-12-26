@@ -31,6 +31,9 @@
     "days": { "one": "{n} day ago", "other": "{n} days ago" }
   },
   "prof": {
+    "wait": "Your library is being read. This comes right after.",
+    "everyone": "All profiles",
+    "alone": "With a second profile, the best plays of both and a comparison show here.",
     "title": "Profile",
     "settings": "Profile settings",
     "new": "New profile",

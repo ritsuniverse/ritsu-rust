@@ -4,7 +4,9 @@ use ritsu_contracts::LocalAction;
 use std::{fs, path::Path};
 
 mod maintenance;
+mod setup;
 mod switching;
+pub(super) use setup::Setup;
 pub(super) const FIRST: &str = "local-001";
 pub(super) fn valid(id: &str) -> bool {
     id == FIRST
@@ -100,6 +102,18 @@ pub(super) fn rename(root: &Path, id: &str, name: &str) -> Result<(), String> {
     }
     let name = validate_name(root, name, Some(id))?;
     atomic(&root.join(id).join("name.txt"), name.as_bytes())
+}
+/// Its files may still be read for a moment, and Windows then refuses.
+fn put_away(from: &Path, to: &Path) -> Result<(), String> {
+    let mut left = 20;
+    loop {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) if left == 0 => return Err(e.to_string()),
+            Err(_) => left -= 1,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 fn backup_offsets(dir: &Path) -> Result<String, String> {
     let mut files = vec![];
@@ -273,7 +287,8 @@ impl App {
         let mut next = if keep_selection {
             self.prepare_target(&path)?
         } else {
-            App::new(path.clone(), None)?
+            let shared = self.link.share(&self.lib, self.selected);
+            App::open(path.clone(), None, shared)?
         };
         self.speedrun.flush()?;
         atomic(
@@ -295,6 +310,10 @@ impl App {
         audio.end_jingle();
         settings::apply(&next.settings, audio);
         next.volume.panel = std::mem::take(&mut self.volume.panel);
+        next.keep_guides(self);
+        if !keep_selection && self.ui.profile_open() {
+            next.ui.follow_profile_page(&mut self.ui);
+        }
         *self = next;
         Ok("Profile activated".into())
     }
@@ -348,7 +367,7 @@ impl App {
                 if destination.exists() {
                     return Err("Archive already exists".into());
                 }
-                fs::rename(root.join(id), &destination).map_err(|e| e.to_string())?;
+                put_away(&root.join(id), &destination)?;
                 self.init_profiles();
                 Ok(format!("Profile kept in {}", destination.display()))
             }
@@ -363,7 +382,12 @@ impl App {
                 ))
             }
             LocalAction::Create(name) => {
-                self.activate_profile(audio, |root| create(root, &name, None))
+                let like = Setup::of(self);
+                self.activate_profile(audio, |root| {
+                    let dir = create(root, &name, None)?;
+                    like.set_up(&dir);
+                    Ok(dir)
+                })
             }
             LocalAction::Switch(id) => {
                 // From its page, the page of the other one follows.
@@ -378,7 +402,6 @@ impl App {
                 })?;
                 if page {
                     self.switch_mode(mode)?;
-                    self.ui.open_profile(None);
                 }
                 Ok(done)
             }
@@ -424,6 +447,7 @@ impl App {
             }
             LocalAction::CreateTarget(name) => {
                 let target = create(root, &name, None)?;
+                Setup::of(self).set_up(&target);
                 let active = dir
                     .file_name()
                     .and_then(|n| n.to_str())

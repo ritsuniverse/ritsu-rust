@@ -10,6 +10,9 @@
 - « Supprimer » de la démo est ici « Archiver » : le dossier reste sur le PC sous `archived-…`. Le premier profil ne s’archive pas.
 - Règles et couleur dans `profile-sheet-v1.json`, à côté des scores. Les anciens profils s’ouvrent tels quels.
 - Temps de jeu : une partie sans durée connue donne « ≥ ».
+- Un nouveau profil reprend réglages, touches, skin, préréglages et bibliothèque du profil en cours. Pas les scores, les collections ni les règles de changement automatique.
+- Changer de profil garde la même bibliothèque osu!lazer sans la relire, la page, sa section et les guides. Une action demandée pendant une lecture de la bibliothèque attend sa fin. Avant cette correction, la page restait vide après un archivage (retour de Nathan, 26 décembre).
+- Avec un seul profil, la partie droite de Ranking dit seulement à quoi elle servira.
 - Rang estimé : courbe locale de novembre 2026, jamais présentée comme un rang officiel.
 - Notifications : le décalage audio est proposé après dix parties standard au même écart, 4 ms au moins et huit parties sur dix du même côté. Les parties gardent maintenant le décalage utilisé. Celles d’avant ne comptent pas, ni Relax.
 - Écarts avec la démo : pas de synchronisation des parties au même nom, pas de parties « à analyser ».

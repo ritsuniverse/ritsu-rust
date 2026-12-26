@@ -74,6 +74,8 @@ struct App {
     modes: mode_browser::Browser,
     /// Plays since the last advice on the offset, negative while it is too soon.
     unadvised: i32,
+    /// Asked while the library was being read, and done once it is.
+    waiting: Option<Action>,
     page: page::State,
     /// How the profile in use is played.
     sheet: ritsu_contracts::profiles::page::Sheet,
@@ -171,6 +173,14 @@ fn skin_error(path: Option<&std::path::Path>, reason: &str) -> String {
 
 impl App {
     fn new(dir: PathBuf, folder: Option<PathBuf>) -> Result<Self, String> {
+        Self::open(dir, folder, None)
+    }
+    /// `shared` is the library of the profile that was in use.
+    fn open(
+        dir: PathBuf,
+        folder: Option<PathBuf>,
+        shared: Option<lazer::Shared>,
+    ) -> Result<Self, String> {
         preferences::check_directory(&dir)?;
         let demo = demo(&dir)?;
         let mut lib = Library::new(dir);
@@ -209,13 +219,19 @@ impl App {
             }
         }
         let mut link = lazer::Link::default();
+        let mut selected = 0;
         link.detected = lazer::detect();
         if restore {
             if let Ok(value) = std::fs::read_to_string(lib.dir.join("lazer.txt")) {
                 if !value.trim().is_empty() {
                     let root = PathBuf::from(value.trim());
                     link.root = Some(root.clone());
-                    link.spawn(lib.dir.clone(), root, true);
+                    let shared = shared.filter(|shared| shared.is_of(&root));
+                    let ready =
+                        shared.is_some_and(|it| link.adopt(&mut lib, &mut selected, &it).is_ok());
+                    if !ready {
+                        link.spawn(lib.dir.clone(), root, true);
+                    }
                 }
             }
         }
@@ -243,7 +259,7 @@ impl App {
             sounds_dirty: true,
             ui,
             lib,
-            selected: 0,
+            selected,
             screen: Screen::Select,
             chart: None,
             loader: Default::default(),
@@ -259,6 +275,7 @@ impl App {
             modes: Default::default(),
             commands: Default::default(),
             unadvised: 0,
+            waiting: None,
             page: Default::default(),
             sheet: Default::default(),
             over: false,
@@ -310,9 +327,20 @@ impl App {
                     | Action::Settings(_)
                     | Action::Twitch(_)
                     | Action::Local(_)
+                    | Action::Bar(_)
+                    | Action::ProfileLook(_)
+                    | Action::SongSelect(_)
+                    | Action::PlayerProfile
+                    | Action::Speedrun
+                    | Action::Page(_)
                     | Action::None
             )
         {
+            return Ok(());
+        }
+        if self.link.busy() && page::needs_library(&action) {
+            self.ui.notify(ritsu_lang::tr("prof.wait").into());
+            self.waiting = Some(action);
             return Ok(());
         }
         if matches!(
@@ -435,8 +463,12 @@ impl App {
             }
             Action::Twitch(cmd) => self.twitch_command(cmd, audio)?,
             Action::Local(cmd) => {
-                let status = self.local_action(cmd, audio).unwrap_or_else(|e| e);
-                self.ui.settings_message(status);
+                let silent = matches!(cmd, LocalAction::Switch(_)) && self.ui.profile_open();
+                match self.local_action(cmd, audio) {
+                    // The page itself shows who is in use.
+                    Ok(_) if silent => {}
+                    Ok(status) | Err(status) => self.ui.settings_message(status),
+                }
             }
             Action::ImportOsz(path) => self.import_osz(path),
             Action::Catalogue(req) => self.catalogue_request(req),
@@ -1076,6 +1108,7 @@ impl App {
         }
         self.speedrun_frame();
         self.bury(audio);
+        self.ask_again(audio);
         self.page_frame(ctx);
         if self.screen == Screen::Select
             && self.launch.is_none()

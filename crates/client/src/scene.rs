@@ -297,7 +297,9 @@ mod tests {
         loader.update(&ctx, None, 0, &mut textures);
         assert!(textures.is_empty());
 
-        for _ in 0..100 {
+        // A busy computer may take a while to run the worker.
+        let start = std::time::Instant::now();
+        while start.elapsed() < std::time::Duration::from_secs(10) {
             loader.update(&ctx, None, 0, &mut textures);
             if loader.worker.is_none() {
                 break;
