@@ -1,6 +1,6 @@
 [package]
 name = "ritsu-desktop"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 [dependencies]
 rustls = {version="0.23", default-features=false, features=["ring","std","tls12"]}

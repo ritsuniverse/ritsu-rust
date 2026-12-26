@@ -1,0 +1,99 @@
+# Ritsu Rust roadmap
+
+Where the Rust client stands and what comes next. What each version brought is in the [changelog](CHANGELOG.md). Checks and known limits are in [docs/status.md](docs/status.md).
+
+The current version is **0.4.5**. The first public release will be **0.5.0**. Each step below raises the last number.
+
+This roadmap takes over the one of the C# client, base `e38ee37b38`. An idea that comes from there says so when the Rust client does not have it yet.
+
+## Principles
+
+- Local play, editing and the library work offline. No authentication, score submission or telemetry.
+- A linked osu!lazer or osu!stable folder is only read. Nothing is migrated or deleted without being asked.
+- Ritsu profiles start from scratch and have stable internal IDs.
+- Compatibility with another client is only announced once it has been checked in game.
+
+## Shipped foundations
+
+- **Four game modes.** osu!, osu!taiko, osu!catch and osu!mania, with scores, replays and local profiles for each.
+- **Library.** Local folders, linked osu!lazer and osu!stable folders, file imports, nested collections with mods saved per difficulty, and smart collections made of conditions on your plays and beatmaps.
+- **Beatmap catalogues.** Searches, extracts and downloads from Torii and hinai, without an account.
+- **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library and Get beatmaps. English and French.
+- **Guides.** One for each finished screen, on the first visit or with F7.
+- **Local PP.** Per profile, with the calculator version kept with each score.
+- **Modosu mods and variants**, mod presets, sessions, target BPM and speedrun profiles.
+- **Anonymous Twitch requests**, off by default.
+- **Skin Workshop, Interface Workshop and standard editor**, still in their previous look.
+
+## Before 0.5.0
+
+| Version | Step | State |
+| --- | --- | --- |
+| 0.4.5 | Library, collections, catalogue and their guides | Approved by Nathan on 2026-12-26, except the look of the smart collection conditions: three button layouts are being compared in the web preview |
+| 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guides | Next |
+| 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Planned |
+| 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Planned |
+| 0.4.9 | Accessibility, proofreading of both languages, performance on a modest computer, finishing touches | Planned |
+| 0.5.0 | Complete check in game by Nathan, installer and first public release | Planned |
+
+Also expected by 0.5.0:
+
+- A new look for the leaderboard during play. Its three modes and **Tab** already work.
+- Beatmap skins, storyboards and videos, looping slider sounds and the skin options that are still missing.
+- The options listed under **Still to come** in Settings, either finished or removed.
+- A complete play in each mode, profiles after a restart, and replays exchanged with other clients, following [the local acceptance list](docs/audit-mvp-316.md).
+
+### To decide before the release
+
+- **The version number and where it is published.** The C# client already published `v0.5.0` to `v0.7.0` in the same GitHub repository. The Rust release needs another tag, another number or its own repository.
+- **Installer and updates.** A Windows x64 installer with signed updates is being prepared. Production signing, an upgrade from the public feed and recovery after an interruption remain to be checked. The portable archive stays available.
+
+## After 0.5.0
+
+Taken from the C# roadmap, in no fixed order.
+
+### Replay analysis and practice
+
+- **Practise from a passage.** Loop a bookmarked passage with a lead-in and a playback rate that rises after clean repetitions. Its results go to a separate history.
+- **Compare attempts.** Two attempts on the same difficulty, passage by passage: accuracy, consistency and combo breaks.
+- **Analysis in every mode**, for example errors per column in osu!mania.
+- **Small improvements.** Different sounds for K1 and K2, a count-in on resume, and the misses left for Miss Challenge in the HUD.
+
+### Mods
+
+- **osu!mania and osu!taiko.** Seeded note shuffle with jack limits and preserved chords, taps turned into short holds, and taiko colours that follow the rhythm.
+- **Directional Flicks**, unfinished in the C# client.
+- Review each variant on real beatmaps.
+
+### Skin Workshop
+
+- **Skin creation.** New Legacy skins playable in every client, then skins described by layers and exported as Legacy.
+- **Colours.** Gradients for the slider track, its border and the cursor trail, and judgement colours.
+- **Added elements.** Icons and effects over a skin, and elements split into smaller parts that move on their own.
+
+### Interface and editor
+
+- **Full visual editor.** Compose menus, Song Select, results and gameplay from components, layers and animations. Needs its own specification first.
+- **Editor for the other modes**, with timing tools, media and storyboards.
+
+### Library and data
+
+- Beatmap updates checked against both catalogues.
+- Backup and restore of a whole profile, and of deleted beatmaps.
+- Smart collections with groups of conditions, if one list is not enough.
+
+### Community
+
+- **Coaching packs.** A local file with passages, notes, speeds and targets. It lists the beatmaps that are missing.
+- **LAN tournaments.** Organiser workflow, workstations, synchronised start, incidents and results. Design before development.
+- **Private server.** Accounts and leaderboards beside the local profiles, always optional. Eligibility for official leaderboards is a separate matter.
+
+### Measures and platforms
+
+- **Performance.** Frame times, latency, memory and search delay on the same beatmaps and skins as the C# client. Compare two recordings and mark the spikes.
+- **tosu.** A Ritsu adaptation for stream counters, with its own protocol and checks.
+- **Linux and macOS.** Not started.
+
+## Reference
+
+The C# client keeps [its own roadmap](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38b45aadd377b3f3dcade9ceedd066ae/ROADMAP.md), with the Torii, osu!lazer and framework revisions it follows. Retain the credits and licences of the original projects.

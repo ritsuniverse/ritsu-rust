@@ -9,6 +9,7 @@ mod head;
 pub(crate) mod items;
 mod menus;
 mod rows;
+mod rule;
 pub(crate) mod shop;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -74,8 +75,6 @@ struct Facts<'a> {
     undo: bool,
     linked: bool,
     busy: bool,
-    /// Searches the player kept.
-    saved: Vec<&'a str>,
 }
 
 impl Facts<'_> {
@@ -163,8 +162,8 @@ pub(crate) struct Shelf {
     shut: bool,
     folded: BTreeSet<u64>,
     naming: Option<Naming>,
-    /// Another search for a smart collection.
-    rule: Option<Naming>,
+    /// The conditions of a smart collection, being changed.
+    rule: Option<rule::Rule>,
     /// Names the collection that desktop is about to create.
     christen: bool,
     said: Option<String>,
@@ -373,6 +372,9 @@ impl Shelf {
         revision: u64,
         now: f64,
     ) {
+        if let Some(rule) = &mut self.rule {
+            rule.count(facts, index);
+        }
         let stamp = Stamp {
             place: self.place,
             revision: revision as u32,
@@ -670,7 +672,6 @@ impl Client {
             undo: shelf.undo,
             linked: view.lazer_linked.is_some(),
             busy: view.lazer_busy,
-            saved: self.search_index.saved_queries().collect(),
         };
         let now = ctx.input(|i| i.time);
         shelf.covers.poll(ctx, view.library_revision as u32);
@@ -837,7 +838,6 @@ impl Client {
             undo: shelf.undo,
             linked: false,
             busy: view.lazer_busy,
-            saved: vec![],
         };
         let ask = shelf.menus(ui, u, &facts);
         self.shelf = shelf;

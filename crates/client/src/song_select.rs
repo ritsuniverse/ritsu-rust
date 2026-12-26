@@ -10,7 +10,7 @@ pub(crate) mod tests;
 use crate::presentation::{lazer, stable as classic};
 use crate::select_skin::Part;
 use controls::Icon;
-pub(crate) use geometry::{frames, mods_area, placed, unit};
+pub(crate) use geometry::{frames, mods_area, narrow, placed, unit};
 use ritsu_contracts::interface::{Preset, Slot};
 use ritsu_framework::ui::cue::{self, Cue};
 /// Height of the beatmap's information with its graph, in units.

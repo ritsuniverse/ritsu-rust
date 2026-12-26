@@ -191,6 +191,11 @@ impl Player {
         self.frame(vec![Event::Text(text.into())]);
         self.frame(vec![]);
     }
+    /// Where a control was with the last frame.
+    fn answer(&self, id: Id) -> Pos2 {
+        let found = self.ctx.read_response(id);
+        found.expect("on the screen").interact_rect.center()
+    }
     fn says(&self, text: &str) -> bool {
         self.texts.iter().any(|t| t.text.contains(text))
     }
@@ -490,14 +495,73 @@ fn a_missing_difficulty_can_be_forgotten() {
 }
 
 #[test]
-fn a_smart_collection_changes_its_search() {
+fn a_smart_collection_changes_its_conditions() {
     let mut p = Player::new();
     p.open("Easy ones");
-    assert!(p.says("stars<3"));
-    p.click("Edit the search");
-    p.write("stars>5");
-    p.key(Key::Enter);
-    assert!(matches!(p.edit(), Edit::SetQuery(4, rule) if rule == "stars>5"));
+    assert!(p.says("Star rating < 3"));
+    p.click("Edit the conditions");
+    p.frame(vec![]);
+    assert!(p.says("2 difficulties"));
+    let value = p.answer(Id::new(("library-rule", 0_usize)).with("value"));
+    p.click_at(value, PointerButton::Primary);
+    p.key(Key::Backspace);
+    p.frame(vec![]);
+    assert!(p.says("Complete every condition"));
+    p.write("5");
+    p.frame(vec![]);
+    assert!(p.says("4 difficulties"));
+    p.click("Save");
+    assert!(matches!(p.edit(), Edit::SetQuery(4, rule) if rule == "stars<5"));
+}
+
+#[test]
+fn a_new_smart_collection_combines_conditions() {
+    let mut p = Player::new();
+    let play = |mods: &[&str], accuracy| ritsu_contracts::song_select::Score {
+        own: true,
+        accuracy,
+        mods: mods.iter().map(|m| (*m).into()).collect(),
+        ..Default::default()
+    };
+    p.client.set_plays(HashMap::from([
+        (1, vec![play(&["HR"], 98.)]),
+        (3, vec![play(&["HR"], 90.)]),
+    ]));
+    let plus = p.answer(Id::new("library-new"));
+    p.click_at(plus, PointerButton::Secondary);
+    p.frame(vec![]);
+    p.click("New smart collection");
+    p.frame(vec![]);
+    assert!(p.says("Complete every condition"));
+    let pick = |p: &mut Player, id: Id, name: &str| {
+        let at = p.answer(id);
+        p.click_at(at, PointerButton::Primary);
+        p.frame(vec![]);
+        p.write(name);
+        p.key(Key::Enter);
+        p.frame(vec![]);
+    };
+    pick(
+        &mut p,
+        Id::new(("library-rule", 0_usize)).with("field"),
+        "Mod",
+    );
+    assert!(p.says("HR · Hard Rock") && p.says("2 difficulties"));
+    p.click("Add a condition");
+    p.frame(vec![]);
+    let second = Id::new(("library-rule", 1_usize));
+    pick(&mut p, second.with("field"), "Accuracy");
+    assert!(p.says("by a single play"));
+    let value = p.answer(second.with("value"));
+    p.click_at(value, PointerButton::Primary);
+    p.write("97");
+    p.frame(vec![]);
+    assert!(p.says("1 difficulty"));
+    p.click("Save");
+    let Edit::CreateSmart { query, .. } = p.edit() else {
+        panic!("no new collection")
+    };
+    assert_eq!(query, "mod=HR acc>=97");
 }
 
 #[test]

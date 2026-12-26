@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 mod header;
 pub(crate) use header::panel::Choices;
+pub(crate) mod rule;
 mod saved;
 pub use header::saved_ui::Saved as SavedSearches;
 

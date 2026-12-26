@@ -38,6 +38,10 @@ impl Client {
     pub fn set_grades(&mut self, grades: HashMap<usize, (&'static str, f64)>) {
         self.about.grades = grades;
     }
+    /// Every play of the profile in use, by row.
+    pub fn set_plays(&mut self, plays: HashMap<usize, Vec<Score>>) {
+        self.search_index.set_plays(plays);
+    }
     pub fn show_details(&mut self, shown: bool) {
         self.song.details = shown;
     }

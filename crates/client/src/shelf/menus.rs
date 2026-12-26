@@ -12,8 +12,6 @@ pub(super) enum Subject {
     Items(Vec<Item>),
     /// Where these difficulties are, and where they can go.
     Collections(Vec<usize>),
-    /// Searches the player kept, for a smart collection.
-    Searches,
 }
 
 fn owner() -> Id {
@@ -43,11 +41,7 @@ impl Shelf {
                 match Menu::show(ui, owner(), u, &entries)? {
                     0 => return Some(self.new_folder(facts, None)),
                     _ => {
-                        self.rule = Some(Naming {
-                            node: 0,
-                            text: self.text.clone(),
-                            fresh: true,
-                        });
+                        self.rule = Some(rule::Rule::new());
                     }
                 }
                 None
@@ -75,18 +69,6 @@ impl Shelf {
             }
             Subject::Items(items) => self.items_menu(ui, u, facts, items, at),
             Subject::Collections(rows) => self.choice(ui, u, facts, rows),
-            Subject::Searches => {
-                let entries: Vec<_> = facts
-                    .saved
-                    .iter()
-                    .map(|name| Entry::new(name, drawing::SEARCH))
-                    .collect();
-                let chosen = Menu::show(ui, owner(), u, &entries)?;
-                if let Some(rule) = &mut self.rule {
-                    rule.text = facts.saved[chosen].to_owned();
-                }
-                None
-            }
         }
     }
 
@@ -102,7 +84,7 @@ impl Shelf {
         }
         let mut entries = vec![(Entry::new(tr("lib.rename"), drawing::PENCIL), Do::Rename)];
         if node.query.is_some() {
-            entries.push((Entry::new(tr("lib.edit_rule"), drawing::SEARCH), Do::Rule));
+            entries.push((Entry::new(tr("lib.edit_rule"), drawing::SLIDERS), Do::Rule));
         } else {
             let name = if node.parent.is_some() {
                 tr("lib.new_subfolder")
@@ -139,11 +121,8 @@ impl Shelf {
                 if self.node() != Some(id) {
                     self.go(Place::Node(id));
                 }
-                self.rule = Some(Naming {
-                    node: id,
-                    text: node.query.clone().unwrap_or_default(),
-                    fresh: true,
-                });
+                let query = node.query.as_deref().unwrap_or_default();
+                self.rule = Some(rule::Rule::edit(id, query));
                 None
             }
             Do::Folder => Some(self.new_folder(facts, Some(id))),

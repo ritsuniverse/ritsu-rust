@@ -1,5 +1,5 @@
 //! The buttons at the bottom of a screen: Back, then what can be done there.
-use crate::song_select::modern::draw::slanted;
+use crate::song_select::{modern::draw::slanted, narrow};
 use egui::{Align2, Color32, Id, Rect, Sense, Ui, pos2, vec2};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Region,
@@ -12,23 +12,30 @@ use ritsu_lang::tr;
 
 pub(crate) const BAR: Color32 = Color32::from_rgba_premultiplied(19, 20, 28, 247);
 
-/// Height of Back and of the bar behind it, in units.
+/// Height of the bar behind the buttons, in units.
 pub(crate) const HEIGHT: f32 = 6.;
 
-/// Where a button is, from the left.
+/// Where a button is, from the left. Every screen has the same ones: up to six
+/// stop before the logo of Song Select, more of them share the whole width.
 pub(crate) fn place(screen: Rect, u: f32, index: usize, count: usize) -> Rect {
-    let left = 28.6 * u;
-    let room = screen.width() - left - 2. * u;
-    let pitch = (room / count.max(1) as f32).min(15.4 * u);
+    let left = if narrow(screen) { 21.2 } else { 31.2 } * u;
+    let room = screen.width() - left;
+    let pitch = if count > 6 {
+        (room - 2. * u) / count as f32
+    } else {
+        (room - 24. * u) / 6.
+    };
+    let pitch = pitch.min(15.4 * u);
     Rect::from_min_size(
-        screen.left_bottom() + vec2(left + pitch * index as f32, -7.7 * u),
-        vec2(pitch - 0.8 * u, 7.7 * u),
+        screen.left_bottom() + vec2(left + pitch * index as f32, -8.4 * u),
+        vec2(pitch - 0.8 * u, 8.4 * u),
     )
 }
 pub(crate) fn back_place(screen: Rect, u: f32) -> Rect {
+    let width = if narrow(screen) { 16. } else { 26. };
     Rect::from_min_size(
-        screen.left_bottom() + vec2(2., -6.9) * u,
-        vec2(23.4, HEIGHT) * u,
+        screen.left_bottom() + vec2(2., -7.6) * u,
+        vec2(width, 6.6) * u,
     )
 }
 pub(crate) fn bar(ui: &Ui, screen: Rect, u: f32) {

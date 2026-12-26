@@ -110,7 +110,7 @@ pub(crate) fn unit(screen: Rect) -> f32 {
 }
 
 /// Everything under everything, instead of two columns.
-pub(super) fn narrow(screen: Rect) -> bool {
+pub(crate) fn narrow(screen: Rect) -> bool {
     screen.width() < screen.height() * 1.14
 }
 
@@ -155,10 +155,7 @@ fn modern(screen: Rect, top_height: f32, heights: Heights) -> [Rect; 8] {
         screen.max,
     );
     let footer = Rect::from_min_max(pos2(screen.left(), screen.bottom() - 6. * u), screen.max);
-    let back = Rect::from_min_size(
-        pos2(screen.left() + 2. * u, screen.bottom() - 7.6 * u),
-        vec2(if narrow { 16. } else { 26. }, 6.6) * u,
-    );
+    let back = crate::footer::back_place(screen, u);
     let mods = module(screen, 0);
     let play = Rect::from_min_size(screen.max - vec2(25., 23.) * u, vec2(31., 31.) * u);
     [search, list, info, ranking, mods, footer, back, play]
@@ -166,14 +163,7 @@ fn modern(screen: Rect, top_height: f32, heights: Heights) -> [Rect; 8] {
 
 /// Buttons on the right of Back, up to the logo.
 pub(super) fn module(screen: Rect, index: usize) -> Rect {
-    let u = unit(screen);
-    let left = if narrow(screen) { 21.2 } else { 31.2 } * u;
-    let room = screen.width() - left - 24. * u;
-    let pitch = (room / 6.).min(15.4 * u);
-    Rect::from_min_size(
-        screen.left_bottom() + vec2(left + pitch * index as f32, -8.4 * u),
-        vec2(pitch - 0.8 * u, 8.4 * u),
-    )
+    crate::footer::place(screen, unit(screen), index, 6)
 }
 
 /// What opens and closes in the 4.0 screen, in units.
@@ -397,6 +387,25 @@ mod tests {
             assert!((open[1].1.top() - closed[1].1.top() - room).abs() < 0.01);
             assert_eq!(open[1].1.bottom(), closed[1].1.bottom());
             assert_eq!(open[2..], closed[2..]);
+        }
+    }
+
+    #[test]
+    fn every_screen_has_the_same_buttons_at_the_bottom() {
+        for size in [vec2(1920., 1080.), vec2(1024., 768.)] {
+            let screen = Rect::from_min_size(pos2(0., 0.), size);
+            let u = crate::topbar::unit(screen);
+            assert_eq!(
+                crate::footer::back_place(screen, u),
+                modern(screen, 0., info(28.))[6]
+            );
+            // Library has three, Song Select six, the results up to eight.
+            for (at, count) in [(0, 1), (2, 3), (5, 6)] {
+                let other = crate::footer::place(screen, u, at, count);
+                assert_eq!(other, module(screen, at), "{size}");
+            }
+            let last = crate::footer::place(screen, u, 7, 8);
+            assert!(last.right() <= screen.right());
         }
     }
 

@@ -38,19 +38,6 @@ enum Choice {
 }
 
 impl Saved {
-    pub(crate) fn queries(&self) -> impl Iterator<Item = &str> {
-        let pinned = self
-            .pins
-            .iter()
-            .map(|p| p.query.as_str())
-            .filter(|q| !q.is_empty());
-        pinned.chain(
-            self.favorites
-                .iter()
-                .filter(|q| !self.pins.iter().any(|p| &p.query == *q))
-                .map(String::as_str),
-        )
-    }
     /// Records a query once typing settles. Returns the remaining delay.
     fn observe(&mut self, query: &str, now: f64) -> Option<f64> {
         let query = query.trim();

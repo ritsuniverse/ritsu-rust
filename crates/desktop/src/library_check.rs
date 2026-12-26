@@ -11,7 +11,7 @@ use ritsu_contracts::{
 use ritsu_framework::ui::spot;
 use std::path::PathBuf;
 
-const STAGES: [Stage; 20] = [
+const STAGES: [Stage; 21] = [
     ("installed", 5000),
     ("collection", 1200),
     ("several", 900),
@@ -21,6 +21,7 @@ const STAGES: [Stage; 20] = [
     ("delete", 700),
     ("rename", 700),
     ("smart", 900),
+    ("conditions", 900),
     ("compact", 900),
     ("cards", 1200),
     ("under", 1200),
@@ -199,6 +200,15 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             "smart" => {
                 send(app, ctx, audio, escape());
                 app.ui.open_collection(smart, None);
+            }
+            "conditions" => {
+                let query = "mod=HR acc>=97 misses<5 stars>=4".into();
+                let revision = app.browser_revision();
+                app.collections
+                    .edit(&app.lib, revision, Edit::SetQuery(smart, query))?;
+                let name = ritsu_lang::tr("lib.edit_rule");
+                let edit = place(ctx, ("library-act", name))?;
+                click(ctx, edit, PointerButton::Primary);
             }
             "compact" => {
                 app.settings.library.rows = Rows::Compact;

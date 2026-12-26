@@ -10,12 +10,11 @@ use menus::Subject;
 use ritsu_framework::ui::{
     Label, Panel, Region,
     cue::{self, Cue},
-    kit::{self, Button, Field, Kind},
+    kit::{self, Field},
     motion, press, press_with,
 };
 
 pub(super) const NAME_LIMIT: usize = 80;
-const RULE_LIMIT: usize = 1024;
 const DANGER: Color32 = Color32::from_rgb(255, 125, 140);
 
 /// A line of controls that goes on below when it is full.
@@ -124,11 +123,10 @@ impl Shelf {
             y = line.bottom() + 0.8 * u;
         }
         if self.rule.is_some() {
-            let line = area.with_min_y(y).with_max_y(y + 4. * u);
-            ask = self
-                .rule_line(ui, line.shrink2(vec2(0.3 * u, 0.)), u, facts)
-                .or(ask);
-            y = line.bottom() + 0.9 * u;
+            let room = area.with_min_y(y).shrink2(vec2(0.3 * u, 0.));
+            let (bottom, asked) = self.rule_panel(ui, room, u, facts);
+            ask = asked.or(ask);
+            y = bottom + 0.9 * u;
         }
         let line = area.with_min_y(y).with_max_y(y + 4. * u);
         y = self.search_line(ui, line.shrink2(vec2(0.3 * u, 0.)), u, facts, &mut ask) + 0.9 * u;
@@ -213,7 +211,7 @@ impl Shelf {
                     String::new()
                 };
                 if let Some(rule) = &node.query {
-                    text += &format!(" · {rule}");
+                    text += &format!(" · {}", library::rule::said(rule));
                 }
                 text
             }
@@ -292,12 +290,8 @@ impl Shelf {
             return ask;
         };
         if let Some(rule) = &node.query {
-            if next(tr("lib.edit_rule"), drawing::SEARCH, PINK, "") {
-                self.rule = Some(Naming {
-                    node: node.id,
-                    text: rule.clone(),
-                    fresh: true,
-                });
+            if next(tr("lib.edit_rule"), drawing::SLIDERS, PINK, "") {
+                self.rule = Some(rule::Rule::edit(node.id, rule));
             }
         } else {
             let name = if node.parent.is_some() {
@@ -364,70 +358,6 @@ impl Shelf {
         {
             self.go(node.parent.map_or(Place::Installed, Place::Node));
         }
-    }
-
-    /// The search that fills a smart collection.
-    fn rule_line(&mut self, ui: &mut Ui, line: Rect, u: f32, facts: &Facts<'_>) -> Option<Ask> {
-        let mut rule = self.rule.take()?;
-        let id = Id::new("library-rule");
-        if std::mem::take(&mut rule.fresh) {
-            take_all(ui.ctx(), id, &rule.text);
-        }
-        let ctx = ui.ctx().clone();
-        let save = tr("lib.save");
-        let width = Label::new(1.7 * u, TEXT).bold().measure(&ctx, save).x + 4. * u;
-        let cross = pos2(line.right() - 1.5 * u, line.center().y);
-        let button = Rect::from_min_max(
-            pos2(cross.x - 2. * u - width, line.top()),
-            pos2(cross.x - 2. * u, line.bottom()),
-        );
-        let mut right = button.left() - 0.8 * u;
-        if !facts.saved.is_empty() {
-            let at = pos2(right - 1.5 * u, line.center().y);
-            let tip = tr("lib.saved_searches");
-            let hit = queue::icon(
-                ui,
-                Id::new("library-saved"),
-                at,
-                u,
-                drawing::BOOK,
-                SECONDARY,
-                tip,
-            );
-            if hit.clicked {
-                self.ask(&ctx, Subject::Searches, at + vec2(0., 2. * u));
-            }
-            right -= 3.6 * u;
-        }
-        let field = line.with_max_x(right);
-        let edit = Field::new(tr("lib.rule_hint"))
-            .fill(FIELD)
-            .most(RULE_LIMIT)
-            .show(ui, id, field, u, &mut rule.text);
-        let entered = edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-        let ready = !rule.text.trim().is_empty();
-        let hit = Button::new(save, Kind::Primary).enabled(ready);
-        let clicked = hit
-            .show(ui, Id::new("library-rule-save"), button, u)
-            .clicked;
-        let tip = tr("lib.cancel");
-        let id = Id::new("library-rule-no");
-        let left = queue::icon(ui, id, cross, u, drawing::CROSS, SECONDARY, tip).clicked;
-        if ready && (entered || clicked) {
-            let query = rule.text.trim().to_owned();
-            return Some(match rule.node {
-                0 => {
-                    self.christen = true;
-                    let name = items::free_name(facts.nodes, None, tr("lib.new_smart_name"));
-                    Ask::Edit(Edit::CreateSmart { name, query }, String::new())
-                }
-                node => Ask::Edit(Edit::SetQuery(node, query), String::new()),
-            });
-        }
-        if !left {
-            self.rule = Some(rule);
-        }
-        None
     }
 
     fn search_line(

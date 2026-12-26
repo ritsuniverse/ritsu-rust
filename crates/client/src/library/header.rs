@@ -684,6 +684,8 @@ fn completions(token: &str) -> Vec<String> {
                 "modified",
             ],
             "mode" | "ruleset" => &["osu", "taiko", "catch", "mania"],
+            "mod" => &["nm", "hd", "hr", "dt", "fl", "ez", "ht"],
+            "grade" => &["ss", "s", "a", "b", "c", "d"],
             "keys" => &["4", "5", "6", "7", "8", "9"],
             key if FLAGS.contains(&key) => &["yes", "no"],
             "length" => &["30s", "1m", "2m", "5m"],
@@ -702,7 +704,7 @@ fn completions(token: &str) -> Vec<String> {
         &["=", "<", "<=", ">", ">="]
     } else if FIELDS.contains(&token)
         || FLAGS.contains(&token)
-        || matches!(token, "status" | "mode" | "ruleset")
+        || matches!(token, "status" | "mode" | "ruleset" | "mod" | "grade")
     {
         &["=", "!="]
     } else {
@@ -710,7 +712,7 @@ fn completions(token: &str) -> Vec<String> {
             .iter()
             .chain(FIELDS)
             .chain(FLAGS)
-            .chain(["status", "mode"].iter())
+            .chain(["status", "mode", "mod", "grade"].iter())
             .filter(|s| s.starts_with(token))
             .take(8)
             .map(|&s| {

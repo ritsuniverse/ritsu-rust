@@ -1,6 +1,6 @@
 //! Local subset of Ritsu's FilterCriteria and RitsuSearchCompletion (MIT).
-use ritsu_contracts::{MapInfo, profiles::Ruleset};
-use std::ops::Range;
+use ritsu_contracts::{MapInfo, profiles::Ruleset, song_select::Score};
+use std::{collections::HashMap, ops::Range};
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Sort {
@@ -125,6 +125,7 @@ pub(crate) struct SearchIndex {
     generation: u64,
     query: String,
     metadata: Vec<Metadata>,
+    plays: HashMap<usize, Vec<Score>>,
     positions: Vec<usize>,
     groups: Vec<(String, Range<usize>)>,
     pub matches: Vec<usize>,
@@ -150,9 +151,6 @@ impl SearchIndex {
 }
 
 impl SearchIndex {
-    pub(crate) fn saved_queries(&self) -> impl Iterator<Item = &str> {
-        self.saved.queries()
-    }
     pub(crate) fn show_all(&mut self) {
         self.mode_filter.clear();
         self.filters.show_all();
@@ -185,9 +183,22 @@ impl SearchIndex {
         let query = query.to_lowercase();
         let terms = parse(&query);
         let mode = self.mode_filter.ruleset();
-        let keys = self.metadata.iter();
-        let found = |(map, key)| terms.iter().all(|term| term.accepts(map, key, mode));
+        let keys = self.metadata.iter().enumerate();
+        let found = |(map, (row, key))| terms.accepts(map, key, mode, self.played(row));
         maps.iter().zip(keys).map(found).collect()
+    }
+    fn played(&self, row: usize) -> &[Score] {
+        self.plays.get(&row).map_or(&[], Vec::as_slice)
+    }
+    /// Those of the profile in use, by difficulty.
+    pub(crate) fn set_plays(&mut self, plays: HashMap<usize, Vec<Score>>) {
+        self.plays = plays;
+        self.dirty = true;
+    }
+    /// The mods of these plays that are not in the usual list.
+    pub(crate) fn other_mods(&self) -> std::collections::BTreeSet<&str> {
+        let all = self.plays.values().flatten().flat_map(|play| &play.mods);
+        all.map(String::as_str).collect()
     }
     pub fn groups(&self) -> &[(String, Range<usize>)] {
         &self.groups
@@ -247,6 +258,7 @@ impl SearchIndex {
         }
         // Smart collections use the same matcher, independent of the visible filters.
         if self.dirty || rebuild || mode.ruleset() != self.applied_mode.ruleset() {
+            let plays = &self.plays;
             for row in &mut self.named {
                 let Some(query) = &row.query else { continue };
                 let query = query.to_lowercase();
@@ -255,9 +267,8 @@ impl SearchIndex {
                     .iter()
                     .enumerate()
                     .filter(|(i, m)| {
-                        terms
-                            .iter()
-                            .all(|t| t.accepts(m, &self.metadata[*i], mode.ruleset()))
+                        let plays = plays.get(i).map_or(&[][..], Vec::as_slice);
+                        terms.accepts(m, &self.metadata[*i], mode.ruleset(), plays)
                     })
                     .map(|(i, _)| i)
                     .collect();
@@ -304,9 +315,9 @@ impl SearchIndex {
                     !self.hidden.contains(i)
                         && mode.accepts(m)
                         && filters.accepts(m, *i, members)
-                        && terms
-                            .iter()
-                            .all(|t| t.accepts(m, &keys[*i], mode.ruleset()))
+                        && terms.accepts(m, &keys[*i], mode.ruleset(), {
+                            self.plays.get(i).map_or(&[][..], Vec::as_slice)
+                        })
                 })
                 .map(|(i, _)| i),
         );
@@ -429,7 +440,49 @@ pub(crate) fn pp_group_name(name: &str) -> Option<&str> {
     Some(&name[zeros.min(start.len() - 1)..])
 }
 
+/// Any of these groups, each with all of its terms.
+struct Query<'a>(Vec<Vec<Term<'a>>>);
+
+impl Query<'_> {
+    /// The terms about a play have to be met by a single one.
+    fn accepts(&self, m: &MapInfo, k: &Metadata, mode: Ruleset, plays: &[Score]) -> bool {
+        self.0.iter().any(|group| {
+            let (mine, map): (Vec<_>, Vec<_>) = group.iter().partition(|t| t.about_a_play());
+            map.iter().all(|t| t.accepts(m, k, mode, plays.len()))
+                && (mine.is_empty() || plays.iter().any(|p| mine.iter().all(|t| t.met_by(p))))
+        })
+    }
+}
+
+/// Terms about one play of the profile in use.
+pub(super) const PLAY: &[&str] = &["mod", "acc", "misses", "grade", "playpp", "combo"];
+
+/// Nightcore speeds up like Double Time, and so on.
+fn has_mod(play: &Score, code: &str) -> bool {
+    let is = |m: &String, code: &str| m.eq_ignore_ascii_case(code);
+    match code {
+        "nm" => play.mods.is_empty(),
+        "dt" => play.mods.iter().any(|m| is(m, "DT") || is(m, "NC")),
+        "ht" => play.mods.iter().any(|m| is(m, "HT") || is(m, "DC")),
+        "sd" => play.mods.iter().any(|m| is(m, "SD") || is(m, "PF")),
+        _ => play.mods.iter().any(|m| is(m, code)),
+    }
+}
+
+fn compare(op: &str, lhs: f64, rhs: f64) -> bool {
+    match op {
+        ">" => lhs > rhs,
+        "<" => lhs < rhs,
+        ">=" => lhs >= rhs,
+        "<=" => lhs <= rhs,
+        "!=" => lhs != rhs,
+        _ => lhs == rhs,
+    }
+}
+
 enum Term<'a> {
+    Mod(&'a str, bool),
+    Grade(&'a str, bool),
     Age(&'a str, std::time::SystemTime),
     Status(&'a str, bool),
     Mode(Ruleset, bool),
@@ -439,8 +492,35 @@ enum Term<'a> {
 }
 
 impl Term<'_> {
-    fn accepts(&self, m: &MapInfo, k: &Metadata, mode: Ruleset) -> bool {
+    fn about_a_play(&self) -> bool {
+        match self {
+            Self::Mod(..) | Self::Grade(..) => true,
+            Self::Number(key, ..) => PLAY.contains(key),
+            _ => false,
+        }
+    }
+    fn met_by(&self, play: &Score) -> bool {
         match *self {
+            Self::Mod(code, negate) => has_mod(play, code) != negate,
+            Self::Grade(grade, negate) => play.grade.eq_ignore_ascii_case(grade) != negate,
+            Self::Number(key, op, rhs) => {
+                let lhs = match key {
+                    "acc" => play.accuracy,
+                    "misses" => f64::from(play.misses),
+                    "combo" => f64::from(play.combo),
+                    _ => match play.pp {
+                        Some(pp) => pp,
+                        None => return false,
+                    },
+                };
+                compare(op, lhs, rhs)
+            }
+            _ => false,
+        }
+    }
+    fn accepts(&self, m: &MapInfo, k: &Metadata, mode: Ruleset, plays: usize) -> bool {
+        match *self {
+            Self::Mod(..) | Self::Grade(..) => false,
             // Older dates have a larger age. Never-played maps sort before all dates.
             Self::Age(op, cutoff) => match op {
                 ">" => m.catalogue.last_played < Some(cutoff),
@@ -477,6 +557,7 @@ impl Term<'_> {
                     "length" => m.duration_ms / 1000.,
                     "objects" => m.count as f64,
                     "score" => m.best as f64,
+                    "plays" => plays as f64,
                     "keys" => match m.catalogue.keys {
                         Some(keys) if mode == Ruleset::Mania => f64::from(keys),
                         _ => return false,
@@ -507,14 +588,7 @@ impl Term<'_> {
                         }
                     }
                 };
-                match op {
-                    ">" => lhs > rhs,
-                    "<" => lhs < rhs,
-                    ">=" => lhs >= rhs,
-                    "<=" => lhs <= rhs,
-                    "!=" => lhs != rhs,
-                    _ => lhs == rhs,
-                }
+                compare(op, lhs, rhs)
             }
         }
     }
@@ -537,6 +611,11 @@ pub(super) const NUMERIC: &[&str] = &[
     "score",
     "keys",
     "lastplayed",
+    "acc",
+    "misses",
+    "combo",
+    "playpp",
+    "plays",
 ];
 pub(super) const FIELDS: &[&str] = &["title", "artist", "mapper", "diff", "tag"];
 pub(super) const FLAGS: &[&str] = &["played", "favorite", "native", "converted"];
@@ -550,18 +629,34 @@ pub(super) fn split(token: &str) -> Option<(&str, &str, &str)> {
     Some((key, op, &rest[op.len()..]))
 }
 
-fn structured(token: &str) -> Option<Term<'_>> {
-    let (key, op, value) = split(token)?;
-    let value = value.trim_matches('"');
-    let key = match key {
+/// The one name of what has several.
+pub(super) fn usual(key: &str) -> &str {
+    match key {
         "creator" => "mapper",
         "difficulty" => "diff",
         "sr" => "stars",
         "favourite" => "favorite",
+        "accuracy" => "acc",
+        "miss" => "misses",
+        "mods" => "mod",
+        "ruleset" => "mode",
         _ => key,
-    };
+    }
+}
+
+/// Of a token in small letters.
+fn structured(token: &str) -> Option<Term<'_>> {
+    let (key, op, value) = split(token)?;
+    let value = value.trim_matches('"');
+    let key = usual(key);
     if matches!(op, "=" | ":" | "!=") {
-        if matches!(key, "mode" | "ruleset") {
+        if key == "mod" && !value.is_empty() {
+            return Some(Term::Mod(value, op == "!="));
+        }
+        if key == "grade" && !value.is_empty() {
+            return Some(Term::Grade(value, op == "!="));
+        }
+        if key == "mode" {
             let mode = match value {
                 "osu" | "standard" | "0" => Ruleset::Osu,
                 "taiko" | "1" => Ruleset::Taiko,
@@ -616,23 +711,45 @@ fn structured(token: &str) -> Option<Term<'_>> {
             value.trim_end_matches('s').parse().ok()?
         }
     } else {
-        value.parse().ok()?
+        value.trim_end_matches('%').parse().ok()?
     };
     number.is_finite().then_some(Term::Number(key, op, number))
 }
 
-fn parse(query: &str) -> Vec<Term<'_>> {
+/// Whether it means more than a word, in small letters.
+pub(super) fn known(token: &str) -> bool {
+    structured(token).is_some()
+}
+
+/// Words, with those between quotes kept together.
+pub(super) fn tokens(query: &str) -> impl Iterator<Item = &str> {
     let mut quoted = false;
     query
-        .split(|c: char| {
+        .split(move |c: char| {
             if c == '"' {
                 quoted = !quoted;
             }
             !quoted && c.is_whitespace()
         })
         .filter(|s| !s.is_empty())
-        .map(|s| structured(s).unwrap_or_else(|| Term::Text(None, s.trim_matches('"'), false)))
-        .collect()
+}
+
+fn parse(query: &str) -> Query<'_> {
+    let term = |s| structured(s).unwrap_or_else(|| Term::Text(None, s.trim_matches('"'), false));
+    let mut groups = vec![vec![]];
+    for token in tokens(query) {
+        if token == "|" {
+            groups.push(vec![]);
+        } else if let Some(group) = groups.last_mut() {
+            group.push(term(token));
+        }
+    }
+    // The other side is not typed yet.
+    groups.retain(|group| !group.is_empty());
+    if groups.is_empty() {
+        groups.push(vec![]);
+    }
+    Query(groups)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -721,6 +838,57 @@ impl crate::Client {
         self.search_index.hidden = rows;
         self.search_index.dirty = true;
     }
+}
+
+#[test]
+fn a_smart_collection_looks_at_one_play_at_a_time() {
+    let map = |title: &str| MapInfo {
+        title: title.into(),
+        ..crate::song_select::tests::fixture_map()
+    };
+    let play = |mods: &[&str], accuracy, misses| Score {
+        own: true,
+        mods: mods.iter().map(|m| (*m).into()).collect(),
+        accuracy,
+        misses,
+        grade: "A",
+        pp: Some(200.),
+        ..Default::default()
+    };
+    let maps = [map("Good"), map("Split"), map("New")];
+    let mut index = SearchIndex::default();
+    index.set_plays(HashMap::from([
+        (0, vec![play(&["HD", "HR"], 98.2, 3), play(&[], 90., 20)]),
+        // Hard Rock on one, the accuracy on another.
+        (1, vec![play(&["HR"], 91., 3), play(&["NC"], 99., 0)]),
+    ]));
+    let rule = "mod=HR acc>97 misses<5";
+    index.set_named(
+        vec![ritsu_contracts::collections::Row {
+            id: 8,
+            query: Some(rule.into()),
+            ..Default::default()
+        }],
+        true,
+    );
+    index.update(&maps, 1, "");
+    assert_eq!(index.named[0].maps, [0].into());
+    let found = |query: &str| index.finds(&maps, query);
+    assert_eq!(found("mod=hr | acc>98.5"), [true, true, false]);
+    assert_eq!(found("mod=dt"), [false, true, false]);
+    assert_eq!(found("mod!=hr"), [true, true, false]);
+    assert_eq!(found("mod=nm accuracy<95%"), [true, false, false]);
+    assert_eq!(found("plays=0"), [false, false, true]);
+    assert_eq!(
+        found("title:new | playpp>=200 title:good"),
+        [true, false, true]
+    );
+    // Still being typed.
+    assert_eq!(found("title:new |"), [false, false, true]);
+    // A new play is enough.
+    index.set_plays(HashMap::from([(2, vec![play(&["HR"], 100., 0)])]));
+    index.update(&maps, 1, "");
+    assert_eq!(index.named[0].maps, [2].into());
 }
 
 #[test]

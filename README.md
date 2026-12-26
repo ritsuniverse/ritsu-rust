@@ -1,5 +1,7 @@
 # Ritsu Rust
 
+Version 0.4.5. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
 ## De la map aux résultats
@@ -16,7 +18,7 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 
 **Library** (L) du menu ou de la barre du haut ouvre les maps installées et les collections. **Get beatmaps** (Ctrl+B) ouvre le catalogue en ligne, sans compte.
 
-- **+** crée une collection. Clic droit sur **+** pour une collection qui se remplit seule à partir d’une recherche. Une collection contient des dossiers et des sous-dossiers.
+- **+** crée une collection. Clic droit sur **+** pour une collection intelligente, qui se remplit seule selon tes conditions : mods, précision, misses, rang, PP, étoiles, statut… Toutes, ou au moins une. Celles qui parlent d’une partie doivent être réunies sur une même partie. Dans la recherche : `mod=HR acc>=97 misses<5`, et `|` pour « ou ». Une collection contient des dossiers et des sous-dossiers.
 - Glisser une map ou une difficulté sur une collection, un dossier ou le bouton **Queue**. Entre deux collections elle est copiée, avec **Ctrl** elle est déplacée. Dans une même collection elle est déplacée.
 - **Collections…** ou clic droit : coche les collections et les dossiers où ranger la sélection. Le bouton Collections de Song Select ouvre celle de la difficulté, son clic droit ouvre ce menu.
 - **Ctrl** ou **Maj** en sélectionne plusieurs, **Ctrl+A** tout, **Suppr** retire, **Ctrl+Z** annule, **F2** ou double clic sur le titre renomme, **Ctrl+F** cherche, **Entrée** montre dans Song Select.

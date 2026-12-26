@@ -718,7 +718,9 @@ impl App {
         {
             let library = self.browser_library();
             let grades = grades(&self.songs.scores, &library.ids, &library.files);
+            let plays = own_plays(&self.songs.scores, &library.ids, &library.files);
             self.ui.set_grades(grades);
+            self.ui.set_plays(plays);
             self.songs.graded = Some(key);
         }
         if self.modes.preparing() {
@@ -826,6 +828,21 @@ impl<T> TruncateFront for VecDeque<T> {
             self.pop_front();
         }
     }
+}
+
+/// The plays of the profile in use, by row, for the smart collections.
+fn own_plays(
+    scores: &Scores,
+    ids: &[String],
+    files: &[PathBuf],
+) -> HashMap<usize, Vec<ritsu_contracts::song_select::Score>> {
+    let row = |(row, (id, file)): (usize, (&String, &PathBuf))| {
+        let file = file.file_name().and_then(|name| name.to_str());
+        let all = scores.of(id, file.unwrap_or_default()).iter();
+        let own: Vec<_> = all.filter(|score| score.own).cloned().collect();
+        (!own.is_empty()).then_some((row, own))
+    };
+    ids.iter().zip(files).enumerate().filter_map(row).collect()
 }
 
 /// Grade and accuracy of the best play of the profile in use, by row.
