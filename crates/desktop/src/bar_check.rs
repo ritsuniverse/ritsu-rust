@@ -27,6 +27,7 @@ fn set(id: u64, title: &str) -> Download {
         id,
         video: false,
         title: title.into(),
+        into: None,
     }
 }
 

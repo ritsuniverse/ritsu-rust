@@ -124,7 +124,7 @@ impl crate::Client {
     }
     /// A dialog waits for an answer.
     pub fn asks(&self) -> bool {
-        self.collections_open() || self.menu.confirming_exit()
+        self.menu.confirming_exit()
     }
     /// The search of Song Select leaves no beatmap.
     pub fn finds_nothing(&self) -> bool {

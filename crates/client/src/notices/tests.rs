@@ -10,6 +10,7 @@ fn set(id: u64, title: &str) -> Download {
         id,
         video: false,
         title: title.into(),
+        into: None,
     }
 }
 fn downloaded(id: u64, title: &str) -> About {

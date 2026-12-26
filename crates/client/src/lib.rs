@@ -58,7 +58,6 @@ pub use skin::{
 };
 mod carousel;
 mod chips;
-mod collections;
 mod cues;
 pub use cues::moved;
 pub use ritsu_framework::ui::controls;
@@ -86,7 +85,9 @@ pub mod results;
 mod scene;
 mod score_details;
 mod settings;
+mod shelf;
 pub use settings::{shortcuts, stable_skins};
+pub use shelf::Cover;
 mod skin;
 pub use skin::select as select_skin;
 mod media;
@@ -122,7 +123,7 @@ pub struct Client {
     last_play: Option<ritsu_contracts::home::LastPlay>,
     empty_library: bool,
     search: String,
-    collections: collections::Manager,
+    shelf: shelf::Shelf,
     result_collections: results::Picker,
     results: results::State,
     search_index: library::SearchIndex,
@@ -193,7 +194,8 @@ impl Client {
         options: &'static [(u32, &'static str)],
     ) {
         if self.mode.ruleset != mode {
-            self.home = false;
+            // The Library stays on the screen, with the beatmaps of this mode.
+            self.home &= self.shelf.open();
             self.song.changed_mode();
             self.picker = Default::default();
             self.close_score_details();
@@ -262,16 +264,18 @@ impl Client {
         self.search.clear();
         self.search_index.show_all();
         self.close_queue();
+        self.close_library();
         self.data_source.open = false;
         self.song = Default::default();
         self.close_score_details();
     }
     pub fn home(&mut self) {
         self.home = true;
+        self.close_library();
     }
     /// With the buttons out, not the logo alone.
     pub fn open_menu(&mut self) {
-        self.home = true;
+        self.home();
         self.menu.open();
     }
     /// What the main menu offers besides its buttons.
@@ -299,30 +303,8 @@ impl Client {
             self.show_ranked(ctx, view, action);
             return;
         }
-        if self.catalogue_open() {
-            topbar::tuck(ctx, false);
-            let next = self.top_bar(ctx, view, Destination::Catalogue, true, action);
-            let top = topbar::selection_height(ctx, Default::default());
-            let mut show = || self.catalogue.show(ctx, action, view, top);
-            if topbar::is_open(ctx) {
-                underlay(ctx, show);
-            } else {
-                show();
-            }
-            if let Action::Select(index) = action {
-                self.reveal_difficulty(*index);
-            }
-            if next != Destination::None {
-                self.catalogue.close();
-                if next != Destination::Catalogue {
-                    self.go(next, view, action);
-                }
-            }
-            return;
-        }
-        if self.collections_open() {
-            self.selection(ctx, view, &mut Action::None);
-            self.collection_dialog(ctx, view, action);
+        if self.library_open() {
+            self.library(ctx, view, action);
             return;
         }
         let current = if self.home {
@@ -435,7 +417,12 @@ impl Client {
         match next {
             Destination::Ranked => self.open_ranked(),
             Destination::Queue => self.open_queue(),
-            Destination::Collections => self.open_collections(),
+            Destination::Collections if self.collections_open() => {}
+            Destination::Collections if self.home || self.library_open() => self.open_library(),
+            // From Song Select, on its beatmap.
+            Destination::Collections => self.open_library_at(view.selected),
+            // The same button leaves it.
+            Destination::Catalogue if self.catalogue_open() => self.leave_catalogue(),
             Destination::Catalogue => self.open_catalogue(),
             Destination::Profiles => *action = Action::PlayerProfile,
             Destination::NewProfile => {
@@ -443,13 +430,13 @@ impl Client {
                 self.select_settings_category("profiles");
             }
             Destination::Palette => *action = Action::Palette,
-            Destination::Home => {
-                self.home = true;
-                self.menu.open();
-            }
-            Destination::Select => self.home = false,
-            Destination::Mode(mode) => {
+            Destination::Home => self.open_menu(),
+            Destination::Select => {
                 self.home = false;
+                self.close_library();
+            }
+            Destination::Mode(mode) => {
+                self.home &= self.library_open();
                 *action = Action::ChooseMode(mode);
             }
             Destination::Settings => self.open_settings(view.settings),
@@ -570,7 +557,6 @@ impl Client {
         let free = view.screen == Screen::Select
             && !self.settings_open()
             && !self.ranked_open()
-            && !self.collections_open()
             && !self.data_source.open
             && !self.song.modal()
             && !self.menu.confirming_exit()
@@ -580,7 +566,6 @@ impl Client {
             let mut next = topbar::Destination::None;
             self.follow_notice(view, follow, action, &mut next);
             if next != topbar::Destination::None {
-                self.catalogue.close();
                 self.go(next, view, action);
             }
         }
@@ -654,6 +639,8 @@ impl Client {
             || self.settings.host.status.comparing;
         self.settings.host.local.linked = view.lazer_linked.is_some();
         self.settings.host.behind = Some(match view.screen {
+            Screen::Select if self.catalogue_open() => settings::Seen::Get,
+            Screen::Select if self.library_open() => settings::Seen::Library,
             Screen::Select if self.home => settings::Seen::Home,
             Screen::Select if self.song.mods_shown() => settings::Seen::Mods,
             Screen::Select => settings::Seen::Select,
@@ -697,8 +684,7 @@ impl Client {
     fn show_behind(&mut self, to: settings::Seen) {
         use settings::Seen;
         self.close_ranked();
-        self.close_collections();
-        self.catalogue.close();
+        self.close_library();
         self.close_queue();
         self.song.changed_screen();
         match to {
@@ -708,6 +694,8 @@ impl Client {
                 self.home = false;
                 self.song.open_mods();
             }
+            Seen::Library => self.open_library(),
+            Seen::Get => self.open_catalogue(),
             Seen::Play => {}
         }
     }
@@ -721,8 +709,7 @@ impl Client {
                     && !self.settings_open()
                     && !self.data_source.open
                     && !self.song.modal()
-                    && !self.collections_open()
-                    && !self.catalogue_open()
+                    && !self.library_open()
                     && !self.ranked_open()
                     && !topbar::is_open(ctx)
                     && !ctx.wants_keyboard_input()

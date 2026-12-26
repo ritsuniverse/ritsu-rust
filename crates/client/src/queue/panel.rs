@@ -703,7 +703,7 @@ fn leaning(area: Rect) -> Rect {
 }
 
 /// Text from a point to a limit, on its middle line. Returns its right side.
-pub(super) fn line(p: &Painter, at: Pos2, right: f32, label: Label, text: &str) -> f32 {
+pub(crate) fn line(p: &Painter, at: Pos2, right: f32, label: Label, text: &str) -> f32 {
     if right <= at.x || text.is_empty() {
         return at.x;
     }
@@ -801,7 +801,7 @@ fn key(p: &Painter, at: Pos2, u: f32, name: &str) -> f32 {
 
 /// A round button around a drawing.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn icon(
+pub(crate) fn icon(
     ui: &Ui,
     id: Id,
     at: Pos2,

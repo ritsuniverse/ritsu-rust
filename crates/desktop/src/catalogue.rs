@@ -19,7 +19,7 @@ use std::{
 const TORII: &str = "https://api.toriinova.com/api/v2/beatmapsets";
 const HINAI: &str = "https://mirror.hinamizawa.ai";
 type Result<T> = std::result::Result<T, String>;
-type Job = JoinHandle<Result<Option<Page>>>;
+type Job = JoinHandle<Result<()>>;
 #[derive(Default)]
 pub(super) struct Worker {
     job: Option<Job>,
@@ -41,7 +41,7 @@ struct Scan {
 }
 /// Shared with the download on its way.
 #[derive(Default)]
-struct Progress {
+pub(crate) struct Progress {
     done: AtomicU32,
     stop: AtomicBool,
 }
@@ -81,6 +81,10 @@ impl App {
         ));
     }
     pub(super) fn catalogue_request(&mut self, req: Request) {
+        if let Request::Search(query, cursor) = req {
+            self.discover.search(query, cursor);
+            return;
+        }
         if self.catalogue_busy() {
             self.ui
                 .catalogue_result(Err("Please wait for the current operation.".into()));
@@ -111,7 +115,7 @@ impl App {
         self.catalogue.progress = Arc::new(progress);
         self.catalogue.job = Some(std::thread::spawn(|| {
             std::thread::sleep(Duration::from_secs(60));
-            Ok(None)
+            Ok(())
         }));
     }
 
@@ -140,7 +144,7 @@ impl App {
                 .unwrap()
                 .join()
                 .unwrap_or_else(|_| Err("Catalogue interrupted".into()));
-            if matches!(result, Ok(None)) {
+            if result.is_ok() {
                 w.fresh = true;
                 w.revision = None;
             }
@@ -293,17 +297,8 @@ fn download_url(source: Source, id: u64, video: bool) -> Url {
     Url::parse(&url).unwrap()
 }
 
-fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<Option<Page>> {
-    if let Request::Download(_, id) | Request::DownloadVideo(_, id) = &req {
-        let root = dir.join("downloads");
-        if root.exists() {
-            check_root(dir, &root)?;
-            if root.join(id.to_string()).try_exists().map_err(err)? {
-                return Err("Already downloaded".into());
-            }
-        }
-    }
-    let client = Client::builder()
+pub(super) fn catalogue_client(seconds: u64) -> Result<Client> {
+    Client::builder()
         .user_agent("Ritsu/local (+https://github.com/Azuuryy/ritsu)")
         .referer(false)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
@@ -324,28 +319,27 @@ fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<Option<Page>
             }
         }))
         .connect_timeout(Duration::from_secs(8))
-        .timeout(Duration::from_secs(
-            if matches!(req, Request::Download(..) | Request::DownloadVideo(..)) {
-                120
-            } else {
-                20
-            },
-        ))
+        .timeout(Duration::from_secs(seconds))
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(err)
+}
+
+fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<()> {
+    if let Request::Download(_, id) | Request::DownloadVideo(_, id) = &req {
+        let root = dir.join("downloads");
+        if root.exists() {
+            check_root(dir, &root)?;
+            if root.join(id.to_string()).try_exists().map_err(err)? {
+                return Err("Already downloaded".into());
+            }
+        }
+    }
+    let client = catalogue_client(120)?;
     let source = match &req {
-        Request::Search(q, c) => c.as_ref().map_or(q.source, |v| v.0),
         Request::Download(s, _) | Request::DownloadVideo(s, _) => *s,
-        Request::Similar => return Err("Browser action only".into()),
+        _ => return Err("Browser action only".into()),
     };
     let attempt = |s| match &req {
-        Request::Search(q, c) => {
-            let url = search_url(s, q, c.as_ref());
-            let mut bytes = Vec::new();
-            fetch(&client, url, &mut bytes, 16 << 20, progress)?;
-            parse(&bytes, s, q, c.as_ref()).map(Some)
-        }
-        Request::Similar => Err("Browser action only".into()),
         Request::Download(_, id) | Request::DownloadVideo(_, id) => {
             let video = matches!(req, Request::DownloadVideo(..));
             let url = download_url(s, *id, video);
@@ -361,8 +355,9 @@ fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<Option<Page>
                 },
                 file,
             )?;
-            Ok(None)
+            Ok(())
         }
+        _ => Err("Browser action only".into()),
     };
     match source {
         Source::Auto => attempt(Source::Torii).or_else(|first| {
@@ -383,7 +378,7 @@ fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<Option<Page>
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
-fn fetch(
+pub(super) fn fetch(
     client: &Client,
     url: Url,
     out: &mut impl std::io::Write,
@@ -445,7 +440,7 @@ fn mode_id(mode: Ruleset) -> u8 {
     }
 }
 
-fn search_url(source: Source, q: &Query, c: Option<&Cursor>) -> Url {
+pub(super) fn search_url(source: Source, q: &Query, c: Option<&Cursor>) -> Url {
     let torii = source == Source::Torii;
     let mut url = Url::parse(&if torii {
         format!("{TORII}/search")
@@ -453,28 +448,71 @@ fn search_url(source: Source, q: &Query, c: Option<&Cursor>) -> Url {
         format!("{HINAI}/v3/osu/beatmaps/search/v2")
     })
     .unwrap();
-    let mode = mode_id(q.ruleset).to_string();
+    let mode = q.ruleset.map(|mode| mode_id(mode).to_string());
     let mut p = url.query_pairs_mut();
+    p.append_pair(if torii { "q" } else { "query" }, q.text.trim());
+    if let Some(mode) = &mode {
+        p.append_pair(if torii { "m" } else { "mode" }, mode);
+    }
     if torii {
-        p.append_pair("q", q.text.trim())
-            .append_pair("m", &mode)
-            .append_pair("s", q.status)
+        p.append_pair("s", q.status)
             .append_pair("nsfw", if q.explicit { "true" } else { "false" });
+        if q.converts {
+            p.append_pair("c", "converts");
+        }
+        if !q.torii {
+            p.append_pair("hide_local", "true");
+        }
+        if !q.ai {
+            p.append_pair("hide_ai", "true");
+        }
     } else {
-        p.append_pair("query", q.text.trim())
-            .append_pair("limit", "50")
-            .append_pair("mode", &mode)
+        p.append_pair("limit", "50")
             .append_pair("explicit", if q.explicit { "show" } else { "hide" });
-        if q.status != "any" {
+        // It has no name for all those with a leaderboard: see `parse`.
+        if !matches!(q.status, "any" | "leaderboard") {
             p.append_pair("status", q.status);
         }
     }
-    p.append_pair("sort", q.sort);
+    for (value, name, other) in [(q.genre, "g", "genre"), (q.language, "l", "language")] {
+        if value > 0 {
+            p.append_pair(if torii { name } else { other }, &value.to_string());
+        }
+    }
+    let extras = [(q.video, "video"), (q.storyboard, "storyboard")];
+    let extras: Vec<_> = extras.iter().filter(|e| e.0).map(|e| e.1).collect();
+    if !extras.is_empty() {
+        let (name, between) = if torii { ("e", ".") } else { ("extra", ",") };
+        p.append_pair(name, &extras.join(between));
+    }
+    let way = if q.ascending { "asc" } else { "desc" };
+    p.append_pair("sort", &format!("{}_{way}", q.sort));
     if let Some(Cursor(_, v)) = c {
         p.append_pair(if torii { "cursor_string" } else { "page" }, v);
     }
     drop(p);
     url
+}
+/// Addresses made here from a number: nothing received is ever followed.
+pub(super) fn cover_url(media: Media) -> Url {
+    let id = media.id;
+    let url = match (media.source, media.local) {
+        (Source::Hinai, _) => format!("{HINAI}/v3/osu/beatmaps/cover/{id}?type=card@2x"),
+        (_, true) => format!("https://api.toriinova.com/file/beatmapsets/{id}/covers/card@2x.jpg"),
+        _ => format!("{TORII}/{id}/covers/card@2x.jpg"),
+    };
+    Url::parse(&url).unwrap()
+}
+pub(super) fn extract_url(media: Media) -> Url {
+    let id = media.id;
+    let url = match media.source {
+        Source::Hinai => format!("{HINAI}/v3/osu/music/preview/{id}"),
+        _ => format!("https://api.toriinova.com/api/private/audio/beatmapset/{id}"),
+    };
+    Url::parse(&url).unwrap()
+}
+pub(super) fn hinai_status() -> Url {
+    Url::parse(&format!("{HINAI}/api/status")).unwrap()
 }
 #[derive(Deserialize)]
 struct Listing {
@@ -490,6 +528,8 @@ struct Raw {
     creator: String,
     status: String,
     beatmaps: Vec<Difficulty>,
+    #[serde(default)]
+    is_local: bool,
 }
 #[derive(Deserialize)]
 struct Difficulty {
@@ -497,22 +537,34 @@ struct Difficulty {
     mode_int: Option<u8>,
     difficulty_rating: f32,
     version: String,
+    #[serde(default)]
+    total_length: u32,
+    bpm: Option<f64>,
 }
 impl Difficulty {
-    fn matches(&self, mode: Ruleset) -> bool {
-        if let Some(id) = self.mode_int {
-            return id == mode_id(mode);
-        }
-        matches!(
-            (mode, self.mode.as_deref()),
-            (Ruleset::Osu, Some("osu"))
-                | (Ruleset::Taiko, Some("taiko"))
-                | (Ruleset::Catch, Some("fruits" | "catch"))
-                | (Ruleset::Mania, Some("mania"))
-        )
+    fn ruleset(&self) -> Option<Ruleset> {
+        Some(match (self.mode_int, self.mode.as_deref()) {
+            (Some(0), _) | (None, Some("osu")) => Ruleset::Osu,
+            (Some(1), _) | (None, Some("taiko")) => Ruleset::Taiko,
+            (Some(2), _) | (None, Some("fruits" | "catch")) => Ruleset::Catch,
+            (Some(3), _) | (None, Some("mania")) => Ruleset::Mania,
+            _ => return None,
+        })
     }
 }
-fn parse(bytes: &[u8], source: Source, q: &Query, c: Option<&Cursor>) -> Result<Page> {
+fn status(name: &str) -> Option<i32> {
+    Some(match name {
+        "graveyard" => -2,
+        "wip" => -1,
+        "pending" => 0,
+        "ranked" => 1,
+        "approved" => 2,
+        "qualified" => 3,
+        "loved" => 4,
+        _ => return None,
+    })
+}
+pub(super) fn parse(bytes: &[u8], source: Source, q: &Query, c: Option<&Cursor>) -> Result<Page> {
     let raw: Listing = serde_json::from_slice(bytes).map_err(err)?;
     let next = if source == Source::Torii {
         raw.cursor_string
@@ -524,26 +576,52 @@ fn parse(bytes: &[u8], source: Source, q: &Query, c: Option<&Cursor>) -> Result<
     };
     let mut sets = vec![];
     for row in raw.beatmapsets {
-        let difficulties: Vec<_> = row
-            .beatmaps
-            .into_iter()
-            .filter(|d| d.matches(q.ruleset))
-            .map(|d| format!("{:.2}★ {}", d.difficulty_rating, d.version))
-            .collect();
-        if !difficulties.is_empty() {
-            sets.push(Set {
-                id: row.id,
-                title: row.title,
-                artist: row.artist,
-                creator: row.creator,
-                status: row.status,
-                difficulties,
+        let status = status(&row.status);
+        if q.status == "leaderboard" && status.is_none_or(|status| status < 1) {
+            continue;
+        }
+        let (mut seconds, mut bpm) = (0, 0.);
+        let mut charts = vec![];
+        for chart in row.beatmaps {
+            let Some(mode) = chart.ruleset() else {
+                continue;
+            };
+            let wanted = q
+                .ruleset
+                .is_none_or(|wanted| wanted == mode || q.converts && mode == Ruleset::Osu);
+            if !wanted {
+                continue;
+            }
+            seconds = seconds.max(chart.total_length);
+            bpm = chart.bpm.filter(|bpm| bpm.is_finite()).unwrap_or(bpm);
+            charts.push(Chart {
+                name: chart.version,
+                stars: f64::from(chart.difficulty_rating),
+                mode,
             });
         }
+        if charts.is_empty() {
+            continue;
+        }
+        charts.sort_by(|a, b| a.stars.total_cmp(&b.stars));
+        sets.push(Set {
+            id: row.id,
+            title: row.title,
+            artist: row.artist,
+            creator: row.creator,
+            status,
+            charts,
+            seconds,
+            bpm,
+            media: Media {
+                source,
+                id: row.id,
+                local: row.is_local,
+            },
+        });
     }
     Ok(Page {
         source,
-        query: q.clone(),
         sets,
         next: next.map(|v| Cursor(source, v)),
         total: raw.total,
@@ -794,16 +872,16 @@ mod tests {
             (Ruleset::Mania, "3", "4K"),
         ] {
             let query = Query {
-                ruleset,
+                ruleset: Some(ruleset),
                 ..Default::default()
             };
             for (provider, key) in [(Source::Torii, "m"), (Source::Hinai, "mode")] {
                 let url = search_url(provider, &query, None);
                 assert!(url.query_pairs().any(|(k, v)| k == key && v == id));
                 let page = parse(listing, provider, &query, None).unwrap();
-                assert_eq!(page.query, query);
-                assert_eq!(page.sets[0].difficulties.len(), 1);
-                assert!(page.sets[0].difficulties[0].ends_with(label));
+                assert_eq!(page.sets[0].charts.len(), 1);
+                assert_eq!(page.sets[0].charts[0].name, label);
+                assert_eq!(page.sets[0].status, Some(4));
             }
         }
     }
@@ -822,7 +900,7 @@ mod tests {
             pack("Nested/map.osu", "Nested/pulse.wav", map.as_bytes()),
         )
         .unwrap();
-        app.catalogue.job = Some(std::thread::spawn(|| Ok(None)));
+        app.catalogue.job = Some(std::thread::spawn(|| Ok(())));
         let start = std::time::Instant::now();
         loop {
             app.poll_catalogue();
@@ -857,11 +935,13 @@ mod tests {
         .unwrap();
         let url = search_url(Source::Torii, &q, page.next.as_ref());
         assert!(url.as_str().contains("q=A+%26+B&m=0&s=ranked&nsfw=false"));
+        assert!(url.as_str().contains("sort=ranked_desc"));
         assert!(url.as_str().ends_with("cursor_string=a%26b%3Dc"));
         let page=parse(br#"{"beatmapsets":[{"id":7,"title":"Title","artist":"Artist","creator":"Mapper","status":"ranked","beatmaps":[{"mode":"osu","difficulty_rating":3.0,"version":"Normal"},{"mode_int":1,"difficulty_rating":4.0,"version":"Taiko"}]}]}"#, Source::Hinai,&q,None).unwrap();
-        assert_eq!(page.sets[0].difficulties.len(), 1);
+        assert_eq!(page.sets[0].charts.len(), 1);
         let url = search_url(Source::Hinai, &q, page.next.as_ref());
-        assert!(url.as_str().contains("mode=0&explicit=hide&status=ranked"));
+        assert!(url.as_str().contains("&mode=0&"));
+        assert!(url.as_str().contains("&explicit=hide&status=ranked&"));
         assert!(url.as_str().ends_with("page=1"));
         assert!(parse(
             br#"{"beatmapsets":[]}"#,
@@ -872,6 +952,65 @@ mod tests {
         .unwrap()
         .next
         .is_none());
+    }
+
+    #[test]
+    fn every_filter_reaches_the_server_that_knows_it() {
+        let all = Query {
+            ruleset: None,
+            status: "leaderboard",
+            sort: "title",
+            ascending: true,
+            genre: 3,
+            language: 2,
+            video: true,
+            storyboard: true,
+            converts: true,
+            torii: false,
+            ai: false,
+            ..Default::default()
+        };
+        let torii = search_url(Source::Torii, &all, None);
+        let query = "q=&s=leaderboard&nsfw=false&c=converts&hide_local=true&hide_ai=true\
+            &g=3&l=2&e=video.storyboard&sort=title_asc";
+        assert_eq!(torii.query(), Some(query));
+        let hinai = search_url(Source::Hinai, &all, None);
+        let query = "query=&limit=50&explicit=hide&genre=3&language=2\
+            &extra=video%2Cstoryboard&sort=title_asc";
+        assert_eq!(hinai.query(), Some(query));
+    }
+
+    #[test]
+    fn a_set_says_all_that_its_card_shows() {
+        let listing = br#"{"beatmapsets":[
+            {"id":9,"artist":"A","title":"T","creator":"C","status":"pending","beatmaps":[
+                {"mode":"osu","difficulty_rating":1.0,"version":"Normal"}]},
+            {"id":8,"artist":"A","title":"T","creator":"C","status":"approved","is_local":true,"beatmaps":[
+                {"mode":"osu","difficulty_rating":5.25,"version":"Hard","total_length":90,"bpm":180.0},
+                {"mode":"osu","difficulty_rating":2.0,"version":"Easy","total_length":88,"bpm":180.0},
+                {"mode":"mania","difficulty_rating":4.0,"version":"4K","total_length":90,"bpm":180.0}]}]}"#;
+        let every = Query {
+            ruleset: None,
+            ..Default::default()
+        };
+        let page = parse(listing, Source::Torii, &every, None).unwrap();
+        // A pending set has no leaderboard.
+        assert_eq!(page.sets.len(), 1);
+        let set = &page.sets[0];
+        let names: Vec<_> = set.charts.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["Easy", "4K", "Hard"]);
+        assert_eq!((set.status, set.seconds, set.bpm), (Some(2), 90, 180.));
+        assert_eq!(
+            cover_url(set.media).as_str(),
+            "https://api.toriinova.com/file/beatmapsets/8/covers/card@2x.jpg"
+        );
+        let converts = Query {
+            ruleset: Some(Ruleset::Mania),
+            converts: true,
+            ..Default::default()
+        };
+        let page = parse(listing, Source::Torii, &converts, None).unwrap();
+        assert_eq!(page.sets[0].charts.len(), 3);
     }
     fn archive(name: &str) -> Bytes<Vec<u8>> {
         pack(
@@ -1124,34 +1263,45 @@ mod tests {
         assert_eq!(lib.maps.len(), 1);
         lib.selection(0).unwrap().load_chart(0).unwrap();
     }
+    fn live(source: Source, cursor: Option<&Cursor>) -> Page {
+        let q = Query {
+            source,
+            text: "freedom dive".into(),
+            status: "any",
+            ..Default::default()
+        };
+        let mut bytes = vec![];
+        let client = catalogue_client(20).unwrap();
+        let url = search_url(source, &q, cursor);
+        fetch(&client, url, &mut bytes, 16 << 20, &Progress::default()).unwrap();
+        parse(&bytes, source, &q, cursor).unwrap()
+    }
+    #[test]
+    #[ignore = "contacts the two configured catalogues"]
+    fn live_search() {
+        for source in [Source::Torii, Source::Hinai] {
+            let page = live(source, None);
+            assert!(!page.sets.is_empty());
+            assert!(page.next.is_some());
+            let second = live(source, page.next.as_ref());
+            // Torii starts each page with its own beatmaps.
+            let known = |set: &Set| page.sets.iter().any(|old| old.id == set.id);
+            assert!(second.sets.iter().any(|set| !known(set)), "{source:?}");
+            let mut bytes = vec![];
+            let client = catalogue_client(20).unwrap();
+            let url = cover_url(page.sets[0].media);
+            fetch(&client, url, &mut bytes, 4 << 20, &Progress::default()).unwrap();
+            assert!(ritsu_client::Cover::decode(&bytes).is_some(), "{source:?}");
+        }
+    }
     #[test]
     #[ignore = "contacts the two configured catalogues"]
     fn live_catalogue() {
         for source in [Source::Torii, Source::Hinai] {
             let temp = tempfile::tempdir().unwrap();
-            let q = Query {
-                source,
-                text: "freedom dive".into(),
-                ..Default::default()
-            };
-            let page = execute(Request::Search(q, None), temp.path(), &Progress::default())
-                .unwrap()
-                .unwrap();
-            assert!(!page.sets.is_empty());
-            let second = execute(
-                Request::Search(page.query, Some(page.next.unwrap())),
-                temp.path(),
-                &Progress::default(),
-            )
-            .unwrap()
-            .unwrap();
-            assert_ne!(page.sets[0].id, second.sets[0].id);
-            execute(
-                Request::Download(source, page.sets[0].id),
-                temp.path(),
-                &Progress::default(),
-            )
-            .unwrap();
+            let set = live(source, None).sets[0].id;
+            let request = Request::Download(source, set);
+            execute(request, temp.path(), &Progress::default()).unwrap();
         }
     }
 }

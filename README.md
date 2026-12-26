@@ -12,6 +12,18 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 - **Settings → Screens** règle ce que chaque écran affiche.
 - **Guides** : chaque écran a le sien, ouvert à la première visite. **F7** ou le bouton « ? » le remontre. Forme et arrêt dans Settings → Screens → Menus. Limiter les images par seconde passe sur **Ctrl+F7**.
 
+## Library, collections et téléchargement 4.0
+
+**Library** (L) du menu ou de la barre du haut ouvre les maps installées et les collections. **Get beatmaps** (Ctrl+B) ouvre le catalogue en ligne, sans compte.
+
+- **+** crée une collection. Clic droit sur **+** pour une collection qui se remplit seule à partir d’une recherche. Une collection contient des dossiers et des sous-dossiers.
+- Glisser une map ou une difficulté sur une collection, un dossier ou le bouton **Queue**. Entre deux collections elle est copiée, avec **Ctrl** elle est déplacée. Dans une même collection elle est déplacée.
+- **Collections…** ou clic droit : coche les collections et les dossiers où ranger la sélection. Le bouton Collections de Song Select ouvre celle de la difficulté, son clic droit ouvre ce menu.
+- **Ctrl** ou **Maj** en sélectionne plusieurs, **Ctrl+A** tout, **Suppr** retire, **Ctrl+Z** annule, **F2** ou double clic sur le titre renomme, **Ctrl+F** cherche, **Entrée** montre dans Song Select.
+- Les mods enregistrés avec une difficulté la suivent dans la file. **Use these mods** les active.
+- Dans Get beatmaps, la flèche télécharge, une coche indique une map déjà là, la lecture fait écouter un extrait. **Put downloads in** range les téléchargements dans une collection. Glisser une map fait apparaître les collections.
+- Listes, cartes et place des détails : **Edit** en bas, ou **Settings → Screens → Library and collections**. L’import de fichiers reste dans **Settings → Library**.
+
 ## Song Select 4.0
 
 Écran du modèle Lazer et de ses copies. Le modèle Stable garde l’ancien écran.
@@ -232,16 +244,16 @@ Classic propose le verrouillage des notes, le jugement des sliders selon les par
 
 - Dans Song Select, **F3 → Import .osz** ou **Settings → Library → Import files** installe une archive standard dans le dossier downloads du profil. Les sources lazer restent en lecture seule. La cloche affiche le résultat. Une archive de 256 Mio maximum peut contenir ses maps à la racine ou dans un dossier commun. Les sets identiques sont détectés sur le contenu des difficultés jouables. Une map lazer jamais sélectionnée peut ne pas avoir encore d’identifiant local.
 - Cliquer dans la recherche pour rappeler une requête, enregistrer une épingle avec ses filtres ou vider les recherches récentes. L’étoile gère les favoris. Le profil conserve 30 recherches après 1,5 s de stabilité. **F3 → Reverse sort order** inverse le tri dans les groupes.
-- Dans **Manage collections**, créer une collection intelligente à partir du texte recherché. Elle conserve une copie du texte, indépendante des filtres visuels et de l’épingle. La sélection multiple utilise Ctrl, Maj ou Ctrl+A. Ctrl+Z annule jusqu’à 16 modifications pendant la session. Le bouton Collections des résultats permet de classer la difficulté dans les collections manuelles.
+- Dans **Library**, créer une collection intelligente avec un clic droit sur **+**. Elle conserve une copie du texte, indépendante des filtres visuels et de l’épingle. La sélection multiple utilise Ctrl, Maj ou Ctrl+A. Ctrl+Z annule jusqu’à 16 modifications pendant la session. Le bouton Collections des résultats permet de classer la difficulté dans les collections manuelles.
 - Les nouveaux replays v3 enregistrent les modes source et joué, les mods et la version de transformation. Depuis la 3.9.1, les paramètres et la graine sont aussi enregistrés. La lecture refuse les configurations inconnues. Les v2 restent en place, le v3 est prioritaire pour la même difficulté.
 
 ## Phase 3.6 · Bibliothèque et profils
 
-Playlists, Collections et Beatmap Search s’ouvrent depuis le lecteur musical (F6) et les options de Song Select. **Library** (L) du menu principal ouvre Collections.
+Playlists, Collections et Get beatmaps s’ouvrent depuis le lecteur musical (F6) et les options de Song Select.
 
-- **Collections** gère les dossiers et les difficultés du profil. Ajouter la difficulté ou le set, filtrer la liste, glisser une entrée, annuler la dernière modification ou envoyer une collection dans la file.
+- **Collections** : voir Library, collections et téléchargement 4.0.
 - **Playlists** ouvre la file de jeu (Tab depuis Solo). Ajouter à la fin ou placer en tête, glisser, mélanger, lancer, arrêter ou enregistrer une liste. L’enregistrement est explicite. La file courante est temporaire. Le retour depuis les résultats sélectionne la prochaine difficulté disponible, à lancer manuellement. La préécoute musicale conserve sa boucle.
-- **Beatmap Search** interroge Torii ou Hinai sur demande, sans compte. Auto essaie Torii puis Hinai. Les téléchargements standard sans vidéo sont extraits dans le dossier downloads du profil, y compris si lazer est lié. Les fichiers d’origine restent intacts. Revenir au résultat après actualisation et cliquer sur Open in Solo. Seuls les fichiers pris en charge à la racine d’une archive sont extraits.
+- **Get beatmaps** interroge Torii ou Hinai à l’ouverture de l’écran, sans compte. Auto essaie Torii puis Hinai. Les téléchargements standard sans vidéo sont extraits dans le dossier downloads du profil, y compris si lazer est lié. Les fichiers d’origine restent intacts. Une fois la map prête, cliquer sur Show in Song Select. Seuls les fichiers pris en charge à la racine d’une archive sont extraits.
 - **Ctrl+P → View and manage local profiles** ou **Settings → Local profiles**. Chaque profil garde ses scores, réglages, collections et listes. Historique des nouvelles parties standard réussies avec ou sans mods. Meilleure performance par difficulté, pondération de 95 %, bonus, exclusions et évolution des PP. Le rang estimé utilise la courbe historique de septembre 2026 du client C#, sans classement en ligne. Aucun import de scores depuis un autre client. L’archivage conserve les données des profils supplémentaires inactifs.
 
 Le contrôle visuel local utilise la variante **--services** de la commande de capture ci-dessous avec un profil temporaire. Le test Rust live_catalogue est désactivé par défaut et contacte les deux fournisseurs pour vérifier recherche, pagination et téléchargement dans un dossier temporaire.

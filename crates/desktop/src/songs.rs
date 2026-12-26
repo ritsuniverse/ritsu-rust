@@ -828,14 +828,19 @@ impl<T> TruncateFront for VecDeque<T> {
     }
 }
 
-/// Grade of the best play of the profile in use, by row.
-fn grades(scores: &Scores, ids: &[String], files: &[PathBuf]) -> HashMap<usize, &'static str> {
-    let best: HashMap<&str, &'static str> = scores
+/// Grade and accuracy of the best play of the profile in use, by row.
+fn grades(
+    scores: &Scores,
+    ids: &[String],
+    files: &[PathBuf],
+) -> HashMap<usize, (&'static str, f64)> {
+    let best: HashMap<&str, _> = scores
         .maps
         .iter()
         .filter_map(|(id, list)| {
             let own = list.iter().filter(|s| s.own);
-            Some((&id[..], own.max_by_key(|s| s.points)?.grade))
+            let best = own.max_by_key(|s| s.points)?;
+            Some((&id[..], (best.grade, best.accuracy)))
         })
         .collect();
     if best.is_empty() {
@@ -1030,7 +1035,9 @@ mod tests {
         let ids = ["a".into(), String::new(), "c".into()];
         let files = ["x", "b-file", "y"].map(PathBuf::from);
         let grades = grades(&all, &ids, &files);
-        assert_eq!(grades, HashMap::from([(0, "S"), (1, "S")]));
+        let grade = |row| grades.get(&row).map(|best| best.0);
+        assert_eq!([0, 1, 2].map(grade), [Some("S"), Some("S"), None]);
+        assert!(grades[&0].1 > 90.);
     }
 
     #[test]

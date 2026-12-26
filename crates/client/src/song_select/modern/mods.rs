@@ -6,7 +6,7 @@ use ritsu_framework::ui::spot::{self, Form};
 use shortcuts::Command as Cmd;
 
 /// The change of mods, for the program.
-fn applied(picked: Picked) -> Action {
+pub(crate) fn applied(picked: Picked) -> Action {
     match picked {
         Picked::Standard(config) => Action::ApplyMods(config),
         Picked::Flags { bits, rate, .. } => Action::ModeMods(bits, rate),

@@ -3,6 +3,7 @@
 //! preview. It only reports what is asked, desktop owns the queue.
 mod panel;
 mod rows;
+pub(crate) use panel::{icon, line};
 
 use super::*;
 use crate::{carousel::thumbnails::Cache, presentation::lazer::Cover, song_select};
@@ -77,6 +78,7 @@ impl Client {
     }
     pub fn reveal_difficulty(&mut self, index: usize) {
         self.home = false;
+        self.close_library();
         if self.search_index.position(index).is_none() {
             self.search.clear();
             self.search_index.show_all();
@@ -94,8 +96,6 @@ impl Client {
     pub(super) fn queue_panel(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         let elsewhere = self.settings_open()
             || self.data_source.open
-            || self.catalogue_open()
-            || self.collections_open()
             || self.ranked_open()
             || self.song.modal();
         if self.queue.home != self.home {
@@ -111,9 +111,15 @@ impl Client {
         }
         let revision = view.library_revision as u32;
         self.queue.covers.poll(ctx, revision);
-        let selected = view.selected;
-        let listed = !self.home && !self.song.empty && !view.lazer_busy;
-        let chosen = view.maps.get(selected).filter(|_| listed);
+        let library = self.library_open();
+        let listed = !self.home && !self.song.empty;
+        let selected = if library {
+            self.shelf.chosen()
+        } else {
+            listed.then_some(view.selected)
+        };
+        let chosen = selected.filter(|_| !view.lazer_busy);
+        let chosen = chosen.and_then(|row| Some((row, view.maps.get(row)?)));
         let cover = self.heading.cover(0.);
         let facts = Facts {
             maps: view.maps,
@@ -121,8 +127,8 @@ impl Client {
             labels: &self.queue.labels,
             running: self.queue.running,
             saved: &self.queue.saved,
-            home: self.home,
-            chosen: chosen.map(|map| (selected, map)),
+            home: self.home && !library,
+            chosen,
             cover: cover.map(|(_, texture)| Cover::of(&texture)),
             now: self.picked(view),
             twitch: &self.settings.host.twitch,
@@ -130,7 +136,7 @@ impl Client {
             busy: view.lazer_busy,
         };
         let screen = ctx.screen_rect();
-        let bar = if self.home {
+        let bar = if self.home || library {
             topbar::height(ctx)
         } else {
             topbar::selection_height(ctx, view.settings.interface.placement(Slot::TopBar))
@@ -193,7 +199,12 @@ impl Client {
                     Command::Reveal(_) => self.queue.follow = self.home,
                     _ => {}
                 }
-                Action::Queue(command)
+                // The one of the Library is not the one desktop knows.
+                Action::Queue(match (command, chosen) {
+                    (Command::Add, Some((row, _))) if library => Command::AddMany(vec![row]),
+                    (Command::Next, Some((row, _))) if library => Command::First(row),
+                    (command, _) => command,
+                })
             }
         }
     }

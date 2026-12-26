@@ -68,8 +68,6 @@ impl Client {
 
     pub fn commands_available(&self, ctx: &Context) -> bool {
         !self.settings_open()
-            && !self.catalogue_open()
-            && !self.collections_open()
             && !self.ranked_open()
             && self.scores.open.is_none()
             && !self.song.modal()

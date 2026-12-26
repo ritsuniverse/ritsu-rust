@@ -2,6 +2,19 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.5 · Library, collections et téléchargement · 26 décembre 2026
+
+- Les écrans Collections et Catalogue de l’ancien rendu sont remplacés par Library et Get beatmaps, d’après la démo du 24 décembre. Mêmes parties : arbre, liste, détails, glisser-déposer, menus, filtres. Ouverts depuis le menu, la barre, Song Select, le lecteur, Ctrl+K et Ctrl+B.
+- Collections à plusieurs niveaux de dossiers, collections intelligentes, mods enregistrés par difficulté, « Un seul dossier », annulation. Une difficulté absente de la bibliothèque reste comptée et peut être oubliée.
+- `collections.json` gagne des champs : une version plus ancienne de Ritsu Rust refuse alors le fichier.
+- Catalogue : recherche, couvertures et extraits demandés seulement quand cet écran est ouvert, chacun à part des téléchargements. Automatique essaie Torii puis hinai, et l’inverse pendant deux minutes après un échec.
+- Écarts avec la démo, dus aux serveurs : « Approved » n’existe pas en filtre, « Qualified » prend sa place. « Beatmaps de Torii » et « Beatmaps par IA » n’agissent que sur Torii. Sur hinai, « Avec classement » est trié après réception, une page peut donc être plus courte.
+- La coche « déjà installée » compare le numéro du set, puis titre, artiste et créateur, avec la bibliothèque du mode affiché seulement.
+- La file s’ouvre aussi par-dessus Library et ajoute la difficulté sélectionnée ici. L’import de fichiers reste dans Réglages › Bibliothèque.
+- Guides de Library et de Get beatmaps. Réglages dans Écrans › Bibliothèque : liste, étoiles, groupement, détails, catalogue.
+- Captures avec `--self-test-library` (catalogue simulé, sans réseau) et `--self-test-guides` : Vulkan 1920 × 1080 en anglais, 1024 × 768 en français, DX11 1920 × 1080, comparées à la démo. Recherche, page suivante et couverture vérifiées sur les deux vrais serveurs par `live_search`. Téléchargement réel et essai à la main : par Nathan.
+- 1125 tests réussis, 19 ignorés, Clippy strict et format validés, avec les ajouts de Codex (Twitch, installateur) présents dans le dossier.
+
 ## 4.4 bis · Guides · 26 décembre 2026
 
 - Un guide par écran déjà porté : menu, Song Select, file, mods, lancement, résultats, analyse, replay, réglages. Même comportement que la démo du 24 décembre, choisi par Nathan.
@@ -12,7 +25,7 @@
 - Limiter les images par seconde passe de F7 à Ctrl+F7. Un raccourci déjà changé par le joueur est gardé.
 - « À toi d’essayer » devient « pas à pas » sur les écrans sans geste à faire (lancement, analyse, replay). Pas de guide pour les écrans de l’ancien rendu, ni pour les résultats dont les panneaux ont été déplacés.
 - Captures avec `--self-test-guides` et `--self-test-play … guides` : Vulkan 1920 × 1080 en anglais et 1024 × 768 en français, comparées à la démo. Jamais essayé à la main.
-- Pas encore là : guides de Library, Profil et Edit, qui viennent avec leur écran.
+- Validés par Nathan le 26 décembre 2026. Pas encore là : guides de Profil et Edit, qui viennent avec leur écran.
 - 1085 tests réussis, 17 ignorés, Clippy strict et format validés, avec les ajouts de Codex (Twitch, installateur) présents dans le dossier.
 
 ## 4.4 · Lancement, HUD, pause et résultats · 25 décembre 2026
@@ -64,7 +77,7 @@
 - « Play next » au clic droit dans la liste, Ctrl+Q et Ctrl+Maj+Q, modifiables. Les listes enregistrées de l’ancienne fenêtre sont conservées, sous le bouton ⋯ : ce bouton n’est pas dans l’aperçu.
 - Le bouton Open ou Closed des demandes Twitch est enregistré dans le profil. Une difficulté acceptée garde le nom du spectateur.
 - Comparé à l’œil et aux mesures de l’aperçu avec `--self-test-queue` : Vulkan en 1920 × 1080 et 1024 × 768, DX11 en 1920 × 1080, français et anglais. Médiane de 0,5 à 2,5 ms par image (RTX 3060 portable). Jamais joué à la main, demandes Twitch vues seulement avec des exemples.
-- Reste : ouvrir le panneau par-dessus Library et Get beatmaps, et y glisser une map, avec ces écrans en 4.5. Bouton « Next in the queue » des résultats en 4.4. Ajout automatique des demandes Twitch : absent du moteur Rust.
+- Le panneau s’ouvre aussi par-dessus Library et Get beatmaps depuis la 4.5. Bouton « Next in the queue » des résultats en 4.4. Ajout automatique des demandes Twitch : absent du moteur Rust.
 - 995 tests réussis, 15 ignorés, Clippy strict et format validés.
 
 ## 4.3 · Écran des mods · 25 décembre 2026

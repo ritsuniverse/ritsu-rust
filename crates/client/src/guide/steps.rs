@@ -15,11 +15,13 @@ pub enum Place {
     Analysis,
     Replay,
     Settings,
+    Library,
+    Get,
 }
 
 impl Place {
     #[cfg(test)]
-    pub(super) const ALL: [Self; 9] = [
+    pub(super) const ALL: [Self; 11] = [
         Self::Home,
         Self::Select,
         Self::Queue,
@@ -29,6 +31,8 @@ impl Place {
         Self::Analysis,
         Self::Replay,
         Self::Settings,
+        Self::Library,
+        Self::Get,
     ];
     /// Saved once its guide was seen.
     pub(super) fn id(self) -> &'static str {
@@ -42,6 +46,8 @@ impl Place {
             Self::Analysis => "analysis",
             Self::Replay => "replay",
             Self::Settings => "settings",
+            Self::Library => "library",
+            Self::Get => "get",
         }
     }
     pub(super) fn name(self) -> &'static str {
@@ -55,6 +61,8 @@ impl Place {
             Self::Analysis => tr("guide.analysis.name"),
             Self::Replay => tr("guide.replay.name"),
             Self::Settings => tr("guide.settings.name"),
+            Self::Library => tr("guide.library.name"),
+            Self::Get => tr("guide.get.name"),
         }
     }
 }
@@ -72,6 +80,9 @@ pub(super) struct Facts {
     pub searched: bool,
     /// Typed in the settings.
     pub asked: String,
+    /// The collection of the Library, and the lines chosen in it.
+    pub node: Option<u64>,
+    pub chosen: String,
 }
 
 #[derive(Clone, Copy)]
@@ -156,6 +167,8 @@ pub(super) fn steps(place: Place) -> &'static [Step] {
         Place::Analysis => ANALYSIS,
         Place::Replay => REPLAY,
         Place::Settings => SETTINGS,
+        Place::Library => LIBRARY,
+        Place::Get => GET,
     }
 }
 
@@ -239,6 +252,21 @@ static SETTINGS: &[Step] = &[
         go: Some(("guide.settings.search.go", |a, b| a.asked != b.asked))),
     step!("settings.browse", ["settings.nav"]),
     step!("settings.change", ["settings.page"]),
+];
+
+static LIBRARY: &[Step] = &[
+    step!("library.where", ["library.tree"], card: Some([34., 40.]),
+        go: Some(("guide.library.where.go", |a, b| b.node.is_some() && a.node != b.node))),
+    step!("library.list", ["library.rows"], card: Some([92., 26.]),
+        go: Some(("guide.library.list.go", |a, b| a.chosen != b.chosen))),
+    step!("library.details", ["library.details"]),
+    step!("library.more", ["library.get"], keys: &[Keys(Cmd::GetBeatmaps)], card: Some([62., 78.])),
+];
+
+static GET: &[Step] = &[
+    step!("get.search", ["get.search"]),
+    step!("get.download", ["get.card"]),
+    step!("get.into", ["get.into"]),
 ];
 
 #[cfg(test)]

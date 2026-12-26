@@ -487,6 +487,7 @@ impl Client {
         let select = matches!(deed, Deed::Mods | Deed::Random | Deed::Play);
         if select {
             self.home = false;
+            self.close_library();
         }
         match deed {
             Deed::Go(to) => self.go(to, view, action),
@@ -511,8 +512,7 @@ impl Client {
             Deed::Editor => *action = Action::BeatmapEditor,
             Deed::Generator => *action = Action::Mapperatorinator,
             Deed::Exit => {
-                self.home = true;
-                self.menu.open();
+                self.open_menu();
                 self.menu.ask_exit();
             }
         }

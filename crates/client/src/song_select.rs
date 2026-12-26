@@ -116,7 +116,7 @@ impl Client {
         !self.home && !self.settings.is_open()
     }
     pub fn preview_enabled(&self) -> bool {
-        !self.song.muted
+        !self.song.muted && self.listens().is_none()
     }
     pub(super) fn selection(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         if self.song.library != view.library_revision as u32 {
@@ -137,7 +137,6 @@ impl Client {
             stable && !standard && self.song.mods_open && shortcuts::Command::Mods.once(ctx);
         let covered = self.settings_open()
             || self.data_source.open
-            || self.collections_open()
             || self.song.modes
             || self.song.options
             || stable && self.song.mods_open;

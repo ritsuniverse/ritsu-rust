@@ -11,6 +11,7 @@ mod collections;
 mod commands;
 mod comparison;
 mod difficulty;
+mod discover;
 mod favorites;
 mod files;
 mod hidden;
@@ -94,6 +95,7 @@ struct App {
     sound_mods: sound_mods::Mix,
     review: ReplayReview,
     catalogue: catalogue::Worker,
+    discover: discover::Worker,
     ranked: ranked::Worker,
     queue: queue::Store,
     transfer: Option<std::thread::JoinHandle<Result<String, String>>>,
@@ -222,6 +224,7 @@ impl App {
         Ok(Self {
             queue: Default::default(),
             catalogue: Default::default(),
+            discover: Default::default(),
             ranked: Default::default(),
             transfer: None,
             workshop: None,
@@ -1215,7 +1218,10 @@ impl App {
                 .configure(self.settings.precalc_mode, self.settings.precalc_workers);
             self.ratings.calculate(self.settings.song_select.pp_calc);
             if !blocked
-                && (self.ui.in_selection() || self.ui.settings_open() || self.ratings.background())
+                && (self.ui.in_selection()
+                    || self.ui.library_open()
+                    || self.ui.settings_open()
+                    || self.ratings.background())
                 && self.ratings.tick_config(
                     &mut self.lib,
                     self.link.revision,
@@ -1235,6 +1241,7 @@ impl App {
                 self.ratings_dirty = None;
             }
         }
+        self.discover_frame(ctx, audio);
         let enabled = !self.synthetic
             && self.screen == Screen::Select
             && !self.loader.pending()
@@ -1559,6 +1566,7 @@ mod bar_check;
 mod find_check;
 mod guide_check;
 mod guides;
+mod library_check;
 mod menu_check;
 mod mods_check;
 mod queue_check;
@@ -1601,6 +1609,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-queue") {
         return queue_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-library") {
+        return library_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );

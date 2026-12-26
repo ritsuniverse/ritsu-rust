@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select, l’écran des mods, puis le lancement, le HUD, la pause et les résultats (25 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select, l’écran des mods, puis le lancement, le HUD, la pause et les résultats (25 décembre 2026), puis les guides (26 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
 
 ## Ranger le code
 
@@ -291,6 +291,23 @@ Un choix répété pendant qu’une liste se recalcule doit compter à chaque fo
 | Boutons du bas | [footer.rs](../../../../crates/client/src/footer.rs) | `strong` pour la suite, `open` pour un panneau ouvert |
 | Capturer toute la chaîne | `--self-test-play` | Une machine joue avec des erreurs. La pause sans le focus y est coupée |
 
+## Liste, arbre et détails : Library
+
+Pas encore validé par Nathan. Code dans [shelf.rs](../../../../crates/client/src/shelf.rs) et `shelf/`.
+
+| Besoin | Où | À savoir |
+|---|---|---|
+| Très longue liste | `rows.rs` | `lines` donne la hauteur de chaque ligne, seules les visibles sont dessinées. Le tri n’est refait que si `Stamp` change |
+| Sélection à plusieurs | `Picked` dans `items.rs` | Ctrl, Maj, Ctrl+A, flèches. Ne garde que ce qui est encore dans la liste |
+| Glisser-déposer | `drag.rs` | Chaque cible s’ajoute à `targets` en se dessinant. `fate` dit ce qui arrivera, `drop` le fait. Échap annule |
+| Menu long, avec niveaux et coches | `Menu::titled`, `Entry::level`, `checked` | Défile seul après 12 entrées |
+| Demander au réseau | `shop.rs`, puis `discover.rs` côté desktop | Le client dit ce qu’il veut (`due`, `take_wanted`, `listens`), desktop répond. Jamais de réseau dans le client |
+| Autre vue du même écran | `Place` | Installées, collection ou catalogue : mêmes lignes, mêmes détails |
+
+- Une demande qui change la liste (`go`) ne montre la nouvelle qu’à l’image suivante : ne rien consommer avant que `stamp` soit rempli.
+- Dans un test, Ctrl s’écrit `ctrl` et `command` ensemble, comme Windows l’envoie.
+- Capture sans réseau : remplir `discover.staged`, comme `library_check.rs`.
+
 ## Guides : en ajouter un
 
 Un écran dit seulement où sont ses parties. Le guide fait le reste, dans [guide.rs](../../../../crates/client/src/guide.rs).
@@ -300,7 +317,7 @@ Un écran dit seulement où sont ses parties. Le guide fait le reste, dans [guid
 3. Textes `guide.<écran>.<étape>.title`, `text` et `go` dans les deux langues. Un titre court, une ou deux phrases, le geste à l’impératif.
 4. Sans barre du haut, donner une place au bouton « ? » dans `button` de [draw.rs](../../../../crates/client/src/guide/draw.rs).
 
-- Ne pas placer une carte à la main (`card`) sans raison : [place.rs](../../../../crates/client/src/guide/place.rs) évite déjà les autres cartes et le bouton du bas.
+- Ne pas placer une carte à la main (`card`) sans raison, par exemple une partie aussi haute que l’écran : [place.rs](../../../../crates/client/src/guide/place.rs) évite déjà les autres cartes et le bouton du bas.
 - Un écran qui se met en veille ou cache sa barre doit attendre le guide : `menu.stay`, `guide_holds_replay`.
 - Les guides ne tournent qu’après `start_guides`. Un test ou une capture sans cet appel n’en voit aucun.
 

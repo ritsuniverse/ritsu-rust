@@ -2,9 +2,10 @@ use super::super::{
     Label, Panel, Region,
     colors::*,
     cue::{self, Cue},
-    drawing::Drawing,
+    drawing::{self, Drawing},
     escape,
 };
+use super::scroll::Scroll;
 use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Pos2, Rect, Sense, Ui, pos2, vec2,
 };
@@ -17,6 +18,8 @@ pub struct Entry<'a> {
     drawing: Drawing,
     danger: bool,
     apart: bool,
+    level: u8,
+    on: bool,
 }
 
 impl<'a> Entry<'a> {
@@ -26,12 +29,27 @@ impl<'a> Entry<'a> {
             drawing,
             danger: false,
             apart: false,
+            level: 0,
+            on: false,
         }
     }
     /// Below a line.
     pub const fn apart(mut self) -> Self {
         self.apart = true;
         self
+    }
+    /// Inside the one above, this many times.
+    pub const fn level(mut self, level: u8) -> Self {
+        self.level = level;
+        self
+    }
+    /// With a check mark instead of its drawing.
+    pub const fn checked(mut self, on: bool) -> Self {
+        self.on = on;
+        self
+    }
+    fn indent(&self) -> f32 {
+        1.8 * f32::from(self.level.min(6))
     }
     /// Removes something: in red, below a line.
     pub const fn danger(mut self) -> Self {
@@ -75,6 +93,11 @@ impl Menu {
 
     /// Call every frame. Returns the chosen entry, once.
     pub fn show(ui: &Ui, owner: Id, u: f32, entries: &[Entry<'_>]) -> Option<usize> {
+        Self::titled(ui, owner, u, "", entries)
+    }
+
+    /// The same, saying first what it is about. A long one scrolls.
+    pub fn titled(ui: &Ui, owner: Id, u: f32, title: &str, entries: &[Entry<'_>]) -> Option<usize> {
         let ctx = ui.ctx();
         let mut open = ctx
             .data(|d| d.get_temp::<Open>(key()))
@@ -82,14 +105,19 @@ impl Menu {
         let label = |color| Label::new(1.65 * u, color);
         let widest = entries
             .iter()
-            .map(|e| label(TEXT).measure(ctx, e.name).x)
+            .map(|e| label(TEXT).measure(ctx, e.name).x + e.indent() * u)
             .fold(0., f32::max);
         let lines = entries.iter().filter(|e| e.apart).count() as f32;
-        let size = vec2(
-            (widest + 6.7 * u).max(26. * u),
-            (entries.len() as f32 * ROW + lines * LINE + 1.2) * u,
-        );
         let screen = ctx.screen_rect().shrink(0.8 * u);
+        let head = if title.is_empty() { 0. } else { HEAD * u };
+        let content = (entries.len() as f32 * ROW + lines * LINE) * u;
+        let whole = content + head + 1.2 * u;
+        // Even a short window shows all the entries of a usual menu.
+        let most = if entries.len() > 12 { 0.7 } else { 1. };
+        let size = vec2(
+            (widest + 6.7 * u).clamp(26. * u, screen.width()),
+            whole.min(most * screen.height()),
+        );
         let corner = open.at.min(screen.max - size).max(screen.min);
         let panel = Rect::from_min_size(corner, size);
 
@@ -124,7 +152,40 @@ impl Menu {
                     .shadow(vec2(0., 1.2 * u), 2.6 * u, Color32::from_black_alpha(187))
                     .paint(p, Region::new(panel));
                 let moved = ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
-                let mut y = panel.top() + 0.6 * u;
+                let view = Rect::from_min_max(
+                    panel.min + vec2(0., head + 0.6 * u),
+                    panel.max - vec2(0., 0.6 * u),
+                );
+                if head > 0. {
+                    let cell = panel.with_max_y(view.top()).shrink2(vec2(1.8 * u, 0.));
+                    Label::new(1.4 * u, SECONDARY).bold().paint(
+                        p,
+                        Region::new(cell),
+                        Align2::LEFT_CENTER,
+                        title,
+                    );
+                }
+                let id = owner.with("menu-scroll");
+                let mut scroll = if open.fresh {
+                    Scroll::default()
+                } else {
+                    Scroll::load(ui, id)
+                };
+                if open.row != row
+                    && let Some(row) = open.row
+                {
+                    let above = entries[..=row].iter().filter(|e| e.apart).count() as f32;
+                    let top = (row as f32 * ROW + above * LINE) * u;
+                    scroll.reveal(top, top + ROW * u, view.height());
+                }
+                scroll.update(ui, id, view, content, u);
+                let p = &p.with_clip_rect(if content > view.height() + 0.5 {
+                    view
+                } else {
+                    p.clip_rect()
+                });
+                let mut y = view.top() - scroll.offset();
+                scroll.save(ui, id);
                 for (row, entry) in entries.iter().enumerate() {
                     if entry.apart {
                         let line = Rect::from_min_max(
@@ -139,7 +200,8 @@ impl Menu {
                         pos2(panel.right() - 0.6 * u, y + ROW * u),
                     );
                     y = rect.bottom();
-                    let over = hit.hover_pos().is_some_and(|q| rect.contains(q));
+                    let over = |q: Pos2| rect.contains(q) && view.contains(q);
+                    let over = hit.hover_pos().is_some_and(over);
                     if over && moved {
                         open.row = Some(row);
                     }
@@ -152,9 +214,15 @@ impl Menu {
                             .paint(p, Region::new(rect));
                     }
                     let ink = if entry.danger { RED } else { TEXT };
-                    let at = rect.left_center() + vec2(2.15 * u, 0.);
-                    entry.drawing.paint(p, at, 1.9 * u, ink, 0.);
-                    let cell = rect.with_min_x(rect.left() + 4.3 * u);
+                    let left = rect.left() + entry.indent() * u;
+                    let at = pos2(left + 2.15 * u, rect.center().y);
+                    let (drawing, tint) = if entry.on {
+                        (drawing::CHECK, HELD)
+                    } else {
+                        (entry.drawing, ink)
+                    };
+                    drawing.paint(p, at, 1.9 * u, tint, 0.);
+                    let cell = rect.with_min_x(left + 4.3 * u);
                     label(ink).paint(p, Region::new(cell), Align2::LEFT_CENTER, entry.name);
                 }
                 // The click that opened the menu may end on this layer.
@@ -190,3 +258,6 @@ impl Menu {
 /// Heights in grid units.
 const ROW: f32 = 3.9;
 const LINE: f32 = 1.1;
+const HEAD: f32 = 3.;
+/// Of the check mark.
+const HELD: Color32 = Color32::from_rgb(159, 230, 182);

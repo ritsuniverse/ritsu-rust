@@ -20,6 +20,7 @@ mod footer;
 pub(crate) mod graph;
 mod info;
 mod mods;
+pub(crate) use mods::applied;
 pub(crate) mod ranking;
 pub(crate) mod stats;
 #[cfg(test)]
@@ -28,13 +29,13 @@ mod tests;
 /// What is known about the library and the selected difficulty.
 #[derive(Default)]
 pub(crate) struct About {
-    grades: HashMap<usize, &'static str>,
+    pub(crate) grades: crate::shelf::Best,
     pub(crate) song: Song,
 }
 
 impl Client {
-    /// Grade of the best play of the profile in use, by row.
-    pub fn set_grades(&mut self, grades: HashMap<usize, &'static str>) {
+    /// Grade and accuracy of the best play of the profile in use, by row.
+    pub fn set_grades(&mut self, grades: HashMap<usize, (&'static str, f64)>) {
         self.about.grades = grades;
     }
     pub fn show_details(&mut self, shown: bool) {
@@ -344,7 +345,8 @@ impl Client {
             *action = Action::ShowConverted(choices.converted);
         }
         self.options(ui, view, action, unit);
-        self.follow_menu(view, action);
+        self.follow_menu(ctx, view, action);
+        self.library_menu(ui, view, unit, action);
     }
 
     fn modern_list(
@@ -538,9 +540,14 @@ impl Client {
                 }
                 Module::Random if clicked => self.random_map(ctx, view, action),
                 Module::Queue if clicked => self.toggle_queue(),
-                Module::Collections if clicked => self.open_collections(),
-                // The manager opens on the collections of this difficulty.
-                Module::Collections if second => self.open_collections(),
+                Module::Collections if clicked => {
+                    let row = if any { view.selected } else { usize::MAX };
+                    self.open_collections_of(row);
+                }
+                Module::Collections if second && any => {
+                    let at = place.map_or(screen.left_bottom(), |(rect, _)| rect.left_top());
+                    self.choose_collections(ctx, vec![view.selected], at);
+                }
                 Module::Options if clicked => {
                     let (rect, u) = place.unwrap_or((screen, geometry::unit(screen)));
                     // The menu keeps itself inside the window: over the button.
@@ -672,7 +679,7 @@ impl Client {
     }
 
     /// Does what was chosen in a menu, once its difficulty is selected.
-    fn follow_menu(&mut self, view: &View<'_>, action: &mut Action) {
+    fn follow_menu(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         if !matches!(action, Action::None) {
             return;
         }
@@ -686,7 +693,10 @@ impl Client {
                 Deed::Favourite => *action = Action::Favorite(row),
                 Deed::Simulate => *action = Action::Simulate,
                 Deed::Edit => *action = Action::BeatmapEditor,
-                Deed::Collections => self.open_collections(),
+                Deed::Collections => {
+                    let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or_default();
+                    self.choose_collections(ctx, vec![row], at);
+                }
                 Deed::Hide => *action = Action::HideDifficulty,
             },
         }

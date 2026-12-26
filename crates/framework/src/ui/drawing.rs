@@ -147,6 +147,8 @@ pub const GAMEPAD: Drawing = Drawing::full(
 /// What went wrong with a note: outside, early, late, nothing, blocked by the
 /// one before, released, and left on the way.
 pub const OUTSIDE: Drawing = Drawing::line("M12 4a8 8 0 1 0 8 8M12 12l8-8M20 4h-5M20 4v5");
+/// Leads to a place.
+pub const SHOW: Drawing = Drawing::full("M5 12h13M13 6.5L18.5 12L13 17.5");
 pub const EARLY: Drawing = Drawing::line("M20 5v14M15 12H4M8 8l-4 4 4 4");
 pub const LATE: Drawing = Drawing::line("M4 5v14M9 12h11M16 8l4 4-4 4");
 pub const NOTHING: Drawing =
@@ -163,6 +165,7 @@ pub const LAYOUT: Drawing =
 #[cfg(test)]
 const ALL: &[Drawing] = &[
     OUTSIDE,
+    SHOW,
     EARLY,
     LATE,
     NOTHING,

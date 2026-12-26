@@ -175,6 +175,20 @@ impl SearchIndex {
             _ => None,
         }
     }
+    /// Not hidden, and of the kind of beatmaps on the screen.
+    pub(crate) fn keeps(&self, maps: &[MapInfo], row: usize) -> bool {
+        !self.hidden.contains(&row) && self.mode_filter.accepts(&maps[row])
+    }
+    /// Which difficulties a search finds, whatever Song Select shows. After
+    /// `update`.
+    pub(crate) fn finds(&self, maps: &[MapInfo], query: &str) -> Vec<bool> {
+        let query = query.to_lowercase();
+        let terms = parse(&query);
+        let mode = self.mode_filter.ruleset();
+        let keys = self.metadata.iter();
+        let found = |(map, key)| terms.iter().all(|term| term.accepts(map, key, mode));
+        maps.iter().zip(keys).map(found).collect()
+    }
     pub fn groups(&self) -> &[(String, Range<usize>)] {
         &self.groups
     }
@@ -707,4 +721,57 @@ impl crate::Client {
         self.search_index.hidden = rows;
         self.search_index.dirty = true;
     }
+}
+
+#[test]
+fn smart_collections_follow_library_and_query_revisions() {
+    let map = |title: &str| MapInfo {
+        catalogue: Default::default(),
+        source: String::new(),
+        title: title.into(),
+        artist: "Example".into(),
+        version: "Hard".into(),
+        creator: "Mapper".into(),
+        duration_ms: 1000.,
+        count: 20,
+        best: 0,
+        difficulty: None,
+        favorite: false,
+    };
+    let mut maps = [map("A"), map("X")];
+    let mut index = SearchIndex::default();
+    let smart = |query: &str| {
+        vec![ritsu_contracts::collections::Row {
+            id: 8,
+            query: Some(query.into()),
+            ..Default::default()
+        }]
+    };
+    index.set_named(smart("artist:EXAMPLE played=no"), true);
+    index.filter(Some(8));
+    index.update(&maps, 1, "title:X");
+    assert_eq!(index.matches, [1]);
+    assert_eq!(index.named[0].total, 2);
+    maps[1].best = 5;
+    index.update(&maps, 2, "");
+    assert_eq!(index.matches, [0]);
+    index.set_named(smart("played=yes"), false);
+    index.update(&maps, 2, "");
+    assert_eq!(index.matches, [1]);
+}
+
+#[test]
+fn a_search_elsewhere_ignores_the_filters_of_song_select() {
+    let mut maps = vec![crate::song_select::tests::fixture_map(); 3];
+    maps[1].title = "Other".into();
+    let mut index = SearchIndex::default();
+    index.hidden.insert(2);
+    index.update(&maps, 1, "nothing like this");
+    assert!(index.matches.is_empty());
+    assert_eq!(index.finds(&maps, "OTHER"), [false, true, false]);
+    assert_eq!(index.finds(&maps, ""), [true; 3]);
+    assert_eq!(
+        [0, 1, 2].map(|row| index.keeps(&maps, row)),
+        [true, true, false]
+    );
 }

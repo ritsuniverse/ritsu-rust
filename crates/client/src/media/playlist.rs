@@ -148,6 +148,7 @@ mod tests {
             maps: maps.iter().copied().collect(),
             total: maps.len(),
             query: query.map(Into::into),
+            ..Default::default()
         }
     }
 

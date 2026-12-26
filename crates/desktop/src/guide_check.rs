@@ -4,7 +4,7 @@ use egui::{Key, Modifiers};
 use ritsu_contracts::{guide::Style, Action, QueueAction};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 21] = [
+const STAGES: [Stage; 24] = [
     ("home-1", 5000),
     ("home-2", 700),
     ("home-3", 700),
@@ -24,6 +24,9 @@ const STAGES: [Stage; 21] = [
     ("settings-all", 1500),
     ("settings-1", 1200),
     ("settings-lines", 1500),
+    ("library-all", 1500),
+    ("library-1", 1200),
+    ("get-all", 2500),
     ("launch-all", 3000),
     ("launch-last", 1500),
 ];
@@ -34,6 +37,8 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     check
         .app
         .start_guides(check.temp.path().join("guides.json"));
+    let staged = super::library_check::staged(&check.app, &check.songs);
+    check.app.discover.staged = Some(staged);
     check.app.ui.open_menu();
     check.run(&STAGES, move |stage, app, ctx, audio| {
         let key = |app: &mut super::App, key| {
@@ -80,7 +85,20 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 app.ui
                     .open_setting(ctx, &app.settings, "screens", "guide_style");
             }
+            "library-all" => {
+                key(app, Key::Escape);
+                key(app, Key::Escape);
+                app.settings.guides.style = Style::All;
+                app.ui.open_library();
+            }
+            "library-1" => again(app, Style::Steps),
+            "get-all" => {
+                key(app, Key::Escape);
+                app.settings.guides.style = Style::All;
+                app.ui.open_catalogue();
+            }
             "launch-all" => {
+                app.ui.reveal_map();
                 key(app, Key::Escape);
                 key(app, Key::Escape);
                 send(app, ctx, audio, vec![]);

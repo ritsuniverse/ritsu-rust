@@ -338,17 +338,18 @@ impl Client {
         }
         match now.screen {
             Screen::Select => {
-                let over = self.ranked_open()
-                    || self.catalogue_open()
-                    || self.collections_open()
-                    || self.scores.open.is_some()
-                    || self.menu.confirming_exit();
+                let over =
+                    self.ranked_open() || self.scores.open.is_some() || self.menu.confirming_exit();
                 if over {
                     None
-                } else if !self.home && self.song.mods_shown() {
+                } else if !self.home && !self.library_open() && self.song.mods_shown() {
                     Some(Place::Mods)
                 } else if self.queue.open {
                     Some(Place::Queue)
+                } else if self.catalogue_open() {
+                    Some(Place::Get)
+                } else if self.library_open() {
+                    Some(Place::Library)
                 } else if self.home {
                     Some(Place::Home)
                 } else {
@@ -377,6 +378,8 @@ impl Client {
             details: self.song.details,
             searched: self.guide.searched,
             asked: self.settings.looked_for().into(),
+            node: self.shelf.node(),
+            chosen: self.shelf.marked(),
         }
     }
 

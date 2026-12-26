@@ -332,7 +332,7 @@ pub(super) fn button(ctx: &Context, place: Place, lit: bool) -> bool {
         Place::Settings => Some(square(screen.min + vec2(70.6, 1.7) * u, 3.8)),
         Place::Replay => spot::find(ctx, "replay.bar")
             .map(|spot| square(spot.rect.right_center() + vec2(1., -2.1) * u, 4.2)),
-        Place::Home | Place::Select | Place::Queue => None,
+        Place::Home | Place::Select | Place::Queue | Place::Library | Place::Get => None,
     };
     let Some(area) = area.filter(|area| screen.contains_rect(*area)) else {
         return false;

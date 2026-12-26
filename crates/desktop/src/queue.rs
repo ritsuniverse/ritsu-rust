@@ -41,14 +41,14 @@ struct Playlist {
 }
 
 /// A choice of mods on disk.
-#[derive(Clone, Serialize, Deserialize)]
-enum Saved {
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) enum Saved {
     Standard(PlayConfig),
     Flags { mode: Ruleset, bits: u32, rate: f64 },
 }
 
 impl Saved {
-    fn new(picked: &Picked) -> Self {
+    pub(crate) fn new(picked: &Picked) -> Self {
         match picked {
             Picked::Standard(config) => Self::Standard(config.clone()),
             &Picked::Flags {
@@ -57,7 +57,7 @@ impl Saved {
         }
     }
     /// Nothing when this version cannot play them.
-    fn picked(&self) -> Option<Picked> {
+    pub(crate) fn picked(&self) -> Option<Picked> {
         match self {
             Self::Standard(config) => {
                 config.validate().ok()?;
@@ -215,9 +215,23 @@ impl Store {
                 return self.change(Cmd::AddMany(vec![selected]), lib, selected);
             }
             Cmd::AddMany(rows) => {
+                let rows = rows.into_iter().map(|row| (row, None)).collect();
+                return self.change(Cmd::AddWith(rows), lib, selected);
+            }
+            Cmd::AddWith(rows) => {
+                let (rows, mods): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+                let new: Vec<_> = rows
+                    .iter()
+                    .zip(mods)
+                    .filter_map(|(row, mods)| Some((key(lib, *row)?, mods?)))
+                    .filter(|(id, _)| !self.items.contains(id))
+                    .collect();
                 let old = self.items.len();
                 let one = <[usize; 1]>::try_from(rows.as_slice()).ok();
                 self.insert(rows.into_iter().filter_map(|i| key(lib, i)));
+                for (id, mods) in new {
+                    self.labels.entry(id).or_default().mods = Some(mods);
+                }
                 let added = self.items.len() - old;
                 message = match one {
                     Some([row]) if added == 0 => {
@@ -565,6 +579,27 @@ mod tests {
         app.screen = Screen::Results;
         app.command(Action::Back, &mut audio).unwrap();
         assert_eq!((app.selected, app.config.mods), (2, 0));
+    }
+    #[test]
+    fn a_collection_brings_its_own_mods() {
+        use ritsu_contracts::{
+            mods::{HD, HR},
+            picked::Picked,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().to_owned(), None).unwrap();
+        let mut audio = Audio::default();
+        let saved = |mods| Some(Picked::Standard(PlayConfig::standard(mods)));
+        app.config = PlayConfig::standard(HD);
+        let mut add = |app: &mut App, rows| {
+            app.queue_command(Cmd::AddWith(rows), &mut audio).unwrap();
+        };
+        add(&mut app, vec![(0, saved(HR)), (1, None)]);
+        // One that waits already keeps the mods it had.
+        add(&mut app, vec![(0, saved(0)), (2, saved(HD | HR))]);
+        let mods = |id: &String| app.queue.labels[id].mods.clone();
+        let mods: Vec<_> = app.queue.items.iter().map(mods).collect();
+        assert_eq!(mods, [saved(HR), saved(HD), saved(HD | HR)]);
     }
     #[test]
     fn stars_follow_the_mods_of_each_queued_difficulty() {

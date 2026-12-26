@@ -13,6 +13,7 @@ pub mod presets;
 pub mod profiles;
 pub mod ranked;
 pub mod run;
+pub mod shelf;
 pub mod song_select;
 pub mod twitch;
 pub mod variants;
@@ -198,11 +199,13 @@ pub struct QueueLabel {
     /// With these mods, once worked out.
     pub stars: Option<f64>,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum QueueAction {
     Close,
     Add,
     AddMany(Vec<usize>),
+    /// Each one with its own mods, or the current ones.
+    AddWith(Vec<(usize, Option<picked::Picked>)>),
     /// The selected difficulty, before all others.
     Next,
     /// The same for a row of the library.
@@ -544,6 +547,7 @@ pub struct Settings {
     pub select_blur: f32,
     pub random_sets: bool,
     pub song_select: song_select::Look,
+    pub library: shelf::Look,
     pub play: run::Look,
     pub cycle_pinned_skins: bool,
     pub playfield_scale: u8,
@@ -717,6 +721,7 @@ impl Default for Settings {
             select_blur: 0.,
             random_sets: false,
             song_select: Default::default(),
+            library: Default::default(),
             play: Default::default(),
             cycle_pinned_skins: false,
             playfield_scale: 100,

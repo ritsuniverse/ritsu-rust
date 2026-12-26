@@ -430,6 +430,7 @@ fn limits(host: &Host) -> Vec<u32> {
 }
 
 use super::Seen;
+use ritsu_contracts::shelf::{Catalogue, Details, Rows, Spread};
 use ritsu_contracts::song_select::{
     Best, Changes, ModBadges, ModKeys, ModList, Panels, StatsView, Titles,
 };
@@ -749,6 +750,15 @@ pub(super) static ALL: &[Category] = &[
             pick!("mod_keys", song_select.mod_keys, [ModKeys::Classic => "classic", ModKeys::Sequential => "sequential"]).on(Seen::Mods),
             switch!("mod_search", song_select.mod_search).on(Seen::Mods),
             switch!("mod_effects", song_select.mod_effects).on(Seen::Mods),
+        ]),
+        part!("lists", &[
+            pick!("list_rows", library.rows, [
+                Rows::Comfortable => "comfortable", Rows::Compact => "compact", Rows::Cards => "cards",
+            ]).on(Seen::Library),
+            pick!("list_spread", library.spread, [Spread::Marks => "marks", Spread::Range => "range"]).on(Seen::Library),
+            pick!("list_grouped", library.grouped, [false => "single", true => "set"]).on(Seen::Library),
+            pick!("list_details", library.details, [Details::Side => "side", Details::Under => "under"]).on(Seen::Library),
+            pick!("list_catalogue", library.catalogue, [Catalogue::Cards => "cards", Catalogue::List => "list"]).on(Seen::Get),
         ]),
         part!("playing", &[
             switch!("hud", show_hud).on(Seen::Play),

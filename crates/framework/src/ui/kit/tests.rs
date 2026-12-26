@@ -591,6 +591,35 @@ mod context_menu {
         assert_eq!(hands.key(Key::Enter, other), None);
         assert!(Menu::is_open(&hands.ctx));
     }
+
+    #[test]
+    fn a_long_menu_scrolls_under_its_title_to_the_last_entry() {
+        let titled = |ui: &egui::Ui| {
+            let entries = [Entry::new("Folder", PLAY).level(2).checked(true); 60];
+            Menu::titled(ui, Id::new("card"), 10., "Song", &entries)
+        };
+        let mut hands = Hands::new();
+        hands.frame(vec![], |ui| {
+            Menu::open(ui.ctx(), Id::new("card"), pos2(100., 100.))
+        });
+        for _ in 0..2 {
+            assert_eq!(hands.frame(vec![], titled), None);
+        }
+        hands.key(Key::ArrowUp, titled);
+        // It glides there.
+        for _ in 0..90 {
+            crate::ui::painted(&hands.ctx);
+            hands.frame(vec![], titled);
+        }
+        let window = hands.ctx.screen_rect();
+        let texts = crate::ui::painted(&hands.ctx);
+        assert!(texts.iter().any(|t| t.text == "Song"));
+        // The last one was brought into the window.
+        let last = texts.iter().rfind(|t| t.text == "Folder").unwrap();
+        assert!(window.contains_rect(last.rect), "{:?}", last.rect);
+        let at = last.rect.center();
+        assert_eq!(hands.click(at, titled), Some(59));
+    }
 }
 
 #[test]

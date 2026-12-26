@@ -12,11 +12,10 @@ use ritsu_framework::ui::{
     motion::{animate, out_quint},
 };
 use ritsu_lang::tr;
-use std::collections::HashMap;
 
 /// What the list needs besides the library.
 pub(crate) struct Extras<'a> {
-    pub grades: &'a HashMap<usize, &'static str>,
+    pub grades: &'a crate::shelf::Best,
     pub mode: Ruleset,
     pub u: f32,
 }
@@ -148,7 +147,7 @@ impl Carousel {
                 mapper: &map.creator,
                 mode: extras.mode,
                 stars: map.difficulty.map(|d| d.stars),
-                grade: extras.grades.get(&index).copied(),
+                grade: extras.grades.get(&index).map(|best| best.0),
             }
         };
         let hit = match row {
