@@ -1275,6 +1275,8 @@ impl App {
         let cmd = self.ui.take_transport();
         if self.launch.is_some() {
             // As it is until the play starts.
+        } else if self.link.busy() {
+            self.preview.rest();
         } else if !enabled {
             self.preview.stop();
         } else if let Err(e) = self.preview.tick(

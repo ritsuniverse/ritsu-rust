@@ -9,8 +9,25 @@ pub(super) struct Preview {
     full: bool,
     /// The last song left to make room for another one.
     changing: bool,
+    /// Paused by the player, for the next song that is loaded for them.
+    held: bool,
 }
 impl Preview {
+    fn paused(&self) -> bool {
+        self.held || self.status().is_some_and(|(_, _, paused)| paused)
+    }
+    /// The library is read again: what was paused comes back paused.
+    pub(super) fn rest(&mut self) {
+        *self = Self {
+            held: self.paused(),
+            ..Self::default()
+        };
+    }
+    /// Another profile is in use. The same song goes on where it is.
+    pub(super) fn follow(&mut self, revision: u64) {
+        self.held = self.paused();
+        self.revision = revision;
+    }
     pub(super) fn tick(
         &mut self,
         audio: &mut Audio,
@@ -19,7 +36,7 @@ impl Preview {
         cmd: Option<Transport>,
     ) -> Result<(), String> {
         if self.revision != key.0 {
-            self.stop();
+            self.rest();
             self.revision = key.0;
         }
         if matches!(cmd, Some(Transport::Start)) {
@@ -52,6 +69,7 @@ impl Preview {
             self.full = true;
         }
         let same = self.path.as_deref() == Some(path);
+        let held = std::mem::take(&mut self.held);
         if let (true, Some(p)) = (same && !self.full, &self.player) {
             if p.finished() {
                 // The device was replaced. Natural track ends loop inside the mixer.
@@ -86,12 +104,13 @@ impl Preview {
         };
         self.path = Some(path.to_owned());
         self.player = None;
-        let cue = if std::mem::take(&mut self.full) {
-            0.
-        } else {
-            offset
-        };
-        self.player = Some(audio.preview_music(music, cue, entrance)?);
+        let full = std::mem::take(&mut self.full);
+        let cue = if full { 0. } else { offset };
+        let player = audio.preview_music(music, cue, entrance)?;
+        if held && !full && !matches!(cmd, Some(Transport::Toggle)) {
+            player.toggle();
+        }
+        self.player = Some(player);
         Ok(())
     }
     /// The next song starts from its beginning.

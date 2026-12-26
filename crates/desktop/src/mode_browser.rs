@@ -282,7 +282,7 @@ impl App {
             self.modes.prefer = None;
             self.modes.retained = None;
             self.modes.invalidate(&self.lib.dir);
-            self.preview.stop();
+            self.preview.rest();
         }
         if self.modes.refresh_after_play {
             self.modes.invalidate(&self.lib.dir);
@@ -394,7 +394,9 @@ impl App {
     fn mode_media(&mut self, audio: &mut Audio) -> Result<(), String> {
         let cmd = self.ui.take_transport();
         let enabled = self.ui.preview_enabled() && !self.link.busy();
-        if !enabled {
+        if self.link.busy() {
+            self.preview.rest();
+        } else if !enabled {
             self.preview.stop();
         }
         if let Some(Job(_, task)) = &self.modes.pending {

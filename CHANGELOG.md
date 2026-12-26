@@ -23,6 +23,7 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 - The SS badge is magenta and SSS and X have their own colours, on every screen.
 - A new profile starts with your settings, keys, skin, mod presets and library. Its scores and collections are its own.
 - Switching between profiles that use the same osu!lazer folder no longer reads it again.
+- The music follows you to another profile: it goes on, or stays paused if you paused it.
 - Archiving a profile keeps its scores in your folder. The first profile cannot be archived.
 
 ## [0.4.5] - 2026-12-26

@@ -353,3 +353,71 @@ fn the_guides_go_on_with_another_profile() {
     );
     assert!(app.has_guides());
 }
+
+/// Frames until the song of the selected map is there. Without a sound.
+fn hear(app: &mut App, ctx: &Context, audio: &mut Audio) -> (f64, f64, bool) {
+    let start = Instant::now();
+    loop {
+        app.settings.master = 0.;
+        crate::settings::apply(&app.settings, audio);
+        let _ = ctx.run(Default::default(), |ctx| {
+            app.prepare_frame(ctx).unwrap();
+            app.frame(ctx, audio);
+        });
+        let ready = app.loader.preview(app.link.revision, app.selected);
+        if let Some(status) = app.preview.status().filter(|_| ready.is_some()) {
+            return status;
+        }
+        assert!(start.elapsed() < Duration::from_secs(20), "no music");
+        thread::sleep(Duration::from_millis(2));
+    }
+}
+fn pause(app: &mut App, audio: &mut Audio) {
+    let key = (app.link.revision, app.selected);
+    let toggle = Some(ritsu_client::Transport::Toggle);
+    app.preview.tick(audio, &app.loader, key, toggle).unwrap();
+}
+
+#[test]
+#[ignore = "requires an available physical output"]
+fn a_paused_song_stays_paused_with_another_profile() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut app = app(tmp.path());
+    let (ctx, mut audio) = (Context::default(), Audio::default());
+    assert!(!hear(&mut app, &ctx, &mut audio).2);
+    pause(&mut app, &mut audio);
+    assert!(hear(&mut app, &ctx, &mut audio).2);
+    // Each profile has its own copy of the bundled maps: it is another file.
+    let two = Ask::Create(Kind::Normal, "Two".into());
+    ask(&mut app, two, &mut audio);
+    assert!(hear(&mut app, &ctx, &mut audio).2, "it started again");
+    // What plays goes on.
+    pause(&mut app, &mut audio);
+    ask(
+        &mut app,
+        Ask::Create(Kind::Normal, "Three".into()),
+        &mut audio,
+    );
+    assert!(!hear(&mut app, &ctx, &mut audio).2);
+}
+
+#[test]
+#[ignore = "requires an available physical output"]
+fn the_song_goes_on_when_both_profiles_have_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let first = linked(tmp.path());
+    let mut app = App::new(first, None).unwrap();
+    app.init_profiles();
+    let (ctx, mut audio) = (Context::default(), Audio::default());
+    hear(&mut app, &ctx, &mut audio);
+    pause(&mut app, &mut audio);
+    let (before, ..) = hear(&mut app, &ctx, &mut audio);
+    ask(
+        &mut app,
+        Ask::Create(Kind::Normal, "Two".into()),
+        &mut audio,
+    );
+    let (after, _, paused) = hear(&mut app, &ctx, &mut audio);
+    assert!(paused, "it started again");
+    assert!((after - before).abs() < 0.01, "{before} then {after}");
+}

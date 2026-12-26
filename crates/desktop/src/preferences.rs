@@ -311,6 +311,10 @@ impl App {
         settings::apply(&next.settings, audio);
         next.volume.panel = std::mem::take(&mut self.volume.panel);
         next.keep_guides(self);
+        if !keep_selection {
+            next.preview = std::mem::take(&mut self.preview);
+            next.preview.follow(next.link.revision);
+        }
         if !keep_selection && self.ui.profile_open() {
             next.ui.follow_profile_page(&mut self.ui);
         }
