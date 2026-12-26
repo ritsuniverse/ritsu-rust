@@ -11,7 +11,7 @@ use ritsu_contracts::{
 use ritsu_framework::ui::spot;
 use std::path::PathBuf;
 
-const STAGES: [Stage; 21] = [
+const STAGES: [Stage; 23] = [
     ("installed", 5000),
     ("collection", 1200),
     ("several", 900),
@@ -22,6 +22,8 @@ const STAGES: [Stage; 21] = [
     ("rename", 700),
     ("smart", 900),
     ("conditions", 900),
+    ("conditions-add", 700),
+    ("conditions-set", 700),
     ("compact", 900),
     ("cards", 1200),
     ("under", 1200),
@@ -202,13 +204,23 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 app.ui.open_collection(smart, None);
             }
             "conditions" => {
-                let query = "mod=HR acc>=97 misses<5 stars>=4".into();
+                let query = "mod=HR acc>=97 misses<=4 | stars>=2 stars<=6 mapper!=nora".into();
                 let revision = app.browser_revision();
                 app.collections
                     .edit(&app.lib, revision, Edit::SetQuery(smart, query))?;
                 let name = ritsu_lang::tr("lib.edit_rule");
                 let edit = place(ctx, ("library-act", name))?;
                 click(ctx, edit, PointerButton::Primary);
+            }
+            "conditions-add" => {
+                let plus = place(ctx, ("library-rule-add", 1_usize))?;
+                click(ctx, plus, PointerButton::Primary);
+            }
+            "conditions-set" => {
+                send(app, ctx, audio, escape());
+                send(app, ctx, audio, vec![]);
+                let stars = place(ctx, ("library-rule", 1_usize, 0_usize))?;
+                click(ctx, stars, PointerButton::Primary);
             }
             "compact" => {
                 app.settings.library.rows = Rows::Compact;

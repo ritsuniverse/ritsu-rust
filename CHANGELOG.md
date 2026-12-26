@@ -11,7 +11,7 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 ### Added
 
 - **Library** (**L**) shows your installed beatmaps and your collections in one place, as a comfortable list, a compact list or cards. Collections hold folders and subfolders. Drag a beatmap onto a collection, a folder or the queue, select several with **Ctrl** or **Shift**, and undo with **Ctrl+Z**.
-- **Smart collections** fill themselves from conditions that you combine: mods, accuracy, misses, grade, PP earned, last played, star rating, status, title and more. For example Hard Rock, at least 97 % and fewer than 5 misses, on the same play. Ask for all of the conditions or at least one.
+- **Smart collections** fill themselves from conditions that you combine: mods, accuracy, misses, grade, PP earned, last played, star rating, status, title and more. For example Hard Rock, at least 97 % and at most 4 misses, on the same play. Conditions are buttons in blocks: everything in a block has to be met, and one block is enough. The list follows each change and shows the play that matches.
 - The search of Song Select and Library understands `mod`, `acc`, `misses`, `grade`, `combo`, `playpp` and `plays`, and `|` between two searches when one is enough.
 - **Get beatmaps** (**Ctrl+B**) searches Torii and hinai without an account, plays extracts, and can put downloads straight into a collection.
 - **Guides** for each finished screen, on the first visit, with **F7** or with the **?** button. They can be turned off.

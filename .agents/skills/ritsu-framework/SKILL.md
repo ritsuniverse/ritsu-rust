@@ -5,7 +5,7 @@ description: Concevoir, implémenter ou revoir des composants visuels dans Ritsu
 
 # Ritsu Framework
 
-Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guide [ritsu-ui](../../../../ritsu/skills/ritsu-ui/SKILL.md) du dépôt C# voisin fournit les références approuvées. Traduire leur comportement avec les primitives Rust ci-dessous. Si le dépôt voisin manque, utiliser les captures fournies et signaler les choix visuels à valider.
+Depuis la racine Cargo, repérer l’écran voisin et lire son appelant. Le guide [ritsu-ui](../ritsu-ui/SKILL.md) fournit les références approuvées. Dessiner leur comportement avec les primitives Rust ci-dessous.
 
 Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 4.0](references/ecran-4.0.md) : rangement des fichiers, exemple complet, branchement, pièges et captures, icônes, notifications, d’après le menu principal, la barre du haut et Song Select validés.
 
@@ -29,6 +29,7 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Données d’une partie : essais, pauses, erreurs, clics | [run](../../../crates/contracts/src/run.rs), [review](../../../crates/core/src/review.rs) | [Analyse](../../../crates/client/src/results/analysis.rs), [desktop](../../../crates/desktop/src/run.rs) |
 | Forme et texte inclinés d’un angle | [turned](../../../crates/framework/src/ui/label.rs) | [Rangs](../../../crates/client/src/results/ring.rs) |
 | Menu d’actions au clic droit | [kit::Menu, Entry](../../../crates/framework/src/ui/kit/menu.rs) | [Cartes du menu](../../../crates/client/src/menu.rs) |
+| Petit panneau sous le bouton qui l’ouvre | [kit::Bubble](../../../crates/framework/src/ui/kit/bubble.rs) | [Conditions](../../../crates/client/src/shelf/rule.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
 | Volumes, sourdines, fondus et filtres de la musique | [mixer](../../../crates/framework/src/mixer.rs), [shape](../../../crates/framework/src/shape.rs) | [Cadrans](../../../crates/client/src/volume.rs), [desktop](../../../crates/desktop/src/volume.rs) |
 | Sons de l’interface | [cue](../../../crates/framework/src/ui/cue.rs), [voices](../../../crates/framework/src/voices.rs) | [Écrans](../../../crates/client/src/cues.rs), [desktop](../../../crates/desktop/src/volume.rs) |

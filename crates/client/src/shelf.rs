@@ -75,11 +75,14 @@ struct Facts<'a> {
     undo: bool,
     linked: bool,
     busy: bool,
+    /// A smart collection whose conditions are being changed, as it would be.
+    live: Option<&'a Row>,
 }
 
 impl Facts<'_> {
     fn node(&self, id: u64) -> Option<&Row> {
-        self.nodes.iter().find(|row| row.id == id)
+        let live = self.live.filter(|row| row.id == id);
+        live.or_else(|| self.nodes.iter().find(|row| row.id == id))
     }
     /// "Collection › Folder", up to the one asked.
     fn path(&self, node: &Row) -> String {
@@ -135,6 +138,15 @@ struct Stamp {
     sort: Sort,
     reverse: bool,
     deep: bool,
+    /// The conditions being changed.
+    rule: Option<String>,
+}
+
+/// The play that put a difficulty in a smart collection.
+struct Reason {
+    mods: String,
+    accuracy: f64,
+    misses: u32,
 }
 
 pub(crate) struct Shelf {
@@ -164,6 +176,10 @@ pub(crate) struct Shelf {
     naming: Option<Naming>,
     /// The conditions of a smart collection, being changed.
     rule: Option<rule::Rule>,
+    /// Conditions to save although the player went elsewhere.
+    kept: Option<Edit>,
+    /// Why the difficulties of a smart collection are there.
+    why: HashMap<usize, Reason>,
     /// Names the collection that desktop is about to create.
     christen: bool,
     said: Option<String>,
@@ -213,6 +229,8 @@ impl Default for Shelf {
             folded: BTreeSet::new(),
             naming: None,
             rule: None,
+            kept: None,
+            why: HashMap::new(),
             christen: false,
             said: None,
             menu: None,
@@ -245,6 +263,8 @@ impl Shelf {
             self.last = place;
             self.shop.ear = None;
         }
+        let kept = self.rule.as_ref().and_then(rule::Rule::kept);
+        self.kept = kept.or(self.kept.take());
         self.place = place;
         self.open = true;
         self.text.clear();
@@ -259,6 +279,9 @@ impl Shelf {
     }
     /// The collection or the folder on the screen.
     pub(crate) fn node(&self) -> Option<u64> {
+        if let Some(rule) = &self.rule {
+            return Some(rule.node);
+        }
         match self.place {
             Place::Node(id) => Some(id),
             _ => None,
@@ -372,9 +395,6 @@ impl Shelf {
         revision: u64,
         now: f64,
     ) {
-        if let Some(rule) = &mut self.rule {
-            rule.count(facts, index);
-        }
         let stamp = Stamp {
             place: self.place,
             revision: revision as u32,
@@ -385,6 +405,7 @@ impl Shelf {
             sort: self.sort,
             reverse: self.reverse,
             deep: self.deep,
+            rule: facts.live.and_then(|live| live.query.clone()),
         };
         let library = |s: &Stamp| (s.revision, s.maps, s.mode, s.generation);
         let same = self.stamp.as_ref() == Some(&stamp);
@@ -411,6 +432,12 @@ impl Shelf {
             };
             self.list = items::list(facts.maps, &self.sets, &query);
             self.picked.keep(&self.list);
+            let query = node.and_then(|node| node.query.as_deref());
+            let query = query.filter(|query| !query.is_empty());
+            let why = query.map(|query| index.why(facts.maps, query));
+            let why = why.into_iter().flatten();
+            let why = why.filter_map(|(row, play)| Some((row, Reason::of(play?))));
+            self.why = why.collect();
         }
         self.stamp = Some(stamp);
         self.values = revision;
@@ -429,6 +456,26 @@ impl Shelf {
             self.picked.clear();
         }
         self.picked.keep(&self.list);
+    }
+}
+
+impl Reason {
+    fn of(play: &ritsu_contracts::song_select::Score) -> Self {
+        Self {
+            mods: if play.mods.is_empty() {
+                "NM".into()
+            } else {
+                play.mods.join(" ")
+            },
+            accuracy: play.accuracy,
+            misses: play.misses,
+        }
+    }
+    fn said(&self) -> String {
+        let accuracy = format!("{:.2}", self.accuracy);
+        let text = count("rule.played_with", self.misses as usize);
+        let text = text.replace("{mods}", &self.mods);
+        text.replace("{acc}", &accuracy)
     }
 }
 
@@ -661,6 +708,9 @@ impl Client {
             .update(view.maps, view.library_revision, &self.search);
         let mut shelf = std::mem::take(&mut self.shelf);
         let running = self.catalogue.running();
+        let index = &self.search_index;
+        let live = shelf.rule.as_mut();
+        let live = live.map(|rule| rule.live(view.maps, &index.named, index));
         let facts = Facts {
             maps: view.maps,
             nodes: &self.search_index.named,
@@ -672,6 +722,7 @@ impl Client {
             undo: shelf.undo,
             linked: view.lazer_linked.is_some(),
             busy: view.lazer_busy,
+            live: live.as_deref(),
         };
         let now = ctx.input(|i| i.time);
         shelf.covers.poll(ctx, view.library_revision as u32);
@@ -838,6 +889,7 @@ impl Client {
             undo: shelf.undo,
             linked: false,
             busy: view.lazer_busy,
+            live: None,
         };
         let ask = shelf.menus(ui, u, &facts);
         self.shelf = shelf;
@@ -897,7 +949,9 @@ impl Shelf {
         let typing = std::mem::replace(&mut self.typing, ctx.wants_keyboard_input());
         let busy = covered || typing || self.typing || Menu::is_open(ctx) || Select::is_open(ctx);
         let key = !busy && escape(ctx, Id::new("library"));
-        std::mem::take(&mut self.gone) || key
+        let gone = std::mem::take(&mut self.gone) || key;
+        // Back first leaves the conditions as they were.
+        !(gone && self.rule.take().is_some()) && gone
     }
 
     fn show(&mut self, ui: &mut Ui, facts: &Facts<'_>, covered: bool, over: bool) -> Option<Ask> {
@@ -913,6 +967,11 @@ impl Shelf {
         let at = ctx.input(|i| i.pointer.hover_pos());
         let scrolls = |at: Pos2| {
             at.y > frame.rows.top() && at.y < frame.rows.bottom() && at.y > self.head_end
+                || self
+                    .rule
+                    .as_ref()
+                    .and_then(|rule| rule.scrolls)
+                    .is_some_and(|view| view.contains(at))
         };
         if free && !over && wheel_now(&ctx).is_none() && at.is_some_and(|at| !scrolls(at)) {
             let_wheel_set_volume(&ctx, Wheel::Volume);
@@ -939,7 +998,12 @@ impl Shelf {
             ask = self.keys(&ctx, facts).or(ask);
         }
         ask = self.drop(ui, u, facts, over).or(ask);
-        self.menus(ui, u, facts).or(ask)
+        let ask = self.menus(ui, u, facts).or(ask);
+        if ask.is_some() {
+            return ask;
+        }
+        let kept = self.kept.take()?;
+        Some(Ask::Edit(kept, String::new()))
     }
 
     fn foot(&mut self, ui: &Ui, screen: Rect, u: f32, facts: &Facts<'_>) -> Option<Ask> {
@@ -1050,6 +1114,10 @@ impl Shelf {
     }
 
     fn rename(&mut self, node: u64) {
+        // A new smart collection is named once it is there.
+        if node == 0 {
+            return;
+        }
         self.naming = Some(Naming {
             node,
             text: String::new(),

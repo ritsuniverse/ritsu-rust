@@ -20,10 +20,15 @@ pub(super) struct Format<'a> {
     pub max: f64,
     pub decimals: usize,
     pub suffix: &'a str,
+    /// Seconds, shown and typed as minutes too: "1:30".
+    pub clock: bool,
 }
 
 impl Format<'_> {
     pub fn show(&self, value: f64) -> String {
+        if self.clock {
+            return self.bare(value);
+        }
         let text = format!("{:.*}{}", self.decimals, value, self.suffix);
         // "-0.0" reads as a mistake.
         let zero = text.trim_start_matches(['-', '0', '.']).len() == self.suffix.len();
@@ -35,6 +40,10 @@ impl Format<'_> {
     }
 
     fn bare(&self, value: f64) -> String {
+        if self.clock {
+            let seconds = value.round().max(0.) as u64;
+            return format!("{}:{:02}", seconds / 60, seconds % 60);
+        }
         let text = format!("{:.*}", self.decimals, value);
         let text = if text.contains('.') {
             text.trim_end_matches('0').trim_end_matches('.')
@@ -54,10 +63,18 @@ impl Format<'_> {
             .filter(|c| !c.is_whitespace())
             .map(|c| if c == ',' { '.' } else { c })
             .collect();
-        let value = (1..=text.len())
-            .rev()
-            .find_map(|end| text.get(..end)?.parse::<f64>().ok())
-            .filter(|v| v.is_finite())?;
+        let read = |text: &str| {
+            (1..=text.len())
+                .rev()
+                .find_map(|end| text.get(..end)?.parse::<f64>().ok())
+        };
+        let value = match text.split_once(':').filter(|_| self.clock) {
+            Some((minutes, seconds)) => {
+                read(minutes).unwrap_or(0.) * 60. + read(seconds).unwrap_or(0.)
+            }
+            None => read(&text)?,
+        };
+        let value = Some(value).filter(|v| v.is_finite())?;
         let unit = 10_f64.powi(self.decimals as i32);
         // 1.005 is stored slightly below 1.005: round what was typed.
         let rounded = (value * unit * (1. + 1e-12)).round() / unit;
@@ -90,7 +107,7 @@ impl Entry {
         let typed: String = typed
             .chars()
             .map(|c| if c == '\u{2212}' { '-' } else { c })
-            .filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+'))
+            .filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ':'))
             .collect();
         let range = self.selection();
         let room = LENGTH - (self.text.len() - range.len()).min(LENGTH);

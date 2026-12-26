@@ -9,13 +9,13 @@
 - `collections.json` gagne des champs : une version plus ancienne de Ritsu Rust refuse alors le fichier.
 - Catalogue : recherche, couvertures et extraits demandés seulement quand cet écran est ouvert, chacun à part des téléchargements. Automatique essaie Torii puis hinai, et l’inverse pendant deux minutes après un échec.
 - Écarts avec la démo, dus aux serveurs : « Approved » n’existe pas en filtre, « Qualified » prend sa place. « Beatmaps de Torii » et « Beatmaps par IA » n’agissent que sur Torii. Sur hinai, « Avec classement » est trié après réception, une page peut donc être plus courte.
-- Collections intelligentes par conditions, avec le mode de jeu affiché et les parties du profil en cours. Enregistrées comme une recherche : une ancienne collection s’ouvre telle quelle. Le panneau à listes déroulantes est provisoire, sa forme en boutons se choisit dans la démo (`comparer-conditions.html`).
+- Collections intelligentes par conditions, avec le mode de jeu affiché et les parties du profil en cours. Enregistrées comme une recherche : une ancienne collection s’ouvre telle quelle. Panneau en blocs de boutons, forme choisie par Nathan dans la démo (`comparer-conditions.html`), avec la liste qui suit chaque changement. « Dernière partie » plus ancienne qu’un nombre de jours garde aussi les maps jamais jouées, comme la recherche.
 - Boutons du bas : mêmes mesures sur tous les écrans, celles de Song Select.
 - La coche « déjà installée » compare le numéro du set, puis titre, artiste et créateur, avec la bibliothèque du mode affiché seulement.
 - La file s’ouvre aussi par-dessus Library et ajoute la difficulté sélectionnée ici. L’import de fichiers reste dans Réglages › Bibliothèque.
 - Guides de Library et de Get beatmaps. Réglages dans Écrans › Bibliothèque : liste, étoiles, groupement, détails, catalogue.
 - Captures avec `--self-test-library` (catalogue simulé, sans réseau) et `--self-test-guides` : Vulkan 1920 × 1080 en anglais, 1024 × 768 en français, DX11 1920 × 1080, comparées à la démo. Recherche, page suivante et couverture vérifiées sur les deux vrais serveurs par `live_search`. Téléchargement réel et essai à la main : par Nathan.
-- 1132 tests réussis, 19 ignorés, Clippy strict et format validés, avec les ajouts de Codex (Twitch, installateur) présents dans le dossier.
+- 1139 tests réussis, 19 ignorés, Clippy strict et format validés, avec les ajouts de Codex (Twitch, installateur) présents dans le dossier.
 
 ## 4.4 bis · Guides · 26 décembre 2026
 

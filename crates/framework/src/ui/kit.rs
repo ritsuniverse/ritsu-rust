@@ -1,6 +1,7 @@
 //! Ritsu 4.0 controls. The caller gives a rectangle and the grid unit, the
 //! control draws itself and reports what changed. Every one works with the
 //! pointer and the keyboard, and none knows about the game.
+mod bubble;
 mod button;
 mod choice;
 mod field;
@@ -13,6 +14,7 @@ mod slider;
 mod switch;
 mod tip;
 
+pub use bubble::Bubble;
 pub use button::{Button, Kind};
 pub use choice::Choice;
 pub use field::Field;

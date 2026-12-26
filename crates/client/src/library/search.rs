@@ -187,6 +187,18 @@ impl SearchIndex {
         let found = |(map, (row, key))| terms.accepts(map, key, mode, self.played(row));
         maps.iter().zip(keys).map(found).collect()
     }
+    /// Those a smart collection holds, with the play that put them there.
+    pub(crate) fn why(&self, maps: &[MapInfo], query: &str) -> HashMap<usize, Option<&Score>> {
+        let query = query.to_lowercase();
+        let terms = parse(&query);
+        let mode = self.mode_filter.ruleset();
+        let keys = self.metadata.iter().enumerate();
+        let met = |(map, (row, key))| {
+            let found = terms.meets(map, key, mode, self.played(row))?;
+            Some((row, found))
+        };
+        maps.iter().zip(keys).filter_map(met).collect()
+    }
     fn played(&self, row: usize) -> &[Score] {
         self.plays.get(&row).map_or(&[], Vec::as_slice)
     }
@@ -446,10 +458,26 @@ struct Query<'a>(Vec<Vec<Term<'a>>>);
 impl Query<'_> {
     /// The terms about a play have to be met by a single one.
     fn accepts(&self, m: &MapInfo, k: &Metadata, mode: Ruleset, plays: &[Score]) -> bool {
-        self.0.iter().any(|group| {
+        self.meets(m, k, mode, plays).is_some()
+    }
+    /// The same, with the play that made it so when there is one.
+    fn meets<'p>(
+        &self,
+        m: &MapInfo,
+        k: &Metadata,
+        mode: Ruleset,
+        plays: &'p [Score],
+    ) -> Option<Option<&'p Score>> {
+        self.0.iter().find_map(|group| {
             let (mine, map): (Vec<_>, Vec<_>) = group.iter().partition(|t| t.about_a_play());
-            map.iter().all(|t| t.accepts(m, k, mode, plays.len()))
-                && (mine.is_empty() || plays.iter().any(|p| mine.iter().all(|t| t.met_by(p))))
+            if !map.iter().all(|t| t.accepts(m, k, mode, plays.len())) {
+                return None;
+            }
+            if mine.is_empty() {
+                return Some(None);
+            }
+            let met = plays.iter().find(|p| mine.iter().all(|t| t.met_by(p)));
+            met.map(Some)
         })
     }
 }
@@ -502,7 +530,10 @@ impl Term<'_> {
     fn met_by(&self, play: &Score) -> bool {
         match *self {
             Self::Mod(code, negate) => has_mod(play, code) != negate,
-            Self::Grade(grade, negate) => play.grade.eq_ignore_ascii_case(grade) != negate,
+            Self::Grade(grades, negate) => {
+                let mut all = grades.split(',');
+                all.any(|grade| play.grade.eq_ignore_ascii_case(grade)) != negate
+            }
             Self::Number(key, op, rhs) => {
                 let lhs = match key {
                     "acc" => play.accuracy,
@@ -532,7 +563,7 @@ impl Term<'_> {
             Self::Mode(target, negate) => (mode == target) != negate,
             Self::Status(needle, negate) => {
                 crate::status::label(m.catalogue.status)
-                    .is_some_and(|s| s.eq_ignore_ascii_case(needle))
+                    .is_some_and(|s| needle.split(',').any(|n| s.eq_ignore_ascii_case(n)))
                     != negate
             }
             Self::Text(field, needle, negate) => {
@@ -879,6 +910,11 @@ fn a_smart_collection_looks_at_one_play_at_a_time() {
     assert_eq!(found("mod!=hr"), [true, true, false]);
     assert_eq!(found("mod=nm accuracy<95%"), [true, false, false]);
     assert_eq!(found("plays=0"), [false, false, true]);
+    assert_eq!(found("grade=s,a mod=nm"), [true, false, false]);
+    let why = index.why(&maps, rule);
+    assert_eq!(why.len(), 1);
+    assert_eq!(why[&0].unwrap().misses, 3);
+    assert_eq!(index.why(&maps, "title:new")[&2], None);
     assert_eq!(
         found("title:new | playpp>=200 title:good"),
         [true, false, true]

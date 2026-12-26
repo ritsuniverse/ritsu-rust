@@ -31,6 +31,7 @@ fn typed_numbers_are_read_rounded_and_limited() {
         max: 152.,
         decimals: 2,
         suffix: " mm",
+        clock: false,
     };
     for (text, value) in [
         ("76,25", Some(76.25)),
@@ -836,4 +837,53 @@ fn a_searched_list_shows_what_matches() {
     hands.frame(vec![], &mut run);
     assert!(!Select::is_open(&hands.ctx));
     assert!(hands.key(Key::Escape, &mut run).1);
+}
+
+#[test]
+fn a_bubble_closes_with_escape_or_a_press_elsewhere() {
+    let anchor = Rect::from_min_size(pos2(100., 100.), vec2(80., 30.));
+    let shown = |ui: &egui::Ui| {
+        let mut place = Rect::NOTHING;
+        let close = Bubble::show(
+            ui.ctx(),
+            Id::new("bubble"),
+            anchor,
+            vec2(300., 120.),
+            10.,
+            |_, rect| place = rect,
+        );
+        (close, place)
+    };
+    let mut hands = Hands::new();
+    let (close, place) = hands.frame(vec![], shown);
+    assert!(!close && place.top() > anchor.bottom());
+    let press = |hands: &mut Hands, at| {
+        let events = hands.point(at);
+        hands.frame(events, shown);
+        let events = hands.button(true, egui::PointerButton::Primary);
+        let close = hands.frame(events, shown).0;
+        let events = hands.button(false, egui::PointerButton::Primary);
+        hands.frame(events, shown);
+        close
+    };
+    assert!(!press(&mut hands, place.center()));
+    assert!(!press(&mut hands, anchor.center()));
+    assert!(press(&mut hands, pos2(900., 600.)));
+    assert!(hands.key(Key::Escape, shown).0);
+}
+
+#[test]
+fn a_length_is_shown_and_typed_in_minutes() {
+    let format = Format {
+        min: 0.,
+        max: 600.,
+        decimals: 0,
+        suffix: "",
+        clock: true,
+    };
+    assert_eq!(format.show(95.), "1:35");
+    for (text, value) in [("1:30", 90.), ("90", 90.), (":45", 45.), ("99:00", 600.)] {
+        assert_eq!(format.parse(text), Some(value), "{text}");
+    }
+    assert_eq!(format.parse("soon"), None);
 }

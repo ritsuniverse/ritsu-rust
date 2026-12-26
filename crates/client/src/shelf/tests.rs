@@ -494,74 +494,149 @@ fn a_missing_difficulty_can_be_forgotten() {
     assert!(matches!(p.edit(), Edit::Forget(1)));
 }
 
+impl Player {
+    /// Two plays with Hard Rock, one of them clean, and one without.
+    fn plays(&mut self) {
+        let play = |mods: &[&str], accuracy, misses| ritsu_contracts::song_select::Score {
+            own: true,
+            accuracy,
+            misses,
+            mods: mods.iter().map(|m| (*m).into()).collect(),
+            ..Default::default()
+        };
+        self.client.set_plays(HashMap::from([
+            (1, vec![play(&["HR"], 98.2, 3)]),
+            (3, vec![play(&["HR"], 90., 9), play(&[], 99., 0)]),
+        ]));
+        self.frame(vec![]);
+    }
+    fn new_smart(&mut self) {
+        let plus = self.answer(Id::new("library-new"));
+        self.click_at(plus, PointerButton::Secondary);
+        self.frame(vec![]);
+        self.click("New smart collection");
+        self.frame(vec![]);
+    }
+    fn chip(&self, block: usize, at: usize) -> Pos2 {
+        self.answer(Id::new(("library-rule", block, at)))
+    }
+}
+
 #[test]
 fn a_smart_collection_changes_its_conditions() {
     let mut p = Player::new();
     p.open("Easy ones");
-    assert!(p.says("Star rating < 3"));
+    assert!(p.says("Stars < 3"));
     p.click("Edit the conditions");
+    p.click_at(p.chip(0, 0), PointerButton::Primary);
     p.frame(vec![]);
-    assert!(p.says("2 difficulties"));
-    let value = p.answer(Id::new(("library-rule", 0_usize)).with("value"));
-    p.click_at(value, PointerButton::Primary);
-    p.key(Key::Backspace);
+    assert!(p.says("At least") && p.says("Remove"));
+    p.click("6");
     p.frame(vec![]);
-    assert!(p.says("Complete every condition"));
-    p.write("5");
+    // The list follows at once, and nothing is saved yet.
+    assert!(p.says("Stars < 6") && p.says("4 difficulties"));
+    assert!(p.asked.is_empty());
+    p.click("At least");
     p.frame(vec![]);
-    assert!(p.says("4 difficulties"));
-    p.click("Save");
-    assert!(matches!(p.edit(), Edit::SetQuery(4, rule) if rule == "stars<5"));
+    assert!(p.says("Stars ≥ 6") && p.says("1 difficulty"));
+    p.row("Beta");
+    p.click("Done");
+    assert!(matches!(p.edit(), Edit::SetQuery(4, rule) if rule == "stars>=6"));
 }
 
 #[test]
-fn a_new_smart_collection_combines_conditions() {
+fn blocks_combine_what_a_play_has_to_meet() {
     let mut p = Player::new();
-    let play = |mods: &[&str], accuracy| ritsu_contracts::song_select::Score {
-        own: true,
-        accuracy,
-        mods: mods.iter().map(|m| (*m).into()).collect(),
-        ..Default::default()
-    };
-    p.client.set_plays(HashMap::from([
-        (1, vec![play(&["HR"], 98.)]),
-        (3, vec![play(&["HR"], 90.)]),
-    ]));
-    let plus = p.answer(Id::new("library-new"));
-    p.click_at(plus, PointerButton::Secondary);
+    p.plays();
+    p.new_smart();
+    // The buttons are there at once.
+    assert!(p.says("On a single play") && p.says("0 difficulties"));
+    p.click("HR");
     p.frame(vec![]);
-    p.click("New smart collection");
-    p.frame(vec![]);
-    assert!(p.says("Complete every condition"));
-    let pick = |p: &mut Player, id: Id, name: &str| {
-        let at = p.answer(id);
-        p.click_at(at, PointerButton::Primary);
-        p.frame(vec![]);
-        p.write(name);
-        p.key(Key::Enter);
-        p.frame(vec![]);
-    };
-    pick(
-        &mut p,
-        Id::new(("library-rule", 0_usize)).with("field"),
-        "Mod",
+    assert!(p.says("2 difficulties") && p.says("HR · 98.20 % · 3 misses"));
+    p.click_at(
+        p.answer(Id::new(("library-rule-add", 0_usize))),
+        PointerButton::Primary,
     );
-    assert!(p.says("HR · Hard Rock") && p.says("2 difficulties"));
-    p.click("Add a condition");
     p.frame(vec![]);
-    let second = Id::new(("library-rule", 1_usize));
-    pick(&mut p, second.with("field"), "Accuracy");
-    assert!(p.says("by a single play"));
-    let value = p.answer(second.with("value"));
-    p.click_at(value, PointerButton::Primary);
-    p.write("97");
+    p.click("Accuracy");
     p.frame(vec![]);
-    assert!(p.says("1 difficulty"));
-    p.click("Save");
+    assert!(p.says("Accuracy ≥ 97 %") && p.says("1 difficulty"));
+    p.key(Key::Escape);
+    assert!(!p.says("At least"));
+    // Another block: one of them is enough.
+    p.click("or…");
+    p.frame(vec![]);
+    let hard_rock = p.answer(Id::new("library-rule-palette").with(5_usize));
+    p.click_at(hard_rock, PointerButton::Secondary);
+    p.frame(vec![]);
+    assert!(p.says("without HR") && p.says("2 difficulties"));
+    assert!(p.says("NM · 99.00 % · 0 misses"));
+    p.click("Done");
     let Edit::CreateSmart { query, .. } = p.edit() else {
         panic!("no new collection")
     };
-    assert_eq!(query, "mod=HR acc>=97");
+    assert_eq!(query, "mod=HR acc>=97 | mod!=HR");
+}
+
+#[test]
+fn a_button_of_a_condition_turns_it_or_takes_it_away() {
+    let mut p = Player::new();
+    p.plays();
+    p.new_smart();
+    p.click("HR");
+    p.frame(vec![]);
+    p.click_at(p.chip(0, 0), PointerButton::Primary);
+    assert!(p.says("without HR") && p.says("1 difficulty"));
+    p.click_at(p.chip(0, 0), PointerButton::Secondary);
+    p.frame(vec![]);
+    assert!(p.says("Nothing here yet") && p.says("0 difficulties"));
+    // Nothing to save, then Escape forgets it.
+    p.click("Done");
+    assert!(p.asked.is_empty() && p.says("Nothing here yet"));
+    p.key(Key::Escape);
+    p.frame(vec![]);
+    assert!(!p.says("Nothing here yet") && p.says("Installed"));
+}
+
+#[test]
+fn changes_are_kept_when_the_player_opens_another_list() {
+    let mut p = Player::new();
+    for cancel in [false, true] {
+        p.open("Easy ones");
+        p.click("Edit the conditions");
+        p.click_at(p.chip(0, 0), PointerButton::Primary);
+        p.frame(vec![]);
+        p.click("5");
+        p.frame(vec![]);
+        if cancel {
+            p.click("Cancel");
+        }
+        p.click("Aim");
+        p.frame(vec![]);
+        if cancel {
+            assert!(p.asked.is_empty());
+        } else {
+            assert!(matches!(p.edit(), Edit::SetQuery(4, rule) if rule == "stars<5"));
+        }
+    }
+}
+
+#[test]
+fn many_blocks_leave_room_for_the_list() {
+    let mut p = Player::new();
+    p.size = vec2(1024., 768.);
+    p.frame(vec![]);
+    p.frame(vec![]);
+    p.new_smart();
+    p.key(Key::Escape);
+    for _ in 0..5 {
+        p.click("or…");
+        p.key(Key::Escape);
+    }
+    p.frame(vec![]);
+    assert!(!p.says("or…"), "six at most");
+    assert!(p.place("Done").y < 0.75 * p.size.y);
 }
 
 #[test]

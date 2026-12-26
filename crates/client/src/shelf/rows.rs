@@ -675,18 +675,29 @@ impl Shelf {
         let title = Label::new(if tight { 1.5 } else { 1.65 } * u, TEXT).bold();
         let under = Label::new(1.4 * u, SECONDARY);
         let by = format!("{} · {}", info.artist, info.creator);
+        let reason = match item {
+            Item::Map(row) => self.why.get(&row).map(|play| format!(" · {}", play.said())),
+            _ => None,
+        };
+        let why = |at: Pos2, right: f32| {
+            if let Some(text) = &reason {
+                queue::line(p, at, right, under.ink(PINK), text);
+            }
+        };
         let version = |at: Pos2, right: f32| {
             let mut x = at.x;
             if let Some(version) = info.version {
                 x = queue::line(p, at, right, under.ink(TEXT).weight(600), version);
                 x = queue::line(p, pos2(x, at.y), right, under, " · ");
             }
-            queue::line(p, pos2(x, at.y), right, under, &by);
+            x = queue::line(p, pos2(x, at.y), right, under, &by);
+            why(pos2(x, at.y), right);
         };
         if grouped {
             let name = Label::new(1.55 * u, TEXT).weight(600);
             let end = queue::line(p, pos2(x, y), right - need, name, info.version?);
             chips(pos2(end + u, y), right);
+            why(pos2(end + need, y), right);
         } else if tight {
             let most = x + 0.6 * (right - x);
             let end = queue::line(p, pos2(x, y), most - need, title, info.title);

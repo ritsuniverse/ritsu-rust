@@ -166,6 +166,7 @@ pub struct Slider<'a> {
     usual: Option<f64>,
     word: Option<(f64, &'a str)>,
     within: Option<f32>,
+    clock: bool,
 }
 
 impl<'a> Slider<'a> {
@@ -184,6 +185,7 @@ impl<'a> Slider<'a> {
             usual: None,
             word: None,
             within: None,
+            clock: false,
         }
     }
 
@@ -222,12 +224,19 @@ impl<'a> Slider<'a> {
         self
     }
 
+    /// Seconds, shown and typed as "1:30".
+    pub const fn clock(mut self) -> Self {
+        self.clock = true;
+        self
+    }
+
     fn format(&self) -> Format<'a> {
         Format {
             min: self.scale.min * self.factor,
             max: self.scale.max * self.factor,
             decimals: self.decimals,
             suffix: self.suffix,
+            clock: self.clock,
         }
     }
 
@@ -466,6 +475,7 @@ impl<'a> Range<'a> {
             max: self.scale.max,
             decimals: self.decimals,
             suffix: "",
+            clock: false,
         };
         let text = |i: usize, value: f64| {
             if i == 1 && self.endless && value >= self.scale.max {

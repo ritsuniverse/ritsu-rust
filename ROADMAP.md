@@ -4,7 +4,7 @@ Where the Rust client stands and what comes next. What each version brought is i
 
 The current version is **0.4.5**. The first public release will be **0.5.0**. Each step below raises the last number.
 
-This roadmap takes over the one of the C# client, base `e38ee37b38`. An idea that comes from there says so when the Rust client does not have it yet.
+This is a separate client from the C# one, with its own versions and its own repository. Ideas that began there are listed here in the form they should take in this client.
 
 ## Principles
 
@@ -16,7 +16,7 @@ This roadmap takes over the one of the C# client, base `e38ee37b38`. An idea tha
 ## Shipped foundations
 
 - **Four game modes.** osu!, osu!taiko, osu!catch and osu!mania, with scores, replays and local profiles for each.
-- **Library.** Local folders, linked osu!lazer and osu!stable folders, file imports, nested collections with mods saved per difficulty, and smart collections made of conditions on your plays and beatmaps.
+- **Library.** Local folders, linked osu!lazer and osu!stable folders, file imports, nested collections with mods saved per difficulty, and smart collections filled by blocks of conditions on your plays and beatmaps.
 - **Beatmap catalogues.** Searches, extracts and downloads from Torii and hinai, without an account.
 - **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library and Get beatmaps. English and French.
 - **Guides.** One for each finished screen, on the first visit or with F7.
@@ -29,7 +29,7 @@ This roadmap takes over the one of the C# client, base `e38ee37b38`. An idea tha
 
 | Version | Step | State |
 | --- | --- | --- |
-| 0.4.5 | Library, collections, catalogue and their guides | Approved by Nathan on 2026-12-26, except the look of the smart collection conditions: three button layouts are being compared in the web preview |
+| 0.4.5 | Library, collections, catalogue and their guides | Approved by Nathan on 2026-12-26. The blocks of conditions, chosen in the web preview, are to be tried in game |
 | 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guides | Next |
 | 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Planned |
 | 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Planned |
@@ -45,12 +45,12 @@ Also expected by 0.5.0:
 
 ### To decide before the release
 
-- **The version number and where it is published.** The C# client already published `v0.5.0` to `v0.7.0` in the same GitHub repository. The Rust release needs another tag, another number or its own repository.
-- **Installer and updates.** A Windows x64 installer with signed updates is being prepared. Production signing, an upgrade from the public feed and recovery after an interruption remain to be checked. The portable archive stays available.
+- **Where it is published.** `v0.5.0` goes in this repository, `ritsuniverse/ritsu-rust`, which is private for now. Players can only download the game and its updates once the releases are public.
+- **Installer and updates.** A Windows x64 installer with signed updates is being prepared. Its address still points to the repository of the C# client. Production signing, an upgrade from the public feed and recovery after an interruption remain to be checked. The portable archive stays available.
 
 ## After 0.5.0
 
-Taken from the C# roadmap, in no fixed order.
+In no fixed order.
 
 ### Replay analysis and practice
 
@@ -62,7 +62,7 @@ Taken from the C# roadmap, in no fixed order.
 ### Mods
 
 - **osu!mania and osu!taiko.** Seeded note shuffle with jack limits and preserved chords, taps turned into short holds, and taiko colours that follow the rhythm.
-- **Directional Flicks**, unfinished in the C# client.
+- **Directional Flicks**.
 - Review each variant on real beatmaps.
 
 ### Skin Workshop
@@ -80,7 +80,6 @@ Taken from the C# roadmap, in no fixed order.
 
 - Beatmap updates checked against both catalogues.
 - Backup and restore of a whole profile, and of deleted beatmaps.
-- Smart collections with groups of conditions, if one list is not enough.
 
 ### Community
 
@@ -90,10 +89,10 @@ Taken from the C# roadmap, in no fixed order.
 
 ### Measures and platforms
 
-- **Performance.** Frame times, latency, memory and search delay on the same beatmaps and skins as the C# client. Compare two recordings and mark the spikes.
+- **Performance.** Frame times, latency, memory and search delay on the same beatmaps and skins from one version to the next. Compare two recordings and mark the spikes.
 - **tosu.** A Ritsu adaptation for stream counters, with its own protocol and checks.
 - **Linux and macOS.** Not started.
 
 ## Reference
 
-The C# client keeps [its own roadmap](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38b45aadd377b3f3dcade9ceedd066ae/ROADMAP.md), with the Torii, osu!lazer and framework revisions it follows. Retain the credits and licences of the original projects.
+The C# client has [its own roadmap](https://github.com/ritsuniverse/ritsu/blob/e38ee37b38b45aadd377b3f3dcade9ceedd066ae/ROADMAP.md), with the Torii, osu!lazer and framework revisions it follows. Retain the credits and licences of the original projects.

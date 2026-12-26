@@ -114,7 +114,8 @@ impl Shelf {
         );
         let mut ask = self.title(ui, bar, u, facts);
         let mut y = bar.bottom() + 0.9 * u;
-        if !self.get() {
+        let fresh = self.rule.as_ref().is_some_and(|rule| rule.node == 0);
+        if !self.get() && !fresh {
             let line = Rect::from_min_size(
                 pos2(area.left() + 0.4 * u, y),
                 vec2(area.width() - 0.8 * u, 3.2 * u),
@@ -210,7 +211,7 @@ impl Shelf {
                 } else {
                     String::new()
                 };
-                if let Some(rule) = &node.query {
+                if let Some(rule) = node.query.as_ref().filter(|rule| !rule.is_empty()) {
                     text += &format!(" · {}", library::rule::said(rule));
                 }
                 text
@@ -219,7 +220,7 @@ impl Shelf {
             None => String::new(),
         };
         queue::line(&p, pos2(x, y), right, info, &format!("{count}{more}"));
-        if let Some(node) = node {
+        if let Some(node) = node.filter(|node| node.id != 0) {
             if hit.response.double_clicked() {
                 self.rename(node.id);
             }
@@ -320,7 +321,13 @@ impl Shelf {
         let width = deed_width(ui.ctx(), u, name);
         let start = pos2((line.right() - width).max(x), line.center().y);
         let id = Id::new("library-delete");
-        let (hit, _) = deed(ui, id, start, u, drawing::TRASH, name, DANGER, "");
+        // Its picture alone when the others leave no room for the word.
+        let hit = if x + width > line.right() {
+            let at = pos2(line.right() - 1.5 * u, line.center().y);
+            queue::icon(ui, id, at, u, drawing::TRASH, DANGER, name).clicked
+        } else {
+            deed(ui, id, start, u, drawing::TRASH, name, DANGER, "").0
+        };
         if hit {
             ask = self
                 .delete(ui.ctx(), facts, node, start + vec2(0., 1.8 * u))

@@ -36,7 +36,7 @@ pub enum Edit {
 }
 
 /// Immutable projection of one profile onto the active library.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Row {
     pub id: u64,
     pub parent: Option<u64>,
