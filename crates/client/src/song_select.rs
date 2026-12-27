@@ -12,7 +12,12 @@ use crate::select_skin::Part;
 use controls::Icon;
 pub(crate) use geometry::{frames, narrow, placed, unit};
 use ritsu_contracts::interface::{Preset, Slot};
-use ritsu_framework::ui::cue::{self, Cue};
+use ritsu_contracts::song_select::{Look, Score, ScoreSort};
+use ritsu_framework::ui::{
+    cue::{self, Cue},
+    kit::Scroll,
+};
+use ritsu_lang::tr;
 /// Height of the beatmap's information with its graph, in units.
 pub(crate) const OPEN: geometry::Heights = geometry::Heights {
     info: 38.95,
@@ -25,7 +30,6 @@ pub(super) struct State {
     last: Option<usize>,
     muted: bool,
     pub(crate) details: bool,
-    pub(super) all_profiles: bool,
     modes: bool,
     options: bool,
     pub(super) mods_open: bool,
@@ -130,17 +134,15 @@ impl Client {
             .mode_filter
             .apply_default(view.settings.show_converted);
         self.search_index.pp_step = view.settings.song_select.pp_step;
-        let standard = self.mode.ruleset == Ruleset::Osu;
         let modes_were_open = self.song.modes;
         let stable = view.settings.interface.preset() == Preset::Stable;
-        let close_mode_mods =
-            stable && !standard && self.song.mods_open && shortcuts::Command::Mods.once(ctx);
-        let covered = self.settings_open()
-            || self.data_source.open
-            || self.song.modes
-            || self.song.options
-            || stable && self.song.mods_open;
-        if stable {
+        let covered =
+            self.settings_open() || self.data_source.open || self.song.modes || self.song.options;
+        if stable && self.song.mods_open {
+            // The same mods as in the other sets.
+            self.mods_alone(ctx, view, action, covered);
+        } else if stable {
+            self.mods.leave();
             self.stable(ctx, view, action, covered);
         } else {
             self.modern(ctx, view, action, covered);
@@ -152,9 +154,7 @@ impl Client {
             if modes_were_open {
                 self.mode_picker(ctx, view, action);
             }
-        } else if close_mode_mods {
-            self.song.mods_open = false;
-        } else if self.song.modal() && (stable || self.song.options) {
+        } else if self.song.options {
             self.dialog(ctx, view, action);
         }
         if self.data_source.open {
@@ -822,23 +822,6 @@ impl Client {
     }
     fn dialog(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         let standard = self.mode.ruleset == Ruleset::Osu;
-        if self.song.mods_open {
-            if !standard {
-                self.song.mods_open = self.mode.picker(ctx, action);
-                return;
-            }
-            if let Some(result) = self.picker.show(
-                ctx,
-                view.config,
-                &self.presets,
-                self.preset_status.as_deref(),
-            ) {
-                self.song.mods_open = matches!(result, Action::Preset(_));
-                self.preset_status = None;
-                *action = result;
-            }
-            return;
-        }
         let response = egui::Modal::new(egui::Id::new("song-options")).show(ctx, |ui| {
             ui.set_width(310.);
             {
@@ -1037,7 +1020,6 @@ impl Client {
         });
         if response.should_close() || !matches!(action, Action::None) {
             self.song.options = false;
-            self.song.mods_open = false;
         }
     }
 
@@ -1096,7 +1078,8 @@ impl Client {
         }
     }
 
-    fn score_selector(&mut self, ui: &mut Ui, strip: Rect, selected: usize) -> bool {
+    /// Whose scores, in which order, and with which mods.
+    fn score_selector(&self, ui: &mut Ui, strip: Rect, look: &Look, action: &mut Action) {
         let response = ui
             .interact(strip, ui.id().with("score-scope"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -1104,67 +1087,49 @@ impl Client {
         if response.clicked() {
             ui.memory_mut(|m| m.toggle_popup(id));
         }
-        egui::popup_below_widget(
-            ui,
-            id,
-            &response,
-            egui::PopupCloseBehavior::CloseOnClick,
-            |ui| {
-                for (all, name) in [(false, "Current profile"), (true, "All profiles")] {
-                    if ui
-                        .selectable_label(self.song.all_profiles == all, name)
-                        .clicked()
-                    {
-                        self.song.all_profiles = all;
-                        self.song.details = false;
-                        if all {
-                            self.request_song_scores();
-                        }
-                    }
+        let mut next = *look;
+        let close = egui::PopupCloseBehavior::CloseOnClick;
+        egui::popup_below_widget(ui, id, &response, close, |ui| {
+            for (all, name) in [
+                (false, tr("select.current_profile")),
+                (true, tr("select.all_profiles")),
+            ] {
+                if ui
+                    .selectable_label(look.all_profiles == all, name)
+                    .clicked()
+                {
+                    next.all_profiles = all;
                 }
-                ui.add_enabled(false, egui::Button::new("Global"))
-                    .on_disabled_hover_text("Online rankings are unavailable in local play.");
-            },
-        );
-        if !self.song.all_profiles || self.song.details {
-            return false;
+            }
+            ui.separator();
+            if ui
+                .selectable_label(look.same_mods, tr("select.same_mods"))
+                .clicked()
+            {
+                next.same_mods = !look.same_mods;
+            }
+            ui.separator();
+            for sort in ScoreSort::ALL {
+                let name = stats::sort_name(sort);
+                if ui.selectable_label(look.sort == sort, name).clicked() {
+                    next.reversed = look.sort == sort && !look.reversed;
+                    next.sort = sort;
+                }
+            }
+        });
+        if next != *look {
+            *action = Action::SongSelect(next);
         }
-        let panel = ui.max_rect().with_min_y(strip.bottom() + 5.);
-        if panel.is_positive() {
-            ui.painter()
-                .rect_filled(panel, 5., Color32::from_black_alpha(170));
-            self.show_song_scores(&mut region(ui, "all-scores", panel.shrink(5.)), selected);
-        }
-        true
     }
     fn ranking(&mut self, ui: &mut Ui, view: &View<'_>, action: &mut Action, baked: bool) {
         let map = &view.maps[view.selected];
+        let look = &view.settings.song_select;
         let panel = ui.max_rect();
         let narrow = panel.height() < panel.width() * 0.32;
         let s = panel.width() / 625.;
         let r = |x, y, w, h| Rect::from_min_size(panel.min + vec2(x, y) * s, vec2(w, h) * s);
         let p = ui.painter().clone();
         let kind = lazer::Type::new(ui.ctx());
-        let replay = if narrow {
-            r(438., 30., 134., 30.)
-        } else {
-            r(436., 108., 135., 32.)
-        };
-        let scope = if self.song.all_profiles {
-            "All profiles   ·   Best scores   ⏷"
-        } else {
-            "Current profile   ·   Best score   ⏷"
-        };
-        let best = self.best_record(map.best);
-        let archived =
-            best.filter(|&index| self.settings.host.local.book.plays[index].replay.is_some());
-        let watch = || archived.map_or(Action::Replay, Action::ReplayScore);
-        let replay_label = if archived.is_some() {
-            "Watch best"
-        } else {
-            "Watch latest"
-        };
-
         // Text follows the 410 unit wide leaderboard, not the shared areas.
         let u = if narrow { s } else { panel.width() / 410. };
         let strip = r(5., 0., 476., 30.);
@@ -1191,83 +1156,171 @@ impl Client {
             );
         }
         toggle.on_hover_text(if shown {
-            "Show ranking"
+            tr("select.ranking")
         } else {
-            "Beatmap details"
+            tr("select.details")
         });
         p.rect_filled(strip, 4. * u, Color32::from_black_alpha(155));
-        classic::note(&p, &kind, strip.shrink(3. * u), u, scope);
-        if self.score_selector(ui, strip, view.selected) {
-            return;
-        }
-        let row = if narrow {
-            r(6., 30., 430., 30.)
+        let whose = if look.all_profiles {
+            tr("select.all_profiles")
         } else {
-            r(3., 58., 618., 84.)
+            tr("select.current_profile")
         };
-        let elapsed = classic::motion::age(
-            ui.ctx(),
-            ui.id().with("rank-in"),
-            egui::Id::new((view.selected, shown, map.best)),
-            0.6,
-        );
-        let mut score_p = p.clone();
-        score_p.multiply_opacity(ritsu_framework::ui::motion::out_quint(
-            (elapsed / 0.2).min(1.),
-        ));
-        let shift = 30. * u * (classic::motion::out_back((elapsed / 0.4).min(1.)) - 1.);
-        let row = row.translate(vec2(shift, 0.));
+        let mut scope = format!("{whose}   ·   {}", stats::sort_name(look.sort));
+        if look.same_mods {
+            scope += &format!("   ·   {}", tr("select.same_mods"));
+        }
+        scope += "   ⏷";
+        classic::note(&p, &kind, strip.shrink(3. * u), u, &scope);
+        self.score_selector(ui, strip, look, action);
+        let row = if narrow {
+            r(6., 30., 560., 30.)
+        } else {
+            r(3., 44., 618., 74.)
+        };
         if shown {
             let detail = format!("{} objects   ·   {}", map.count, duration(map.duration_ms));
-            classic::score(&score_p, &kind, row, u, &map.creator, &detail);
-        } else if map.best > 0 {
-            let detail = classic::score_text(map.best);
-            classic::score(&score_p, &kind, row, u, "Local profile", &detail);
-        } else if narrow {
-            classic::score(&score_p, &kind, row, u, "No records yet!", "");
+            classic::score(&p, &kind, row, u, &map.creator, &detail);
+            return;
+        }
+
+        let mods = self.chosen_mods(view);
+        let rate = view.config.rate();
+        let kept = |score: &&Score| {
+            (score.own || look.all_profiles)
+                && (!look.same_mods || stats::same_mods(score, &mods, rate))
+        };
+        let all = self.about.song.scores.clone();
+        let mut scores: Vec<&Score> = all.iter().filter(kept).collect();
+        scores.sort_by(|a, b| stats::order(look.sort, look.reversed, a, b));
+        let best = all.iter().filter(|s| s.own).max_by_key(|s| s.points);
+        let mut asked = None;
+        let foot = if narrow {
+            0.
         } else {
-            let mut empty = p.clone();
-            empty.multiply_opacity(ritsu_framework::ui::motion::out_quint(
-                (elapsed / 0.3).min(1.),
-            ));
-            let zoom = 0.9 + 0.1 * ritsu_framework::ui::motion::out_quint(elapsed / 0.6);
-            classic::no_records(&empty, &kind, panel, u, zoom, "No records set!");
-        }
-        if !shown && map.best > 0 {
-            if let Some(index) = best
-                && ui
-                    .interact(
-                        row.intersect(panel),
-                        ui.id().with("score-detail"),
-                        Sense::click(),
-                    )
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text("View local scores")
-                    .clicked()
-            {
-                self.score_details(index);
+            classic::personal_foot(panel, u)
+        };
+        let list = Rect::from_min_max(row.min, egui::pos2(row.right(), panel.bottom() - foot));
+        let age = classic::motion::age(
+            ui.ctx(),
+            ui.id().with("rank-in"),
+            egui::Id::new((view.selected, all.len())),
+            0.6,
+        );
+        if scores.is_empty() {
+            let text = if all.is_empty() {
+                tr("select.no_scores")
+            } else {
+                tr("select.no_match")
+            };
+            if narrow {
+                classic::score(&p, &kind, row, u, text, "");
+            } else {
+                let mut empty = p.clone();
+                empty.multiply_opacity(ritsu_framework::ui::motion::out_quint((age / 0.3).min(1.)));
+                let zoom = 0.9 + 0.1 * ritsu_framework::ui::motion::out_quint(age / 0.6);
+                classic::no_records(&empty, &kind, panel, u, zoom, text);
             }
-            let hovered = ui.rect_contains_pointer(row);
-            let glow = classic::motion::tween(
-                ui.ctx(),
-                ui.id().with("score-hover"),
-                f32::from(hovered),
-                if hovered { 0.1 } else { 0.25 },
-                ritsu_framework::ui::motion::out_quint,
+        }
+        let pitch = row.height() + 3. * u;
+        let id = ui.id().with("scores");
+        let mut scroll = Scroll::load(ui, id);
+        let of = egui::Id::new((view.selected, look.sort as u8, look.reversed));
+        if ui.data(|d| d.get_temp::<egui::Id>(id.with("of"))) != Some(of) {
+            ui.data_mut(|d| d.insert_temp(id.with("of"), of));
+            scroll.set(0.);
+        }
+        scroll.update(ui, id, list, scores.len() as f32 * pitch, u * 0.4);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(list));
+        child.set_clip_rect(list.intersect(ui.clip_rect()));
+        let first = (scroll.offset() / pitch).floor() as usize;
+        let count = (list.height() / pitch).ceil() as usize + 1;
+        for (i, &score) in scores.iter().enumerate().skip(first).take(count) {
+            let top = list.top() + i as f32 * pitch - scroll.offset();
+            // They come from the left one after the other.
+            let late = 0.03 * (i - first) as f32;
+            let come = classic::motion::out_back(((age - late) / 0.4).clamp(0., 1.));
+            let area = Rect::from_min_size(
+                egui::pos2(list.left() + 30. * u * (come - 1.), top),
+                vec2(list.width() - 8. * u, row.height()),
             );
-            score_p.rect_filled(row, 2. * u, Color32::from_white_alpha((25. * glow) as u8));
-        }
-        if !shown && !narrow {
-            classic::personal_best(&p, &kind, panel, u, map.best);
-        }
-        if view.can_replay || archived.is_some() {
-            let response = ui
-                .interact(replay, ui.id().with("Watch replay"), Sense::click())
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            classic::tab(&p, &kind, &response, replay_label, true);
-            if response.clicked() {
-                *action = watch();
+            let name = child.id().with(i);
+            if self.score_row(&child, &kind, name, area, u, i + 1, score) {
+                asked = modern::Choice::of(score);
             }
         }
+        scroll.save(ui, id);
+        if foot > 0. {
+            let area = classic::personal_best(&p, &kind, panel, u, best.is_some());
+            if let Some(best) = best {
+                let place = scores.iter().position(|s| std::ptr::eq(*s, best));
+                let name = ui.id().with("personal");
+                let place = place.map_or(0, |i| i + 1);
+                if self.score_row(ui, &kind, name, area, u, place, best) {
+                    asked = modern::Choice::of(best);
+                }
+            }
+        }
+        match asked {
+            Some(modern::Choice::Score(index)) => self.score_details(index),
+            Some(modern::Choice::Replay(file)) => {
+                let (mode, id) = (self.mode.ruleset, self.score_key().to_owned());
+                *action = Action::NativeReplay(mode, id, file, false);
+            }
+            _ => {}
+        }
+    }
+
+    /// True when it opens. `place`: none when it is 0.
+    #[allow(clippy::too_many_arguments)]
+    fn score_row(
+        &self,
+        ui: &Ui,
+        kind: &lazer::Type,
+        id: egui::Id,
+        area: Rect,
+        u: f32,
+        place: usize,
+        score: &Score,
+    ) -> bool {
+        let open = modern::Choice::of(score).is_some();
+        let sense = if open { Sense::click() } else { Sense::hover() };
+        let hit = ui.interact(area.intersect(ui.clip_rect()), id, sense);
+        let p = ui.painter();
+        let glow = classic::motion::tween(
+            ui.ctx(),
+            id.with("hover"),
+            f32::from(open && hit.hovered()),
+            if hit.hovered() { 0.1 } else { 0.25 },
+            ritsu_framework::ui::motion::out_quint,
+        );
+        let badge = classic::score_line(p, kind, area, u, place, score);
+        let light = Color32::from_white_alpha((25. * glow) as u8);
+        p.rect_filled(area, 2. * u, light);
+        // The letter of the skin, or ours.
+        let name = match score.grade {
+            "X" | "SS" | "SSS" | "XH" => "ranking-x-small",
+            "S" | "SH" => "ranking-s-small",
+            "A" => "ranking-a-small",
+            "B" => "ranking-b-small",
+            "C" => "ranking-c-small",
+            "D" => "ranking-d-small",
+            _ => "",
+        };
+        let skin = &self.game.skin;
+        let drawn = skin.active
+            && skin.sprite_size(name).is_some_and(|size| {
+                let most = (badge.width() / size.x).min(badge.height() / size.y);
+                let p = ritsu_framework::render::Painter::new(p.clone());
+                skin.draw(&p, name, badge.center(), most, Color32::WHITE)
+            });
+        if !drawn {
+            let size = badge.width() / 3.8;
+            let from = badge.left_center();
+            crate::map_panel::grade_pill(p, from, size, score.grade);
+        }
+        open && hit
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked()
     }
 }

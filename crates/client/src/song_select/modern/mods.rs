@@ -29,6 +29,40 @@ impl Client {
         }
     }
 
+    /// The mods over the cover, for a set whose Song Select is another one.
+    pub(in crate::song_select) fn mods_alone(
+        &mut self,
+        ctx: &Context,
+        view: &View<'_>,
+        action: &mut Action,
+        covered: bool,
+    ) {
+        let reached = !covered && !topbar::is_open(ctx);
+        crate::page(ctx, |ui| {
+            let screen = ui.max_rect();
+            let settings = &view.settings.interface;
+            backdrop(ui.painter(), screen);
+            crate::chips::set_badges(ctx, view.settings.song_select.mod_badges);
+            let blur = view.settings.select_blur;
+            self.heading
+                .draw_selection_cover(ui, screen, blur, true, false);
+            shade(ui.painter(), screen);
+            if covered {
+                crate::arrange::rest(ui);
+            }
+            let u = geometry::unit(screen);
+            let top = topbar::selection_height(ctx, settings.placement(Slot::TopBar));
+            let bar = screen.with_min_y(screen.bottom() - 6. * u);
+            let area = Rect::from_min_max(
+                egui::pos2(screen.left(), screen.top() + top),
+                bar.right_top(),
+            );
+            let back = crate::footer::back_place(screen, u);
+            let parts = [Some((bar, u)), Some((back, u))];
+            self.modern_mods(ui, view, action, area, u, parts, reached);
+        });
+    }
+
     /// The mods in `area`, then the footer and Back where they are. `reached`:
     /// nothing else takes the pointer and the keys.
     #[allow(clippy::too_many_arguments)]

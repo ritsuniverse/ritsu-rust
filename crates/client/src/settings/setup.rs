@@ -242,12 +242,12 @@ impl Wizard {
             _ => {
                 ui.label("Choose the look and behaviour of Song Select.");
                 ui.horizontal_wrapped(|ui| {
-                    for label in ["Lazer", "Stable"] {
+                    for label in ["Ritsu", "Lazer", "Stable"] {
                         if ui
                             .selectable_label(draft.interface.preset().label() == label, label)
                             .clicked()
                         {
-                            draft.interface.select(label);
+                            draft.choose_interface(label);
                         }
                     }
                 });

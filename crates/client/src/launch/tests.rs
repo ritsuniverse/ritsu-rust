@@ -294,3 +294,60 @@ fn at_the_edge_the_quick_settings_open_under_the_pointer() {
     p.wait(0.6);
     assert!(p.says("Background dim"));
 }
+
+#[test]
+fn the_other_places_of_the_beatmap_say_the_same() {
+    let mut p = Player::new();
+    p.left = Some(2);
+    for language in ["en", "fr"] {
+        ritsu_lang::with(language, || {
+            for loading in [Loading::Logo, Loading::Corner] {
+                for before in [Before::Nothing, Before::Both] {
+                    for size in [
+                        vec2(1920., 1080.),
+                        vec2(1024., 768.),
+                        vec2(3440., 1440.),
+                        vec2(800., 600.),
+                    ] {
+                        p.settings.set_loading(loading);
+                        p.settings.play.before = before;
+                        p.settings.play.quick_edge = true;
+                        p.size = size;
+                        p.point(pos2(0.5 * size.x, 10.));
+                        p.wait(0.6);
+                        let place = format!("{language} {loading:?} {before:?} {size:?}");
+                        for text in ["Ridge Line", "Halvard Moe", "Insane", "gneiss", "5.90"] {
+                            assert!(p.says(text), "{place}: {text}");
+                        }
+                        let seen: Vec<_> = p.texts.iter().filter(|t| !t.text.is_empty()).collect();
+                        let screen = Rect::from_min_size(Pos2::ZERO, size);
+                        for (i, a) in seen.iter().enumerate() {
+                            assert!(screen.contains_rect(a.rect), "{place}: {:?}", a.text);
+                            for b in &seen[i + 1..] {
+                                let letters =
+                                    |t: &Painted| t.rect.shrink2(vec2(0., 0.18 * t.rect.height()));
+                                let both = letters(a).intersect(letters(b));
+                                let over = both.width() > 1.5 && both.height() > 1.;
+                                assert!(!over, "{place}: {:?} over {:?}", a.text, b.text);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
+#[test]
+fn a_held_start_shows_in_every_place() {
+    for loading in [Loading::Cover, Loading::Logo, Loading::Corner] {
+        let mut p = Player::new();
+        p.settings.set_loading(loading);
+        p.point(pos2(300., 300.));
+        p.wait(1.);
+        assert!(!p.says("Loading paused"), "{loading:?}");
+        p.focused = false;
+        p.wait(1.);
+        assert!(p.says("Loading paused"), "{loading:?}");
+    }
+}

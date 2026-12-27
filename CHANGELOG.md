@@ -6,6 +6,21 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 
 ## Unreleased
 
+## [0.4.8] - 2026-12-27
+
+### Added
+
+- **Ritsu**, **Lazer** and **Stable** now change the whole game, from the choice of a beatmap to the results, over the same scores, mods and settings. Choose one in **Settings → Appearance**, the Interface Workshop or the first launch.
+- **Stable results** use the images of your skin where osu!stable puts them: the panel, the judgements, the digits, the graph and the grade. Geki and katu come from the replay, the graph follows your health and a click on it watches the play from there. What a skin does not have is drawn at the same place.
+- **Lazer results** put the play on one card, with the scores just above and below around it.
+- Two more ways to show the beatmap while it loads: under the logo, as Lazer does, or in the bottom left corner over the background, as Stable does.
+- **Results layout** and **Beatmap while it loads** in Settings, so that any look can use the results or the loading of another one.
+
+### Changed
+
+- The Song Select of Stable lists every score of the beatmap, with its grade, accuracy and mods. Whose scores, their order and the mods filter are the choices of the other looks.
+- Mods open the same screen in Stable as everywhere else. The old window is gone.
+
 ## [0.4.7] - 2026-12-27
 
 ### Added

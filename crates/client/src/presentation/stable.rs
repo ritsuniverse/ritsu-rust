@@ -13,7 +13,7 @@ use egui::{
     Align2, Color32, Context, FontId, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui,
     Vec2, pos2, vec2,
 };
-use ritsu_contracts::MapInfo;
+use ritsu_contracts::{MapInfo, song_select::Score};
 use ritsu_framework::ui::motion::{out_elastic, out_quint};
 
 // StableCarouselPanel.
@@ -698,29 +698,6 @@ pub(crate) fn info_button(p: &Painter, kind: &Type, r: Rect, text: &str, on: boo
     );
 }
 
-pub(crate) fn tab(p: &Painter, kind: &Type, response: &Response, text: &str, active: bool) {
-    let r = response.rect;
-    let lit = response.hovered() || response.has_focus();
-    let fill = if lit {
-        PINK.gamma_multiply(0.75)
-    } else {
-        Color32::from_black_alpha(if active { 150 } else { 100 })
-    };
-    let edge = if active {
-        CYAN
-    } else {
-        Color32::from_white_alpha(90)
-    };
-    framed(p, r.shrink(r.height() * 0.03), fill, edge);
-    p.text(
-        r.center(),
-        Align2::CENTER_CENTER,
-        text,
-        kind.body(r.height() * 0.62),
-        Color32::WHITE,
-    );
-}
-
 pub(crate) fn note(p: &Painter, kind: &Type, r: Rect, s: f32, text: &str) {
     let font = kind.body(12.5 * s);
     label(
@@ -768,8 +745,112 @@ pub(crate) fn score(p: &Painter, kind: &Type, r: Rect, s: f32, name: &str, detai
     );
 }
 
-pub(crate) fn score_text(best: u64) -> String {
-    format!("Score: {}", grouped(best))
+/// LegacyScoreRow. Returns where the grade goes.
+pub(crate) fn score_line(
+    p: &Painter,
+    kind: &Type,
+    r: Rect,
+    s: f32,
+    place: usize,
+    score: &Score,
+) -> Rect {
+    shade(p, r, s);
+    let halo = Some(0.7 * s);
+    let white = Color32::WHITE;
+    let high = r.height();
+    // One line only in a shallow row.
+    let low = high < 40. * s;
+    let side = high - 4. * s;
+    let square = Rect::from_min_size(r.min + vec2(2., 2.) * s, Vec2::splat(side));
+    p.rect_filled(square, 2. * s, crate::gameplay::extras::hue(&score.player));
+    let first = score.player.chars().next().unwrap_or('?');
+    let first = if place > 0 {
+        place.to_string()
+    } else {
+        first.to_uppercase().to_string()
+    };
+    centered(
+        p,
+        square.center(),
+        &first,
+        kind.strong(0.45 * side),
+        white,
+        0.8 * s,
+    );
+    let badge = Rect::from_min_size(
+        pos2(square.right() + 5. * s, square.top()),
+        vec2(0.95 * side, side),
+    );
+    let x = badge.right() + 7. * s;
+    let y = |v: f32| r.top() + high * v;
+    let end = r.right() - 8. * s;
+    let right = |at: f32, text: &str, size: f32| {
+        let font = kind.body(size * s);
+        let width = p
+            .layout_no_wrap(text.to_owned(), font.clone(), white)
+            .size()
+            .x;
+        label(
+            p,
+            pos2(end - width, at),
+            width + 1.,
+            text,
+            font,
+            white,
+            halo,
+        );
+        end - width
+    };
+    let accuracy = format!("{:.2}%", score.accuracy);
+    let points = format!(
+        "{}: {} ({}x)",
+        ritsu_lang::tr("select.score"),
+        grouped(score.points),
+        grouped(score.combo.into())
+    );
+    if low {
+        let limit = right(y(0.5), &accuracy, 14.);
+        let text = format!("{}   {points}", score.player);
+        let font = kind.body(14. * s);
+        label(
+            p,
+            pos2(x, y(0.5)),
+            limit - x - 8. * s,
+            &text,
+            font,
+            white,
+            halo,
+        );
+        return badge;
+    }
+    let mut mods = score.mods.clone();
+    if let Some(rate) = score.rate {
+        mods.push(format!("{rate:.2}×"));
+    }
+    let limit = right(y(0.28), &mods.join(","), 13.5);
+    let font = kind.body(18. * s);
+    let name = pos2(x, y(0.3));
+    label(
+        p,
+        name,
+        limit - x - 8. * s,
+        &score.player,
+        font,
+        white,
+        halo,
+    );
+    let limit = right(y(0.73), &accuracy, 14.);
+    let font = kind.body(14. * s);
+    label(
+        p,
+        pos2(x, y(0.73)),
+        limit - x - 8. * s,
+        &points,
+        font,
+        white,
+        halo,
+    );
+    badge
 }
 
 pub(crate) fn no_records(p: &Painter, kind: &Type, panel: Rect, s: f32, zoom: f32, message: &str) {
@@ -793,36 +874,41 @@ pub(crate) fn no_records(p: &Painter, kind: &Type, panel: Rect, s: f32, zoom: f3
     );
 }
 
-/// Kept under the list, also when there is no record.
-pub(crate) fn personal_best(p: &Painter, kind: &Type, panel: Rect, s: f32, best: u64) {
+/// What the best score takes under the list. Nothing when there is no room.
+pub(crate) fn personal_foot(panel: Rect, s: f32) -> f32 {
     if panel.height() < 270. * s {
-        return;
+        0.
+    } else {
+        80. * s
     }
+}
+
+/// Kept under the list, also when there is no record. Returns its row.
+pub(crate) fn personal_best(p: &Painter, kind: &Type, panel: Rect, s: f32, known: bool) -> Rect {
     let r = Rect::from_min_max(
         pos2(panel.left(), panel.bottom() - 54. * s),
         panel.right_bottom() - vec2(0., 4. * s),
     );
     centered(
         p,
-        pos2(r.center().x, r.top() - 14. * s),
-        "Personal Best",
+        pos2(r.center().x, r.top() - 13. * s),
+        ritsu_lang::tr("select.your_best"),
         kind.strong(17. * s),
         Color32::WHITE,
         0.8 * s,
     );
-    if best > 0 {
-        score(p, kind, r, s, "Local profile", &score_text(best));
-    } else {
+    if !known {
         shade(p, r, s);
         centered(
             p,
             r.center(),
-            "No personal record set",
+            ritsu_lang::tr("select.no_best"),
             kind.body(17. * s),
             Color32::WHITE,
             0.8 * s,
         );
     }
+    r
 }
 
 /// Parts baked into a single skin image have no separate hover sprite.

@@ -102,7 +102,7 @@ impl Scene<'_> {
 
 /// What the player asked for.
 #[derive(Debug)]
-enum Choice {
+pub(super) enum Choice {
     None,
     Look(Look),
     Favourite,
@@ -115,7 +115,7 @@ enum Choice {
 
 impl Choice {
     /// How a score opens, when it does.
-    fn of(score: &Score) -> Option<Self> {
+    pub(super) fn of(score: &Score) -> Option<Self> {
         let replay = || score.replay.clone().map(Self::Replay);
         score.index.map(Self::Score).or_else(replay)
     }
@@ -403,7 +403,7 @@ impl Client {
     }
 
     /// Codes of the chosen mods.
-    fn chosen_mods(&self, view: &View<'_>) -> Vec<String> {
+    pub(super) fn chosen_mods(&self, view: &View<'_>) -> Vec<String> {
         let codes = self.picked(view).codes().into_iter();
         codes.map(Into::into).collect()
     }

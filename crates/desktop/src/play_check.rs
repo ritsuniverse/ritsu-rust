@@ -4,7 +4,7 @@ use super::{Action, Screen};
 use egui::{Key, Modifiers};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 13] = [
+const STAGES: [Stage; 15] = [
     ("launch", 1200),
     ("held", 700),
     ("start", 1600),
@@ -18,6 +18,8 @@ const STAGES: [Stage; 13] = [
     ("scores", 900),
     ("watch", 2500),
     ("back", 2600),
+    ("select", 1500),
+    ("mods", 900),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
@@ -35,6 +37,18 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     }
     let row = chosen.unwrap_or(check.songs[0]);
     check.app.selected = row;
+    // A set, and a skin after it.
+    if let Some(name) = std::env::args().nth(7).filter(|arg| arg != "guides") {
+        check.app.settings.choose_interface(&name);
+        if check.app.settings.interface.name() != name {
+            return Err(format!("No set called {name}"));
+        }
+        if let Some(skin) = std::env::args_os().nth(8) {
+            let skin = super::lazer::skins::asked(check.temp.path(), skin.into());
+            check.app.ui.set_skin(Some(&skin))?;
+            check.app.skin_source = Some(skin);
+        }
+    }
     let chart = check.app.lib.load_chart(row)?;
     let frames = super::trace::generate(&chart, "human");
     let end = chart.info.duration_ms;
@@ -106,6 +120,9 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 let mut audio = audio.lock().unwrap();
                 app.command(Action::ReplaySeek(end - 200.), &mut audio)?;
             }
+            // The list with the score that was just set.
+            "select" => app.command(Action::Back, &mut audio.lock().unwrap())?,
+            "mods" => send(app, ctx, audio, press(Key::F1, Modifiers::NONE)),
             _ => {}
         }
         if guides && matches!(stage, "analysis" | "scores") {

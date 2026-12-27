@@ -30,6 +30,35 @@ pub enum Part {
     ModsOver,
     RandomOver,
     OptionsOver,
+    Results(Rank),
+}
+
+/// Images of the results.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Rank {
+    Panel,
+    Graph,
+    Title,
+    Combo,
+    Accuracy,
+    Perfect,
+    /// X, S, A, B, C or D. The first two have one more with Hidden.
+    Grade(&'static str),
+    /// Judgement of a circle.
+    Hit(&'static str),
+}
+impl Rank {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Panel => "ranking-panel",
+            Self::Graph => "ranking-graph",
+            Self::Title => "ranking-title",
+            Self::Combo => "ranking-maxcombo",
+            Self::Accuracy => "ranking-accuracy",
+            Self::Perfect => "ranking-perfect",
+            Self::Grade(name) | Self::Hit(name) => name,
+        }
+    }
 }
 
 impl Part {
@@ -60,6 +89,11 @@ impl Part {
             ModsOver,
             RandomOver,
             OptionsOver,
+            Results(Rank::Panel),
+            Results(Rank::Graph),
+            Results(Rank::Title),
+            Results(Rank::Grade("ranking-S")),
+            Results(Rank::Grade("ranking-A")),
         ]
         .iter()
         .any(|part| {
@@ -94,6 +128,7 @@ impl Part {
             Self::ModsOver => "selection-mods-over",
             Self::RandomOver => "selection-random-over",
             Self::OptionsOver => "selection-options-over",
+            Self::Results(rank) => rank.name(),
         }
     }
 
@@ -256,8 +291,11 @@ impl Cache {
                 true
             });
         }
-        let image = [("@2x", 2.), ("", 1.)]
+        // An image that moves is still there: its first frame stands for it.
+        let still = matches!(part, Part::Results(_));
+        let image = [("@2x", 2.), ("", 1.), ("-0@2x", 2.), ("-0", 1.)]
             .into_iter()
+            .take(if still { 4 } else { 2 })
             .find_map(|(suffix, density)| {
                 let file = format!("{name}{suffix}.png");
                 let single;

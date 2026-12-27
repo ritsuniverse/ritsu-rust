@@ -10,7 +10,7 @@ use crate::{
     quick::{Offset, Quick},
     shortcuts::Command as Cmd,
     song_select::modern::{
-        draw::{ARTIST, SOFT, slanted, white},
+        draw::{ARTIST, SOFT, leaning, line, slanted, white},
         graph::Graph,
         stats,
     },
@@ -21,7 +21,7 @@ use ritsu_contracts::{
     MapInfo, Settings,
     interface::Slot,
     profiles::PlayConfig,
-    run::{Before, Clicks},
+    run::{Before, Clicks, Loading},
 };
 use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
@@ -75,8 +75,26 @@ struct Column {
     cover: egui::Vec2,
     /// The one it was measured with.
     unit: f32,
+    loading: Loading,
     meta: Vec<(String, String)>,
+    /// Which pieces of `meta` go on each line.
+    lines: Vec<std::ops::Range<usize>>,
     mods: Vec<String>,
+    plain: Option<ritsu_contracts::Difficulty>,
+    now: Option<ritsu_contracts::Difficulty>,
+    /// From 0 to 1 when the start is held.
+    hold: f32,
+}
+impl Column {
+    /// Without the mods.
+    fn height(&self) -> f32 {
+        let lines = 2.6 * self.lines.len() as f32;
+        match self.loading {
+            Loading::Cover => self.cover.y / self.unit + 5.4 + 12.2 + lines,
+            Loading::Logo => 44. + 2.4 * self.meta.len() as f32,
+            Loading::Corner => 14.6 + lines,
+        }
+    }
 }
 
 impl Client {
@@ -141,10 +159,12 @@ impl Client {
         let real = motion::toggle(ctx, id.with("real"), seen, 0.3);
         let mix = |a: f32, b: f32| a + (b - a) * real;
         backdrop(ui.painter(), screen);
-        let blur = mix(0.6, settings.blur);
+        // Stable shows its background as it is, a little darker.
+        let corner = settings.loading() == Loading::Corner;
+        let blur = mix(if corner { 0. } else { 0.6 }, settings.blur);
         self.heading
             .draw_loading_cover(ui.painter(), screen, blur, 0);
-        let dark = (mix(0.62, settings.dim) * 255.) as u8;
+        let dark = (mix(if corner { 0.15 } else { 0.62 }, settings.dim) * 255.) as u8;
         let veil = Color32::from_rgba_unmultiplied(11, 10, 18, dark);
         ui.painter().rect_filled(screen, 0, veil);
 
@@ -330,13 +350,24 @@ impl Client {
         if let Some(bpm) = now.map(|d| d.bpm).filter(|bpm| *bpm > 0.) {
             meta.push(("BPM".into(), format!("{bpm:.0}")));
         }
-        let column = Column {
+        let mut column = Column {
+            loading: settings.loading(),
+            lines: vec![],
+            plain,
+            now,
+            hold,
             unit: r,
             cover: vec2(64. * r, 24. * r).min(vec2(room.width() - 5. * r, 24. * r)),
             meta,
             mods: page.config.codes().into_iter().map(Into::into).collect(),
         };
-        let lines = meta_lines(ctx, &column.meta, r, room.width());
+        let corner = column.loading == Loading::Corner;
+        let wide = if corner {
+            (62. * r).min(room.width() - 9. * r)
+        } else {
+            room.width()
+        };
+        column.lines = meta_lines(ctx, &column.meta, r, wide);
         let own = song.scores.iter().filter(|s| s.own);
         let best = own.max_by_key(|s| s.points);
         let goal = matches!(look.before, Before::Score | Before::Both) && !page.replay;
@@ -349,8 +380,7 @@ impl Client {
         };
         let mods = if column.mods.is_empty() { 0. } else { 4. };
         let queue = if page.left.is_some() { 4. } else { 0. };
-        let height =
-            column.cover.y / r + 5.4 + 12.2 + 2.6 * lines.len() as f32 + mods + block + queue;
+        let height = column.height() + mods + block + queue;
         // On a low window everything shrinks together.
         let scale = (room.height() / (height * r)).min(1.);
         if scale < 0.999 {
@@ -368,12 +398,18 @@ impl Client {
         let screen = ui.max_rect();
         let sets = &settings.interface;
         let stage = Stage { ctx, screen, sets };
-        let top = room.center().y - height * r * 0.5;
+        let top = if corner {
+            room.bottom() - (height + 2.) * r
+        } else {
+            room.center().y - height * r * 0.5
+        };
         let place = |top: f32, high: f32, wide: f32| {
-            Rect::from_min_size(
-                pos2(room.center().x - wide * 0.5, top),
-                vec2(wide, high * r),
-            )
+            let left = if corner {
+                screen.left() + 4. * r
+            } else {
+                room.center().x - wide * 0.5
+            };
+            Rect::from_min_size(pos2(left, top), vec2(wide, high * r))
         };
         let under = if block > 0. { block } else { 0. } + queue;
         let whole = place(top, height - under, room.width().min(72. * r));
@@ -382,11 +418,11 @@ impl Client {
         ui.multiply_opacity(opacity);
         if let Some(stand) = stage.stand(Slot::LaunchMap, whole, r) {
             let room = Rect::from_center_size(stand.rect.center(), room.size() * stand.u / r);
-            let top = stand.rect.top();
-            stand.show(&mut ui, |ui| {
-                self.launch_map(
-                    ui, page, &column, lines, room, top, stand.u, plain, now, hold,
-                );
+            let (top, r) = (stand.rect.top(), stand.u);
+            stand.show(&mut ui, |ui| match column.loading {
+                Loading::Cover => self.launch_map(ui, page, &column, room, top, r),
+                Loading::Logo => self.launch_logo(ui, page, &column, room, top, r),
+                Loading::Corner => self.launch_corner(ui, page, &column, stand.rect, r),
             });
         }
         if under <= 0. {
@@ -395,7 +431,15 @@ impl Client {
         let Some(stand) = stage.stand(Slot::LaunchGoal, goals, r) else {
             return;
         };
-        let (r, x, mut y) = (stand.u, stand.rect.center().x, stand.rect.top());
+        let (r, mut y) = (stand.u, stand.rect.top());
+        // Where a line of this width starts.
+        let start = |width: f32| {
+            if corner {
+                stand.rect.left()
+            } else {
+                stand.rect.center().x - width * 0.5
+            }
+        };
         stand.show(&mut ui, |ui| {
             let p = ui.painter();
 
@@ -410,7 +454,7 @@ impl Client {
                     0.
                 };
                 let all = goal.as_ref().map_or(0., |g| g.width) + gap + wide;
-                let mut left = x - all * 0.5;
+                let mut left = start(all);
                 if let Some(goal) = goal {
                     let area = Rect::from_min_size(pos2(left, y), vec2(goal.width, high));
                     goal.paint(p, area, r);
@@ -439,26 +483,21 @@ impl Client {
                 let label = Label::new(1.6 * r, GOLD).shadow(shade, Color32::from_black_alpha(110));
                 let width = label.measure(ctx, &text).x;
                 let y = y + 2.8 * r;
-                let start = x - (width + 2.6 * r) * 0.5;
+                let start = start(width + 2.6 * r);
                 drawing::QUEUE.paint(p, pos2(start + 0.9 * r, y), 1.8 * r, GOLD, 0.);
                 label.at(p, pos2(start + 2.6 * r, y), Align2::LEFT_CENTER, &text);
             }
         });
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn launch_map(
         &mut self,
         ui: &mut Ui,
         page: &Launch<'_>,
         column: &Column,
-        lines: Vec<std::ops::Range<usize>>,
         room: Rect,
         top: f32,
         r: f32,
-        plain: Option<ritsu_contracts::Difficulty>,
-        now: Option<ritsu_contracts::Difficulty>,
-        hold: f32,
     ) {
         let ctx = &ui.ctx().clone();
         let map = page.map;
@@ -468,7 +507,7 @@ impl Client {
         let cover = Rect::from_min_size(pos2(x - size.x * 0.5, y), size);
         let all = cover.with_max_y(cover.bottom() + 17.6 * r);
         spot::mark(ctx, "launch.map", all, Form::Upright);
-        self.launch_cover(ui, cover, r, hold);
+        self.launch_cover(ui, cover, r, column.hold);
         y = cover.bottom();
         let side = 13. * r;
         let logo = Rect::from_center_size(pos2(x, y - 1.5 * r), egui::Vec2::splat(side));
@@ -489,10 +528,20 @@ impl Client {
         let artist = shade(Label::new(2.4 * r, ARTIST).bold());
         artist.paint(p, cell(y, 3.4), Align2::CENTER_CENTER, &map.artist);
         y += 4. * r;
-        self::difficulty(p, x, y + 1.6 * r, r, room.width(), plain, now, &map.version);
+        let stars = Stars::new(ctx, column, r);
+        let words = Label::new(2. * r, TEXT).bold();
+        let gap = if stars.width > 0. { 1.1 * r } else { 0. };
+        let width = words.measure(ctx, &map.version).x;
+        let width = width.min(room.width() - stars.width - gap);
+        let from = pos2(x - (stars.width + gap + width) * 0.5, y + 1.6 * r);
+        stars.paint(p, from, r);
+        let from = from + vec2(stars.width + gap, 0.);
+        line(p, from, from.x + width + 1., shade(words), &map.version);
         y += 3.4 * r;
-        for line in lines {
-            meta_line(p, x, y + 1. * r, r, &column.meta[line]);
+        for line in &column.lines {
+            let pieces = &column.meta[line.clone()];
+            let left = x - line_width(ctx, pieces, r) * 0.5;
+            meta_line(p, left, y + 1. * r, r, pieces);
             y += 2.6 * r;
         }
         if !column.mods.is_empty() {
@@ -502,33 +551,178 @@ impl Client {
         }
     }
 
-    fn launch_cover(&self, ui: &Ui, cover: Rect, r: f32, hold: f32) {
+    /// As osu!lazer: the logo first, then a narrow strip of the cover.
+    fn launch_logo(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        column: &Column,
+        room: Rect,
+        top: f32,
+        r: f32,
+    ) {
+        let ctx = &ui.ctx().clone();
+        let map = page.map;
+        let x = room.center().x;
+        let y = |y: f32| top + y * r;
+        let side = egui::Vec2::splat(16. * r);
+        let logo = Rect::from_center_size(pos2(x, y(8.)), side);
+        self.menu.select_logo(ui, logo, false);
+        let strip = vec2(42. * r, 8.4 * r).min(vec2(room.width(), 8.4 * r));
+        let cover = Rect::from_center_size(pos2(x, y(31.2)), strip);
+        let all = Rect::from_center_size(cover.center(), vec2(56., 32.) * r);
+        spot::mark(ctx, "launch.map", all, Form::Upright);
+        self.launch_strip(ui, cover, r, column.hold);
+
         let p = ui.painter();
-        let mut art = Panel::new(SURFACE).rounded(1.6 * r).slanted().shadow(
+        let shade = |label: Label| label.shadow(vec2(0., 0.12 * r), Color32::from_black_alpha(110));
+        let text = |at: f32, label: Label, text: &str| {
+            let cell = Rect::from_center_size(pos2(x, y(at)), vec2(room.width(), 4.8 * r));
+            shade(label).paint(p, Region::new(cell), Align2::CENTER_CENTER, text);
+        };
+        text(19.6, Label::new(4. * r, TEXT).bold(), &map.title);
+        text(24.4, Label::new(2.4 * r, ARTIST).bold(), &map.artist);
+        text(38.4, Label::new(2. * r, TEXT).bold(), &map.version);
+        let stars = Stars::new(ctx, column, r);
+        stars.paint(p, pos2(x - 0.5 * stars.width, y(41.6)), r);
+        // Names on the left of the middle, values on the right.
+        let name = shade(Label::new(META * r, SOFT));
+        for (i, (key, value)) in column.meta.iter().enumerate() {
+            let at = y(45. + 2.4 * i as f32);
+            name.at(p, pos2(x - 0.8 * r, at), Align2::RIGHT_CENTER, key);
+            let right = room.right();
+            line(
+                p,
+                pos2(x + 0.8 * r, at),
+                right,
+                name.ink(TEXT).bold(),
+                value,
+            );
+        }
+        if !column.mods.is_empty() {
+            let chips = Chips::new(ctx, 1.15 * r, &column.mods, room.width(), 12);
+            let left = x - chips.width(ctx) * 0.5;
+            chips.paint(p, left, y(column.height() + 1.4));
+        }
+    }
+
+    /// As osu!stable: the background in full, the beatmap in a corner.
+    fn launch_corner(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        column: &Column,
+        area: Rect,
+        r: f32,
+    ) {
+        let ctx = &ui.ctx().clone();
+        let map = page.map;
+        let at = |x: f32, y: f32| area.min + vec2(x, y) * r;
+        let stars = Stars::new(ctx, column, r);
+        let title = Label::new(4. * r, TEXT).bold();
+        let artist = Label::new(2.4 * r, ARTIST).bold();
+        let words = Label::new(2. * r, TEXT).bold();
+        let gap = if stars.width > 0. { 1.1 * r } else { 0. };
+        let most = area.width() - 5. * r;
+        // The plate follows the longest line.
+        let mut width = [
+            title.measure(ctx, &map.title).x,
+            artist.measure(ctx, &map.artist).x,
+            stars.width + gap + words.measure(ctx, &map.version).x,
+        ]
+        .into_iter()
+        .fold(0., f32::max)
+            + 13.4 * r;
+        for line in &column.lines {
+            width = width.max(line_width(ctx, &column.meta[line.clone()], r));
+        }
+        let width = width.min(most);
+        let plate = Rect::from_min_max(
+            pos2(ui.max_rect().left().min(area.left()) - 20. * r, area.top()),
+            pos2(area.left() + width + 3. * r, area.bottom()),
+        );
+        Panel::new(Color32::from_rgba_unmultiplied(25, 24, 34, 230))
+            .rounded(1.4 * r)
+            .slanted()
+            .paint(ui.painter(), Region::new(leaning(plate)));
+        let all = Rect::from_min_max(area.min, plate.max);
+        spot::mark(ctx, "launch.map", all, Form::Upright);
+        let logo = Rect::from_min_size(at(0., 2.), egui::Vec2::splat(11. * r));
+        self.menu.select_logo(ui, logo, false);
+
+        let p = ui.painter();
+        let right = area.left() + width + 1.;
+        line(p, at(13.4, 4.4), right, title, &map.title);
+        line(p, at(13.4, 8.4), right, artist, &map.artist);
+        let from = at(13.4, 11.8);
+        stars.paint(p, from, r);
+        let from = from + vec2(stars.width + gap, 0.);
+        line(p, from, right, words, &map.version);
+        let mut y = 15.;
+        for line in &column.lines {
+            meta_line(p, area.left(), at(0., y).y, r, &column.meta[line.clone()]);
+            y += 2.6;
+        }
+        if !column.mods.is_empty() {
+            let chips = Chips::new(ctx, 1.15 * r, &column.mods, width, 12);
+            chips.paint(p, area.left(), at(0., y + 0.8).y);
+        }
+        if column.hold > 0. {
+            let label = Label::new(1.7 * r, TEXT).bold();
+            let text = tr("launch.paused");
+            let size = vec2(label.measure(ctx, text).x + 3.2 * r, 3.2 * r);
+            let from = pos2(right - size.x, plate.top() - 1.6 * r);
+            let cell = Rect::from_min_size(from, size);
+            let mut p = p.clone();
+            p.multiply_opacity(column.hold);
+            Panel::new(Color32::from_rgb(168, 48, 92))
+                .rounded(0.8 * r)
+                .paint(&p, Region::new(cell));
+            label.at(&p, cell.center(), Align2::CENTER_CENTER, text);
+        }
+    }
+
+    /// Upright, and with a line of text only.
+    fn launch_strip(&self, ui: &Ui, area: Rect, r: f32, hold: f32) {
+        let p = ui.painter();
+        self.art(1.4 * r, r).paint(p, Region::new(area));
+        if hold > 0. {
+            let mut p = p.clone();
+            p.multiply_opacity(hold * breath(ui));
+            Panel::new(PAUSED)
+                .rounded(1.4 * r)
+                .paint(&p, Region::new(area));
+            let label = Label::new(2.2 * r, TEXT).bold();
+            let text = tr("launch.paused");
+            label.at(&p, area.center(), Align2::CENTER_CENTER, text);
+        }
+    }
+
+    fn art(&self, corner: f32, r: f32) -> Panel {
+        let art = Panel::new(SURFACE).rounded(corner).shadow(
             vec2(0., 1.6 * r),
             4. * r,
             Color32::from_black_alpha(150),
         );
-        if let Some((_, texture)) = self.heading.cover(0.) {
-            let white = ritsu_framework::ui::Gradient::horizontal(Color32::WHITE, Color32::WHITE);
-            art = art.picture(Picture {
-                texture: texture.id(),
-                size: texture.size_vec2(),
-                tint: white,
-            });
-        }
+        let Some((_, texture)) = self.heading.cover(0.) else {
+            return art;
+        };
+        let white = ritsu_framework::ui::Gradient::horizontal(Color32::WHITE, Color32::WHITE);
+        art.picture(Picture {
+            texture: texture.id(),
+            size: texture.size_vec2(),
+            tint: white,
+        })
+    }
+
+    fn launch_cover(&self, ui: &Ui, cover: Rect, r: f32, hold: f32) {
+        let p = ui.painter();
+        let art = self.art(1.6 * r, r).slanted();
         art.paint(p, Region::new(slanted(cover)));
         if hold > 0. {
-            // It breathes while the play waits.
-            let beat = if motion::reduced(ui.ctx()) {
-                0.
-            } else {
-                let t = ui.input(|i| i.time) / 1.3 * std::f64::consts::PI;
-                (0.5 - 0.5 * t.cos()) as f32
-            };
             let mut p = p.clone();
-            p.multiply_opacity(hold * (1. - 0.4 * beat));
-            Panel::new(Color32::from_rgba_unmultiplied(168, 48, 92, 176))
+            p.multiply_opacity(hold * breath(ui));
+            Panel::new(PAUSED)
                 .rounded(1.6 * r)
                 .slanted()
                 .paint(&p, Region::new(slanted(cover)));
@@ -567,6 +761,16 @@ fn quick_place(ui: &Ui, screen: Rect, u: f32, edge: bool, away: f32) -> (Rect, f
     let tucked = 1. - motion::toggle(ctx, id.with("open"), open, 0.3);
     let place = area.translate(vec2((width + 1.6) * u * tucked, 0.));
     (place, tucked, open)
+}
+
+const PAUSED: Color32 = Color32::from_rgba_premultiplied(116, 33, 63, 176);
+/// Its opacity goes up and down while the play waits.
+fn breath(ui: &Ui) -> f32 {
+    if motion::reduced(ui.ctx()) {
+        return 1.;
+    }
+    let t = ui.input(|i| i.time) / 1.3 * std::f64::consts::PI;
+    1. - 0.4 * (0.5 - 0.5 * t.cos()) as f32
 }
 
 fn card(p: &Painter, area: Rect, r: f32) {
@@ -608,52 +812,54 @@ impl Goal {
     }
 }
 
-/// Stars without the mods, then with them, and the name of the difficulty.
-#[allow(clippy::too_many_arguments)]
-fn difficulty(
-    p: &Painter,
-    x: f32,
-    y: f32,
-    r: f32,
-    room: f32,
-    plain: Option<ritsu_contracts::Difficulty>,
-    now: Option<ritsu_contracts::Difficulty>,
-    name: &str,
-) {
-    let ctx = p.ctx();
-    let text = |stars: f64| format!("★ {stars:.2}");
-    let changed = plain
-        .zip(now)
-        .filter(|(a, b)| text(a.stars) != text(b.stars));
-    let stars: Vec<f64> = match changed {
-        Some((a, b)) => vec![a.stars, b.stars],
-        None => now.map(|d| d.stars).into_iter().collect(),
-    };
-    let size = 1.45;
-    let arrow = Label::new(1.8 * r, SECONDARY);
-    let between = arrow.measure(ctx, "→").x + 1.6 * r;
-    let pills: f32 = stars
-        .iter()
-        .map(|s| pill_width(ctx, r, &text(*s), size))
-        .sum();
-    let pills = pills + between * (stars.len().max(1) - 1) as f32;
-    let gap = if stars.is_empty() { 0. } else { 1.1 * r };
-    let label = Label::new(2. * r, TEXT).bold();
-    let width = label.measure(ctx, name).x.min(room - pills - gap);
-    let mut left = x - (pills + gap + width) * 0.5;
-    for (i, &stars) in stars.iter().enumerate() {
-        if i > 0 {
-            let at = pos2(left + between * 0.5, y);
-            arrow.at(p, at, Align2::CENTER_CENTER, "→");
-            left += between;
-        }
-        let ink = crate::presentation::lazer::star_ink(stars);
-        let fill = carousel::star_color(stars);
-        left = pill(p, pos2(left, y), r, &text(stars), size, fill, ink);
+/// Stars without the mods, then with them.
+struct Stars {
+    stars: Vec<f64>,
+    between: f32,
+    width: f32,
+}
+impl Stars {
+    const SIZE: f32 = 1.45;
+    fn text(stars: f64) -> String {
+        format!("★ {stars:.2}")
     }
-    let cell = Rect::from_min_size(pos2(left + gap, y - 1.6 * r), vec2(width + 1., 3.2 * r));
-    let label = label.shadow(vec2(0., 0.12 * r), Color32::from_black_alpha(110));
-    label.paint(p, Region::new(cell), Align2::LEFT_CENTER, name);
+    fn arrow(r: f32) -> Label {
+        Label::new(1.8 * r, SECONDARY)
+    }
+    fn new(ctx: &Context, column: &Column, r: f32) -> Self {
+        let (plain, now) = (column.plain, column.now);
+        let changed = plain
+            .zip(now)
+            .filter(|(a, b)| Self::text(a.stars) != Self::text(b.stars));
+        let stars: Vec<f64> = match changed {
+            Some((a, b)) => vec![a.stars, b.stars],
+            None => now.map(|d| d.stars).into_iter().collect(),
+        };
+        let between = Self::arrow(r).measure(ctx, "→").x + 1.6 * r;
+        let pills = stars.iter();
+        let pills: f32 = pills
+            .map(|s| pill_width(ctx, r, &Self::text(*s), Self::SIZE))
+            .sum();
+        Self {
+            width: pills + between * (stars.len().max(1) - 1) as f32,
+            between,
+            stars,
+        }
+    }
+    fn paint(&self, p: &Painter, from: egui::Pos2, r: f32) {
+        let (mut left, y) = (from.x, from.y);
+        for (i, &stars) in self.stars.iter().enumerate() {
+            if i > 0 {
+                let at = pos2(left + self.between * 0.5, y);
+                Self::arrow(r).at(p, at, Align2::CENTER_CENTER, "→");
+                left += self.between;
+            }
+            let ink = crate::presentation::lazer::star_ink(stars);
+            let fill = carousel::star_color(stars);
+            let text = Self::text(stars);
+            left = pill(p, pos2(left, y), r, &text, Self::SIZE, fill, ink);
+        }
+    }
 }
 
 const META: f32 = 1.6;
@@ -689,18 +895,21 @@ fn meta_lines(
     lines
 }
 
-fn meta_line(p: &Painter, x: f32, y: f32, r: f32, pieces: &[(String, String)]) {
+fn line_width(ctx: &Context, pieces: &[(String, String)], r: f32) -> f32 {
+    let all: f32 = pieces.iter().map(|m| meta_width(ctx, m, r)).sum();
+    all + APART * r * pieces.len().saturating_sub(1) as f32
+}
+
+fn meta_line(p: &Painter, mut left: f32, y: f32, r: f32, pieces: &[(String, String)]) {
     let ctx = p.ctx();
-    let widths: Vec<f32> = pieces.iter().map(|m| meta_width(ctx, m, r)).collect();
-    let all = widths.iter().sum::<f32>() + APART * r * (pieces.len() - 1) as f32;
-    let mut left = x - all * 0.5;
     let label = Label::new(META * r, SOFT).shadow(vec2(0., 0.1 * r), Color32::from_black_alpha(90));
-    for ((name, value), width) in pieces.iter().zip(widths) {
+    for piece in pieces {
+        let (name, value) = piece;
         let end = label
             .at(p, pos2(left, y), Align2::LEFT_CENTER, name)
             .right();
         let at = pos2(end + 0.8 * r, y);
         label.ink(TEXT).bold().at(p, at, Align2::LEFT_CENTER, value);
-        left += width + APART * r;
+        left += meta_width(ctx, piece, r) + APART * r;
     }
 }

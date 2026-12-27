@@ -1,7 +1,6 @@
 //! The scores of all the profiles of this computer, which desktop reads: for
 //! Song Select and the ranking of the profile page.
 use super::Client;
-use egui::Ui;
 use ritsu_contracts::{
     MapInfo,
     profiles::Ruleset,
@@ -16,7 +15,6 @@ pub(super) struct Ranked {
     board: Option<Board>,
     failed: bool,
     installed: HashMap<String, usize>,
-    standings: HashMap<usize, usize>,
     revision: Option<(u64, usize)>,
 }
 impl Ranked {
@@ -29,9 +27,6 @@ impl Client {
     /// The ranking of the profile page.
     pub fn open_ranked(&mut self) {
         self.open_profile(Some(ritsu_contracts::profiles::page::Section::Ranking));
-    }
-    pub fn all_profiles_selected(&self) -> bool {
-        self.song.all_profiles
     }
     /// Reads them again, with the profile in use as it is now.
     pub(super) fn request_song_scores(&mut self) {
@@ -59,45 +54,7 @@ impl Client {
     }
     /// Something on the screen shows them.
     pub fn wants_ranked(&self) -> bool {
-        self.profile_open() || self.song.all_profiles
-    }
-    pub(super) fn show_song_scores(&self, ui: &mut Ui, selected: usize) {
-        let Some(board) = &self.ranked.board else {
-            ui.label(if self.ranked.failed {
-                "Could not load scores"
-            } else {
-                "Loading scores…"
-            });
-            return;
-        };
-        let Some(map) = self
-            .ranked
-            .standings
-            .get(&selected)
-            .and_then(|&i| board.maps.get(i))
-        else {
-            ui.label("No local scores yet");
-            return;
-        };
-        egui::ScrollArea::vertical()
-            .id_salt(selected)
-            .show(ui, |ui| {
-                for (rank, &(p, i)) in map.best.iter().enumerate() {
-                    let player = &board.players[p];
-                    let score = &player.scores[i];
-                    ui.strong(format!(
-                        "#{}   {}    ·    {}",
-                        rank + 1,
-                        player.name,
-                        score.points
-                    ));
-                    ui.label(format!(
-                        "{}    {:.2}%    {}×    {}",
-                        score.grade, score.accuracy, score.combo, score.mods_label
-                    ));
-                    ui.separator();
-                }
-            });
+        self.profile_open()
     }
     pub fn take_ranked_player(&mut self) -> Option<Player> {
         // A new mode invalidates all player, score and map indices.
@@ -129,12 +86,6 @@ impl Client {
                 panel.installed.entry(id.clone()).or_insert(i);
             }
         }
-        panel.standings = board
-            .maps
-            .iter()
-            .enumerate()
-            .filter_map(|(i, m)| Some((*panel.installed.get(&m.hash)?, i)))
-            .collect();
         if panel.mode != Some(Ruleset::Osu) {
             let title = |hash: &str| {
                 panel

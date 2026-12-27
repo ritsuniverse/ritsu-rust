@@ -1,6 +1,6 @@
 //! Mode-specific controls for the shared Song Select.
 use crate::{controls, theme::*};
-use egui::{Context, Rect, RichText, Ui, vec2};
+use egui::{Rect, Ui, vec2};
 use ritsu_contracts::{Action, MapInfo, profiles::Ruleset};
 
 pub(crate) struct ModeSelect {
@@ -94,45 +94,6 @@ impl ModeSelect {
             .filter_map(|&(flag, name)| self.selected(flag).then_some(name))
             .collect::<Vec<_>>()
             .join(" ")
-    }
-    pub(crate) fn picker(&self, ctx: &Context, action: &mut Action) -> bool {
-        let response = egui::Modal::new(egui::Id::new("ruleset-mods")).show(ctx, |ui| {
-            ui.set_width((ctx.screen_rect().width() - 60.).clamp(150., 470.));
-            ui.heading(format!("{} · Mods", self.name()));
-            egui::ScrollArea::vertical()
-                .max_height(ctx.screen_rect().height() * 0.55)
-                .show(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        for &(flag, name) in self.options {
-                            let on = self.selected(flag);
-                            if ui
-                                .selectable_label(
-                                    on,
-                                    RichText::new(name).color(if on { LIME } else { TEXT }),
-                                )
-                                .clicked()
-                            {
-                                *action = Action::ModeMod(flag);
-                            }
-                        }
-                    });
-                    if self.ruleset == Ruleset::Mania {
-                        ui.colored_label(SECONDARY, "Key mods and Dual Stages hide native maps.");
-                    }
-                });
-            ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled(self.mods != 0, egui::Button::new("Reset"))
-                    .clicked()
-                {
-                    *action = Action::ModeMod(0);
-                }
-                ui.button("Done").clicked()
-            })
-            .inner
-        });
-        !response.inner && !response.should_close()
     }
     pub(crate) fn strip(
         &self,

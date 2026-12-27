@@ -25,6 +25,7 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Panneau sur un côté, l’écran répond toujours, lignes à déplacer | [queue](../../../crates/client/src/queue.rs) | [Song Select et menu](../../../crates/client/src/lib.rs) |
 | Écran posé sur un autre, effet montré avant le clic | [mods](../../../crates/client/src/mods.rs) | [Song Select](../../../crates/client/src/song_select/modern/mods.rs) |
 | Boutons du bas d’un écran, dont celui d’un panneau ouvert (`open`) ou de la suite (`strong`) | [footer](../../../crates/client/src/footer.rs) | [Résultats](../../../crates/client/src/results/modern.rs) |
+| Disposition propre à un look (Ritsu, Lazer, Stable), images du skin dans un écran | [looks](../../../crates/contracts/src/interface/looks.rs), [select](../../../crates/client/src/skin/select.rs) | [Résultats Stable](../../../crates/client/src/results/stable.rs) |
 | Réglages rapides pendant le lancement ou la pause | [quick](../../../crates/client/src/quick.rs) | [Lancement](../../../crates/client/src/launch.rs) |
 | Données d’une partie : essais, pauses, erreurs, clics | [run](../../../crates/contracts/src/run.rs), [review](../../../crates/core/src/review.rs) | [Analyse](../../../crates/client/src/results/analysis.rs), [desktop](../../../crates/desktop/src/run.rs) |
 | Forme et texte inclinés d’un angle | [turned](../../../crates/framework/src/ui/label.rs) | [Rangs](../../../crates/client/src/results/ring.rs) |

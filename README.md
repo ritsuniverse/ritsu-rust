@@ -1,6 +1,6 @@
 # Ritsu Rust
 
-Version 0.4.7. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+Version 0.4.8. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
@@ -28,7 +28,7 @@ Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la rac
 
 ## Song Select 4.0
 
-Écran du modèle Lazer et de ses copies. Le modèle Stable garde l’ancien écran.
+Écran du modèle Lazer et de ses copies. Le modèle Stable a sa propre disposition, avec les mêmes scores, le même classement et le même écran de mods.
 
 - **Stats** (F9) ouvre la courbe de difficulté et les PP à 95, 98, 99 et 100 %. Fermé, le panneau montre les barres.
 - Avec des mods, chaque valeur s’affiche avant et après. **Maj+F9** change cette écriture : avant et après, différence ou couleur seule.
@@ -271,7 +271,7 @@ Menu principal → **Create** → **Interface Workshop**, ou **Ctrl+Maj+S**.
 - **Library** (Tab) propose des formes toutes faites. **Compare** (F3) montre la version enregistrée. **Test** (F5) essaie l’écran.
 - **Ctrl+S** enregistre. Ritsu, Lazer et Stable sont protégés : le premier changement en crée une copie. Une disposition s’exporte et s’importe en JSON depuis la liste du haut.
 - **Edit** dans les options d’un écran déplace ses parties sur place, sans ouvrir l’atelier.
-- Le modèle Stable utilise par défaut `menu-button-background` du skin. Son rendu reste provisoire jusqu’à la version 0.4.8.
+- Le modèle Stable utilise par défaut `menu-button-background` du skin. Ses résultats utilisent les images `ranking-*`, `hit*` et les chiffres du score du skin, aux positions documentées par le wiki d’osu!. Une image absente est remplacée par un dessin au même endroit.
 
 ### Skin Workshop
 

@@ -62,10 +62,6 @@ impl Client {
     pub(super) fn score_key(&self) -> &str {
         &self.scores.key
     }
-    pub(super) fn best_record(&self, score: u64) -> Option<usize> {
-        let &i = self.scores.index.get(&self.scores.key)?.first()?;
-        (self.settings.host.local.book.plays[i].score == score).then_some(i)
-    }
     pub fn close_score_details(&mut self) {
         self.scores.open = None;
     }

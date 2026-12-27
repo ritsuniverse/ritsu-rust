@@ -3,7 +3,6 @@
 use super::{difficulty, mode_index, preferences, profiles, App, Screen};
 use crate::{catch_maps, mania_maps, native_maps, taiko_maps};
 use ritsu_contracts::{
-    interface::Preset,
     picked::Picked,
     profiles::{grade, Book, PlayConfig, Ruleset},
     song_select::{Insight, Score, Scores, Skill, Song, ACCURACIES, CURVE, SLICES},
@@ -598,15 +597,12 @@ impl App {
         }
     }
 
-    /// The 4.0 screen is out. The Stable one shows none of this.
+    /// Something on the screen shows it.
     fn wants_song(&self) -> bool {
         if self.launch.is_some() || self.screen == Screen::Results {
             return !self.modes.active();
         }
-        self.screen == Screen::Select
-            && !self.ui.is_home()
-            && !self.link.busy()
-            && self.settings.interface.preset() != Preset::Stable
+        self.screen == Screen::Select && !self.ui.is_home() && !self.link.busy()
     }
 
     pub(super) fn song_frame(&mut self, ctx: &egui::Context) {

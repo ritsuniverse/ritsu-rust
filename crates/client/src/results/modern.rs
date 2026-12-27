@@ -4,7 +4,7 @@
 use super::{analysis, ring, timeline};
 use crate::{
     Client,
-    arrange::Stage,
+    arrange::{Stage, Stand},
     chips::Chips,
     footer::{self, Tile},
     gameplay::extras::{UP, hue, signed},
@@ -22,7 +22,7 @@ use ritsu_contracts::{
     Action, MapInfo, ResultReport, View,
     interface::Slot,
     profiles::{Timing, badge},
-    run::{Kind, Review, Run, Under},
+    run::{Kind, Results, Review, Run, Under},
     song_select::{Score, ScoreSort},
 };
 use ritsu_framework::ui::spot::{self, Form};
@@ -56,7 +56,7 @@ pub(super) fn judged(grade: u32) -> Color32 {
 fn column(i: usize) -> f32 {
     4.4 + 19.6 * i as f32
 }
-const FACE: Color32 = Color32::from_rgba_premultiplied(27, 25, 36, 244);
+pub(super) const FACE: Color32 = Color32::from_rgba_premultiplied(27, 25, 36, 244);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Pane {
@@ -112,7 +112,7 @@ pub(super) struct Play<'a> {
     /// Finished just now, or its own replay.
     pub fresh: bool,
     against: Option<Other>,
-    now: u64,
+    pub now: u64,
 }
 
 impl<'a> Play<'a> {
@@ -178,12 +178,24 @@ impl<'a> Play<'a> {
     pub(super) fn clock(&self, ms: f64) -> String {
         time(ms / self.view.config.rate())
     }
-    fn best(&self) -> bool {
+    pub(super) fn when(&self) -> &'static str {
+        if self.fresh {
+            tr("results.now")
+        } else {
+            tr("results.replay")
+        }
+    }
+    pub(super) fn stars(&self) -> Option<f64> {
+        let insight = self.run.song.insight.as_deref();
+        let now = insight.map(|i| i.now).or(self.map()?.difficulty);
+        now.map(|d| d.stars)
+    }
+    pub(super) fn best(&self) -> bool {
         let best = self.run.best().map_or(0, |s| s.points);
         self.fresh && !self.view.failed && self.report.is_some() && self.view.stats.score > best
     }
     /// Every score of the difficulty with this one, and its place.
-    fn listed(&self) -> (Vec<Score>, usize) {
+    pub(super) fn listed(&self) -> (Vec<Score>, usize) {
         let mut scores = self.run.song.scores.to_vec();
         scores.sort_by_key(|s| std::cmp::Reverse(s.points));
         if !self.fresh || self.report.is_none() {
@@ -240,7 +252,14 @@ impl Client {
             ui.painter().rect_filled(screen, 0., veil);
             let over = state.pane == Pane::Analysis;
             if !over {
-                body(ui, screen, u, &play, &mut state, action);
+                match view.settings.results() {
+                    Results::Modern => body(ui, screen, u, &play, &mut state, action),
+                    Results::Lazer => super::lazer::show(ui, screen, u, &play, &mut state, action),
+                    Results::Stable => {
+                        let skin = &mut self.game.skin;
+                        super::stable::show(ui, screen, skin, &play, &mut state, action);
+                    }
+                }
             }
             let pane = screen.with_max_y(screen.bottom() - 9. * u);
             match state.pane {
@@ -436,7 +455,6 @@ fn body(
     let ring = Rect::from_center_size(center, egui::Vec2::splat(2. * ring::RADIUS * u));
     let band = Rect::from_min_max(at(0., 65.7), pos2(screen.right(), screen.bottom() - 9. * u));
     let left = |x: f32, y: f32, to: f32, down: f32| Rect::from_min_max(at(x, y), at(to, down));
-    let failed = play.view.failed;
     // From the back to the front.
     let parts = [
         (Slot::ResultHeader, left(4.4, 5., 76., 15.4)),
@@ -452,8 +470,56 @@ fn body(
         ),
         (Slot::ResultTimeline, band),
     ];
-    let usual = parts.map(|(slot, _)| slot);
-    for slot in sets.order(&usual) {
+    arranged(ui, stage, u, play, &parts, |ui, slot, stand| {
+        let (u, origin) = (stand.u, stand.at(origin));
+        let fades = !matches!(
+            slot,
+            Slot::ResultAccuracy | Slot::ResultPlace | Slot::ResultTimeline
+        );
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(face));
+        if fades {
+            child.multiply_opacity(come);
+        }
+        match slot {
+            Slot::ResultHeader => header(&child, origin, u, play, action),
+            Slot::ResultPlayer => player(&child, origin, u, play),
+            Slot::ResultScore => total(&child, origin, u, play),
+            Slot::ResultCompare => {
+                let from = origin + vec2(43.6, 25.9) * u;
+                comparison(&child, from, origin.x + 87. * u, u, play, action);
+            }
+            Slot::ResultPerformance => numbers(&child, origin, u, play),
+            Slot::ResultJudged => counts(&child, origin, u, play),
+            Slot::ResultAccuracy => {
+                if ring::show(&child, stand.rect.center(), u, 1., play, come) {
+                    state.pane = Pane::Analysis;
+                }
+            }
+            Slot::ResultPlace => {
+                let at = (stand.rect.center(), Align2::CENTER_CENTER);
+                standing(&child, at, u, play);
+            }
+            _ => {
+                child.painter().rect_filled(stand.rect, 0., FACE);
+                under(&mut child, stand.rect, u, play, state, action);
+            }
+        }
+    });
+    let score = Rect::from_min_max(at(3., 23.), at(87., 40.));
+    spot::mark(ctx, "results.score", score, Form::Upright);
+}
+
+/// The parts of a layout that are shown, each where the player put it.
+pub(super) fn arranged(
+    ui: &mut Ui,
+    stage: Stage<'_>,
+    u: f32,
+    play: &Play<'_>,
+    parts: &[(Slot, Rect)],
+    mut draw: impl FnMut(&mut Ui, Slot, Stand),
+) {
+    let usual: Vec<_> = parts.iter().map(|part| part.0).collect();
+    for slot in stage.sets.order(&usual) {
         let Some((_, base)) = parts.iter().find(|part| part.0 == slot) else {
             continue;
         };
@@ -465,46 +531,21 @@ fn body(
         if !shown {
             continue;
         }
-        let Some(stand) = stage.stand(slot, *base, u) else {
-            continue;
-        };
-        let (u, origin) = (stand.u, stand.at(origin));
-        let fades = !matches!(
-            slot,
-            Slot::ResultAccuracy | Slot::ResultPlace | Slot::ResultTimeline
-        );
-        stand.show(ui, |ui| {
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(face));
-            if fades {
-                child.multiply_opacity(come);
-            }
-            match slot {
-                Slot::ResultHeader => header(&child, origin, u, play, action),
-                Slot::ResultPlayer => player(&child, origin, u, play),
-                Slot::ResultScore => total(&child, origin, u, play),
-                Slot::ResultCompare => {
-                    let from = origin + vec2(43.6 * u, 0.);
-                    comparison(&child, from, origin.x + 87. * u, u, play, action);
-                }
-                Slot::ResultPerformance => numbers(&child, origin, u, play, failed),
-                Slot::ResultJudged => counts(&child, origin, u, play),
-                Slot::ResultAccuracy => {
-                    if ring::show(&child, stand.rect.center(), u, play, come) {
-                        state.pane = Pane::Analysis;
-                    }
-                }
-                Slot::ResultPlace => standing(&child, stand.rect.center(), u, play),
-                _ => under(&mut child, stand.rect, u, play, state, action),
-            }
-        });
+        if let Some(stand) = stage.stand(slot, *base, u) {
+            stand.show(ui, |ui| draw(ui, slot, stand));
+        }
     }
-    let score = Rect::from_min_max(at(3., 23.), at(87., 40.));
-    spot::mark(ctx, "results.score", score, Form::Upright);
 }
 
 /// What goes under the numbers.
-fn under(ui: &mut Ui, band: Rect, u: f32, play: &Play<'_>, state: &mut State, action: &mut Action) {
-    ui.painter().rect_filled(band, 0., FACE);
+pub(super) fn under(
+    ui: &mut Ui,
+    band: Rect,
+    u: f32,
+    play: &Play<'_>,
+    state: &mut State,
+    action: &mut Action,
+) {
     if play.view.settings.play.under == Under::Timing {
         let area = band.shrink2(vec2(4.4, 2.4) * u);
         let label = Label::new(1.6 * u, LILAC);
@@ -525,6 +566,31 @@ fn under(ui: &mut Ui, band: Rect, u: f32, play: &Play<'_>, state: &mut State, ac
     timeline::show(ui, band, u, play, state, action);
 }
 
+/// Puts the beatmap among the favourites, or takes it back.
+pub(super) fn heart(ui: &Ui, center: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
+    let Some(map) = play.map() else { return };
+    let p = ui.painter();
+    let heart = Rect::from_center_size(center, vec2(3., 3.) * u);
+    let shape = Panel::new(Color32::TRANSPARENT).rounded(1.5 * u);
+    let hit = press(ui, Id::new("results-heart"), &shape, heart);
+    let (icon, ink) = if map.favorite {
+        (drawing::HEART, PINK)
+    } else {
+        (drawing::HEART_LINE, SOFT.lerp_to_gamma(PINK, hit.hover))
+    };
+    icon.paint(p, heart.center(), 2.2 * u, ink, 0.);
+    hit.ring(p, shape, heart, u);
+    let tip = if map.favorite {
+        tr("results.unlike")
+    } else {
+        tr("results.like")
+    };
+    kit::tip(ui, &hit, u, tip);
+    if hit.clicked {
+        *action = Action::Favorite(play.view.selected);
+    }
+}
+
 /// Title and difficulty.
 fn header(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
     let p = ui.painter();
@@ -533,29 +599,10 @@ fn header(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
     if let Some(map) = play.map() {
         let title = Label::new(3.6 * u, TEXT).bold();
         let right = line(p, at(4.4, 7.), limit - 4. * u, title, &map.title);
-        let heart = Rect::from_center_size(pos2(right + 2.6 * u, at(0., 7.2).y), vec2(3., 3.) * u);
-        let shape = Panel::new(Color32::TRANSPARENT).rounded(1.5 * u);
-        let hit = press(ui, Id::new("results-heart"), &shape, heart);
-        let (icon, ink) = if map.favorite {
-            (drawing::HEART, PINK)
-        } else {
-            (drawing::HEART_LINE, SOFT.lerp_to_gamma(PINK, hit.hover))
-        };
-        icon.paint(p, heart.center(), 2.2 * u, ink, 0.);
-        hit.ring(p, shape, heart, u);
-        let tip = if map.favorite {
-            tr("results.unlike")
-        } else {
-            tr("results.like")
-        };
-        kit::tip(ui, &hit, u, tip);
-        if hit.clicked {
-            *action = Action::Favorite(play.view.selected);
-        }
+        heart(ui, pos2(right + 2.6 * u, at(0., 7.2).y), u, play, action);
         let artist = Label::new(2. * u, SOFT);
         line(p, at(4.4, 10.5), limit, artist, &map.artist);
-        let insight = play.run.song.insight.as_deref();
-        let stars = insight.map(|i| i.now).or(map.difficulty).map(|d| d.stars);
+        let stars = play.stars();
         let y = at(0., 13.6).y;
         let mut x = at(4.4, 0.).x;
         if let Some(stars) = stars {
@@ -570,10 +617,7 @@ fn header(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
     }
 }
 
-fn player(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
-    let p = ui.painter();
-    let at = |x: f32, y: f32| origin + vec2(x, y) * u;
-    let badge = Rect::from_min_size(at(78.4, 6.8), vec2(3.7, 3.7) * u);
+pub(super) fn avatar(p: &Painter, badge: Rect, u: f32, play: &Play<'_>) {
     let color = hue(&play.run.player);
     Panel::new(color)
         .gradient(Gradient::vertical(color.lerp_to_gamma(TEXT, 0.2), color))
@@ -583,15 +627,23 @@ fn player(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     let first = first.to_uppercase().to_string();
     let letter = Label::new(1.7 * u, TEXT).weight(800);
     letter.at(p, badge.center(), Align2::CENTER_CENTER, &first);
+}
+
+fn player(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
+    let p = ui.painter();
+    let at = |x: f32, y: f32| origin + vec2(x, y) * u;
+    let square = Rect::from_min_size(at(78.4, 6.8), vec2(3.7, 3.7) * u);
+    avatar(p, square, u, play);
     let right = at(93.5, 0.).x;
     let name = Label::new(1.65 * u, TEXT).bold();
     line(p, at(83., 7.7), right, name, &play.run.player);
-    let when = if play.fresh {
-        tr("results.now")
-    } else {
-        tr("results.replay")
-    };
-    line(p, at(83., 9.5), right, Label::new(1.35 * u, SOFT), when);
+    line(
+        p,
+        at(83., 9.5),
+        right,
+        Label::new(1.35 * u, SOFT),
+        play.when(),
+    );
     if play.mods.is_empty() {
         let none = Label::new(1.4 * u, SOFT);
         none.at(
@@ -606,75 +658,90 @@ fn player(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     }
 }
 
+/// Says that the score is a new best.
+pub(super) fn record(p: &Painter, from: Pos2, u: f32) -> f32 {
+    let gold = Color32::from_rgb(255, 212, 80);
+    let ink = Color32::from_rgb(41, 52, 43);
+    pill(p, from, u, tr("results.record"), 1.3, gold, ink)
+}
+/// The score counts up once for each play.
+pub(super) fn counted(ctx: &egui::Context, play: &Play<'_>) -> u64 {
+    let score = play.view.stats.score;
+    let run = Arc::as_ptr(&play.run) as usize;
+    let key = Id::new(("results-count", score, run));
+    let part = motion::animate(ctx, key, 1., 0., 1.1, motion::out_quint);
+    (score as f64 * f64::from(part)).round() as u64
+}
+
 fn total(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     let ctx = ui.ctx();
     let p = ui.painter();
     let at = |x: f32, y: f32| origin + vec2(x, y) * u;
-    let stats = play.view.stats;
     let small = Label::new(1.45 * u, SOFT);
     let left = Align2::LEFT_CENTER;
     let end = small
         .at(p, at(4.4, 25.1), left, tr("results.total"))
         .right();
     if play.best() {
-        let gold = Color32::from_rgb(255, 212, 80);
-        let ink = Color32::from_rgb(41, 52, 43);
-        let from = pos2(end + 1.2 * u, at(0., 25.1).y);
-        pill(p, from, u, tr("results.record"), 1.3, gold, ink);
+        record(p, pos2(end + 1.2 * u, at(0., 25.1).y), u);
     }
-    // Counts up once for each play.
-    let key = Id::new((
-        "results-count",
-        stats.score,
-        Arc::as_ptr(&play.run) as usize,
-    ));
-    let part = motion::animate(ctx, key, 1., 0., 1.1, motion::out_quint);
-    let score = (stats.score as f64 * f64::from(part)).round() as u64;
+    let score = counted(ctx, play);
     let label = Label::new(7.6 * u, Color32::from_rgb(232, 249, 255)).tabular();
     label.at(p, at(4., 30.1), left, &thousands(score));
 }
 
 /// Every value of the play.
-fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, failed: bool) {
+fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     let p = ui.painter();
-    let at = |x: f32, y: f32| origin + vec2(x, y) * u;
-    let stats = play.view.stats;
-    let small = Label::new(1.45 * u, SOFT);
-    let against = play.against.as_ref();
-    let value = Label::new(2.9 * u, TEXT).bold().tabular();
-    let more = Label::new(1.45 * u, TEXT).bold().tabular();
-    let soft = Label::new(1.35 * u, SOFT).tabular();
-    let cell = |i: usize,
-                name: &str,
-                main: &str,
-                unit: &str,
-                gap: Option<(String, Color32)>,
-                note: &str| {
-        let x = column(i);
-        let right = at(x + 18.8, 0.).x;
-        line(p, at(x, 42.1), right, small, name);
-        let mut end = line(p, at(x, 44.7), right, value, main);
-        if !unit.is_empty() {
-            end = line(
-                p,
-                pos2(end + 0.3 * u, at(0., 45.1).y),
-                right,
-                more.ink(SOFT),
-                unit,
-            );
-        }
-        if let Some((text, ink)) = gap {
-            line(
-                p,
-                pos2(end + 0.8 * u, at(0., 45.2).y),
-                right,
-                more.ink(ink),
-                &text,
-            );
-        }
-        line(p, at(x, 47.6), right, soft, note);
-    };
+    for (i, cell) in cells(play).iter().enumerate() {
+        let at = origin + vec2(column(i), 42.1) * u;
+        cell.paint(p, at, at.x + 18.8 * u, u);
+    }
+}
 
+/// One value, what changed and what it means.
+pub(super) struct Cell {
+    pub name: &'static str,
+    pub main: String,
+    pub unit: &'static str,
+    pub gap: Option<(String, Color32)>,
+    pub note: String,
+}
+impl Cell {
+    pub fn paint(&self, p: &Painter, at: Pos2, right: f32, u: f32) {
+        let small = Label::new(1.45 * u, SOFT);
+        let value = Label::new(2.9 * u, TEXT).bold().tabular();
+        let more = Label::new(1.45 * u, TEXT).bold().tabular();
+        let y = |y: f32| at.y + y * u;
+        line(p, at, right, small, self.name);
+        let mut end = line(p, pos2(at.x, y(2.6)), right, value, &self.main);
+        if !self.unit.is_empty() {
+            let from = pos2(end + 0.3 * u, y(3.));
+            end = line(p, from, right, more.ink(SOFT), self.unit);
+        }
+        if let Some((text, ink)) = &self.gap {
+            let from = pos2(end + 0.8 * u, y(3.1));
+            line(p, from, right, more.ink(*ink), text);
+        }
+        let soft = Label::new(1.35 * u, SOFT).tabular();
+        line(p, pos2(at.x, y(5.5)), right, soft, &self.note);
+    }
+}
+
+/// Combo, pp, unstable rate and slider ends.
+pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
+    let mut all = Vec::with_capacity(4);
+    let mut cell = |name, main: &str, unit, gap, note: &str| {
+        all.push(Cell {
+            name,
+            main: main.into(),
+            unit,
+            gap,
+            note: note.into(),
+        });
+    };
+    let stats = play.view.stats;
+    let against = play.against.as_ref();
     let combo = against.map(|b| f64::from(stats.max_combo) - f64::from(b.combo));
     let combo = combo.filter(|gap| *gap != 0.);
     let combo = combo.map(|gap| change(gap, format!("{}x", gap.abs()), false));
@@ -686,7 +753,7 @@ fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, failed: bool) {
         String::new()
     };
     let text = format!("{}x", thousands(stats.max_combo.into()));
-    cell(0, tr("select.max_combo"), &text, "", combo, &note);
+    cell(tr("select.max_combo"), &text, "", combo, &note);
 
     let main = play.pp.map_or("—".into(), |pp| format!("{pp:.0}"));
     let gap = against.and_then(|b| Some(play.pp?.round() - b.pp?.round()));
@@ -696,7 +763,7 @@ fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, failed: bool) {
     let perfect = insight.and_then(|i| i.pp).map(|pp| pp[3]);
     let kept = play.view.settings.play.kept(play.run.pauses);
     let note = match (play.pp, full, perfect) {
-        _ if failed => tr("results.pp_failed").into(),
+        _ if play.view.failed => tr("results.pp_failed").into(),
         (None, ..) => tr("results.pp_none").into(),
         _ if kept < 1. => {
             let lost = 100. * (1. - kept);
@@ -715,7 +782,7 @@ fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, failed: bool) {
         _ => String::new(),
     };
     let unit = if play.pp.is_some() { "pp" } else { "" };
-    cell(1, tr("results.performance"), &main, unit, gap, &note);
+    cell(tr("results.performance"), &main, unit, gap, &note);
 
     let (main, note) = play
         .timing
@@ -729,53 +796,75 @@ fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, failed: bool) {
             };
             (format!("{:.1}", t.ur), fill(key, &[("n", &ms)]))
         });
-    cell(2, tr("results.unstable"), &main, "", None, &note);
+    cell(tr("results.unstable"), &main, "", None, &note);
     // Results without nested judgements say nothing about sliders.
     if stats.possible > 0 {
         let ends = stats.tail_hits + stats.tail_misses;
         let note = fill("results.of", &[("n", &ends)]);
         let main = stats.tail_hits.to_string();
-        cell(3, tr("results.ends"), &main, "", None, &note);
+        cell(tr("results.ends"), &main, "", None, &note);
     }
+    all
 }
 
 /// How many of each judgement.
 fn counts(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     let p = ui.painter();
     let at = |x: f32, y: f32| origin + vec2(x, y) * u;
-    let stats = play.view.stats;
     let left = Align2::LEFT_CENTER;
     let small = Label::new(1.45 * u, SOFT);
     let value = Label::new(2.9 * u, TEXT).bold().tabular();
     let more = Label::new(1.45 * u, TEXT).bold().tabular();
-    let against = play.against.as_ref();
-    let gap = against.map(|b| f64::from(stats.misses) - f64::from(b.misses));
-    let gap = gap.filter(|gap| *gap != 0.);
-    for (i, (name, n)) in [
-        ("300", stats.n300),
-        ("100", stats.n100),
-        ("50", stats.n50),
-        (tr("results.miss"), stats.misses),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (i, (name, n, gap)) in judgements(play).into_iter().enumerate() {
         let x = column(i);
         let bar = Rect::from_min_size(at(x, 55.7), vec2(17.8, 0.3) * u);
         p.rect_filled(bar, 0., JUDGED[i]);
         small.at(p, at(x, 57.4), left, name);
         let end = value.at(p, at(x, 59.8), left, &thousands(n.into())).right();
-        if let Some(gap) = gap.filter(|_| i == 3) {
-            let (text, ink) = change(gap, format!("{}", gap.abs()), true);
+        if let Some((text, ink)) = gap {
             let from = pos2(end + 0.8 * u, at(0., 60.3).y);
             more.ink(ink).at(p, from, left, &text);
         }
     }
 }
+/// Its name, how many, and what changed since the other play.
+type Judged = (&'static str, u32, Option<(String, Color32)>);
+/// 300, 100, 50 and misses, with what changed.
+pub(super) fn judgements(play: &Play<'_>) -> [Judged; 4] {
+    let stats = play.view.stats;
+    let against = play.against.as_ref();
+    let gap = against.map(|b| f64::from(stats.misses) - f64::from(b.misses));
+    let gap = gap.filter(|gap| *gap != 0.);
+    let gap = gap.map(|gap| change(gap, format!("{}", gap.abs()), true));
+    [
+        ("300", stats.n300, None),
+        ("100", stats.n100, None),
+        ("50", stats.n50, None),
+        (tr("results.miss"), stats.misses, gap),
+    ]
+}
 
-fn comparison(ui: &Ui, top: Pos2, right: f32, u: f32, play: &Play<'_>, action: &mut Action) {
+/// `top`: the middle of its first line.
+pub(super) fn comparison(
+    ui: &Ui,
+    top: Pos2,
+    right: f32,
+    u: f32,
+    play: &Play<'_>,
+    action: &mut Action,
+) {
     let p = ui.painter();
-    let y = |y: f32| pos2(top.x, top.y + y * u);
+    let (head, ink, note) = verdict(play);
+    let label = Label::new(2.6 * u, ink).bold().tabular();
+    line(p, top, right, label, &head);
+    let below = top + vec2(0., 2.8 * u);
+    line(p, below, right, Label::new(1.5 * u, SOFT), &note);
+    if !play.view.failed && play.fresh {
+        against(ui, top + vec2(0., 4.9 * u), u, play, action);
+    }
+}
+/// How the play did against the other one, and which one that is.
+fn verdict(play: &Play<'_>) -> (String, Color32, String) {
     let last = play.view.settings.play.last_attempt;
     let stats = play.view.stats;
     let mut ink = TEXT;
@@ -808,17 +897,16 @@ fn comparison(ui: &Ui, top: Pos2, right: f32, u: f32, play: &Play<'_>, action: &
     } else {
         (tr("results.first").into(), tr("results.first_note").into())
     };
-    let label = Label::new(2.6 * u, ink).bold().tabular();
-    line(p, y(25.9), right, label, &head);
-    line(p, y(28.7), right, Label::new(1.5 * u, SOFT), &note);
-    if play.view.failed || !play.fresh {
-        return;
-    }
+    (head, ink, note)
+}
+/// The other play: the best one, or the one before.
+fn against(ui: &Ui, at: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
+    let last = play.view.settings.play.last_attempt;
     let names = [tr("results.your_best"), tr("results.last_attempt")];
     let label = Label::new(1.5 * u, TEXT);
     let each = names.map(|name| label.measure(ui.ctx(), name).x);
     let width = 2. * each[0].max(each[1]) + 6. * u;
-    let area = Rect::from_min_size(y(30.8), vec2(width, 2.9 * u));
+    let area = Rect::from_min_size(at, vec2(width, 2.9 * u));
     let mut chosen = usize::from(last);
     if Choice::new(&names).show(ui, Id::new("results-against"), area, u, &mut chosen) {
         let mut settings = play.view.settings.clone();
@@ -828,7 +916,7 @@ fn comparison(ui: &Ui, top: Pos2, right: f32, u: f32, play: &Play<'_>, action: &
 }
 
 /// The place of the play among the others of its difficulty.
-fn standing(ui: &Ui, center: Pos2, u: f32, play: &Play<'_>) {
+pub(super) fn standing(ui: &Ui, (at, align): (Pos2, Align2), u: f32, play: &Play<'_>) {
     let Some(report) = &play.report else { return };
     let p = ui.painter();
     let (scores, here) = play.listed();
@@ -842,7 +930,8 @@ fn standing(ui: &Ui, center: Pos2, u: f32, play: &Play<'_>) {
     let soft = Label::new(1.6 * u, SOFT).tabular();
     let first = bold.measure(ui.ctx(), &place).x;
     let width = first + 0.6 * u + soft.measure(ui.ctx(), &rest).x;
-    let area = Rect::from_center_size(center, vec2(width + 3.6 * u, 3.9 * u));
+    let area = align.anchor_size(at, vec2(width + 3.6 * u, 3.9 * u));
+    let center = area.center();
     Panel::new(FACE)
         .rounded(0.8 * u)
         .paint(p, Region::new(area));

@@ -1,5 +1,6 @@
 //! What is known about a play beyond its counters: what it is compared with,
 //! where it went wrong, and how the player wants to see that.
+use crate::interface::Preset;
 use crate::song_select::{Skill, Song};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -46,6 +47,27 @@ pub enum Under {
     Timeline,
     Timing,
     Nothing,
+}
+
+/// Where the parts of the results sit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Results {
+    #[default]
+    Modern,
+    /// One card, with the scores around it.
+    Lazer,
+    /// The panel and the grade of the skin.
+    Stable,
+}
+/// How the beatmap shows while it loads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Loading {
+    #[default]
+    Cover,
+    /// Under the logo.
+    Logo,
+    /// At the bottom left.
+    Corner,
 }
 
 /// Where the counters of a play sit.
@@ -211,6 +233,9 @@ pub struct Look {
     /// Compare with the attempt before instead of the best score.
     pub last_attempt: bool,
     pub under: Under,
+    /// Nothing: as the set in use says.
+    results: Option<Results>,
+    loading: Option<Loading>,
     /// The results offer the next beatmap of the queue.
     pub next_up: bool,
     pub hud: Hud,
@@ -235,6 +260,8 @@ impl Default for Look {
             pause_penalty: false,
             last_attempt: false,
             under: Under::Timeline,
+            results: None,
+            loading: None,
             next_up: true,
             hud: Hud::Lazer,
             skin_hud: true,
@@ -277,6 +304,43 @@ impl Look {
     /// Back to what the layout shows at first.
     pub fn usual_elements(&mut self, layout: Hud) {
         self.shown[layout as usize] = None;
+    }
+}
+
+impl Results {
+    fn of(preset: Preset) -> Self {
+        match preset {
+            Preset::Ritsu => Self::Modern,
+            Preset::Lazer => Self::Lazer,
+            Preset::Stable => Self::Stable,
+        }
+    }
+}
+impl Loading {
+    fn of(preset: Preset) -> Self {
+        match preset {
+            Preset::Ritsu => Self::Cover,
+            Preset::Lazer => Self::Logo,
+            Preset::Stable => Self::Corner,
+        }
+    }
+}
+impl crate::Settings {
+    pub fn results(&self) -> Results {
+        let usual = Results::of(self.interface.preset());
+        self.play.results.unwrap_or(usual)
+    }
+    pub fn set_results(&mut self, results: Results) {
+        let usual = Results::of(self.interface.preset());
+        self.play.results = (results != usual).then_some(results);
+    }
+    pub fn loading(&self) -> Loading {
+        let usual = Loading::of(self.interface.preset());
+        self.play.loading.unwrap_or(usual)
+    }
+    pub fn set_loading(&mut self, loading: Loading) {
+        let usual = Loading::of(self.interface.preset());
+        self.play.loading = (loading != usual).then_some(loading);
     }
 }
 
@@ -526,11 +590,78 @@ impl Review {
         let after = self.moments.partition_point(|m| m.ms <= ms);
         self.moments.get(after.checked_sub(1)?)
     }
+    /// Combos with nothing but 300s, then those with 100s too: the geki and
+    /// the katu of osu!stable. Only the combos that were played to their end.
+    pub fn whole_combos(&self) -> (u32, u32) {
+        let end = self.moments.last().map_or(0., |m| m.ms);
+        let mut worst = vec![300; self.shapes.len()];
+        for event in self.events.iter().filter(|e| !e.kind.slider()) {
+            if let Some(grade) = worst.get_mut(event.object) {
+                *grade = event.grade.min(*grade);
+            }
+        }
+        let (mut geki, mut katu) = (0, 0);
+        let mut from = 0;
+        for i in 1..=self.shapes.len() {
+            if self.shapes.get(i).is_some_and(|next| next.number > 1) {
+                continue;
+            }
+            if self.shapes[i - 1].start <= end {
+                match worst[from..i].iter().min() {
+                    Some(300) => geki += 1,
+                    Some(100) => katu += 1,
+                    _ => {}
+                }
+            }
+            from = i;
+        }
+        (geki, katu)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_combo_counts_when_nothing_in_it_was_lost() {
+        let shape = |i: usize| Shape {
+            start: i as f64,
+            end: i as f64,
+            pos: [0.; 2],
+            path: [].into(),
+            number: 1 + i % 3,
+            spinner: false,
+        };
+        let event = |object, grade, kind| Event {
+            ms: 0.,
+            kind,
+            grade,
+            object,
+            cursor: [0.; 2],
+            offset_ms: 0.,
+            combo: 0,
+        };
+        let mut review = Review {
+            shapes: (0..15).map(shape).collect(),
+            events: vec![
+                event(4, 100, Kind::HitLate),
+                event(7, 0, Kind::NoClick),
+                event(10, 50, Kind::HitLate),
+                event(13, 0, Kind::Left),
+            ],
+            moments: vec![Moment {
+                ms: 14.,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert_eq!(review.whole_combos(), (2, 1));
+        // Stopped before the end of the last one.
+        review.moments[0].ms = 13.;
+        assert_eq!(review.whole_combos(), (1, 1));
+        assert_eq!(Review::default().whole_combos(), (0, 0));
+    }
 
     #[test]
     fn a_profile_without_these_choices_gets_the_approved_ones() {

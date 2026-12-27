@@ -75,7 +75,6 @@ mod commands;
 pub mod finder;
 pub mod map_panel;
 mod menu;
-mod mod_picker;
 mod mods;
 pub mod performance;
 mod preferences;
@@ -136,7 +135,6 @@ pub struct Client {
     result_collections: results::Picker,
     results: results::State,
     search_index: library::SearchIndex,
-    picker: mod_picker::Picker,
     presets: Vec<ritsu_contracts::presets::Preset>,
     mods: mods::Screen,
     preset_status: Option<String>,
@@ -224,7 +222,6 @@ impl Client {
             // The Library stays on the screen, with the beatmaps of this mode.
             self.home &= self.shelf.open() || self.profile_open();
             self.song.changed_mode();
-            self.picker = Default::default();
             self.close_score_details();
         }
         self.mode.ruleset = mode;

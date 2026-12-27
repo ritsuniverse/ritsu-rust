@@ -12,7 +12,7 @@ use ritsu_contracts::{
         Edit,
         page::{GradesView, Layout, ScoreRows, Section, Showcase},
     },
-    run::{Before, Board, Element, Hud, Pace, Resume, Under},
+    run::{Before, Board, Element, Hud, Loading, Pace, Results, Resume, Under},
 };
 use ritsu_framework::ui::{
     drawing::{self, Drawing},
@@ -348,6 +348,9 @@ macro_rules! percent {
         number!($key, $field: f32, Slider::new("", 0., 1., 0.01).percent())
     };
 }
+const LOADING: [Loading; 3] = [Loading::Cover, Loading::Logo, Loading::Corner];
+const RESULTS: [Results; 3] = [Results::Modern, Results::Lazer, Results::Stable];
+
 macro_rules! pick {
     ($key:literal, $($field:ident).+, [$($value:expr => $name:literal),+ $(,)?]) => {
         item!($key, Kind::Pick(Pick {
@@ -837,6 +840,11 @@ pub(super) static ALL: &[Category] = &[
             switch!("hud_keys", show_keys).needs("hud", |h| h.now.show_hud).on(Seen::Play),
         ]),
         part!("before", &[
+            item!("loading", Kind::Pick(Pick {
+                at: |s| LOADING.iter().position(|v| *v == s.loading()).unwrap_or(0),
+                to: |s, row| s.set_loading(LOADING[row]),
+                options: &["set.loading.cover", "set.loading.logo", "set.loading.corner"],
+            })),
             pick!("before", play.before, [
                 Before::Score => "score", Before::Graph => "graph", Before::Both => "both", Before::Nothing => "nothing",
             ]),
@@ -853,6 +861,11 @@ pub(super) static ALL: &[Category] = &[
             pick!("resume", play.resume, [Resume::Cursor => "cursor", Resume::Countdown => "countdown"]).on(Seen::Play),
         ]),
         part!("after", &[
+            item!("results_layout", Kind::Pick(Pick {
+                at: |s| RESULTS.iter().position(|v| *v == s.results()).unwrap_or(0),
+                to: |s, row| s.set_results(RESULTS[row]),
+                options: &["set.results_layout.modern", "set.results_layout.lazer", "set.results_layout.stable"],
+            })),
             pick!("against", play.last_attempt, [false => "best", true => "last"]),
             pick!("under", play.under, [
                 Under::Timeline => "timeline", Under::Timing => "timing", Under::Nothing => "nothing",

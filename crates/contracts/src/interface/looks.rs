@@ -129,7 +129,34 @@ impl super::InterfaceSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::run::Element;
+    use crate::run::{Element, Loading, Results};
+
+    #[test]
+    fn each_set_has_its_own_loading_and_results() {
+        let mut settings = Settings::default();
+        let seen = |s: &Settings| (s.loading(), s.results());
+        assert_eq!(seen(&settings), (Loading::Cover, Results::Modern));
+        assert!(settings.choose_interface("Lazer"));
+        assert_eq!(seen(&settings), (Loading::Logo, Results::Lazer));
+        assert!(settings.choose_interface("Stable"));
+        assert_eq!(seen(&settings), (Loading::Corner, Results::Stable));
+        // Written before these choices existed: as the set, and no copy of it.
+        let mut old = serde_json::to_value(&settings).unwrap();
+        let play = old["play"].as_object_mut().unwrap();
+        assert!(play.remove("results").is_some() && play.remove("loading").is_some());
+        let mut old: Settings = serde_json::from_value(old).unwrap();
+        assert_eq!(seen(&old), (Loading::Corner, Results::Stable));
+        assert!(old.choose_interface("Lazer"));
+        assert_eq!(old.interface.names().count(), 3);
+        // Another choice makes a copy, which keeps it.
+        old.set_results(Results::Modern);
+        assert!(old.choose_interface("Ritsu"));
+        assert_eq!(old.results(), Results::Modern);
+        assert!(old.choose_interface("Lazer"));
+        assert_eq!(old.results(), Results::Lazer);
+        assert!(old.choose_interface("Lazer (1)"));
+        assert_eq!(seen(&old), (Loading::Logo, Results::Modern));
+    }
 
     #[test]
     fn a_set_brings_its_choices_and_keeps_those_of_the_player() {

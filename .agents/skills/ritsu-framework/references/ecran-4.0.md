@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select, l’écran des mods, puis le lancement, le HUD, la pause et les résultats (25 décembre 2026), puis les guides (26 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select, l’écran des mods, puis le lancement, le HUD, la pause et les résultats (25 décembre 2026), puis les guides (26 décembre 2026), puis les looks (27 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
 
 ## Ranger le code
 
@@ -127,7 +127,7 @@ fn show(ui: &Ui, active: bool) -> Choice {
 | Changer de morceau | `preview_music(musique, ms, Entrance::Change)` | Lâcher l’ancien `PreviewPlayer` le fait sortir en fondu. `cut` l’arrête net |
 | Afficher ce qui tient | `fit` dans [draw.rs](../../../../crates/client/src/menu/draw.rs) | Compter le reste avec « +n », ne jamais déborder. Propre au menu : le sortir dans un module partagé dès qu’un second écran en a besoin |
 
-Couleurs, étoiles et mods : reprendre `star_color`, `star_ink`, `map_panel::pill` et les couleurs de mods de `mod_picker`.
+Couleurs, étoiles et mods : reprendre `star_color`, `star_ink`, `map_panel::pill` et les couleurs de mods de `mods`.
 
 ## Icônes
 
@@ -290,6 +290,21 @@ Un choix répété pendant qu’une liste se recalcule doit compter à chaque fo
 | Réglage changé pendant une pause | `Action::Quick` | Appliqué tout de suite, écrit sur le disque hors d’une partie |
 | Boutons du bas | [footer.rs](../../../../crates/client/src/footer.rs) | `strong` pour la suite, `open` pour un panneau ouvert |
 | Capturer toute la chaîne | `--self-test-play` | Une machine joue avec des erreurs. La pause sans le focus y est coupée |
+
+## Looks : Ritsu, Lazer et Stable
+
+Validés par Nathan le 27 décembre 2026. Un look ne change que la place et le dessin. Les valeurs, les mods, les scores et les actions sont les mêmes.
+
+| Besoin | Où | À savoir |
+| --- | --- | --- |
+| Choix propre à chaque look | `Results`, `Loading` dans [run.rs](../../../../crates/contracts/src/run.rs), `Looks` dans [looks.rs](../../../../crates/contracts/src/interface/looks.rs) | Garder `None` tant que le joueur n’a rien choisi : le look en cours décide, et un ancien fichier ne crée pas de copie |
+| Changer de look | `Settings::choose_interface` | Pas `interface.select`, qui oublie les choix du look. Répond `false` si le look est déjà actif |
+| Nouvelle disposition des résultats | [lazer.rs](../../../../crates/client/src/results/lazer.rs) comme modèle court | Lire `cells`, `judgements`, `comparison`, `standing` de [modern.rs](../../../../crates/client/src/results/modern.rs), ne rien recalculer |
+| Image du skin hors du jeu | `Part` dans [select.rs](../../../../crates/client/src/skin/select.rs), usage dans [stable.rs](../../../../crates/client/src/results/stable.rs) | Placer d’après le wiki osu!, dans une hauteur de 768. Prévoir un dessin au même endroit quand l’image manque |
+| Capturer un look | `--self-test-play <Songs> <sortie> <l> <h> <langue> Stable <skin>` | Va du lancement aux mods. Comparer avec et sans skin, en 1920 × 1080 et en 1024 × 768 |
+
+- Un skin peut dessiner sur toute la hauteur autour de la note : poser les panneaux de texte après elle.
+- Song Select Stable écrit avec egui, pas avec `label`. Dans un test, lire aussi les `Shape::Text` de la sortie, `painted` ne les voit pas.
 
 ## Liste, arbre et détails : Library
 

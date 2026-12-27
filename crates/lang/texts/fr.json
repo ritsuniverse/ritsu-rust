@@ -953,6 +953,8 @@
     "all_profiles": "Tous les profils",
     "same_mods": "Mods choisis",
     "same_mods_tip": "Seulement les scores avec les mods choisis",
+    "no_scores": "Aucun score !",
+    "no_best": "Aucun record personnel",
     "no_records": "Aucun score. Joue-la pour faire le premier.",
     "no_match": "Aucun score avec ces filtres.",
     "where_pp": "D’où viennent les pp",
@@ -2351,6 +2353,21 @@
       "best": "Ton record",
       "last": "Dernier essai"
     },
+    "results_layout": {
+      "name": "Disposition des résultats",
+      "note": "Où se trouve chaque élément. Tu peux toujours les déplacer un par un.",
+      "words": "écran de score classement lazer stable",
+      "modern": "Ritsu",
+      "lazer": "Lazer",
+      "stable": "Stable"
+    },
+    "loading": {
+      "name": "Map pendant le chargement",
+      "words": "écran de lancement chargement image",
+      "cover": "Grande image",
+      "logo": "Sous le logo",
+      "corner": "En bas à gauche"
+    },
     "under": {
       "name": "Sous le score",
       "words": "graphique",
@@ -3294,6 +3311,10 @@
     "now": "À l’instant",
     "replay": "Replay",
     "no_mods": "Aucun mod",
+    "played": "Jouée par {name}",
+    "geki": "Geki",
+    "katu": "Katu",
+    "accuracy": "Précision",
     "mapped": "mappée par {name}",
     "like": "Ajouter aux favoris",
     "unlike": "Retirer des favoris",

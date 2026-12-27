@@ -135,7 +135,7 @@ impl Seen {
                 "profile_goals",
                 "profile_ranking",
             ],
-            Self::Launch => &["before", "quick_edge", "start_key"],
+            Self::Launch => &["loading", "before", "quick_edge", "start_key"],
             Self::Play => &[
                 "skin_hud",
                 "hud_layout",
@@ -160,7 +160,7 @@ impl Seen {
                 "hud_clicks",
             ],
             Self::Pause => &["pause_details", "pace", "resume"],
-            Self::Results => &["against", "under", "next_up"],
+            Self::Results => &["results_layout", "against", "under", "next_up"],
         }
     }
 }
@@ -174,6 +174,7 @@ fn keys(slot: Slot) -> &'static [Key] {
         Slot::TopBar => &["toolbar", "clock"],
         Slot::ModList => &["mod_list", "mod_badges", "mod_keys", "mod_search"],
         Slot::ModEffects => &["mod_effects"],
+        Slot::LaunchMap => &["loading"],
         Slot::LaunchGoal => &["before"],
         Slot::LaunchQuick => &["quick_edge"],
         Slot::Hud(_, Element::Board) => &["board"],

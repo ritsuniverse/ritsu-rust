@@ -140,8 +140,10 @@ pub(super) fn next(
     fill("results.from", &[("n", &gap), ("grade", &up)])
 }
 
-/// True when the player asks for the analysis.
-pub(super) fn show(ui: &Ui, c: Pos2, u: f32, play: &Play<'_>, come: f32) -> bool {
+/// `size`: of the usual one. Below it, nothing says what the next grade asks
+/// for. True when the player asks for the analysis.
+pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, come: f32) -> bool {
+    let u = whole * size;
     let ctx = ui.ctx();
     let id = Id::new("results-ring");
     let area = Rect::from_center_size(c, Vec2::splat(2. * (RADIUS + 1.) * u));
@@ -226,9 +228,22 @@ pub(super) fn show(ui: &Ui, c: Pos2, u: f32, play: &Play<'_>, come: f32) -> bool
     );
     if let Some(gap) = play.accuracy_gap() {
         let (text, ink) = change(gap, format!("{:.2}%", gap.abs()), false);
-        let label = Label::new(1.9 * u, ink).bold().tabular();
+        let label = Label::new((1.9 * u).max(1.5 * whole), ink).bold().tabular();
         label.at(p, c + vec2(0., 5.3 * u), center, &text);
     }
+    if size == 1. {
+        wanted(ui, c, u, play);
+    }
+    if hit.focused {
+        band(p, c, outside + 0.4 * u, outside + 0.7 * u, 0., 360., LILAC);
+    }
+    kit::tip(ui, &hit, whole, &format!("{}  A", tr("results.open")));
+    hit.clicked
+}
+
+/// What the next grade asks for.
+fn wanted(ui: &Ui, c: Pos2, u: f32, play: &Play<'_>) {
+    let p = ui.painter();
     let view = play.view;
     let text = next(
         play.grade,
@@ -238,16 +253,11 @@ pub(super) fn show(ui: &Ui, c: Pos2, u: f32, play: &Play<'_>, come: f32) -> bool
         &play.mods,
     );
     let mut y = c.y + 8.3 * u;
-    for line in Label::new(1.6 * u, SOFT).lines(ctx, &text, 27. * u) {
+    for line in Label::new(1.6 * u, SOFT).lines(ui.ctx(), &text, 27. * u) {
         let label = Label::new(1.6 * u, if view.failed { LOW } else { SOFT });
-        label.at(p, pos2(c.x, y), center, &line);
+        label.at(p, pos2(c.x, y), Align2::CENTER_CENTER, &line);
         y += 2.1 * u;
     }
-    if hit.focused {
-        band(p, c, outside + 0.4 * u, outside + 0.7 * u, 0., 360., LILAC);
-    }
-    kit::tip(ui, &hit, u, &format!("{}  A", tr("results.open")));
-    hit.clicked
 }
 
 #[cfg(test)]

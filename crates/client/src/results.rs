@@ -11,12 +11,14 @@ use egui::{
 };
 use ritsu_contracts::{Action, MapInfo, View};
 mod analysis;
+mod lazer;
 mod modern;
 mod native;
 mod ring;
 #[cfg(test)]
 #[path = "results/tests.rs"]
 mod screen_tests;
+mod stable;
 mod timeline;
 pub(crate) use modern::State;
 pub use native::{Judgements, NativeResult};

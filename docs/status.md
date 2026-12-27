@@ -2,6 +2,17 @@
 
 > Auteur : codex · 2026-12-20
 
+## 0.4.8 · Looks Ritsu, Lazer et Stable
+
+Validé par Nathan en jeu le 27 décembre 2026. Référence : le client lui-même, la démo web étant en retard sur ces écrans, et les positions du wiki osu! (Skinning/Interface) pour Stable.
+
+- Un look apporte sa disposition des résultats et du chargement. Sans choix du joueur, les deux suivent le look : un profil d’avant n’est ni converti ni dupliqué.
+- Les trois résultats lisent les mêmes valeurs (`results/modern.rs` : `cells`, `judgements`, `comparison`, `standing`). `results/lazer.rs` et `results/stable.rs` ne font que placer et dessiner.
+- Résultats Stable : images du skin décodées à la demande avec celles de Song Select. Geki et katu viennent du replay analysé, un tiret remplace les nombres sans replay. E et F n’existent pas dans les skins : lettre dessinée. Le bas de l’écran garde les boutons Ritsu, donc `ranking-retry` et `ranking-replay` ne servent pas.
+- Song Select Stable : même liste de scores, mêmes tris et même écran de mods que les autres looks. L’ancienne fenêtre des mods est supprimée.
+- Pas repris : les images `pause-*` du skin dans la pause et l’échec. Plusieurs textes de Song Select Stable restent en anglais, prévus pour 0.4.9.
+- Contrôles : suite client complète (579 tests), 72 tests de contracts, 37 tests ciblés de desktop, Clippy strict et format. Captures avec `--self-test-play … Stable <skin>`, d’une vraie partie jusqu’aux mods : Ritsu et Lazer en 1920 × 1080 anglais, Lazer et Stable sans skin en 1024 × 768 français, Stable avec WhiteCat en 1920 × 1080. La suite complète des autres crates n’a pas été repassée, à la demande de Nathan.
+
 ## 4.7 · Ateliers, éditeur, dispositions du HUD · 27 décembre 2026
 
 > Auteur : claude

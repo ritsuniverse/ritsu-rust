@@ -84,6 +84,16 @@ Use for anything shown before, during or after a play. Built in the Rust client:
 - **What lowers a displayed value is an option, off by default**, such as the pp cost of pauses. The profile keeps full pp.
 - **Results compare first**: with the best score or the last try, then what was missing for the next rank. A click on a mistake shows it in the replay.
 
+## Approved: 4.0 looks (Nathan, 2026-12-27)
+
+Use for any screen that exists in Ritsu, Lazer and Stable. Built in the Rust client: `results/lazer.rs`, `results/stable.rs`, `launch.rs` and `presentation/stable.rs` in `crates/client/src`. Pictures: `projects/ritsu/previews/2026-12-27-resultats-stable-rust.png` and `2026-12-27-resultats-lazer-rust.png` in the ai-workspace.
+
+- **Three looks over one game.** Same scores, mods, settings and keys. Only places and drawings change, and the bottom buttons stay those of Ritsu in the results.
+- **Stable means the images of the skin**, where osu!stable puts them. An image the skin lacks is drawn at the same place, never left empty.
+- **What osu!stable does not show goes on its own panel** (pp, unstable rate, comparison), away from the parts of the skin.
+- **Looks can be mixed.** The results and the loading each have a setting, and follow the look until the player chooses.
+- **While loading**: a cover in Ritsu, under the logo over a blurred background in Lazer, bottom left over a clear background in Stable.
+
 ## Approved: 4.0 guides (Nathan, 2026-12-26)
 
 Use for any help shown over a screen. Built in the Rust client: `guide.rs` and `guide/` in `crates/client/src`. Picture: `projects/ritsu/previews/2026-12-26-guides-rust.png` in the ai-workspace.

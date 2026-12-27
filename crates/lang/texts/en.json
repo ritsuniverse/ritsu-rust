@@ -953,6 +953,8 @@
     "all_profiles": "All profiles",
     "same_mods": "Selected Mods",
     "same_mods_tip": "Only scores with the mods chosen now",
+    "no_scores": "No records set!",
+    "no_best": "No personal record set",
     "no_records": "No records yet. Play it to set the first one.",
     "no_match": "No score matches these filters.",
     "where_pp": "Where the pp come from",
@@ -2351,6 +2353,21 @@
       "best": "Your best",
       "last": "Last attempt"
     },
+    "results_layout": {
+      "name": "Results layout",
+      "note": "Where everything sits. Each part can still be moved.",
+      "words": "score screen ranking lazer stable",
+      "modern": "Ritsu",
+      "lazer": "Lazer",
+      "stable": "Stable"
+    },
+    "loading": {
+      "name": "Beatmap while it loads",
+      "words": "loading launch screen cover",
+      "cover": "Large cover",
+      "logo": "Under the logo",
+      "corner": "Bottom left"
+    },
     "under": {
       "name": "Under the score",
       "words": "graph",
@@ -3294,6 +3311,10 @@
     "now": "Just now",
     "replay": "Replay",
     "no_mods": "No mods",
+    "played": "Played by {name}",
+    "geki": "Geki",
+    "katu": "Katu",
+    "accuracy": "Accuracy",
     "mapped": "mapped by {name}",
     "like": "Add to favourites",
     "unlike": "Remove from favourites",

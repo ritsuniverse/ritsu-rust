@@ -519,3 +519,71 @@ fn mode_mods_toggle_with_f1_and_block_play_until_closed() {
         assert_eq!(client.song.mods_open, open);
     }
 }
+
+#[test]
+fn stable_lists_the_scores_of_the_other_sets() {
+    use ritsu_contracts::song_select::{Score, Song};
+    let score = |player: &str, points, index| Score {
+        player: player.into(),
+        own: index == Some(0),
+        points,
+        accuracy: 97.5,
+        combo: 420,
+        grade: "A",
+        index,
+        ..Default::default()
+    };
+    let mut client = Client::default();
+    client.set_song(Song {
+        scores: vec![score("Me", 700_000, Some(0)), score("Other", 900_000, None)].into(),
+        ..Default::default()
+    });
+    let maps = [fixture_map(), fixture_map()];
+    let mut settings = Settings::default();
+    assert!(settings.choose_interface("Stable"));
+    let stats = Stats::default();
+    let ctx = Context::default();
+    let frame = |settings: &Settings, client: &mut Client, events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1366., 768.))),
+            events,
+            ..Default::default()
+        };
+        let output = ctx.run(input, |ctx| {
+            client.show(ctx, &select_view(&maps, settings, &stats));
+        });
+        // This screen writes with egui itself.
+        let mut texts: Vec<String> = ritsu_framework::ui::painted(&ctx)
+            .into_iter()
+            .map(|t| t.text)
+            .collect();
+        for shape in output.shapes {
+            if let egui::Shape::Text(text) = shape.shape {
+                texts.push(text.galley.text().to_owned());
+            }
+        }
+        move |text: &str| texts.iter().filter(|t| t.contains(text)).count()
+    };
+    let _ = frame(&settings, &mut client, vec![]);
+    let seen = frame(&settings, &mut client, vec![]);
+    assert!(seen("Other") > 0 && seen("900,000") > 0);
+    // In the list, and under it.
+    let mine = seen("700,000");
+    settings.song_select.all_profiles = false;
+    let seen = frame(&settings, &mut client, vec![]);
+    assert!(seen("Other") == 0 && seen("700,000") == mine);
+    // The mods are those of the other sets.
+    client.open_mods();
+    let _ = frame(&settings, &mut client, vec![]);
+    let seen = frame(&settings, &mut client, vec![]);
+    assert!(seen("Double Time") > 0 && seen("700,000") == 0);
+    let key = egui::Event::Key {
+        key: Key::F1,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Default::default(),
+    };
+    let _ = frame(&settings, &mut client, vec![key]);
+    assert!(!client.song.mods_open);
+}

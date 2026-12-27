@@ -6,7 +6,7 @@ use crate::{
 use egui::{Context, Event, Id, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
 use ritsu_contracts::{
     Action, MapInfo, ResultReport, Screen, Settings, Stats, View,
-    run::{Click, Event as Slip, Kind, Moment, Past, Review, Run, Shape, Share, Under},
+    run::{Click, Event as Slip, Kind, Moment, Past, Results, Review, Run, Shape, Share, Under},
     song_select::{Insight, Score, Skill, Song},
 };
 use ritsu_framework::ui::{Painted, motion};
@@ -479,6 +479,94 @@ fn texts_stay_on_the_screen_and_apart() {
             }
         });
     }
+}
+
+#[test]
+fn the_other_layouts_say_the_same_and_stay_on_the_screen() {
+    let mut p = Player::new();
+    let mut scores = p.client.run.song.scores.to_vec();
+    for i in 0..6 {
+        scores.push(Score {
+            player: format!("A player with a long name {i}").into(),
+            points: 500_000 + 90_000 * i,
+            accuracy: 95.4,
+            combo: 700,
+            misses: i as u32,
+            grade: "A",
+            mods: vec!["HD".into(), "DT".into()],
+            ..Default::default()
+        });
+    }
+    let mut run = (*p.client.run).clone();
+    run.song.scores = scores.into();
+    p.client.set_run(run);
+    for language in ["en", "fr"] {
+        ritsu_lang::with(language, || {
+            for results in [Results::Lazer, Results::Stable] {
+                for size in [
+                    vec2(1920., 1080.),
+                    vec2(1280., 720.),
+                    vec2(1024., 768.),
+                    vec2(1280., 1024.),
+                    vec2(3440., 1440.),
+                ] {
+                    for under in [Under::Timeline, Under::Timing, Under::Nothing] {
+                        p.size = size;
+                        p.settings.set_results(results);
+                        p.settings.play.under = under;
+                        p.settle();
+                        let place = format!("{language} {results:?} {size:?} {under:?}");
+                        check(&p, &place);
+                        for text in ["750,697", "612", "241", "31", "Ridge Line", "#5"] {
+                            let digits = text.replace(',', "");
+                            let there = p.says(text) || p.says(&digits);
+                            assert!(there, "{place}: {text} in {:?}", p.all());
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
+#[test]
+fn the_other_layouts_lead_to_the_same_parts() {
+    for results in [Results::Lazer, Results::Stable] {
+        let mut p = Player::new();
+        p.settings.set_results(results);
+        p.click(Id::new("results-ring"));
+        assert_eq!(p.client.results.pane, Pane::Analysis);
+        p.press(Key::Escape);
+        let Action::Favorite(1) = p.click(Id::new("results-heart")) else {
+            panic!("{results:?}")
+        };
+        let Action::Quick(next) = p.click(Id::new("results-against").with(1usize)) else {
+            panic!("{results:?}")
+        };
+        assert!(next.play.last_attempt);
+        let line = Id::new("results-line").with("graph");
+        assert!(matches!(p.click(line), Action::WatchFrom(_)));
+        p.failed = true;
+        p.settle();
+        assert!(p.says("Failed at 50%"), "{results:?}");
+    }
+    let mut p = Player::new();
+    p.settings.set_results(Results::Lazer);
+    p.click(Id::new("results-other").with(0usize));
+    assert_eq!(p.client.results.pane, Pane::Scores);
+}
+
+#[test]
+fn stable_counts_the_whole_combos_from_the_replay() {
+    let mut p = Player::new();
+    p.settings.set_results(Results::Stable);
+    p.settle();
+    let (geki, katu) = p.client.review.as_ref().unwrap().whole_combos();
+    assert!(geki > 0 && p.says(&format!("{geki}x")) && p.says(&format!("{katu}x")));
+    assert!(p.says("Geki") && p.says("00750697"));
+    p.client.set_review(None);
+    p.settle();
+    assert!(!p.says(&format!("{geki}x")) && p.says("-"));
 }
 
 fn check(p: &Player, place: &str) {
