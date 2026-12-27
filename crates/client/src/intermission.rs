@@ -301,7 +301,11 @@ impl Back {
         }
         let (at, radius, field) = target(screen, settings, self.at);
         let cursor = field.min + Vec2::from(cursor) * field.width() / 512.;
-        let beat = 0.5 + 0.5 * (self.elapsed * 5.).sin();
+        let beat = if ritsu_framework::ui::motion::reduced(p.ctx()) {
+            0.5
+        } else {
+            0.5 + 0.5 * (self.elapsed * 5.).sin()
+        };
         let orange = Color32::from_rgb(255, 153, 51);
         let halo = radius * (1.25 + 0.3 * beat);
         p.circle_filled(at, halo, orange.gamma_multiply(0.28));
@@ -898,7 +902,7 @@ mod tests {
 
     #[test]
     fn it_fits_in_every_window_and_language() {
-        for lang in ["en", "fr"] {
+        for (lang, _) in ritsu_lang::all() {
             ritsu_lang::with(lang, || {
                 for size in [
                     vec2(1024., 768.),

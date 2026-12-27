@@ -72,6 +72,8 @@ struct Facts<'a> {
     mode: Ruleset,
     running: &'a [Running],
     queued: usize,
+    /// Requests of the stream that wait.
+    asked: usize,
     /// The last change can be taken back.
     undo: bool,
     linked: bool,
@@ -720,6 +722,7 @@ impl Client {
             mode: self.mode.ruleset,
             running: &running,
             queued: self.queue.items.len(),
+            asked: self.asked(),
             undo: shelf.undo,
             linked: view.lazer_linked.is_some(),
             busy: view.lazer_busy,
@@ -878,6 +881,7 @@ impl Client {
             mode: self.mode.ruleset,
             running: &[],
             queued: 0,
+            asked: 0,
             undo: shelf.undo,
             linked: false,
             busy: view.lazer_busy,
@@ -1004,6 +1008,7 @@ impl Shelf {
         let place = |index| footer::place(screen, u, index, 3);
         let queue = Tile {
             badge: facts.queued,
+            asked: facts.asked,
             hint: tr("lib.queue_tip"),
             ..Tile::new(
                 Id::new("library-queue"),

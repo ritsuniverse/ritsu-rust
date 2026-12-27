@@ -5,50 +5,135 @@ use ritsu_contracts::profiles::mastery;
 use ritsu_framework::ui::{Gradient, Press, kit, press_with};
 use std::sync::mpsc;
 
-/// Width of a badge for its height.
+/// Width of the picture of a badge for its height, with the room around the
+/// badge itself.
 const WIDE: f32 = 200. / 96.;
+/// Of the badge itself, in the height of the picture. It is this much lower
+/// than the middle: what rises from it has more room.
+const PILL: f32 = 44. / 96.;
+const LOWER: f32 = 7. / 96.;
 
-/// The pictures of the badges, eight tiers across and one line for each. Read
-/// when the page opens and left with it.
+macro_rules! pictures {
+    ($($key:literal)+) => {
+        [$(include_bytes!(concat!("../../assets/profile/mastery/", $key, ".webp"))),+]
+    };
+}
+/// Eight tiers side by side for each of `mastery::KEYS`, without the letters.
+/// Drawn with the shader of the Ritsu badges (MIT), all as wide.
+#[rustfmt::skip]
+const PICTURES: [&[u8]; 30] = pictures![
+    "NM" "EZ" "HR" "DT" "HT" "HD" "FL" "DTHD" "DTHR" "HRHD" "DTHDHR" "HDFL" "HTHD" "EZHD" "NF" "SD" "PF" "RX" "AP" "SO" "CG" "DCY" "DFK" "HST" "MC" "NL" "HFR" "RSL" "SA" "SOT"
+];
+
+/// A badge, its tier and how high it is in pixels.
+type Picked = (usize, usize, u32);
+
+/// Asks the thread for a badge, and what it made.
+type Work = (mpsc::Sender<Picked>, mpsc::Receiver<(Picked, ColorImage)>);
+
+/// The pictures of the badges, each made for the size it has on the screen.
+/// Read when the page opens and left with it.
 #[derive(Default)]
 pub(super) struct Badges {
-    asked: Option<mpsc::Receiver<ColorImage>>,
-    sheet: Option<TextureHandle>,
+    work: Option<Work>,
+    /// None while it is being made.
+    made: std::cell::RefCell<HashMap<Picked, Option<TextureHandle>>>,
 }
+
+fn picture((key, tier, height): Picked) -> Option<ColorImage> {
+    let row = image::load_from_memory(PICTURES[key]).ok()?;
+    let (wide, tall) = (row.width() / 8, row.height());
+    let mut one = row.crop_imm(tier as u32 * wide, 0, wide, tall).into_rgba8();
+    // The edges of what is transparent have no colour of their own.
+    for pixel in one.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        let part = |x: u8| (u16::from(x) * u16::from(a) / 255) as u8;
+        pixel.0 = [part(r), part(g), part(b), a];
+    }
+    let width = (height as f32 * WIDE).round() as u32;
+    let filter = image::imageops::FilterType::CatmullRom;
+    let small = image::imageops::resize(&one, width, height, filter);
+    let size = [width as usize, height as usize];
+    Some(ColorImage::from_rgba_premultiplied(size, &small))
+}
+
 impl Badges {
     pub fn load(&mut self, ctx: &Context) {
-        if self.sheet.is_some() {
-            return;
-        }
-        let asked = self.asked.get_or_insert_with(|| {
+        let (_, made) = self.work.get_or_insert_with(|| {
+            let (ask, asked) = mpsc::channel::<Picked>();
             let (tx, rx) = mpsc::channel();
             let ctx = ctx.clone();
             std::thread::spawn(move || {
-                let data = include_bytes!("../../assets/profile/mastery.webp");
-                let Ok(image) = image::load_from_memory(data) else {
-                    return;
-                };
-                let filter = image::imageops::FilterType::Triangle;
-                let image = image.resize_exact(1600, 2880, filter).into_rgba8();
-                let _ = tx.send(ColorImage::from_rgba_unmultiplied([1600, 2880], &image));
-                ctx.request_repaint();
+                for one in asked {
+                    let Some(image) = picture(one) else { continue };
+                    if tx.send((one, image)).is_err() {
+                        return;
+                    }
+                    ctx.request_repaint();
+                }
             });
-            rx
+            (ask, rx)
         });
-        if let Ok(image) = asked.try_recv() {
-            self.asked = None;
-            let sheet = crate::load_texture(ctx, "mastery", image, TextureOptions::LINEAR);
-            self.sheet = Some(sheet);
+        for (one, image) in made.try_iter() {
+            let name = mastery::KEYS[one.0];
+            let texture = crate::load_texture(ctx, name, image, TextureOptions::LINEAR);
+            self.made.get_mut().insert(one, Some(texture));
         }
     }
+
+    /// A badge around this point, in a picture of this height.
     pub fn paint(&self, p: &Painter, center: Pos2, height: f32, key: usize, plays: u32) {
-        let Some(sheet) = &self.sheet else { return };
-        let rect = Rect::from_center_size(center, vec2(WIDE * height, height));
-        let from = pos2(mastery::tier(plays) as f32 / 8., key as f32 / 30.);
-        // Half a pixel less, so that its neighbours never show.
-        let size = vec2(1. / 8., 1. / 30.);
-        let uv = Rect::from_min_size(from, size).shrink2(vec2(0.5 / 1600., 0.5 / 2880.));
-        p.image(sheet.id(), rect, uv, Color32::WHITE);
+        self.larger(p, center, height, 1., key, plays);
+    }
+
+    /// The same, a little larger under the pointer.
+    pub fn larger(
+        &self,
+        p: &Painter,
+        center: Pos2,
+        height: f32,
+        zoom: f32,
+        key: usize,
+        plays: u32,
+    ) {
+        let Some((ask, _)) = &self.work else { return };
+        let scale = p.ctx().pixels_per_point();
+        let tier = mastery::tier(plays);
+        let one = (key, tier, ((height * scale).round() as u32).max(1));
+        let mut made = self.made.borrow_mut();
+        // The window or the size of the interface changed many times.
+        if made.len() > 200 {
+            made.clear();
+        }
+        let picture = made.entry(one).or_insert_with(|| {
+            let _ = ask.send(one);
+            None
+        });
+        let Some(picture) = picture else { return };
+        let mut size = picture.size_vec2() / scale * zoom;
+        let mut min = center - size * 0.5 - vec2(0., LOWER * height * zoom);
+        if zoom == 1. {
+            // Each pixel of the picture on one of the screen.
+            let snap = |x: f32| (x * scale).round() / scale;
+            min = pos2(snap(min.x), snap(min.y));
+            size = picture.size_vec2() / scale;
+        }
+        let whole = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
+        p.image(
+            picture.id(),
+            Rect::from_min_size(min, size),
+            whole,
+            Color32::WHITE,
+        );
+        let pill = PILL * height * zoom;
+        let text = mastery::codes(mastery::KEYS[key]).join(" ");
+        let ink = Color32::WHITE.gamma_multiply(if tier == 0 { 0.75 } else { 1. });
+        let shade = Color32::from_black_alpha(190);
+        let size = pill * if tier >= 5 { 0.42 } else { 0.4 };
+        for (down, ink) in [(pill * 0.035, shade), (0., ink)] {
+            let label = Label::new(size, ink).weight(900);
+            label.at(p, center + vec2(0., down), Align2::CENTER_CENTER, &text);
+        }
     }
 }
 

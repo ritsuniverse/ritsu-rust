@@ -234,7 +234,7 @@ impl Page {
         hit.ring(ui.painter(), shape, flag, u);
         kit::tip(ui, &hit, u, tr("prof.flag_tip"));
         if hit.clicked || hit.secondary {
-            self.dialog = Some(menus::Dialog::Flag(card.country.clone()));
+            self.dialog = Some(menus::Dialog::flag(&card.country));
         }
         let x = flag.right() + u;
         let size = (rect.height() / u * 0.73).min(3.5);
@@ -562,8 +562,9 @@ impl Page {
             let id = Id::new("profile-show").with(i);
             let hit = press_with(ui, id, &shape, cell, Sense::click());
             let plays = report.mastery[key];
-            let size = size * (1. + 0.04 * hit.hover) * u;
-            self.badges.paint(ui.painter(), at, size, key, plays);
+            let zoom = 1. + 0.04 * hit.hover;
+            let size = size * u;
+            self.badges.larger(ui.painter(), at, size, zoom, key, plays);
             if closest && let Some(next) = mastery::next(plays) {
                 let text = format!("{plays} / {next}");
                 let at = pos2(at.x, y + size * 0.5 + 0.2 * u);

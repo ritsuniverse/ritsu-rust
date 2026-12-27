@@ -1,5 +1,12 @@
 //! Song Select menu preferences, adapted from RitsuMenuOrdering (MIT).
 use super::*;
+use crate::theme::*;
+use egui::{Align2, Rect, Sense, Ui, pos2, vec2};
+use ritsu_framework::ui::{
+    Grid, Label, Panel, Region, drawing,
+    kit::{self, Choice, Scroll},
+    press_with,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl Client {
@@ -13,7 +20,7 @@ impl Client {
     }
     pub fn mode_replay_folder() -> Option<std::path::PathBuf> {
         rfd::FileDialog::new()
-            .set_title("Choose a Ritsu profile folder with native replays")
+            .set_title(ritsu_lang::tr("other.pick_replays"))
             .pick_folder()
     }
 
@@ -29,7 +36,7 @@ impl Client {
             options,
         };
         let label = if mods == 0 {
-            "No mods".into()
+            ritsu_lang::tr("results.no_mods").into()
         } else {
             mode.label()
         };
@@ -70,6 +77,7 @@ impl Client {
         !self.settings_open()
             && !self.profile_open()
             && self.scores.open.is_none()
+            && self.skills.is_none()
             && !self.song.modal()
             && !self.data_source.open
             && !self.menu.confirming_exit()
@@ -81,7 +89,7 @@ impl Client {
 
     pub fn command_import(&self) -> Option<Action> {
         rfd::FileDialog::new()
-            .set_title("Import Ritsu v2/v3 JSON replays into the current profile")
+            .set_title(ritsu_lang::tr("other.import_json"))
             .pick_folder()
             .map(|path| Action::Local(ritsu_contracts::LocalAction::ImportReplays(path)))
     }
@@ -146,81 +154,274 @@ impl MenuOrder {
                 })
         });
     }
+    /// The entries, to choose one and to put them in order. Takes its place in
+    /// `ui`, as wide as it is.
     pub(crate) fn show<T: Copy + PartialEq + serde::Serialize>(
         &mut self,
         ui: &mut Ui,
         value: &mut T,
         options: &[(T, &str)],
     ) -> bool {
+        let u = Grid::new(ui.ctx().screen_rect()).unit;
         let mut changed = false;
-        ui.spacing_mut().button_padding = vec2(4., 3.);
-        ui.horizontal_wrapped(|ui| {
-            for (mode, label) in [
-                (Mode::Manual, "Manual"),
-                (Mode::Alphabetical, "A–Z"),
-                (Mode::MostUsed, "Most used"),
-            ] {
-                changed |= ui.selectable_value(&mut self.mode, mode, label).changed();
-            }
-        });
         let mut rows: Vec<_> = options
             .iter()
             .enumerate()
             .map(|(i, (v, name))| (serde_json::to_string(v).unwrap_or_default(), *name, i))
             .collect();
         self.sorted(&mut rows);
-        egui::ScrollArea::vertical()
-            .max_height(280.)
-            .show(ui, |ui| {
-                for (n, (key, name, i)) in rows.iter().enumerate() {
-                    ui.push_id(key, |ui| {
-                        ui.horizontal(|ui| {
-                            let pinned = self.pinned.contains(key);
-                            if ui
-                                .selectable_label(pinned, if pinned { "★" } else { "☆" })
-                                .on_hover_text(if pinned { "Unpin" } else { "Pin" })
-                                .clicked()
-                            {
-                                if pinned {
-                                    self.pinned.remove(key);
-                                } else {
-                                    self.pinned.insert(key.clone());
-                                }
-                                changed = true;
-                            }
-                            if self.mode == Mode::Manual {
-                                for (m, arrow) in [(n.wrapping_sub(1), "⬆"), (n + 1, "⬇")] {
-                                    let enabled = rows
-                                        .get(m)
-                                        .is_some_and(|row| self.pinned.contains(&row.0) == pinned);
-                                    if ui
-                                        .add_enabled(enabled, egui::Button::new(arrow).small())
-                                        .clicked()
-                                    {
-                                        self.manual =
-                                            rows.iter().map(|row| row.0.clone()).collect();
-                                        self.manual.swap(n, m);
-                                        changed = true;
-                                    }
-                                }
-                            }
-                            if ui.selectable_value(value, options[*i].0, *name).clicked() {
-                                let count = self.uses.entry(key.clone()).or_default();
-                                *count = count.saturating_add(1);
-                                changed = true;
-                                ui.memory_mut(|m| m.close_popup());
-                            }
-                        })
-                    });
+
+        let width = ui.available_width().max(MENU * u);
+        let list = (rows.len() as f32 * ROW).min(12.5 * ROW) * u;
+        let small = Label::new(1.25 * u, SECONDARY);
+        let note = if self.mode == Mode::Manual {
+            ritsu_lang::tr("classic.order_drag")
+        } else {
+            ritsu_lang::tr("classic.order_star")
+        };
+        let notes = small.lines(ui.ctx(), note, width - 0.8 * u);
+        let head = (HEAD + NOTE * notes.len() as f32) * u;
+        let (_, all) = ui.allocate_space(vec2(width, list + head));
+        let id = ui.id().with("order");
+        let modes = [Mode::Manual, Mode::Alphabetical, Mode::MostUsed];
+        let names = [
+            ritsu_lang::tr("classic.manual"),
+            "A–Z",
+            ritsu_lang::tr("classic.most_used"),
+        ];
+        let mut at = modes.iter().position(|m| *m == self.mode).unwrap_or(0);
+        let head = all.with_max_y(all.top() + 3.4 * u);
+        if Choice::new(&names).show(ui, id, head, u, &mut at) {
+            self.mode = modes[at];
+            changed = true;
+        }
+        for (n, line) in notes.iter().enumerate() {
+            let y = head.bottom() + (1.5 + NOTE * n as f32) * u;
+            let at = pos2(head.left() + 0.4 * u, y);
+            small.at(ui.painter(), at, Align2::LEFT_CENTER, line);
+        }
+
+        let view = all.with_min_y(all.bottom() - list);
+        let content = rows.len() as f32 * ROW * u;
+        let bar = if content > view.height() + 0.5 {
+            1.2 * u
+        } else {
+            0.
+        };
+        let place = id.with("scroll");
+        let mut scroll = Scroll::load(ui, place);
+        scroll.update(ui, place, view, content, u);
+        let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(view));
+        inside.set_clip_rect(view.intersect(ui.clip_rect()));
+        let mut moved = None;
+        for (n, (key, name, i)) in rows.iter().enumerate() {
+            let top = view.top() + n as f32 * ROW * u - scroll.offset();
+            let rect = Rect::from_min_size(
+                pos2(view.left(), top),
+                vec2(view.width() - bar, (ROW - 0.3) * u),
+            );
+            let row = Row {
+                id: id.with(key),
+                name,
+                pinned: self.pinned.contains(key),
+                chosen: options[*i].0 == *value,
+                moves: self.mode == Mode::Manual,
+            };
+            match row.show(&inside, rect, u) {
+                Some(Did::Star) => {
+                    if !self.pinned.remove(key) {
+                        self.pinned.insert(key.clone());
+                    }
+                    changed = true;
                 }
-            });
+                Some(Did::Choose) => {
+                    *value = options[*i].0;
+                    self.used(value);
+                    changed = true;
+                    ui.memory_mut(|m| m.close_popup());
+                }
+                // How many rows away the pointer is now.
+                Some(Did::Move(by)) => {
+                    let last = rows.len() as i32 - 1;
+                    moved = Some((n, (n as i32 + by).clamp(0, last) as usize));
+                }
+                None => {}
+            }
+        }
+        scroll.save(ui, place);
+        if let Some((from, to)) = moved
+            && from != to
+            && self.pinned.contains(&rows[from].0) == self.pinned.contains(&rows[to].0)
+        {
+            self.manual = rows.iter().map(|row| row.0.clone()).collect();
+            let key = self.manual.remove(from);
+            self.manual.insert(to, key);
+            changed = true;
+            ui.ctx().request_repaint();
+        }
         changed
+    }
+}
+
+/// In units: the narrowest menu, a row, what is above the rows, and each line of
+/// the note there.
+const MENU: f32 = 30.;
+const ROW: f32 = 3.5;
+const HEAD: f32 = 4.9;
+const NOTE: f32 = 1.7;
+
+enum Did {
+    Choose,
+    Star,
+    Move(i32),
+}
+
+/// One entry of the menu that orders a list.
+struct Row<'a> {
+    id: egui::Id,
+    name: &'a str,
+    pinned: bool,
+    chosen: bool,
+    moves: bool,
+}
+
+impl Row<'_> {
+    fn show(self, ui: &Ui, rect: Rect, u: f32) -> Option<Did> {
+        let p = ui.painter();
+        let shape = Panel::new(CONTROL).rounded(0.7 * u);
+        let hit = press_with(ui, self.id, &shape, rect, Sense::click());
+        let fill = if self.chosen {
+            PINK.gamma_multiply(0.16)
+        } else {
+            CONTROL.gamma_multiply(hit.hover)
+        };
+        Panel::new(fill)
+            .rounded(0.7 * u)
+            .paint(p, Region::new(rect));
+        hit.ring(p, shape, rect, u);
+        // A right click keeps it at the top too, like its star.
+        let mut did = if hit.clicked {
+            Some(Did::Choose)
+        } else {
+            hit.secondary.then_some(Did::Star)
+        };
+
+        let part = |x: f32| Rect::from_center_size(pos2(x, rect.center().y), vec2(3., 3.) * u);
+        let round = Panel::new(HOVER).rounded(0.7 * u);
+        let star = part(rect.left() + 2. * u);
+        let on = press_with(ui, self.id.with("star"), &round, star, Sense::click());
+        let ink = if self.pinned {
+            GOLD
+        } else {
+            SECONDARY.gamma_multiply(0.45 + 0.55 * on.hover)
+        };
+        drawing::STAR.paint(p, star.center(), 1.7 * u, ink, 0.);
+        on.ring(p, round, star, u);
+        let tip = if self.pinned {
+            ritsu_lang::tr("classic.unpin")
+        } else {
+            ritsu_lang::tr("classic.pin")
+        };
+        kit::tip(ui, &on, u, tip);
+        if on.clicked {
+            did = Some(Did::Star);
+        }
+
+        let mut right = rect.right() - u;
+        if self.moves {
+            let grip = part(rect.right() - 2. * u);
+            right = grip.left();
+            did = self.grip(ui, grip, rect, u).or(did);
+        }
+        let ink = if self.chosen { PINK } else { TEXT };
+        let label = Label::new(1.65 * u, ink);
+        let label = if self.chosen { label.bold() } else { label };
+        let cell = rect.with_min_x(rect.left() + 4.2 * u).with_max_x(right);
+        label.paint(p, Region::new(cell), Align2::LEFT_CENTER, self.name);
+        did
+    }
+
+    /// Pulled with the pointer, or moved with the arrows once it has the focus.
+    fn grip(&self, ui: &Ui, grip: Rect, rect: Rect, u: f32) -> Option<Did> {
+        let id = self.id.with("grip");
+        let sense = Sense::click_and_drag();
+        let round = Panel::new(HOVER).rounded(0.7 * u);
+        let hit = press_with(ui, id, &round, grip, sense);
+        let held = hit.response.dragged();
+        let ink = if held {
+            PINK
+        } else {
+            SECONDARY.lerp_to_gamma(TEXT, hit.hover)
+        };
+        let p = ui.painter();
+        drawing::GRIP.paint(p, grip.center(), 1.7 * u, ink, 0.);
+        hit.ring(p, round, grip, u);
+        kit::tip(ui, &hit, u, ritsu_lang::tr("classic.move"));
+        if held {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            let y = hit.response.interact_pointer_pos()?.y;
+            let by = ((y - rect.center().y) / (ROW * u)).round() as i32;
+            return (by != 0).then_some(Did::Move(by));
+        }
+        if hit.response.has_focus() {
+            let arrows = egui::EventFilter {
+                vertical_arrows: true,
+                ..Default::default()
+            };
+            ui.memory_mut(|m| m.set_focus_lock_filter(id, arrows));
+            let pressed = |key| ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+            if pressed(egui::Key::ArrowUp) {
+                return Some(Did::Move(-1));
+            }
+            if pressed(egui::Key::ArrowDown) {
+                return Some(Did::Move(1));
+            }
+        }
+        None
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Nothing of the menu is cut, as wide as the narrowest list opens it.
+    #[test]
+    fn the_menu_that_orders_a_list_says_everything_in_every_language() {
+        let mut cut = vec![];
+        for (code, _) in ritsu_lang::all() {
+            for mode in [Mode::Manual, Mode::MostUsed] {
+                ritsu_lang::with(code, || {
+                    let ctx = Context::default();
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(1920., 1080.))),
+                        ..Default::default()
+                    };
+                    let mut menu = MenuOrder {
+                        mode,
+                        ..Default::default()
+                    };
+                    ritsu_framework::ui::painted(&ctx);
+                    let _ = ctx.run(input, |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            let rect = Rect::from_min_size(pos2(0., 0.), vec2(300., 400.));
+                            let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+                            menu.show(&mut ui, &mut 1, &[(1, "BPM"), (2, "Score")]);
+                        });
+                    });
+                    for text in ritsu_framework::ui::painted(&ctx) {
+                        if text.cut {
+                            cut.push(format!("{code} {}", text.text));
+                        }
+                    }
+                });
+            }
+        }
+        cut.sort();
+        cut.dedup();
+        assert!(cut.is_empty(), "{cut:#?}");
+    }
+
     #[test]
     fn pins_override_manual_alpha_and_frequency() {
         let mut menu = MenuOrder::default();

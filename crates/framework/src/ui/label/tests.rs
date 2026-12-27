@@ -210,3 +210,93 @@ fn every_letter_has_its_place_on_the_line() {
         assert!(columns[1] - columns[0] > 2. * (columns[2] - columns[1]));
     });
 }
+
+#[test]
+fn small_texts_grow_and_keep_their_order() {
+    let reading = Reading {
+        larger: true,
+        clearer: false,
+        unit: 10.,
+    };
+    assert_eq!(reading.height(16.), 16. * Reading::GROWTH);
+    assert_eq!(reading.height(30.), 30.);
+    let sizes: Vec<_> = (10..40).map(|s| reading.height(s as f32)).collect();
+    assert!(sizes.windows(2).all(|w| w[0] < w[1]));
+    let label = Label::new(16., Color32::WHITE);
+    let usual = label.line_height();
+    set_reading(reading);
+    assert!((label.line_height() / usual - Reading::GROWTH).abs() < 1e-4);
+    set_reading(Reading::default());
+    assert_eq!(label.line_height(), usual);
+}
+
+#[test]
+fn clearer_greys_are_whiter_and_keep_their_opacity() {
+    let grey = Color32::from_rgb(157, 153, 179);
+    assert_eq!(readable(grey), grey);
+    set_reading(Reading {
+        clearer: true,
+        ..Default::default()
+    });
+    let seen = readable(grey);
+    assert!(
+        seen.r() > 195 && seen.g() > 195 && seen.b() > 200,
+        "{seen:?}"
+    );
+    let ink = Color32::from_rgb(43, 6, 22);
+    assert_eq!(readable(ink), ink);
+    let pink = readable(Color32::from_rgb(255, 102, 171));
+    assert!(pink.r() == 255 && pink.g() < 140);
+    let faded = readable(grey.gamma_multiply(0.5));
+    assert!(faded.a().abs_diff(grey.gamma_multiply(0.5).a()) <= 1);
+    set_reading(Reading::default());
+}
+
+#[test]
+fn a_larger_text_shrinks_before_it_is_cut() {
+    let ctx = Context::default();
+    let paint = |larger| {
+        painted(&ctx);
+        let _ = ctx.run(Default::default(), |ctx| {
+            let label = Label::new(16., Color32::WHITE);
+            let room = label.measure(ctx, "Best score").x + 2.;
+            set_reading(Reading {
+                larger,
+                clearer: false,
+                unit: 10.,
+            });
+            let place = Rect::from_min_size(pos2(5., 5.), vec2(room, 20.));
+            let p = ctx.layer_painter(egui::LayerId::background());
+            label.paint(&p, Region::new(place), Align2::LEFT_CENTER, "Best score");
+            set_reading(Reading::default());
+        });
+        painted(&ctx).pop().unwrap()
+    };
+    let (usual, larger) = (paint(false), paint(true));
+    assert!(!usual.cut && !larger.cut);
+    assert!(larger.rect.height() >= usual.rect.height());
+}
+
+#[test]
+#[cfg(windows)]
+fn chinese_texts_keep_one_font_and_japanese_comes_back() {
+    let ctx = Context::default();
+    let fonts = |ctx: &Context| {
+        let mut found = Vec::new();
+        frame(ctx, |p| {
+            Engine::with(p.ctx(), |e| {
+                let line = e.line("设置直接骨", Style::new(20., 600, false), None);
+                found = line.glyphs.iter().map(|g| g.font_id).collect::<Vec<_>>();
+            });
+        });
+        found
+    };
+    let mixed = fonts(&ctx);
+    assert!(mixed.iter().any(|id| *id != mixed[0]));
+    super::prefer_chinese(&ctx, true);
+    let one = fonts(&ctx);
+    assert!(one.iter().all(|id| *id == one[0]));
+    super::prefer_chinese(&ctx, false);
+    let back = fonts(&ctx);
+    assert!(back.iter().any(|id| *id != back[0]));
+}

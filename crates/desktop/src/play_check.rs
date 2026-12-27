@@ -38,7 +38,10 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let row = chosen.unwrap_or(check.songs[0]);
     check.app.selected = row;
     // A set, and a skin after it.
-    if let Some(name) = std::env::args().nth(7).filter(|arg| arg != "guides") {
+    if let Some(name) = std::env::args()
+        .nth(7)
+        .filter(|arg| arg != "guides" && arg != "larger")
+    {
         check.app.settings.choose_interface(&name);
         if check.app.settings.interface.name() != name {
             return Err(format!("No set called {name}"));

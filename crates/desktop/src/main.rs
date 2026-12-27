@@ -1009,6 +1009,7 @@ impl App {
         } else {
             standard()
         };
+        let said = self.error.as_deref().map(ritsu_lang::said);
         let view = View {
             score_multiplier: config.multiplier()
                 * self.chart.as_ref().map_or(1., |ch| ch.da_multiplier),
@@ -1043,7 +1044,7 @@ impl App {
             mods: config.mods,
             config,
             can_replay: can_replay && !projected,
-            error: self.error.as_deref(),
+            error: said.as_deref(),
             time_ms: now,
             first_hit_ms: self
                 .chart
@@ -1750,18 +1751,30 @@ fn main() -> Result<(), String> {
     {
         return smoke::run();
     }
-    let dir = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("RitsuRust");
+    let given = std::env::args_os().nth(1);
+    // `--first-run` starts like the very first time, in a folder of its own that
+    // goes away on exit. The real profiles and settings are not even read.
+    let fresh = match &given {
+        Some(arg) if arg == "--first-run" => Some(tempfile::tempdir().map_err(|e| e.to_string())?),
+        _ => None,
+    };
+    let given = given.filter(|_| fresh.is_none()).map(PathBuf::from);
+    let base = match &fresh {
+        Some(fresh) => fresh.path().to_owned(),
+        None => std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir),
+    };
+    let dir = base.join("RitsuRust");
     preferences::check_directory(&dir)?;
     let guides = dir.join("guides.json");
     let dir = preferences::current(&dir);
     let first_run = !dir.exists();
-    let mut app = App::new(dir, std::env::args_os().nth(1).map(PathBuf::from))?;
+    let from_file = given.is_some();
+    let mut app = App::new(dir, given)?;
     app.init_profiles();
     app.start_guides(guides);
-    if std::env::args_os().nth(1).is_none() {
+    if !from_file {
         app.ui.home();
         if first_run {
             app.ui.first_run_setup(&app.settings);

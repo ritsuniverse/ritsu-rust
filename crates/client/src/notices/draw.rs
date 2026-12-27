@@ -132,6 +132,19 @@ impl Face {
                 let to = super::signed(advice.offset);
                 face.button = Some((fill("notice.apply", &[("ms", &to)]).into(), true));
             }
+            About::Requests(all) => {
+                face.icon = drawing::TWITCH;
+                if let [(viewer, title)] = all.as_slice() {
+                    let title = if title.is_empty() { "…" } else { title };
+                    face.title = fill("notice.asks", &[("name", viewer), ("title", &title)]);
+                } else {
+                    face.title = count("notice.requests", all.len());
+                    let each = |(viewer, title): &(String, String)| format!("{viewer} · {title}");
+                    let lines: Vec<_> = all.iter().take(LINES).map(each).collect();
+                    face.detail = lines.join("\n");
+                }
+                face.button = Some((tr("notice.queue").into(), true));
+            }
             About::Failed { sets, reason } => {
                 face.icon = drawing::WARNING;
                 face.ink = GOLD;

@@ -32,7 +32,7 @@ impl Page {
                 self.periods(ui, pos2(area.right(), at.y), facts, "changes");
                 self.changes(ui, area, y + 4.4 * u, facts, 8)
             }
-            Tab::Of(Section::Goals) => self.goals(ui, area, y, facts, 5),
+            Tab::Of(Section::Goals) => self.achievements(ui, area, y, facts),
             Tab::Of(Section::Ranking) => self.ranking(ui, area, y, facts),
         }
     }

@@ -13,10 +13,12 @@ use ritsu_contracts::{
 };
 use std::path::PathBuf;
 
-const STAGES: [Stage; 18] = [
+const STAGES: [Stage; 20] = [
     ("page", 4500),
+    ("flags", 900),
     ("scores", 1800),
     ("mastery", 1500),
+    ("goals", 1500),
     ("history", 1500),
     ("ranking", 2200),
     ("menu", 900),
@@ -175,9 +177,20 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 super::settings::apply(&app.settings, &mut audio.lock().unwrap());
                 app.ui.open_profile(None);
             }
-            "scores" => app.ui.open_profile(Some(Section::Scores)),
+            "scores" => {
+                send(app, ctx, audio, press(Key::Escape, Modifiers::NONE));
+                app.ui.open_profile(Some(Section::Scores));
+            }
             "mastery" => app.ui.open_profile(Some(Section::Mastery)),
-            "history" => app.ui.open_profile(Some(Section::History)),
+            "goals" => app.ui.open_profile(Some(Section::Goals)),
+            "flags" => {
+                let at = place(ctx, Id::new("profile-flag"))?;
+                click(ctx, at, PointerButton::Primary);
+            }
+            "history" => {
+                send(app, ctx, audio, press(Key::Escape, Modifiers::NONE));
+                app.ui.open_profile(Some(Section::History));
+            }
             "ranking" => app.ui.open_profile(Some(Section::Ranking)),
             "menu" => {
                 let at = place(ctx, Id::new("profile-rival").with(preferences::FIRST))?;

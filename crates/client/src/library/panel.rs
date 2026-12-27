@@ -200,8 +200,13 @@ impl SearchIndex {
             .size(1.9)
             .bare()
             .show(ui, id, field, u, query);
-        self.complete(ui, query, &response, accept);
-        self.saved_searches(ui, query, &response, star, false, 0.13 * u);
+        // The lists hang under the whole box, not under its text.
+        let under = egui::Response {
+            rect: cell,
+            ..response.clone()
+        };
+        self.complete(ui, query, &under, accept);
+        self.saved_searches(ui, query, &under, star, false, 0.13 * u);
         let lens = Rect::from_center_size(icon, vec2(3.2, 3.2) * u);
         let round = Panel::new(CONTROL).rounded(0.6 * u);
         let hit = press(ui, id.with("lens"), &round, lens);

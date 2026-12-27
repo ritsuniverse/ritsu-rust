@@ -702,7 +702,6 @@ impl Page {
         }
         if (host.asking.is_some() || self.sure) && escape(ctx, Id::new("settings-ask")) {
             host.asking = None;
-            host.local.archive = None;
             self.sure = false;
         }
         let field = search_id();

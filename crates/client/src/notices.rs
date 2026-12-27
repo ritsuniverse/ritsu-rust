@@ -28,6 +28,8 @@ pub(crate) enum About {
     Silence,
     /// The last plays were regularly early or late.
     Offset(Advice),
+    /// Viewers of the stream wait: who, and for which beatmap.
+    Requests(Vec<(String, String)>),
 }
 
 pub(crate) struct Notice {
@@ -40,7 +42,10 @@ pub(crate) struct Notice {
 impl Notice {
     /// It waits for an answer of the player.
     pub fn todo(&self) -> bool {
-        matches!(self.about, About::Failed { .. } | About::Offset(_))
+        matches!(
+            self.about,
+            About::Failed { .. } | About::Offset(_) | About::Requests(_)
+        )
     }
 }
 
@@ -52,6 +57,7 @@ pub(crate) enum Follow {
     Retry(Vec<Download>),
     Volume,
     Offset(i32),
+    Queue,
 }
 
 /// A download on its way. Without a part done, it waits for its turn.
@@ -105,6 +111,9 @@ impl Notices {
         if matches!(&about, About::Message(text) | About::Problem(text) if text.trim().is_empty()) {
             return;
         }
+        if let About::Message(text) | About::Problem(text) = &mut about {
+            *text = ritsu_lang::said(text);
+        }
         // The same news again takes the place of the old one.
         if let Some(at) = self.list.iter().position(|old| replaces(&about, old)) {
             let old = self.list.remove(at);
@@ -127,6 +136,7 @@ impl Notices {
     }
     /// Only passes in the corner.
     pub fn say(&mut self, text: String) {
+        let text = ritsu_lang::said(&text);
         self.toasts.retain(|t| !matches!(t.card, Card::Said(_)));
         self.show(Card::Said(text));
     }
@@ -144,7 +154,9 @@ impl Notices {
         };
         self.cue = Some(match about.map(|n| &n.about) {
             None => Cue::Toast,
-            Some(About::Message(_) | About::Silence | About::Offset(_)) => Cue::Notice,
+            Some(About::Message(_) | About::Silence | About::Offset(_) | About::Requests(_)) => {
+                Cue::Notice
+            }
             Some(About::Ready { .. }) => Cue::Done,
             Some(About::Problem(_) | About::Failed { .. }) => Cue::Problem,
         });
@@ -260,6 +272,25 @@ impl Notices {
             self.remove(id);
         }
     }
+    /// The requests that wait now. `new` when one just came, `quiet` when the
+    /// player already sees them.
+    pub fn requests(&mut self, all: Vec<(String, String)>, new: bool, quiet: bool) {
+        let old = |n: &Notice| matches!(n.about, About::Requests(_));
+        if new && !all.is_empty() {
+            self.add(About::Requests(all), quiet);
+            return;
+        }
+        let Some(at) = self.list.iter().position(old) else {
+            return;
+        };
+        if all.is_empty() {
+            self.remove(self.list[at].id);
+        } else {
+            // One was answered, or its title is known now.
+            self.list[at].about = About::Requests(all);
+            self.list[at].new &= !quiet;
+        }
+    }
     /// The pointer is on a card of the corner.
     pub fn over(&self) -> bool {
         self.hovered.is_some()
@@ -288,6 +319,7 @@ fn replaces(new: &About, old: &Notice) -> bool {
         }
         (About::Failed { .. }, About::Failed { .. }) => true,
         (About::Offset(_), About::Offset(_)) => true,
+        (About::Requests(_), About::Requests(_)) => true,
         (new, old) => new == old,
     }
 }
@@ -345,6 +377,7 @@ pub(crate) fn follow(about: &About) -> Option<Follow> {
         }
         About::Failed { sets, .. } => Some(Follow::Retry(sets.clone())),
         About::Silence => Some(Follow::Volume),
+        About::Requests(_) => Some(Follow::Queue),
         About::Offset(advice) => Some(Follow::Offset(advice.offset)),
     }
 }

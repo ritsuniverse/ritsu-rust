@@ -2,6 +2,7 @@
 //! close, and the other profiles of this computer. Follows LocalProfileOverlay
 //! and ModMastery (MIT) and the approved preview. It never reads a file:
 //! desktop works the numbers out and gives them.
+mod achievements;
 mod blocks;
 mod drawer;
 mod flags;
@@ -293,14 +294,13 @@ impl Default for Page {
     }
 }
 
-/// The tabs of a layout. Some have their own first page, which already shows
-/// what changed and what is close.
+/// The tabs of a layout. One has its own first page, which already shows what
+/// changed.
 fn tabs(look: &Look) -> Vec<Tab> {
     let shown = look.shown().into_iter();
     let hidden: &[Section] = match look.layout {
-        Layout::Progress => &[Section::Changes, Section::Goals],
-        Layout::Journal => &[Section::Goals],
-        Layout::Page | Layout::Card => &[],
+        Layout::Progress => &[Section::Changes],
+        Layout::Page | Layout::Card | Layout::Journal => &[],
     };
     let sections = shown.filter(|s| !hidden.contains(s)).map(Tab::Of);
     let front = matches!(look.layout, Layout::Progress | Layout::Journal);

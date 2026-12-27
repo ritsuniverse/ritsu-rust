@@ -141,7 +141,7 @@ fn shade(p: &egui::Painter, r: Rect) {
         .paint(p, Region::new(r));
 }
 
-fn now_seconds() -> u64 {
+pub(crate) fn now_seconds() -> u64 {
     let since = std::time::UNIX_EPOCH.elapsed();
     since.map_or(0, |d| d.as_secs())
 }
@@ -520,8 +520,8 @@ impl Client {
                 _ => true,
             };
             let badge = match module {
-                Module::Queue => self.queue.items.len(),
-                _ => 0,
+                Module::Queue => [self.queue.items.len(), self.asked()],
+                _ => [0; 2],
             };
             let key = command.map_or_else(
                 || if module == Module::Queue { "Tab" } else { "" }.to_owned(),

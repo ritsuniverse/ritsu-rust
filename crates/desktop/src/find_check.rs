@@ -11,7 +11,7 @@ use ritsu_contracts::{
 use std::path::PathBuf;
 use std::time::Instant;
 
-const STAGES: [Stage; 13] = [
+const STAGES: [Stage; 14] = [
     ("select", 4500),
     ("empty", 700),
     ("letter", 700),
@@ -24,6 +24,7 @@ const STAGES: [Stage; 13] = [
     ("bpm", 500),
     ("nothing", 500),
     ("opened", 900),
+    ("skills", 4000),
     ("home", 1500),
 ];
 
@@ -107,7 +108,14 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 send(app, ctx, audio, press(Key::Enter, Modifiers::NONE));
                 return Ok(());
             }
+            "skills" => {
+                send(app, ctx, audio, press(Key::Escape, Modifiers::NONE));
+                find(app, ctx, audio, "/skillcard");
+                send(app, ctx, audio, press(Key::Enter, Modifiers::NONE));
+                return Ok(());
+            }
             _ => {
+                app.ui.close_skills();
                 send(app, ctx, audio, press(Key::Escape, Modifiers::NONE));
                 app.ui.home();
                 ""

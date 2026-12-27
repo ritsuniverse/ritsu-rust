@@ -2,7 +2,7 @@
 
 Where the Rust client stands and what comes next. What each version brought is in the [changelog](CHANGELOG.md). Checks and known limits are in [docs/status.md](docs/status.md).
 
-The current version is **0.4.6**. The first public release will be **0.5.0**. Each step below raises the last number.
+The current version is **0.4.9**. The first public release will be **0.5.0**. Each step below raises the last number.
 
 This is a separate client from the C# one, with its own versions and its own repository. Ideas that began there are listed here in the form they should take in this client.
 
@@ -18,13 +18,13 @@ This is a separate client from the C# one, with its own versions and its own rep
 - **Four game modes.** osu!, osu!taiko, osu!catch and osu!mania, with scores, replays and local profiles for each.
 - **Library.** Local folders, linked osu!lazer and osu!stable folders, file imports, nested collections with mods saved per difficulty, and smart collections filled by blocks of conditions on your plays and beatmaps.
 - **Beatmap catalogues.** Searches, extracts and downloads from Torii and hinai, without an account.
-- **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library, Get beatmaps and Profile. English and French.
+- **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library, Get beatmaps and Profile. Eleven languages, nine of them not yet read by a native speaker.
 - **Guides.** One for each finished screen, on the first visit or with F7.
 - **Local profiles.** One page for the numbers, the plays, Mod Mastery and the ranking between profiles, with mod rules, SD, PF and speedrun profiles.
 - **Local PP.** Per profile, with the calculator version kept with each score.
 - **Modosu mods and variants**, mod presets, sessions, and target BPM.
 - **Anonymous Twitch requests**, off by default.
-- **Skin Workshop, Interface Workshop and standard editor**, still in their previous look.
+- **Skin Workshop, Interface Workshop and standard editor**, in the new look, and Ritsu, Lazer and Stable as three looks over the same game.
 
 ## Before 0.5.0
 
@@ -34,7 +34,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 | 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guide | Approved by Nathan on 2026-12-26 |
 | 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Approved by Nathan on 2026-12-27 |
 | 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Approved by Nathan on 2026-12-27 |
-| 0.4.9 | Accessibility, proofreading of both languages, finishing touches | Planned |
+| 0.4.9 | Accessibility, eleven languages, a new first launch, the feedback of Nathan on every screen | Approved by Nathan on 2026-12-27 |
 | 0.4.10 | Optimisation of the framework and of the play itself: frame rate, input latency, memory and stability, also on a modest computer. Separate from the interface work, done by Nathan with Codex | Planned |
 | 0.5.0 | Complete check in game by Nathan, installer and first public release | Planned |
 

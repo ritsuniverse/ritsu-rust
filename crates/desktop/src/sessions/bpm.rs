@@ -238,11 +238,14 @@ impl Tempo {
                 },
             );
         } else {
-            ui.label(format!("Reference {:.2} BPM", self.sections[0].1));
+            ui.label(ritsu_lang::fill(
+                "session.reference",
+                &[("bpm", &format!("{:.2}", self.sections[0].1))],
+            ));
         }
         let input = ui.add(
             egui::TextEdit::singleline(text)
-                .hint_text("Target BPM")
+                .hint_text(ritsu_lang::tr("session.target"))
                 .char_limit(32),
         );
         if focus {
@@ -250,7 +253,7 @@ impl Tempo {
         }
         *confirm = input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         if matches!(self.original, Setup::Standard(_)) {
-            ritsu_client::controls::checkbox(ui, &mut self.keep, "Keep original approach rate");
+            ritsu_client::controls::checkbox(ui, &mut self.keep, ritsu_lang::tr("session.keep"));
         } else {
             ui.horizontal_wrapped(|ui| {
                 for rate in [0.75, 1., 1.5] {
@@ -265,12 +268,19 @@ impl Tempo {
             Ok((cfg, ar)) => {
                 let rate = cfg.rate();
                 let bpm = rate * self.sections[self.section].1;
-                let suffix = ar.map_or_else(String::new, |v| format!(" · effective AR {v:.2}"));
-                ui.strong(format!("Playback {bpm:.2} BPM · {rate:.2}×{suffix}"));
+                let two = |v: f64| format!("{v:.2}");
+                let (bpm, rate) = (two(bpm), two(rate));
+                ui.strong(match ar {
+                    Some(ar) => ritsu_lang::fill(
+                        "session.result_ar",
+                        &[("bpm", &bpm), ("rate", &rate), ("ar", &two(ar))],
+                    ),
+                    None => ritsu_lang::fill("session.result", &[("bpm", &bpm), ("rate", &rate)]),
+                });
                 true
             }
             Err(e) => {
-                ui.weak(e);
+                ui.weak(ritsu_lang::said(&e));
                 false
             }
         }

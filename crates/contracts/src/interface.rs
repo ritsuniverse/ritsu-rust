@@ -67,6 +67,12 @@ pub enum Slot {
     ProfileNumbers,
     ProfileGrades,
     ProfileSections,
+    /// The logo and its buttons.
+    HomeMenu,
+    HomeLast,
+    HomeQueue,
+    HomeSong,
+    HomeTip,
 }
 
 /// A screen whose parts can be moved.
@@ -78,21 +84,23 @@ pub enum Page {
     Play,
     Results,
     Profile,
+    Home,
 }
 impl Page {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Select,
         Self::Mods,
         Self::Launch,
         Self::Play,
         Self::Results,
         Self::Profile,
+        Self::Home,
     ];
 }
 
 impl Slot {
     /// All but those of the HUD.
-    pub const FIXED: [Slot; 27] = [
+    pub const FIXED: [Slot; 32] = [
         Self::Search,
         Self::List,
         Self::Info,
@@ -120,6 +128,11 @@ impl Slot {
         Self::ProfileNumbers,
         Self::ProfileGrades,
         Self::ProfileSections,
+        Self::HomeMenu,
+        Self::HomeLast,
+        Self::HomeQueue,
+        Self::HomeSong,
+        Self::HomeTip,
     ];
 
     pub fn page(self) -> Page {
@@ -140,6 +153,9 @@ impl Slot {
             | Self::ProfileNumbers
             | Self::ProfileGrades
             | Self::ProfileSections => Page::Profile,
+            Self::HomeMenu | Self::HomeLast | Self::HomeQueue | Self::HomeSong | Self::HomeTip => {
+                Page::Home
+            }
             _ => Page::Select,
         }
     }

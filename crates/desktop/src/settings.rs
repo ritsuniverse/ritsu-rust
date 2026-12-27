@@ -58,7 +58,6 @@ pub fn validate(s: &Settings) -> Result<(), String> {
         || s.precalc_workers > ritsu_contracts::MAX_PRECALC_WORKERS
         || !s.tablet.valid()
         || !(0.5..=2.).contains(&s.cursor_scale)
-        || !(0.75..=1.5).contains(&s.ui_scale)
         || s.window_size
             .is_some_and(|[w, h]| !(800..=7680).contains(&w) || !(600..=4320).contains(&h))
         || (s.fps != 0 && !(30..=1000).contains(&s.fps))

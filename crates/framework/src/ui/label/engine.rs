@@ -18,9 +18,7 @@ const MAX_PAGES: usize = 6;
 
 /// Only read when a title needs a script that the built-in fonts do not have.
 #[cfg(windows)]
-const SYSTEM: [&str; 7] = [
-    "malgun.ttf",
-    "msyh.ttc",
+const SYSTEM: [&str; 5] = [
     "segoeui.ttf",
     "seguisym.ttf",
     "seguiemj.ttf",
@@ -28,7 +26,36 @@ const SYSTEM: [&str; 7] = [
     "Nirmala.ttc",
 ];
 
-struct Order;
+/// The normal and the bold file of the fonts that write a whole language.
+#[cfg(windows)]
+const WEIGHTED: [[&str; 2]; 2] = [["malgun.ttf", "malgunbd.ttf"], ["msyh.ttc", "msyhbd.ttc"]];
+
+/// A font only steps in for another at the very weight that is asked for. These
+/// have two, so each one answers for the weights around it.
+#[cfg(windows)]
+fn load_weights(db: &mut fontdb::Database, file: &std::path::Path, bold: bool) {
+    let faces = db.load_font_source(fontdb::Source::File(file.into()));
+    for id in faces {
+        let Some(face) = db.face(id).cloned() else {
+            continue;
+        };
+        let near = if bold { 600..=900 } else { 200..=500 };
+        for weight in near.step_by(100) {
+            if weight != face.weight.0 {
+                let weight = Weight(weight);
+                db.push_face_info(fontdb::FaceInfo {
+                    weight,
+                    ..face.clone()
+                });
+            }
+        }
+    }
+}
+
+/// Chinese and Japanese share characters that they do not draw alike.
+struct Order {
+    chinese: bool,
+}
 
 impl Fallback for Order {
     fn common_fallback(&self) -> &[&'static str] {
@@ -49,7 +76,11 @@ impl Fallback for Order {
     fn script_fallback(&self, script: Script, _: &str) -> &[&'static str] {
         match script {
             Script::Han | Script::Hiragana | Script::Katakana | Script::Bopomofo => {
-                &["Noto Sans JP", "Microsoft YaHei"]
+                if self.chinese {
+                    &["Microsoft YaHei", "Noto Sans JP"]
+                } else {
+                    &["Noto Sans JP", "Microsoft YaHei"]
+                }
             }
             Script::Hangul => &["Malgun Gothic"],
             _ => &[],
@@ -123,18 +154,23 @@ pub(in crate::ui) struct Engine {
     lines: HashMap<(Style, Option<u32>), HashMap<Box<str>, Cached>>,
     pass: u64,
     system_fonts: bool,
+    chinese: bool,
     /// Texts painted since the last `label::painted`, once it was called.
     pub(super) heard: Option<Vec<super::Painted>>,
 }
 
 impl Engine {
-    fn new() -> Self {
+    fn new(chinese: bool) -> Self {
         let mut db = fontdb::Database::new();
         for bytes in [NUNITO, JAPANESE] {
             db.load_font_source(fontdb::Source::Binary(Arc::new(bytes)));
         }
         Self {
-            fonts: FontSystem::new_with_locale_and_db_and_fallback("ja".into(), db, Order),
+            fonts: FontSystem::new_with_locale_and_db_and_fallback(
+                if chinese { "zh-CN" } else { "ja" }.into(),
+                db,
+                Order { chinese },
+            ),
             raster: SwashCache::new(),
             atlas: Atlas::default(),
             glyphs: HashMap::new(),
@@ -142,6 +178,7 @@ impl Engine {
             lines: HashMap::new(),
             pass: 0,
             system_fonts: false,
+            chinese,
             heard: None,
         }
     }
@@ -150,12 +187,27 @@ impl Engine {
     pub(in crate::ui) fn with<R>(ctx: &Context, run: impl FnOnce(&mut Self) -> R) -> R {
         let id = Id::new("ritsu-text-engine");
         let shared = ctx.data_mut(|d| {
-            d.get_temp_mut_or_insert_with(id, || Arc::new(Mutex::new(Self::new())))
+            d.get_temp_mut_or_insert_with(id, || Arc::new(Mutex::new(Self::new(false))))
                 .clone()
         });
         let mut engine = shared.lock().unwrap_or_else(|e| e.into_inner());
         engine.begin(ctx.cumulative_pass_nr());
         run(&mut engine)
+    }
+
+    /// The fonts start over, so this is for the start of a pass.
+    pub(super) fn prefer_chinese(&mut self, chinese: bool) {
+        if self.chinese == chinese {
+            return;
+        }
+        *self = Self {
+            pass: self.pass,
+            heard: self.heard.take(),
+            ..Self::new(chinese)
+        };
+        if chinese {
+            self.load_system_fonts();
+        }
     }
 
     // Meshes already queued point at the atlas, so only clean between passes.
@@ -250,6 +302,10 @@ impl Engine {
         #[cfg(windows)]
         if let Some(root) = std::env::var_os("WINDIR") {
             let folder = std::path::Path::new(&root).join("Fonts");
+            for [normal, bold] in WEIGHTED {
+                load_weights(db, &folder.join(normal), false);
+                load_weights(db, &folder.join(bold), true);
+            }
             for name in SYSTEM {
                 // A missing file only means that this script keeps its empty boxes.
                 let _ = db.load_font_file(folder.join(name));

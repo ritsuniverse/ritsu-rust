@@ -449,7 +449,7 @@ mod tests {
         }
         for code in listed {
             assert!(!name(code).is_empty(), "{code}");
-            for lang in ["en", "fr"] {
+            for (lang, _) in ritsu_lang::all() {
                 let text = ritsu_lang::with(lang, || about(Ruleset::Osu, code));
                 assert!(
                     !text.is_empty() && !text.contains("mods."),

@@ -16,19 +16,44 @@ pub(super) struct Frame {
     pub stacked: bool,
     /// Less wide than 3:2: the buttons get closer and their names wrap.
     pub narrow: bool,
+    /// A small window, whatever the size of its parts.
+    pub small: bool,
 }
 
 impl Frame {
     pub fn new(screen: Rect, stacked: bool) -> Self {
+        let narrow = !stacked && screen.width() <= screen.height() * 1.5;
         Self {
             screen,
             u: Grid::new(screen).unit,
             stacked,
-            narrow: !stacked && screen.width() <= screen.height() * 1.5,
+            narrow,
+            small: narrow && screen.width() <= 900.,
         }
     }
-    pub fn small(&self) -> bool {
-        self.narrow && self.screen.width() <= 900.
+    /// The same menu, larger or smaller.
+    pub fn scaled(&self, scale: f32) -> Self {
+        Self {
+            screen: Rect::from_min_size(self.screen.min, self.screen.size() * scale),
+            u: self.u * scale,
+            ..*self
+        }
+    }
+    /// What the open menu covers at rest: the logo and its first buttons.
+    pub fn extent(&self) -> Rect {
+        let (center, side) = self.logo(true);
+        let width = |view, item| {
+            if view == View::Top {
+                self.width(view, item, false)
+            } else {
+                0.
+            }
+        };
+        let all = self.buttons(center, width).into_iter();
+        all.filter(|(view, ..)| *view == View::Top).fold(
+            Rect::from_center_size(center, vec2(side, side)),
+            |all, (_, _, rect)| all.union(slanted(rect)),
+        )
     }
 
     /// Centre and side of the logo.
@@ -36,8 +61,8 @@ impl Frame {
         let (w, h, u) = (self.screen.width(), self.screen.height(), self.u);
         let (x, y, side) = match (open, self.stacked) {
             (false, _) => (0.5, 0.5, (66. * u).min(0.62 * h).min(0.88 * w)),
-            (true, true) => (0.36, 0.46, self.stack()),
-            (true, false) if self.small() => (0.34, 0.51, 28. * u),
+            (true, true) => (0.39, 0.46, self.stack()),
+            (true, false) if self.small => (0.34, 0.51, 28. * u),
             (true, false) if self.narrow => (0.34, 0.51, 33. * u),
             (true, false) => (0.39, 0.51, 33. * u),
         };
@@ -54,7 +79,7 @@ impl Frame {
         self.stack() * 0.18
     }
     fn stack_width(&self) -> f32 {
-        (80. * self.u).min(0.64 * self.screen.width() - 9. * self.u)
+        (64. * self.u).min(0.6 * self.screen.width() - 9. * self.u)
     }
 
     /// Height of a button.
@@ -71,8 +96,8 @@ impl Frame {
         if self.stacked {
             (3. * u)
                 .min(self.height() * 0.4)
-                .min(self.stack_width() * 0.042)
-        } else if self.small() {
+                .min(self.stack_width() * 0.045)
+        } else if self.small {
             1.35 * u
         } else if self.narrow {
             1.6 * u
@@ -87,7 +112,9 @@ impl Frame {
         let u = self.u;
         if self.stacked {
             let lean = (2. - place) * self.stack_step() * 0.18;
-            return self.stack_width() + lean + f32::from(over) * 4. * u;
+            // The names of the second page are longer.
+            let more = f32::from(view == View::Create) * 0.16 * self.stack_width();
+            return self.stack_width() + more + lean + f32::from(over) * 4. * u;
         }
         // One on each side of the logo starts under it.
         let first = place < 2.;
@@ -148,7 +175,7 @@ impl Frame {
         let u = self.u;
         if self.stacked {
             let from = center + vec2(9. * u, self.stack() * 0.5 - 0.6 * u);
-            let room = (67. * u).min(0.64 * self.screen.width() - 12. * u);
+            let room = (67. * u).min(0.6 * self.screen.width() - 12. * u);
             (from, room.max(self.stack_width() - 13. * u).min(82. * u))
         } else {
             let from = center + vec2(14., 8.8) * u;

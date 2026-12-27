@@ -420,11 +420,11 @@ impl Carousel {
                 return Action::None;
             }
             let label = if view.lazer_busy {
-                "Loading beatmaps…"
+                ritsu_lang::tr("classic.loading")
             } else if view.maps.is_empty() {
-                "No beatmaps yet"
+                ritsu_lang::tr("classic.none")
             } else {
-                "No matching beatmaps"
+                ritsu_lang::tr("classic.no_match")
             };
             crate::theme::text(
                 ui.painter(),
@@ -723,7 +723,11 @@ impl Carousel {
                     ui.label(egui::RichText::new(&map.version).strong());
                     ui.separator();
                     if ui
-                        .button(if current { "Play" } else { "Select difficulty" })
+                        .button(if current {
+                            ritsu_lang::tr("select.play")
+                        } else {
+                            ritsu_lang::tr("classic.select_difficulty")
+                        })
                         .clicked()
                     {
                         action = activate();
@@ -731,9 +735,9 @@ impl Carousel {
                     }
                     if ui
                         .button(if map.favorite {
-                            "Remove from favorites"
+                            ritsu_lang::tr("classic.unfavourite")
                         } else {
-                            "Add to favorites"
+                            ritsu_lang::tr("classic.favourite")
                         })
                         .clicked()
                     {
@@ -751,15 +755,9 @@ impl Carousel {
                         let count = layout.counts[g];
                         draw(y - m.group, paint::Row::Group(name, count), Some(g));
                     }
-                    let title = if name.ends_with(" stars") {
-                        name.strip_prefix('0')
-                            .filter(|s| !s.starts_with(' '))
-                            .unwrap_or(name)
-                    } else {
-                        crate::library::pp_group_name(name).unwrap_or(name)
-                    };
                     if stable {
-                        draw(y - 77., paint::Row::Group(title, maps.len()), Some(g));
+                        let title = modern::group_name(name);
+                        draw(y - 77., paint::Row::Group(&title, maps.len()), Some(g));
                     }
                 }
                 if set.folded {

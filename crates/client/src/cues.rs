@@ -106,7 +106,7 @@ impl Client {
                 self.data_source.open,
                 self.queue.open,
                 self.song.modal(),
-                self.scores.open.is_some(),
+                self.scores.open.is_some() || self.skills.is_some(),
                 self.result_collections.open,
                 topbar::shows_panel(ctx),
             ]),

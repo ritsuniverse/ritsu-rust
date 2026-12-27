@@ -178,6 +178,9 @@ Aucun texte affiché ne s’écrit dans le code d’un écran 4.0. Chaque langue
 - En français, tutoyer le joueur (« ta dernière partie », « Dépose… »), choix de Nathan du 24 décembre 2026. Cela vaut pour tous les écrans et les guides. Le test `french_speaks_to_the_player_as_tu` le vérifie. Mettre une espace insécable avant « ? », « : » et « % ».
 - Garder en anglais les noms des mods, pp, combo et les noms d’écrans pas encore traduits.
 - Vérifier que chaque langue tient, comme `every_language_fits_on_the_buttons`, et que rien ne passe sous un élément voisin, comme `no_name_goes_behind_the_logo`. Regarder aussi une capture en français : c’est elle qui a révélé ce second cas. Dans un test, choisir la langue avec `ritsu_lang::with("fr", || …)` et jamais avec `set`, qui changerait les tests voisins.
+- Un nouveau texte s’écrit dans les onze langues. Un oubli s’affiche en anglais, sans erreur. Une forme par ligne de pluriel : `one`, `few`, `many` en polonais et en russe, une seule en japonais, coréen et chinois.
+- Boucler sur `ritsu_lang::all()` dans les tests de place, et rassembler tous les textes coupés avant d’échouer : [`painted`](../../../../crates/framework/src/ui/label.rs) donne `cut` pour chacun. Exemple : `the_menu_that_orders_a_list_says_everything_in_every_language`. Donner la vraie largeur du menu, sinon le test passe à tort.
+- Raccourcir la traduction plutôt que la taille du texte. Une note se coupe en lignes avec `Label::lines`.
 - Pour une nouvelle langue, déposer `texts/<code>.json` avec `language.name` et `language.plural` (`one`, `zero-one`, `none`, `east-slavic`, `polish` ou `czech`). Elle apparaît seule dans Settings → General → Language. Une langue dont les pluriels suivent une autre règle demande une ligne dans `form`.
 
 ## Brancher une action
@@ -201,6 +204,9 @@ Pour une touche, ajouter une `Command` dans [shortcuts.rs](../../../../crates/cl
 - Les crates client, framework et lang sont en édition 2024, contracts, core et desktop en 2021 : pas de `if let … && let …` dans ces trois-là.
 - Ne pas redimensionner une texture par à-coups pour un petit logo : prévoir une petite image (`small_circle`).
 
+- Un calcul lancé par la recherche Ctrl+K continue après sa fermeture : le relever au début de `commands_frame`, avant le premier `return`.
+- `popup_below_widget` prend le rectangle de la réponse. Pour un champ sans cadre, lui donner celui de la boîte entière, comme la recherche de [panel.rs](../../../../crates/client/src/library/panel.rs).
+
 ## Tester et capturer
 
 Écrire d’abord le test qui échoue. `Player` dans [tests.rs](../../../../crates/client/src/menu/tests.rs) avance de 20 ms par image avec un vrai `Context` : `press`, `click`, `move_to`, `wait`. Il active `reduce_motion`, donc une seule image suffit pour voir la position finale. À couvrir pour tout écran :
@@ -215,6 +221,8 @@ Pour les captures, suivre [menu_check.rs](../../../../crates/desktop/src/menu_ch
 ```powershell
 .\target\release\ritsu-desktop.exe --self-test-menu "$env:APPDATA\osu" .\target\menu 1920 1080 fr
 ```
+
+`ritsu-desktop.exe --first-run` ouvre le jeu comme au tout premier démarrage, dans un dossier temporaire supprimé en quittant.
 
 Faire une passe en Vulkan, une avec `RITSU_RENDERER=dx11` et une en 1024 × 768, puis comparer chaque image avec l’aperçu. Pour le menu, la préparation d’une image reste sous 2 ms en médiane. Les captures ne vérifient ni le son, ni la souris, ni la fermeture : le dire à Nathan.
 

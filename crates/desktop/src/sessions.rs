@@ -378,10 +378,22 @@ impl App {
             return;
         }
         let (heading, action) = match task {
-            Task::Save => ("Save session preset", "Save"),
-            Task::Choose { delete: true, .. } => ("Delete session", "Delete"),
-            Task::Choose { .. } => ("Load session", "Load"),
-            Task::Tempo(_) => ("Set target BPM", "Apply"),
+            Task::Save => (
+                ritsu_lang::tr("session.save"),
+                ritsu_lang::tr("session.save_go"),
+            ),
+            Task::Choose { delete: true, .. } => (
+                ritsu_lang::tr("session.delete"),
+                ritsu_lang::tr("session.delete_go"),
+            ),
+            Task::Choose { .. } => (
+                ritsu_lang::tr("session.load"),
+                ritsu_lang::tr("session.load_go"),
+            ),
+            Task::Tempo(_) => (
+                ritsu_lang::tr("session.tempo"),
+                ritsu_lang::tr("other.apply"),
+            ),
         };
         let mut confirm = false;
         let mut cancel = false;
@@ -397,7 +409,7 @@ impl App {
                 Task::Save => {
                     let input = ui.add(
                         egui::TextEdit::singleline(&mut d.text)
-                            .hint_text("Session name")
+                            .hint_text(ritsu_lang::tr("session.name"))
                             .char_limit(80)
                             .desired_width(f32::INFINITY),
                     );
@@ -405,14 +417,12 @@ impl App {
                         input.request_focus();
                     }
                     confirm = input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                    ui.weak(
-                        "Saves mode, mods, skin, HUD, key overlay and search filters for this profile.",
-                    );
+                    ui.weak(ritsu_lang::tr("session.about"));
                     !d.text.trim().is_empty()
                 }
                 Task::Choose { list, delete } => {
                     if list.is_empty() {
-                        ui.weak("No sessions saved on this profile.");
+                        ui.weak(ritsu_lang::tr("session.empty"));
                     }
                     egui::ScrollArea::vertical()
                         .max_height((ctx.screen_rect().height() * 0.32).min(220.))
@@ -431,17 +441,17 @@ impl App {
                             }
                         });
                     if *delete && !d.text.is_empty() {
-                        ui.label(format!("Permanently delete “{}”?", d.text));
+                        ui.label(ritsu_lang::fill("session.sure", &[("name", &d.text)]));
                     }
                     !d.text.is_empty()
                 }
                 Task::Tempo(t) => t.controls(ui, &mut d.text, d.focus, &mut confirm),
             };
             if let Some(error) = &d.error {
-                ui.colored_label(ui.visuals().error_fg_color, error);
+                ui.colored_label(ui.visuals().error_fg_color, ritsu_lang::said(error));
             }
             ui.horizontal(|ui| {
-                let color = if action == "Delete" {
+                let color = if matches!(task, Task::Choose { delete: true, .. }) {
                     ui.visuals().error_fg_color
                 } else {
                     ui.visuals().hyperlink_color
@@ -452,7 +462,7 @@ impl App {
                         egui::Button::new(RichText::new(action).color(color).strong()),
                     )
                     .clicked();
-                cancel = ui.button("Cancel").clicked();
+                cancel = ui.button(ritsu_lang::tr("set.cancel")).clicked();
             });
             confirm &= valid && !d.focus;
             d.focus = false;

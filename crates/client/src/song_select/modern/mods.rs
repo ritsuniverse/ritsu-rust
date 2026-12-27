@@ -172,7 +172,7 @@ impl Client {
                 if module == Module::Done {
                     spot::mark(ctx, "mods.done", draw::slanted(rect), Form::Leaning);
                 }
-                (clicked[i], _) = module.show(ui, rect, u, &key, 0, enabled);
+                (clicked[i], _) = module.show(ui, rect, u, &key, [0; 2], enabled);
             }
         }
         let [reset, done, opened] = clicked;

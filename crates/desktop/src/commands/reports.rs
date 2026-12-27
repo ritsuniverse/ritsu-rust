@@ -525,7 +525,7 @@ impl App {
 /// Seconds between two strains of the calculator.
 pub(super) const STRAIN: f64 = 0.4;
 
-fn beatmap(
+pub(super) fn beatmap(
     file: &Path,
     config: &PlayConfig,
     check: Option<&str>,

@@ -13,6 +13,67 @@ use engine::{Engine, Style};
 const ASCENT: f32 = 1.011;
 const DESCENT: f32 = 0.353;
 
+/// How the player wants to read, on every screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Reading {
+    /// Small texts are larger, titles stay as they are.
+    pub larger: bool,
+    /// Grey texts are nearly white.
+    pub clearer: bool,
+    /// The unit of `Grid`: what is small depends on the window.
+    pub unit: f32,
+}
+
+thread_local! {
+    static READING: std::cell::Cell<Reading> = const {
+        std::cell::Cell::new(Reading { larger: false, clearer: false, unit: 0. })
+    };
+}
+
+/// Which font draws the characters that Chinese and Japanese share. To call
+/// before drawing, with the language of the player.
+pub fn prefer_chinese(ctx: &Context, chinese: bool) {
+    Engine::with(ctx, |engine| engine.prefer_chinese(chinese));
+}
+
+/// Call it every frame, before drawing.
+pub fn set_reading(reading: Reading) {
+    READING.set(reading);
+}
+
+impl Reading {
+    const GROWTH: f32 = 1.15;
+    fn height(self, size: f32) -> f32 {
+        // Up to this size a text is small. Over the next one it is not.
+        let (small, usual) = (1.7 * self.unit, 2.6 * self.unit);
+        if !self.larger || size >= usual {
+            size
+        } else if size <= small {
+            size * Self::GROWTH
+        } else {
+            // In between, a larger text stays the larger one.
+            let part = (size - small) / (usual - small);
+            egui::lerp(small * Self::GROWTH..=usual, part)
+        }
+    }
+}
+
+/// Greys go towards white, colours a little. Dark letters stay dark: they are
+/// on a bright button.
+fn readable(color: Color32) -> Color32 {
+    if !READING.with(|r| r.get().clearer) {
+        return color;
+    }
+    let [r, g, b, a] = color.to_srgba_unmultiplied();
+    let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+    if high < 110 {
+        return color;
+    }
+    let grey = 1. - f32::from(high - low) / f32::from(high);
+    let lift = |v: u8| egui::lerp(f32::from(v)..=255., 0.7 * grey * grey).round() as u8;
+    Color32::from_rgba_unmultiplied(lift(r), lift(g), lift(b), a)
+}
+
 #[derive(Clone, Copy, Debug)]
 #[must_use]
 pub struct Label {
@@ -68,12 +129,16 @@ impl Label {
         self.size *= part;
         self
     }
+    /// As it is written, once the player asked for larger small texts.
+    fn height(&self) -> f32 {
+        READING.with(|r| r.get().height(self.size))
+    }
     /// From the line of writing to the bottom of the box.
     pub fn descent(&self) -> f32 {
-        DESCENT * self.size
+        DESCENT * self.height()
     }
     pub fn line_height(&self) -> f32 {
-        (ASCENT + DESCENT) * self.size
+        (ASCENT + DESCENT) * self.height()
     }
 
     /// Size on one line, without an ellipsis.
@@ -132,7 +197,7 @@ impl Label {
     }
 
     fn style(&self, dpi: f32) -> Style {
-        Style::new(self.size * dpi, self.weight, self.tabular)
+        Style::new(self.height() * dpi, self.weight, self.tabular)
     }
 
     /// Returns the painted box. Text wider than the region ends with an ellipsis.
@@ -145,24 +210,36 @@ impl Label {
             return none;
         }
         let dpi = painter.pixels_per_point();
-        let style = self.style(dpi);
+        let mut style = self.style(dpi);
         Engine::with(painter.ctx(), |engine| {
             let limit = region.rect.width() * dpi;
-            let natural = engine.line(text, style, None);
+            let mut natural = engine.line(text, style, None);
+            let mut height = self.height();
+            if height > self.size && natural.width > limit.ceil() {
+                // A larger text goes back to its usual size before it is cut.
+                for next in [height * limit / natural.width, 0.] {
+                    height = next.max(self.size);
+                    style = Style::new(height * dpi, self.weight, self.tabular);
+                    natural = engine.line(text, style, None);
+                    if natural.width <= limit.ceil() {
+                        break;
+                    }
+                }
+            }
             let cut = natural.width > limit.ceil();
             let line = if cut {
                 engine.line(text, style, Some(limit as u32))
             } else {
                 natural
             };
-            let size = vec2(line.width / dpi, self.line_height());
+            let size = vec2(line.width / dpi, (ASCENT + DESCENT) * height);
             let bounds = align.align_size_within_rect(size, region.rect);
-            let baseline = bounds.top() + ASCENT * self.size;
+            let baseline = bounds.top() + ASCENT * height;
             let origin = pos2(bounds.left(), baseline) * dpi;
             if let Some((offset, color)) = self.shadow {
                 draw(engine, painter, &line, origin + offset * dpi, color);
             }
-            draw(engine, painter, &line, origin, self.color);
+            draw(engine, painter, &line, origin, readable(self.color));
             if let Some(heard) = &mut engine.heard {
                 heard.push(Painted {
                     text: text.into(),

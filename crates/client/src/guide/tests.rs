@@ -133,7 +133,7 @@ impl Player {
 
 #[test]
 fn every_guide_fits_at_every_size_in_every_language() {
-    for language in ["en", "fr"] {
+    for (language, _) in ritsu_lang::all() {
         ritsu_lang::with(language, || {
             for size in [
                 vec2(1920., 1080.),
@@ -170,7 +170,7 @@ fn every_guide_fits_at_every_size_in_every_language() {
 
 #[test]
 fn every_step_has_its_texts() {
-    for language in ["en", "fr"] {
+    for (language, _) in ritsu_lang::all() {
         ritsu_lang::with(language, || {
             for place in Place::ALL {
                 assert!(!place.name().starts_with("guide."));

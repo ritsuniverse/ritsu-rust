@@ -33,6 +33,7 @@ const COMMANDS: &[Line] = &[
     ("whatif", || tr("command.whatif"), CALCULATOR, Value, "projection"),
     ("reach", || tr("command.reach"), DOWN, Value, "atteindre goal"),
     ("profile", || tr("command.profile"), USER, Nothing, "statistics statistiques"),
+    ("skillcard", || tr("command.skillcard"), TARGET, Nothing, "skill card skills carte competences niveau level aim speed"),
     ("compare score", || tr("command.compare_score"), CHART, Nothing, "comparer"),
     ("compare profile", || tr("command.compare_profile"), USER, One, "comparer"),
     ("compare top", || tr("command.compare_top"), TROPHY, Value, "comparer"),
@@ -208,9 +209,11 @@ impl App {
             {
                 tr("command.queue_empty")
             }
+            "skillcard" if !osu => tr("command.only_osu"),
             // Reading the replays of another mode takes longer: it waits
             // until one of these is chosen.
             "recent" | "top" | "history" | "mapper top" | "mostplayed" | "nochoke"
+            | "skillcard"
                 if osu && book.plays.is_empty() =>
             {
                 tr("command.no_score")

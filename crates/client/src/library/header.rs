@@ -37,7 +37,11 @@ fn field(p: &egui::Painter, r: Rect, fill: Color32, edge: Option<Color32>) {
 
 fn hint(size: f32) -> egui::WidgetText {
     let mut job = egui::text::LayoutJob::default();
-    for (text, color) in [("Search:  ", LABEL), ("Type to search!", Color32::WHITE)] {
+    let title = format!("{}  ", ritsu_lang::tr("classic.search"));
+    for (text, color) in [
+        (&*title, LABEL),
+        (ritsu_lang::tr("classic.open_search"), Color32::WHITE),
+    ] {
         let format = egui::TextFormat::simple(FontId::proportional(size), color);
         job.append(text, 0., format);
     }
@@ -69,15 +73,15 @@ impl SearchIndex {
                 "Group",
                 &mut self.filters.group,
                 &[
-                    (Group::None, "None"),
-                    (Group::Artist, "Artist"),
-                    (Group::Title, "Title"),
-                    (Group::Difficulty, "Difficulty"),
-                    (Group::MaxPp, "Max PP"),
-                    (Group::Played, "Last Played"),
-                    (Group::Length, "Length"),
-                    (Group::Mapper, "Mapper"),
-                    (Group::Status, "Ranked Status"),
+                    (Group::None, ritsu_lang::tr("select.none")),
+                    (Group::Artist, ritsu_lang::tr("select.artist")),
+                    (Group::Title, ritsu_lang::tr("select.title")),
+                    (Group::Difficulty, ritsu_lang::tr("select.difficulty")),
+                    (Group::MaxPp, ritsu_lang::tr("select.max_pp")),
+                    (Group::Played, ritsu_lang::tr("select.last_played")),
+                    (Group::Length, ritsu_lang::tr("select.length")),
+                    (Group::Mapper, ritsu_lang::tr("select.mapper")),
+                    (Group::Status, ritsu_lang::tr("select.status")),
                 ],
                 Some(GROUP_BLUE),
             );
@@ -88,17 +92,17 @@ impl SearchIndex {
                 "Sort",
                 &mut self.filters.sort,
                 &[
-                    (Sort::Title, "Title"),
-                    (Sort::Artist, "Artist"),
-                    (Sort::Mapper, "Mapper"),
-                    (Sort::Difficulty, "Difficulty"),
-                    (Sort::MaxPp, "Max PP"),
-                    (Sort::Farmability, "Farmability"),
-                    (Sort::Length, "Length"),
+                    (Sort::Title, ritsu_lang::tr("select.title")),
+                    (Sort::Artist, ritsu_lang::tr("select.artist")),
+                    (Sort::Mapper, ritsu_lang::tr("select.mapper")),
+                    (Sort::Difficulty, ritsu_lang::tr("select.difficulty")),
+                    (Sort::MaxPp, ritsu_lang::tr("select.max_pp")),
+                    (Sort::Farmability, ritsu_lang::tr("select.farm")),
+                    (Sort::Length, ritsu_lang::tr("select.length")),
                     (Sort::Bpm, "BPM"),
-                    (Sort::Score, "Score"),
-                    (Sort::LastPlayed, "Last Played"),
-                    (Sort::Added, "Date Added"),
+                    (Sort::Score, ritsu_lang::tr("select.score")),
+                    (Sort::LastPlayed, ritsu_lang::tr("select.last_played")),
+                    (Sort::Added, ritsu_lang::tr("select.date_added")),
                 ],
                 Some(SORT_GREEN),
             );
@@ -114,7 +118,11 @@ impl SearchIndex {
                 ui.memory_mut(|m| m.toggle_popup(id));
             }
             more.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), "More filters")
+                egui::WidgetInfo::labeled(
+                    egui::WidgetType::Button,
+                    ui.is_enabled(),
+                    ritsu_lang::tr("classic.more_filters"),
+                )
             });
             let active = ui.memory(|m| m.is_popup_open(id))
                 || self.filters.stars != [0, 100]
@@ -150,21 +158,21 @@ impl SearchIndex {
                     ui.painter(),
                     more.rect.center(),
                     Align2::CENTER_CENTER,
-                    "••• MORE",
+                    ritsu_lang::tr("classic.more"),
                     11. * s,
                     PANEL,
                 );
             }
             dropdown(ui, id, &more, true, |ui| {
                 ui.set_width(268. * s);
-                ui.label("Star rating");
+                ui.label(ritsu_lang::tr("select.star_rating"));
                 let (_, r) = ui.allocate_space(vec2(268., 27.) * s);
                 self.range(ui, r, s);
                 let mut options = vec![
-                    (Collection::All, "All beatmaps"),
-                    (Collection::Favorites, "Favorites"),
-                    (Collection::Played, "Played"),
-                    (Collection::Unplayed, "Unplayed"),
+                    (Collection::All, ritsu_lang::tr("music.all")),
+                    (Collection::Favorites, ritsu_lang::tr("select.favourites")),
+                    (Collection::Played, ritsu_lang::tr("select.played")),
+                    (Collection::Unplayed, ritsu_lang::tr("select.unplayed")),
                 ];
                 options.extend(
                     self.named
@@ -177,22 +185,25 @@ impl SearchIndex {
                     .entry("Collection".into())
                     .or_default()
                     .show(ui, &mut self.filters.collection, &options);
-                if ui.button("Manage collections…").clicked() {
+                if ui.button(ritsu_lang::tr("select.manage")).clicked() {
                     self.manage = true;
                     ui.memory_mut(|m| m.close_popup());
                 }
                 ui.separator();
-                if ui.button("Clear filters").clicked() {
+                if ui.button(ritsu_lang::tr("classic.clear_filters")).clicked() {
                     self.mode_filter.clear();
                     self.filters.show_all();
                 }
             });
             for (n, (label, group)) in [
-                ("COLLECTION", None),
-                ("RECENTLY", Some(Group::Played)),
-                ("ARTIST", Some(Group::Artist)),
-                ("DIFFICULTY", Some(Group::Difficulty)),
-                ("NO GROUP", Some(Group::None)),
+                (ritsu_lang::tr("classic.tab_collection"), None),
+                (ritsu_lang::tr("classic.tab_recent"), Some(Group::Played)),
+                (ritsu_lang::tr("classic.tab_artist"), Some(Group::Artist)),
+                (
+                    ritsu_lang::tr("classic.tab_difficulty"),
+                    Some(Group::Difficulty),
+                ),
+                (ritsu_lang::tr("classic.tab_none"), Some(Group::None)),
             ]
             .into_iter()
             .enumerate()
@@ -241,7 +252,7 @@ impl SearchIndex {
                     ui.painter(),
                     input.left_center() + vec2(8. * s, 0.),
                     Align2::LEFT_CENTER,
-                    "Search",
+                    ritsu_lang::tr("find.search"),
                     16. * s,
                     TEXT,
                 );
@@ -264,7 +275,7 @@ impl SearchIndex {
                     .id(id)
                     .frame(false)
                     .font(FontId::proportional(17. * s))
-                    .hint_text("Type to search!")
+                    .hint_text(ritsu_lang::tr("classic.open_search"))
                     .desired_width(247. * s),
             );
             self.complete(ui, query, &response, accept);
@@ -321,7 +332,7 @@ impl SearchIndex {
             &p,
             rect(4., 55., 91., 26.).center(),
             Align2::CENTER_CENTER,
-            "Star Rating",
+            ritsu_lang::tr("select.star_rating"),
             12. * s,
             TEXT,
         );
@@ -350,7 +361,11 @@ impl SearchIndex {
             &p,
             fav.center(),
             Align2::CENTER_CENTER,
-            if active { "Show all" } else { "Favorites" },
+            if active {
+                ritsu_lang::tr("classic.show_all")
+            } else {
+                ritsu_lang::tr("select.favourites")
+            },
             12. * s,
             if fill == GLASS { TEXT } else { PANEL },
         );
@@ -362,17 +377,17 @@ impl SearchIndex {
             "Sort",
             &mut self.filters.sort,
             &[
-                (Sort::Title, "Title"),
-                (Sort::Artist, "Artist"),
-                (Sort::Mapper, "Mapper"),
-                (Sort::Difficulty, "Difficulty"),
-                (Sort::MaxPp, "Max PP"),
-                (Sort::Farmability, "Farmability"),
+                (Sort::Title, ritsu_lang::tr("select.title")),
+                (Sort::Artist, ritsu_lang::tr("select.artist")),
+                (Sort::Mapper, ritsu_lang::tr("select.mapper")),
+                (Sort::Difficulty, ritsu_lang::tr("select.difficulty")),
+                (Sort::MaxPp, ritsu_lang::tr("select.max_pp")),
+                (Sort::Farmability, ritsu_lang::tr("select.farm")),
                 (Sort::Bpm, "BPM"),
-                (Sort::Length, "Length"),
-                (Sort::Score, "Score"),
-                (Sort::LastPlayed, "Last Played"),
-                (Sort::Added, "Date Added"),
+                (Sort::Length, ritsu_lang::tr("select.length")),
+                (Sort::Score, ritsu_lang::tr("select.score")),
+                (Sort::LastPlayed, ritsu_lang::tr("select.last_played")),
+                (Sort::Added, ritsu_lang::tr("select.date_added")),
             ],
             Some(SORT_GREEN),
         );
@@ -383,26 +398,26 @@ impl SearchIndex {
             "Group",
             &mut self.filters.group,
             &[
-                (Group::None, "None"),
-                (Group::Title, "Title"),
-                (Group::Artist, "Artist"),
-                (Group::Mapper, "Mapper"),
-                (Group::Difficulty, "Difficulty"),
-                (Group::MaxPp, "Max PP"),
-                (Group::Length, "Length"),
-                (Group::Played, "Last Played"),
-                (Group::Status, "Ranked Status"),
+                (Group::None, ritsu_lang::tr("select.none")),
+                (Group::Title, ritsu_lang::tr("select.title")),
+                (Group::Artist, ritsu_lang::tr("select.artist")),
+                (Group::Mapper, ritsu_lang::tr("select.mapper")),
+                (Group::Difficulty, ritsu_lang::tr("select.difficulty")),
+                (Group::MaxPp, ritsu_lang::tr("select.max_pp")),
+                (Group::Length, ritsu_lang::tr("select.length")),
+                (Group::Played, ritsu_lang::tr("select.last_played")),
+                (Group::Status, ritsu_lang::tr("select.status")),
             ],
             Some(GROUP_BLUE),
         );
         let previous = self.filters.collection;
         let mut options = vec![
-            (Collection::All, "All beatmaps"),
-            (Collection::Favorites, "Favorites"),
-            (Collection::Played, "Played"),
-            (Collection::Unplayed, "Unplayed"),
+            (Collection::All, ritsu_lang::tr("music.all")),
+            (Collection::Favorites, ritsu_lang::tr("select.favourites")),
+            (Collection::Played, ritsu_lang::tr("select.played")),
+            (Collection::Unplayed, ritsu_lang::tr("select.unplayed")),
         ];
-        options.push((Collection::Manage, "Manage collections…"));
+        options.push((Collection::Manage, ritsu_lang::tr("select.manage")));
         options.extend(
             self.named
                 .iter()
@@ -428,7 +443,7 @@ impl SearchIndex {
             &p,
             origin + vec2(22., 38.) * s,
             Align2::LEFT_CENTER,
-            format!("{n} {}", if n == 1 { "match" } else { "matches" }),
+            ritsu_lang::count("classic.matches", n),
             10. * s,
             Color32::from_rgb(255, 214, 77),
         );
@@ -530,7 +545,7 @@ impl SearchIndex {
                 if infinity { TEXT } else { PANEL },
             );
         }
-        response.on_hover_text("Drag either limit · Right-click to reset");
+        response.on_hover_text(ritsu_lang::tr("classic.range"));
     }
 
     // Consume navigation before TextEdit handles Enter, Tab or caret movement.
@@ -802,7 +817,12 @@ fn menu<T: Copy + PartialEq + serde::Serialize>(
         p,
         tag.center(),
         Align2::CENTER_CENTER,
-        if compact { "" } else { label },
+        match label {
+            _ if compact => "",
+            "Collection" => ritsu_lang::tr("select.collection"),
+            "Group" => ritsu_lang::tr("select.group"),
+            _ => ritsu_lang::tr("select.sort"),
+        },
         12. * s,
         accent.unwrap_or(TEXT),
     );

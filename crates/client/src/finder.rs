@@ -8,7 +8,7 @@ mod index;
 mod rank;
 #[cfg(test)]
 mod tests;
-mod words;
+pub(crate) mod words;
 
 pub use crate::results::grouped;
 pub(crate) use draw::marked;

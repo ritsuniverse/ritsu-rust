@@ -268,10 +268,10 @@ fn header(c: &Canvas<'_>, plate_width: f32, width: f32, panel: Panel<'_>) {
     let active = format!("{}   ·   {}", row.judgements.mode(), row.mods);
     let failed = row.failed;
     let title = match (failed, row.replay) {
-        (true, true) => "Replay · Failed",
-        (true, _) => "Failed",
-        (_, true) => "Replay results",
-        _ => "Results",
+        (true, true) => ritsu_lang::tr("other.replay_failed"),
+        (true, _) => ritsu_lang::tr("prof.failed"),
+        (_, true) => ritsu_lang::tr("other.replay_results"),
+        _ => ritsu_lang::tr("edit.screen.results"),
     };
     c.label(
         32.,
@@ -285,7 +285,10 @@ fn header(c: &Canvas<'_>, plate_width: f32, width: f32, panel: Panel<'_>) {
     if let Some(map) = map {
         c.title(32., 61., &map.title, 34., width, TEXT);
         c.title(32., 95., &map.artist, 20., width, SECONDARY);
-        let details = format!("{}   ·   mapped by {}", map.version, map.creator);
+        let details = ritsu_lang::fill(
+            "other.mapped",
+            &[("version", &map.version), ("creator", &map.creator)],
+        );
         c.title(32., 131., &details, 20., width, CYAN);
     } else {
         c.title(32., 89., row.title, 32., width, TEXT);
@@ -300,7 +303,14 @@ fn score(c: &Canvas<'_>, width: f32, panel: Panel<'_>) {
         SURFACE,
         BACKGROUND,
     );
-    c.label(32., 193., "TOTAL SCORE", 16., width, SECONDARY);
+    c.label(
+        32.,
+        193.,
+        ritsu_lang::tr("other.total"),
+        16.,
+        width,
+        SECONDARY,
+    );
     native::score(c, width, panel.0);
 }
 
@@ -328,7 +338,7 @@ fn accuracy(p: &Painter, center: Pos2, s: f32, panel: Panel<'_>) {
     for (y, line, size, color) in [
         (-36., rank, 112., tint),
         (45., &*format!("{value:.2}%"), 42., TEXT),
-        (81., "ACCURACY", 16., SECONDARY),
+        (81., ritsu_lang::tr("other.accuracy"), 16., SECONDARY),
     ] {
         text(
             p,
@@ -381,13 +391,20 @@ fn actions(ui: &Ui, area: Rect, panel: Panel<'_>, action: &mut Action, collectio
         }
         .show(ui, bounds)
     };
-    if module(0., unit, Icon::Back, "Back", "Esc", PINK) {
+    if module(
+        0.,
+        unit,
+        Icon::Back,
+        ritsu_lang::tr("select.back"),
+        "Esc",
+        PINK,
+    ) {
         *action = Action::Back;
     }
     let again = if watching {
-        "Watch again"
+        ritsu_lang::tr("other.again")
     } else {
-        "Watch replay"
+        ritsu_lang::tr("results.watch")
     };
     if module(unit, unit * 1.4, Icon::Eye(true), again, "", BLUE) {
         *action = Action::Replay;
@@ -397,14 +414,21 @@ fn actions(ui: &Ui, area: Rect, panel: Panel<'_>, action: &mut Action, collectio
             area.width() - unit * 2.1,
             unit * 1.1,
             Icon::List,
-            "Library",
+            ritsu_lang::tr("bar.library"),
             "",
             CYAN,
         )
     {
         *collections = true;
     }
-    if module(area.width() - unit, unit, Icon::Reset, "Retry", "", LIME) {
+    if module(
+        area.width() - unit,
+        unit,
+        Icon::Reset,
+        ritsu_lang::tr("results.retry"),
+        "",
+        LIME,
+    ) {
         *action = Action::Retry;
     }
 }
@@ -440,7 +464,7 @@ impl crate::Client {
         self.result_collections.open
     }
     pub fn results_edit_error(&mut self, message: Option<String>) {
-        self.result_collections.error = message;
+        self.result_collections.error = message.as_deref().map(ritsu_lang::said);
     }
 }
 impl Picker {
@@ -464,7 +488,7 @@ impl Picker {
         let mut action = Action::None;
         let modal = egui::Modal::new("results-collections".into()).show(ctx, |ui| {
             ui.set_width((ctx.screen_rect().width() - 72.).clamp(190., 455.));
-            ui.heading("Collections & queue");
+            ui.heading(ritsu_lang::tr("other.collections"));
             if let Some(m) = map {
                 ui.add(
                     egui::Label::new(
@@ -474,8 +498,14 @@ impl Picker {
                 );
                 ui.horizontal_wrapped(|ui| {
                     for (label, cmd) in [
-                        ("Add to queue", ritsu_contracts::QueueAction::Add),
-                        ("Queue next", ritsu_contracts::QueueAction::Next),
+                        (
+                            ritsu_lang::tr("queue.add"),
+                            ritsu_contracts::QueueAction::Add,
+                        ),
+                        (
+                            ritsu_lang::tr("other.next"),
+                            ritsu_contracts::QueueAction::Next,
+                        ),
                     ] {
                         if ui.button(label).clicked() {
                             action = Action::Queue(cmd);
@@ -491,18 +521,21 @@ impl Picker {
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.draft)
-                        .hint_text("New collection")
+                        .hint_text(ritsu_lang::tr("lib.new_collection"))
                         .desired_width((ui.available_width() - 75.).max(60.)),
                 );
                 if ui
-                    .add_enabled(!self.draft.trim().is_empty(), egui::Button::new("Create"))
+                    .add_enabled(
+                        !self.draft.trim().is_empty(),
+                        egui::Button::new(ritsu_lang::tr("keys.Create")),
+                    )
                     .clicked()
                 {
                     action =
                         Action::Collection(Edit::Create(None, std::mem::take(&mut self.draft)));
                 }
             });
-            ui.weak("Unchecking a folder removes this difficulty from its entire collection.");
+            ui.weak(ritsu_lang::tr("other.uncheck"));
             ScrollArea::vertical()
                 .max_height((ctx.screen_rect().height() - 330.).max(60.))
                 .show(ui, |ui| {
@@ -527,7 +560,7 @@ impl Picker {
                         }
                     }
                 });
-            if ui.button("Done").clicked() {
+            if ui.button(ritsu_lang::tr("mods.done")).clicked() {
                 self.open = false;
             }
         });

@@ -187,7 +187,7 @@ fn card(ui: &mut Ui, id: &str, name: &str, note: &str, rect: Rect, u: f32, ready
 
 fn export_path(name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Export skin")
+        .set_title(ritsu_lang::tr("other.export_skin"))
         .add_filter("osu! skin", &["osk"])
         .set_file_name(file_name(name))
         .save_file()

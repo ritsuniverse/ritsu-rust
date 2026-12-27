@@ -1,6 +1,6 @@
 # Ritsu Rust
 
-Version 0.4.8. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+Version 0.4.9. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
@@ -109,7 +109,7 @@ Pour capturer l’écran, exécuter `ritsu-desktop.exe --self-test-song <dossier
 - Settings → Screens → Show converted beatmaps règle la visibilité initiale des conversions. Les filtres explicites de Song Select et les mods Mania exigeant une conversion restent prioritaires. Dans la palette, `/hide` masque la difficulté sélectionnée pour ce profil et ce mode. `/restore maps` ou Maintenance réaffiche toutes les difficultés du profil. La file, les collections et les fichiers source restent intacts.
 - Settings → Gameplay permet de demander une seconde activation de Retry ou Quit dans le menu après 60 secondes de map depuis le premier objet. Fenêtre de 5 secondes. Désactivé par défaut. Les raccourcis directs restent immédiats.
 - Durant une pause musicale déclarée, cliquer sur Skip break ou appuyer sur Ctrl + Entrée. Confirmer dans les 2,5 secondes sauf si la confirmation simple est activée. Par défaut, garder deux secondes de reprise adaptées à la vitesse et exiger plus de deux secondes de gain. Le saut direct vise la fin de la pause. Réservé au jeu hors replay, avec un intervalle sans objet et au moins 300 ms avant le prochain objet. La relecture garde le temps original de la map.
-- Settings → Local profiles → Playtime counts choisit la longueur jouable ou la durée hors pauses. Profile → Statistics → Calculate playtime vérifie les fichiers accessibles, tient compte de la vitesse constante et signale les scores impossibles à résoudre. Estimation de la durée des maps enregistrées, indépendante du temps réel passé en pause, des retries ou des sauts.
+- Settings → Scores and pp → Playtime counts choisit la longueur jouable ou la durée hors pauses. Profile → Statistics → Calculate playtime vérifie les fichiers accessibles, tient compte de la vitesse constante et signale les scores impossibles à résoudre. Estimation de la durée des maps enregistrées, indépendante du temps réel passé en pause, des retries ou des sauts.
 
 [Inventaire C# et parcours de validation](docs/audit-mvp-316.md)
 
@@ -254,7 +254,7 @@ Playlists, Collections et Get beatmaps s’ouvrent depuis le lecteur musical (F6
 - **Collections** : voir Library, collections et téléchargement 4.0.
 - **Playlists** ouvre la file de jeu (Tab depuis Solo). Ajouter à la fin ou placer en tête, glisser, mélanger, lancer, arrêter ou enregistrer une liste. L’enregistrement est explicite. La file courante est temporaire. Le retour depuis les résultats sélectionne la prochaine difficulté disponible, à lancer manuellement. La préécoute musicale conserve sa boucle.
 - **Get beatmaps** interroge Torii ou Hinai à l’ouverture de l’écran, sans compte. Auto essaie Torii puis Hinai. Les téléchargements standard sans vidéo sont extraits dans le dossier downloads du profil, y compris si lazer est lié. Les fichiers d’origine restent intacts. Une fois la map prête, cliquer sur Show in Song Select. Seuls les fichiers pris en charge à la racine d’une archive sont extraits.
-- **Ctrl+P → View and manage local profiles** ou **Settings → Local profiles**. Chaque profil garde ses scores, réglages, collections et listes. Historique des nouvelles parties standard réussies avec ou sans mods. Meilleure performance par difficulté, pondération de 95 %, bonus, exclusions et évolution des PP. Le rang estimé utilise la courbe historique de septembre 2026 du client C#, sans classement en ligne. Aucun import de scores depuis un autre client. L’archivage conserve les données des profils supplémentaires inactifs.
+- **Ctrl+P → View and manage local profiles**. Chaque profil garde ses scores, réglages, collections et listes. Historique des nouvelles parties standard réussies avec ou sans mods. Meilleure performance par difficulté, pondération de 95 %, bonus, exclusions et évolution des PP. Le rang estimé utilise la courbe historique de septembre 2026 du client C#, sans classement en ligne. Aucun import de scores depuis un autre client. L’archivage conserve les données des profils supplémentaires inactifs.
 
 Le contrôle visuel local utilise la variante **--services** de la commande de capture ci-dessous avec un profil temporaire. Le test Rust live_catalogue est désactivé par défaut et contacte les deux fournisseurs pour vérifier recherche, pagination et téléchargement dans un dossier temporaire.
 
@@ -311,11 +311,11 @@ Dans Gameplay, **Slider tick sounds** réactive les sons intermédiaires. Le dé
 
 ## Assistant de configuration
 
-L’assistant se relance dans **Settings → General → Quick actions → Run the setup wizard**. Les cinq étapes sont Library, Display, Beatmaps, Skins et Behaviour. Garder la bibliothèque en cours avec Keep library and continue, ou choisir explicitement une autre source. Le lien avec osu!lazer lit les maps dans leur dossier d’origine. Les scores du profil restent locaux.
+Le premier lancement ouvre un assistant de cinq pages : langue et lisibilité, beatmaps, interface (Ritsu, Lazer ou Stable), skins, touches. Il se relance dans **Settings → General → Quick actions → Run the setup wizard**. **Entrée** passe à la page suivante, **Échap** quitte. Le lien avec osu!lazer lit les maps dans leur dossier d’origine. Les scores du profil restent locaux.
 
-À l’étape **Skins**, vérifier le chemin détecté ou choisir l’installation osu!stable ou son dossier Skins. **Add skins now** enregistre les chemins des skins pour le profil, sans copie et sans changer de skin actif. Les skins du dossier osu!lazer lié sont listés sans rien faire. Dans **Appearance → Current skin**, choisir le skin puis **Apply**. Garder les dossiers d’origine accessibles.
+À la page **Skins**, vérifier le chemin détecté ou choisir l’installation osu!stable ou son dossier Skins. **Add these skins** enregistre les chemins des skins pour le profil, sans copie et sans changer de skin actif. Les skins du dossier osu!lazer lié sont listés sans rien faire. Garder les dossiers d’origine accessibles.
 
-Les changements de source et les ajouts de skins sont immédiats, même en quittant l’assistant. Les autres préférences sont enregistrées à la fin de l’assistant. Pour contrôler le parcours sans importer, utiliser `--setup` au lieu de `--interfaces` dans le test de capture. Avec `--pause-settings`, le test ouvre Input au-dessus de la pause puis de l’échec et contrôle le retour par Échap dans un profil temporaire.
+Les changements de source et les ajouts de skins sont immédiats, même en quittant l’assistant. Au premier lancement, **Skip** garde les autres choix déjà faits. Relancé depuis les réglages, **Cancel** les oublie. Captures des cinq pages : `--self-test-settings`. Pour contrôler le parcours sans importer, utiliser `--setup` au lieu de `--interfaces` dans le test de capture. Avec `--pause-settings`, le test ouvre Input au-dessus de la pause puis de l’échec et contrôle le retour par Échap dans un profil temporaire.
 
 ## Réglages par domaine
 
@@ -326,6 +326,8 @@ Les changements de source et les ajouts de skins sont immédiats, même en quitt
 ## Jouer
 
 Avec Rust stable MSVC et les outils de compilation Visual Studio installés, exécuter `cargo run --locked --release -p ritsu-desktop`. Le binaire Windows se trouve dans `target/release/ritsu-desktop.exe`. Une sortie audio et un pilote graphique compatible wgpu sont nécessaires.
+
+Pour revoir le tout premier démarrage, lancer `ritsu-desktop.exe --first-run`. Le jeu s’ouvre dans un dossier temporaire neuf, supprimé en quittant. Les vrais profils et réglages ne sont ni lus ni modifiés. Les options et profils créés pendant cet essai sont perdus.
 
 Sans argument, le client ouvre l’accueil. Le logo est seul au départ. Un clic ou n’importe quelle touche montre les boutons, puis **Play** (P), le logo ou Entrée ouvre la sélection et **Settings** (O) les réglages. **Settings → Appearance → Skin Workshop** ouvre l’atelier de skin. Échap remonte d’un niveau et revient de la sélection à l’accueil. Sans action pendant six secondes, le logo reste seul. Si aucune map n’est disponible, choisir un dossier ou lier lazer dans la sélection. Un chemin de dossier passé au démarrage ouvre directement la sélection.
 
@@ -390,7 +392,7 @@ La barre de lecture accepte le glisser-déposer, les sauts de 1 et 10 secondes e
 
 Ouvrir **Settings** avec **Ctrl+O** ou la roue dentée. Le volet se superpose au menu, à la sélection, au Workshop, au lancement ou à la pause. Tout est enregistré au fur et à mesure dans `settings.json` du profil Rust. Voir [Réglages](#réglages).
 
-- **Local profiles** crée ou active un profil séparé. Le premier conserve son dossier `local-001`. Les autres ont un identifiant interne indépendant du nom. Le profil actif est mémorisé dans `%LOCALAPPDATA%\RitsuRust\active-profile.txt`. Un profil neuf reprend les réglages, les touches, le skin, les préréglages de mods et la bibliothèque du profil en cours. Ses scores et ses collections partent de zéro. Les profils ne fusionnent pas leurs scores.
+- La page **Profile** (**Ctrl+P**) crée ou active un profil séparé. Le premier conserve son dossier `local-001`. Les autres ont un identifiant interne indépendant du nom. Le profil actif est mémorisé dans `%LOCALAPPDATA%\RitsuRust\active-profile.txt`. Un profil neuf reprend les réglages, les touches, le skin, les préréglages de mods et la bibliothèque du profil en cours. Ses scores et ses collections partent de zéro. Les profils ne fusionnent pas leurs scores.
 - **Replays** permet un import explicite des fichiers v2 ou v3 au format JSON d’un dossier, sans écraser d’enregistrement existant. Le contrôle de format ne certifie pas les scores. La vérification contre la map a lieu à la lecture. L’export prend toutes les dernières parties par difficulté ou les 50 meilleurs scores parmi celles-ci, sans classement PP.
 - **General** écrit un diagnostic local sans identifiants. **Screens** contrôle l’animation du fond, les conseils, la barre automatique, le flou de sélection et le tirage aléatoire par difficulté ou set.
 - **Maintenance** relance le calcul des difficultés. Après confirmation, la réinitialisation des offsets déplace les fichiers du profil dans une sauvegarde locale. Le dossier lié reste en lecture seule.

@@ -487,7 +487,10 @@ fn best(ui: &Ui, cell: Rect, scene: &Scene<'_>, tall: bool) -> Choice {
             pos2(cell.left() + 1. * u, cell.top()),
             pos2(x - 0.8 * u, cell.bottom()),
         );
-        small.paint(p, Region::new(at), right, name);
+        // "No score" says enough alone, when there is no room.
+        if found.is_some() || small.measure(p.ctx(), name).x <= at.width() {
+            small.paint(p, Region::new(at), right, name);
+        }
     }
     hit.ring(p, shape, shown, u);
     if let Some((i, ..)) = found {

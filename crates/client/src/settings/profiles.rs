@@ -1,135 +1,23 @@
-//! The profiles of this computer: who plays, the others, and the rules that
-//! switch between them.
+//! The rules that switch between the profiles of this computer. The profiles
+//! themselves are managed on their own page.
 use super::{Host, row};
 use crate::theme::*;
-use egui::{Align2, Color32, Id, Rect, Sense, Ui, pos2, vec2};
-use ritsu_contracts::{Action, LocalAction, mods, profiles::SwitchRule};
+use egui::{Align2, Id, Rect, Sense, Ui, pos2, vec2};
+use ritsu_contracts::{mods, profiles::SwitchRule};
 use ritsu_framework::ui::{
-    Gradient, Label, Panel, Picture, Region,
+    Label, Panel, Region,
     drawing::{self, Drawing},
     kit::{self, Button, Kind, Select, Switch},
     press_with,
 };
-use ritsu_lang::{fill, tr};
+use ritsu_lang::tr;
 
-/// One profile, in units.
-const LINE: f32 = 5.;
+/// Between two rules, in units.
 const GAP: f32 = 0.6;
-/// The first profile is never archived.
-const FIRST: &str = "local-001";
 const MOST_RULES: usize = 32;
-
-pub(super) fn renamed(host: &Host) -> bool {
-    let name = host.local.rename.trim();
-    !name.is_empty() && name != host.local.profile_name()
-}
 
 fn free(host: &Host) -> bool {
     host.local.manage && !host.local.busy
-}
-
-#[allow(clippy::too_many_arguments)]
-fn button(ui: &Ui, id: Id, text: &str, kind: Kind, right: f32, y: f32, u: f32, on: bool) -> Rect2 {
-    let label = Label::new(1.7 * u, TEXT).bold();
-    let width = label.measure(ui.ctx(), text).x + 3.4 * u;
-    let rect = Rect::from_min_size(pos2(right - width, y - 1.8 * u), vec2(width, 3.6 * u));
-    let hit = Button::new(text, kind).enabled(on).show(ui, id, rect, u);
-    Rect2(rect, on && hit.clicked)
-}
-/// Where a button is, and whether it was clicked.
-struct Rect2(Rect, bool);
-
-/// Who plays, with their totals and the way to their page.
-pub(super) fn me(host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
-    let id = Id::new("set-me");
-    row::surface(ui, id, rect, u, SURFACE, None);
-    let inner = rect.shrink2(vec2(1.6 * u, 0.));
-    let on = free(host);
-    let text = tr("set.me.open");
-    let open = button(
-        ui,
-        id,
-        text,
-        Kind::Normal,
-        inner.right(),
-        rect.center().y,
-        u,
-        on,
-    );
-    if open.1 {
-        host.leave(Action::PlayerProfile);
-    }
-    let local = &host.local;
-    let p = ui.painter();
-    let face = Rect::from_min_size(
-        pos2(inner.left(), rect.center().y - 2.8 * u),
-        vec2(5.6, 5.6) * u,
-    );
-    let shape = Panel::new(CONTROL).rounded(0.8 * u);
-    match &local.texture {
-        Some(texture) => shape.picture(Picture {
-            texture: texture.id(),
-            size: texture.size_vec2(),
-            tint: Gradient::vertical(Color32::WHITE, Color32::WHITE),
-        }),
-        None => shape,
-    }
-    .paint(p, Region::new(face));
-    if local.texture.is_none() {
-        drawing::USER.paint(p, face.center(), 3. * u, SECONDARY, 0.);
-    }
-    let left = face.right() + 1.4 * u;
-    let line = |y: f32, h: f32| {
-        Region::new(Rect::from_min_max(
-            pos2(left, rect.center().y + y * u),
-            pos2(open.0.left() - u, rect.center().y + (y + h) * u),
-        ))
-    };
-    let name = if local.book.country.is_empty() {
-        local.profile_name().to_owned()
-    } else {
-        format!("{} · {}", local.profile_name(), local.book.country)
-    };
-    let title = Label::new(2. * u, TEXT).bold();
-    title.paint(p, line(-2.7, 2.7), Align2::LEFT_CENTER, &name);
-    let pp = format!("{:.2}", local.summary.pp);
-    let accuracy = format!("{:.2}", local.summary.accuracy);
-    let mut said = fill(
-        "set.me.totals",
-        &[
-            ("pp", &pp),
-            ("accuracy", &accuracy),
-            ("plays", &local.book.plays.len()),
-        ],
-    );
-    if let Some(run) = &local.speedrun {
-        said = format!("{said} · {run}");
-    }
-    let small = Label::new(row::NOTE * u, SECONDARY).tabular();
-    small.paint(p, line(0.4, 1.9), Align2::LEFT_CENTER, &said);
-}
-
-/// Name and button of each of them, one under the other.
-fn list(
-    host: &mut Host,
-    ui: &Ui,
-    rect: Rect,
-    u: f32,
-    all: Vec<(String, String)>,
-    mut draw: impl FnMut(&mut Host, &Ui, &str, &str, Rect),
-) {
-    for (n, (id, name)) in all.iter().enumerate() {
-        let top = rect.top() + n as f32 * (LINE + GAP) * u;
-        let line = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), LINE * u));
-        draw(host, ui, id, name, line);
-    }
-}
-fn lines(count: usize) -> f32 {
-    (count as f32 * (LINE + GAP) - GAP).max(0.)
-}
-fn named(ui: &Ui, line: Rect, right: f32, u: f32, text: &str) {
-    let cell = Region::new(line.with_max_x(right - u).with_min_x(line.left() + 1.6 * u));
-    Label::new(row::NAME * u, TEXT).paint(ui.painter(), cell, Align2::LEFT_CENTER, text);
 }
 
 fn elsewhere(host: &Host) -> Vec<(String, String)> {
@@ -138,76 +26,6 @@ fn elsewhere(host: &Host) -> Vec<(String, String)> {
         .cloned()
         .collect()
 }
-pub(super) fn others_height(host: &Host, _: f32) -> f32 {
-    lines(elsewhere(host).len())
-}
-pub(super) fn others(host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
-    let all = elsewhere(host);
-    let on = free(host);
-    list(host, ui, rect, u, all, |host, ui, id, name, line| {
-        let at = Id::new(("set-profile", id));
-        row::surface(ui, at, line, u, SURFACE, None);
-        let right = line.right() - 1.6 * u;
-        let text = tr("set.others.go");
-        let go = button(ui, at, text, Kind::Normal, right, line.center().y, u, on);
-        named(ui, line, go.0.left(), u, name);
-        if go.1 {
-            host.ask(Action::Local(LocalAction::Switch(id.to_owned())));
-        }
-    });
-}
-
-fn archived(host: &Host) -> Vec<(String, String)> {
-    let mut all = elsewhere(host);
-    all.retain(|(id, _)| id != FIRST);
-    all
-}
-pub(super) fn archives_height(host: &Host, _: f32) -> f32 {
-    lines(archived(host).len())
-}
-pub(super) fn archives(host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
-    let all = archived(host);
-    let on = free(host);
-    list(host, ui, rect, u, all, |host, ui, id, name, line| {
-        let at = Id::new(("set-archive", id));
-        row::surface(ui, at, line, u, row::ALERT, None);
-        let (right, y) = (line.right() - 1.6 * u, line.center().y);
-        let asked = host.local.archive.as_deref() == Some(id);
-        if !asked {
-            let go = button(ui, at, tr("set.archive.go"), Kind::Danger, right, y, u, on);
-            let text = fill("set.archive.one", &[("name", &name)]);
-            named(ui, line, go.0.left(), u, &text);
-            if go.1 {
-                host.local.archive = Some(id.to_owned());
-                host.asking = Some("archive");
-            }
-            return;
-        }
-        let yes = tr("set.archive.yes");
-        let sure = button(ui, at.with("yes"), yes, Kind::Danger, right, y, u, on);
-        let left = sure.0.left() - 0.8 * u;
-        let no = button(
-            ui,
-            at.with("no"),
-            tr("set.cancel"),
-            Kind::Normal,
-            left,
-            y,
-            u,
-            true,
-        );
-        let text = fill("set.archive.question", &[("name", &name)]);
-        named(ui, line, no.0.left(), u, &text);
-        if sure.1 {
-            host.ask(Action::Local(LocalAction::ArchiveProfile(id.to_owned())));
-        }
-        if sure.1 || no.1 {
-            host.local.archive = None;
-            host.asking = None;
-        }
-    });
-}
-
 /// One rule: its profile, its mods, and how strict it is.
 const RULE: f32 = 11.8;
 const CHIP: f32 = 3.;

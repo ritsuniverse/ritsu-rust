@@ -165,11 +165,11 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             "menu.png",
             "play.png",
             "select.png",
-            "library.png",
-            "display.png",
+            "welcome.png",
             "beatmaps.png",
+            "look.png",
             "skins.png",
-            "behaviour.png",
+            "keys.png",
             "back.png",
         ]
     } else if hover {

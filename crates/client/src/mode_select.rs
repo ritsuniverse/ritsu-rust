@@ -87,7 +87,7 @@ impl ModeSelect {
     }
     pub(crate) fn label(&self) -> String {
         if self.mods == 0 {
-            return "Mods".into();
+            return ritsu_lang::tr("select.mods").into();
         }
         self.options
             .iter()
@@ -106,21 +106,21 @@ impl ModeSelect {
         let s = panel.width() / 625.;
         let rect = |x, y, w| Rect::from_min_size(panel.min + vec2(x, y) * s, vec2(w, 30.) * s);
         let choose = controls::tab_at(ui, rect(5., 0., 120.), self.name(), true)
-            .on_hover_text("Change mode")
+            .on_hover_text(ritsu_lang::tr("other.change"))
             .clicked();
         if filter.conversions_only {
             controls::caption(
                 ui,
                 rect(135., 0., 315.),
-                "Key mods · Converted only",
+                ritsu_lang::tr("other.key_mods"),
                 16. * s,
                 LIME,
             );
         } else {
             for (i, (value, label)) in [
-                (None, "All"),
-                (Some(false), "Native"),
-                (Some(true), "Converted"),
+                (None, ritsu_lang::tr("select.origin_all")),
+                (Some(false), ritsu_lang::tr("select.native")),
+                (Some(true), ritsu_lang::tr("select.converted")),
             ]
             .into_iter()
             .enumerate()
@@ -138,9 +138,10 @@ impl ModeSelect {
             }
         }
         if self.ruleset == Ruleset::Mania {
-            let label = filter
-                .keys
-                .map_or_else(|| "All keys".into(), |k| format!("{k}K"));
+            let label = filter.keys.map_or_else(
+                || ritsu_lang::tr("other.all_keys").into(),
+                |k| format!("{k}K"),
+            );
             let button = controls::tab_at(ui, rect(443., 0., 113.), &label, filter.keys.is_some());
             let id = ui.id().with("mania-keys");
             if button.clicked() {
@@ -154,7 +155,11 @@ impl ModeSelect {
                 |ui| {
                     ui.set_width(220.);
                     ui.horizontal_wrapped(|ui| {
-                        ui.selectable_value(&mut filter.keys, None, "All keys");
+                        ui.selectable_value(
+                            &mut filter.keys,
+                            None,
+                            ritsu_lang::tr("other.all_keys"),
+                        );
                         for k in 1..=18 {
                             ui.selectable_value(&mut filter.keys, Some(k), format!("{k}K"));
                         }
@@ -164,24 +169,38 @@ impl ModeSelect {
         }
         if let Some(map) = map {
             let mut badge = if map.catalogue.converted {
-                "Converted"
+                ritsu_lang::tr("select.converted")
             } else {
-                "Native"
+                ritsu_lang::tr("select.native")
             }
             .to_owned();
             if let Some(k) = map.catalogue.keys {
                 badge.push_str(&format!(" · {k}K"));
             }
             if map.best > 0 {
-                badge.push_str(&format!("   Best {}", map.best));
+                badge.push_str(&ritsu_lang::fill("other.best", &[("n", &map.best)]));
             }
             let area = rect(5., 34., 265.);
             controls::plate(ui.painter(), area, SURFACE, SURFACE);
             controls::caption(ui, area.shrink2(vec2(12. * s, 0.)), &badge, 15. * s, LIME);
-            if controls::tab_at(ui, rect(272., 34., 182.), "Keys & replays", false).clicked() {
+            if controls::tab_at(
+                ui,
+                rect(272., 34., 182.),
+                ritsu_lang::tr("other.open"),
+                false,
+            )
+            .clicked()
+            {
                 *action = Action::ModeAdvanced;
             }
-            if controls::tab_at(ui, rect(456., 34., 100.), "Play", true).clicked() {
+            if controls::tab_at(
+                ui,
+                rect(456., 34., 100.),
+                ritsu_lang::tr("select.play"),
+                true,
+            )
+            .clicked()
+            {
                 *action = Action::Play;
             }
         }

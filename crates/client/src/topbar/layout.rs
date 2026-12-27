@@ -60,14 +60,16 @@ impl Level {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Frame {
     pub level: Level,
-    /// Settings, main menu, library, new beatmaps, the two workshops.
-    pub left: [Rect; 6],
-    /// Line before the modes.
-    pub line: f32,
+    /// Settings, main menu, library, then the two workshops.
+    pub left: [Rect; 5],
+    /// Before the workshops, and before the modes.
+    pub lines: [f32; 2],
     pub modes: [Rect; 4],
     pub find: Rect,
     /// Of the parts on the right, whose order the player chooses.
     pub right: f32,
+    /// New beatmaps, next to the song.
+    pub get: Rect,
     pub music: Rect,
     /// Left and right ends of the title inside the music button.
     pub title: Option<(f32, f32)>,
@@ -106,10 +108,15 @@ impl Frame {
         let button = 2.1 * u + 2. * pad;
         let cell =
             |x: f32, width: f32| Rect::from_min_size(pos2(x, bar.top()), vec2(width, bar.height()));
-        let left = std::array::from_fn(|i| cell(bar.left() + i as f32 * button, button));
-        let gap = if level.0 < 4 { 1. } else { 0.4 } * u;
-        let line = left[5].right() + gap;
-        let first = line + 0.1 * u + gap;
+        let gap = if level.0 < 4 { 1. } else { 0.3 } * u;
+        // A line between two groups of buttons, with its room.
+        let apart = 2. * gap + 0.1 * u;
+        let left: [Rect; 5] = std::array::from_fn(|i| {
+            let groups = if i < 3 { 0. } else { apart };
+            cell(bar.left() + i as f32 * button + groups, button)
+        });
+        let lines = [left[2].right() + gap, left[4].right() + gap];
+        let first = left[4].right() + apart;
         let modes = std::array::from_fn(|i| cell(first + i as f32 * button, button));
         let size = vec2(level.find(), if level.find_text() { 3. } else { HEIGHT }) * u;
         let find = Rect::from_center_size(bar.center(), size);
@@ -130,7 +137,9 @@ impl Frame {
         let between = if dial && text > 0. { 0.8 * u } else { 0. };
         let title = shown(texts.title, level.title());
         let width = |part| match part {
-            BarPart::Music => 2. * pad + 2.1 * u + 1.25 * u + title.map_or(0., |w| w + 0.9 * u),
+            BarPart::Music => {
+                button + 2. * pad + 2.1 * u + 1.25 * u + title.map_or(0., |w| w + 0.9 * u)
+            }
             BarPart::Clock => 2. * side + if dial { 2.6 * u } else { 0. } + between + text,
             BarPart::Profile => 2. * pad + 3. * u + name.map_or(0., |w| w + u),
             BarPart::Notices => 2. * button,
@@ -142,15 +151,17 @@ impl Frame {
             parts[part as usize] = cell(right, width(part));
         }
         let [music, clock, profile, notices] = parts;
+        let (get, music) = music.split_left_right_at_x(music.left() + button);
         let (help, bell) = notices.split_left_right_at_x(notices.center().x);
         let after = |x: f32, width: Option<f32>| width.map(|w| (x, x + w));
         Self {
             level,
             left,
-            line,
+            lines,
             modes,
             find,
             right,
+            get,
             music,
             title: after(music.left() + pad + 3. * u, title),
             clock,
@@ -166,7 +177,14 @@ impl Frame {
     pub fn all(&self) -> Vec<Rect> {
         let mut all = self.left.to_vec();
         all.extend(self.modes);
-        let mut right = [self.music, self.clock, self.help, self.bell, self.profile];
+        let mut right = [
+            self.get,
+            self.music,
+            self.clock,
+            self.help,
+            self.bell,
+            self.profile,
+        ];
         right.sort_by(|a, b| a.left().total_cmp(&b.left()));
         all.push(self.find);
         all.extend(right);
@@ -195,14 +213,13 @@ mod tests {
     fn full_hd_matches_the_approved_measures() {
         let frame = Frame::new(bar(192.), Clock::Full, texts(), BarPart::USUAL);
         let near = |a: f32, b: f32| assert!((a - b).abs() < 1.5, "{a} is not {b}");
-        for (i, x) in [23.5, 70.5, 117.5, 164.5, 211.5, 258.5]
-            .into_iter()
-            .enumerate()
-        {
+        for (i, x) in [23.5, 70.5, 117.5, 185.5, 232.5].into_iter().enumerate() {
             near(frame.left[i].center().x, x);
         }
-        near(frame.line, 292.);
-        for (i, x) in [326., 373., 420., 467.].into_iter().enumerate() {
+        near(frame.lines[0], 151.);
+        near(frame.lines[1], 266.);
+        near(frame.get.right(), frame.music.left());
+        for (i, x) in [300.5, 347.5, 394.5, 441.5].into_iter().enumerate() {
             near(frame.modes[i].center().x, x);
         }
         assert_eq!(frame.find.x_range(), egui::Rangef::new(740., 1180.));
@@ -259,7 +276,7 @@ mod tests {
         );
         assert_eq!(frame.right, frame.help.left());
         assert_eq!(frame.bell.right(), frame.clock.left());
-        assert_eq!(frame.clock.right(), frame.music.left());
+        assert_eq!(frame.clock.right(), frame.get.left());
         assert_eq!(frame.music.right(), frame.profile.left());
         assert_eq!(frame.profile.right(), 1920.);
         // What is inside a part follows it.

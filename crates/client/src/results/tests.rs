@@ -458,7 +458,8 @@ fn texts_stay_on_the_screen_and_apart() {
         ..(*p.client.run).clone()
     };
     p.client.set_run(run);
-    for language in ["en", "fr"] {
+    let mut wrong = Vec::new();
+    for (language, _) in ritsu_lang::all() {
         ritsu_lang::with(language, || {
             for (width, height) in [
                 (1920., 1080.),
@@ -473,12 +474,14 @@ fn texts_stay_on_the_screen_and_apart() {
                         p.client.results.pane = pane;
                         p.settings.play.under = under;
                         p.settle();
-                        check(&p, &format!("{language} {width} {pane:?} {under:?}"));
+                        let place = format!("{language} {width} {pane:?} {under:?}");
+                        wrong.extend(misplaced(&p, &place));
                     }
                 }
             }
         });
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]
@@ -500,7 +503,8 @@ fn the_other_layouts_say_the_same_and_stay_on_the_screen() {
     let mut run = (*p.client.run).clone();
     run.song.scores = scores.into();
     p.client.set_run(run);
-    for language in ["en", "fr"] {
+    let mut wrong = Vec::new();
+    for (language, _) in ritsu_lang::all() {
         ritsu_lang::with(language, || {
             for results in [Results::Lazer, Results::Stable] {
                 for size in [
@@ -516,7 +520,7 @@ fn the_other_layouts_say_the_same_and_stay_on_the_screen() {
                         p.settings.play.under = under;
                         p.settle();
                         let place = format!("{language} {results:?} {size:?} {under:?}");
-                        check(&p, &place);
+                        wrong.extend(misplaced(&p, &place));
                         for text in ["750,697", "612", "241", "31", "Ridge Line", "#5"] {
                             let digits = text.replace(',', "");
                             let there = p.says(text) || p.says(&digits);
@@ -527,6 +531,7 @@ fn the_other_layouts_say_the_same_and_stay_on_the_screen() {
             }
         });
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]
@@ -569,31 +574,33 @@ fn stable_counts_the_whole_combos_from_the_replay() {
     assert!(!p.says(&format!("{geki}x")) && p.says("-"));
 }
 
-fn check(p: &Player, place: &str) {
+/// Every text that leaves the screen or covers another one.
+fn misplaced(p: &Player, place: &str) -> Vec<String> {
+    let mut found = Vec::new();
     let screen = Rect::from_min_size(Pos2::ZERO, p.size);
     let seen = |t: &&Painted| !t.text.trim().is_empty() && t.clip.intersects(t.rect);
     let texts: Vec<_> = p.texts.iter().filter(seen).collect();
     assert!(texts.len() > 20);
     for (i, a) in texts.iter().enumerate() {
-        assert!(
-            screen.expand(1.).contains_rect(a.rect),
-            "{place}: {:?}",
-            a.text
-        );
+        if !screen.expand(1.).contains_rect(a.rect) {
+            found.push(format!("{place}: {:?}", a.text));
+        }
         for b in &texts[i + 1..] {
             // Without the air above and below the letters.
             let letters = |t: &Painted| t.rect.shrink2(vec2(0., 0.18 * t.rect.height()));
             let both = letters(a).intersect(letters(b));
-            let over = both.width() > 1.5 && both.height() > 1.;
-            assert!(!over, "{place}: {:?} over {:?}", a.text, b.text);
+            if both.width() > 1.5 && both.height() > 1. {
+                found.push(format!("{place}: {:?} over {:?}", a.text, b.text));
+            }
         }
     }
+    found
 }
 
 #[test]
 fn every_cause_has_its_words() {
     let review = review();
-    for language in ["en", "fr"] {
+    for (language, _) in ritsu_lang::all() {
         ritsu_lang::with(language, || {
             for kind in [
                 Kind::Outside,

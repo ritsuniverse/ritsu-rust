@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, vec2};
-use ritsu_contracts::{CaptureMode, LocalAction, PrecalcAction, ProfileAction};
+use ritsu_contracts::{CaptureMode, PrecalcAction, ProfileAction};
 use ritsu_framework::ui::{cue, painted};
 use ritsu_lang::tr;
 
@@ -573,36 +573,6 @@ fn a_click_beside_the_panel_closes_it() {
 }
 
 #[test]
-fn another_profile_can_be_chosen_and_archived() {
-    let mut p = Player::new();
-    let local = &mut p.panel.host.local;
-    local.active = "local-001".into();
-    local.profiles = vec![
-        ("local-001".into(), "Me".into()),
-        ("local-002".into(), "Other".into()),
-    ];
-    p.panel.page.go(To::Part("profiles", "profile"));
-    p.rest();
-    p.click(Id::new(("set-profile", "local-002")));
-    p.panel.page.go(To::Part("profiles", "danger_profiles"));
-    p.rest();
-    p.click(Id::new(("set-archive", "local-002")));
-    p.rest();
-    p.click(Id::new(("set-archive", "local-002")).with("yes"));
-    p.rest();
-    let ids: Vec<_> = p
-        .asked
-        .iter()
-        .map(|action| match action {
-            Action::Local(LocalAction::Switch(id)) => format!("switch {id}"),
-            Action::Local(LocalAction::ArchiveProfile(id)) => format!("archive {id}"),
-            other => panic!("{other:?}"),
-        })
-        .collect();
-    assert_eq!(ids, ["switch local-002", "archive local-002"]);
-}
-
-#[test]
 fn leaving_fullscreen_stays_on_the_same_setting() {
     let mut p = Player::new();
     p.panel.page.go(To::Category("graphics"));
@@ -720,10 +690,13 @@ fn everything_draws_at_every_size_and_changes_nothing() {
     open.tablet.enabled = true;
     open.twitch.enabled = true;
     open.twitch.channel = "channel".into();
-    for code in ["en", "fr"] {
+    let mut cut = Vec::new();
+    for (code, _) in ritsu_lang::all() {
         open.language = code.into();
         ritsu_lang::with(code, || {
-            for size in [vec2(1920., 1080.), vec2(1024., 768.), vec2(420., 720.)] {
+            // The widest window changes the place, not the length of a text.
+            let sizes = [vec2(1024., 768.), vec2(420., 720.), vec2(1920., 1080.)];
+            for size in sizes.into_iter().take(if code == "en" { 3 } else { 2 }) {
                 let mut p = Player::with(open.clone());
                 p.size = size;
                 for category in tree::ALL {
@@ -736,10 +709,13 @@ fn everything_draws_at_every_size_and_changes_nothing() {
                 }
                 p.panel.host.pane = Pane::Keys;
                 p.rest();
-                assert!(p.cut.is_empty(), "{code} {size} {:?}", p.cut);
+                if !p.cut.is_empty() {
+                    cut.push(format!("{code} {size} {:?}", p.cut));
+                }
                 assert!(p.saved.is_empty() && p.asked.is_empty());
                 assert_eq!(p.panel.host.now, open);
             }
         });
     }
+    assert!(cut.is_empty(), "{cut:#?}");
 }

@@ -4,7 +4,7 @@ use egui::{Event, Id, Key, Modifiers, PointerButton};
 use ritsu_contracts::Action;
 use std::path::PathBuf;
 
-const STAGES: [Stage; 30] = [
+const STAGES: [Stage; 35] = [
     ("general", 2500),
     ("library", 900),
     ("profiles", 900),
@@ -35,6 +35,11 @@ const STAGES: [Stage; 30] = [
     ("workshops", 900),
     ("interface", 1500),
     ("home", 1800),
+    ("setup-welcome", 1200),
+    ("setup-beatmaps", 900),
+    ("setup-look", 900),
+    ("setup-skins", 900),
+    ("setup-play", 900),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
@@ -139,6 +144,15 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 app.ui.open_menu();
                 send(app, ctx, audio, vec![]);
                 go(app, "screens", "menu_buttons");
+            }
+            "setup-welcome" => {
+                for _ in 0..2 {
+                    send(app, ctx, audio, key(Key::Escape));
+                }
+                app.ui.first_run_setup(&app.settings);
+            }
+            page if page.starts_with("setup-") => {
+                send(app, ctx, audio, key(Key::Enter));
             }
             page => {
                 if stage == "maintenance" {

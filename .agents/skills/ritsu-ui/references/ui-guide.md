@@ -26,7 +26,7 @@ Use for any 4.0 screen that is a hub, and for slanted rows, cards under them and
 
 Use for the bar, any panel that opens from it, notifications and every icon of a 4.0 screen. Built in the Rust client: `crates/client/src/topbar.rs`, `media` and `notices`. Picture: `projects/ritsu/previews/2026-12-25-barre-du-haut-rust.png` in the ai-workspace.
 
-- **One bar for every screen**, in this order: settings, home, library, downloads, game modes, search, then music, clock, profile and notifications. The player can change the order of these last four in the Interface Workshop. What a screen does not offer is dimmed, not moved.
+- **One bar for every screen**, in this order: settings, home, library, workshops, game modes, search, then downloads, music, clock, profile and notifications. The player can change the order of these last four in the Interface Workshop. What a screen does not offer is dimmed, not moved.
 - **One panel at a time.** It opens under its button. A click outside or Escape closes it and does nothing else, and nothing behind reacts.
 - **A narrow window shortens texts, never buttons**: first the song title, then the running time, then the profile name.
 - **Notifications are sorted by what the player must do**: to act on, in progress, done. The bell counts what was not seen. Cards pass in the corner, and wait for the end of a play.
@@ -143,6 +143,21 @@ Use for a screen where the player changes how the game looks. Built in `crates/c
 - **The beatmap and the music go together.** The song chosen in the music player is the one shown, at the same place and with the same pause. Moving one moves the other.
 - **It opens at once.** What is slow to read comes after, and is not read again while the files are the same.
 - **Nothing is hidden behind the buttons at the bottom**, the time line included.
+
+## Approved: 4.0 reading, languages and first launch (Nathan, 2026-12-27)
+
+Use for texts, menus that order a list, and windows over a screen. Built in `crates/client/src/settings/setup.rs`, `commands.rs`, `score_details.rs`, `skill_card.rs` and `profile/achievements.rs`.
+
+- **The first launch asks little and can be skipped**: language and reading, beatmaps, look, skins, keys. **Skip** keeps what was already chosen. Languages are tiles written in their own language.
+- **Every language fits.** Shorten the words before the letters.
+- **A right click on a list of choices orders it**: by hand, A–Z or by use, with a star to keep one at the top.
+- **A menu hangs under the whole box that opens it**, as wide as it, never over it.
+- **Achievements show what is done, what is close and what is left**, each as one bar cut into steps.
+- **Badges of the same kind have the same size**, whatever is written on them, and stay sharp.
+- **What waits for an answer is counted on its button**: Twitch requests on the queue, with one notification that opens it.
+- **A thing is managed in one place**: profiles on the Profile page, not in the settings too.
+- **Every screen has the same Edit**, the main menu included.
+- **In the top bar**, downloads are on the left of the song, and lines separate the two workshops from their neighbours.
 
 # From the C# client
 

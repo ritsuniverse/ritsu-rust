@@ -499,7 +499,9 @@ pub struct Settings {
     pub inactive_master: f32,
     pub preview_volume: f32,
     pub window_size: Option<[u32; 2]>,
-    pub ui_scale: f32,
+    /// Small texts of the interface, on every screen.
+    pub larger_text: bool,
+    pub clearer_text: bool,
     pub minimise_unfocused: bool,
     pub fps: u32,
     pub catalogue_source: catalogue::Source,
@@ -537,6 +539,8 @@ pub struct Settings {
     pub language: String,
     pub clock_24h: bool,
     pub menu_parallax: bool,
+    /// How far the background of a play follows the cursor, 0 to stay still.
+    pub play_parallax: f32,
     pub hide_toolbar: bool,
     pub menu_motion: bool,
     /// Movements and fades of the interface end at once. Gameplay is unchanged.
@@ -682,7 +686,8 @@ impl Default for Settings {
             inactive_master: 0.25,
             preview_volume: 1.,
             window_size: None,
-            ui_scale: 1.,
+            larger_text: false,
+            clearer_text: false,
             minimise_unfocused: false,
             fps: 0,
             catalogue_source: catalogue::Source::Auto,
@@ -717,6 +722,7 @@ impl Default for Settings {
             language: "en".into(),
             clock_24h: true,
             menu_parallax: false,
+            play_parallax: 0.,
             hide_toolbar: false,
             menu_motion: true,
             reduce_motion: false,

@@ -27,15 +27,16 @@ struct Player {
 const SETTINGS: Pos2 = pos2(23., 20.);
 const HOME: Pos2 = pos2(70., 20.);
 const LIBRARY: Pos2 = pos2(117., 20.);
-const GET: Pos2 = pos2(164., 20.);
+/// Next to a song with this short title.
+const GET: Pos2 = pos2(1455., 20.);
 const MODES: [Pos2; 4] = [
-    pos2(326., 20.),
-    pos2(373., 20.),
-    pos2(420., 20.),
-    pos2(467., 20.),
+    pos2(300.5, 20.),
+    pos2(347.5, 20.),
+    pos2(394.5, 20.),
+    pos2(441.5, 20.),
 ];
-const SKIN: Pos2 = pos2(211., 20.);
-const INTERFACE: Pos2 = pos2(258., 20.);
+const SKIN: Pos2 = pos2(185.5, 20.);
+const INTERFACE: Pos2 = pos2(232.5, 20.);
 const FIND: Pos2 = pos2(900., 20.);
 const CLOCK: Pos2 = pos2(1698., 20.);
 const BELL: Pos2 = pos2(1896., 20.);

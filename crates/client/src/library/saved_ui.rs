@@ -1,6 +1,12 @@
 //! Recent, favorite and pinned searches, adapted from Ritsu's
 //! SearchHistoryControls and FilterControl (MIT).
 use super::*;
+use ritsu_framework::ui::{
+    Grid, Label, Panel, Region,
+    drawing::{self, Drawing},
+    kit::{Button, Kind, Scroll},
+    press_with,
+};
 
 const SETTLE: f64 = 1.5;
 const LIMIT: usize = 30;
@@ -29,12 +35,28 @@ pub struct Saved {
     pending: Option<f64>,
 }
 
+/// A filter that is still being written: "length<".
+fn unfinished(query: &str) -> bool {
+    query.ends_with(['<', '>', '=', ':'])
+}
+
 enum Choice {
+    /// Takes it out of the recent searches.
+    Forget(String),
+    /// A favourite, or no longer one.
+    Star(String),
     Query(String),
     Restore(usize),
     Pin,
     Unpin(usize),
     Clear,
+}
+
+impl Choice {
+    /// The panel stays open: there may be more to tidy.
+    fn stays(&self) -> bool {
+        matches!(self, Self::Unpin(_) | Self::Forget(_) | Self::Star(_))
+    }
 }
 
 impl Saved {
@@ -50,6 +72,17 @@ impl Saved {
             return Some(due - now);
         }
         self.pending = None;
+        if unfinished(query) {
+            return None;
+        }
+        // The same search, written a little further.
+        if self
+            .recent
+            .first()
+            .is_some_and(|q| query.starts_with(q.as_str()))
+        {
+            self.recent.remove(0);
+        }
         self.recent.retain(|q| q != query);
         self.recent.insert(0, query.into());
         self.recent.truncate(LIMIT);
@@ -77,86 +110,169 @@ impl Saved {
         self.dirty = true;
     }
 
-    fn list(&self, ui: &mut Ui) -> Option<Choice> {
+    /// What the panel says, from top to bottom.
+    fn lines(&self) -> Vec<Line<'_>> {
+        let mut lines = vec![];
+        if !self.pins.is_empty() {
+            lines.push(Line::Head(ritsu_lang::tr("saved.pinned"), false));
+            let pins = self.pins.iter().enumerate();
+            lines.extend(pins.map(|(i, pin)| Line::Pin(i, &pin.name)));
+        }
+        if !self.favorites.is_empty() {
+            lines.push(Line::Head(ritsu_lang::tr("select.favourites"), false));
+            lines.extend(self.favorites.iter().map(|q| Line::Search(q, true)));
+        }
+        let recent = self.recent.iter();
+        let recent = recent.filter(|q| !unfinished(q) && !self.is_favorite(q));
+        let recent: Vec<_> = recent.map(|q| Line::Search(q, false)).collect();
+        if !recent.is_empty() {
+            lines.push(Line::Head(ritsu_lang::tr("saved.recent"), true));
+            lines.extend(recent);
+        }
+        lines
+    }
+
+    /// `room` is the height it can have. `keep` is whether there is something
+    /// to pin.
+    fn list(&self, ui: &mut Ui, room: f32, keep: bool) -> Option<Choice> {
+        let u = Grid::new(ui.ctx().screen_rect()).unit;
+        let lines = self.lines();
+        let foot = if keep { 4.4 * u } else { 0. };
+        let content = lines.iter().map(Line::height).sum::<f32>() * u;
+        let none = lines.is_empty();
+        let list = if none {
+            5. * u
+        } else {
+            content.min(room - foot)
+        };
+        let (_, all) = ui.allocate_space(vec2(ui.available_width(), list + foot));
         let mut choice = None;
-        ui.spacing_mut().item_spacing.y = 2.;
-        ui.spacing_mut().button_padding = vec2(6., 3.);
-        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-
-        if heading(ui, "Pinned searches", Some("Pin current search")) {
-            choice = Some(Choice::Pin);
+        if none {
+            let cell = Region::new(all.with_max_y(all.top() + list));
+            let label = Label::new(1.55 * u, SECONDARY);
+            let text = ritsu_lang::tr("saved.nothing");
+            label.paint(ui.painter(), cell, Align2::CENTER_CENTER, text);
         }
-        for (i, pin) in self.pins.iter().enumerate() {
-            let (open, remove) = row(ui, Some(("×", "Unpin search")), |ui| {
-                ui.selectable_label(false, &pin.name)
-                    .on_hover_text(&pin.name)
-                    .clicked()
-            });
-            if remove {
-                choice = Some(Choice::Unpin(i));
-            } else if open {
-                choice = Some(Choice::Restore(i));
+        let view = all.with_max_y(all.top() + list);
+        let id = ui.id().with("searches");
+        let mut scroll = Scroll::load(ui, id);
+        scroll.update(ui, id, view, content, u);
+        let bar = if content > list + 0.5 { 1.2 * u } else { 0. };
+        let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(view));
+        inside.set_clip_rect(view.intersect(ui.clip_rect()));
+        let mut y = view.top() - scroll.offset();
+        for (n, line) in lines.iter().enumerate() {
+            let height = line.height() * u;
+            let size = vec2(view.width() - bar, height);
+            let rect = Rect::from_min_size(egui::pos2(view.left(), y), size);
+            y += height;
+            if rect.intersects(view) {
+                choice = line.show(&inside, id.with(n), rect, u).or(choice);
             }
         }
-        if self.pins.is_empty() {
-            ui.weak("None yet");
-        }
-
-        let recent: Vec<_> = self
-            .recent
-            .iter()
-            .filter(|q| !self.is_favorite(q))
-            .collect();
-        let clear = (!self.recent.is_empty()).then_some("Clear history");
-        for (title, action, queries) in [
-            ("Favorites", None, self.favorites.iter().collect()),
-            ("Recent searches", clear, recent),
-        ] {
-            ui.add_space(5.);
-            if heading(ui, title, action) {
-                choice = Some(Choice::Clear);
-            }
-            if queries.is_empty() {
-                ui.weak("None yet");
-            }
-            for query in queries {
-                if ui
-                    .selectable_label(false, query)
-                    .on_hover_text(query)
-                    .clicked()
-                {
-                    choice = Some(Choice::Query(query.clone()));
-                }
+        scroll.save(ui, id);
+        if keep {
+            let button = all.with_min_y(all.bottom() - 3.6 * u);
+            let text = ritsu_lang::tr("saved.pin");
+            let hit = Button::new(text, Kind::Normal).show(ui, id.with("pin"), button, u);
+            if hit.clicked {
+                choice = Some(Choice::Pin);
             }
         }
         choice
     }
 }
 
-/// Text on the left, an optional small button on the right.
-fn row(
-    ui: &mut Ui,
-    button: Option<(&str, &str)>,
-    left: impl FnOnce(&mut Ui) -> bool,
-) -> (bool, bool) {
-    let size = vec2(ui.available_width(), 24.);
-    let layout = egui::Layout::right_to_left(egui::Align::Center);
-    ui.allocate_ui_with_layout(size, layout, |ui| {
-        let pressed = button
-            .is_some_and(|(label, hint)| ui.small_button(label).on_hover_text(hint).clicked());
-        let layout = egui::Layout::top_down_justified(egui::Align::LEFT);
-        (ui.with_layout(layout, left).inner, pressed)
-    })
-    .inner
+/// One line of the panel.
+enum Line<'a> {
+    /// The recent ones can be cleared from there.
+    Head(&'a str, bool),
+    Pin(usize, &'a str),
+    /// A favourite, or a recent one.
+    Search(&'a str, bool),
 }
 
-fn heading(ui: &mut Ui, title: &str, action: Option<&str>) -> bool {
-    let (_, pressed) = row(ui, action.map(|a| (a, a)), |ui| {
-        ui.colored_label(BLUE, title);
-        false
-    });
-    ui.separator();
-    pressed
+impl Line<'_> {
+    /// In units.
+    fn height(&self) -> f32 {
+        if matches!(self, Self::Head(..)) {
+            3.
+        } else {
+            3.5
+        }
+    }
+
+    fn show(&self, ui: &Ui, id: egui::Id, rect: Rect, u: f32) -> Option<Choice> {
+        let p = ui.painter();
+        let y = rect.center().y;
+        let (icon, text) = match self {
+            Self::Head(title, clears) => {
+                let cell = Region::new(rect.with_min_x(rect.left() + 0.8 * u));
+                let label = Label::new(1.4 * u, SECONDARY).bold();
+                label.paint(p, cell, Align2::LEFT_CENTER, title);
+                if !clears {
+                    return None;
+                }
+                let name = ritsu_lang::tr("saved.clear");
+                let wide = label.measure(ui.ctx(), name).x + 1.6 * u;
+                let place = rect.with_min_x(rect.right() - wide);
+                let shape = Panel::new(CONTROL).rounded(0.6 * u);
+                let hit = press_with(ui, id, &shape, place, Sense::click());
+                let ink = SECONDARY.lerp_to_gamma(TEXT, hit.hover);
+                let label = Label::new(1.4 * u, ink).bold();
+                label.paint(p, Region::new(place), Align2::CENTER_CENTER, name);
+                hit.ring(p, shape, place, u);
+                return hit.clicked.then_some(Choice::Clear);
+            }
+            Self::Pin(_, name) => (drawing::PIN, *name),
+            Self::Search(query, true) => (drawing::STAR, *query),
+            Self::Search(query, false) => (drawing::CLOCK, *query),
+        };
+        let back = rect.shrink2(vec2(0., 0.15 * u));
+        let shape = Panel::new(CONTROL).rounded(0.7 * u);
+        let hit = press_with(ui, id, &shape, back, Sense::click());
+        Panel::new(CONTROL.gamma_multiply(hit.hover))
+            .rounded(0.7 * u)
+            .paint(p, Region::new(back));
+        hit.ring(p, shape, back, u);
+        let ink = if matches!(self, Self::Search(_, true)) {
+            GOLD
+        } else {
+            SECONDARY
+        };
+        icon.paint(p, egui::pos2(rect.left() + 2. * u, y), 1.7 * u, ink, 0.);
+
+        let small = |name: &str, x: f32, icon: Drawing, ink, tip| {
+            let at = egui::pos2(rect.right() - x * u, y);
+            crate::queue::icon(ui, id.with(name), at, u, icon, ink, tip).clicked
+        };
+        let tip = match self {
+            Self::Pin(..) => ritsu_lang::tr("saved.unpin"),
+            Self::Search(_, true) => ritsu_lang::tr("saved.remove"),
+            _ => ritsu_lang::tr("saved.forget"),
+        };
+        let removes = small("remove", 1.8, drawing::CROSS, SECONDARY, tip) || hit.secondary;
+        let mut right = rect.right() - 3.6 * u;
+        if let Self::Search(query, false) = self {
+            right -= 3.2 * u;
+            let tip = ritsu_lang::tr("saved.add");
+            if small("star", 5., drawing::STAR, SECONDARY, tip) {
+                return Some(Choice::Star((*query).into()));
+            }
+        }
+        let cell = rect.with_min_x(rect.left() + 4. * u).with_max_x(right);
+        let label = Label::new(1.6 * u, TEXT);
+        label.paint(p, Region::new(cell), Align2::LEFT_CENTER, text);
+        // The right click undoes what put it there.
+        match self {
+            Self::Pin(i, _) if removes => Some(Choice::Unpin(*i)),
+            Self::Pin(i, _) => hit.clicked.then_some(Choice::Restore(*i)),
+            Self::Search(query, true) if removes => Some(Choice::Star((*query).into())),
+            Self::Search(query, false) if removes => Some(Choice::Forget((*query).into())),
+            Self::Search(query, _) => hit.clicked.then(|| Choice::Query((*query).into())),
+            Self::Head(..) => None,
+        }
+    }
 }
 
 fn paint_star(p: &egui::Painter, center: egui::Pos2, s: f32, filled: bool, color: Color32) {
@@ -218,9 +334,9 @@ impl SearchIndex {
         }
         let favorite = saved.is_favorite(query);
         let label = if favorite {
-            "Remove search from favorites"
+            ritsu_lang::tr("saved.remove")
         } else {
-            "Add search to favorites"
+            ritsu_lang::tr("saved.add")
         };
         button.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled() && !blank, label)
@@ -243,7 +359,7 @@ impl SearchIndex {
             let color = color.gamma_multiply(alpha);
             paint_star(ui.painter(), star.center(), s, favorite, color);
         }
-        button.on_hover_text(format!("{label} · Ctrl+Left Alt to complete a filter"));
+        button.on_hover_text(ritsu_lang::fill("saved.complete", &[("what", &label)]));
 
         let id = anchor.id.with("saved");
         let suggesting = ui.memory(|m| m.is_popup_open(anchor.id.with("suggest")));
@@ -255,17 +371,15 @@ impl SearchIndex {
             ui.memory_mut(|m| m.open_popup(id));
         }
         let mut choice = None;
+        let keep = !blank || self.filters != Filters::default();
         dropdown(ui, id, anchor, stable, |ui| {
-            let available =
-                (ui.ctx().screen_rect().bottom() - anchor.rect.bottom() - 24.).clamp(90., 320.);
-            ui.set_max_height(available);
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, true])
-                .max_height(available)
-                .show(ui, |ui| choice = saved.list(ui));
+            let screen = ui.ctx().screen_rect();
+            let u = Grid::new(screen).unit;
+            let room = (screen.bottom() - anchor.rect.bottom() - 3. * u).clamp(12. * u, 46. * u);
+            choice = saved.list(ui, room, keep);
         });
         if let Some(choice) = choice {
-            if !matches!(choice, Choice::Unpin(_)) {
+            if !choice.stays() {
                 ui.memory_mut(|m| m.close_popup());
             }
             match choice {
@@ -277,6 +391,11 @@ impl SearchIndex {
                     saved.dirty = true;
                 }
                 Choice::Clear => saved.clear(),
+                Choice::Star(value) => saved.toggle(&value),
+                Choice::Forget(value) => {
+                    saved.recent.retain(|q| *q != value);
+                    saved.dirty = true;
+                }
             }
         }
         self.saved = saved;
@@ -299,9 +418,12 @@ impl SearchIndex {
         let [lo, hi] = filters.stars.map(|v| f32::from(v) / 10.);
         if filters.stars != [0, 100] {
             parts.push(if filters.stars[1] == 100 {
-                format!("{lo:.1}+ stars")
+                ritsu_lang::fill("saved.stars_from", &[("n", &format!("{lo:.1}"))])
             } else {
-                format!("{lo:.1}–{hi:.1} stars")
+                ritsu_lang::fill(
+                    "saved.stars",
+                    &[("a", &format!("{lo:.1}")), ("b", &format!("{hi:.1}"))],
+                )
             });
         }
         let [lo, hi] = filters.pp;
@@ -313,9 +435,9 @@ impl SearchIndex {
             });
         }
         match filters.collection {
-            Collection::Favorites => parts.push("Favorites".into()),
-            Collection::Played => parts.push("Played".into()),
-            Collection::Unplayed => parts.push("Unplayed".into()),
+            Collection::Favorites => parts.push(ritsu_lang::tr("select.favourites").into()),
+            Collection::Played => parts.push(ritsu_lang::tr("select.played").into()),
+            Collection::Unplayed => parts.push(ritsu_lang::tr("select.unplayed").into()),
             Collection::Named(id) => {
                 parts.extend(
                     self.named
@@ -327,7 +449,7 @@ impl SearchIndex {
             Collection::All | Collection::Manage => {}
         }
         if parts.is_empty() {
-            parts.push("All beatmaps".into());
+            parts.push(ritsu_lang::tr("music.all").into());
         }
         saved.dirty = true;
         saved.pins.push(Pin {
@@ -467,11 +589,14 @@ mod tests {
         }
 
         fn click(&mut self, pos: egui::Pos2) {
+            self.click_with(pos, egui::PointerButton::Primary);
+        }
+        fn click_with(&mut self, pos: egui::Pos2, button: egui::PointerButton) {
             self.frame(vec![egui::Event::PointerMoved(pos)]);
             for pressed in [true, false] {
                 self.frame(vec![egui::Event::PointerButton {
                     pos,
-                    button: egui::PointerButton::Primary,
+                    button,
                     pressed,
                     modifiers: Modifiers::NONE,
                 }]);
@@ -480,20 +605,12 @@ mod tests {
         }
 
         fn find(&mut self, label: &str) -> Option<egui::Pos2> {
-            fn search(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
-                match shape {
-                    egui::Shape::Text(t) if t.galley.text() == label => {
-                        Some(t.visual_bounding_rect().center())
-                    }
-                    egui::Shape::Vec(all) => all.iter().find_map(|s| search(s, label)),
-                    _ => None,
-                }
-            }
-            self.frame(vec![])
-                .shapes
-                .iter()
-                .rev()
-                .find_map(|s| search(&s.shape, label))
+            ritsu_framework::ui::painted(&self.ctx);
+            self.frame(vec![]);
+            let texts = ritsu_framework::ui::painted(&self.ctx);
+            let shown = texts.iter().filter(|t| t.clip.contains(t.rect.center()));
+            let found = shown.rev().find(|t| t.text == label)?;
+            Some(found.rect.center())
         }
 
         fn press(&mut self, label: &str) {
@@ -526,10 +643,10 @@ mod tests {
                 bench.frame(vec![]);
             }
             bench.click(field);
-            assert!(bench.find("Favorites").is_some(), "wide {wide}");
+            assert!(bench.find("Favourites").is_some(), "wide {wide}");
             assert!(bench.find("camellia").is_some(), "wide {wide}");
             bench.index.filters.stars = [50, 100];
-            bench.press("Pin current search");
+            bench.press("Pin this search and its filters");
             bench.index.filters.stars = [0, 100];
             bench.query.clear();
             bench.click(field);
@@ -548,7 +665,8 @@ mod tests {
             bench.press("Clear history");
             bench.click(field);
             assert!(bench.find("camellia").is_none());
-            bench.press("×");
+            let pin = bench.find("camellia · 5.0+ stars").unwrap();
+            bench.click_with(pin, egui::PointerButton::Secondary);
             assert!(bench.find("camellia · 5.0+ stars").is_none());
         }
     }

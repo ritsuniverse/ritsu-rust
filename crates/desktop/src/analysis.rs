@@ -93,39 +93,47 @@ impl Panel {
             "CS {:.1}   AR {:.1}   OD {:.1}   HP {:.1}   Rate {:.2}×",
             d.cs, d.ar, d.od, d.hp, d.clock_rate
         ));
-        ui.label(format!(
-            "{} circles   {} sliders   {} spinners",
-            d.circles, d.sliders, d.spinners
+        ui.label(ritsu_lang::fill(
+            "analysis.objects",
+            &[
+                ("circles", &d.circles),
+                ("sliders", &d.sliders),
+                ("spinners", &d.spinners),
+            ],
         ));
         ui.horizontal_wrapped(|ui| {
-            ui.toggle_value(&mut self.simulate, "Simulate PP");
-            ui.toggle_value(&mut self.compare, "Compare scores");
+            ui.toggle_value(&mut self.simulate, ritsu_lang::tr("analysis.simulate"));
+            ui.toggle_value(&mut self.compare, ritsu_lang::tr("analysis.compare"));
         });
         if self.simulate {
             ui.separator();
             let count = (d.circles + d.sliders + d.spinners) as u32;
-            ui.add(egui::Slider::new(&mut self.misses, 0..=count).text("Misses"));
+            ui.add(
+                egui::Slider::new(&mut self.misses, 0..=count).text(ritsu_lang::tr("results.miss")),
+            );
             let limit = d.max_combo.saturating_sub(self.misses);
             self.combo = self.combo.min(limit);
-            ui.add(egui::Slider::new(&mut self.combo, 0..=limit).text("Combo"));
+            ui.add(
+                egui::Slider::new(&mut self.combo, 0..=limit).text(ritsu_lang::tr("rule.combo")),
+            );
             let max = 100. * count.saturating_sub(self.misses) as f64 / count.max(1) as f64;
             self.accuracy = self.accuracy.min(max);
             ui.add(
                 egui::Slider::new(&mut self.accuracy, 0.0..=max)
                     .fixed_decimals(2)
-                    .text("Target accuracy %"),
+                    .text(ritsu_lang::tr("analysis.target")),
             );
             ui.heading(pp(self.estimate()));
-            ui.weak("Local estimate with current mods. Simulation does not save a score.");
+            ui.weak(ritsu_lang::tr("analysis.estimate"));
         }
         if self.compare {
             ui.separator();
-            ui.label(format!(
-                "Local plays · {} · newest first",
-                self.scores.len()
+            ui.label(ritsu_lang::fill(
+                "analysis.plays",
+                &[("n", &self.scores.len())],
             ));
             if self.scores.is_empty() {
-                ui.weak("No local scores on this difficulty.");
+                ui.weak(ritsu_lang::tr("analysis.none"));
             }
             egui::ScrollArea::vertical().max_height(225.).show_rows(
                 ui,
@@ -145,7 +153,7 @@ impl Panel {
                         );
                         if ui
                             .selectable_label(false, line)
-                            .on_hover_text("Use accuracy, combo and misses with current mods")
+                            .on_hover_text(ritsu_lang::tr("other.analysis_tip"))
                             .clicked()
                         {
                             self.accuracy = s.accuracy;
@@ -171,7 +179,7 @@ impl App {
     }
     pub(super) fn analysis_frame(&mut self, ctx: &Context) {
         let mut open = true;
-        egui::Window::new("Beatmap analysis")
+        egui::Window::new(ritsu_lang::tr("analysis.title"))
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .collapsible(false)
             .open(&mut open)

@@ -17,6 +17,7 @@ mod modes;
 pub(super) use modes::codes as mode_codes;
 mod native_files;
 mod reports;
+mod skills;
 mod values;
 
 #[derive(Default)]
@@ -34,6 +35,7 @@ pub(super) struct Palette {
     history: Option<std::rc::Rc<crate::profiles::native::History>>,
     others: Option<Vec<reports::Other>>,
     combos: combos::Combos,
+    skills: skills::Skills,
 }
 impl Palette {
     pub(super) fn is_open(&self) -> bool {
@@ -114,6 +116,8 @@ impl App {
     }
     /// The search takes the frame while it is open.
     pub(super) fn commands_frame(&mut self, ctx: &Context, audio: &mut Audio) -> bool {
+        // The card stays when the search is closed.
+        self.poll_skills(ctx);
         let paused = self.screen == Screen::Paused
             && self.playback.is_none()
             && self.resuming.is_none()
@@ -330,6 +334,7 @@ impl App {
                 self.open_analysis(name == "simulate", name == "compare score")
             }
             "profile" => self.open_player(None),
+            "skillcard" => self.open_skills(),
             "scores manage" => self.open_player(Some(Section::Scores)),
             "ranking" => self.open_player(Some(Section::Ranking)),
             "mastery" => self.open_player(Some(Section::Mastery)),
@@ -493,6 +498,35 @@ mod tests {
         assert!(!app.commands.is_open());
         assert!(app.ui.settings_open());
         assert_eq!(app.screen, Screen::Paused);
+    }
+    #[test]
+    fn the_skill_card_is_read_once_the_search_is_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::new(dir.path().into(), None).unwrap();
+        let mut audio = Audio::default();
+        app.ui.set_profile_book(ritsu_contracts::profiles::Book {
+            plays: vec![ritsu_contracts::profiles::Play {
+                map: "0".repeat(64),
+                score: 900_000,
+                accuracy: 99.,
+                combo: 400,
+                pp: Some(100.),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        app.open_skills();
+        assert!(app.commands.skills.reads() && !app.commands.is_open());
+        let ctx = Context::default();
+        let start = std::time::Instant::now();
+        while app.commands.skills.reads() {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                assert!(!app.commands_frame(ctx, &mut audio));
+            });
+            assert!(start.elapsed() < std::time::Duration::from_secs(5));
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(app.ui.skills_open());
     }
     #[test]
     fn projected_find_and_queue_use_the_visible_library() {

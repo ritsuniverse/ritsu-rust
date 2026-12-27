@@ -6,6 +6,39 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 
 ## Unreleased
 
+## [0.4.9] - 2026-12-27
+
+### Added
+
+- **Larger small texts** and **Brighter grey texts** in **Settings → Appearance → Reading**, for every screen.
+- Nine more languages: German, Spanish, Italian, Dutch, Polish, Russian, Japanese, Korean and Simplified Chinese. They were written for Ritsu and no native speaker has read them yet. The search of the settings still knows its extra words only in English and French.
+- **Skill card**, a command of the search (**Ctrl+K**): your level in aim, speed, accuracy and reading, estimated on this PC from your best plays.
+- **Achievements** on the Profile page: every goal, how far you are and what you have done, instead of the closest ones only.
+- **Sort, Group and Collection** open a menu with a right click, to choose their order.
+- A window for the details of a score, in the look of the other screens.
+- A notification for the requests of your Twitch chat, which opens the queue, and their number on the button of the queue. It can be turned off in **Settings → Twitch**.
+- **Parallax in game**, off by default: the background moves slightly against the cursor.
+- The **main menu** has **Edit** and its page in the Interface Workshop: its buttons, last play, queue, song and tip can be moved, resized or hidden.
+- Many more country flags, 161 in all.
+- A new first launch: your language and how you read, your beatmaps, the look of the game, your skins, then the keys to play. Everything can be done with the keyboard, and **Skip** keeps what you already chose. It can be started again from the settings.
+- `--first-run` on the command line starts the game like the very first time, in a temporary folder that goes away on exit. Your profiles and settings are not touched.
+
+### Changed
+
+- The last screens that were only in English are now in French too: the Song Select of Stable, the replay controls, the details of a score, the results and options of the other modes, sessions, and most messages.
+- The buttons of the stacked main menu are shorter.
+- The search history of Song Select has the look of the other panels.
+- The performance display has the look of the rest of the game, and is translated.
+- In the top bar, downloads are on the left of the song, and a line separates the two workshops from the rest.
+- Every mod badge has the same size, with one mod or several, and is sharp.
+- Profiles are managed on the Profile page only. They are no longer in the settings.
+- One word for one thing in French: ratés, mappeur, atelier, file de lecture.
+- With **Reduce animations**, the circle to resume a play no longer pulses.
+
+### Removed
+
+- **Interface size**, which no longer changed anything in the new screens. Larger small texts takes its place.
+
 ## [0.4.8] - 2026-12-27
 
 ### Added

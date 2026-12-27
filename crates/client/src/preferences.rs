@@ -1,6 +1,4 @@
 //! The active profile, for the settings and the pages that show it.
-use crate::theme::CYAN;
-use egui::Ui;
 use ritsu_contracts::{
     Settings,
     profiles::{Book, Summary},
@@ -20,11 +18,7 @@ pub(super) struct Local {
     pub(crate) summary: Summary,
     hit_accuracy: Option<f64>,
     pub(crate) speedrun: Option<String>,
-    pub(crate) rename: String,
-    pub(crate) country: String,
-    pub(crate) archive: Option<String>,
-    pub(crate) name: String,
-    message: String,
+    pub(crate) message: String,
 }
 pub fn choose_profile_image() -> Option<std::path::PathBuf> {
     rfd::FileDialog::new()
@@ -83,9 +77,6 @@ impl crate::Client {
         let local = &mut self.settings.host.local;
         local.profiles = profiles;
         local.active = active;
-        local.name.clear();
-        local.rename = local.profile_name().to_owned();
-        local.archive = None;
     }
     pub fn set_profile_picture(&mut self, picture: egui::ColorImage) {
         self.settings.host.local.picture = Some(picture);
@@ -99,7 +90,6 @@ impl crate::Client {
         local.hit_accuracy = hit_accuracy(&book);
         self.scores
             .update(&book, appended, local.summary.pp - previous_pp);
-        local.country = book.country.clone();
         local.book = book;
         if self.wants_ranked() {
             self.request_song_scores();
@@ -118,7 +108,7 @@ impl crate::Client {
     }
     pub fn settings_message(&mut self, value: String) {
         self.notify(value.clone());
-        self.settings.host.local.message = value;
+        self.settings.host.local.message = ritsu_lang::said(&value);
     }
     pub fn select_settings_category(&mut self, name: &str) -> bool {
         self.settings.select_category(name)
@@ -136,11 +126,6 @@ impl Local {
             .iter()
             .find(|(id, _)| id == &self.active)
             .map_or("Local", |(_, n)| n)
-    }
-    pub fn feedback(&self, ui: &mut Ui) {
-        if !self.message.is_empty() {
-            ui.colored_label(CYAN, &self.message);
-        }
     }
 }
 

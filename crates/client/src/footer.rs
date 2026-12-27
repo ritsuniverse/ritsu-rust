@@ -52,6 +52,8 @@ pub(crate) struct Tile<'a> {
     pub hint: &'a str,
     pub key: &'a str,
     pub badge: usize,
+    /// Requests of the stream that wait.
+    pub asked: usize,
     pub enabled: bool,
     /// The next thing to do.
     pub strong: bool,
@@ -69,6 +71,7 @@ impl<'a> Tile<'a> {
             hint: "",
             key: "",
             badge: 0,
+            asked: 0,
             enabled: true,
             strong: false,
             open: false,
@@ -85,6 +88,7 @@ impl<'a> Tile<'a> {
             hint,
             key,
             badge,
+            asked,
             enabled,
             strong,
             open,
@@ -140,20 +144,33 @@ impl<'a> Tile<'a> {
             );
             label.paint(&p, Region::new(cell), Align2::CENTER_CENTER, name);
         }
-        if badge > 0 {
-            let label = Label::new(1.4 * u, Color32::from_rgb(29, 24, 4))
-                .weight(800)
-                .tabular();
-            let text = badge.to_string();
-            let width = (label.measure(ui.ctx(), &text).x + 1.2 * u).max(2.4 * u);
+        let mut right = area.right() - 0.6 * u;
+        let mut count = |n: usize, icon: Option<Drawing>, fill: Color32, ink: Color32| {
+            let label = Label::new(1.4 * u, ink).weight(800).tabular();
+            let text = n.to_string();
+            let before = if icon.is_some() { 1.7 * u } else { 0. };
+            let width = (label.measure(ui.ctx(), &text).x + before + 1.2 * u).max(2.4 * u);
             let cell = Rect::from_min_size(
-                pos2(area.right() - 0.6 * u - width, area.top() - 0.8 * u),
+                pos2(right - width, area.top() - 0.8 * u),
                 vec2(width, 2.4 * u),
             );
-            Panel::new(color)
+            Panel::new(fill)
                 .rounded(1.2 * u)
                 .paint(&p, Region::new(cell));
-            label.at(&p, cell.center(), Align2::CENTER_CENTER, &text);
+            if let Some(icon) = icon {
+                let at = pos2(cell.left() + 1.4 * u, cell.center().y);
+                icon.paint(&p, at, 1.4 * u, ink, 0.);
+            }
+            let at = pos2(cell.center().x + before * 0.5, cell.center().y);
+            label.at(&p, at, Align2::CENTER_CENTER, &text);
+            right = cell.left() - 0.4 * u;
+        };
+        if badge > 0 {
+            count(badge, None, color, Color32::from_rgb(29, 24, 4));
+        }
+        if asked > 0 {
+            let purple = Color32::from_rgb(145, 70, 255);
+            count(asked, Some(drawing::TWITCH), purple, Color32::WHITE);
         }
         hit.ring(&p, shape, shown, u);
         let text = match (hint.is_empty(), key.is_empty()) {

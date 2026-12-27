@@ -81,7 +81,7 @@ impl Entry {
         plain.unwrap_or(GRADES.len() - 1) - usize::from(hidden)
     }
     /// A or better.
-    fn mastered(&self) -> bool {
+    pub(super) fn mastered(&self) -> bool {
         !self.failed && self.place() <= 6
     }
 }
@@ -209,6 +209,8 @@ pub struct Report {
     /// One of its plays, and how many there are.
     pub most: Vec<(usize, usize)>,
     pub today: u64,
+    /// One of each kind.
+    pub achievements: Vec<super::achievements::Achievement>,
 }
 
 /// The pp of a set of bests, from the highest, and of how many beatmaps.
@@ -297,6 +299,7 @@ impl Report {
             .collect();
         report.entries.sort_by_key(|e| (e.time, e.play));
         report.walk(input);
+        report.achievements = super::achievements::read(&report, input);
         report
     }
 

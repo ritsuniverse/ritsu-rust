@@ -22,6 +22,8 @@ pub use extras::Skip;
 
 /// Seconds between a failure and its menu: shorter than the 2.5 of osu!.
 pub const FALL: f32 = 1.;
+/// The most the background leaves its place on each side, of the screen.
+const SWAY: f32 = 0.025;
 pub use slider::SliderMetrics;
 
 const WHITE: Color32 = Color32::WHITE;
@@ -125,6 +127,8 @@ impl Gameplay {
 #[derive(Default)]
 pub struct GameplayState {
     failure: Option<f32>,
+    /// From -1 to 1 on each axis, against the cursor.
+    sway: Vec2,
     sliders: slider::Cache,
     counters: hud::LegacyAnimation,
     hud_text: hud::HudText,
@@ -183,11 +187,20 @@ impl GameplayState {
         &self.hud_items
     }
 
+    /// The background follows the cursor with a small delay.
+    fn sway(&mut self, view: &GameplaySnapshot<'_>) {
+        let [x, y] = view.cursor;
+        let to = vec2(1. - x / 256., 1. - y / 192.).clamp(Vec2::splat(-1.), Vec2::splat(1.));
+        let step = self.last_time.map_or(0., |last| view.time_ms - last) as f32;
+        self.sway += (to - self.sway) * (1. - (-step.max(0.) / 180.).exp());
+    }
+
     /// `still`: the play waits for the cursor, so no trail could fade.
     fn advance(&mut self, skin: &Skin, screen: Rect, view: &GameplaySnapshot<'_>, still: bool) {
         if self.last_time.is_some_and(|last| view.time_ms < last) {
             self.reset();
         }
+        self.sway(view);
         if view.config.active("CN") {
             return;
         }
@@ -287,10 +300,21 @@ impl GameplayState {
                     .blurred_texture(if cinema { 0. } else { view.settings.blur })
         {
             let size = bg.size_vec2();
-            let factor = (screen.width() / size.x).max(screen.height() / size.y);
+            let mut factor = (screen.width() / size.x).max(screen.height() / size.y);
+            let mut center = screen.center();
+            let depth = if ritsu_framework::ui::motion::reduced(ctx) {
+                0.
+            } else {
+                view.settings.play_parallax.clamp(0., 1.)
+            };
+            if depth > 0. {
+                // Larger by as much as it moves: no side ever shows.
+                factor *= 1. + 2. * SWAY * depth;
+                center += self.sway * SWAY * depth * screen.size();
+            }
             painter.image(
                 bg.id(),
-                Rect::from_center_size(screen.center(), size * factor),
+                Rect::from_center_size(center, size * factor),
                 Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
                 Color32::from_gray(brightness),
             );

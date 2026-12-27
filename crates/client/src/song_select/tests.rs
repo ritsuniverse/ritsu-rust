@@ -234,7 +234,7 @@ fn stable_controls_follow_their_artwork_after_resize() {
                 Action::Settings(_)
             ));
             click(&mut client, chat.0, chat.1);
-            assert!(client.song.notice.as_ref().unwrap().0.contains("offline"));
+            assert!(client.song.notice.as_ref().unwrap().0.contains("no chat"));
             assert!(matches!(click(&mut client, 1250., -118.), Action::Play));
         }
         click(&mut client, 353., -39.);

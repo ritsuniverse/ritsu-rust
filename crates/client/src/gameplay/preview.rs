@@ -472,3 +472,21 @@ fn a_plain_backdrop_hides_the_picture_of_the_beatmap() {
     assert!(shown(None));
     assert!(!shown(Some(Color32::from_rgb(15, 14, 22))));
 }
+
+#[test]
+fn the_background_follows_the_cursor_and_never_leaves_the_window() {
+    let ctx = Context::default();
+    let mut game = Gameplay::default();
+    let (settings, stats) = (Settings::default(), Stats::default());
+    for step in 0..100 {
+        let mut view = snapshot(&settings, &stats, &[], f64::from(step) * 16.);
+        view.cursor = [900., 192.];
+        let _ = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+    }
+    let sway = game.player.sway;
+    // Against the cursor, and no further than the edge of the playfield.
+    assert!(
+        (-1. ..-0.99).contains(&sway.x) && sway.y.abs() < 0.01,
+        "{sway:?}"
+    );
+}

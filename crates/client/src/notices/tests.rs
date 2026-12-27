@@ -236,3 +236,27 @@ fn downloads_say_their_collection_while_they_share_one() {
     notices.add(into(3, None), false);
     assert_eq!(named(&notices), None);
 }
+
+#[test]
+fn the_requests_of_the_chat_share_one_notice_that_follows_them() {
+    let ask = |all: &[(&str, &str)]| {
+        let all = all.iter().map(|(a, b)| (a.to_string(), b.to_string()));
+        all.collect::<Vec<_>>()
+    };
+    let mut notices = Notices::default();
+    notices.requests(vec![], false, false);
+    assert!(notices.list().is_empty());
+    let first = ask(&[("Mira", "Glass Harbor")]);
+    notices.requests(first.clone(), true, false);
+    notices.requests(first.clone(), false, false);
+    assert_eq!(corner(&notices), [format!("{:?}", About::Requests(first))]);
+    let two = ask(&[("Mira", "Glass Harbor"), ("Leo", "Night")]);
+    notices.requests(two.clone(), true, false);
+    assert_eq!(notices.list().len(), 1);
+    assert_eq!(notices.list()[0].about, About::Requests(two.clone()));
+    assert!(notices.list()[0].new);
+    assert_eq!(follow(&About::Requests(two)), Some(Follow::Queue));
+    // Answered from the queue.
+    notices.requests(vec![], false, true);
+    assert!(notices.list().is_empty() && corner(&notices).is_empty());
+}

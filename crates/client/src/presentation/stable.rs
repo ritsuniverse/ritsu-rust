@@ -632,7 +632,7 @@ pub(crate) fn info(
     row(
         39.,
         31.,
-        &format!("Mapped by {}", map.creator),
+        &ritsu_lang::fill("classic.mapped_by", &[("name", &map.creator)]),
         kind.body(14.5 * s),
     );
     let seconds = (map.duration_ms.max(0.) / 1000.) as u64;
@@ -641,11 +641,13 @@ pub(crate) fn info(
     row(
         4.,
         48.,
-        &format!(
-            "Length: {:02}:{:02}   BPM: {bpm}   Objects: {}",
-            seconds / 60,
-            seconds % 60,
-            map.count
+        &ritsu_lang::fill(
+            "classic.length",
+            &[
+                ("time", &format!("{:02}:{:02}", seconds / 60, seconds % 60)),
+                ("bpm", &bpm),
+                ("n", &map.count),
+            ],
         ),
         kind.strong(15. * s),
     );
@@ -653,22 +655,28 @@ pub(crate) fn info(
         row(
             4.,
             65.,
-            &format!(
-                "Circles: {}   Sliders: {}   Spinners: {}",
-                v.circles, v.sliders, v.spinners
+            &ritsu_lang::fill(
+                "classic.objects",
+                &[
+                    ("circles", &v.circles),
+                    ("sliders", &v.sliders),
+                    ("spinners", &v.spinners),
+                ],
             ),
             kind.body(15. * s),
         );
         row(
             4.,
             84.,
-            &format!(
-                "CS:{} AR:{} OD:{} HP:{}   Star Rating: {:.2}★",
-                lazer::number(v.cs),
-                lazer::number(v.ar),
-                lazer::number(v.od),
-                lazer::number(v.hp),
-                v.stars
+            &ritsu_lang::fill(
+                "classic.values",
+                &[
+                    ("cs", &lazer::number(v.cs)),
+                    ("ar", &lazer::number(v.ar)),
+                    ("od", &lazer::number(v.od)),
+                    ("hp", &lazer::number(v.hp)),
+                    ("stars", &format!("{:.2}", v.stars)),
+                ],
             ),
             kind.body(13.5 * s),
         );
@@ -914,8 +922,10 @@ pub(crate) fn personal_best(p: &Painter, kind: &Type, panel: Rect, s: f32, known
 /// Parts baked into a single skin image have no separate hover sprite.
 /// Light a small patch of the original texture, never the entire hit box.
 pub(crate) fn hotspot(ui: &Ui, r: Rect, name: &str, artwork: Option<(&Image, Rect)>) -> bool {
+    // Two parts of one drawing can have the same name.
+    let id = ui.id().with((name, r.top() as i32));
     let response = ui
-        .interact(r, ui.id().with(name), Sense::click())
+        .interact(r, id, Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     response
         .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), name));
@@ -923,7 +933,11 @@ pub(crate) fn hotspot(ui: &Ui, r: Rect, name: &str, artwork: Option<(&Image, Rec
         ui.ctx(),
         response.id,
         f32::from(response.hovered()),
-        if name == "Profile" { 0.2 } else { 0.13 },
+        if name == ritsu_lang::tr("classic.profile") {
+            0.2
+        } else {
+            0.13
+        },
         |t| t,
     );
     if t > 0. && artwork.is_none() {

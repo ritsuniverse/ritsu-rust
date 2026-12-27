@@ -13,7 +13,7 @@ use ritsu_contracts::{
 };
 use std::path::PathBuf;
 
-const STAGES: [Stage; 18] = [
+const STAGES: [Stage; 22] = [
     ("select", 5000),
     ("closed", 900),
     ("keep", 900),
@@ -28,7 +28,11 @@ const STAGES: [Stage; 18] = [
     ("nomods", 1200),
     ("menu", 700),
     ("options", 700),
-    ("search", 900),
+    ("order", 800),
+    ("search", 3000),
+    ("history", 900),
+    ("score", 900),
+    ("performance", 1500),
     ("taiko", 3500),
     ("mania", 3500),
     ("catch", 3500),
@@ -168,7 +172,26 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 send(app, ctx, audio, press(Key::F, Modifiers::CTRL));
                 send(app, ctx, audio, vec![Event::Text("stars>4".into())]);
             }
+            "order" => {
+                send(app, ctx, audio, escape());
+                click(ctx, at(0.655, 0.164), PointerButton::Secondary);
+            }
+            "history" => {
+                // Its cross, then the box again.
+                click(ctx, at(0.9766, 0.079), PointerButton::Primary);
+                send(app, ctx, audio, vec![]);
+                click(ctx, at(0.7, 0.079), PointerButton::Primary);
+            }
+            "score" => {
+                send(app, ctx, audio, escape());
+                app.ui.score_details(0);
+            }
+            "performance" => {
+                app.ui.close_score_details();
+                app.settings.performance = ritsu_contracts::Performance::Advanced;
+            }
             "taiko" | "mania" | "catch" => {
+                app.settings.performance = ritsu_contracts::Performance::Basic;
                 let mode = match stage {
                     "taiko" => Ruleset::Taiko,
                     "mania" => Ruleset::Mania,

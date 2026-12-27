@@ -8,10 +8,7 @@ use ritsu_contracts::{
     ProfileAction, RendererPreference, Settings,
     catalogue::Source,
     guide::Style,
-    profiles::{
-        Edit,
-        page::{GradesView, Layout, ScoreRows, Section, Showcase},
-    },
+    profiles::page::{GradesView, Layout, ScoreRows, Section, Showcase},
     run::{Before, Board, Element, Hud, Loading, Pace, Results, Resume, Under},
 };
 use ritsu_framework::ui::{
@@ -516,25 +513,6 @@ pub(super) static ALL: &[Category] = &[
         later!("later_library"),
     ]),
     category!("profiles", "you", USER, &[
-        part!("profile", &[
-            item!("me", Kind::Drawn(Drawn { height: |_, _| 8.6, draw: profiles::me })),
-            item!("rename", Kind::Draft(|h| &mut h.local.rename, 32, press!("rename", [
-                "go" => |h| local(h, LocalAction::RenameProfile(h.local.rename.clone())),
-            ]))).ready(|h| free(h) && profiles::renamed(h)),
-            item!("country", Kind::Draft(|h| &mut h.local.country, 2, press!("country", [
-                "go" => |h| local(h, LocalAction::ProfileEdit(Edit::Country(h.local.country.clone()))),
-            ]))).ready(|h| free(h) && h.local.country != h.local.book.country),
-            buttons!("picture", ["go" => |h| if let Some(path) = crate::choose_profile_image() {
-                local(h, LocalAction::ProfilePicture(path));
-            }]).ready(free),
-            item!("others", Kind::Drawn(Drawn { height: profiles::others_height, draw: profiles::others }))
-                .there(|h| profiles::others_height(h, 0.) > 0.),
-            item!("create", Kind::Draft(|h| &mut h.local.name, 32, press!("create", [
-                "go" => |h| local(h, LocalAction::Create(h.local.name.clone())),
-                "stay" => |h| local(h, LocalAction::CreateTarget(h.local.name.clone())),
-            ]))).ready(|h| free(h) && !h.local.name.trim().is_empty()),
-            buttons!("speedrun", ["go" => |h| h.leave(Action::Speedrun)]).ready(free),
-        ]),
         part!("switching", &[
             switch!("switching", automatic_profile),
             switch!("notify", notify_profile).needs("switching", |h| h.now.automatic_profile),
@@ -543,18 +521,6 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("pp", &[
             pick!("playtime", drain_playtime, [false => "map", true => "drain"]),
-            item!("all_ranked", Kind::Flag((|h| !h.local.book.ranked_only, |h, on| {
-                local(h, LocalAction::ProfileEdit(Edit::RankedOnly(!on)));
-            }))),
-            item!("unranked_mods", Kind::Flag((|h| h.local.book.ignore_unranked_mods, |h, on| {
-                local(h, LocalAction::ProfileEdit(Edit::IgnoreUnrankedMods(on)));
-            }))).there(|h| h.local.book.ranked_only),
-            item!("edited_maps", Kind::Flag((|h| !h.local.book.exclude_modified, |h, on| {
-                local(h, LocalAction::ProfileEdit(Edit::ExcludeModified(!on)));
-            }))).there(|h| !h.local.book.ranked_only),
-            item!("assist", Kind::Flag((|h| h.local.book.assist, |h, on| {
-                local(h, LocalAction::ProfileEdit(Edit::Assist(on)));
-            }))),
             switch!("gray", gray_excluded),
             switch!("hit_accuracy", show_hit_accuracy),
         ]),
@@ -564,10 +530,6 @@ pub(super) static ALL: &[Category] = &[
             }]).ready(manage),
             buttons!("top_replays", ["go" => |h| local(h, LocalAction::ExportTop)]),
             buttons!("all_replays", ["go" => |h| local(h, LocalAction::ExportReplays)]),
-        ]),
-        part!("danger_profiles", &[
-            item!("archive", Kind::Drawn(Drawn { height: profiles::archives_height, draw: profiles::archives }))
-                .there(|h| profiles::archives_height(h, 0.) > 0.),
         ]),
         later!("later_profiles"),
     ]),
@@ -579,6 +541,7 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("requests", &[
             switch!("requests", twitch.open).needs("twitch", |h| h.now.twitch.enabled),
+            switch!("request_notices", twitch.notify).needs("twitch", |h| h.now.twitch.enabled),
             item!("request_limit", Kind::Number(Number::new(
                 |s| s.twitch.limit as f64, |s, v| s.twitch.limit = v as usize, Slider::new("", 1., 50., 1.),
             ))).needs("twitch", |h| h.now.twitch.enabled),
@@ -641,6 +604,7 @@ pub(super) static ALL: &[Category] = &[
         part!("background", &[
             percent!("dim", dim),
             percent!("blur", blur),
+            percent!("play_parallax", play_parallax),
             switch!("lighten", lighten_breaks),
             switch!("red", low_health_red),
         ]),
@@ -735,6 +699,10 @@ pub(super) static ALL: &[Category] = &[
                 },
                 usual: None,
             })),
+        ]),
+        part!("reading", &[
+            switch!("larger_text", larger_text),
+            switch!("clearer_text", clearer_text),
         ]),
         part!("motion", &[
             switch!("reduce", reduce_motion),
@@ -923,7 +891,6 @@ pub(super) static ALL: &[Category] = &[
                 to: |h, row| h.now.window_size = row.checked_sub(1).map(|row| sizes(h)[row]),
                 usual: Some(|_| 0),
             })).there(|h| !h.now.fullscreen),
-            number!("scaling", ui_scale: f32, Slider::new("", 0.75, 1.5, 0.05).percent()),
         ]),
         part!("frame", &[
             switch!("frame", screen_scaling),

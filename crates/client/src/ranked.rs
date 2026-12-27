@@ -93,7 +93,7 @@ impl Client {
                     .get(hash)
                     .and_then(|&i| maps.get(i))
                     .map_or_else(
-                        || format!("Difficulty {}", &hash[..12]),
+                        || ritsu_lang::fill("details.difficulty", &[("id", &&hash[..12])]),
                         |m| format!("{} - {} [{}]", m.artist, m.title, m.version),
                     )
             };

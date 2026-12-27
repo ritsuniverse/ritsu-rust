@@ -533,6 +533,7 @@ impl crate::Client {
         match follow {
             Follow::Retry(sets) => self.download(sets),
             Follow::Volume => self.restore_volume(),
+            Follow::Queue => self.open_queue(),
             Follow::Offset(ms) => {
                 let mut settings = view.settings.clone();
                 settings.offset_ms = ms;

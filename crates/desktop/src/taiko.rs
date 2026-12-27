@@ -50,7 +50,7 @@ impl Mode<4> for Game {
             300.
         };
     }
-    const LEGEND: &'static str = "Rim · Centre · Centre · Rim";
+    const LEGEND: &'static str = "hub.taiko_keys";
     fn start(
         track: Arc<Track>,
         mods: u32,
@@ -424,9 +424,15 @@ impl Game {
             health: e.health(),
             time: now,
             end: e.end(),
-            counts: format!(
-                "Great {}    OK {}    Miss {}    Strong {}    Bonus {}",
-                e.great, e.ok, e.miss, e.strong_hits, e.bonus_hits
+            counts: ritsu_lang::fill(
+                "other.taiko_counts",
+                &[
+                    ("great", &e.great),
+                    ("ok", &e.ok),
+                    ("miss", &e.miss),
+                    ("strong", &e.strong_hits),
+                    ("bonus", &e.bonus_hits),
+                ],
             ),
             replay: self.replay,
             keys: &keys,

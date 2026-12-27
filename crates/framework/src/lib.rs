@@ -649,7 +649,8 @@ impl Audio {
             .screen_scaling
             .then_some((settings.screen_size, settings.screen_anchor));
         w.separation = settings.hitsound_separation;
-        w.ui_scale = Some(settings.ui_scale);
+        // The windows that egui sizes itself. Every other text follows `Reading`.
+        w.ui_scale = Some(if settings.larger_text { 1.15 } else { 1. });
         w.pending = !settings.fullscreen
             && settings.window_size.is_some()
             && (w.resolution != settings.window_size || w.fullscreen);

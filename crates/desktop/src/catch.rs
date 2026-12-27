@@ -44,7 +44,7 @@ impl Mode<6> for Game {
     fn keys(keys: &mut ritsu_contracts::NativeKeys) -> &mut [u16; 6] {
         &mut keys.catch
     }
-    const LEGEND: &'static str = "Left · Right · Dash  /  Alternate keys";
+    const LEGEND: &'static str = "hub.catch_keys";
     fn start(
         track: Arc<Track>,
         mods: u32,
@@ -387,14 +387,16 @@ impl Game {
             health: e.health(),
             time: now,
             end: e.end(),
-            counts: format!(
-                "Fruit {}    Droplets {}    Tiny {} / {}    Miss {}    Bananas {}",
-                e.fruits,
-                e.droplets,
-                e.tiny,
-                e.tiny + e.tiny_miss,
-                e.miss,
-                e.bananas
+            counts: ritsu_lang::fill(
+                "other.catch_counts",
+                &[
+                    ("fruit", &e.fruits),
+                    ("drops", &e.droplets),
+                    ("tiny", &e.tiny),
+                    ("all", &(e.tiny + e.tiny_miss)),
+                    ("miss", &e.miss),
+                    ("bananas", &e.bananas),
+                ],
             ),
             replay: self.playback.is_some(),
             keys: &keys[..3],

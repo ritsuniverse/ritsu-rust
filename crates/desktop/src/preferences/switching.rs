@@ -28,7 +28,7 @@ impl App {
             |root| {
                 if !valid(&id) || !profiles(root).iter().any(|p| p.0 == id) {
                     return Err(
-                        "Switch rule targets an unavailable profile. Update Local profiles.".into(),
+                        "Switch rule targets an unavailable profile. Update it in Settings.".into(),
                     );
                 }
                 Ok(root.join(id))

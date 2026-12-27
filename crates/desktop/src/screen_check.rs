@@ -71,6 +71,10 @@ impl Check {
         app.settings.master = 0.;
         let language = std::env::args().nth(6).unwrap_or_else(|| "en".into());
         app.settings.language.clone_from(&language);
+        if std::env::args().any(|arg| arg == "larger") {
+            app.settings.larger_text = true;
+            app.settings.clearer_text = true;
+        }
         // Screens that open before the first frame of the client.
         ritsu_lang::set(&language);
         Ok(Self {

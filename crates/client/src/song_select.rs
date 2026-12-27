@@ -313,7 +313,7 @@ impl Client {
                     &ui.painter().with_clip_rect(info.intersect(ui.clip_rect())),
                     info.center(),
                     Align2::CENTER_CENTER,
-                    "No matching beatmaps",
+                    tr("classic.no_match"),
                     20. * s,
                     TEXT,
                 );
@@ -390,7 +390,7 @@ impl Client {
             let mods_label = if !standard {
                 self.mode.label()
             } else if view.mods == 0 && view.config.parameters.is_empty() {
-                "Mods".to_owned()
+                tr("select.mods").to_owned()
             } else {
                 view.config.label()
             };
@@ -404,14 +404,14 @@ impl Client {
                 ),
                 (
                     Icon::Reset,
-                    "Random",
+                    tr("select.random"),
                     shortcuts::Command::Random,
                     Color32::LIGHT_BLUE,
                     !self.song.empty && !view.lazer_busy,
                 ),
                 (
                     Icon::Settings,
-                    "Options",
+                    tr("select.options"),
                     shortcuts::Command::MapOptions,
                     Color32::from_rgb(161, 131, 255),
                     true,
@@ -479,7 +479,7 @@ impl Client {
                         art,
                         icon: Icon::Circle,
                         label: if standard {
-                            "Game mode"
+                            tr("rule.mode")
                         } else {
                             self.mode.name()
                         },
@@ -495,7 +495,12 @@ impl Client {
                     )
                 } else {
                     composite
-                        && classic::hotspot(ui, art_rect(49., 675., 38., 48.), "Game mode", artwork)
+                        && classic::hotspot(
+                            ui,
+                            art_rect(49., 675., 38., 48.),
+                            tr("rule.mode"),
+                            artwork,
+                        )
                 };
                 if standard && (art.base.is_some() || art.hover.is_some()) {
                     chrome.ruleset_icon(
@@ -574,15 +579,15 @@ impl Client {
                         12. * unit,
                         TEXT,
                     );
-                    if !blocked && classic::hotspot(ui, profile, "Profile", artwork) {
+                    if !blocked && classic::hotspot(ui, profile, tr("classic.profile"), artwork) {
                         self.open_profile(None);
                     }
                 }
-                if click(Cmd::Settings, "Settings") {
+                if click(Cmd::Settings, tr("bar.settings")) {
                     self.open_settings(view.settings);
                 }
                 if !view.lazer_busy
-                    && (click(Cmd::PreviousRandom, "Previous random beatmap")
+                    && (click(Cmd::PreviousRandom, tr("classic.previous_random"))
                         || keys && Cmd::PreviousRandom.once(ctx))
                 {
                     let previous = std::iter::from_fn(|| self.song.random_history.pop_front())
@@ -594,10 +599,10 @@ impl Client {
                         cue::play(ctx, Cue::Random);
                     } else {
                         cue::play(ctx, Cue::Refused);
-                        self.song.notice = Some(("No previous random beatmap".into(), time + 2.));
+                        self.song.notice = Some((tr("classic.no_previous").into(), time + 2.));
                     }
                 }
-                if click(Cmd::RefreshMaps, "Refresh library")
+                if click(Cmd::RefreshMaps, tr("keys.RefreshMaps"))
                     || keys && Cmd::RefreshMaps.pressed(ctx)
                 {
                     if view.lazer_linked.is_some() {
@@ -607,7 +612,7 @@ impl Client {
                         self.select_settings_category("library");
                     }
                 }
-                if click(Cmd::LimitFrames, "Cycle frame limit")
+                if click(Cmd::LimitFrames, tr("classic.limit"))
                     || keys && Cmd::LimitFrames.pressed(ctx)
                 {
                     let mut prefs = view.settings.clone();
@@ -623,16 +628,15 @@ impl Client {
                     let msg = if vsync {
                         "VSync".into()
                     } else if fps == 0 {
-                        "Unlimited FPS".into()
+                        tr("classic.unlimited").into()
                     } else {
                         format!("{fps} FPS")
                     };
                     self.song.notice = Some((msg, time + 2.));
                     *action = Action::Settings(prefs);
                 }
-                if click(Cmd::ChatInfo, "Chat · offline") || keys && Cmd::ChatInfo.pressed(ctx) {
-                    self.song.notice =
-                        Some(("Chat is unavailable in offline mode".into(), time + 3.));
+                if click(Cmd::ChatInfo, tr("classic.chat")) || keys && Cmd::ChatInfo.pressed(ctx) {
+                    self.song.notice = Some((tr("classic.no_chat").into(), time + 3.));
                 }
                 if let Some((msg, end)) = &self.song.notice
                     && time < *end
@@ -655,8 +659,8 @@ impl Client {
                         art_rect(860., 558., 285., 151.)
                     };
                     let lower = art_rect(973., 709., 172., 59.);
-                    let clicked = classic::hotspot(ui, hit, "Play", artwork)
-                        | (!two_rows && classic::hotspot(ui, lower, "Start map", artwork));
+                    let clicked = classic::hotspot(ui, hit, tr("select.play"), artwork)
+                        | (!two_rows && classic::hotspot(ui, lower, tr("notice.play"), artwork));
                     ready && !blocked && clicked
                 } else {
                     self.menu.select_logo(ui, play, ready && !blocked)
@@ -850,26 +854,26 @@ impl Client {
                         egui::RichText::new(format!("{} [{}]", map.title, map.version)).strong(),
                     );
                     ui.horizontal_wrapped(|ui| {
-                        if !standard && ui.button("Keys & replays").clicked() {
+                        if !standard && ui.button(tr("other.open")).clicked() {
                             *action = Action::ModeAdvanced;
                         }
-                        if standard && ui.button("Edit beatmap").clicked() {
+                        if standard && ui.button(tr("select.edit_beatmap")).clicked() {
                             self.song.options = false;
                             *action = Action::BeatmapEditor;
                         }
-                        if ui.button("Interface Workshop").clicked() {
+                        if ui.button(tr("set.workshops.interface")).clicked() {
                             self.song.options = false;
                             self.edit_screen(view.settings, None);
                         }
-                        if ui.button("Play").clicked() {
+                        if ui.button(tr("select.play")).clicked() {
                             *action = Action::Play;
                         }
                         if standard
                             && ui
                                 .button(if self.song.details {
-                                    "Ranking"
+                                    tr("classic.ranking")
                                 } else {
-                                    "Details"
+                                    tr("select.details")
                                 })
                                 .clicked()
                         {
@@ -877,28 +881,28 @@ impl Client {
                             self.song.options = false;
                         }
                         let favorite = if map.favorite {
-                            "Remove from favorites"
+                            tr("classic.unfavourite")
                         } else {
-                            "Add to favorites"
+                            tr("classic.favourite")
                         };
                         if ui.button(favorite).clicked() {
                             *action = Action::Favorite(view.selected);
                         }
-                        if standard && view.can_replay && ui.button("Watch replay").clicked() {
+                        if standard && view.can_replay && ui.button(tr("prof.watch")).clicked() {
                             *action = Action::Replay;
                         }
                     });
                     ui.separator();
                 }
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Play queue · Tab").clicked() {
+                    if ui.button(tr("classic.queue")).clicked() {
                         self.song.options = false;
                         self.open_queue();
                     }
                     if ui
                         .add_enabled(
                             !view.lazer_busy && view.maps.get(view.selected).is_some(),
-                            egui::Button::new("Add to queue"),
+                            egui::Button::new(tr("queue.add")),
                         )
                         .clicked()
                     {
@@ -907,17 +911,17 @@ impl Client {
                     ritsu_framework::ui::controls::checkbox(
                         ui,
                         self.reverse_sort(),
-                        "Reverse sort order",
+                        tr("classic.reverse"),
                     );
                     if !view.lazer_busy
-                        && ui.button("Import .osz…").clicked()
+                        && ui.button(tr("classic.import")).clicked()
                         && let Some(import) = crate::library::pick_osz()
                     {
                         self.song.options = false;
                         *action = import;
                     }
                     if standard
-                        && ui.button("Open replay (.osr / .orr)…").clicked()
+                        && ui.button(tr("classic.open_replay")).clicked()
                         && let Some(path) = rfd::FileDialog::new()
                             .add_filter("Replay", &["osr", "orr"])
                             .pick_file()
@@ -925,46 +929,46 @@ impl Client {
                         self.song.options = false;
                         *action = Action::OpenReplay(path);
                     }
-                    if ui.button("Beatmap search").clicked() {
+                    if ui.button(tr("bar.get")).clicked() {
                         self.song.options = false;
                         self.open_catalogue();
                     }
                 });
-                if ui.button("Ranked · Local").clicked() {
+                if ui.button(tr("classic.ranked")).clicked() {
                     self.song.options = false;
                     self.open_ranked();
                 }
-                if ui.button("Manage collections").clicked() {
+                if ui.button(tr("select.manage")).clicked() {
                     self.song.options = false;
                     self.open_collections();
                 }
                 let settings = view.settings;
                 if standard {
-                    ui.label(format!(
-                        "Hit with {} / {}{}",
-                        ritsu_framework::keyboard::label(settings.keys[0]),
-                        ritsu_framework::keyboard::label(settings.keys[1]),
-                        if settings.mouse_buttons {
-                            " or click"
-                        } else {
-                            ""
-                        }
-                    ));
-                    ui.label(format!(
-                        "Pause with {} · Retry with {}",
-                        shortcuts::Command::Pause.binding(settings).label(),
-                        shortcuts::Command::Retry.binding(settings).label()
+                    let text = if settings.mouse_buttons {
+                        "classic.hit_click"
+                    } else {
+                        "classic.hit"
+                    };
+                    let key = |n: usize| ritsu_framework::keyboard::label(settings.keys[n]);
+                    ui.label(ritsu_lang::fill(text, &[("a", &key(0)), ("b", &key(1))]));
+                    let key = |command: shortcuts::Command| command.binding(settings).label();
+                    ui.label(ritsu_lang::fill(
+                        "classic.pause",
+                        &[
+                            ("pause", &key(shortcuts::Command::Pause)),
+                            ("retry", &key(shortcuts::Command::Retry)),
+                        ],
                     ));
                 }
-                if ui.button("Settings").clicked() {
+                if ui.button(tr("bar.settings")).clicked() {
                     self.open_settings(view.settings);
                     self.song.options = false;
                 }
                 if view.lazer_linked.is_none()
                     && !view.lazer_busy
-                    && action_button(ui, "Open folder", false)
+                    && action_button(ui, tr("classic.open_folder"), false)
                     && let Some(path) = rfd::FileDialog::new()
-                        .set_title("Choose a local beatmap folder")
+                        .set_title(tr("classic.pick_folder"))
                         .pick_folder()
                 {
                     *action = Action::Folder(path);
@@ -985,30 +989,31 @@ impl Client {
                     normalized_name
                 };
                 ui.menu_button(
-                    RichText::new(format!("Skin  ·  {compact_name}")).color(TEXT),
+                    RichText::new(ritsu_lang::fill("classic.skin", &[("name", &compact_name)]))
+                        .color(TEXT),
                     |ui| {
                         ui.label(RichText::new(&display_name).color(SECONDARY));
                         ui.separator();
-                        if ui.button("Choose .osk archive").clicked() {
+                        if ui.button(tr("classic.skin_file")).clicked() {
                             ui.close_menu();
                             if let Some(path) = rfd::FileDialog::new()
-                                .set_title("Choose an osu! skin")
+                                .set_title(tr("classic.pick_skin"))
                                 .add_filter("osu! skin", &["osk", "zip"])
                                 .pick_file()
                             {
                                 *action = Action::Skin(Some(path));
                             }
                         }
-                        if ui.button("Choose skin folder").clicked() {
+                        if ui.button(tr("classic.skin_folder")).clicked() {
                             ui.close_menu();
                             if let Some(path) = rfd::FileDialog::new()
-                                .set_title("Choose an extracted osu! skin folder")
+                                .set_title(tr("classic.pick_skin_folder"))
                                 .pick_folder()
                             {
                                 *action = Action::Skin(Some(path));
                             }
                         }
-                        if self.game.skin.active && ui.button("Use built-in Argon").clicked() {
+                        if self.game.skin.active && ui.button(tr("classic.skin_none")).clicked() {
                             ui.close_menu();
                             *action = Action::Skin(None);
                         }
@@ -1057,7 +1062,11 @@ impl Client {
         )
         .on_hover_text(crate::status::description(&map.catalogue));
         for (i, label) in [
-            if self.song.muted { "Listen" } else { "Mute" },
+            if self.song.muted {
+                tr("classic.listen")
+            } else {
+                tr("classic.mute")
+            },
             if map.favorite { "♥" } else { "♡" },
         ]
         .iter()

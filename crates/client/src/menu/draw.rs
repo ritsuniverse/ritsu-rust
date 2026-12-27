@@ -177,7 +177,7 @@ pub(super) fn visible(frame: &Frame, item: Item, rect: Rect) -> Rect {
     }
 }
 fn hidden(frame: &Frame) -> f32 {
-    if frame.small() {
+    if frame.small {
         12. * frame.u
     } else {
         14. * frame.u
@@ -192,7 +192,7 @@ pub(super) fn room(frame: &Frame, view: View, item: Item) -> f32 {
         let icon = ICON * frame.height() + 6.4 * u;
         return frame.width(view, item, false) - logo - icon;
     }
-    let usual = frame.width(view, Item::Library, false) - if frame.small() { 0.6 } else { 1.6 } * u;
+    let usual = frame.width(view, Item::Library, false) - if frame.small { 0.6 } else { 1.6 } * u;
     if !matches!(
         item,
         Item::Settings | Item::Back | Item::Play | Item::Editor
@@ -400,7 +400,18 @@ fn words(text: &str) -> Vec<(&str, bool)> {
         .collect()
 }
 
-pub(super) fn tip(p: &Painter, screen: Rect, u: f32, scale: f32, text: &str) {
+/// Where a tip usually is.
+pub(super) fn tip_place(screen: Rect, u: f32) -> Rect {
+    // Room for two lines.
+    let size = vec2((60. * u).min(screen.width() - 4. * u), 8.7 * u);
+    let min = pos2(
+        screen.center().x - size.x * 0.5,
+        screen.bottom() - 2.4 * u - size.y,
+    );
+    Rect::from_min_size(min, size)
+}
+/// Stands on the middle of the lower side of its place.
+pub(super) fn tip(p: &Painter, place: Rect, u: f32, scale: f32, text: &str) {
     let grown = u * scale;
     let label = |key: bool| {
         if key {
@@ -410,7 +421,7 @@ pub(super) fn tip(p: &Painter, screen: Rect, u: f32, scale: f32, text: &str) {
         }
     };
     let space = 0.42 * grown;
-    let widest = (60. * u).min(screen.width() - 4. * u) * scale - 4.4 * grown;
+    let widest = place.width() * scale - 4.4 * grown;
     type Word<'a> = (&'a str, bool, f32);
     let mut lines: Vec<(Vec<Word<'_>>, f32)> = vec![(vec![], 0.)];
     for (word, key) in words(text) {
@@ -427,9 +438,9 @@ pub(super) fn tip(p: &Painter, screen: Rect, u: f32, scale: f32, text: &str) {
     let head = title.measure(p.ctx(), tr("tip.title")).x + 2.3 * grown;
     let width = lines.iter().map(|l| l.1).fold(head, f32::max) + 4.4 * grown;
     let height = (1. + 2.2 + 2.2 * lines.len() as f32 + 1.1) * grown;
-    let bottom = screen.bottom() - 2.4 * u - (1. - scale) * 3. * u;
+    let bottom = place.bottom() - (1. - scale) * 3. * u;
     let rect = Rect::from_min_size(
-        pos2(screen.center().x - width * 0.5, bottom - height),
+        pos2(place.center().x - width * 0.5, bottom - height),
         vec2(width, height),
     );
     Panel::new(Color32::from_rgba_unmultiplied(23, 26, 28, 191))
@@ -454,15 +465,23 @@ pub(super) fn tip(p: &Painter, screen: Rect, u: f32, scale: f32, text: &str) {
     }
 }
 
-/// Title of a song that starts while the top bar is away.
-pub(super) fn song(p: &Painter, screen: Rect, u: f32, (title, artist): (&str, &str)) {
+/// Title of a song that starts while the top bar is away. Below the bar, which
+/// stays while this place is edited.
+/// Where the title of a song usually is.
+pub(super) fn song_place(screen: Rect, u: f32) -> Rect {
+    Rect::from_min_max(
+        pos2(screen.center().x, screen.top() + 4.8 * u),
+        pos2(screen.right() - 1.6 * u, screen.top() + 10.8 * u),
+    )
+}
+pub(super) fn song(p: &Painter, place: Rect, u: f32, (title, artist): (&str, &str)) {
     let shade = vec2(0., 0.12 * u);
     let label =
         |size: f32| Label::new(size * u, TEXT).shadow(shade, Color32::from_black_alpha(150));
-    for (size, y, text) in [(2.6, 2.6, title), (1.7, 5., artist)] {
+    for (size, y, text) in [(2.6, 1.8, title), (1.7, 4.2, artist)] {
         let row = Rect::from_min_max(
-            pos2(screen.center().x, screen.top() + (y - 1.8) * u),
-            pos2(screen.right() - 1.6 * u, screen.top() + (y + 1.8) * u),
+            pos2(place.left(), place.top() + (y - 1.8) * u),
+            pos2(place.right(), place.top() + (y + 1.8) * u),
         );
         label(size).paint(p, Region::new(row), Align2::RIGHT_CENTER, text);
     }

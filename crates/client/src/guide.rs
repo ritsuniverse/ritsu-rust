@@ -352,7 +352,10 @@ impl Client {
         }
         match now.screen {
             Screen::Select => {
-                if self.scores.open.is_some() || self.menu.confirming_exit() {
+                if self.scores.open.is_some()
+                    || self.skills.is_some()
+                    || self.menu.confirming_exit()
+                {
                     None
                 } else if self.profile_open() {
                     self.page.at_rest().then_some(Place::Profile)

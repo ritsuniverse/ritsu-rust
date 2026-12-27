@@ -60,7 +60,7 @@ impl Module {
         area: Rect,
         u: f32,
         key: &str,
-        badge: usize,
+        [badge, asked]: [usize; 2],
         enabled: bool,
     ) -> (bool, bool) {
         let (name, icon, hex) = self.look();
@@ -69,6 +69,7 @@ impl Module {
             hint: self.hint(),
             key,
             badge,
+            asked,
             enabled,
             ..Tile::new(Id::new(("song-footer", self as u8)), name, icon, color)
         }

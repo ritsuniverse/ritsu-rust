@@ -123,7 +123,6 @@ pub(super) fn bar(
         ("settings", drawing::GEAR, Destination::Settings, true),
         ("home", drawing::HOUSE, Destination::Home, true),
         ("library", drawing::FOLDER, Destination::Collections, full),
-        ("get", drawing::DOWNLOAD, Destination::Catalogue, full),
         ("skin", drawing::BRUSH, Destination::Workshop, full),
         (
             "interface",
@@ -139,7 +138,7 @@ pub(super) fn bar(
             Destination::Collections => tr("bar.library").into(),
             Destination::Workshop => tr("set.workshops.skin").into(),
             Destination::InterfaceEditor => tr("set.workshops.interface").into(),
-            _ => with_key(ctx, tr("bar.get"), Cmd::GetBeatmaps),
+            _ => String::new(),
         };
         if bar.button(name, cell, on, current == to, &tip).clicked {
             hit.go = Some(to);
@@ -147,8 +146,10 @@ pub(super) fn bar(
         bar.icon(icon, cell.center(), on);
     }
 
-    let line = Rect::from_min_size(pos2(frame.line, rect.top()), vec2(0.1 * u, rect.height()));
-    p.rect_filled(line, 0., white(36));
+    for x in frame.lines {
+        let line = Rect::from_min_size(pos2(x, rect.top()), vec2(0.1 * u, rect.height()));
+        p.rect_filled(line, 0., white(36));
+    }
     let keys = [Cmd::Standard, Cmd::Taiko, Cmd::Catch, Cmd::Mania];
     let names = ["osu!", "osu!taiko", "osu!catch", "osu!mania"];
     for (i, cell) in frame.modes.into_iter().enumerate() {
@@ -184,6 +185,12 @@ pub(super) fn bar(
     p.rect_filled(underline, 0.175 * u, PINK);
 
     find(&bar, &frame, full, hit);
+    let tip = with_key(ctx, tr("bar.get"), Cmd::GetBeatmaps);
+    let lit = current == Destination::Catalogue;
+    if bar.button("get", frame.get, full, lit, &tip).clicked {
+        hit.go = Some(Destination::Catalogue);
+    }
+    bar.icon(drawing::DOWNLOAD, frame.get.center(), full);
     music(&bar, &frame, state, full, hit);
     clock(&bar, &frame, state, [time, running], &up, hit);
     bell(&bar, &frame, state, full, hit);

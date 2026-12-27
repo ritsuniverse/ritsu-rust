@@ -15,7 +15,7 @@ pub(super) fn section(section: Section) -> &'static str {
         Section::Mastery => tr("prof.mastery"),
         Section::History => tr("prof.history"),
         Section::Changes => tr("prof.changes"),
-        Section::Goals => tr("prof.goals"),
+        Section::Goals => tr("prof.achievements"),
         Section::Ranking => tr("prof.ranking"),
     }
 }

@@ -138,13 +138,13 @@ pub(super) fn waiting(ctx: &Context, message: &str) -> bool {
             ui.add_space(ui.available_height() * 0.3);
             if message.is_empty() {
                 ui.spinner();
-                ui.label("Loading difficulty…");
+                ui.label(ritsu_lang::tr("hub.loading"));
                 ctx.request_repaint_after(std::time::Duration::from_millis(32));
             } else {
-                ui.heading("Unable to start difficulty");
-                ui.label(message);
+                ui.heading(ritsu_lang::tr("hub.failed"));
+                ui.label(ritsu_lang::said(message));
             }
-            back |= ui.button("Back to Song Select · Esc").clicked();
+            back |= ui.button(ritsu_lang::tr("hub.select")).clicked();
         });
     });
     back

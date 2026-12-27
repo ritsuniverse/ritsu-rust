@@ -2,6 +2,20 @@
 
 > Auteur : codex · 2026-12-20
 
+## 0.4.9 · Lisibilité, onze langues, premier lancement, retours
+
+Validé par Nathan en jeu le 27 décembre 2026, d’autres retours d’interface restant possibles.
+
+- **Lisibilité** (`framework/src/ui/label.rs`, `Reading`) : un seul endroit pour tous les écrans. Les petits textes prennent 15 %, moins à l’approche de la taille des titres. Les gris vont vers le blanc, les lettres sombres posées sur un bouton de couleur ne changent pas. `client::follow` règle les deux à chaque image. Les textes écrits directement avec egui (Song Select Stable, écrans des autres modes) ne suivent que la taille, par l’échelle de la fenêtre.
+- **Interface size** est retiré : l’unité des écrans suit la fenêtre, donc ce réglage n’y changeait rien. Le champ `ui_scale` d’un ancien `settings.json` est ignoré, rien n’est converti.
+- **Langues** : plus de phrase anglaise écrite dans le code des écrans du client. Les messages venus des fichiers et des règles restent écrits en anglais et sont traduits à l’affichage par `ritsu_lang::said`. Restent en anglais : les noms des statuts de beatmap et les erreurs de lecture des fichiers de replay.
+- **Neuf langues de plus** : de, es, it, nl, pl, ru, ja, ko et zh (chinois simplifié). Écrites par Claude, relues par personne dont c’est la langue. Les mots cachés de la recherche des réglages (`words`) y restent en anglais. Le coréen et le chinois utilisent les polices de Windows (Malgun Gothic, Microsoft YaHei) : absentes, les caractères manquants restent vides. En chinois, YaHei passe avant Noto Sans JP pour ne pas mélanger les tracés (`ui::prefer_chinese`).
+- **Retours de Nathan** : menu d’ordre des tris (`client/src/commands.rs`), historique de recherche, détails d’un score, carte de compétences (`skill_card.rs`, `contracts/src/profiles/skills.rs`), succès (`profile/achievements.rs`), 161 drapeaux, badges de maîtrise, relevé de performances, barre du haut, avis des demandes Twitch, parallaxe en jeu, menu principal modifiable, profils gérés seulement sur leur page.
+- **Premier lancement** (`client/src/settings/setup.rs`) : cinq pages au style 4.0. Il n’existe pas dans la démo. Télécharger une première map renvoie à Get beatmaps, l’assistant ne télécharge rien.
+- Un texte agrandi qui ne tient pas dans sa place revient vers sa taille habituelle avant d’être coupé.
+- `--first-run` ouvre le jeu comme au tout premier démarrage, dans un dossier temporaire supprimé en quittant. Vérifié : les données réelles ne changent pas.
+- Contrôles : 590 tests du client (1 ignoré), 341 de desktop (18 ignorés), 79 de contracts, 11 de lang, 17 tests ciblés de framework, Clippy strict et format. Les textes tiennent à l’écran dans les onze langues sur les écrans couverts par ces tests. Captures relues en 1920 × 1080 : menus, Song Select, profil, file, carte de compétences et premier lancement en français, réglages en chinois, Song Select en russe. Aucun locuteur natif n’a relu les neuf nouvelles langues.
+
 ## 0.4.8 · Looks Ritsu, Lazer et Stable
 
 Validé par Nathan en jeu le 27 décembre 2026. Référence : le client lui-même, la démo web étant en retard sur ces écrans, et les positions du wiki osu! (Skinning/Interface) pour Stable.
@@ -10,7 +24,7 @@ Validé par Nathan en jeu le 27 décembre 2026. Référence : le client lui-mêm
 - Les trois résultats lisent les mêmes valeurs (`results/modern.rs` : `cells`, `judgements`, `comparison`, `standing`). `results/lazer.rs` et `results/stable.rs` ne font que placer et dessiner.
 - Résultats Stable : images du skin décodées à la demande avec celles de Song Select. Geki et katu viennent du replay analysé, un tiret remplace les nombres sans replay. E et F n’existent pas dans les skins : lettre dessinée. Le bas de l’écran garde les boutons Ritsu, donc `ranking-retry` et `ranking-replay` ne servent pas.
 - Song Select Stable : même liste de scores, mêmes tris et même écran de mods que les autres looks. L’ancienne fenêtre des mods est supprimée.
-- Pas repris : les images `pause-*` du skin dans la pause et l’échec. Plusieurs textes de Song Select Stable restent en anglais, prévus pour 0.4.9.
+- Pas repris : les images `pause-*` du skin dans la pause et l’échec.
 - Contrôles : suite client complète (579 tests), 72 tests de contracts, 37 tests ciblés de desktop, Clippy strict et format. Captures avec `--self-test-play … Stable <skin>`, d’une vraie partie jusqu’aux mods : Ritsu et Lazer en 1920 × 1080 anglais, Lazer et Stable sans skin en 1024 × 768 français, Stable avec WhiteCat en 1920 × 1080. La suite complète des autres crates n’a pas été repassée, à la demande de Nathan.
 
 ## 4.7 · Ateliers, éditeur, dispositions du HUD · 27 décembre 2026

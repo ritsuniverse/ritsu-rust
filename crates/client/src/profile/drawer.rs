@@ -145,7 +145,7 @@ impl Page {
                         self.close_drawer();
                         self.start_naming(card);
                     }
-                    1 => self.dialog = Some(menus::Dialog::Flag(card.country.clone())),
+                    1 => self.dialog = Some(menus::Dialog::flag(&card.country)),
                     _ => self.ask(ui.ctx(), menus::Subject::Banner),
                 }
             }

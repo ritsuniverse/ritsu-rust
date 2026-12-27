@@ -262,7 +262,7 @@ fn everything_stays_on_the_screen_at_any_size() {
     p.clicks = Clicks::new(&[(0., 2.)], 1.);
     p.left = Some(3);
     p.settings.play.before = Before::Both;
-    for language in ["en", "fr"] {
+    for (language, _) in ritsu_lang::all() {
         ritsu_lang::with(language, || {
             for size in [
                 vec2(1920., 1080.),
@@ -299,7 +299,7 @@ fn at_the_edge_the_quick_settings_open_under_the_pointer() {
 fn the_other_places_of_the_beatmap_say_the_same() {
     let mut p = Player::new();
     p.left = Some(2);
-    for language in ["en", "fr"] {
+    for (language, _) in ritsu_lang::all() {
         ritsu_lang::with(language, || {
             for loading in [Loading::Logo, Loading::Corner] {
                 for before in [Before::Nothing, Before::Both] {

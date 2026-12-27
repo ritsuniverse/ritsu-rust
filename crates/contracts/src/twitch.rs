@@ -12,6 +12,8 @@ pub struct Settings {
     pub min_stars: f64,
     pub max_stars: f64,
     pub blocked: String,
+    /// A word in the corner when a viewer asks for a beatmap.
+    pub notify: bool,
 }
 
 impl Default for Settings {
@@ -25,6 +27,7 @@ impl Default for Settings {
             min_stars: 0.,
             max_stars: 10.,
             blocked: String::new(),
+            notify: true,
         }
     }
 }

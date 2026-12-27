@@ -6,7 +6,7 @@ use ritsu_contracts::profiles::{
     report::Entry as Play,
 };
 use ritsu_framework::ui::{
-    kit::{Bubble, Button, Entry, Field, Kind as Look9},
+    kit::{self, Bubble, Button, Entry, Field, Kind as Look9},
     press_with,
 };
 
@@ -28,7 +28,8 @@ pub(super) enum Subject {
 /// A question in front of the page.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Dialog {
-    Flag(String),
+    /// The country, and what is typed to find another.
+    Flag(String, String),
     Speedrun(String),
     Archive(String),
     /// Another profile than the one in use, and its new name.
@@ -44,7 +45,9 @@ pub(super) struct Naming {
 }
 
 /// Flags offered at once. Any other country is written.
-const COUNTRIES: [&str; 8] = ["FR", "BE", "DE", "IT", "NL", "IE", "RO", "HU"];
+/// Flags on a line of the choice, and lines without scrolling.
+const ACROSS: usize = 9;
+const DOWN: usize = 5;
 
 fn owner() -> Id {
     Id::new("profile-menu")
@@ -75,6 +78,87 @@ fn free_name(cards: &[Card], base: &str, first: bool) -> String {
         .map(|n| format!("{base} {n}"))
         .find(|name| !taken(name))
         .unwrap_or_default()
+}
+
+impl Dialog {
+    pub(super) fn flag(country: &str) -> Self {
+        Self::Flag(flags::code(country), String::new())
+    }
+}
+
+/// The flags whose country has this in its name, or these two letters.
+fn found(search: &str) -> Vec<&'static str> {
+    let fold = |text: &str| crate::finder::words::fold(text.trim());
+    let search = fold(search);
+    let mut all: Vec<_> = flags::all()
+        .map(|key| (fold(tr(key)), key))
+        .filter(|(name, key)| {
+            name.contains(&search) || flags::letters(key).eq_ignore_ascii_case(&search)
+        })
+        .collect();
+    // The one with these letters, then the names that start like this.
+    all.sort_by_cached_key(|(name, key)| {
+        let exact = flags::letters(key).eq_ignore_ascii_case(&search);
+        (!exact, !name.starts_with(&search), name.clone())
+    });
+    all.into_iter()
+        .map(|(_, key)| flags::letters(key))
+        .collect()
+}
+
+fn choose(ui: &mut Ui, id: Id, area: Rect, facts: &Facts<'_>, code: &mut String, search: &str) {
+    let u = facts.u;
+    let mut all: Vec<String> = found(search).into_iter().map(String::from).collect();
+    // A country without a flag here keeps its two letters.
+    let typed = flags::code(search);
+    if all.is_empty() && search.trim().len() == 2 && typed.len() == 2 {
+        all.push(typed);
+    }
+    if all.is_empty() {
+        let label = Label::new(1.6 * u, SECONDARY);
+        let cell = Region::new(area);
+        let text = tr("prof.ask.no_country");
+        label.paint(ui.painter(), cell, Align2::CENTER_CENTER, text);
+        return;
+    }
+    let step = vec2((area.width() - 1.2 * u) / ACROSS as f32, 5. * u);
+    let content = all.len().div_ceil(ACROSS) as f32 * step.y;
+    let id = id.with("flags");
+    let mut scroll = Scroll::load(ui, id);
+    if ui.data_mut(|d| {
+        let last = d.get_temp_mut_or_default::<String>(id);
+        std::mem::replace(last, search.into()) != search
+    }) {
+        scroll.set(0.);
+    }
+    scroll.update(ui, id, area, content, u);
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    inside.set_clip_rect(area.intersect(ui.clip_rect()));
+    let ui = &inside;
+    for (i, country) in all.iter().enumerate() {
+        let place = vec2((i % ACROSS) as f32, (i / ACROSS) as f32) * step;
+        let min = area.min + place - vec2(0., scroll.offset());
+        let cell = Rect::from_min_size(min, step - vec2(0.6, 0.6) * u);
+        if !cell.intersects(area) {
+            continue;
+        }
+        let shape = Panel::new(CONTROL).rounded(0.8 * u);
+        let hit = press_with(ui, id.with(country), &shape, cell, Sense::click());
+        let fill = CONTROL.lerp_to_gamma(HOVER, hit.hover);
+        let mut back = Panel::new(fill).rounded(0.8 * u);
+        if code == country {
+            back = back.border(0.25 * u, facts.tone.accent);
+        }
+        back.paint(ui.painter(), Region::new(cell));
+        let flag = Rect::from_center_size(cell.center(), vec2(3.9, 2.6) * u);
+        flags::paint(ui.painter(), flag, country);
+        hit.ring(ui.painter(), shape, cell, u);
+        kit::tip(ui, &hit, u, flags::name(country).unwrap_or(country));
+        if hit.clicked {
+            code.clone_from(country);
+        }
+    }
+    scroll.save(ui, id);
 }
 
 impl Page {
@@ -190,7 +274,7 @@ impl Page {
         ui.painter()
             .rect_filled(screen, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 179));
         let (title, text) = match &dialog {
-            Dialog::Flag(_) => (
+            Dialog::Flag(..) => (
                 tr("prof.ask.flag").to_owned(),
                 tr("prof.ask.flag_more").to_owned(),
             ),
@@ -215,7 +299,7 @@ impl Page {
         let label = Label::new(1.65 * u, SECONDARY);
         let lines = label.lines(&ctx, &text, width - 6.4 * u);
         let extra = match dialog {
-            Dialog::Flag(_) => 11.2,
+            Dialog::Flag(..) => 5.8 + DOWN as f32 * 5.,
             Dialog::Speedrun(_) | Dialog::Name(..) => 5.8,
             Dialog::Archive(_) => 0.,
         };
@@ -254,38 +338,21 @@ impl Page {
                 }
                 ready = !name.trim().is_empty();
             }
-            Dialog::Flag(code) => {
-                let wide = (area.width() - 0.8 * u * 7.) / 8.;
-                for (i, country) in COUNTRIES.into_iter().enumerate() {
-                    let cell = Rect::from_min_size(
-                        pos2(area.left() + i as f32 * (wide + 0.8 * u), y),
-                        vec2(wide, 4.4 * u),
-                    );
-                    let on = flags::code(code) == country;
-                    let shape = Panel::new(CONTROL).rounded(0.8 * u);
-                    let hit = press_with(ui, id.with(country), &shape, cell, Sense::click());
-                    let fill = CONTROL.lerp_to_gamma(HOVER, hit.hover);
-                    let mut back = Panel::new(fill).rounded(0.8 * u);
-                    if on {
-                        back = back.border(0.25 * u, facts.tone.accent);
-                    }
-                    back.paint(ui.painter(), Region::new(cell));
-                    let flag = Rect::from_center_size(cell.center(), vec2(3.2, 2.2) * u);
-                    flags::paint(ui.painter(), flag, country);
-                    hit.ring(ui.painter(), shape, cell, u);
-                    if hit.clicked {
-                        *code = country.into();
-                    }
-                }
-                y += 5.6 * u;
-                let field = Rect::from_min_size(pos2(area.left(), y), vec2(14., 4.2) * u);
-                let edit = Field::new(tr("prof.ask.code")).most(2);
-                edit.show(ui, id.with("field"), field, u, code);
-                let clear = Rect::from_min_size(pos2(field.right() + u, y), vec2(20., 4.2) * u);
+            Dialog::Flag(code, search) => {
+                let row = Rect::from_min_size(pos2(area.left(), y), vec2(area.width(), 4.2 * u));
+                let field = row.with_max_x(row.right() - 16. * u);
+                let edit = Field::new(tr("prof.ask.search")).most(24);
+                edit.show(ui, id.with("field"), field, u, search);
+                let clear = row.with_min_x(field.right() + u);
                 let button = Button::new(tr("prof.no_flag"), Look9::Normal);
                 if button.show(ui, id.with("clear"), clear, u).clicked {
                     code.clear();
                 }
+                let place = Rect::from_min_size(
+                    pos2(area.left(), row.bottom() + 1.2 * u),
+                    vec2(area.width(), DOWN as f32 * 5. * u),
+                );
+                choose(ui, id, place, facts, code, search);
             }
             Dialog::Speedrun(text) => {
                 let field = Rect::from_min_size(pos2(area.left(), y), vec2(24., 4.2) * u);
@@ -316,7 +383,7 @@ impl Page {
         }
         let foot = area.bottom() - 4.4 * u;
         let (go, look) = match dialog {
-            Dialog::Flag(_) | Dialog::Name(..) => (tr("prof.save"), Look9::Primary),
+            Dialog::Flag(..) | Dialog::Name(..) => (tr("prof.save"), Look9::Primary),
             Dialog::Speedrun(_) => (tr("prof.ask.start"), Look9::Primary),
             Dialog::Archive(_) => (tr("prof.ask.archive_go"), Look9::Danger),
         };
@@ -341,7 +408,7 @@ impl Page {
             return;
         }
         match dialog {
-            Dialog::Flag(code) => self.push(Do::Country(flags::code(&code))),
+            Dialog::Flag(code, _) => self.push(Do::Country(flags::code(&code))),
             Dialog::Speedrun(goal) => self.push(Do::Ask(Ask::Create(Kind::Speedrun, goal))),
             Dialog::Archive(id) => self.push(Do::Ask(Ask::Archive(id))),
             Dialog::Name(id, text) => {
@@ -627,5 +694,15 @@ mod tests {
                 .iter()
                 .all(|t| goal(t).is_none())
         );
+    }
+    #[test]
+    fn a_country_is_found_by_its_letters_or_its_name() {
+        assert_eq!(found("fr")[0], "FR");
+        assert_eq!(found("DE")[0], "DE");
+        assert_eq!(found("germ"), ["DE"]);
+        assert_eq!(found("united s"), ["US"]);
+        assert!(found("atlantis").is_empty());
+        assert!(found("").len() > 140);
+        ritsu_lang::with("fr", || assert_eq!(found("alle"), ["DE"]));
     }
 }

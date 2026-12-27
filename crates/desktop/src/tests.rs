@@ -192,13 +192,13 @@ fn setup_from_general_returns_to_appearance_and_preserves_selection() {
         }
     };
     click(&mut app, "Run the setup wizard");
-    click(&mut app, "Keep library and continue");
+    click(&mut app, "Continue");
     click(&mut app, "Continue");
     click(&mut app, "Continue");
     // Only opt into the actual stable install on a developer machine.
     // The test profile is disposable and never changes the active skin.
     if std::env::var_os("RITSU_TEST_DETECTED_SKINS").is_some() {
-        click(&mut app, "Add skins now");
+        click(&mut app, "Add these skins");
         let choices = workshop::choices(&app.lib.dir, None);
         assert!(!choices.is_empty());
         eprintln!(
@@ -207,7 +207,7 @@ fn setup_from_general_returns_to_appearance_and_preserves_selection() {
         );
     }
     click(&mut app, "Continue");
-    click(&mut app, "Return to settings");
+    click(&mut app, "Keep these choices");
     frame(&mut app, vec![]);
     let labels = frame(&mut app, vec![]);
     assert!(

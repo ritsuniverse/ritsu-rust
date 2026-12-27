@@ -78,7 +78,7 @@ macro_rules! mode_io {
                         s.acc,
                         s.combo,
                         if s.failed {
-                            "Failed".into()
+                            ritsu_lang::tr("prof.failed").into()
                         } else {
                             crate::native_hub::pp_label(s.pp)
                         }
@@ -601,28 +601,30 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
         }
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Back · Esc").clicked() {
+                if ui.button(ritsu_lang::tr("hub.back")).clicked() {
                     back = true;
                 }
                 ui.heading(M::TITLE);
                 if self.scan.is_some() {
                     ui.spinner();
                 } else {
-                    ui.label(format!(
-                        "{} native  /  {} conversions",
-                        self.native.len(),
-                        lib.maps.len()
+                    ui.label(ritsu_lang::fill(
+                        "hub.count",
+                        &[
+                            ("native", &self.native.len()),
+                            ("converted", &lib.maps.len()),
+                        ],
                     ));
                 }
             });
             if !self.message.is_empty() {
-                ui.colored_label(Color32::LIGHT_RED, &self.message);
+                ui.colored_label(Color32::LIGHT_RED, ritsu_lang::said(&self.message));
             }
             ui.columns(2, |col| {
                 let ui = &mut col[0];
                 ui.add(
                     egui::TextEdit::singleline(&mut self.filter)
-                        .hint_text("Search native maps and conversions")
+                        .hint_text(ritsu_lang::tr("hub.search"))
                         .desired_width(f32::INFINITY),
                 );
                 let query = self.filter.to_lowercase();
@@ -630,7 +632,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                     .id_salt("ruleset-list")
                     .show(ui, |ui| {
                         ui.add_enabled_ui(self.loading.is_none() && self.lookup.is_none(), |ui| {
-                            ui.strong("Native");
+                            ui.strong(ritsu_lang::tr("hub.native"));
                             for (i, map) in self.native.iter().enumerate() {
                                 if map.title.to_lowercase().contains(&query)
                                     && ui
@@ -644,7 +646,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                                 }
                             }
                             ui.separator();
-                            ui.strong("Converted from osu!");
+                            ui.strong(ritsu_lang::tr("hub.from"));
                             for (i, map) in lib.maps.iter().enumerate() {
                                 let name =
                                     format!("{} · {} [{}]", map.artist, map.title, map.version);
@@ -668,9 +670,9 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                             ui.heading(&data.track.title);
                         }
                         ui.separator();
-                        ui.strong("Mods");
+                        ui.strong(ritsu_lang::tr("select.mods"));
                         ui.horizontal_wrapped(|ui| {
-                            if ui.button("Reset").clicked() {
+                            if ui.button(ritsu_lang::tr("mods.reset")).clicked() {
                                 self.mods = 0;
                                 self.rate = 1.;
                             }
@@ -688,12 +690,12 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                                 }
                             }
                         });
-                        ui.strong(M::LEGEND);
+                        ui.strong(ritsu_lang::tr(M::LEGEND));
                         ui.horizontal_wrapped(|ui| {
                             for (i, &key) in self.keys.iter().enumerate() {
                                 if ui
                                     .button(if self.binding == Some(i) {
-                                        "Press key".into()
+                                        ritsu_lang::tr("hub.press").into()
                                     } else {
                                         keyboard::label(key)
                                     })
@@ -704,38 +706,40 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                                 }
                             }
                         });
-                        ui.label("Pause to retry or quit");
+                        ui.label(ritsu_lang::tr("hub.pause"));
                         ui.separator();
                         if let Some(data) = &self.data {
                             ui.add_enabled_ui(self.binding.is_none(), |ui| {
                                 if ui
-                                    .button(format!(
-                                        "Play · {} {:.2}x",
-                                        names(M::MODS, self.mods),
-                                        self.rate
+                                    .button(ritsu_lang::fill(
+                                        "hub.play",
+                                        &[
+                                            ("mods", &names(M::MODS, self.mods)),
+                                            ("rate", &format!("{:.2}", self.rate)),
+                                        ],
                                     ))
                                     .clicked()
                                 {
                                     play = Some(Ok(None));
                                 }
-                                if ui.button("Open .osr / .orr").clicked() {
+                                if ui.button(ritsu_lang::tr("hub.open")).clicked() {
                                     if let Some(path) = ritsu_client::ruleset_replay_source() {
                                         play = Some(M::import(&path, &data.track.md5).map(Some));
                                     }
                                 }
                                 ui.separator();
-                                ui.strong("Local scores · best first");
+                                ui.strong(ritsu_lang::tr("hub.scores"));
                                 if data.history.is_empty() {
-                                    ui.label("No local score yet");
+                                    ui.label(ritsu_lang::tr("hub.no_score"));
                                 }
                                 for row in &data.history {
                                     let path = &row.path;
                                     ui.horizontal_wrapped(|ui| {
-                                        if ui.button("Watch").clicked() {
+                                        if ui.button(ritsu_lang::tr("hub.watch")).clicked() {
                                             play = Some(M::read(path, &data.track.id).map(Some));
                                         }
                                         ui.label(&row.label);
-                                        if ui.button("Export").clicked() {
+                                        if ui.button(ritsu_lang::tr("hub.export")).clicked() {
                                             let result = (row.export)(path, &data.track.id)
                                                 .and_then(|bytes| {
                                                     if let Some(path) =

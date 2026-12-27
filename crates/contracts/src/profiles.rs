@@ -186,12 +186,14 @@ impl Summary {
         ranks::estimate("osu", self.pp)
     }
 }
+pub mod achievements;
 pub mod advice;
 pub mod calendar;
 pub mod mastery;
 pub mod page;
 pub mod ranks;
 pub mod report;
+pub mod skills;
 impl Book {
     pub fn edit(&mut self, edit: Edit) -> Result<(), String> {
         match edit {

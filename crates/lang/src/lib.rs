@@ -139,6 +139,41 @@ pub fn count(key: &'static str, n: usize) -> String {
     insert(text.unwrap_or(key), &[("n", &n)])
 }
 
+/// A message written in English where it happens, in the player's language when
+/// `said` has it. What follows, such as the reason, is looked for too.
+pub fn said(message: &str) -> String {
+    let language = current();
+    if language.code == "en" {
+        return message.into();
+    }
+    static KNOWN: LazyLock<Vec<(&str, &str, &str)>> = LazyLock::new(|| {
+        let texts = LANGUAGES[0].texts.iter();
+        let known = texts.filter(|(key, _)| key.starts_with("said."));
+        let mut known: Vec<_> = known
+            .map(|(key, text)| {
+                let (before, after) = text.split_once("{e}").unwrap_or((text, ""));
+                (key.as_str(), before, after)
+            })
+            .collect();
+        // The longest beginning says the most.
+        known.sort_by_key(|(key, before, _)| (std::cmp::Reverse(before.len()), *key));
+        known
+    });
+    for (key, before, after) in KNOWN.iter() {
+        let rest = message.strip_prefix(before);
+        let Some(rest) = rest.and_then(|rest| rest.strip_suffix(after)) else {
+            continue;
+        };
+        let text = find(language, key).unwrap_or(message);
+        if text.contains("{e}") {
+            return insert(text, &[("e", &said(rest))]);
+        } else if rest.is_empty() {
+            return text.into();
+        }
+    }
+    message.into()
+}
+
 fn insert(text: &str, values: &[(&str, &dyn Display)]) -> String {
     let mut out = String::with_capacity(text.len() + 16);
     let mut rest = text;

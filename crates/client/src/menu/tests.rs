@@ -802,6 +802,7 @@ fn the_menu_speaks_the_chosen_language() {
 fn every_language_fits_on_the_buttons() {
     let ctx = Context::default();
     let _ = ctx.run(RawInput::default(), |_| {});
+    let mut wide = Vec::new();
     for (code, _) in ritsu_lang::all() {
         ritsu_lang::with(code, || {
             for size in WINDOWS {
@@ -817,7 +818,9 @@ fn every_language_fits_on_the_buttons() {
                             assert!(lines.len() <= 3, "{code} {size:?} {lines:?}");
                             for line in lines {
                                 let width = label.measure(&ctx, &line).x;
-                                assert!(width <= room, "{code} {size:?} {line}: {width} > {room}");
+                                if width > room {
+                                    wide.push(format!("{code} {size:?} {line}: {width} > {room}"));
+                                }
                             }
                         }
                     }
@@ -828,11 +831,14 @@ fn every_language_fits_on_the_buttons() {
                 let texts = ["empty.get", "empty.link"].map(ritsu_lang::tr);
                 for (rect, text) in draw::choices(&ctx, u, card).into_iter().zip(texts) {
                     let width = label.measure(&ctx, text).x;
-                    assert!(width <= rect.width() - 2.4 * u, "{code} {size:?} {text}");
+                    if width > rect.width() - 2.4 * u {
+                        wide.push(format!("{code} {size:?} {text}"));
+                    }
                 }
             }
         });
     }
+    assert!(wide.is_empty(), "{wide:#?}");
 }
 
 #[test]
@@ -968,4 +974,55 @@ fn without_animation_the_window_closes_at_once_and_says_less() {
     assert_eq!(player.cues, [Cue::Confirm]);
     player.frame(vec![]);
     assert!(!player.cues.contains(&Cue::Goodbye));
+}
+
+#[test]
+fn the_parts_of_the_menu_are_moved_and_hidden_like_those_of_other_screens() {
+    use ritsu_contracts::interface::{Placement, Slot};
+    let mut player = Player::at_top();
+    player.last = played(Outcome::Left);
+    player.queue = vec![Some(0)];
+    let seen = |player: &mut Player| {
+        arrange::watch(&player.ctx);
+        player.frame(vec![]);
+        arrange::parts(&player.ctx)
+    };
+    for stacked in [false, true] {
+        player.settings.menu_stacked = stacked;
+        let parts = seen(&mut player);
+        for slot in [
+            Slot::HomeMenu,
+            Slot::HomeLast,
+            Slot::HomeQueue,
+            Slot::HomeSong,
+            Slot::HomeTip,
+        ] {
+            assert!(parts.iter().any(|part| part.slot == slot), "{slot:?}");
+        }
+    }
+    player.settings.menu_stacked = false;
+    player.wait(1.);
+    let play = player.find(Item::Play);
+    let sets = &mut player.settings.interface;
+    sets.make_editable();
+    let lower = Placement {
+        offset: [0., 100.],
+        ..Default::default()
+    };
+    assert!(sets.set_placement(Slot::HomeMenu, lower));
+    player.wait(1.);
+    assert_eq!(player.click(play, PointerButton::Primary), Choice::None);
+    let there = play + vec2(0., 100. * 1080. / 768.);
+    assert_eq!(player.click(there, PointerButton::Primary), Choice::Play);
+    // Hidden, the keys still lead everywhere.
+    let hidden = Placement {
+        visible: false,
+        ..lower
+    };
+    let sets = &mut player.settings.interface;
+    assert!(sets.set_placement(Slot::HomeMenu, hidden));
+    player.menu.open();
+    player.wait(1.);
+    assert_eq!(player.click(there, PointerButton::Primary), Choice::None);
+    assert_eq!(player.press(Key::P), Choice::Play);
 }

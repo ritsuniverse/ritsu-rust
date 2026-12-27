@@ -13,14 +13,20 @@ mod state;
 mod tests;
 mod tips;
 
-use crate::carousel::thumbnails::Cache;
+use crate::{
+    arrange::{self, Stage},
+    carousel::thumbnails::Cache,
+    song_select::placed,
+};
 use egui::{
-    Color32, Context, CursorIcon, Event, Key, Modifiers, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2,
+    Align2, Color32, Context, CursorIcon, Event, Key, Modifiers, Pos2, Rect, Sense, Ui, Vec2, pos2,
+    vec2,
 };
 use layout::Frame;
 use ritsu_contracts::{
     MapInfo, Settings,
     home::{Beat, LastPlay, Resume},
+    interface::Slot,
 };
 use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
@@ -545,10 +551,25 @@ impl Menu {
         let ctx = &ctx;
         let screen = ui.max_rect();
         let settings = home.settings;
-        let frame = Frame::new(screen, settings.menu_stacked);
-        let u = frame.u;
+        let usual = Frame::new(screen, settings.menu_stacked);
+        let u = usual.u;
+        // Its parts are being arranged: all of them show.
+        let arranged = arrange::watched(ctx);
+        let sets = &settings.interface;
+        let stage = Stage { ctx, screen, sets };
+        let base = usual.extent();
+        let placement = sets.placement(Slot::HomeMenu);
+        let there = placed(screen, base, Align2::CENTER_CENTER, sets, Slot::HomeMenu);
+        arrange::note_all(ctx, sets, &[(Slot::HomeMenu, there)]);
+        let frame = usual.scaled(placement.scale);
+        let hidden = !placement.visible;
         let id = ui.id().with("menu");
         let still = motion::reduced(ctx);
+        if self.view == View::Closed && ctx.data(|d| d.get_temp(id.with("arranged"))) == Some(true)
+        {
+            self.view = View::Top;
+        }
+        ctx.data_mut(|d| d.insert_temp(id.with("arranged"), arranged));
         let response = ui.interact(screen, id, Sense::CLICK);
         let pointer = response.hover_pos().filter(|_| active);
 
@@ -563,12 +584,16 @@ impl Menu {
             time,
             out_expo,
         );
-        let ((lone, large), (near, small)) = (frame.logo(false), frame.logo(true));
+        let ((lone, large), (near, _)) = (usual.logo(false), usual.logo(true));
+        let small = frame.logo(true).1;
+        let near = there.center() + (near - base.center()) * placement.scale;
         let shift = self.lean * vec2(0.9, 0.5) * u;
         let center = lone.lerp(near, open) + shift;
         let rest = large + (small - large) * open;
 
-        let on_logo = pointer.is_some_and(|q| q.distance(center) <= rest * 0.488);
+        // Without the logo, the keys and the bar still lead everywhere.
+        let gone = hidden && unfolded;
+        let on_logo = !gone && pointer.is_some_and(|q| q.distance(center) <= rest * 0.488);
         let pull = self.drag(ctx, now, on_logo, u);
         let held = self.grab.is_some();
 
@@ -576,7 +601,7 @@ impl Menu {
             let shown = view == self.view;
             let over = shown && self.lit(item);
             let target = if shown {
-                frame.width(view, item, over) / u
+                frame.width(view, item, over) / frame.u
             } else {
                 0.
             };
@@ -586,7 +611,7 @@ impl Menu {
             } else {
                 0.
             };
-            u * animate(ctx, id.with((view, item)), target, delay, 0.45, out_expo)
+            frame.u * animate(ctx, id.with((view, item)), target, delay, 0.45, out_expo)
         };
         let boxes = frame.buttons(center, widths);
         let cards = self.cards(home);
@@ -597,6 +622,14 @@ impl Menu {
             !home.empty && home.last.is_some(),
             !home.empty && !home.queue.is_empty(),
         );
+        let part = |slot, rect: Option<Rect>| {
+            let shown = self.view == View::Top;
+            let rect = rect.filter(|_| shown || !arranged)?;
+            stage.place(slot, rect, frame.u, Align2::LEFT_TOP)
+        };
+        let [resume, queue] = [part(Slot::HomeLast, resume), part(Slot::HomeQueue, queue)];
+        let units = [resume, queue].map(|stand| stand.map_or(u, |stand| stand.u));
+        let [resume, queue] = [resume, queue].map(|stand| stand.map(|stand| stand.rect));
         let places = [(Item::Resume, resume), (Item::Queue, queue)];
 
         // What is under the pointer, now that everything has its place.
@@ -604,19 +637,18 @@ impl Menu {
         let inside = |rect: Rect| {
             pointer.is_some_and(|q| shape.contains(Region::new(layout::slanted(rect)), q))
         };
-        let over =
-            if on_logo {
-                Some(Item::Logo)
-            } else if let Some(found) = boxes.iter().rev().find(|(view, _, rect)| {
-                *view == self.view && rect.width() > 8. * u && inside(*rect)
-            }) {
-                Some(found.1)
-            } else {
-                places
-                    .iter()
-                    .find(|(item, rect)| cards.contains(item) && rect.is_some_and(inside))
-                    .map(|(item, _)| *item)
-            };
+        let over = if on_logo {
+            Some(Item::Logo)
+        } else if let Some(found) = boxes.iter().rev().find(|(view, _, rect)| {
+            !gone && *view == self.view && rect.width() > 8. * frame.u && inside(*rect)
+        }) {
+            Some(found.1)
+        } else {
+            places
+                .iter()
+                .find(|(item, rect)| cards.contains(item) && rect.is_some_and(inside))
+                .map(|(item, _)| *item)
+        };
         if over != self.over {
             ctx.request_repaint();
             if over.is_some() {
@@ -647,66 +679,32 @@ impl Menu {
             }
             self.music.around(&p, center + pull, rest, now, opened);
         }
-        if !frame.stacked && open > 0. {
-            let band = Rect::from_center_size(
-                pos2(screen.center().x, center.y),
-                vec2(screen.width(), layout::BAND * u * open),
-            );
-            let gray = Color32::from_gray(50);
-            p.rect_filled(band, 0., gray.gamma_multiply((open * 1.6).min(1.)));
-        }
-        let (turn, hop) = match home.beat.filter(|_| !still) {
-            Some(beat) => {
-                let t = ((beat.index.rem_euclid(2)) as f32 + beat.phase) * std::f32::consts::PI;
-                (t.cos() * 6_f32.to_radians(), t.sin().abs() * 1.1)
-            }
-            None => (0., 0.),
-        };
-        for &(view, item, rect) in &boxes {
-            let shown = view == self.view;
-            let opacity = motion::toggle(ctx, id.with((view, item, "fade")), shown, 0.25);
-            if opacity <= 0. || rect.width() < 1. {
-                continue;
-            }
-            let lit = shown && (self.over == Some(item) || self.focus == Some(item));
-            let light = motion::toggle(ctx, id.with((view, item, "light")), lit, 0.15);
-            let name = match item {
-                Item::Library => "home.library",
-                Item::Create => "home.create",
-                _ => "",
-            };
-            if shown && !name.is_empty() {
-                let seen = draw::visible(&frame, item, rect);
-                spot::mark(ctx, name, layout::slanted(seen), Form::Leaning);
-            }
-            let mut p = p.clone();
-            p.set_opacity(opacity);
-            draw::Button {
-                view,
-                item,
-                rect,
-                light,
-                dance: if lit { (turn, hop) } else { (0., 0.) },
-            }
-            .paint(&p, &frame);
-        }
         let mut click = None;
         if show_cards > 0. {
-            let mut p = p.clone();
-            p.set_opacity(show_cards);
-            for (item, rect) in places {
+            for (i, (item, rect)) in places.into_iter().enumerate() {
                 let Some(rect) = rect else { continue };
                 let lit = self.over == Some(item) || self.focus == Some(item);
                 let light = motion::toggle(ctx, id.with((item, "light")), lit, 0.15);
-                if item == Item::Resume {
-                    spot::mark(ctx, "home.resume", layout::slanted(rect), Form::Leaning);
-                    draw::resume(&p, &frame, rect, light, home, &mut self.covers);
-                } else {
-                    draw::queue(&p, u, rect, light, home);
-                }
+                let slot = [Slot::HomeLast, Slot::HomeQueue][i];
+                arrange::part(ui, sets, slot, |ui| {
+                    let mut p = ui.painter().clone();
+                    p.multiply_opacity(show_cards);
+                    if item == Item::Resume {
+                        spot::mark(ctx, "home.resume", layout::slanted(rect), Form::Leaning);
+                        let frame = Frame {
+                            u: units[i],
+                            ..frame
+                        };
+                        draw::resume(&p, &frame, rect, light, home, &mut self.covers);
+                    } else {
+                        draw::queue(&p, units[i], rect, light, home);
+                    }
+                });
             }
+            let mut p = p.clone();
+            p.set_opacity(show_cards);
             if home.empty {
-                let rects = draw::nothing(&p, u, frame.empty(center + slide));
+                let rects = draw::nothing(&p, frame.u, frame.empty(center + slide));
                 for (item, name, kind, rect) in [
                     (
                         Item::Catalogue,
@@ -719,7 +717,7 @@ impl Menu {
                     let usable = active && self.view == View::Top;
                     let hit = kit::Button::new(name, kind)
                         .enabled(usable || show_cards < 1.)
-                        .show(ui, id.with(item), rect, u);
+                        .show(ui, id.with(item), rect, frame.u);
                     if hit.clicked && usable {
                         click = Some(item);
                     }
@@ -733,38 +731,88 @@ impl Menu {
             }
         }
 
-        // The logo, over everything it touches.
-        let swell = if held {
-            animate(ctx, id.with("swell"), 0.93, 0., 1., out_quint)
-        } else {
-            let target = if on_logo { 1.07 } else { 1. };
-            animate(ctx, id.with("swell"), target, 0., 0.6, out_elastic)
+        // The logo is over everything it touches.
+        let draw = |ui: &mut Ui| {
+            let p = ui.painter().clone();
+            if !frame.stacked && open > 0. {
+                let band = Rect::from_center_size(
+                    pos2(screen.center().x, center.y),
+                    vec2(screen.width(), layout::BAND * frame.u * open),
+                );
+                let gray = Color32::from_gray(50);
+                p.rect_filled(band, 0., gray.gamma_multiply((open * 1.6).min(1.)));
+            }
+            let (turn, hop) = match home.beat.filter(|_| !still) {
+                Some(beat) => {
+                    let t = ((beat.index.rem_euclid(2)) as f32 + beat.phase) * std::f32::consts::PI;
+                    (t.cos() * 6_f32.to_radians(), t.sin().abs() * 1.1)
+                }
+                None => (0., 0.),
+            };
+            for &(view, item, rect) in &boxes {
+                let shown = view == self.view;
+                let opacity = motion::toggle(ctx, id.with((view, item, "fade")), shown, 0.25);
+                if opacity <= 0. || rect.width() < 1. {
+                    continue;
+                }
+                let lit = shown && (self.over == Some(item) || self.focus == Some(item));
+                let light = motion::toggle(ctx, id.with((view, item, "light")), lit, 0.15);
+                let name = match item {
+                    Item::Library => "home.library",
+                    Item::Create => "home.create",
+                    _ => "",
+                };
+                if shown && !name.is_empty() {
+                    let seen = draw::visible(&frame, item, rect);
+                    spot::mark(ctx, name, layout::slanted(seen), Form::Leaning);
+                }
+                let mut p = p.clone();
+                p.multiply_opacity(opacity);
+                draw::Button {
+                    view,
+                    item,
+                    rect,
+                    light,
+                    dance: if lit { (turn, hop) } else { (0., 0.) },
+                }
+                .paint(&p, &frame);
+            }
+            // The logo, over everything it touches.
+            let swell = if held {
+                animate(ctx, id.with("swell"), 0.93, 0., 1., out_quint)
+            } else {
+                let target = if on_logo { 1.07 } else { 1. };
+                animate(ctx, id.with("swell"), target, 0., 0.6, out_elastic)
+            };
+            let pulse = match home.beat.filter(|_| !still) {
+                Some(beat) => 1. + 0.022 * (1. - beat.phase.clamp(0., 1.)).powi(2),
+                None => 1.,
+            };
+            let swell = if still { 1. } else { swell * pulse };
+            let glow = motion::toggle(ctx, id.with("glow"), on_logo, 0.2);
+            let (at, side) = self.travel(ctx, true, center + pull, rest * swell);
+            let art = self.artwork.as_ref().expect("loaded above");
+            let disc = Rect::from_center_size(at, Vec2::splat(side * 0.97));
+            spot::mark(ctx, "home.logo", disc, Form::Round);
+            let shadow = Color32::from_black_alpha(119)
+                .lerp_to_gamma(Color32::from_rgba_unmultiplied(205, 176, 251, 136), glow);
+            Panel::new(Color32::from_rgb(33, 28, 48))
+                .rounded(disc.width() * 0.5)
+                .shadow(vec2(0., 0.6 * u * (1. - glow)), 2.4 * u, shadow)
+                .paint(&p, Region::new(disc));
+            art::sprite(&p, &art.circle, at, side, 0., Color32::WHITE);
+            let light = (self.music.glow * 0.16 + glow * 0.04) * 255.;
+            if light >= 1. {
+                let light = light as u8;
+                let tint = Color32::from_rgba_premultiplied(light, light, light, 0);
+                art::sprite(&p, &art.circle, at, side, 0., tint);
+            }
         };
-        let pulse = match home.beat.filter(|_| !still) {
-            Some(beat) => 1. + 0.022 * (1. - beat.phase.clamp(0., 1.)).powi(2),
-            None => 1.,
-        };
-        let swell = if still { 1. } else { swell * pulse };
-        let glow = motion::toggle(ctx, id.with("glow"), on_logo, 0.2);
-        let (at, side) = self.travel(ctx, true, center + pull, rest * swell);
-        let art = self.artwork.as_ref().expect("loaded above");
-        let disc = Rect::from_center_size(at, Vec2::splat(side * 0.97));
-        spot::mark(ctx, "home.logo", disc, Form::Round);
-        let shadow = Color32::from_black_alpha(119)
-            .lerp_to_gamma(Color32::from_rgba_unmultiplied(205, 176, 251, 136), glow);
-        Panel::new(Color32::from_rgb(33, 28, 48))
-            .rounded(disc.width() * 0.5)
-            .shadow(vec2(0., 0.6 * u * (1. - glow)), 2.4 * u, shadow)
-            .paint(&p, Region::new(disc));
-        art::sprite(&p, &art.circle, at, side, 0., Color32::WHITE);
-        let light = (self.music.glow * 0.16 + glow * 0.04) * 255.;
-        if light >= 1. {
-            let light = light as u8;
-            let tint = Color32::from_rgba_premultiplied(light, light, light, 0);
-            art::sprite(&p, &art.circle, at, side, 0., tint);
+        if !gone {
+            arrange::part(ui, sets, Slot::HomeMenu, draw);
         }
 
-        self.words(&p, now, screen, u, home);
+        self.words(ui, now, &stage, u, home);
         if !still {
             self.music.fountains(&p, screen);
         }
@@ -808,24 +856,26 @@ impl Menu {
     }
 
     /// The tip, and the title of a new song.
-    fn words(&mut self, p: &egui::Painter, now: f64, screen: Rect, u: f32, home: &Home<'_>) {
-        let ctx = p.ctx();
+    fn words(&mut self, ui: &mut Ui, now: f64, stage: &Stage<'_>, u: f32, home: &Home<'_>) {
+        let ctx = stage.ctx;
+        let arranged = arrange::watched(ctx);
         if !home.settings.menu_tips {
             self.tip = None;
         }
-        if let Some(tip) = &self.tip {
-            let age = (now - tip.start) as f32;
-            let letters = tip.text.chars().filter(|c| *c != '*').count();
+        let place = draw::tip_place(stage.screen, u);
+        let place = stage.place(Slot::HomeTip, place, u, Align2::CENTER_BOTTOM);
+        let mut tip = None;
+        if let Some(now_shown) = &self.tip {
+            let age = (now - now_shown.start) as f32;
+            let letters = now_shown.text.chars().filter(|c| *c != '*').count();
             let opacity = tips::opacity(age, letters);
             if opacity > 0. {
-                let mut p = p.clone();
-                p.set_opacity(opacity);
                 let scale = if motion::reduced(ctx) {
                     1.
                 } else {
                     0.9 + 0.1 * tips::rise(age)
                 };
-                draw::tip(&p, screen, u, scale, &tip.text);
+                tip = Some((opacity, scale, now_shown.text.clone()));
             }
             if tips::over(age, letters) {
                 self.tip = None;
@@ -835,16 +885,37 @@ impl Menu {
                 ));
             }
         }
+        if arranged && home.settings.menu_tips {
+            let text = tip.map(|tip| tip.2);
+            let text = text.or_else(|| tips::all(ctx).into_iter().next());
+            tip = text.map(|text| (1., 1., text));
+        }
+        if let (Some(place), Some((opacity, scale, text))) = (place, tip) {
+            place.show(ui, |ui| {
+                let mut p = ui.painter().clone();
+                p.multiply_opacity(opacity);
+                draw::tip(&p, place.rect, place.u, scale, &text);
+            });
+        }
+
+        let place = draw::song_place(stage.screen, u);
+        let place = stage.place(Slot::HomeSong, place, u, Align2::RIGHT_TOP);
+        let mut opacity = f32::from(arranged);
         if let Some(start) = self.song_start {
             let t = (now - start) as f32 / SONG;
             if t >= 1. {
                 self.song_start = None;
             } else {
-                let mut p = p.clone();
-                p.set_opacity((t / 0.08).min((1. - t) / 0.16).clamp(0., 1.));
-                draw::song(&p, screen, u, home.song);
+                opacity = opacity.max((t / 0.08).min((1. - t) / 0.16).clamp(0., 1.));
                 ctx.request_repaint();
             }
+        }
+        if let Some(place) = place.filter(|_| opacity > 0.) {
+            place.show(ui, |ui| {
+                let mut p = ui.painter().clone();
+                p.multiply_opacity(opacity);
+                draw::song(&p, place.rect, place.u, home.song);
+            });
         }
     }
 

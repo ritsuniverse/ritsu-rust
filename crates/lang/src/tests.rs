@@ -184,3 +184,44 @@ fn every_text_asked_by_the_code_exists() {
         assert!(LANGUAGES[0].text(&key).is_some(), "{key} is not in en.json");
     }
 }
+
+#[test]
+fn a_message_is_said_in_the_language_of_the_player() {
+    let failed = "Searches not saved · Nothing to undo";
+    assert_eq!(said(failed), failed);
+    with("fr", || {
+        assert_eq!(said("Nothing to undo"), "Rien à annuler");
+        assert_eq!(said(failed), "Recherches non enregistrées · Rien à annuler");
+        assert_eq!(said("Access denied (5)"), "Access denied (5)");
+        assert_eq!(said("Saved C:/a.osr"), "Enregistré\u{a0}: C:/a.osr");
+    });
+}
+
+/// These are found by their English words: each must still be in the program.
+#[test]
+fn every_message_is_still_said_somewhere() {
+    fn read(dir: &std::path::Path, all: &mut String) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                read(&path, all);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                all.push_str(&std::fs::read_to_string(path).unwrap());
+            }
+        }
+    }
+    let mut source = String::new();
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for name in ["client", "contracts", "core", "desktop"] {
+        read(&crates.join(name).join("src"), &mut source);
+    }
+    let texts = LANGUAGES[0].texts.iter();
+    let lost: Vec<_> = texts
+        .filter(|(key, _)| key.starts_with("said."))
+        .filter(|(_, text)| {
+            let mut parts = text.split("{e}");
+            !parts.all(|part| source.contains(part))
+        })
+        .collect();
+    assert!(lost.is_empty(), "{lost:?}");
+}

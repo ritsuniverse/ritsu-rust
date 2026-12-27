@@ -44,6 +44,11 @@ pub(crate) fn name(slot: Slot) -> &'static str {
         ProfileNumbers => "part.profile_numbers",
         ProfileGrades => "part.profile_grades",
         ProfileSections => "part.profile_sections",
+        HomeMenu => "part.home_menu",
+        HomeLast => "part.home_last",
+        HomeQueue => "part.home_queue",
+        HomeSong => "part.home_song",
+        HomeTip => "part.home_tip",
     })
 }
 fn element(element: Element) -> &'static str {
@@ -94,7 +99,8 @@ impl Seen {
             Self::Play => Page::Play,
             Self::Results => Page::Results,
             Self::Profile => Page::Profile,
-            Self::Home | Self::Library | Self::Get | Self::Pause => return None,
+            Self::Home => Page::Home,
+            Self::Library | Self::Get | Self::Pause => return None,
         })
     }
     /// The settings that change it.
@@ -181,6 +187,8 @@ fn keys(slot: Slot) -> &'static [Key] {
         Slot::Hud(_, Element::Pace) => &["pace"],
         Slot::ResultCompare => &["against"],
         Slot::ResultTimeline => &["under"],
+        Slot::HomeMenu => &["menu_buttons", "menu_motion", "parallax"],
+        Slot::HomeTip => &["tips"],
         Slot::ProfileHead => &["profile_coloured"],
         Slot::ProfileNumbers => &["profile_first"],
         Slot::ProfileGrades => &["profile_showcase", "profile_grades"],
@@ -389,7 +397,7 @@ mod tests {
 
     #[test]
     fn every_part_and_every_screen_has_a_name_and_known_settings() {
-        for language in ["en", "fr"] {
+        for (language, _) in ritsu_lang::all() {
             ritsu_lang::with(language, || {
                 let hud = Element::ALL.into_iter().chain([Element::Pace]);
                 let hud = hud.map(|e| Slot::Hud(Hud::Lazer, e));

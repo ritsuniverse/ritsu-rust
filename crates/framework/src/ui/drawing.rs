@@ -139,6 +139,7 @@ pub const DOWN: Drawing = Drawing::full("M12 5v14M19 12l-7 7-7-7");
 pub const UP: Drawing = Drawing::full("M12 19V5M5 12l7-7 7 7");
 pub const HELP: Drawing = Drawing::full("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z")
     .cut("M9.2 9.3a2.9 2.9 0 0 1 5.6 0.9c0 1.9-2.8 2.4-2.8 4M12 17v.1");
+pub const TWITCH: Drawing = Drawing::line("M3 2H21V15L16 19H11L6 22V19H3ZM10 7V12M15 7V12");
 pub const CHAT: Drawing =
     Drawing::full("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z");
 pub const KEYBOARD: Drawing =
@@ -166,6 +167,7 @@ pub const EARLY: Drawing = Drawing::line("M20 5v14M15 12H4M8 8l-4 4 4 4");
 pub const LATE: Drawing = Drawing::line("M4 5v14M9 12h11M16 8l4 4-4 4");
 pub const NOTHING: Drawing =
     Drawing::line("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM6.500 6.500l11 11");
+pub const PIN: Drawing = Drawing::line("M12 16v5M8 3h8M9.5 3v6l-3 4v3h11v-3l-3-4V3");
 pub const LOCK: Drawing = Drawing::line("M6 11h12v9h-12ZM8.500 11v-3a3.500 3.500 0 0 1 7 0v3");
 pub const RELEASED: Drawing = Drawing::line("M12 20v-12M7.500 12l4.500-4.500 4.500 4.500M5 4h14");
 pub const STRAYED: Drawing = Drawing::line("M4 17c5 0 5-9 10-9M14 8h6M17 5l3 3-3 3");
@@ -196,6 +198,7 @@ const ALL: &[Drawing] = &[
     EYE_CLOSED,
     CHART,
     CALCULATOR,
+    PIN,
     HEART,
     CLOCK,
     TROPHY,
@@ -217,6 +220,7 @@ const ALL: &[Drawing] = &[
     DOWN,
     UP,
     HELP,
+    TWITCH,
     CHAT,
     KEYBOARD,
     GEAR,

@@ -8,7 +8,7 @@ use egui::{Key, Modifiers};
 use ritsu_contracts::{mods, profiles::PlayConfig, QueueAction};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 10] = [
+const STAGES: [Stage; 11] = [
     ("closed", 6000),
     ("menu", 1200),
     ("create", 1000),
@@ -19,6 +19,7 @@ const STAGES: [Stage; 10] = [
     ("arrived", 900),
     ("empty", 1500),
     ("empty-closed", 1200),
+    ("edit", 1200),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
@@ -77,6 +78,11 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 &[]
             }
             "empty-closed" => &[Key::Escape],
+            "edit" => {
+                app.ui.open_menu();
+                app.ui.edit_screen(&app.settings, None);
+                &[]
+            }
             _ => &[],
         };
         for &key in keys {

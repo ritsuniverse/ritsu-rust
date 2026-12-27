@@ -89,6 +89,7 @@ mod scene;
 mod score_details;
 mod settings;
 mod shelf;
+mod skill_card;
 pub use settings::{shortcuts, stable_skins};
 pub use shelf::Cover;
 pub mod editor;
@@ -153,6 +154,8 @@ pub struct Client {
     clicks: Option<ritsu_contracts::run::Clicks>,
     review: Option<std::sync::Arc<ritsu_contracts::run::Review>>,
     scores: score_details::State,
+    /// The skill card, while it is open.
+    skills: Option<ritsu_contracts::profiles::skills::SkillCard>,
     themed: bool,
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
@@ -223,6 +226,7 @@ impl Client {
             self.home &= self.shelf.open() || self.profile_open();
             self.song.changed_mode();
             self.close_score_details();
+            self.close_skills();
         }
         self.mode.ruleset = mode;
         self.mode.mods = mods;
@@ -293,6 +297,7 @@ impl Client {
         self.data_source.open = false;
         self.song = Default::default();
         self.close_score_details();
+        self.close_skills();
     }
     pub fn home(&mut self) {
         self.home = true;
@@ -739,6 +744,7 @@ impl Client {
             && !self.song.modal()
             && !self.menu.confirming_exit()
             && self.scores.open.is_none()
+            && self.skills.is_none()
             && !view.lazer_busy;
         if let Some(follow) = self.toasts(ctx, topbar::unit(ctx.screen_rect()), free) {
             let mut next = topbar::Destination::None;
@@ -776,6 +782,11 @@ impl Client {
         if view.screen == Screen::Select && self.scores.open.is_some() {
             underlay(ctx, || self.screen(ctx, view));
             return self.show_score_details(ctx, view);
+        }
+        if view.screen == Screen::Select && self.skills.is_some() {
+            underlay(ctx, || self.screen(ctx, view));
+            self.skill_window(ctx);
+            return Action::None;
         }
         if self.settings.interface_open() {
             return self.interface_workshop(ctx, view);
@@ -1088,7 +1099,7 @@ fn empty_library(ui: &mut Ui, view: &View<'_>) {
     ui.add_space(24.0);
     if view.lazer_busy {
         ui.label(
-            RichText::new("Reading osu!lazer library")
+            RichText::new(ritsu_lang::tr("source.reading"))
                 .size(28.0)
                 .strong(),
         );
@@ -1096,18 +1107,20 @@ fn empty_library(ui: &mut Ui, view: &View<'_>) {
         return;
     }
     if view.lazer_linked.is_some() {
-        ui.label(RichText::new("No beatmaps available").size(28.0).strong());
-        ui.colored_label(
-            SECONDARY,
-            "Refresh or manage the linked folder in Settings ➡ Library.",
+        ui.label(
+            RichText::new(ritsu_lang::tr("classic.none"))
+                .size(28.0)
+                .strong(),
         );
+        ui.colored_label(SECONDARY, ritsu_lang::tr("source.refresh_hint"));
         return;
     }
-    ui.label(RichText::new("Your local library").size(28.0).strong());
-    ui.colored_label(
-        SECONDARY,
-        "Open an extracted beatmap folder or link an existing osu!lazer library.",
+    ui.label(
+        RichText::new(ritsu_lang::tr("classic.none"))
+            .size(28.0)
+            .strong(),
     );
+    ui.colored_label(SECONDARY, ritsu_lang::tr("source.empty_hint"));
 }
 
 pub fn pause_key(s: &ritsu_contracts::Settings) -> Key {
@@ -1141,7 +1154,7 @@ impl Client {
     }
     pub fn preset_message(&mut self, message: String) {
         self.mods.done = None;
-        self.preset_status = Some(message);
+        self.preset_status = Some(ritsu_lang::said(&message));
     }
 }
 
@@ -1158,14 +1171,14 @@ pub fn editor_export_destination() -> Option<std::path::PathBuf> {
 }
 pub fn ruleset_replay_source() -> Option<std::path::PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Watch a replay")
+        .set_title(ritsu_lang::tr("replay.pick"))
         .add_filter("Replay", &["osr", "orr"])
         .pick_file()
 }
 
 pub fn replay_destination() -> Option<std::path::PathBuf> {
     let mut path = rfd::FileDialog::new()
-        .set_title("Export replay · choose a new .osr or .orr file")
+        .set_title(ritsu_lang::tr("replay.save"))
         .add_filter("osu! replay", &["osr"])
         .add_filter("Optimised Ritsu Replay", &["orr"])
         .set_file_name("replay")
@@ -1179,6 +1192,13 @@ pub fn replay_destination() -> Option<std::path::PathBuf> {
 /// What applies to every screen, once a frame before drawing.
 fn follow(ctx: &Context, settings: &ritsu_contracts::Settings) {
     ritsu_framework::ui::motion::set_reduced(ctx, settings.reduce_motion);
+    let screen = ctx.screen_rect();
+    ritsu_framework::ui::set_reading(ritsu_framework::ui::Reading {
+        larger: settings.larger_text,
+        clearer: settings.clearer_text,
+        unit: ritsu_framework::ui::Grid::new(screen).unit,
+    });
+    ritsu_framework::ui::prefer_chinese(ctx, settings.language == "zh");
     ritsu_lang::set(&settings.language);
 }
 

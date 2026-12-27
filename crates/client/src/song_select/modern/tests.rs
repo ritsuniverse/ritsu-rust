@@ -678,7 +678,7 @@ fn everything_stays_in_the_window() {
         vec2(700., 900.),
         vec2(640., 480.),
     ] {
-        for lang in ["en", "fr"] {
+        for (lang, _) in ritsu_lang::all() {
             for (stats, titles) in [
                 (StatsView::Swap, Titles::Colour),
                 (StatsView::Keep, Titles::Panel),

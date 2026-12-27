@@ -72,11 +72,11 @@ impl Judgements {
                 strong,
                 bonus,
             } => [
-                ("Great", great, CYAN),
+                (ritsu_lang::tr("other.great"), great, CYAN),
                 ("OK", ok, LIME),
-                ("Miss", miss, RED),
-                ("Strong", strong, PINK),
-                ("Bonus", bonus, BLUE),
+                (ritsu_lang::tr("results.miss"), miss, RED),
+                (ritsu_lang::tr("other.strong"), strong, PINK),
+                (ritsu_lang::tr("other.bonus"), bonus, BLUE),
                 ("", 0, TEXT),
             ],
             Self::Catch {
@@ -87,12 +87,12 @@ impl Judgements {
                 tiny_miss,
                 bananas,
             } => [
-                ("Fruit", fruits, CYAN),
-                ("Droplets", droplets, LIME),
-                ("Miss", miss, RED),
-                ("Tiny droplets", tiny, BLUE),
-                ("Tiny misses", tiny_miss, RED),
-                ("Bananas", bananas, PINK),
+                (ritsu_lang::tr("other.fruit"), fruits, CYAN),
+                (ritsu_lang::tr("other.droplets"), droplets, LIME),
+                (ritsu_lang::tr("results.miss"), miss, RED),
+                (ritsu_lang::tr("other.tiny"), tiny, BLUE),
+                (ritsu_lang::tr("other.tiny_miss"), tiny_miss, RED),
+                (ritsu_lang::tr("other.bananas"), bananas, PINK),
             ],
             Self::Mania {
                 perfect,
@@ -108,7 +108,7 @@ impl Judgements {
                 ("200", good, LIME),
                 ("100", ok, BLUE),
                 ("50", meh, Color32::from_rgb(255, 176, 102)),
-                ("Miss", miss, RED),
+                (ritsu_lang::tr("results.miss"), miss, RED),
             ],
         }
     }
@@ -118,9 +118,23 @@ pub(super) fn score(c: &Canvas<'_>, width: f32, row: &NativeResult<'_>) {
     c.label(32., 242., &format!("{:08}", row.score), 68., width, TEXT);
     let step = width / 3.;
     let col = step - 13.;
-    c.label(32., 307., "MAX COMBO", 16., col, SECONDARY);
+    c.label(
+        32.,
+        307.,
+        ritsu_lang::tr("other.combo"),
+        16.,
+        col,
+        SECONDARY,
+    );
     c.label(32., 342., &format!("{}×", row.combo), 32., col, TEXT);
-    c.label(32. + step, 307., "DIFFICULTY", 16., col, SECONDARY);
+    c.label(
+        32. + step,
+        307.,
+        ritsu_lang::tr("other.difficulty"),
+        16.,
+        col,
+        SECONDARY,
+    );
     c.label(
         32. + step,
         342.,
@@ -149,12 +163,13 @@ pub(super) fn performance(
 ) {
     let x = 56.;
     let w = width - 2. * x;
-    let pp = row
-        .pp
-        .map_or_else(|| "Unavailable".into(), |v| format!("{v:.2} pp"));
+    let pp = row.pp.map_or_else(
+        || ritsu_lang::tr("set.rules.gone").into(),
+        |v| format!("{v:.2} pp"),
+    );
     c.label(x, 75., &pp, 42., w, TEXT);
     if let Some(best) = map.map(|m| m.best).filter(|v| *v != 0) {
-        c.label(x, 125., "SONG SELECT BEST", 15., w, SECONDARY);
+        c.label(x, 125., ritsu_lang::tr("other.before"), 15., w, SECONDARY);
         c.label(x, 158., &grouped(best), 26., w, TEXT);
         if !row.failed && !row.replay {
             let change = i64::from(row.score) - best as i64;
@@ -169,7 +184,7 @@ pub(super) fn performance(
         }
     }
     let status = if row.replay {
-        "Replay · No new score saved"
+        ritsu_lang::tr("other.unsaved")
     } else {
         row.message
     };

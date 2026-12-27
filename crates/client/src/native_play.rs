@@ -152,7 +152,7 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
     let r = ctx.screen_rect();
     ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, "native-dim".into()))
         .rect_filled(r, 0., Color32::from_black_alpha(180));
-    egui::Window::new("Gameplay")
+    egui::Window::new(ritsu_lang::tr("other.gameplay"))
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_CENTER, vec2(0., 0.))
         .resizable(false)
@@ -161,25 +161,34 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
             egui::ScrollArea::vertical()
                 .max_height((r.height() - 120.).max(60.))
                 .show(ui, |ui| {
-                    ritsu_framework::ui::controls::checkbox(ui, &mut draft.show_hud, "Show HUD");
-                    ritsu_framework::ui::controls::checkbox(ui, &mut draft.show_keys, "Show keys");
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        &mut draft.show_hud,
+                        ritsu_lang::tr("other.hud"),
+                    );
+                    ritsu_framework::ui::controls::checkbox(
+                        ui,
+                        &mut draft.show_keys,
+                        ritsu_lang::tr("other.keys"),
+                    );
                     ritsu_framework::ui::controls::checkbox(
                         ui,
                         &mut draft.low_health_red,
-                        "Red border at low health",
+                        ritsu_lang::tr("other.red"),
                     );
                     ritsu_framework::ui::controls::checkbox(
                         ui,
                         &mut draft.hold_to_pause,
-                        "Hold to pause",
+                        ritsu_lang::tr("other.hold"),
                     );
                     ritsu_framework::ui::controls::checkbox(
                         ui,
                         &mut draft.show_replay_settings,
-                        "Show replay controls by default",
+                        ritsu_lang::tr("other.replay"),
                     );
                     ui.add(
-                        egui::Slider::new(&mut draft.hitsound_volume, 0.0..=1.0).text("Hitsounds"),
+                        egui::Slider::new(&mut draft.hitsound_volume, 0.0..=1.0)
+                            .text(ritsu_lang::tr("set.hitsound.name")),
                     );
                     match mode {
                         Ruleset::Mania => {
@@ -187,16 +196,16 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
                             ritsu_framework::ui::controls::checkbox(
                                 ui,
                                 &mut draft.mania_scroll_up,
-                                "Scroll upwards",
+                                ritsu_lang::tr("other.scroll_up"),
                             );
                             ritsu_framework::ui::controls::checkbox(
                                 ui,
                                 &mut draft.mania_timing_colours,
-                                "Timing colours",
+                                ritsu_lang::tr("other.colours"),
                             );
                             ui.add(
                                 egui::Slider::new(&mut draft.mania_scroll_speed, 1.0..=40.0)
-                                    .text("Scroll speed"),
+                                    .text(ritsu_lang::tr("other.speed")),
                             );
                         }
                         Ruleset::Taiko => {
@@ -204,13 +213,13 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
                             ritsu_framework::ui::controls::checkbox(
                                 ui,
                                 &mut draft.taiko_hit_animations,
-                                "Hit animations",
+                                ritsu_lang::tr("other.animations"),
                             );
                             ui.add_enabled_ui(draft.taiko_hit_animations, |ui| {
                                 ritsu_framework::ui::controls::checkbox(
                                     ui,
                                     &mut draft.taiko_rate_adjusted,
-                                    "Adjust animations to rate",
+                                    ritsu_lang::tr("other.rate"),
                                 );
                             });
                         }
@@ -221,10 +230,12 @@ pub fn options(ctx: &Context, mode: Ruleset, draft: &mut Settings, error: &str) 
                     }
                 });
             ui.horizontal(|ui| {
-                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.button(ritsu_lang::tr("set.cancel")).clicked()
+                    || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                {
                     result = Edit::Cancel;
                 }
-                if ui.button("Apply").clicked() {
+                if ui.button(ritsu_lang::tr("other.apply")).clicked() {
                     result = Edit::Apply;
                 }
             });
