@@ -1,11 +1,16 @@
+//! Lines a part sticks to while it is moved.
 use egui::{Rect, Vec2, vec2};
 
 /// Compare the moving bounds with the canvas and its visible neighbours.
 /// Keep drag offsets absolute, so releasing Alt never accumulates rounding.
-pub(super) fn snap(moving: Rect, targets: impl Iterator<Item = Rect>) -> (Vec2, [Option<f32>; 2]) {
+pub(crate) fn snap(
+    moving: Rect,
+    targets: impl Iterator<Item = Rect>,
+    reach: f32,
+) -> (Vec2, [Option<f32>; 2]) {
     let mut correction = Vec2::ZERO;
     let mut guides = [None; 2];
-    let mut distance = vec2(3.5, 3.5);
+    let mut distance = vec2(reach, reach);
     for target in targets {
         for axis in 0..2 {
             for at in [target.min, target.center(), target.max] {
@@ -30,7 +35,7 @@ fn closer_component_wins_over_screen_and_far_edges_are_ignored() {
     let neighbour = Rect::from_min_size(pos2(153., 50.), vec2(35., 20.));
     let moving = Rect::from_min_size(pos2(152., 81.), vec2(42., 26.));
     assert_eq!(
-        snap(moving, [area, neighbour].into_iter()),
+        snap(moving, [area, neighbour].into_iter(), 3.5),
         (vec2(1., 0.), [Some(153.), None])
     );
 }

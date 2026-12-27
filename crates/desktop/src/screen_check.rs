@@ -71,6 +71,8 @@ impl Check {
         app.settings.master = 0.;
         let language = std::env::args().nth(6).unwrap_or_else(|| "en".into());
         app.settings.language.clone_from(&language);
+        // Screens that open before the first frame of the client.
+        ritsu_lang::set(&language);
         Ok(Self {
             app,
             songs,
@@ -96,7 +98,7 @@ impl Check {
         } = self;
         let viewport = egui::vec2(pixels[0] as f32, pixels[1] as f32);
         let started = Instant::now();
-        let mut since = started;
+        let (mut since, mut asked) = (started, started);
         let (mut stage, mut waiting, mut resize, mut entered) = (0, false, true, false);
         let mut frames: Vec<f32> = Vec::new();
         let (tx, rx) = std::sync::mpsc::channel();
@@ -193,6 +195,11 @@ impl Check {
                 {
                     ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
                     waiting = true;
+                    asked = Instant::now();
+                } else if waiting && asked.elapsed().as_secs() >= 3 {
+                    // Lost while the window was hidden or resized.
+                    ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+                    asked = Instant::now();
                 }
             },
             Some(only_ours),

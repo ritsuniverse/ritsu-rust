@@ -125,6 +125,12 @@ impl crate::Client {
     }
 }
 impl Local {
+    /// Name of the profile in use.
+    pub(crate) fn player(&self) -> &str {
+        let mut all = self.profiles.iter();
+        all.find(|(id, _)| *id == self.active)
+            .map_or("Ritsu", |(_, name)| name)
+    }
     pub fn profile_name(&self) -> &str {
         self.profiles
             .iter()

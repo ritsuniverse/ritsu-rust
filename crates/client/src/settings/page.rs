@@ -124,7 +124,7 @@ impl Page {
     }
     /// Whether the setting in hand shows on the screen behind.
     pub fn sees(&self, host: &Host) -> bool {
-        host.pane == Pane::Interface || self.over.is_some() && self.over == host.behind
+        self.over.is_some() && self.over == host.behind
     }
     #[cfg(test)]
     pub fn place(&self) -> (&'static str, &'static str) {

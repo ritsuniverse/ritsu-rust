@@ -1,14 +1,22 @@
 //! HUD layout is evaluated in the destination viewport. Measurements precede
 //! painting so artwork may occlude a component without changing its position.
 use super::*;
+use crate::arrange;
 use crate::hud_edit::{Edit, Geometry, Item};
 use crate::layout::{HudKind, HudKind::*, HudLayout, HudNode, HudZone, PieceSkins};
-use ritsu_contracts::GameplaySnapshot;
-use ritsu_framework::ui::{Panel, Region, Text, Track::Fr};
+use ritsu_contracts::{
+    GameplaySnapshot,
+    interface::{InterfaceSettings, Slot},
+    run::{Hud, Pace},
+};
+use ritsu_framework::ui::{Panel, Region, Text};
 use ritsu_lang::tr;
 
 mod argon;
 mod legacy;
+mod places;
+mod stats;
+use places::Places;
 #[cfg(test)]
 mod render_tests;
 
@@ -20,6 +28,9 @@ pub(super) struct LegacyAnimation {
     start: f64,
     from: f64,
     target: u64,
+    held: u8,
+    /// Times each key was pressed.
+    presses: [u32; 4],
 }
 
 impl LegacyAnimation {
@@ -27,6 +38,10 @@ impl LegacyAnimation {
         self.shown = self
             .sample(view.time_ms, view.stats.score, view.health.clamp(0., 1.))
             .0;
+        for (i, count) in self.presses.iter_mut().enumerate() {
+            *count += u32::from(view.keys & !self.held & (1 << i) != 0);
+        }
+        self.held = view.keys;
     }
 
     fn sample(&mut self, now: f64, score: u64, hp: f32) -> (u64, f32) {
@@ -50,20 +65,12 @@ pub(crate) fn legacy_scale(screen: Rect) -> f32 {
     (screen.width() / 1024.).min(screen.height() / 768.)
 }
 
-const ARGON: &[HudKind] = &[
-    Timing, Score, Health, Accuracy, Combo, Judgments, Progress, Replay,
-];
 const LEGACY: &[HudKind] = &[Score, Accuracy, Combo, Progress, Timing, Replay, Health];
 const LEGACY_ABOVE: &[HudKind] = &[Score, Accuracy, Combo, Timing, Replay, Health, Progress];
 
-fn defaults(legacy: bool, above: bool) -> &'static [HudKind] {
-    if !legacy {
-        ARGON
-    } else if above {
-        LEGACY_ABOVE
-    } else {
-        LEGACY
-    }
+/// What a skin draws, from the back to the front.
+fn defaults(above: bool) -> &'static [HudKind] {
+    if above { LEGACY_ABOVE } else { LEGACY }
 }
 
 fn inherited(kind: HudKind, layout: Option<&HudLayout>) -> bool {
@@ -98,6 +105,7 @@ pub(super) struct HudText {
     legacy_score: Label,
     accuracy: Label,
     combo: Label,
+    padded: Label,
     judgments: [Label; 4],
     elapsed: Label,
     percent: Label,
@@ -117,6 +125,13 @@ impl HudText {
         }
         if argon {
             self.score.update(stats.score, || stats.score.to_string());
+            let digits = match view.settings.play.layout(false) {
+                Hud::Stable => 8,
+                _ => 7,
+            };
+            self.padded.update(stats.score * 10 + digits, || {
+                format!("{:0digits$}", stats.score, digits = digits as usize)
+            });
             for (label, count) in
                 self.judgments
                     .iter_mut()
@@ -146,6 +161,49 @@ struct Frame<'a> {
     animation: &'a LegacyAnimation,
     text: &'a HudText,
     opacity: f32,
+    layout: Hud,
+    extras: Option<&'a extras::Extras>,
+    /// Everything shows, to be arranged.
+    editing: bool,
+}
+
+/// The place of a part once the player moved it, on top of what the skin
+/// says. Also its hit area before it turns.
+fn arranged(
+    edit: Edit,
+    geometry: Geometry,
+    hit: Rect,
+    screen: Rect,
+    sets: &InterfaceSettings,
+    slot: Slot,
+) -> (Edit, arrange::Seen, [u8; 3]) {
+    let still = |edit: Edit| {
+        geometry.rect(
+            Edit {
+                rotation: 0.,
+                ..edit
+            },
+            hit,
+        )
+    };
+    let place = sets.placement(slot);
+    let base = still(edit);
+    let rect = crate::song_select::placed(screen, base, Align2::CENTER_CENTER, sets, slot);
+    let mut next = edit;
+    next.scale = next.scale.map(|v| v * place.scale);
+    let moved = (rect.center() - still(next).center()) / geometry.unit;
+    if rect != base {
+        next.position = (Vec2::from(next.position) + moved).into();
+    }
+    next.rotation += place.rotation;
+    next.opacity *= place.opacity;
+    next.visible &= place.visible;
+    let seen = arrange::Seen {
+        slot,
+        rect,
+        shown: next.visible,
+    };
+    (next, seen, place.tint.unwrap_or([255; 3]))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -159,6 +217,7 @@ pub(super) fn hud<'a>(
     text: &'a mut HudText,
     layout: Option<&'a HudLayout>,
     pieces: &'a PieceSkins,
+    extras: Option<&'a extras::Extras>,
     mut items: Option<&mut Vec<Item>>,
 ) {
     if !screen.is_positive() {
@@ -166,12 +225,13 @@ pub(super) fn hud<'a>(
     }
     // Imported nodes may use either skin independently of the base skin.
     let mixed = layout.is_some_and(|layout| !layout.nodes.is_empty());
-    text.update(
-        view,
-        animation.shown,
-        skin.active || mixed,
-        !skin.active || mixed,
-    );
+    let ctx = painter.ctx();
+    let settings = view.settings;
+    let arrangement = settings.play.layout(skin.active);
+    let skinned = arrangement == Hud::Skin;
+    let watched = arrange::watched(ctx);
+    // The keys of a skin and its judgements are drawn by both.
+    text.update(view, animation.shown, skinned || mixed, true);
     let frame = Frame {
         text,
         painter,
@@ -181,13 +241,41 @@ pub(super) fn hud<'a>(
         view,
         animation,
         opacity: 1.,
+        layout: arrangement,
+        extras,
+        editing: items.is_some() || watched,
     };
+    let shown = |kind: HudKind| match kind {
+        Replay => view.replay,
+        Pace => settings.play.pace == Pace::Always && frame.knows(kind),
+        _ => {
+            let element = kind.element();
+            element.is_some_and(|e| settings.hud_shows(arrangement, e)) && frame.knows(kind)
+        }
+    };
+    let sets = &settings.interface;
+    // Only a set of the player has an order of its own.
+    let ranks = sets.editable().then(|| {
+        let base = defaults(settings.progress_above_skin).iter().copied();
+        let more = places::ALL.into_iter();
+        let all: Vec<_> = if skinned {
+            let more = more.filter(|k| !defaults(true).contains(k));
+            base.chain(more).collect()
+        } else {
+            more.collect()
+        };
+        let slot = |kind: HudKind| kind.element().map(|e| Slot::Hud(arrangement, e));
+        let usual: Vec<_> = all.into_iter().filter_map(slot).collect();
+        let order = sets.order(&usual);
+        (order != usual).then_some(order)
+    });
+    let ranks = ranks.flatten();
     // Default and imported layers already arrive in paint order. Only native
     // order overrides require buffering. A normal frame owns no editor strings.
     let edits = layout
         .map(|layout| &layout.edits)
         .filter(|edits| !edits.is_empty());
-    let reorder = edits.is_some_and(|e| e.overrides_order());
+    let reorder = ranks.is_some() || edits.is_some_and(|e| e.overrides_order());
     let mut pending = Vec::new();
     let mut order = 0;
     let mut submit = |mut part: Part<'a>| {
@@ -196,11 +284,26 @@ pub(super) fn hud<'a>(
         if part.kind == Replay && !view.replay {
             return;
         }
-        let edit = edits.map_or(part.geometry.initial, |e| e.get(part.id, part.geometry));
+        let mut edit = edits.map_or(part.geometry.initial, |e| e.get(part.id, part.geometry));
+        let mut tint = [255; 3];
+        let own = part.id == part.kind.id();
+        if let Some(element) = part.kind.element().filter(|_| own) {
+            let slot = Slot::Hud(arrangement, element);
+            let (hit, _) = part.hit_regions(&frame);
+            let seen;
+            (edit, seen, tint) = arranged(edit, part.geometry, hit, screen, sets, slot);
+            if watched {
+                arrange::note(ctx, seen);
+            }
+            let rank = ranks
+                .as_ref()
+                .and_then(|all| all.iter().position(|s| *s == slot));
+            edit.order = rank.map_or(edit.order, |rank| rank as i32);
+        }
         if reorder {
-            pending.push((edit, part));
+            pending.push((edit, tint, part));
         } else {
-            part.paint(&frame, edit, items.as_deref_mut());
+            part.paint(&frame, edit, tint, items.as_deref_mut());
         }
     };
     // HUDOverlay draws shared components, ruleset components, then the
@@ -208,48 +311,53 @@ pub(super) fn hud<'a>(
     let nodes = layout.map_or(&[][..], |layout| layout.nodes.as_slice());
     let (back, front) = nodes.split_at(nodes.partition_point(|node| node.zone == HudZone::Shared));
     frame.nodes(back, pieces, &mut submit);
-    let mut inherited = defaults(skin.active, view.settings.progress_above_skin)
-        .iter()
-        .copied()
-        .filter(|&kind| inherited(kind, layout))
-        .peekable();
-    if inherited.peek().is_some() {
-        if skin.active {
-            frame.legacy_defaults(inherited, layout, &mut submit);
-        } else {
-            let argon = argon::Layout::new(screen, field);
-            for kind in inherited {
-                let mut rect = argon.region(kind, screen);
-                if kind == Replay {
-                    rect = Region::new(rect)
-                        .anchor(Align2::CENTER_CENTER, vec2(20., 3.4) * argon.scale)
-                        .rect;
-                }
-                let mut part = frame.inherited(kind, rect, argon.scale, Drawing::Argon);
-                // There for who asks: the results already count them.
-                part.geometry.initial.visible = kind != Judgments;
+    let places = Places::new(arrangement, screen, field, shown);
+    if skinned {
+        let mut order = defaults(settings.progress_above_skin)
+            .iter()
+            .copied()
+            .filter(|&kind| inherited(kind, layout))
+            .peekable();
+        if order.peek().is_some() {
+            frame.legacy_defaults(order, layout, &mut |mut part| {
+                part.geometry.initial.visible &= shown(part.kind);
                 submit(part);
-            }
+            });
         }
     }
-    if view.settings.show_keys && !nodes.iter().any(|n| n.kind == Keys) {
-        let s = legacy_scale(screen);
-        let (size, unit, drawing) = frame.measure(Keys, s);
-        let rect = Rect::from_center_size(
-            screen.right_center() - vec2(size.x * 0.5 + 12. * s, 0.),
-            size,
-        );
-        submit(frame.inherited(Keys, rect, unit, drawing));
+    let imported = |kind| nodes.iter().any(|node| node.kind == kind);
+    for kind in places::ALL {
+        if skinned && defaults(true).contains(&kind) || imported(kind) {
+            continue;
+        }
+        // The design of a skin may own the counters, not what is around them.
+        if !skinned && defaults(true).contains(&kind) && !inherited(kind, layout) {
+            continue;
+        }
+        let mut part = if skinned && kind == Keys {
+            let s = legacy_scale(screen);
+            let (size, unit, drawing) = frame.measure(Keys, s);
+            let rect = Rect::from_center_size(
+                screen.right_center() - vec2(size.x * 0.5 + 12. * s, 0.),
+                size,
+            );
+            frame.inherited(Keys, rect, unit, drawing)
+        } else {
+            frame.inherited(kind, places.of(kind), places.u, Drawing::Ritsu)
+        };
+        part.geometry.initial.visible = shown(kind);
+        submit(part);
     }
     frame.nodes(front, pieces, &mut submit);
-    pending.sort_by_key(|(edit, _)| edit.order);
-    for (edit, part) in pending {
-        part.paint(&frame, edit, items.as_deref_mut());
+    pending.sort_by_key(|(edit, ..)| edit.order);
+    for (edit, tint, part) in pending {
+        part.paint(&frame, edit, tint, items.as_deref_mut());
     }
 }
 
 enum Drawing {
-    Argon,
+    /// The counters of Ritsu, in the layout of the player.
+    Ritsu,
     Legacy,
     Number(legacy::Number, Vec2),
     Rank(&'static str, &'static str),
@@ -266,7 +374,7 @@ struct Part<'a> {
 }
 
 impl Part<'_> {
-    fn paint(&self, frame: &Frame<'_>, edit: Edit, items: Option<&mut Vec<Item>>) {
+    fn paint(&self, frame: &Frame<'_>, edit: Edit, tint: [u8; 3], items: Option<&mut Vec<Item>>) {
         let geometry = self.geometry;
         let rect = geometry.base;
         if let Some(items) = items {
@@ -304,18 +412,22 @@ impl Part<'_> {
             && edit.anchor == initial.anchor
             && edit.scale == [1., 1.]
             && edit.rotation == 0.
+            && tint == [255; 3]
         {
             painter
         } else {
             let (sin, cos) = edit.rotation.to_radians().sin_cos();
-            transformed = painter.transformed(
+            transformed = painter.transformed_tinted(
                 geometry.transform(edit, Pos2::ZERO),
                 vec2(cos, sin) * edit.scale[0],
                 vec2(-sin, cos) * edit.scale[1],
+                1.,
+                tint,
             );
             // The default Argon plates bleed beyond the screen. Once a
             // counter is moved, its original local box must still crop it.
-            if matches!(self.drawing, Drawing::Argon)
+            if matches!(self.drawing, Drawing::Ritsu)
+                && frame.layout == Hud::Lazer
                 && matches!(self.kind, Score | Accuracy | Combo)
             {
                 clipped = transformed.with_clip_rect(rect);
@@ -334,17 +446,9 @@ impl Part<'_> {
         match &self.drawing {
             Drawing::Number(number, margin) => number.draw(&frame, rect.min + *margin),
             Drawing::Legacy => legacy::draw(&frame, self.kind, rect, s),
-            Drawing::Argon => argon::draw(
-                painter,
-                frame.view,
-                frame.text,
-                self.kind,
-                Region::new(rect),
-                s,
-                opacity,
-            ),
+            Drawing::Ritsu => argon::draw(&frame, self.kind, Region::new(rect), s),
             Drawing::Keys if self.skin.active => legacy::keys(&frame, rect, s),
-            Drawing::Keys => keys(painter, rect, frame.view.keys, s),
+            Drawing::Keys => stats::keys(&frame, rect, rect.width() / 28., false),
             Drawing::Rank(rank, name) => {
                 if self.skin.active
                     && self
@@ -381,7 +485,7 @@ impl Part<'_> {
                     rect
                 }
             }
-            (Drawing::Argon, Timing) => {
+            (Drawing::Ritsu, Timing) if rect.height() > rect.width() * 0.1 => {
                 let size = vec2(3.6 * s, rect.height());
                 return (
                     Rect::from_min_size(rect.min, size),
@@ -397,6 +501,23 @@ impl Part<'_> {
     }
 }
 impl<'a> Frame<'a> {
+    /// Whether there is something to say.
+    fn knows(&self, kind: HudKind) -> bool {
+        if self.editing {
+            return true;
+        }
+        let insight = self.extras.and_then(|e| e.run.song.insight.as_ref());
+        match kind {
+            Pp => self.extras.is_some_and(|e| e.live.pp.is_some()),
+            Stars => self.extras.is_some_and(|e| e.live.stars.is_some()),
+            Pace => self.extras.is_some_and(|e| e.live.ahead.is_some()),
+            PpTable => insight.is_some_and(|i| i.pp.is_some()),
+            Bpm => insight.is_some(),
+            Board => self.extras.is_some() && !self.view.replay,
+            Mods => !self.view.config.codes().is_empty(),
+            _ => true,
+        }
+    }
     fn inherited(&self, kind: HudKind, base: Rect, scale: f32, drawing: Drawing) -> Part<'a> {
         let geometry = Geometry::new(base, self.screen, legacy_scale(self.screen));
         Part {
@@ -588,13 +709,8 @@ impl<'a> Frame<'a> {
                 (size * s, s, Drawing::Keys)
             }
             _ if !self.skin.active || kind == Judgments => {
-                let layout = argon::Layout::new(self.screen, self.field);
-                let size = if kind == Replay {
-                    vec2(20., 3.4) * layout.scale
-                } else {
-                    layout.region(kind, self.screen).size()
-                };
-                (size, layout.scale, Drawing::Argon)
+                let places = Places::new(Hud::Lazer, self.screen, self.field, |_| true);
+                (places.of(kind).size(), places.u, Drawing::Ritsu)
             }
             Score | Accuracy | Combo => {
                 let number = legacy::Number::measure(self, kind, s);
@@ -640,18 +756,6 @@ fn grade(accuracy: f32, misses: u32, failed: bool) -> &'static str {
     ritsu_contracts::profiles::grade(accuracy.into(), misses, failed)
 }
 
-fn keys(p: &Painter, rect: Rect, pressed: u8, s: f32) {
-    let cells = Region::new(rect).row(3. * s, [Fr(1.); 4]);
-    for (i, (cell, label)) in cells.into_iter().zip(["K1", "K2", "M1", "M2"]).enumerate() {
-        let active = pressed & (1 << i) != 0;
-        Panel::new(if active { PINK } else { CONTROL })
-            .rounded(4. * s)
-            .paint(p, cell);
-        Text::new(16. * s, if active { BACKGROUND } else { WHITE })
-            .mono()
-            .paint(p, cell, Align2::CENTER_CENTER, label);
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::argon::Layout;
@@ -661,11 +765,10 @@ mod tests {
     #[test]
     fn progress_order_respects_artwork_preference() {
         for above in [true, false] {
-            let order = defaults(true, above);
+            let order = defaults(above);
             let index = |kind| order.iter().position(|&k| k == kind).unwrap();
             assert_eq!(index(Progress) > index(Health), above);
             assert_eq!(order.iter().filter(|&&kind| kind == Progress).count(), 1);
-            assert_eq!(defaults(false, above), ARGON);
         }
     }
 
@@ -749,21 +852,12 @@ mod tests {
             let screen = Rect::from_min_size(Pos2::new(17., 29.), size);
             let field = field(screen);
             let hud = Layout::new(screen, field);
-            for area in [
-                hud.score,
-                hud.replay,
-                hud.accuracy,
-                hud.combo,
-                hud.progress,
-                hud.judgments,
-            ] {
+            for area in [hud.score, hud.replay, hud.accuracy, hud.combo, hud.progress] {
                 assert!(screen.expand(0.01).contains_rect(area.rect));
                 assert!(!field.intersects(area.rect), "{size:?} {area:?} {field:?}");
             }
-            for side in [hud.combo, hud.judgments] {
-                assert!(side.rect.is_positive() && !side.rect.intersects(hud.progress.rect));
-            }
-            assert!(!hud.combo.rect.intersects(hud.judgments.rect));
+            let combo = hud.combo.rect;
+            assert!(combo.is_positive() && !combo.intersects(hud.progress.rect));
         }
     }
 }

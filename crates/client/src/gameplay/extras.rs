@@ -1,9 +1,8 @@
-//! What the 4.0 HUD says around the counters of the skin: the scores to pass,
-//! the pp so far, the mods, and the break. Drawn under the cursor.
+//! What is known around a play, and what a break says of it. The HUD places
+//! the rest. Drawn under the cursor.
 //! BreakOverlay and GameplayLeaderboard (ppy, MIT).
 use super::{Painter, WHITE, alpha};
 use crate::{
-    chips::Chips,
     map_panel::grade_pill,
     song_select::modern::{
         graph::Graph,
@@ -14,7 +13,7 @@ use egui::{Align2, Color32, Context, Id, Mesh, Pos2, Rect, Shape, Stroke, pos2, 
 use ritsu_contracts::{
     GameplaySnapshot,
     profiles::grade,
-    run::{Board, Live, Pace, Run},
+    run::{Board, Hud, Live, Pace, Run},
 };
 use ritsu_framework::ui::{Grid, Label, Panel, Region, colors::*, motion};
 use ritsu_lang::tr;
@@ -108,8 +107,6 @@ pub(crate) struct Extras {
     pub live: Live,
     /// The place to take back after a pause.
     pub back: Option<Back>,
-    /// The counters of a skin replace the pp.
-    pub skinned: bool,
 }
 
 struct Row<'a> {
@@ -169,57 +166,28 @@ pub(crate) fn signed(value: i64) -> (String, Color32) {
 }
 
 impl Extras {
-    pub fn draw(&self, ctx: &Context, painter: &Painter, screen: Rect, view: &GameplaySnapshot) {
+    /// The play has not begun, it rests, or a menu covers it.
+    pub fn calm(&self, view: &GameplaySnapshot) -> bool {
+        view.time_ms < view.first_hit_ms - 1000. || view.break_progress > 0. || self.covered
+    }
+    /// `skinned`: the skin has counters of its own.
+    pub fn draw(
+        &self,
+        ctx: &Context,
+        painter: &Painter,
+        screen: Rect,
+        view: &GameplaySnapshot,
+        skinned: bool,
+    ) {
         let u = Grid::new(screen).unit;
-        let look = view.settings.play;
         let rest = if self.covered {
             0.
         } else {
             view.break_progress
         };
-        if !self.skinned && view.health < 0.2 && !view.failed {
+        let skinned = view.settings.play.layout(skinned) == Hud::Skin;
+        if !skinned && view.health < 0.2 && !view.failed {
             edges(painter, screen, (0.2 - view.health) / 0.2);
-        }
-        if look.board != Board::Hidden && !view.replay {
-            let before = view.time_ms < view.first_hit_ms - 1000.;
-            let calm = before || view.break_progress > 0. || self.covered;
-            // Open, it never covers the notes of a narrow window.
-            let field = crate::game_field(screen, view.settings);
-            let room = field.left() - screen.left() >= (5.1 + 31.6) * u;
-            let open = calm || look.board == Board::Full && room;
-            let open = motion::toggle(ctx, Id::new("play-board"), open, 0.3);
-            self.board(ctx, painter, screen, u, view, open);
-        }
-        let mut right = screen.top() + 13.6 * u;
-        if !self.skinned {
-            if let Some(pp) = self.live.pp {
-                self.pp(painter, screen, u, pp);
-                right = screen.top() + 15.6 * u;
-            }
-            if let (Pace::Always, Some(ahead)) = (look.pace, self.live.ahead) {
-                let (text, ink) = signed(ahead);
-                let at = pos2(screen.left() + 35.2 * u, screen.top() + 14.4 * u);
-                let shadow = (vec2(0., 0.2 * u), Color32::from_black_alpha(130));
-                let label = Label::new(1.25 * u, LABEL).weight(700);
-                label.at(painter, at, Align2::RIGHT_CENTER, tr("play.pace"));
-                Label::new(2.2 * u, ink)
-                    .bold()
-                    .tabular()
-                    .shadow(shadow.0, shadow.1)
-                    .at(painter, at + vec2(0., 2. * u), Align2::RIGHT_CENTER, &text);
-            }
-        }
-        // They leave once the play has begun, and come back in breaks.
-        let since = ((view.first_hit_ms + 2600. - view.time_ms) / 650.).clamp(0., 1.) as f32;
-        let shown = since.max(rest);
-        let codes = view.config.codes();
-        if shown > 0. && !codes.is_empty() && !self.skinned {
-            let codes: Vec<String> = codes.into_iter().map(Into::into).collect();
-            let chips = Chips::new(ctx, u, &codes, 40. * u, 8);
-            let mut p = egui::Painter::clone(painter);
-            p.multiply_opacity(shown);
-            let left = screen.right() - 2.8 * u - chips.width(ctx);
-            chips.paint(&p, left, right + u);
         }
         if rest > 0. {
             self.rest(painter, screen, u, view, rest);
@@ -231,37 +199,29 @@ impl Extras {
         }
     }
 
-    fn pp(&self, p: &Painter, screen: Rect, u: f32, pp: f64) {
-        let label = Label::new(3.6 * u, WHITE)
-            .bold()
-            .tabular()
-            .shadow(vec2(0., 0.2 * u), Color32::from_black_alpha(130));
-        let at = pos2(screen.right() - 2.8 * u, screen.top() + 12.7 * u);
-        let text = format!("{pp:.0}");
-        let number = label.at(p, at, Align2::RIGHT_CENTER, &text);
-        let small = Label::new(1.25 * u, LABEL).weight(700);
-        let at = pos2(number.left().min(number.right() - 1.8 * u), at.y - 2.4 * u);
-        small.at(p, at, Align2::LEFT_CENTER, "PP");
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn board(
+    /// The scores to pass, from the top left of `area`.
+    pub fn board(
         &self,
-        ctx: &Context,
         p: &Painter,
+        area: Rect,
         screen: Rect,
         u: f32,
         view: &GameplaySnapshot,
-        open: f32,
+        editing: bool,
     ) {
+        let ctx = p.ctx();
+        // Open, it never covers the notes of a narrow window.
+        let field = crate::game_field(screen, view.settings);
+        let room = field.left() >= area.left() + 31.6 * u || area.left() > field.center().x;
+        let full = view.settings.play.board == Board::Full && room;
+        let open = editing || full || self.calm(view);
+        let open = motion::toggle(ctx, Id::new("play-board"), open, 0.3);
         let rows = ranked(&self.run, view);
         if rows.len() < 2 {
             return;
         }
-        // Never over the notes of a narrow window.
-        let field = crate::game_field(screen, view.settings);
-        let left = screen.left() + 5.1 * u;
-        if field.left() - left < 10. * u && open < 1. {
+        let left = area.left();
+        if left < field.center().x && field.left() - left < 10. * u && open < 1. {
             return;
         }
         let pitch = (4.62 + 0.2 * open) * u;
@@ -275,10 +235,8 @@ impl Extras {
             } else {
                 8.4 + 21.3 * open
             };
-            let area = Rect::from_min_size(
-                pos2(left, screen.top() + 18. * u + y * pitch),
-                vec2(width, 4.55) * u,
-            );
+            let area =
+                Rect::from_min_size(pos2(left, area.top() + y * pitch), vec2(width, 4.55) * u);
             let face = if own {
                 MINE
             } else {
@@ -588,7 +546,6 @@ mod tests {
             skip: None,
             back: None,
             covered: false,
-            skinned: false,
         };
         let mut all = vec![];
         for _ in 0..2 {
@@ -598,8 +555,11 @@ mod tests {
             };
             let _ = ctx.run(input, |ctx| {
                 motion::set_reduced(ctx, true);
-                let p = Painter::new(ctx.layer_painter(egui::LayerId::background()));
-                extras.draw(ctx, &p, ctx.screen_rect(), &view);
+                let game = super::super::Gameplay {
+                    extras: Some(extras.clone()),
+                    ..Default::default()
+                };
+                game.draw_view(ctx, &mut Default::default(), ctx.screen_rect(), &view);
             });
             all = ritsu_framework::ui::painted(&ctx);
         }
@@ -643,6 +603,7 @@ mod tests {
         let mut settings = Settings::default();
         let live = Live {
             pp: Some(46.4),
+            stars: None,
             ahead: Some(-1234),
         };
         let all = texts(&settings, live, 200, 5000., 1.);
@@ -652,6 +613,7 @@ mod tests {
         // Out of a break, the comparison waits.
         let playing = texts(&settings, live, 200, 9500., 0.);
         assert!(!playing.contains(&"−1,234".into()));
+        assert!(playing.contains(&"46".into()));
         let unknown = texts(&settings, Live::default(), 200, 5000., 1.);
         assert!(!unknown.contains(&"Against your best".into()));
         assert!(!unknown.contains(&"PP".into()));

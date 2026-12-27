@@ -333,6 +333,9 @@ impl Skin {
         if enabled && let Some([r, g, b]) = map {
             return (Some(Color32::from_rgb(r, g, b)), Provider::Beatmap);
         }
+        if let Some(combos) = self.look.combos.as_ref().filter(|all| !all.is_empty()) {
+            return (Some(combos[index % combos.len()].flat()), Provider::Draft);
+        }
         if self.combos.is_empty() {
             return (None, Provider::Builtin);
         }
@@ -412,6 +415,7 @@ impl Skin {
             score_prefix: "score".into(),
             combo_prefix: "score".into(),
             animation_fps: 60.,
+            bpm: 120.,
             ..Default::default()
         };
         skin.report.family = if path.is_some() { "Legacy" } else { "Argon" }.into();

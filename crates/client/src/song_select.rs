@@ -10,7 +10,7 @@ pub(crate) mod tests;
 use crate::presentation::{lazer, stable as classic};
 use crate::select_skin::Part;
 use controls::Icon;
-pub(crate) use geometry::{frames, mods_area, narrow, placed, unit};
+pub(crate) use geometry::{frames, narrow, placed, unit};
 use ritsu_contracts::interface::{Preset, Slot};
 use ritsu_framework::ui::cue::{self, Cue};
 /// Height of the beatmap's information with its graph, in units.
@@ -165,529 +165,516 @@ impl Client {
         let standard = self.mode.ruleset == Ruleset::Osu;
         // A panel of the bar takes the pointer and the keys, but darkens nothing.
         let blocked = covered || topbar::is_open(ctx);
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                let r = ui.max_rect();
-                backdrop(ui.painter(), r);
-                let settings = &view.settings.interface;
-                let kind = lazer::Type::new(ctx);
-                self.heading.draw_selection_cover(
-                    ui,
+        crate::page(ctx, |ui| {
+            let r = ui.max_rect();
+            backdrop(ui.painter(), r);
+            let settings = &view.settings.interface;
+            let kind = lazer::Type::new(ctx);
+            self.heading.draw_selection_cover(
+                ui,
+                r,
+                view.settings.select_blur,
+                view.settings.menu_moves(),
+                true,
+            );
+            classic::motion::begin(ctx, view.settings.menu_moves());
+            let age = classic::motion::age(
+                ctx,
+                ui.id().with("stable-return"),
+                egui::Id::new("stable"),
+                0.3,
+            );
+            ui.multiply_opacity(ritsu_framework::ui::motion::out_quint(age / 0.3).max(0.001));
+            if covered {
+                crate::arrange::rest(ui);
+            }
+            let visible = |slot| settings.placement(slot).visible;
+            let top = topbar::selection_height(ctx, settings.placement(Slot::TopBar));
+            let areas = frames(r, top, settings, OPEN);
+            arrange::note_all(ctx, settings, &areas);
+            let [
+                (_, search),
+                (_, list),
+                (_, info),
+                (_, ranking),
+                (_, mods),
+                (_, footer),
+                (_, back),
+                (_, play),
+            ] = areas;
+            // Artwork of the whole screen, in the unscaled unit of its slots.
+            let unit = info.width() / 640. / settings.placement(Slot::Info).scale;
+            let r = geometry::canvas(r, settings.preset());
+            // In the stacked layout the header and footer use native controls.
+            // A full-screen 16:9 sprite would cover those controls.
+            let chrome = (r.aspect_ratio() >= 1.14).then(|| {
+                let art = self.game.skin.selection(settings.skin_priority());
+                classic::Chrome::load(ctx, art)
+            });
+            if let Some(chrome) = &chrome
+                && (visible(Slot::Search) || visible(Slot::Info))
+            {
+                chrome.top(
+                    &ui.painter().with_clip_rect(r.intersect(ui.clip_rect())),
                     r,
-                    view.settings.select_blur,
-                    view.settings.menu_moves(),
-                    true,
+                    r.top() + top,
+                    unit,
+                    self.search_index.tab(),
                 );
-                classic::motion::begin(ctx, view.settings.menu_moves());
-                let age = classic::motion::age(
-                    ctx,
-                    ui.id().with("stable-return"),
-                    egui::Id::new("stable"),
-                    0.3,
-                );
-                ui.multiply_opacity(ritsu_framework::ui::motion::out_quint(age / 0.3).max(0.001));
-                if covered {
-                    ui.disable();
+            }
+            let changed = if visible(Slot::Search) {
+                let mut header = region(ui, "filters", search);
+                self.search_index.header(
+                    &mut header,
+                    &mut self.search,
+                    view.maps,
+                    view.library_revision,
+                    chrome.as_ref(),
+                )
+            } else {
+                self.search_index
+                    .update(view.maps, view.library_revision, &self.search)
+            };
+            let keys = !blocked
+                && !ctx.wants_keyboard_input()
+                && !view.lazer_busy
+                && !ctx.memory(|m| m.any_popup_open());
+            let ready = self.search_index.position(view.selected).is_some() && !view.lazer_busy;
+            let reveal = changed || self.song.last != Some(view.selected);
+            self.song.last = Some(view.selected);
+            self.song.empty = self.search_index.matches.is_empty();
+            // A zero-size list still handles navigation through the same index.
+            let list = if visible(Slot::List) {
+                list
+            } else {
+                Rect::from_min_size(list.min, egui::Vec2::ZERO)
+            };
+            // The list scrolls. Everywhere else, the wheel is for the volume.
+            let aside = ctx
+                .input(|i| i.pointer.hover_pos())
+                .is_some_and(|p| !list.contains(p));
+            if aside
+                && !blocked
+                && !self.over_queue(ctx)
+                && !ctx.memory(|m| m.any_popup_open())
+                && crate::wheel_now(ctx).is_none()
+            {
+                crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
+            }
+            let mut child = region(ui, "songs", list);
+            if view.lazer_busy {
+                child.disable();
+            }
+            *action = self.song.carousel.show(
+                &mut child,
+                view,
+                &self.search_index,
+                reveal,
+                keys,
+                &mut self.game.skin,
+                self.heading
+                    .cover(0.)
+                    .map(|(_, texture)| lazer::Cover::of(&texture)),
+                &Extras {
+                    grades: &Default::default(),
+                    mode: self.mode.ruleset,
+                    u: 1.,
+                },
+            );
+            if let Some(chrome) = &chrome
+                && visible(Slot::Search)
+                && visible(Slot::List)
+            {
+                chrome.search_edge(ui.painter(), r, r.top() + top, unit);
+            }
+            let s = info.width() / 640.;
+            if view.maps.is_empty() || view.lazer_busy {
+                if visible(Slot::Info) {
+                    empty_library(&mut region(ui, "song", info), view);
                 }
-                let visible = |slot| settings.placement(slot).visible;
-                let top = topbar::selection_height(ctx, settings.placement(Slot::TopBar));
-                let [
-                    (_, search),
-                    (_, list),
-                    (_, info),
-                    (_, ranking),
-                    (_, mods),
-                    (_, footer),
-                    (_, back),
-                    (_, play),
-                ] = frames(r, top, settings, OPEN);
-                // Artwork of the whole screen, in the unscaled unit of its slots.
-                let unit = info.width() / 640. / settings.placement(Slot::Info).scale;
-                let r = geometry::canvas(r, settings.preset());
-                // In the stacked layout the header and footer use native controls.
-                // A full-screen 16:9 sprite would cover those controls.
-                let chrome = (r.aspect_ratio() >= 1.14).then(|| {
-                    let art = self.game.skin.selection(settings.skin_priority());
-                    classic::Chrome::load(ctx, art)
-                });
-                if let Some(chrome) = &chrome
-                    && (visible(Slot::Search) || visible(Slot::Info))
-                {
-                    chrome.top(
-                        &ui.painter().with_clip_rect(r.intersect(ui.clip_rect())),
-                        r,
-                        r.top() + top,
-                        unit,
-                        self.search_index.tab(),
+            } else if ready {
+                if visible(Slot::Info) {
+                    self.metadata(&mut region(ui, "song", info), view, action, s);
+                }
+                if standard && visible(Slot::Ranking) {
+                    self.ranking(
+                        &mut region(ui, "ranking", ranking),
+                        view,
+                        action,
+                        chrome.as_ref().is_some_and(classic::Chrome::baked_tabs),
                     );
                 }
-                let changed = if visible(Slot::Search) {
-                    let mut header = region(ui, "filters", search);
-                    self.search_index.header(
-                        &mut header,
-                        &mut self.search,
-                        view.maps,
-                        view.library_revision,
-                        chrome.as_ref(),
+            } else if let Some(first) = self.search_index.matches.first() {
+                if !blocked && matches!(action, Action::None) {
+                    *action = Action::Select(*first);
+                }
+            } else if visible(Slot::Info) {
+                text(
+                    &ui.painter().with_clip_rect(info.intersect(ui.clip_rect())),
+                    info.center(),
+                    Align2::CENTER_CENTER,
+                    "No matching beatmaps",
+                    20. * s,
+                    TEXT,
+                );
+            }
+            if !standard && visible(Slot::Ranking) {
+                let mut panel = region(ui, "mode-controls", ranking);
+                if view.lazer_busy {
+                    panel.disable();
+                } else if covered {
+                    crate::arrange::rest(&mut panel);
+                }
+                if self.mode.strip(
+                    &mut panel,
+                    &mut self.search_index.mode_filter,
+                    view.maps.get(view.selected).filter(|_| ready),
+                    action,
+                ) {
+                    self.song.modes = true;
+                }
+            }
+            let f = footer.height() / 76.;
+            if visible(Slot::Footer) {
+                if let Some(chrome) = &chrome {
+                    chrome.footer(
+                        &ui.painter().with_clip_rect(r.intersect(ui.clip_rect())),
+                        r,
+                        footer,
+                        unit,
+                    );
+                } else {
+                    ui.painter().rect_filled(
+                        footer.with_min_y(footer.top() + 10. * f),
+                        0.,
+                        Color32::from_black_alpha(94),
+                    );
+                }
+            }
+            let composite = chrome.as_ref().is_some_and(classic::Chrome::composite)
+                && r.width() >= r.height() * 1.14;
+            if visible(Slot::Back) {
+                let image = chrome.as_ref().and_then(|c| c.back.as_ref()).filter(|img| {
+                    img.size.x > 2. && img.size.y > 2. && r.width() >= r.height() * 1.14
+                });
+                let back = if let Some(img) = image {
+                    let size = img.size * f.min(272. * f / img.size.x).min(110. * f / img.size.y);
+                    Rect::from_min_size(back.left_bottom() + vec2(-14. * f, 16. * f - size.y), size)
+                } else {
+                    back
+                };
+                let response =
+                    (!blocked).then(|| ui.interact(back, ui.id().with("back"), Sense::click()));
+                if let Some(img) = image {
+                    classic::image_back(ui, back, img, response.as_ref())
+                } else {
+                    classic::back(ui, &kind, back, response.as_ref());
+                }
+                if response.is_some_and(|r| r.clicked()) {
+                    self.home = true;
+                }
+            }
+            let bar = |index: usize| {
+                if r.width() >= r.height() * 1.14 {
+                    return geometry::stable_button(r, footer, unit, index);
+                }
+                Rect::from_min_size(
+                    egui::pos2(
+                        footer.left() + (296. + 110. * (index - 1) as f32) * f,
+                        footer.center().y - 28. * f,
+                    ),
+                    vec2(108., 56.) * f,
+                )
+            };
+            let active_mods = if standard { view.mods } else { self.mode.mods };
+            let mods_label = if !standard {
+                self.mode.label()
+            } else if view.mods == 0 && view.config.parameters.is_empty() {
+                "Mods".to_owned()
+            } else {
+                view.config.label()
+            };
+            let modules = [
+                (
+                    Icon::Compare,
+                    mods_label.as_str(),
+                    shortcuts::Command::Mods,
+                    LIME,
+                    !view.lazer_busy,
+                ),
+                (
+                    Icon::Reset,
+                    "Random",
+                    shortcuts::Command::Random,
+                    Color32::LIGHT_BLUE,
+                    !self.song.empty && !view.lazer_busy,
+                ),
+                (
+                    Icon::Settings,
+                    "Options",
+                    shortcuts::Command::MapOptions,
+                    Color32::from_rgb(161, 131, 255),
+                    true,
+                ),
+            ];
+            for (i, (icon, label, shortcut, color, enabled)) in modules.into_iter().enumerate() {
+                let key = shortcut.active(ctx).label();
+                let button = lazer::FooterButton {
+                    glyph: [
+                        lazer::Glyph::Mods,
+                        lazer::Glyph::Random,
+                        lazer::Glyph::Options,
+                    ][i],
+                    label,
+                    key: &key,
+                    active: i == 0 && active_mods != 0,
+                    enabled,
+                };
+                let module = chrome.as_ref().map(|chrome| classic::FooterButton {
+                    art: &chrome.buttons[i],
+                    icon,
+                    label,
+                    key: &key,
+                    color,
+                    active: i == 0 && active_mods != 0,
+                    enabled,
+                });
+                let (shown, area) = if i == 0 {
+                    (visible(Slot::Mods), mods)
+                } else {
+                    (visible(Slot::Footer), bar(i))
+                };
+                let clicked = shown
+                    && if let Some(module) = module {
+                        module.show(ui, &kind, area)
+                    } else {
+                        button.show(ui, &kind, area)
+                    };
+                let asked = i == 1 && std::mem::take(&mut self.song.random);
+                if !blocked && (clicked || enabled && (asked || keys && shortcut.pressed(ctx))) {
+                    match i {
+                        0 => self.song.mods_open = true,
+                        1 => {
+                            self.random_map(ctx, view, action);
+                        }
+                        _ => self.song.options = true,
+                    }
+                }
+            }
+            let art_rect = |x: f32, y: f32, w: f32, h: f32| {
+                Rect::from_min_size(
+                    r.left_bottom() + vec2(geometry::mode_x(r, unit) + x, y - 768.) * unit,
+                    vec2(w, h) * unit,
+                )
+            };
+            let artwork = chrome.as_ref().and_then(|c| c.footer_art(r, unit));
+            let two_rows = artwork.is_some_and(|(image, _)| image.two_rows);
+            if visible(Slot::Footer)
+                && let Some(chrome) = &chrome
+            {
+                let art = &chrome.mode_button;
+                let mode_clicked = if !composite || art.base.is_some() || art.hover.is_some() {
+                    let origin = footer.left_bottom() + vec2(geometry::mode_x(r, unit), -66.) * f;
+                    classic::FooterButton {
+                        art,
+                        icon: Icon::Circle,
+                        label: if standard {
+                            "Game mode"
+                        } else {
+                            self.mode.name()
+                        },
+                        key: "",
+                        color: LIME,
+                        active: false,
+                        enabled: true,
+                    }
+                    .show(
+                        ui,
+                        &kind,
+                        Rect::from_min_size(origin, vec2(92.16, 56.) * f),
                     )
                 } else {
-                    self.search_index
-                        .update(view.maps, view.library_revision, &self.search)
+                    composite
+                        && classic::hotspot(ui, art_rect(49., 675., 38., 48.), "Game mode", artwork)
                 };
-                let keys = !blocked
-                    && !ctx.wants_keyboard_input()
-                    && !view.lazer_busy
-                    && !ctx.memory(|m| m.any_popup_open());
-                let ready = self.search_index.position(view.selected).is_some() && !view.lazer_busy;
-                let reveal = changed || self.song.last != Some(view.selected);
-                self.song.last = Some(view.selected);
-                self.song.empty = self.search_index.matches.is_empty();
-                // A zero-size list still handles navigation through the same index.
-                let list = if visible(Slot::List) {
-                    list
-                } else {
-                    Rect::from_min_size(list.min, egui::Vec2::ZERO)
+                if standard && (art.base.is_some() || art.hover.is_some()) {
+                    chrome.ruleset_icon(
+                        ui.painter(),
+                        footer.left_bottom() + vec2(geometry::mode_x(r, unit), 0.) * f,
+                        f,
+                    );
+                }
+                if !standard && (composite || art.base.is_some() || art.hover.is_some()) {
+                    let badge = Rect::from_min_size(
+                        footer.left_bottom() + vec2(geometry::mode_x(r, unit), -46.) * f,
+                        vec2(92., 25.) * f,
+                    );
+                    ui.painter().rect_filled(badge, 4. * f, SURFACE);
+                    text(
+                        ui.painter(),
+                        badge.center(),
+                        Align2::CENTER_CENTER,
+                        self.mode.name(),
+                        14. * f,
+                        LIME,
+                    );
+                }
+                if mode_clicked && !blocked {
+                    self.song.modes = true;
+                }
+            }
+            if visible(Slot::Footer) {
+                use shortcuts::Command as Cmd;
+                let click = |cmd, name| {
+                    !blocked
+                        && composite
+                        && geometry::shortcut_area(cmd, two_rows).is_some_and(|[x, y, w, h]| {
+                            classic::hotspot(ui, art_rect(x, y, w, h), name, artwork)
+                        })
                 };
-                // The list scrolls. Everywhere else, the wheel is for the volume.
-                let aside = ctx
-                    .input(|i| i.pointer.hover_pos())
-                    .is_some_and(|p| !list.contains(p));
-                if aside
-                    && !blocked
-                    && !self.over_queue(ctx)
-                    && !ctx.memory(|m| m.any_popup_open())
-                    && crate::wheel_now(ctx).is_none()
-                {
-                    crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
-                }
-                let mut child = region(ui, "songs", list);
-                if view.lazer_busy {
-                    child.disable();
-                }
-                *action = self.song.carousel.show(
-                    &mut child,
-                    view,
-                    &self.search_index,
-                    reveal,
-                    keys,
-                    &mut self.game.skin,
-                    self.heading
-                        .cover(0.)
-                        .map(|(_, texture)| lazer::Cover::of(&texture)),
-                    &Extras {
-                        grades: &Default::default(),
-                        mode: self.mode.ruleset,
-                        u: 1.,
-                    },
-                );
-                if let Some(chrome) = &chrome
-                    && visible(Slot::Search)
-                    && visible(Slot::List)
-                {
-                    chrome.search_edge(ui.painter(), r, r.top() + top, unit);
-                }
-                let s = info.width() / 640.;
-                if view.maps.is_empty() || view.lazer_busy {
-                    if visible(Slot::Info) {
-                        empty_library(&mut region(ui, "song", info), view);
-                    }
-                } else if ready {
-                    if visible(Slot::Info) {
-                        self.metadata(&mut region(ui, "song", info), view, action, s);
-                    }
-                    if standard && visible(Slot::Ranking) {
-                        self.ranking(
-                            &mut region(ui, "ranking", ranking),
-                            view,
-                            action,
-                            chrome.as_ref().is_some_and(classic::Chrome::baked_tabs),
+                let time = ctx.input(|i| i.time);
+                if chrome.is_some() {
+                    let profile = if composite {
+                        art_rect(400., 664., 305., 104.)
+                    } else {
+                        art_rect(400., 700., 240., 58.)
+                    };
+                    let (x, y, width) = if two_rows {
+                        (156., 66., 112.)
+                    } else if composite {
+                        (86., 37., 143.)
+                    } else {
+                        (18., 29., 200.)
+                    };
+                    let label = profile.min + vec2(x, y) * unit;
+                    let ink = profile
+                        .with_min_x(label.x)
+                        .with_max_x(label.x + width * unit);
+                    if !composite {
+                        ui.painter().rect_filled(
+                            profile,
+                            6. * unit,
+                            Color32::from_black_alpha(135),
                         );
                     }
-                } else if let Some(first) = self.search_index.matches.first() {
-                    if !blocked && matches!(action, Action::None) {
-                        *action = Action::Select(*first);
-                    }
-                } else if visible(Slot::Info) {
                     text(
-                        &ui.painter().with_clip_rect(info.intersect(ui.clip_rect())),
-                        info.center(),
+                        &ui.painter().with_clip_rect(ink),
+                        label - vec2(0., 8. * unit),
+                        Align2::LEFT_CENTER,
+                        self.settings.host.local.profile_name(),
+                        17. * unit,
+                        TEXT,
+                    );
+                    let (pp, accuracy, _) = self.profile_summary();
+                    text(
+                        &ui.painter().with_clip_rect(ink),
+                        label + vec2(0., 10. * unit),
+                        Align2::LEFT_CENTER,
+                        format!("{pp:.0}pp · {accuracy:.2}%"),
+                        12. * unit,
+                        TEXT,
+                    );
+                    if !blocked && classic::hotspot(ui, profile, "Profile", artwork) {
+                        self.open_profile(None);
+                    }
+                }
+                if click(Cmd::Settings, "Settings") {
+                    self.open_settings(view.settings);
+                }
+                if !view.lazer_busy
+                    && (click(Cmd::PreviousRandom, "Previous random beatmap")
+                        || keys && Cmd::PreviousRandom.once(ctx))
+                {
+                    let previous = std::iter::from_fn(|| self.song.random_history.pop_front())
+                        .find(|&index| {
+                            index != view.selected && self.search_index.position(index).is_some()
+                        });
+                    if let Some(index) = previous {
+                        *action = Action::Select(index);
+                        cue::play(ctx, Cue::Random);
+                    } else {
+                        cue::play(ctx, Cue::Refused);
+                        self.song.notice = Some(("No previous random beatmap".into(), time + 2.));
+                    }
+                }
+                if click(Cmd::RefreshMaps, "Refresh library")
+                    || keys && Cmd::RefreshMaps.pressed(ctx)
+                {
+                    if view.lazer_linked.is_some() {
+                        *action = Action::RefreshLazer;
+                    } else {
+                        self.open_settings(view.settings);
+                        self.select_settings_category("library");
+                    }
+                }
+                if click(Cmd::LimitFrames, "Cycle frame limit")
+                    || keys && Cmd::LimitFrames.pressed(ctx)
+                {
+                    let mut prefs = view.settings.clone();
+                    let (vsync, fps) = match (prefs.vsync, prefs.fps) {
+                        (true, _) => (false, 240),
+                        (false, 240) => (false, 500),
+                        (false, 500) => (false, 1000),
+                        (false, 1000) => (false, 0),
+                        _ => (true, 0),
+                    };
+                    prefs.vsync = vsync;
+                    prefs.fps = fps;
+                    let msg = if vsync {
+                        "VSync".into()
+                    } else if fps == 0 {
+                        "Unlimited FPS".into()
+                    } else {
+                        format!("{fps} FPS")
+                    };
+                    self.song.notice = Some((msg, time + 2.));
+                    *action = Action::Settings(prefs);
+                }
+                if click(Cmd::ChatInfo, "Chat · offline") || keys && Cmd::ChatInfo.pressed(ctx) {
+                    self.song.notice =
+                        Some(("Chat is unavailable in offline mode".into(), time + 3.));
+                }
+                if let Some((msg, end)) = &self.song.notice
+                    && time < *end
+                {
+                    text(
+                        ui.painter(),
+                        r.center_bottom() - vec2(0., 135. * unit),
                         Align2::CENTER_CENTER,
-                        "No matching beatmaps",
-                        20. * s,
+                        msg,
+                        19. * unit,
                         TEXT,
                     );
                 }
-                if !standard && visible(Slot::Ranking) {
-                    let mut panel = region(ui, "mode-controls", ranking);
-                    if covered || view.lazer_busy {
-                        panel.disable();
-                    }
-                    if self.mode.strip(
-                        &mut panel,
-                        &mut self.search_index.mode_filter,
-                        view.maps.get(view.selected).filter(|_| ready),
-                        action,
-                    ) {
-                        self.song.modes = true;
-                    }
-                }
-                let f = footer.height() / 76.;
-                if visible(Slot::Footer) {
-                    if let Some(chrome) = &chrome {
-                        chrome.footer(
-                            &ui.painter().with_clip_rect(r.intersect(ui.clip_rect())),
-                            r,
-                            footer,
-                            unit,
-                        );
+            }
+            if visible(Slot::Play)
+                && if composite {
+                    let hit = if two_rows {
+                        art_rect(963., 553., 179., 122.)
                     } else {
-                        ui.painter().rect_filled(
-                            footer.with_min_y(footer.top() + 10. * f),
-                            0.,
-                            Color32::from_black_alpha(94),
-                        );
-                    }
-                }
-                let composite = chrome.as_ref().is_some_and(classic::Chrome::composite)
-                    && r.width() >= r.height() * 1.14;
-                if visible(Slot::Back) {
-                    let image = chrome.as_ref().and_then(|c| c.back.as_ref()).filter(|img| {
-                        img.size.x > 2. && img.size.y > 2. && r.width() >= r.height() * 1.14
-                    });
-                    let back = if let Some(img) = image {
-                        let size =
-                            img.size * f.min(272. * f / img.size.x).min(110. * f / img.size.y);
-                        Rect::from_min_size(
-                            back.left_bottom() + vec2(-14. * f, 16. * f - size.y),
-                            size,
-                        )
-                    } else {
-                        back
+                        art_rect(860., 558., 285., 151.)
                     };
-                    let response =
-                        (!blocked).then(|| ui.interact(back, ui.id().with("back"), Sense::click()));
-                    if let Some(img) = image {
-                        classic::image_back(ui, back, img, response.as_ref())
-                    } else {
-                        classic::back(ui, &kind, back, response.as_ref());
-                    }
-                    if response.is_some_and(|r| r.clicked()) {
-                        self.home = true;
-                    }
-                }
-                let bar = |index: usize| {
-                    if r.width() >= r.height() * 1.14 {
-                        return geometry::stable_button(r, footer, unit, index);
-                    }
-                    Rect::from_min_size(
-                        egui::pos2(
-                            footer.left() + (296. + 110. * (index - 1) as f32) * f,
-                            footer.center().y - 28. * f,
-                        ),
-                        vec2(108., 56.) * f,
-                    )
-                };
-                let active_mods = if standard { view.mods } else { self.mode.mods };
-                let mods_label = if !standard {
-                    self.mode.label()
-                } else if view.mods == 0 && view.config.parameters.is_empty() {
-                    "Mods".to_owned()
+                    let lower = art_rect(973., 709., 172., 59.);
+                    let clicked = classic::hotspot(ui, hit, "Play", artwork)
+                        | (!two_rows && classic::hotspot(ui, lower, "Start map", artwork));
+                    ready && !blocked && clicked
                 } else {
-                    view.config.label()
-                };
-                let modules = [
-                    (
-                        Icon::Compare,
-                        mods_label.as_str(),
-                        shortcuts::Command::Mods,
-                        LIME,
-                        !view.lazer_busy,
-                    ),
-                    (
-                        Icon::Reset,
-                        "Random",
-                        shortcuts::Command::Random,
-                        Color32::LIGHT_BLUE,
-                        !self.song.empty && !view.lazer_busy,
-                    ),
-                    (
-                        Icon::Settings,
-                        "Options",
-                        shortcuts::Command::MapOptions,
-                        Color32::from_rgb(161, 131, 255),
-                        true,
-                    ),
-                ];
-                for (i, (icon, label, shortcut, color, enabled)) in modules.into_iter().enumerate()
-                {
-                    let key = shortcut.active(ctx).label();
-                    let button = lazer::FooterButton {
-                        glyph: [
-                            lazer::Glyph::Mods,
-                            lazer::Glyph::Random,
-                            lazer::Glyph::Options,
-                        ][i],
-                        label,
-                        key: &key,
-                        active: i == 0 && active_mods != 0,
-                        enabled,
-                    };
-                    let module = chrome.as_ref().map(|chrome| classic::FooterButton {
-                        art: &chrome.buttons[i],
-                        icon,
-                        label,
-                        key: &key,
-                        color,
-                        active: i == 0 && active_mods != 0,
-                        enabled,
-                    });
-                    let (shown, area) = if i == 0 {
-                        (visible(Slot::Mods), mods)
-                    } else {
-                        (visible(Slot::Footer), bar(i))
-                    };
-                    let clicked = shown
-                        && if let Some(module) = module {
-                            module.show(ui, &kind, area)
-                        } else {
-                            button.show(ui, &kind, area)
-                        };
-                    let asked = i == 1 && std::mem::take(&mut self.song.random);
-                    if !blocked && (clicked || enabled && (asked || keys && shortcut.pressed(ctx)))
-                    {
-                        match i {
-                            0 => self.song.mods_open = true,
-                            1 => {
-                                self.random_map(ctx, view, action);
-                            }
-                            _ => self.song.options = true,
-                        }
-                    }
+                    self.menu.select_logo(ui, play, ready && !blocked)
                 }
-                let art_rect = |x: f32, y: f32, w: f32, h: f32| {
-                    Rect::from_min_size(
-                        r.left_bottom() + vec2(geometry::mode_x(r, unit) + x, y - 768.) * unit,
-                        vec2(w, h) * unit,
-                    )
-                };
-                let artwork = chrome.as_ref().and_then(|c| c.footer_art(r, unit));
-                let two_rows = artwork.is_some_and(|(image, _)| image.two_rows);
-                if visible(Slot::Footer)
-                    && let Some(chrome) = &chrome
-                {
-                    let art = &chrome.mode_button;
-                    let mode_clicked = if !composite || art.base.is_some() || art.hover.is_some() {
-                        let origin =
-                            footer.left_bottom() + vec2(geometry::mode_x(r, unit), -66.) * f;
-                        classic::FooterButton {
-                            art,
-                            icon: Icon::Circle,
-                            label: if standard {
-                                "Game mode"
-                            } else {
-                                self.mode.name()
-                            },
-                            key: "",
-                            color: LIME,
-                            active: false,
-                            enabled: true,
-                        }
-                        .show(
-                            ui,
-                            &kind,
-                            Rect::from_min_size(origin, vec2(92.16, 56.) * f),
-                        )
-                    } else {
-                        composite
-                            && classic::hotspot(
-                                ui,
-                                art_rect(49., 675., 38., 48.),
-                                "Game mode",
-                                artwork,
-                            )
-                    };
-                    if standard && (art.base.is_some() || art.hover.is_some()) {
-                        chrome.ruleset_icon(
-                            ui.painter(),
-                            footer.left_bottom() + vec2(geometry::mode_x(r, unit), 0.) * f,
-                            f,
-                        );
-                    }
-                    if !standard && (composite || art.base.is_some() || art.hover.is_some()) {
-                        let badge = Rect::from_min_size(
-                            footer.left_bottom() + vec2(geometry::mode_x(r, unit), -46.) * f,
-                            vec2(92., 25.) * f,
-                        );
-                        ui.painter().rect_filled(badge, 4. * f, SURFACE);
-                        text(
-                            ui.painter(),
-                            badge.center(),
-                            Align2::CENTER_CENTER,
-                            self.mode.name(),
-                            14. * f,
-                            LIME,
-                        );
-                    }
-                    if mode_clicked && !blocked {
-                        self.song.modes = true;
-                    }
-                }
-                if visible(Slot::Footer) {
-                    use shortcuts::Command as Cmd;
-                    let click = |cmd, name| {
-                        !blocked
-                            && composite
-                            && geometry::shortcut_area(cmd, two_rows).is_some_and(|[x, y, w, h]| {
-                                classic::hotspot(ui, art_rect(x, y, w, h), name, artwork)
-                            })
-                    };
-                    let time = ctx.input(|i| i.time);
-                    if chrome.is_some() {
-                        let profile = if composite {
-                            art_rect(400., 664., 305., 104.)
-                        } else {
-                            art_rect(400., 700., 240., 58.)
-                        };
-                        let (x, y, width) = if two_rows {
-                            (156., 66., 112.)
-                        } else if composite {
-                            (86., 37., 143.)
-                        } else {
-                            (18., 29., 200.)
-                        };
-                        let label = profile.min + vec2(x, y) * unit;
-                        let ink = profile
-                            .with_min_x(label.x)
-                            .with_max_x(label.x + width * unit);
-                        if !composite {
-                            ui.painter().rect_filled(
-                                profile,
-                                6. * unit,
-                                Color32::from_black_alpha(135),
-                            );
-                        }
-                        text(
-                            &ui.painter().with_clip_rect(ink),
-                            label - vec2(0., 8. * unit),
-                            Align2::LEFT_CENTER,
-                            self.settings.host.local.profile_name(),
-                            17. * unit,
-                            TEXT,
-                        );
-                        let (pp, accuracy, _) = self.profile_summary();
-                        text(
-                            &ui.painter().with_clip_rect(ink),
-                            label + vec2(0., 10. * unit),
-                            Align2::LEFT_CENTER,
-                            format!("{pp:.0}pp · {accuracy:.2}%"),
-                            12. * unit,
-                            TEXT,
-                        );
-                        if !blocked && classic::hotspot(ui, profile, "Profile", artwork) {
-                            self.open_profile(None);
-                        }
-                    }
-                    if click(Cmd::Settings, "Settings") {
-                        self.open_settings(view.settings);
-                    }
-                    if !view.lazer_busy
-                        && (click(Cmd::PreviousRandom, "Previous random beatmap")
-                            || keys && Cmd::PreviousRandom.once(ctx))
-                    {
-                        let previous = std::iter::from_fn(|| self.song.random_history.pop_front())
-                            .find(|&index| {
-                                index != view.selected
-                                    && self.search_index.position(index).is_some()
-                            });
-                        if let Some(index) = previous {
-                            *action = Action::Select(index);
-                            cue::play(ctx, Cue::Random);
-                        } else {
-                            cue::play(ctx, Cue::Refused);
-                            self.song.notice =
-                                Some(("No previous random beatmap".into(), time + 2.));
-                        }
-                    }
-                    if click(Cmd::RefreshMaps, "Refresh library")
-                        || keys && Cmd::RefreshMaps.pressed(ctx)
-                    {
-                        if view.lazer_linked.is_some() {
-                            *action = Action::RefreshLazer;
-                        } else {
-                            self.open_settings(view.settings);
-                            self.select_settings_category("library");
-                        }
-                    }
-                    if click(Cmd::LimitFrames, "Cycle frame limit")
-                        || keys && Cmd::LimitFrames.pressed(ctx)
-                    {
-                        let mut prefs = view.settings.clone();
-                        let (vsync, fps) = match (prefs.vsync, prefs.fps) {
-                            (true, _) => (false, 240),
-                            (false, 240) => (false, 500),
-                            (false, 500) => (false, 1000),
-                            (false, 1000) => (false, 0),
-                            _ => (true, 0),
-                        };
-                        prefs.vsync = vsync;
-                        prefs.fps = fps;
-                        let msg = if vsync {
-                            "VSync".into()
-                        } else if fps == 0 {
-                            "Unlimited FPS".into()
-                        } else {
-                            format!("{fps} FPS")
-                        };
-                        self.song.notice = Some((msg, time + 2.));
-                        *action = Action::Settings(prefs);
-                    }
-                    if click(Cmd::ChatInfo, "Chat · offline") || keys && Cmd::ChatInfo.pressed(ctx)
-                    {
-                        self.song.notice =
-                            Some(("Chat is unavailable in offline mode".into(), time + 3.));
-                    }
-                    if let Some((msg, end)) = &self.song.notice
-                        && time < *end
-                    {
-                        text(
-                            ui.painter(),
-                            r.center_bottom() - vec2(0., 135. * unit),
-                            Align2::CENTER_CENTER,
-                            msg,
-                            19. * unit,
-                            TEXT,
-                        );
-                    }
-                }
-                if visible(Slot::Play)
-                    && if composite {
-                        let hit = if two_rows {
-                            art_rect(963., 553., 179., 122.)
-                        } else {
-                            art_rect(860., 558., 285., 151.)
-                        };
-                        let lower = art_rect(973., 709., 172., 59.);
-                        let clicked = classic::hotspot(ui, hit, "Play", artwork)
-                            | (!two_rows && classic::hotspot(ui, lower, "Start map", artwork));
-                        ready && !blocked && clicked
-                    } else {
-                        self.menu.select_logo(ui, play, ready && !blocked)
-                    }
-                {
-                    *action = Action::Play;
-                }
-                if let Some(e) = view.error {
-                    text(
-                        ui.painter(),
-                        r.left_bottom() + vec2(14., -70.) * f,
-                        Align2::LEFT_BOTTOM,
-                        e,
-                        16. * s,
-                        RED,
-                    );
-                }
-            });
+            {
+                *action = Action::Play;
+            }
+            if let Some(e) = view.error {
+                text(
+                    ui.painter(),
+                    r.left_bottom() + vec2(14., -70.) * f,
+                    Align2::LEFT_BOTTOM,
+                    e,
+                    16. * s,
+                    RED,
+                );
+            }
+        });
     }
     fn mode_picker(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         let screen = geometry::canvas(ctx.screen_rect(), Preset::Stable);
@@ -889,8 +876,7 @@ impl Client {
                         }
                         if ui.button("Interface Workshop").clicked() {
                             self.song.options = false;
-                            self.open_settings(view.settings);
-                            self.settings.open_interface();
+                            self.edit_screen(view.settings, None);
                         }
                         if ui.button("Play").clicked() {
                             *action = Action::Play;

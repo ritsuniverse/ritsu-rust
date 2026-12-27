@@ -544,6 +544,8 @@ pub struct Settings {
     pub bar: Bar,
     pub menu_tips: bool,
     pub guides: guide::Guides,
+    /// Where the player put the box of the editor, as parts of the window.
+    pub edit_box: Option<[f32; 2]>,
     /// Main menu buttons one under the other instead of side by side.
     pub menu_stacked: bool,
     /// How long Escape is held to close Ritsu. Zero always asks.
@@ -721,6 +723,7 @@ impl Default for Settings {
             bar: Bar::default(),
             menu_tips: true,
             guides: Default::default(),
+            edit_box: None,
             menu_stacked: false,
             exit_hold_ms: 200,
             select_blur: 0.,

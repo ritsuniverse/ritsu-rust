@@ -228,15 +228,13 @@ impl Menu {
             None
         };
         let mut choice = Choice::None;
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                if ui.max_rect().is_positive() {
-                    let (click, chosen) = self.draw(ui, now, active, home);
-                    item = item.or(click);
-                    choice = chosen;
-                }
-            });
+        crate::page(ctx, |ui| {
+            if ui.max_rect().is_positive() {
+                let (click, chosen) = self.draw(ui, now, active, home);
+                item = item.or(click);
+                choice = chosen;
+            }
+        });
         if let Some(art) = &self.artwork {
             let u = Frame::new(ctx.screen_rect(), false).u;
             self.leave.show(ctx, now, u, art, &home.downloads);

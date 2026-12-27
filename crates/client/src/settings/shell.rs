@@ -1,11 +1,10 @@
 //! The panel over the screen: it slides in from the left, and what is under it
 //! stays in sight.
-use super::{Host, Pane, find, interface, keys, overlay, page, profiles, row, tree};
+use super::{Host, Pane, keys, page, profiles, tree};
 use crate::theme::*;
 use egui::{
     Align2, Area, Color32, Context, Id, LayerId, Order, Rect, Sense, Ui, UiBuilder, pos2, vec2,
 };
-use ritsu_contracts::interface::InterfaceSettings;
 use ritsu_framework::ui::{Grid, Label, Region, drawing, motion};
 use ritsu_lang::tr;
 
@@ -14,7 +13,6 @@ const NAV: f32 = 23.;
 const PANE: f32 = 55.;
 /// What is left of the categories next to the keys.
 const RAIL: f32 = 6.;
-const HEAD: f32 = 6.;
 const VEIL: f32 = 0.5;
 /// Over a screen that shows what a setting changes.
 const LIGHT: f32 = 0.2;
@@ -90,8 +88,6 @@ pub(super) fn show(
     motion: &mut Motion,
     host: &mut Host,
     page: &mut page::Page,
-    editor: &mut interface::Editor,
-    before: &InterfaceSettings,
     error: Option<&str>,
 ) -> Shown {
     let screen = ctx.screen_rect();
@@ -112,7 +108,6 @@ pub(super) fn show(
         motion::animate(ctx, id, to, 0., 0.4, motion::out_quint)
     };
     let to_keys = aside("keys", host.pane == Pane::Keys);
-    let to_editor = aside("editor", host.pane == Pane::Interface);
     let width = ((NAV + PANE + RAIL * to_keys) * u).min(screen.width());
     let left = screen.left() - width * (1. - motion::out_quint(t));
     let panel = Rect::from_min_size(pos2(left, screen.top()), vec2(width, screen.height()));
@@ -162,7 +157,7 @@ pub(super) fn show(
                 .with_min_x(left + NAV * u)
                 .with_max_x(left + (NAV + PANE) * u);
             // What leaves goes to the left, what comes is from the right.
-            let away = to_keys.max(to_editor);
+            let away = to_keys;
             if away < 1. {
                 let at = body.translate(vec2(-6. * u * away, 0.));
                 let mut pane = child(ui, "page", at, panel.with_min_x(side.right()), 1. - away);
@@ -173,11 +168,6 @@ pub(super) fn show(
                 let at = at.translate(vec2(6. * u * (1. - to_keys), 0.));
                 let mut pane = child(ui, "keys", at, panel.with_min_x(side.right()), to_keys);
                 keys::show(host, &mut pane, at, u);
-            }
-            if to_editor > 0. {
-                let at = body.translate(vec2(6. * u * (1. - to_editor), 0.));
-                let mut pane = child(ui, "editor", at, body, to_editor);
-                workshop(host, editor, before, &mut pane, at, u);
             }
         });
     shown
@@ -214,42 +204,4 @@ pub(super) fn head(host: &mut Host, ui: &Ui, rect: Rect, u: f32, title: &str) {
         Align2::LEFT_CENTER,
         title,
     );
-}
-
-/// The editor of the interface, still in egui's own controls.
-fn workshop(
-    host: &mut Host,
-    editor: &mut interface::Editor,
-    before: &InterfaceSettings,
-    ui: &mut Ui,
-    rect: Rect,
-    u: f32,
-) {
-    head(host, ui, rect, u, tr("set.workshops.interface"));
-    let body = rect.with_min_y(rect.top() + HEAD * u);
-    let body = body.with_min_x(body.left() + 2.8 * u);
-    let mut view = overlay::child(ui, body, "settings-workshop");
-    overlay::style(&mut view, body.width());
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .id_salt("settings-workshop")
-        .show(&mut view, |ui| {
-            ui.set_max_width(body.width() - 3.6 * u);
-            editor.show(ui, &mut host.now.interface, before);
-            if editor.shows_song_select(&host.now.interface) {
-                ui.add_space(2. * u);
-                for item in find::of_the_workshop() {
-                    let width = ui.available_width();
-                    let shape = row::shape(host, ui.ctx(), item, width / u, false);
-                    let (_, at) = ui.allocate_space(vec2(width, shape.height * u));
-                    let look = row::Look {
-                        u,
-                        words: &[],
-                        lit: 0.,
-                    };
-                    row::draw(host, ui, item, at, &shape, &look);
-                }
-            }
-            ui.add_space(3. * u);
-        });
 }

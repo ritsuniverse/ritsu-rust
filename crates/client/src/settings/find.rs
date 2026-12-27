@@ -94,15 +94,6 @@ impl Index {
     }
 }
 
-/// The choices of Song Select, which its workshop shows too.
-pub(super) fn of_the_workshop() -> impl Iterator<Item = &'static Item> {
-    const PANELS: [Key; 5] = ["panels", "stats", "changes", "best", "titles"];
-    let here = |(category, part, item): &(&Category, &Part, &Item)| {
-        category.id == "screens" && (part.id == "mods" || PANELS.contains(&item.key))
-    };
-    tree::items().filter(here).map(|(_, _, item)| item)
-}
-
 /// The pages, their parts, then each setting with its value.
 pub(crate) fn rows(settings: &Settings) -> Vec<Row> {
     let host = Host {

@@ -50,14 +50,24 @@ impl Gauge {
         })
     }
 
+    /// The last point that was reached. None before the first one.
+    fn point(&self, judged: u32) -> Option<usize> {
+        let point = (judged as usize / self.step).checked_sub(1)?;
+        Some(point.min(self.attributes.len().checked_sub(1)?))
+    }
+    /// The stars of what was played.
+    fn stars(&self, stats: &Stats) -> f64 {
+        let judged = stats.n300 + stats.n100 + stats.n50 + stats.misses;
+        self.point(judged)
+            .map_or(0., |point| self.attributes[point].stars)
+    }
+
     /// The pp of what was played, at the last point that was reached.
     fn pp(&self, stats: &Stats) -> Option<f64> {
         let judged = stats.n300 + stats.n100 + stats.n50 + stats.misses;
-        let point = judged as usize / self.step;
-        let Some(point) = point.checked_sub(1) else {
-            return Some(0.);
+        let Some(point) = self.point(judged) else {
+            return (!self.attributes.is_empty()).then_some(0.);
         };
-        let point = point.min(self.attributes.len().checked_sub(1)?);
         let over = judged.saturating_sub(((point + 1) * self.step) as u32);
         let attributes = self.attributes[point].clone();
         let pp = attributes
@@ -326,6 +336,7 @@ impl App {
         if track.judged != key {
             track.judged = key;
             track.live.pp = track.pace.gauge.as_ref().and_then(|g| g.pp(stats));
+            track.live.stars = track.pace.gauge.as_ref().map(|g| g.stars(stats));
         }
         let ms = self.game.input.ms;
         track.live.ahead = (!track.pace.rival.is_empty())

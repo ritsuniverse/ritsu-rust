@@ -257,6 +257,7 @@ impl Screen {
         }
 
         let frames = frames(area, u, settings);
+        crate::arrange::note_all(ctx, settings, &frames);
         let mut over = None;
         for (slot, rect) in frames {
             let placement = settings.placement(slot);
@@ -264,11 +265,13 @@ impl Screen {
                 continue;
             }
             let u = u * placement.scale;
-            if slot == Slot::ModList {
-                over = self.list(ui, rect, u, facts, &mut now, &mut answer);
-            } else {
-                self.effects(ui, rect, u, facts, &mut now);
-            }
+            crate::arrange::part(ui, settings, slot, |ui| {
+                if slot == Slot::ModList {
+                    over = self.list(ui, rect, u, facts, &mut now, &mut answer);
+                } else {
+                    self.effects(ui, rect, u, facts, &mut now);
+                }
+            });
         }
         self.follow(ui, over, &now);
         self.preset_menu(ui, u, facts, &mut now, &mut answer);

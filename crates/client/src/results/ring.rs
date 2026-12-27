@@ -20,7 +20,7 @@ const GRADES: [(&str, f32, f32, f64); 10] = [
     ("SSS", 321., 339., 100.),
     ("X", 339., 357., 100.),
 ];
-const RADIUS: f32 = 20.4;
+pub(super) const RADIUS: f32 = 20.4;
 const WIDTH: f32 = 2.4;
 
 pub(crate) fn color(grade: &str) -> Color32 {

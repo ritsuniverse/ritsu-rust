@@ -286,7 +286,7 @@ impl Session {
             &self.saved,
             &mut self.panel,
         );
-        self.panel.message = format!("{} local skins available.", self.skins.len());
+        self.find_kept();
         Ok(())
     }
 }

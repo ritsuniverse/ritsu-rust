@@ -93,12 +93,14 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
                     &mut HudText::default(),
                     layout,
                     &pieces,
+                    None,
                     Some(&mut items),
                 );
             });
             let frames = std::mem::take(&mut *recorder.0.lock().unwrap());
             if layout.is_some_and(|l| l.nodes.is_empty()) {
-                assert!(items.is_empty());
+                // It inherits no counter: only what Ritsu adds is left.
+                assert!(!items.iter().any(|i| defaults(above).contains(&i.kind)));
                 assert!(frames.is_empty());
                 continue;
             }
@@ -126,10 +128,10 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
             }
             if layout.is_none() {
                 assert_eq!(hp.id, "hud.health");
-                assert_eq!(
-                    items.iter().map(|i| i.kind).collect::<Vec<_>>(),
-                    defaults(true, above)
-                );
+                // Then what Ritsu adds to every skin.
+                let kinds: Vec<_> = items.iter().map(|i| i.kind).collect();
+                let usual = defaults(above);
+                assert_eq!(&kinds[..usual.len()], usual);
             }
             let mut layers = Vec::new();
             let mut fill_drawn = false;
@@ -187,10 +189,8 @@ fn argon_capture_is_opt_in_and_restores_hidden_components() {
     state.reset();
     draw(&game, &mut state);
     let items = state.hud_items().to_vec();
-    assert_eq!(
-        items.iter().map(|item| item.kind).collect::<Vec<_>>(),
-        ARGON
-    );
+    let shows = |kind: &HudKind| items.iter().any(|item| item.kind == *kind);
+    assert!(defaults(false).iter().all(shows));
     let timing = &items[0];
     assert!(!timing.contains(screen.center()));
     assert!(timing.contains(screen.left_center() + vec2(8., 0.)));
@@ -255,15 +255,18 @@ fn detached_argon_counters_keep_their_local_clip() {
                 animation: &animation,
                 text: &text,
                 opacity: 1.,
+                layout: Hud::Lazer,
+                extras: None,
+                editing: false,
             };
-            let part = frame.inherited(kind, base, hud.scale, Drawing::Argon);
+            let part = frame.inherited(kind, base, hud.scale, Drawing::Ritsu);
             let edit = Edit {
                 position: [0.; 2],
                 rotation: 20.,
                 scale: [1.3, 1.3],
                 ..part.geometry.initial
             };
-            part.paint(&frame, edit, Some(&mut items));
+            part.paint(&frame, edit, [255; 3], Some(&mut items));
         });
         let item = &items[0];
         // Argon plates and glyphs are egui meshes at the end of the pass.
@@ -327,9 +330,11 @@ fn imported_and_native_transforms_match_submitted_vertices() {
                 &mut HudText::default(),
                 Some(layout),
                 &PieceSkins::default(),
+                None,
                 Some(&mut items),
             );
         });
+        items.retain(|item| item.kind == Health);
         assert_eq!(items.len(), 1);
         let item = items.pop().unwrap();
         let frames = std::mem::take(&mut *recorder.0.lock().unwrap());
@@ -491,6 +496,7 @@ fn check_progress_anchor(skin: &Skin) {
                     &mut text,
                     None,
                     &PieceSkins::default(),
+                    None,
                     Some(&mut items),
                 );
             });

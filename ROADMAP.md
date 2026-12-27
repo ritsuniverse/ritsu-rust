@@ -31,9 +31,9 @@ This is a separate client from the C# one, with its own versions and its own rep
 | Version | Step | State |
 | --- | --- | --- |
 | 0.4.5 | Library, collections, catalogue and their guides | Approved by Nathan on 2026-12-26, with the blocks of conditions |
-| 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guide | Built, to be tried in game by Nathan |
-| 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Next |
-| 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Planned |
+| 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guide | Approved by Nathan on 2026-12-26 |
+| 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Built, to be tried in game by Nathan |
+| 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Next |
 | 0.4.9 | Accessibility, proofreading of both languages, performance on a modest computer, finishing touches | Planned |
 | 0.5.0 | Complete check in game by Nathan, installer and first public release | Planned |
 
@@ -68,8 +68,8 @@ In no fixed order.
 
 ### Skin Workshop
 
-- **Skin creation.** New Legacy skins playable in every client, then skins described by layers and exported as Legacy.
-- **Colours.** Gradients for the slider track, its border and the cursor trail, and judgement colours.
+- **Skin creation.** Start from nothing, then skins described by layers and exported as Legacy.
+- **Colours.** Gradients that move along a slider or its border, and gradients written into the images of an exported skin.
 - **Added elements.** Icons and effects over a skin, and elements split into smaller parts that move on their own.
 
 ### Interface and editor

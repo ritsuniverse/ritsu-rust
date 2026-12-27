@@ -354,7 +354,7 @@ fn switching_layouts_preserves_playback_filters_and_mods_even_when_hidden() {
     for name in ["Lazer", "Stable", "Hidden", "Lazer"] {
         if name == "Hidden" {
             assert!(settings.interface.create(name));
-            for slot in Slot::ALL {
+            for slot in Slot::FIXED {
                 assert!(settings.interface.set_placement(
                     slot,
                     Placement {

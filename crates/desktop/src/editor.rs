@@ -1,16 +1,16 @@
 //! Standard beatmap drafts. Only generated files inside this editor's private
 //! directory are replaced. Playtests and export never update the saved draft.
 mod controls;
-mod document;
 mod mapperatorinator;
 use crate::library::{self, Library};
-use document::{Document, Note};
+#[cfg(test)]
+use ritsu_client::editor::Note;
+use ritsu_client::editor::{Document, Row, Screen, Sheet};
 use ritsu_framework::{preview::PreviewPlayer, Audio, PreparedAudio};
 use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    sync::Arc,
 };
 use tempfile::TempDir;
 
@@ -24,9 +24,11 @@ pub(super) enum Action {
 }
 pub(super) struct Editor {
     root: PathBuf,
-    drafts: Vec<(String, PathBuf)>,
+    /// The same drafts: how they are shown, and where they are.
+    rows: Vec<Row>,
+    drafts: Vec<PathBuf>,
     session: Option<Session>,
-    confirm: bool,
+    screen: Screen,
     mapper: mapperatorinator::panel::Panel,
     pub message: String,
 }
@@ -38,16 +40,7 @@ struct Session {
     background: Option<String>,
     music: PreparedAudio,
     player: Option<PreviewPlayer>,
-    cursor: i32,
-    duration: i32,
-    divisor: i32,
-    selected: Option<usize>,
-    tool: u32,
-    doc: Document,
-    saved: Option<Document>,
-    undo: Vec<Document>,
-    redo: Vec<Document>,
-    grouping: bool,
+    sheet: Sheet,
 }
 fn err(e: impl ToString) -> String {
     e.to_string()
@@ -79,10 +72,11 @@ impl Editor {
     pub fn open(root: &Path) -> Self {
         let mut editor = Self {
             root: root.join("editor"),
+            rows: vec![],
             drafts: vec![],
             message: String::new(),
             session: None,
-            confirm: false,
+            screen: Screen::default(),
             mapper: Default::default(),
         };
         editor.refresh();
@@ -90,6 +84,7 @@ impl Editor {
     }
     fn refresh(&mut self) {
         self.drafts.clear();
+        self.rows.clear();
         if !self.root.exists() {
             return;
         }
@@ -101,6 +96,7 @@ impl Editor {
             self.message = "Cannot list drafts".into();
             return;
         };
+        let mut found = vec![];
         for entry in entries.flatten() {
             let path = entry.path();
             let file = path.join("draft.osu");
@@ -109,50 +105,46 @@ impl Editor {
                 && file.is_file()
                 && local(&file)
             {
-                let title = read(&file)
-                    .map(|d| {
-                        format!(
-                            "{}  /  {} [{}]   ·   {} objects",
-                            d.fields[1],
-                            d.fields[0],
-                            d.fields[3],
-                            d.notes.len()
-                        )
-                    })
-                    .unwrap_or_else(|_| format!("Unreadable draft · {}", path.display()));
-                self.drafts.push((title, path));
+                let row = read(&file).map_or_else(
+                    |_| Row {
+                        title: entry.file_name().to_string_lossy().into_owned(),
+                        artist: String::new(),
+                        version: path.display().to_string(),
+                        objects: None,
+                    },
+                    |doc| Row {
+                        title: doc.fields[0].clone(),
+                        artist: doc.fields[1].clone(),
+                        version: doc.fields[3].clone(),
+                        objects: Some(doc.notes.len()),
+                    },
+                );
+                found.push((row, path));
             }
         }
-        self.drafts.sort();
+        found.sort_by_cached_key(|(row, _)| {
+            (
+                row.artist.to_lowercase(),
+                row.title.to_lowercase(),
+                row.version.clone(),
+            )
+        });
+        (self.rows, self.drafts) = found.into_iter().unzip();
+    }
+    /// The draft that is open.
+    pub fn sheet(&mut self) -> Option<&mut Sheet> {
+        self.session.as_mut().map(|session| &mut session.sheet)
     }
     /// Straight to the beatmap generator.
     pub fn open_mapper(&mut self) {
         self.mapper.open = true;
-    }
-    pub fn back(&mut self) -> bool {
-        if self.mapper.open {
-            self.mapper.back();
-            return false;
+        if let Some(root) = self.root.parent() {
+            self.mapper.look(&root.join("mapperatorinator"));
         }
-        if self.confirm {
-            self.confirm = false;
-            return false;
-        }
-        let Some(s) = self.session.as_mut() else {
-            return true;
-        };
-        s.player = None;
-        if s.saved.as_ref() != Some(&s.doc) {
-            self.confirm = true
-        } else {
-            self.close()
-        }
-        false
     }
     fn close(&mut self) {
         self.session = None;
         self.message.clear();
-        self.confirm = false;
         self.refresh()
     }
     pub fn new_map(&mut self, path: &Path) -> Result<(), String> {
@@ -243,28 +235,15 @@ impl Editor {
         let mut decoder = Audio::default();
         decoder.prepare_music(&path.join(&audio))?;
         let music = decoder.into_prepared()?;
-        let duration = doc
-            .notes
-            .last()
-            .map_or(180000, |n| n.end().saturating_add(5000).max(180000));
         self.session = Some(Session {
             path,
             preview: None,
-            saved: staging.is_none().then(|| doc.clone()),
+            sheet: Sheet::new(doc, staging.is_none()),
             staging,
             audio,
             background,
             music,
             player: None,
-            cursor: 0,
-            duration,
-            divisor: 4,
-            selected: None,
-            tool: 1,
-            doc,
-            undo: vec![],
-            redo: vec![],
-            grouping: false,
         });
         self.message.clear();
         Ok(())
@@ -295,7 +274,8 @@ impl Editor {
         }
         zip.finish().map_err(err)?;
         tmp.persist_noclobber(path).map_err(err)?;
-        self.message = format!("Exported {}", path.display());
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        self.message = ritsu_lang::fill("editor.exported", &[("name", &name)]);
         Ok(())
     }
 }
@@ -310,11 +290,13 @@ impl Session {
         {
             return Err("Draft media changed".into());
         }
-        self.doc.encode(&self.audio, self.background.as_deref())
+        self.sheet
+            .doc
+            .encode(&self.audio, self.background.as_deref())
     }
     fn save(&mut self) -> Result<(), String> {
         let data = self.encoded()?;
-        if !self.doc.notes.is_empty() {
+        if !self.sheet.doc.notes.is_empty() {
             self.playtest()?;
             self.preview = None;
         }
@@ -322,7 +304,7 @@ impl Session {
         if let Some(temp) = self.staging.take() {
             self.path = temp.keep()
         }
-        self.saved = Some(self.doc.clone());
+        self.sheet.kept();
         Ok(())
     }
     fn playtest(&mut self) -> Result<String, String> {
@@ -344,6 +326,6 @@ mod tests;
 
 impl Editor {
     pub(super) fn mapper_busy(&mut self) {
-        self.mapper.status = "Wait for the current import or catalogue operation.".into();
+        self.mapper.view.status = ritsu_lang::tr("mapper.busy").into();
     }
 }

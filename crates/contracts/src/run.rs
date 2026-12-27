@@ -48,6 +48,105 @@ pub enum Under {
     Nothing,
 }
 
+/// Where the counters of a play sit.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+pub enum Hud {
+    #[default]
+    Lazer,
+    Stable,
+    Centred,
+    /// Only what matters, close to the notes.
+    Focus,
+    /// The counters that the skin draws.
+    Skin,
+}
+impl Hud {
+    pub const ALL: [Self; 5] = [
+        Self::Lazer,
+        Self::Stable,
+        Self::Centred,
+        Self::Focus,
+        Self::Skin,
+    ];
+    fn usual(self) -> Elements {
+        use Element::*;
+        let list: &[Element] = match self {
+            Self::Lazer | Self::Centred => {
+                &[Score, Accuracy, Combo, Health, Progress, Timing, Mods, Pp]
+            }
+            Self::Stable => &[Score, Accuracy, Combo, Health, Progress, Timing, Mods],
+            Self::Focus | Self::Skin => &[Score, Accuracy, Combo, Health, Progress, Timing],
+        };
+        list.iter()
+            .fold(Elements(0), |all, one| all.with(*one, true))
+    }
+}
+
+/// What the HUD can show. The numbers are saved: new ones go at the end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Element {
+    Score,
+    Accuracy,
+    Combo,
+    Health,
+    Progress,
+    Board,
+    Timing,
+    Mods,
+    Keys,
+    Pp,
+    /// The pp of the beatmap at some accuracies.
+    PpTable,
+    Grade,
+    UnstableRate,
+    Judgements,
+    /// Difficulty of what was played.
+    Stars,
+    Bpm,
+    Clicks,
+    /// Points above the best score. `Look::pace` says when it shows.
+    Pace,
+}
+impl Element {
+    /// Those that a layout shows or not.
+    pub const ALL: [Self; 17] = [
+        Self::Score,
+        Self::Accuracy,
+        Self::Combo,
+        Self::Health,
+        Self::Progress,
+        Self::Board,
+        Self::Timing,
+        Self::Mods,
+        Self::Keys,
+        Self::Pp,
+        Self::PpTable,
+        Self::Grade,
+        Self::UnstableRate,
+        Self::Judgements,
+        Self::Stars,
+        Self::Bpm,
+        Self::Clicks,
+    ];
+}
+
+/// One bit for each element.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Elements(u32);
+impl Elements {
+    pub fn has(self, element: Element) -> bool {
+        self.0 & (1 << element as u32) != 0
+    }
+    #[must_use]
+    pub fn with(self, element: Element, shown: bool) -> Self {
+        let bit = 1 << element as u32;
+        Self(if shown { self.0 | bit } else { self.0 & !bit })
+    }
+}
+
 /// Remembered per profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -69,6 +168,13 @@ pub struct Look {
     pub under: Under,
     /// The results offer the next beatmap of the queue.
     pub next_up: bool,
+    pub hud: Hud,
+    /// A skin with its own counters shows them instead of the layout above.
+    pub skin_hud: bool,
+    /// The HUD leaves while there are notes.
+    pub hud_rests: bool,
+    /// What each layout shows, once the player changed it.
+    shown: [Option<Elements>; 5],
 }
 impl Default for Look {
     fn default() -> Self {
@@ -85,6 +191,72 @@ impl Default for Look {
             last_attempt: false,
             under: Under::Timeline,
             next_up: true,
+            hud: Hud::Lazer,
+            skin_hud: true,
+            hud_rests: false,
+            shown: [None; 5],
+        }
+    }
+}
+impl Look {
+    /// The same look, with what another one says of how a play starts, resumes
+    /// and is compared.
+    #[must_use]
+    pub fn rules_of(self, other: &Self) -> Self {
+        Self {
+            start_key: other.start_key,
+            resume: other.resume,
+            pause_penalty: other.pause_penalty,
+            last_attempt: other.last_attempt,
+            next_up: other.next_up,
+            ..self
+        }
+    }
+    /// The layout in use. `skinned`: the skin has counters of its own.
+    pub fn layout(&self, skinned: bool) -> Hud {
+        if skinned && self.skin_hud {
+            Hud::Skin
+        } else if self.hud == Hud::Skin {
+            Hud::Lazer
+        } else {
+            self.hud
+        }
+    }
+    fn elements(&self, layout: Hud) -> Elements {
+        self.shown[layout as usize].unwrap_or(layout.usual())
+    }
+    fn show(&mut self, layout: Hud, element: Element, shown: bool) {
+        let next = self.elements(layout).with(element, shown);
+        self.shown[layout as usize] = (next != layout.usual()).then_some(next);
+    }
+    /// Back to what the layout shows at first.
+    pub fn usual_elements(&mut self, layout: Hud) {
+        self.shown[layout as usize] = None;
+    }
+}
+
+impl crate::Settings {
+    /// Whether this layout shows an element. The keys and the scores to pass
+    /// have one setting for all of them.
+    pub fn hud_shows(&self, layout: Hud, element: Element) -> bool {
+        match element {
+            Element::Keys => self.show_keys,
+            Element::Board => self.play.board != Board::Hidden,
+            Element::Pace => self.play.pace != Pace::Never,
+            _ => self.play.elements(layout).has(element),
+        }
+    }
+    pub fn show_in_hud(&mut self, layout: Hud, element: Element, shown: bool) {
+        if self.hud_shows(layout, element) == shown {
+            return;
+        }
+        match element {
+            Element::Keys => self.show_keys = shown,
+            Element::Board if shown => self.play.board = Board::Compact,
+            Element::Board => self.play.board = Board::Hidden,
+            Element::Pace if shown => self.play.pace = Pace::Always,
+            Element::Pace => self.play.pace = Pace::Never,
+            _ => self.play.show(layout, element, shown),
         }
     }
 }
@@ -197,6 +369,8 @@ impl Run {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Live {
     pub pp: Option<f64>,
+    /// Difficulty of what was played.
+    pub stars: Option<f64>,
     /// Points above the best score at the same moment.
     pub ahead: Option<i64>,
 }
@@ -327,6 +501,41 @@ mod tests {
             let look: Look = serde_json::from_str(&format!("{{\"board\":\"{old}\"}}")).unwrap();
             assert_eq!(look.board, Board::Compact);
         }
+    }
+
+    #[test]
+    fn each_layout_of_the_hud_keeps_its_own_elements() {
+        let mut settings = crate::Settings::default();
+        assert_eq!(settings.play.layout(false), Hud::Lazer);
+        assert!(settings.hud_shows(Hud::Lazer, Element::Pp));
+        assert!(!settings.hud_shows(Hud::Focus, Element::Pp));
+        settings.show_in_hud(Hud::Focus, Element::Pp, true);
+        settings.show_in_hud(Hud::Lazer, Element::Combo, false);
+        assert!(settings.hud_shows(Hud::Focus, Element::Pp));
+        assert!(!settings.hud_shows(Hud::Lazer, Element::Combo));
+        assert!(settings.hud_shows(Hud::Stable, Element::Combo));
+        let saved = serde_json::to_string(&settings.play).unwrap();
+        assert_eq!(serde_json::from_str::<Look>(&saved).unwrap(), settings.play);
+        // Put back by hand, nothing is kept.
+        settings.show_in_hud(Hud::Lazer, Element::Combo, true);
+        settings.show_in_hud(Hud::Focus, Element::Pp, false);
+        assert_eq!(settings.play, Look::default());
+    }
+
+    #[test]
+    fn a_skin_brings_its_counters_unless_the_player_refuses() {
+        let mut look = Look {
+            hud: Hud::Focus,
+            ..Default::default()
+        };
+        assert_eq!(
+            [true, false].map(|s| look.layout(s)),
+            [Hud::Skin, Hud::Focus]
+        );
+        look.skin_hud = false;
+        assert_eq!(look.layout(true), Hud::Focus);
+        look.hud = Hud::Skin;
+        assert_eq!(look.layout(false), Hud::Lazer);
     }
 
     #[test]

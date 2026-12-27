@@ -208,7 +208,7 @@ impl crate::Client {
         let mut draw = || {
             render(
                 ctx,
-                Panel::Native(row, map),
+                (row, map),
                 layout,
                 &mut action,
                 &mut self.heading,

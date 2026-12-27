@@ -1,14 +1,16 @@
 //! Settings, over whichever screen is open. Everything is on one page, applies
 //! at once and is saved by the desktop shortly after. The layout follows the
 //! approved preview, the behaviour ppy's SettingsPanel (MIT).
+mod atelier;
+mod bar;
 mod devices;
+mod edit;
 mod find;
-mod interface;
 mod keep;
 mod keys;
 mod misses;
-mod overlay;
 mod page;
+mod parts;
 mod precalc;
 mod profiler;
 mod profiles;
@@ -24,6 +26,7 @@ mod tree;
 mod twitch;
 
 pub(crate) use find::rows as find_rows;
+pub(crate) use parts::name as part_name;
 pub use setup::stable_skins;
 
 use egui::{Context, Id};
@@ -32,7 +35,7 @@ use ritsu_framework::ui::{escape, keyboard};
 use std::{collections::VecDeque, path::PathBuf};
 
 /// A screen that a setting changes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Seen {
     Home,
     Select,
@@ -40,7 +43,12 @@ pub(crate) enum Seen {
     Library,
     Get,
     Profile,
+    /// The page before a play.
+    Launch,
     Play,
+    /// Pause and fail, only in the workshop.
+    Pause,
+    Results,
 }
 
 /// What takes the place of the page.
@@ -49,6 +57,8 @@ enum Pane {
     #[default]
     None,
     Keys,
+    /// The screen itself, with frames over it.
+    Edit,
     Interface,
 }
 
@@ -72,6 +82,8 @@ pub(super) struct Host {
     /// Asks for the window of the data folders.
     pub manage: bool,
     pub can_manage: bool,
+    /// The Interface Workshop shows any screen, so it opens from the menus.
+    pub can_workshop: bool,
     pub gpu: bool,
     bench_repeat: bool,
     bench_selected: bool,
@@ -100,7 +112,8 @@ impl Host {
     }
     /// Shows the screen that a part changes, never during a game.
     fn visit(&mut self, part: &tree::Part) {
-        let playing = self.behind.is_none_or(|seen| seen == Seen::Play);
+        let apart = [Seen::Play, Seen::Launch, Seen::Results];
+        let playing = self.behind.is_none_or(|seen| apart.contains(&seen));
         self.go = match part.id {
             "menus" => Some(Seen::Home),
             "select" => Some(Seen::Select),
@@ -125,9 +138,14 @@ pub(super) struct SettingsPanel {
     page: page::Page,
     keep: keep::Keep,
     motion: shell::Motion,
-    editor: interface::Editor,
-    /// The interface when its workshop was opened, to compare.
-    before: ritsu_contracts::interface::InterfaceSettings,
+    edit: edit::Edit,
+    atelier: atelier::Atelier,
+    /// The page of the settings was there before what took its place.
+    paged: bool,
+    /// The workshop was on the screen with the last frame.
+    inside: bool,
+    /// The page of a play was drawn this frame.
+    pub launching: bool,
     wizard: Option<setup::Wizard>,
 }
 
@@ -153,7 +171,10 @@ impl SettingsPanel {
         self.motion = Default::default();
         self.page.open();
         self.keep = Default::default();
-        self.editor = Default::default();
+        self.edit = Default::default();
+        self.atelier = Default::default();
+        self.inside = false;
+        self.paged = false;
         let host = &mut self.host;
         host.now.clone_from(current);
         host.asked.clear();
@@ -176,17 +197,75 @@ impl SettingsPanel {
 
     pub(super) fn open_interface(&mut self) {
         self.host.pane = Pane::Interface;
-        self.before.clone_from(&self.host.now.interface);
         self.page.go(page::To::Category("appearance"));
     }
-
-    /// The Interface Workshop starts from the mod screen.
-    pub(super) fn show_mods(&mut self) {
-        self.editor.show_mods();
+    /// What the workshop shows now. It is over the screen `behind`.
+    pub(super) fn scene(
+        &mut self,
+        ctx: &Context,
+        behind: Option<Seen>,
+        current: &Settings,
+    ) -> (crate::stand_in::Scene, Settings) {
+        let screen = ctx.screen_rect();
+        if !std::mem::replace(&mut self.inside, true) {
+            self.atelier.begin(behind, screen);
+        }
+        self.atelier.stops(ctx);
+        let scene = self.atelier.scene(screen);
+        // The screen that is tried behaves as if nothing was over it.
+        self.open = !scene.live;
+        let shown = self.atelier.shown(&self.host.now, current);
+        (scene, shown.clone())
+    }
+    pub(super) fn scene_drawn(&mut self, seen: Vec<crate::arrange::Seen>) {
+        self.open = true;
+        self.atelier.found(seen);
+    }
+    /// A screen of the workshop is being used for real.
+    pub(super) fn trying(&self) -> bool {
+        self.inside && self.atelier.testing()
+    }
+    /// The screen behind, with this part chosen.
+    pub(super) fn open_edit(&mut self, slot: Option<ritsu_contracts::interface::Slot>) {
+        self.host.pane = Pane::Edit;
+        self.edit.choose(slot);
+        self.page.go(page::To::Category("appearance"));
     }
 
     pub(super) fn interface_open(&self) -> bool {
         self.open && self.host.pane == Pane::Interface
+    }
+    /// The screen behind is being edited.
+    pub(super) fn arranging(&self) -> bool {
+        self.open && self.host.pane == Pane::Edit
+    }
+    /// The guide of the editor that is open.
+    pub(super) fn guide_place(&self) -> Option<crate::guide::Place> {
+        use crate::guide::Place;
+        if self.arranging() {
+            let moves = self.host.behind.is_some_and(|seen| seen.page().is_some());
+            return Some(if moves {
+                Place::Edit
+            } else {
+                Place::EditOptions
+            });
+        }
+        (self.interface_open() && self.atelier.at_rest()).then_some(Place::Interface)
+    }
+    /// The arrangement in the hands of the player.
+    pub(super) fn edited(&self) -> Option<ritsu_contracts::interface::InterfaceSettings> {
+        let on = self.arranging() || self.interface_open();
+        on.then(|| self.host.now.interface.clone())
+    }
+    pub(super) fn edited_part(&self) -> Option<ritsu_contracts::interface::Slot> {
+        self.arranging().then(|| self.edit.chosen()).flatten()
+    }
+    /// Where the parts of that screen are.
+    pub(super) fn arranged(&mut self, seen: Vec<crate::arrange::Seen>) {
+        self.edit.seen = seen;
+    }
+    pub(super) fn now(&self) -> &Settings {
+        &self.host.now
     }
 
     /// Its categories are there, not the setup or what takes their place.
@@ -211,7 +290,7 @@ impl SettingsPanel {
     }
     /// Whether the screen behind follows what is being changed.
     pub(super) fn previews(&self) -> bool {
-        self.open && !(self.interface_open() && self.editor.comparing)
+        self.open
     }
 
     /// Nothing is open once this returns true.
@@ -233,7 +312,8 @@ impl SettingsPanel {
 
     pub fn show(&mut self, ctx: &Context, current: &Settings, error: Option<&str>) -> Action {
         if !self.open {
-            return Action::None;
+            // What was asked while it closed.
+            return self.host.asked.pop_front().unwrap_or(Action::None);
         }
         // Asked first: it reads the keys before anything takes them.
         keyboard(ctx);
@@ -242,45 +322,47 @@ impl SettingsPanel {
         self.keep.follow(current, &mut self.host.now);
         skin::follow(&mut self.host);
         keys::capture(&mut self.host, ctx);
+        if self.host.pane == Pane::Edit {
+            let done = self.edit.show(ctx, &mut self.host);
+            return self.finish(ctx, current, done, 0.);
+        }
+        if self.host.pane == Pane::Interface {
+            return self.workshop(ctx, current);
+        }
+        self.paged = true;
         // The popups of egui close by themselves.
         let popup = ctx.memory(|m| m.any_popup_open());
         let mut close = !popup && escape(ctx, Id::new("settings-overlay"));
-        if self.host.pane == Pane::Interface {
-            let back = !popup && escape(ctx, Id::new("settings-pane"));
-            if self.editor.preview_input(ctx, back) {
-                let layout = if self.editor.comparing {
-                    &self.before
-                } else {
-                    &self.host.now.interface
-                };
-                self.editor.preview_boxes(ctx, layout);
-                return Action::None;
-            }
-            if back {
-                self.host.pane = Pane::None;
-            }
-        }
         if !self.host.keys.waits() {
             close |= shortcuts::consume(ctx, shortcuts::Command::Settings);
         }
-        let was = self.host.pane;
-        let shown = shell::show(
-            ctx,
-            &mut self.motion,
-            &mut self.host,
-            &mut self.page,
-            &mut self.editor,
-            &self.before,
-            error,
-        );
+        let shown = shell::show(ctx, &mut self.motion, &mut self.host, &mut self.page, error);
         close |= shown.outside;
-        if self.host.pane == Pane::Interface && was != Pane::Interface {
-            self.before.clone_from(&self.host.now.interface);
-        }
-        if self.host.pane != Pane::Interface {
-            self.editor.comparing = false;
-        }
         self.finish(ctx, current, close, shown.width)
+    }
+
+    /// Its changes are only handed over once they are saved.
+    fn workshop(&mut self, ctx: &Context, current: &Settings) -> Action {
+        let done = self.atelier.show(ctx, &mut self.host, current);
+        let time = ctx.input(|i| i.time);
+        let saved = done.save.then_some(&self.host.now);
+        let saved = saved.and_then(|now| self.keep.save(current, now, time, true, true));
+        if done.leave {
+            if !done.save {
+                self.host.now.clone_from(current);
+            }
+            self.atelier.end(&mut self.host);
+            self.inside = false;
+            // It was opened from the settings: they are still there.
+            self.open = self.paged && !done.other;
+            if done.other {
+                self.host.asked.push_back(Action::Workshop);
+            }
+        }
+        match saved {
+            Some(next) => Action::Settings(next),
+            None => self.host.asked.pop_front().unwrap_or(Action::None),
+        }
     }
 
     /// Hands over what changed, then what was asked, one thing a frame.
@@ -296,7 +378,9 @@ impl SettingsPanel {
             None => host.asked.pop_front().unwrap_or(Action::None),
         };
         if close || host.leaving && host.asked.is_empty() {
-            self.motion.dismiss(ctx, width);
+            if width > 0. {
+                self.motion.dismiss(ctx, width);
+            }
             ctx.memory_mut(|mem| {
                 if let Some(id) = mem.focused() {
                     mem.surrender_focus(id);

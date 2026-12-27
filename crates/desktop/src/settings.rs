@@ -228,13 +228,14 @@ fn legacy_profile_and_new_controls_round_trip() {
 fn interface_is_profile_local_and_validated_before_apply() {
     use ritsu_contracts::interface::{Placement, Preset, Slot};
     let mut s: Settings = serde_json::from_str("{}").unwrap();
-    assert_eq!(s.interface.preset(), Preset::Lazer);
+    assert_eq!(s.interface.preset(), Preset::Ritsu);
     assert!(s.interface.select("Stable"));
     assert!(s.interface.create("Tournament"));
     let placement = Placement {
         offset: [-4., 12.],
         scale: 0.9,
         visible: false,
+        ..Default::default()
     };
     assert!(s.interface.set_placement(Slot::Info, placement));
     let bytes = serde_json::to_vec(&s).unwrap();

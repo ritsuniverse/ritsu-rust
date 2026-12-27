@@ -159,11 +159,9 @@ impl Client {
         let blocked = covered || topbar::is_open(ctx);
         // Its speaker is in the bar.
         self.song.muted = false;
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                self.modern_screen(ui, view, action, covered, blocked)
-            });
+        crate::page(ctx, |ui| {
+            self.modern_screen(ui, view, action, covered, blocked)
+        });
     }
 
     fn modern_screen(
@@ -189,9 +187,10 @@ impl Client {
         let reached = !blocked;
         let blocked = blocked || choosing;
         if covered {
-            front.disable();
+            crate::arrange::rest(&mut front);
+            crate::arrange::rest(ui);
         }
-        if covered || choosing {
+        if choosing {
             ui.disable();
         }
 
@@ -211,6 +210,7 @@ impl Client {
             heights.filters = open * self.search_index.advanced_height(ctx, width, u);
         }
         let areas = frames(screen, top, settings, heights);
+        arrange::note_all(ctx, settings, &areas);
         let area = |slot| areas.iter().find(|a| a.0 == slot).map_or(screen, |a| a.1);
         let visible = |slot| settings.placement(slot).visible;
 
@@ -281,15 +281,17 @@ impl Client {
             converted: view.settings.show_converted,
         };
         let changed = if visible(Slot::Search) {
-            self.search_index.panel(
-                ui,
-                area(Slot::Search),
-                u(Slot::Search),
-                &mut self.search,
-                view.maps,
-                view.library_revision,
-                &mut choices,
-            )
+            arrange::part(ui, settings, Slot::Search, |ui| {
+                self.search_index.panel(
+                    ui,
+                    area(Slot::Search),
+                    u(Slot::Search),
+                    &mut self.search,
+                    view.maps,
+                    view.library_revision,
+                    &mut choices,
+                )
+            })
         } else {
             self.search_index
                 .update(view.maps, view.library_revision, &self.search)
@@ -298,11 +300,15 @@ impl Client {
         let reveal = changed || self.song.last != Some(view.selected);
         self.song.last = Some(view.selected);
         self.song.empty = self.search_index.matches.is_empty();
-        self.modern_list(ui, view, action, area(Slot::List), reveal, keys);
+        arrange::part(ui, settings, Slot::List, |ui| {
+            self.modern_list(ui, view, action, area(Slot::List), reveal, keys);
+        });
 
         if view.maps.is_empty() || view.lazer_busy || self.song.empty {
             if visible(Slot::Info) {
-                self.nothing(ui, area(Slot::Info), u(Slot::Info), view);
+                arrange::part(ui, settings, Slot::Info, |ui| {
+                    self.nothing(ui, area(Slot::Info), u(Slot::Info), view);
+                });
             }
         } else if ready {
             self.modern_song(ui, view, action, |slot| {
@@ -329,14 +335,17 @@ impl Client {
             visible(slot).then(|| (area(slot), u(slot)))
         });
         if visible(Slot::Back)
-            && crate::footer::back(ui, Id::new("song-back"), area(Slot::Back), u(Slot::Back))
+            && arrange::part(ui, settings, Slot::Back, |ui| {
+                crate::footer::back(ui, Id::new("song-back"), area(Slot::Back), u(Slot::Back))
+            })
         {
             self.home = true;
         }
         if visible(Slot::Play)
-            && self
-                .menu
-                .select_logo(ui, area(Slot::Play), ready && !blocked)
+            && arrange::part(ui, settings, Slot::Play, |ui| {
+                let ready = ready && !blocked;
+                self.menu.select_logo(ui, area(Slot::Play), ready)
+            })
         {
             *action = Action::Play;
         }
@@ -408,6 +417,7 @@ impl Client {
     ) {
         let map = &view.maps[view.selected];
         let look = &view.settings.song_select;
+        let sets = &view.settings.interface;
         let mods = self.chosen_mods(view);
         let insight = self.about.song.insight.as_deref();
         let now = insight.map(|i| i.now).or(map.difficulty);
@@ -448,22 +458,24 @@ impl Client {
         let mut choice = Choice::None;
         if let Some((area, u)) = area(Slot::Info) {
             scene.u = u;
-            choice = info::show(ui, area, &scene);
+            choice = arrange::part(ui, sets, Slot::Info, |ui| info::show(ui, area, &scene));
         }
         if let Some((area, u)) = area(Slot::Ranking) {
             scene.u = u;
-            let (body, next) = ranking::tabs(ui, area, &scene, &mut self.song.details);
-            if let Some(look) = next {
-                choice = Choice::Look(look);
-            }
-            let next = if self.song.details {
-                details::show(ui, body, &scene)
-            } else {
-                ranking::show(ui, body, &scene)
-            };
-            if !matches!(next, Choice::None) {
-                choice = next;
-            }
+            arrange::part(ui, sets, Slot::Ranking, |ui| {
+                let (body, next) = ranking::tabs(ui, area, &scene, &mut self.song.details);
+                if let Some(look) = next {
+                    choice = Choice::Look(look);
+                }
+                let next = if self.song.details {
+                    details::show(ui, body, &scene)
+                } else {
+                    ranking::show(ui, body, &scene)
+                };
+                if !matches!(next, Choice::None) {
+                    choice = next;
+                }
+            });
         }
         match choice {
             Choice::None => {}
@@ -559,10 +571,7 @@ impl Client {
                     let at = rect.left_top() - vec2(0., rise * u);
                     Menu::open(ctx, Id::new("song-options"), at);
                 }
-                Module::Edit if clicked => {
-                    self.open_settings(view.settings);
-                    self.settings.open_interface();
-                }
+                Module::Edit if clicked => self.edit_screen(view.settings, None),
                 _ => {}
             }
         }

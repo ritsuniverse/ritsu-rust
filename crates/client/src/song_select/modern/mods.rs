@@ -154,9 +154,7 @@ impl Client {
             self.song.mods_open = false;
         }
         if edit || opened {
-            self.open_settings(view.settings);
-            self.settings.open_interface();
-            self.settings.show_mods();
+            self.edit_screen(view.settings, None);
         }
     }
 }

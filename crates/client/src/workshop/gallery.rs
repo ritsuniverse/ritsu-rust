@@ -1,16 +1,15 @@
-//! Component library and enlarged view after WorkshopLibrary and WorkshopSkinTile
-//! (Ritsu contributors, MIT). Only the draft changes when a tile is picked.
+//! The same element in every skin. A click takes the one of a skin: only the
+//! changes of the player are written.
 mod cache;
-use super::{Category, Panel, Project};
-use crate::{
-    controls,
-    skin::{Component, ComponentData, ComponentEdits},
-    theme::*,
+use super::{samples, *};
+use crate::skin::{Component, ComponentData, ComponentEdits};
+use cache::{Cache, Entry, Key as Source, Picture};
+use egui::{Image, UiBuilder, Vec2};
+use ritsu_framework::ui::{
+    kit::{Entry as Line, Field, Scroll},
+    press_with,
 };
-use cache::{Cache, Entry, Key, Picture};
-use egui::{
-    Align2, Color32, Image, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, vec2,
-};
+use ritsu_lang::fill;
 
 pub(super) fn components(category: Category) -> &'static [Component] {
     use Component::*;
@@ -19,9 +18,33 @@ pub(super) fn components(category: Category) -> &'static [Component] {
         Category::Sliders => &[SliderBall, SliderFollow, SliderReverse],
         Category::Spinners => &[Spinner],
         Category::Cursor => &[Cursor, Trail],
-        Category::Elements => &[Scorebar, ScoreNumbers, ComboNumbers],
-        Category::Gameplay | Category::Sounds => &[],
+        Category::Elements => &[
+            Judgements,
+            FollowPoints,
+            Scorebar,
+            ScoreNumbers,
+            ComboNumbers,
+        ],
+        Category::Sounds => &[],
     }
+}
+fn name(component: Component) -> &'static str {
+    tr(match component {
+        Component::HitCircle => "skin.part.circle",
+        Component::Approach => "skin.part.approach",
+        Component::Numbers => "skin.part.numbers",
+        Component::SliderBall => "skin.part.ball",
+        Component::SliderFollow => "skin.part.follow",
+        Component::SliderReverse => "skin.part.reverse",
+        Component::Spinner => "skin.part.spinner",
+        Component::Cursor => "skin.part.cursor",
+        Component::Trail => "skin.part.trail",
+        Component::Scorebar => "skin.part.scorebar",
+        Component::ScoreNumbers => "skin.part.score",
+        Component::ComboNumbers => "skin.part.combo",
+        Component::Judgements => "skin.part.judgements",
+        Component::FollowPoints => "skin.part.points",
+    })
 }
 
 #[derive(Default)]
@@ -29,516 +52,363 @@ pub(super) struct Gallery {
     search: String,
     tabs: Vec<Component>,
     cache: Cache,
-    pending: Option<Pick>,
-    hover_start: Option<f64>,
+    pending: Vec<Pick>,
+    /// The one under the pointer, shown alone on the right.
+    tried: Option<Source>,
+    /// The one a right click was made on.
+    menu: Option<PathBuf>,
 }
 
 struct Pick {
-    key: Key,
+    source: Source,
+    component: Component,
     layer: Option<String>,
-    fingerprint: u64,
 }
 
 impl Gallery {
-    pub(super) fn reset(&mut self, category: Category, edits: &mut ComponentEdits) {
-        self.pending = None;
-        if let Some(component) = self.selected(category) {
-            edits.reset(component);
-        }
+    /// Something of it is still being read.
+    pub(super) fn loading(&self) -> bool {
+        self.cache.loading() || !self.pending.is_empty()
     }
-
-    pub(super) fn invalidate(&mut self) {
-        self.cache = Cache::default();
-        self.pending = None;
-    }
-
-    fn selected(&self, category: Category) -> Option<Component> {
+    pub(super) fn selected(&self, category: Category) -> Option<Component> {
         let options = components(category);
-        self.tabs
-            .iter()
-            .find(|c| options.contains(c))
-            .or_else(|| options.first())
-            .copied()
+        let known = self.tabs.iter().find(|c| options.contains(c));
+        known.or_else(|| options.first()).copied()
     }
-
-    fn select(&mut self, category: Category, c: Component) {
-        self.tabs
-            .retain(|chosen| !components(category).contains(chosen));
-        self.tabs.push(c);
-        self.pending = None;
-        self.hover_start = None;
+    fn select(&mut self, category: Category, component: Component) {
+        self.tabs.retain(|tab| !components(category).contains(tab));
+        self.tabs.push(component);
     }
-
-    fn current(&mut self, ui: &Ui, p: &Project<'_>, c: Component, original: bool) -> Option<Entry> {
-        let edits = &p.sources.components;
-        let draft = if original { None } else { edits.fingerprint(c) };
-        self.cache.get(
-            ui.ctx(),
-            Key::new(p.active_skin, c, draft),
-            edits,
-            c.layers().is_empty(),
-        )
+    fn current(
+        &mut self,
+        ui: &Ui,
+        skin: Option<&Path>,
+        component: Component,
+        edits: &ComponentEdits,
+        original: bool,
+    ) -> Option<Entry> {
+        let draft = edits.fingerprint(component).filter(|_| !original);
+        let source = Source::new(skin, component, draft);
+        self.cache
+            .get(ui.ctx(), source, edits, component.layers().is_empty())
     }
-
-    fn apply_pick(&mut self, ui: &Ui, edits: &mut ComponentEdits, message: &mut String) {
-        let Some(pick) = &self.pending else { return };
-        let Some(entry) = self.cache.get(ui.ctx(), pick.key.clone(), edits, true) else {
-            return;
-        };
-        let result = entry.and_then(|picture| {
-            if picture.fingerprint != pick.fingerprint {
-                return Err("The source changed. Check the new picture and pick again.".to_string());
-            }
-            let data = picture.data.ok_or("Component files unavailable")?;
-            if let Some(layer) = &pick.layer {
-                edits.apply(&data.select(std::slice::from_ref(layer))?)
-            } else {
-                edits.apply(&data)
-            }
-        });
-        *message = result.err().unwrap_or_default();
-        self.pending = None;
-    }
-}
-
-fn fingerprint(entry: &Option<Entry>) -> Option<u64> {
-    entry.as_ref()?.as_ref().ok().map(|pic| pic.fingerprint)
-}
-
-impl Panel {
-    /// Let the capture runner wait for visible tiles, even on a slow disk.
-    pub fn loading_pictures(&self) -> bool {
-        self.gallery.cache.loading()
-    }
-    pub(super) fn gallery(&mut self, ui: &mut Ui, p: &mut Project<'_>) {
-        let s = controls::scale(ui);
-        let area = ui.available_rect_before_wrap();
-        ui.painter().rect_filled(area, 7., BACKGROUND);
-        let mut ui = ui.new_child(UiBuilder::new().max_rect(area.shrink(12. * s)));
-        ui.spacing_mut().item_spacing = vec2(10., 12.) * s;
-        let gallery = &mut self.gallery;
-        gallery.cache.poll(ui.ctx());
-        let Some(mut c) = gallery.selected(self.category) else {
-            return;
-        };
-        let compact = ui.available_width() < 495. * s;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 6. * s;
-            for &item in components(self.category) {
-                if controls::tab(ui, item.label(), c == item).clicked() {
-                    gallery.select(self.category, item);
-                    c = item;
-                }
-            }
-            if !compact {
-                let width = ui.available_width().min(213. * s);
-                ui.add_space((ui.available_width() - width - 2.).max(0.));
-                controls::search(ui, &mut gallery.search, "Search skins", width);
-            }
-        });
-        if compact {
-            let width = ui.available_width();
-            controls::search(&mut ui, &mut gallery.search, "Search skins", width);
+    /// The digits that are used, once they were read.
+    pub(super) fn font(
+        &mut self,
+        ui: &Ui,
+        skin: Option<&Path>,
+        component: Component,
+        edits: &ComponentEdits,
+    ) -> Option<ComponentData> {
+        skin?;
+        self.cache.poll(ui.ctx());
+        if let Some(draft) = edits.draft(component) {
+            return Some(draft);
         }
-        let needle = gallery.search.trim().to_lowercase();
-        let mut sources = Vec::new();
-        for path in p.skins.iter().map(|x| x.as_path()) {
-            let label = crate::skin_name(path);
-            if Some(path) == p.active_skin
-                || needle.is_empty()
-                || label.to_lowercase().contains(&needle)
-            {
-                sources.push((path, label));
-            }
-        }
-        if let Some(path) = p.active_skin
-            && !p.skins.iter().any(|x| x == path)
-        {
-            sources.insert(0, (path, crate::skin_name(path)));
-        }
-        if sources.is_empty() {
-            let hint = if p.skins.is_empty() {
-                "Add a skin folder or .osk to browse components."
-            } else {
-                "No skins match your search."
+        let entry = self.current(ui, skin, component, edits, true)?.ok()?;
+        Some(ComponentData::clone(entry.data.as_deref()?))
+    }
+    pub(super) fn tried(&mut self, ui: &Ui, p: &Project<'_>) -> Option<egui::TextureHandle> {
+        let source = self.tried.take()?;
+        let entry = self
+            .cache
+            .get(ui.ctx(), source, &p.sources.components, false)?;
+        Some(entry.ok()?.texture)
+    }
+    /// Copies what was chosen, once its files were read.
+    fn apply(&mut self, ui: &Ui, edits: &mut ComponentEdits, message: &mut String) {
+        let mut waits = vec![];
+        for pick in std::mem::take(&mut self.pending) {
+            let Some(entry) = self.cache.get(ui.ctx(), pick.source.clone(), edits, true) else {
+                waits.push(pick);
+                continue;
             };
-            text(
-                ui.painter(),
-                ui.available_rect_before_wrap().center(),
-                Align2::CENTER_CENTER,
-                hint,
-                14. * s,
-                SECONDARY,
-            );
-            return;
-        }
-        let base = fingerprint(&gallery.current(&ui, p, c, true));
-        let current = fingerprint(&gallery.current(&ui, p, c, self.original));
-        ui.spacing_mut().item_spacing.y = 10. * s;
-        let stride = 115. * s;
-        let cols = (((ui.available_width() + 10. * s) / stride).floor() as usize).max(1);
-        ScrollArea::vertical()
-            .id_salt(("component_grid", c.label()))
-            .auto_shrink([false, false])
-            .show_rows(
-                &mut ui,
-                124. * s,
-                sources.len().div_ceil(cols),
-                |ui, range| {
-                    let pad =
-                        ((ui.available_width() - stride * cols as f32 + 10. * s) * 0.5).max(0.);
-                    for row in sources.chunks(cols).skip(range.start).take(range.len()) {
-                        ui.horizontal(|ui| {
-                            ui.add_space(pad);
-                            for (path, label) in row {
-                                let key = Key::new(Some(path), c, None);
-                                let entry = gallery.cache.get(
-                                    ui.ctx(),
-                                    key.clone(),
-                                    &p.sources.components,
-                                    false,
-                                );
-                                let mark = fingerprint(&entry);
-                                let active = mark.is_some() && mark == current;
-                                let saved = mark.is_some() && mark == base && !active;
-                                let (picture, response) = controls::tile(ui, label, active);
-                                if saved {
-                                    ui.painter().rect_stroke(
-                                        response.rect,
-                                        5.,
-                                        Stroke::new(1.6 * s, BLUE),
-                                        StrokeKind::Inside,
-                                    );
-                                }
-                                match entry {
-                                    None => egui::Spinner::new().paint_at(
-                                        ui,
-                                        Rect::from_center_size(
-                                            picture.center(),
-                                            Vec2::splat(18. * s),
-                                        ),
-                                    ),
-                                    Some(Err(error)) => {
-                                        controls::caption(
-                                            ui,
-                                            picture,
-                                            "Missing",
-                                            11. * s,
-                                            SECONDARY,
-                                        );
-                                        response.on_hover_text(format!("{label}\n{error}"));
-                                    }
-                                    Some(Ok(pic)) => {
-                                        Image::new(&pic.texture).paint_at(ui, picture);
-                                        let hint = if self.original {
-                                            "Comparing original"
-                                        } else if active {
-                                            "In use"
-                                        } else if saved {
-                                            "Original skin"
-                                        } else {
-                                            "Copy to draft"
-                                        };
-                                        if let Some(layer) =
-                                            tile_action(response, &pic, label, hint, !self.original)
-                                        {
-                                            gallery.pending = Some(Pick {
-                                                key,
-                                                layer,
-                                                fingerprint: pic.fingerprint,
-                                            });
-                                        }
-                                    }
-                                }
-                            }
-                        });
+            let result = entry.and_then(|picture| {
+                let data = picture.data.ok_or("Component files unavailable")?;
+                match &pick.layer {
+                    Some(layer) => edits.apply(&data.select(std::slice::from_ref(layer))?),
+                    None => {
+                        edits.reset(pick.component);
+                        edits.apply(&data)
                     }
-                },
-            );
-        if self.original {
-            gallery.pending = None;
-        } else {
-            gallery.apply_pick(&ui, &mut p.sources.components, &mut self.message);
-        }
-    }
-}
-
-fn tile_action(
-    response: egui::Response,
-    pic: &Picture,
-    label: &str,
-    hint: &str,
-    enabled: bool,
-) -> Option<Option<String>> {
-    let response = response.on_hover_text(format!("{label}\n{hint}"));
-    if !enabled {
-        return None;
-    }
-    let mut action = response.clicked().then_some(None);
-    response.context_menu(|ui| {
-        if ui.button("Copy component").clicked() {
-            action = Some(None);
-            ui.close_menu();
-        }
-        if pic.layers.len() > 1 {
-            ui.separator();
-            for layer in pic.layers.iter() {
-                if ui.button(format!("Copy {layer} only")).clicked() {
-                    action = Some(Some(layer.clone()));
-                    ui.close_menu();
-                }
-            }
-        }
-    });
-    action
-}
-
-impl Panel {
-    pub(super) fn component_inspector(&mut self, ui: &mut Ui, p: &mut Project<'_>) {
-        let Some(c) = self.gallery.selected(self.category) else {
-            return;
-        };
-        let s = controls::scale(ui);
-        self.gallery.cache.poll(ui.ctx());
-        let current = self.gallery.current(ui, p, c, self.original);
-        let area = ui.available_rect_before_wrap();
-        let view = area.with_max_y(area.top() + (175. * s).min(area.height() * 0.4));
-        ui.painter().rect_filled(view, 7., Color32::BLACK);
-        match &current {
-            Some(Ok(pic)) => {
-                if self.category == Category::Sliders {
-                    self.gallery.slider(ui, view, p, self.original);
-                } else {
-                    self.gallery.preview(ui, view, c, pic);
-                }
-                if c == Component::HitCircle {
-                    let progress = self
-                        .gallery
-                        .hover_start
-                        .map_or(0., |start| ((ui.input(|i| i.time) - start) % 1.) as f32);
-                    let side = view.height() * (0.9 - 0.26 * progress);
-                    if let Some(Ok(ring)) =
-                        self.gallery
-                            .current(ui, p, Component::Approach, self.original)
-                    {
-                        Image::new(&ring.texture)
-                            .paint_at(ui, Rect::from_center_size(view.center(), Vec2::splat(side)));
-                    }
-                    if let Some(Ok(num)) =
-                        self.gallery
-                            .current(ui, p, Component::Numbers, self.original)
-                    {
-                        Image::new(&num.texture).paint_at(
-                            ui,
-                            Rect::from_center_size(
-                                view.center(),
-                                Vec2::splat(view.height() * 0.16),
-                            ),
-                        );
-                    }
-                }
-            }
-            Some(Err(error)) => {
-                text(
-                    ui.painter(),
-                    view.center(),
-                    Align2::CENTER_CENTER,
-                    "No custom image",
-                    13. * s,
-                    SECONDARY,
-                );
-                ui.interact(view, ui.id().with("no_picture"), Sense::hover())
-                    .on_hover_text(error);
-            }
-            None => egui::Spinner::new().paint_at(
-                ui,
-                Rect::from_center_size(view.center(), Vec2::splat(22. * s)),
-            ),
-        }
-        let settings = area.with_min_y(view.bottom() + 10. * s);
-        ui.painter().rect_filled(settings, 7., SURFACE);
-        let mut ui = ui.new_child(UiBuilder::new().max_rect(settings.shrink(10. * s)));
-        ui.spacing_mut().item_spacing = vec2(6., 6.) * s;
-        let edits = &mut p.sources.components;
-        let changed = edits.contains(c);
-        let summary = if self.original {
-            "Comparing original"
-        } else if changed {
-            "Draft"
-        } else {
-            "From the skin"
-        };
-        controls::heading(
-            &mut ui,
-            self.category.label(),
-            summary,
-            self.category.icon(),
-            PINK,
-        );
-        ScrollArea::vertical()
-            .id_salt(("component_settings", c.label()))
-            .auto_shrink([false, false])
-            .show(&mut ui, |ui| {
-                ui.horizontal(|ui| {
-                    if changed {
-                        let (r, _) = ui.allocate_exact_size(Vec2::splat(10. * s), Sense::hover());
-                        ui.painter().circle_filled(r.center(), 3.5 * s, PINK);
-                    }
-                    ui.label(egui::RichText::new(c.label()).size(13. * s));
-                    if changed
-                        && !self.original
-                        && controls::button(ui, "Reset", false)
-                            .on_hover_text(format!(
-                                "Reset this component ({})",
-                                crate::shortcuts::Command::Reset.active(ui.ctx()).label()
-                            ))
-                            .clicked()
-                    {
-                        self.gallery.reset(self.category, edits);
-                    }
-                });
-                // Keep the drag active while its new thumbnail loads asynchronously.
-                let draft = edits.draft(c);
-                let cached = current.as_ref().and_then(|r| r.as_ref().ok()).and_then(|pic| pic.data.as_deref());
-                let font = if self.original { cached } else { draft.as_ref().or(cached) };
-                if let Some(data) = font
-                    && let Some(mut overlap) = data.overlap()
-                {
-                    ui.add_enabled_ui(!self.original, |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label("Digit overlap");
-                            if ui.add(egui::DragValue::new(&mut overlap).speed(0.25).range(-128.0..=128.0).suffix(" px"))
-                                .on_hover_text("Positive values bring digits closer. Check the spacing in gameplay preview.")
-                                .changed()
-                            {
-                                self.gallery.pending=None;
-                                self.message=edits.set_overlap(data,overlap).err().unwrap_or_default();
-                            }
-                        });
-                    });
-                }
-                controls::section(ui, "Files");
-                for &layer in c.layers() {
-                    let changed = draft.as_ref().is_some_and(|d| d.has_layer(layer));
-                    let name = layer.replace('-', " ");
-                    let status = if changed && !self.original {
-                        "Draft"
-                    } else if current
-                        .as_ref()
-                        .and_then(|v| v.as_ref().ok())
-                        .is_some_and(|pic| pic.layers.iter().any(|l| l == layer))
-                    {
-                        "From the skin"
-                    } else {
-                        "Default"
-                    };
-                    let (import, clear) =
-                        controls::file_row(ui, &name, status, changed, !self.original);
-                    if import
-                        && let Some(file) = rfd::FileDialog::new()
-                            .add_filter("PNG", &["png"])
-                            .pick_file()
-                    {
-                        self.gallery.pending = None;
-                        self.message = ComponentData::from_png(&file, c, layer)
-                            .and_then(|data| edits.apply(&data))
-                            .err()
-                            .unwrap_or_default();
-                    } else if clear {
-                        self.gallery.pending = None;
-                        edits.reset_layer(c, layer);
-                    }
-                }
-                if let Some(Ok(pic)) = &current {
-                    ui.collapsing(format!("Source files ({})", pic.files.len()), |ui| {
-                        for file in pic.files.iter() {
-                            ui.add(egui::Label::new(file.as_str()).truncate())
-                                .on_hover_text(file);
-                        }
-                    });
-                } else if let Some(Err(error)) = &current {
-                    ui.colored_label(SECONDARY, error);
                 }
             });
+            if let Err(why) = result {
+                *message = why;
+            }
+        }
+        self.pending = waits;
     }
 }
 
-impl Gallery {
-    // Slider controls share one short track. Playfield playback remains in preview.rs.
-    fn slider(&mut self, ui: &mut Ui, area: Rect, p: &Project<'_>, original: bool) {
-        let s = area.height() / 175.;
-        let r = 26. * s;
-        let span = (area.width() * 0.5 - r - 39. * s).max(0.);
-        let at = area.center();
-        let delta = vec2(span, 0.);
-        let left = at - delta;
-        let right = at + delta;
-        let hover = ui
-            .interact(area, ui.id().with("slider-preview"), Sense::hover())
-            .hovered();
-        let motion = if hover {
-            let now = ui.input(|i| i.time);
-            let elapsed = (now - *self.hover_start.get_or_insert(now)) as f32;
-            ui.ctx().request_repaint();
-            (elapsed * 3.1).sin()
-        } else {
-            self.hover_start = None;
-            0.
-        };
-        let paint = ui.painter().with_clip_rect(area);
-        for (inset, shade) in [(0., 82), (2., 56), (3., 25), (6., 21), (12., 17), (16., 13)] {
-            let h = r - s * inset;
-            paint.rect_filled(
-                Rect::from_min_max(left - Vec2::splat(h), right + Vec2::splat(h)),
-                h,
-                Color32::from_gray(shade),
-            );
-        }
-        let ball = at + delta * motion;
-        for (component, pos, side) in [
-            (Component::SliderReverse, right, r * 0.9),
-            (Component::SliderBall, ball, r * 1.72),
-            (Component::SliderFollow, ball, r * 4.2),
-        ] {
-            if let Some(Ok(image)) = self.current(ui, p, component, original) {
-                Image::new(&image.texture)
-                    .paint_at(ui, Rect::from_center_size(pos, Vec2::splat(side)));
-            }
-        }
+fn mark(entry: &Option<Entry>) -> Option<u64> {
+    entry
+        .as_ref()?
+        .as_ref()
+        .ok()
+        .map(|picture| picture.fingerprint)
+}
+
+impl Panel {
+    /// Lets the captures wait for the pictures, even on a slow disk.
+    pub fn loading_pictures(&self) -> bool {
+        self.gallery.loading()
     }
 
-    fn preview(&mut self, ui: &mut Ui, area: Rect, c: Component, pic: &Picture) {
-        let hover = ui
-            .interact(area, ui.id().with("component_preview"), Sense::hover())
-            .hover_pos();
-        let mut center = area.center();
-        let mut side = area.height()
-            * if c == Component::HitCircle {
-                0.65
-            } else {
-                0.88
-            };
-        let mut angle = 0.;
-        if let Some(pointer) = hover {
-            let now = ui.input(|i| i.time);
-            let elapsed = (now - *self.hover_start.get_or_insert(now)) as f32;
-            match c {
-                Component::HitCircle => {}
-                Component::Cursor | Component::Trail => center = pointer,
-                Component::Spinner => angle = elapsed * 3.5,
-                Component::Approach => side *= 1.05 - 0.65 * (elapsed % 1.),
-                _ => side *= 0.92 + 0.08 * (elapsed * 6.).cos(),
+    pub(super) fn choices(&mut self, ui: &mut Ui, p: &mut Project<'_>, area: Rect, u: f32) {
+        ui.painter().rect_filled(area, 0., bench::DARK);
+        let sounds = self.category == Category::Sounds;
+        let head = Rect::from_min_size(
+            area.min + vec2(2., 1.2) * u,
+            vec2(area.width() - 4. * u, 4.8 * u),
+        );
+        let search = head.with_min_x((head.right() - 24. * u).max(head.center().x));
+        let field = search.shrink2(vec2(0., 0.2 * u));
+        let hint = tr("skin.search");
+        Field::new(hint).show(
+            ui,
+            Id::new("skin-search"),
+            field,
+            u,
+            &mut self.gallery.search,
+        );
+        let tabs = head.with_max_x(search.left() - 1.4 * u);
+        if sounds {
+            let names = [tr("skin.part.sounds")];
+            bench::tabs(ui, "skin-tab", tabs, u, &names, 0);
+        } else if let Some(now) = self.gallery.selected(self.category) {
+            let all = components(self.category);
+            let names: Vec<_> = all.iter().map(|c| name(*c)).collect();
+            let on = all.iter().position(|c| *c == now).unwrap_or(0);
+            if let Some(i) = bench::tabs(ui, "skin-tab", tabs, u, &names, on) {
+                self.gallery.select(self.category, all[i]);
             }
-            ui.ctx().request_repaint();
-        } else {
-            self.hover_start = None;
         }
-        let clipped = ui.new_child(UiBuilder::new().max_rect(area));
-        let mut clipped = clipped;
-        clipped.set_clip_rect(area.intersect(ui.clip_rect()));
-        Image::new(&pic.texture)
-            .rotate(angle, Vec2::splat(0.5))
-            .paint_at(&clipped, Rect::from_center_size(center, Vec2::splat(side)));
+        let rest = area.with_min_y(head.bottom() + 1. * u);
+        if !p.classic() && !sounds {
+            let text = fill("skin.no_library", &[("name", &p.skin)]);
+            let label = Label::new(1.7 * u, SECONDARY);
+            let mut at = rest.center_top() + vec2(0., 6. * u);
+            for line in label.lines(ui.ctx(), &text, rest.width() * 0.7) {
+                label.at(ui.painter(), at, Align2::CENTER_TOP, &line);
+                at.y += 2.6 * u;
+            }
+            return;
+        }
+        let needle = self.gallery.search.trim().to_lowercase();
+        let mut sources: Vec<_> = p
+            .skins
+            .iter()
+            .map(|path| (path, crate::skin_name(path)))
+            .collect();
+        sources.retain(|(_, name)| name.to_lowercase().contains(&needle));
+        self.tiles(ui, p, rest, u, &sources);
+        self.gallery.cache.poll(ui.ctx());
+        let mut message = String::new();
+        self.gallery
+            .apply(ui, &mut p.sources.components, &mut message);
+        if !message.is_empty() {
+            self.message = message;
+        }
+        self.tile_menu(ui, p, u);
+    }
+
+    fn tiles(
+        &mut self,
+        ui: &mut Ui,
+        p: &mut Project<'_>,
+        area: Rect,
+        u: f32,
+        sources: &[(&PathBuf, String)],
+    ) {
+        let view = area.shrink2(vec2(2. * u, 0.));
+        if sources.is_empty() {
+            let text = tr(if p.skins.is_empty() {
+                "skin.no_skins"
+            } else {
+                "skin.no_match"
+            });
+            let label = Label::new(1.7 * u, SECONDARY);
+            let at = view.center_top() + vec2(0., 6. * u);
+            label.at(ui.painter(), at, Align2::CENTER_TOP, text);
+            return;
+        }
+        let sounds = self.category == Category::Sounds;
+        let component = self.gallery.selected(self.category);
+        let columns = ((view.width() / u + 1.4) / 21.4).floor().max(1.) as usize;
+        let width = (view.width() - (columns - 1) as f32 * 1.4 * u) / columns as f32;
+        let picture = (width - 2. * u) * if sounds { 0.4 } else { 0.72 };
+        let height = picture + 4.6 * u;
+        let step = height + 1.4 * u;
+        let id = Id::new(("skin-library", self.category, component));
+        let mut scroll = Scroll::load(ui, id);
+        let content = sources.len().div_ceil(columns) as f32 * step + 2. * u;
+        scroll.update(ui, id, view, content, u);
+        let mut inner = ui.new_child(UiBuilder::new().max_rect(view));
+        inner.set_clip_rect(area);
+        let ui = &inner;
+        let (now, base) = component.map_or((None, None), |component| {
+            let edits = &p.sources.components;
+            let now = self
+                .gallery
+                .current(ui, p.active_skin, component, edits, false);
+            let base = self
+                .gallery
+                .current(ui, p.active_skin, component, edits, true);
+            (mark(&now), mark(&base))
+        });
+        let label = Label::new(1.6 * u, TEXT).weight(600);
+        for (i, (path, title)) in sources.iter().enumerate() {
+            let at = vec2(
+                (i % columns) as f32 * (width + 1.4 * u),
+                (i / columns) as f32 * step - scroll.offset() + 0.4 * u,
+            );
+            let cell = Rect::from_min_size(view.min + at, vec2(width, height));
+            if !cell.intersects(area) {
+                continue;
+            }
+            let shape = Plate::new(SURFACE).rounded(u);
+            let hit = press_with(ui, id.with(path), &shape, cell, Sense::click());
+            let painter = ui.painter();
+            Plate::new(SURFACE.lerp_to_gamma(RAISED, hit.hover))
+                .rounded(u)
+                .paint(painter, Region::new(cell));
+            let inside = cell.shrink(u);
+            let image = inside.with_max_y(inside.top() + picture);
+            let (on, there) = if let Some(component) = component {
+                let source = Source::new(Some(path.as_path()), component, None);
+                let edits = &p.sources.components;
+                let entry = self
+                    .gallery
+                    .cache
+                    .get(ui.ctx(), source.clone(), edits, false);
+                let own = mark(&entry);
+                let there = matches!(entry, Some(Ok(_)));
+                match entry {
+                    Some(Ok(Picture { texture, .. })) => {
+                        let side = Vec2::splat(image.height().min(image.width()));
+                        let place = Rect::from_center_size(image.center(), side);
+                        Image::new(&texture).paint_at(ui, place);
+                    }
+                    Some(Err(_)) => {
+                        let small = Label::new(1.45 * u, SECONDARY);
+                        let middle = Align2::CENTER_CENTER;
+                        small.paint(painter, Region::new(image), middle, tr("skin.missing"));
+                    }
+                    None => {
+                        let place = Rect::from_center_size(image.center(), Vec2::splat(2.4 * u));
+                        egui::Spinner::new().paint_at(ui, place);
+                    }
+                }
+                if there && (hit.response.hovered() || hit.focused) {
+                    self.gallery.tried = Some(source);
+                }
+                (own.is_some() && own == now, there)
+            } else {
+                samples::bars(painter, image, title, u);
+                (p.sources.sounds.all_from(title), true)
+            };
+            let text = Region::new(inside.with_min_y(image.bottom()));
+            label.paint(painter, text, Align2::CENTER_CENTER, title);
+            if on {
+                shape.ring(0.3 * u, PINK).paint(painter, Region::new(cell));
+            }
+            hit.ring(painter, shape, cell, u);
+            if hit.clicked && there {
+                if let Some(component) = component {
+                    // The current one again: back to the skin.
+                    if on && now != base {
+                        p.sources.components.reset(component);
+                    } else if !on {
+                        self.pick(path, component, None);
+                    }
+                } else if on {
+                    p.sources.sounds = SoundEdits::default();
+                } else {
+                    self.take_sounds(p, path, title);
+                }
+            }
+            if hit.secondary
+                && let Some(at) = ui.ctx().pointer_latest_pos()
+            {
+                self.gallery.menu = Some(path.to_path_buf());
+                Menu::open(ui.ctx(), Id::new("skin-tile-menu"), at);
+            }
+        }
+        scroll.save(ui, id);
+    }
+
+    fn pick(&mut self, path: &Path, component: Component, layer: Option<String>) {
+        self.gallery.pending.push(Pick {
+            source: Source::new(Some(path), component, None),
+            component,
+            layer,
+        });
+    }
+
+    fn tile_menu(&mut self, ui: &Ui, p: &mut Project<'_>, u: f32) {
+        let Some(path) = self.gallery.menu.clone() else {
+            return;
+        };
+        #[derive(Clone)]
+        enum Deed {
+            Use,
+            Layer(String),
+            Everything,
+            Sound,
+            Open,
+        }
+        let title = crate::skin_name(&path);
+        let component = self.gallery.selected(self.category);
+        let mut deeds = vec![(Deed::Use, tr("skin.use").to_owned(), drawing::CHECK)];
+        if let Some(component) = component {
+            let source = Source::new(Some(&path), component, None);
+            let edits = &p.sources.components;
+            let entry = self.gallery.cache.get(ui.ctx(), source, edits, false);
+            if let Some(Ok(picture)) = entry
+                && picture.layers.len() > 1
+            {
+                for layer in picture.layers.iter() {
+                    let name = fill("skin.use_only", &[("name", &picker::layer(layer))]);
+                    deeds.push((Deed::Layer(layer.clone()), name, drawing::CHECK));
+                }
+            }
+            if components(self.category).len() > 1 {
+                let name = fill("skin.use_all", &[("name", &title)]);
+                deeds.push((Deed::Everything, name, drawing::CHECK));
+            }
+        } else {
+            let sound = self.samples.name();
+            let name = fill("skin.use_only", &[("name", &sound)]);
+            deeds.push((Deed::Sound, name, drawing::NOTE));
+        }
+        let name = fill("skin.retouch", &[("name", &title)]);
+        deeds.push((Deed::Open, name, drawing::BRUSH));
+        let last = deeds.len() - 1;
+        let lines: Vec<_> = deeds
+            .iter()
+            .enumerate()
+            .map(|(i, (_, name, icon))| {
+                let line = Line::new(name, *icon);
+                if i == last { line.apart() } else { line }
+            })
+            .collect();
+        let Some(i) = Menu::titled(ui, Id::new("skin-tile-menu"), u, &title, &lines) else {
+            return;
+        };
+        match (deeds[i].0.clone(), component) {
+            (Deed::Use, Some(component)) => self.pick(&path, component, None),
+            (Deed::Use, None) => self.take_sounds(p, &path, &title),
+            (Deed::Layer(layer), Some(component)) => self.pick(&path, component, Some(layer)),
+            (Deed::Everything, _) => {
+                for component in components(self.category) {
+                    self.pick(&path, *component, None);
+                }
+            }
+            (Deed::Sound, _) => self.take_sound(p, &path, &title),
+            (Deed::Open, _) => self.leave(p, Way::Skin(path)),
+            _ => {}
+        }
     }
 }
 
@@ -550,19 +420,11 @@ mod tests {
         let mut gallery = Gallery::default();
         gallery.select(Category::Circles, Component::Numbers);
         gallery.select(Category::Cursor, Component::Trail);
-        assert_eq!(
-            gallery.selected(Category::Circles),
-            Some(Component::Numbers)
-        );
-        assert_eq!(
-            gallery.selected(Category::Sliders),
-            Some(Component::SliderBall)
-        );
+        let selected = |gallery: &Gallery, category| gallery.selected(category).unwrap();
+        assert_eq!(selected(&gallery, Category::Circles), Component::Numbers);
+        assert_eq!(selected(&gallery, Category::Sliders), Component::SliderBall);
         gallery.select(Category::Circles, Component::Approach);
-        assert_eq!(gallery.selected(Category::Cursor), Some(Component::Trail));
-        assert_eq!(
-            gallery.selected(Category::Circles),
-            Some(Component::Approach)
-        );
+        assert_eq!(selected(&gallery, Category::Cursor), Component::Trail);
+        assert_eq!(selected(&gallery, Category::Circles), Component::Approach);
     }
 }

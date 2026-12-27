@@ -17,3 +17,4 @@ description: Design and implement Ritsu desktop screens, overlays and controls o
 - Approved reference for a long list with details: the 4.0 Song Select (see "Approved: 4.0 Song Select" in the guide). Reuse its filters and Advanced panel, its before and after values, and its footer.
 - Approved reference for combining options and seeing their effect first: the 4.0 mod screen (see "Approved: 4.0 mod screen" in the guide). Reuse its immediate choices, its strip of values and its dimmed replacements.
 - Approved reference for a tree beside a list, and for conditions made of buttons: the 4.0 Library (see "Approved: 4.0 Library and Get beatmaps" in the guide). Reuse its drag and drop, its details and its blocks.
+- Approved reference for a page of numbers and sections: the 4.0 Profile (see "Approved: 4.0 Profile and Ranking" in the guide). Reuse its tabs, its layouts and its wording for estimates.

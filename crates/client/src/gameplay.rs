@@ -1,7 +1,14 @@
 // Argon visual references: osu.Game.Rulesets.Osu/Skinning/Argon and
 // osu.Game/Skinning/ArgonSkin.cs (ppy Pty Ltd, MIT).
 use crate::layout::{HudLayout, PieceSkins};
-use crate::{duration, skin::Skin, theme::*};
+use crate::{
+    duration,
+    skin::{
+        Skin,
+        look::{Gradient, Hue, Piece, Size},
+    },
+    theme::*,
+};
 use egui::{Align2, Color32, Context, Pos2, Rect, Stroke, Vec2, vec2};
 use ritsu_contracts::{GameplaySnapshot, Kind, Object, mods};
 use ritsu_framework::render::Painter;
@@ -18,9 +25,9 @@ pub const FALL: f32 = 1.;
 pub use slider::SliderMetrics;
 
 const WHITE: Color32 = Color32::WHITE;
-const CURSOR: Color32 = Color32::from_rgb(252, 97, 143);
+pub(crate) const CURSOR: Color32 = Color32::from_rgb(252, 97, 143);
 const CURSOR_DARK: Color32 = Color32::from_rgb(187, 26, 65);
-const PALETTE: [Color32; 6] = [
+pub(crate) const PALETTE: [Color32; 6] = [
     Color32::from_rgb(0, 241, 53),
     Color32::from_rgb(0, 82, 241),
     Color32::from_rgb(241, 0, 0),
@@ -38,9 +45,14 @@ pub struct Gameplay {
     /// Only for a real play or replay.
     pub(crate) extras: Option<extras::Extras>,
     player: GameplayState,
+    /// Behind the skin of a workshop, without a background.
+    pub backdrop: Option<Color32>,
 }
 
 impl Gameplay {
+    pub(crate) fn skin(&self) -> &Skin {
+        &self.skin
+    }
     pub fn reset(&mut self) {
         self.player.reset();
     }
@@ -96,6 +108,18 @@ impl Gameplay {
             state.draw(self, ctx, screen, view);
         }
     }
+
+    /// The objects over what is already there.
+    pub(crate) fn draw_alone(
+        &self,
+        ctx: &Context,
+        state: &mut GameplayState,
+        screen: Rect,
+        view: &GameplaySnapshot<'_>,
+    ) {
+        state.alone = true;
+        self.draw_view(ctx, state, screen, view);
+    }
 }
 
 #[derive(Default)]
@@ -105,6 +129,10 @@ pub struct GameplayState {
     counters: hud::LegacyAnimation,
     hud_text: hud::HudText,
     editing: bool,
+    /// Where it is drawn, when it is not the whole of the background.
+    place: Option<(egui::LayerId, Rect)>,
+    /// Without a background.
+    alone: bool,
     hud_items: Vec<crate::hud_edit::Item>,
     trail: VecDeque<(f64, [f32; 2])>,
     last_time: Option<f64>,
@@ -131,6 +159,8 @@ impl GameplayState {
         self.hud_items.clear();
         *self = Self {
             editing: self.editing,
+            place: self.place,
+            alone: self.alone,
             hud_items: std::mem::take(&mut self.hud_items),
             ..Self::default()
         };
@@ -142,6 +172,11 @@ impl GameplayState {
         if !editing {
             self.hud_items.clear();
         }
+    }
+
+    /// Only this part of the screen is painted, in this layer.
+    pub fn draw_in(&mut self, layer: egui::LayerId, clip: Rect) {
+        self.place = Some((layer, clip));
     }
 
     pub fn hud_items(&self) -> &[crate::hud_edit::Item] {
@@ -178,9 +213,7 @@ impl GameplayState {
                 self.previous_first = Some(first.clone());
             }
         }
-        if view.settings.show_hud {
-            self.counters.advance(view);
-        }
+        self.counters.advance(view);
         if view.show_cursor {
             let field_scale = game_field(screen, view.settings).width() / 512.;
             self.advance_cursor(skin, field_scale, view, still);
@@ -205,15 +238,21 @@ impl GameplayState {
         view: &GameplaySnapshot<'_>,
     ) {
         let skin = &assets.skin;
+        let (layer, clip) = self.place.unwrap_or((egui::LayerId::background(), screen));
         let painter = Painter::new(
-            ctx.layer_painter(egui::LayerId::background())
-                .with_clip_rect(screen),
+            ctx.layer_painter(layer)
+                .with_clip_rect(clip.intersect(screen)),
         );
         use ritsu_framework::render::Layer;
         painter.set_layer(Layer::Background);
         let field = game_field(screen, view.settings);
         let scale = field.width() / 512.0;
         let radius = view.radius * scale;
+        let backdrop = if self.alone {
+            Some(Color32::TRANSPARENT)
+        } else {
+            assets.backdrop
+        };
         // The swapchain clears to black. Avoid a second full-screen layer under opaque maps.
         let cinema = view.config.active("CN");
         let dim = if cinema {
@@ -224,18 +263,24 @@ impl GameplayState {
             view.settings.dim
         };
         let brightness = ((1.0 - dim.clamp(0., 1.)) * 255.).round() as u8;
-        if !assets.background.opaque || (brightness == 0 && screen != ctx.screen_rect()) {
+        if backdrop.is_some()
+            || !assets.background.opaque
+            || (brightness == 0 && screen != ctx.screen_rect())
+        {
             painter.rect_filled(
                 screen,
                 0,
-                if skin.active || assets.background.opaque {
+                if let Some(color) = backdrop {
+                    color
+                } else if skin.active || assets.background.opaque {
                     Color32::BLACK
                 } else {
                     Color32::from_rgb(5, 5, 9)
                 },
             );
         }
-        if (brightness > 0 || !assets.background.opaque)
+        if backdrop.is_none()
+            && (brightness > 0 || !assets.background.opaque)
             && let Some(bg) =
                 assets
                     .background
@@ -307,7 +352,9 @@ impl GameplayState {
         }
         // Follow points are behind objects (including the connection to the last
         // judged object, retained only for the lifetime of those points).
-        if !["MG", "RP", "DP"].iter().any(|m| view.config.active(m)) {
+        if skin.look.shows(Piece::Follow)
+            && !["MG", "RP", "DP"].iter().any(|m| view.config.active(m))
+        {
             if let (Some(first), Some(previous)) = (view.objects.first(), &self.previous_note) {
                 follow_points(
                     painter,
@@ -447,9 +494,32 @@ impl GameplayState {
                         Stroke::new(radius * 0.055, alpha(WHITE, opacity)),
                     );
                 }
-                let colour = alpha(combo_colour(skin, object, view), opacity);
+                if !skin.look.shows(Piece::Approach) {
+                    continue;
+                }
+                let own = skin.look.flat(Hue::Approach);
+                let colour = own.unwrap_or_else(|| combo_colour(skin, object, view));
+                let colour = alpha(colour, opacity);
+                let graded = if own.is_some() {
+                    skin.gradient(Hue::Approach, view.time_ms)
+                } else {
+                    combo_gradient(skin, object, view)
+                };
+                let radius = radius * skin.look.size(Size::Approach) * head_size(skin, object);
                 let name = skin.variant("approachcircle", object.combo_index);
-                if !skin.draw(painter, name, center, radius / 64.0 * approach, colour) {
+                let scale = radius / 64.0 * approach;
+                if skin.draw_painted(painter, name, center, scale, colour, 0., true, graded) {
+                    continue;
+                }
+                if let Some((gradient, turn)) = graded {
+                    let half = radius * 0.0275;
+                    painter.graded_ring(
+                        center,
+                        radius * approach - half,
+                        radius * approach + half,
+                        |at| gradient.color(at, turn).gamma_multiply(opacity),
+                    );
+                } else {
                     painter.circle_stroke(
                         center,
                         radius * approach,
@@ -459,7 +529,7 @@ impl GameplayState {
             }
         }
 
-        if view.settings.hit_lighting {
+        if view.settings.hit_lighting && skin.look.shows(Piece::Lighting) {
             for &(position, result, when) in view.hits {
                 let ms = view.time_ms - when;
                 if result == 0 || !(0. ..280.).contains(&ms) {
@@ -467,20 +537,21 @@ impl GameplayState {
                 }
                 let center = point(field, position[0], position[1]);
                 let strength = (1. - ms as f32 / 280.).powi(2);
+                let judged = skin.look.flat(Hue::of(result)).unwrap_or(WHITE);
                 if !skin.draw(
                     painter,
                     "lighting",
                     center,
                     scale * 0.75,
-                    alpha(WHITE, strength),
+                    alpha(judged, strength),
                 ) {
                     radial_disk(
                         painter,
                         center,
                         radius * 2.4,
                         &[
-                            (0., alpha(WHITE, strength * 0.48)),
-                            (0.4, alpha(WHITE, strength * 0.16)),
+                            (0., alpha(judged, strength * 0.48)),
+                            (0.4, alpha(judged, strength * 0.16)),
                             (1., Color32::TRANSPARENT),
                         ],
                     );
@@ -491,6 +562,9 @@ impl GameplayState {
             visibility::bubbles(painter, view, field, radius);
         } else if view.settings.hit_animations {
             for &(position, result, when) in view.hits {
+                let center = point(field, position[0], position[1]);
+                let radius = radius * skin.look.size(Size::Circle);
+                judged_circle(painter, skin, center, radius, result, view.time_ms - when);
                 judgement(
                     painter,
                     skin,
@@ -512,9 +586,24 @@ impl GameplayState {
             self.blinds.draw(painter, field, screen);
         }
         painter.set_layer(Layer::Hud);
-        if view.settings.show_hud {
+        let rests = view.settings.play.hud_rests;
+        let peeks = ctx.input(|i| i.modifiers.ctrl) && !view.settings.keys.contains(&17);
+        let extras = assets.extras.as_ref();
+        let shown = crate::arrange::watched(ctx)
+            || peeks
+            || view.settings.show_hud
+                && (!rests || view.replay || extras.is_none_or(|e| e.calm(view)));
+        let shown = if rests || peeks {
+            let id = egui::Id::new("play-hud-shown");
+            ritsu_framework::ui::motion::toggle(ctx, id, shown, 0.3)
+        } else {
+            f32::from(shown)
+        };
+        if shown > 0. {
+            let faded = (shown < 1.)
+                .then(|| painter.transformed_faded(Pos2::ZERO, Vec2::X, Vec2::Y, shown));
             hud(
-                painter,
+                faded.as_ref().unwrap_or(painter),
                 skin,
                 screen,
                 field,
@@ -523,11 +612,12 @@ impl GameplayState {
                 &mut self.hud_text,
                 assets.hud_layout.as_ref(),
                 &assets.piece_skins,
+                extras,
                 self.editing.then_some(&mut self.hud_items),
             );
-            if let Some(extras) = &assets.extras {
-                extras.draw(ctx, painter, screen, view);
-            }
+        }
+        if let Some(extras) = extras.filter(|_| view.settings.show_hud || peeks) {
+            extras.draw(ctx, painter, screen, view, skin.active);
         }
         if let Some(back) = assets.extras.as_ref().and_then(|e| e.back) {
             back.draw(painter, screen, view.settings, view.cursor);
@@ -565,8 +655,9 @@ impl GameplayState {
         // Sampling interpolated positions keeps the short trail continuous when the
         // frame rate is lower than the mouse report rate. Map time makes pause and
         // replay deterministic.
-        if view.settings.trail && !still {
+        if view.settings.trail && skin.look.shows(Piece::Trail) && !still {
             let (legacy_trail, disjoint, fade_duration) = trail_style(skin);
+            let density = skin.look.size(Size::TrailDensity);
             while self
                 .trail
                 .front()
@@ -575,11 +666,9 @@ impl GameplayState {
                 self.trail.pop_front();
             }
             if disjoint {
-                if self
-                    .trail
-                    .back()
-                    .is_none_or(|(last, _)| view.time_ms - *last >= 1000.0 / 60.0)
-                {
+                if self.trail.back().is_none_or(|(last, _)| {
+                    view.time_ms - *last >= 1000.0 / 60.0 / f64::from(density)
+                }) {
                     self.trail.push_back((view.time_ms, view.cursor));
                 }
             } else if let Some(&(last_time, last)) = self.trail.back() {
@@ -592,7 +681,10 @@ impl GameplayState {
                 } else {
                     2.4 * scale
                 };
-                let steps = (delta.length() / interval.max(0.5)).ceil().clamp(0.0, 64.0) as usize;
+                let interval = (interval / density).max(0.5);
+                let steps = (delta.length() / interval)
+                    .ceil()
+                    .clamp(0.0, 64.0 * density.clamp(1., 8.)) as usize;
                 if steps > 0 {
                     for step in 1..steps {
                         let a = step as f32 / steps as f32;
@@ -615,17 +707,16 @@ impl GameplayState {
                 self.trail.push_back((view.time_ms, view.cursor));
             }
 
-            while self.trail.len() > 200 {
+            let most = 200. * (density * skin.look.size(Size::TrailLength)).clamp(1., 10.);
+            while self.trail.len() > most as usize {
                 self.trail.pop_front();
             }
         } else {
             self.trail.clear();
         }
-        let target = if view.pressed && skin.cursor_expand {
-            1.3
-        } else {
-            1.0
-        };
+        let pressed = skin.look.sizes.get(&Size::Pressed).copied();
+        let pressed = pressed.or(skin.cursor_expand.then_some(1.3));
+        let target = pressed.filter(|_| view.pressed).unwrap_or(1.0);
         let elapsed = self
             .last_time
             .map_or(100.0, |previous| (view.time_ms - previous).max(0.0));
@@ -652,7 +743,8 @@ impl GameplayState {
         field: Rect,
         view: &GameplaySnapshot<'_>,
     ) {
-        let scale = field.width() / 512.0 * cursor_size(view);
+        let look = &skin.look;
+        let scale = field.width() / 512.0 * cursor_size(view) * look.size(Size::Cursor);
         if view.settings.cursor_ripples {
             for &(stamp, [x, y]) in &self.ripples {
                 let t = ((view.time_ms - stamp) / 400.).clamp(0., 1.) as f32;
@@ -670,10 +762,16 @@ impl GameplayState {
             0.0
         };
         let center = point(field, view.cursor[0], view.cursor[1]);
-        if view.settings.trail {
+        if view.settings.trail && look.shows(Piece::Trail) {
             let (legacy_trail, disjoint, fade_duration) = trail_style(skin);
             for &(stamp, xy) in &self.trail {
                 let opacity = (1.0 - ((view.time_ms - stamp) / fade_duration) as f32).clamp(0., 1.);
+                // From the cursor to the end.
+                let own = look.paint(Hue::Trail).map(|paint| {
+                    let gradient = paint.gradient().map(|g| g.at(1. - opacity));
+                    gradient.unwrap_or_else(|| paint.flat())
+                });
+                let wide = look.size(Size::TrailWidth);
                 let opacity = if legacy_trail {
                     opacity
                 } else {
@@ -687,8 +785,11 @@ impl GameplayState {
                     painter,
                     "cursortrail",
                     xy,
-                    cursor_scale,
-                    alpha(WHITE, if disjoint { opacity } else { opacity * 0.8 }),
+                    cursor_scale * wide,
+                    alpha(
+                        own.unwrap_or(WHITE),
+                        if disjoint { opacity } else { opacity * 0.8 },
+                    ),
                     if skin.cursor_trail_rotate {
                         rotation
                     } else {
@@ -701,23 +802,30 @@ impl GameplayState {
                 radial_disk(
                     painter,
                     xy,
-                    7.5 * scale,
+                    7.5 * scale * wide,
                     &[
-                        (0.0, alpha(CURSOR, opacity * 0.35)),
-                        (0.35, alpha(CURSOR, opacity * 0.20)),
+                        (0.0, alpha(own.unwrap_or(CURSOR), opacity * 0.35)),
+                        (0.35, alpha(own.unwrap_or(CURSOR), opacity * 0.20)),
                         (1.0, Color32::TRANSPARENT),
                     ],
                 );
             }
         }
-        if skin.draw_rotated(
+        let hue = if view.pressed && look.paint(Hue::Pressed).is_some() {
+            Hue::Pressed
+        } else {
+            Hue::Cursor
+        };
+        let own = look.flat(hue);
+        if skin.draw_painted(
             painter,
             "cursor",
             center,
             cursor_scale * self.cursor_expansion,
-            WHITE,
+            own.unwrap_or(WHITE),
             rotation,
             skin.cursor_centre,
+            skin.gradient(hue, view.time_ms),
         ) {
             skin.draw_rotated(
                 painter,
@@ -732,22 +840,23 @@ impl GameplayState {
         }
         let radius = 12.0
             * scale
-            * if view.config.active("BM") {
+            * if view.config.active("BM") || look.sizes.contains_key(&Size::Pressed) {
                 self.cursor_expansion
             } else if view.pressed {
                 1.14
             } else {
                 1.0
             };
+        let dark = own.map_or(CURSOR_DARK, |own| shade(own, 0.55));
         radial_disk(
             painter,
             center,
             radius,
             &[
-                (0., alpha(CURSOR_DARK, 0.30)),
-                (0.74, alpha(CURSOR_DARK, 0.34)),
-                (0.76, CURSOR_DARK),
-                (0.96, CURSOR),
+                (0., alpha(dark, 0.30)),
+                (0.74, alpha(dark, 0.34)),
+                (0.76, dark),
+                (0.96, own.unwrap_or(CURSOR)),
                 (1.0, WHITE),
             ],
         );
@@ -756,6 +865,11 @@ impl GameplayState {
             radius * 0.98,
             Stroke::new(scale * 0.8, alpha(WHITE, 0.8)),
         );
+        if let Some((gradient, turn)) = skin.gradient(hue, view.time_ms) {
+            painter.graded_ring(center, radius * 0.76, radius * 0.96, |at| {
+                gradient.color(at, turn)
+            });
+        }
         radial_disk(
             painter,
             center,
@@ -790,7 +904,63 @@ fn trail_style(skin: &Skin) -> (bool, bool, f64) {
     } else {
         130.
     };
+    let fade = fade * f64::from(skin.look.size(Size::TrailLength));
     (legacy, disjoint, fade)
+}
+
+/// A slider and its ends have a size of their own.
+fn head_size(skin: &Skin, object: &Object) -> f32 {
+    skin.look.size(match object.kind {
+        Kind::Slider { .. } => Size::Slider,
+        _ => Size::Circle,
+    })
+}
+
+fn combo_gradient<'a>(
+    skin: &'a Skin,
+    object: &Object,
+    view: &GameplaySnapshot<'_>,
+) -> Option<(&'a Gradient, f32)> {
+    let settings = view.settings;
+    let of_the_map =
+        object.map_colour.is_some() && (settings.beatmap_colours || view.config.active("SY"));
+    skin.combo_gradient(of_the_map, object.combo_index, view.time_ms)
+}
+
+/// The circle takes the colour of its judgement as it goes away.
+fn judged_circle(painter: &Painter, skin: &Skin, center: Pos2, radius: f32, result: u32, ms: f64) {
+    const GONE: f64 = 240.;
+    let hue = Hue::of(result);
+    let Some(color) = skin.look.flat(hue).filter(|_| result > 0) else {
+        return;
+    };
+    if !(0.0..GONE).contains(&ms) {
+        return;
+    }
+    let t = (ms / GONE) as f32;
+    let radius = radius * (1. + 0.35 * t);
+    let graded = skin.gradient(hue, 0.);
+    let tint = alpha(color, 1. - t);
+    if skin.draw_painted(
+        painter,
+        "hitcircle",
+        center,
+        radius / 64.,
+        tint,
+        0.,
+        true,
+        graded,
+    ) {
+        let light = alpha(WHITE, 1. - t);
+        skin.draw(painter, "hitcircleoverlay", center, radius / 64., light);
+    } else {
+        hit_circle(painter, center, radius, color, 1. - t, None);
+        if let Some((gradient, turn)) = graded {
+            painter.graded_ring(center, radius * 0.56, radius * 0.862, |at| {
+                gradient.color(at / 0.862, turn).gamma_multiply(1. - t)
+            });
+        }
+    }
 }
 
 fn combo_colour(skin: &Skin, object: &Object, view: &GameplaySnapshot<'_>) -> Color32 {
@@ -918,7 +1088,12 @@ fn hit_circle(
             (1., alpha(WHITE, opacity)),
         ],
     );
-    let Some(number) = number else { return };
+    if let Some(number) = number {
+        circle_number(painter, center, radius, number, opacity);
+    }
+}
+
+fn circle_number(painter: &Painter, center: Pos2, radius: f32, number: usize, opacity: f32) {
     text(
         painter,
         center - vec2(0., radius * 0.035),
@@ -966,7 +1141,9 @@ fn draw_object(
         return;
     }
     let color = combo_colour(skin, object, view);
+    let graded = combo_gradient(skin, object, view);
     let center = point(field, object.pos[0], object.pos[1]);
+    let radius = radius * head_size(skin, object);
 
     if let Kind::Slider {
         path,
@@ -1129,12 +1306,18 @@ fn draw_object(
                     ball_scale,
                     Color32::from_gray(5),
                 );
-                let tint = if skin.slider_ball_tint {
+                let own = skin.look.flat(Hue::Ball);
+                let tint = own.unwrap_or(if skin.slider_ball_tint {
                     color
                 } else {
                     skin.slider_ball_colour.unwrap_or(WHITE)
+                });
+                let paint = if own.is_some() {
+                    skin.gradient(Hue::Ball, time)
+                } else {
+                    graded.filter(|_| skin.slider_ball_tint)
                 };
-                skin.draw_rotated(
+                skin.draw_painted(
                     painter,
                     &name,
                     ball,
@@ -1142,6 +1325,7 @@ fn draw_object(
                     tint,
                     direction.angle(),
                     true,
+                    paint,
                 );
                 skin.draw(painter, "sliderb-spec", ball, ball_scale, WHITE);
                 return;
@@ -1191,12 +1375,15 @@ fn draw_object(
         "hitcircle"
     };
     let primary = skin.variant(base, object.combo_index);
-    if skin.draw(
+    if skin.draw_painted(
         painter,
         primary,
         center,
         radius / 64.0,
         alpha(color, opacity),
+        0.,
+        true,
+        graded,
     ) {
         let overlay = skin.variant(
             if base == "hitcircle" {
@@ -1238,14 +1425,15 @@ fn draw_object(
             );
         }
     } else {
-        hit_circle(
-            painter,
-            center,
-            radius,
-            color,
-            opacity,
-            (object.flick.is_none() && view.settings.numbers).then_some(object.number),
-        );
+        hit_circle(painter, center, radius, color, opacity, None);
+        if let Some((gradient, turn)) = graded {
+            painter.graded_ring(center, radius * 0.56, radius * 0.862, |at| {
+                gradient.color(at / 0.862, turn).gamma_multiply(opacity)
+            });
+        }
+        if object.flick.is_none() && view.settings.numbers && skin.look.shows(Piece::Numbers) {
+            circle_number(painter, center, radius, object.number, opacity);
+        }
     }
     if let Some(flick) = object.flick {
         flick_arrow(arrow_painter, center, flick, radius, opacity, time);
@@ -1386,7 +1574,7 @@ fn spinner(
     }
     let center = field.center();
     let scale = field.width() / 512.0;
-    let radius = field.height() * 0.49;
+    let radius = field.height() * 0.49 * skin.look.size(Size::Spinner);
     let progress = if view.time_ms >= object.start {
         view.spinner_progress.clamp(0., 1.)
     } else {
@@ -1405,7 +1593,7 @@ fn spinner(
     .iter()
     .any(|name| skin.has(name))
     {
-        let unit = scale * 0.625;
+        let unit = scale * 0.625 * skin.look.size(Size::Spinner);
         let tint = alpha(WHITE, opacity);
         let rotation = if view.time_ms >= object.start {
             view.spinner_angle
@@ -1435,7 +1623,18 @@ fn spinner(
                 skin.draw_rotated(painter, name, center, unit, tint, angle, true);
             }
         } else {
-            skin.draw(painter, "spinner-background", center, unit, tint);
+            let own = skin.look.flat(Hue::Spinner);
+            skin.draw_painted(
+                painter,
+                "spinner-background",
+                center,
+                unit,
+                own.map_or(tint, |own| alpha(own, opacity)),
+                0.,
+                true,
+                skin.gradient(Hue::Spinner, view.time_ms)
+                    .filter(|_| opacity > 0.),
+            );
             skin.draw_rotated(
                 painter,
                 "spinner-circle",
@@ -1619,6 +1818,7 @@ fn judgement(
         50 => Color32::from_rgb(255, 204, 34),
         _ => Color32::from_rgb(237, 17, 33),
     };
+    let color = skin.look.flat(Hue::of(result)).unwrap_or(color);
     let fade = (1.0 - t).powi(2);
     if result == 0 {
         let size = (1.0 + 0.6 * (1.0 - (elapsed / 100.0).min(1.0) as f32)) * 13.0 * scale;

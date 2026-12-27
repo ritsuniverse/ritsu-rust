@@ -1,7 +1,9 @@
 //! The screen between the choice of a beatmap and the play.
 //! PlayerLoader and BeatmapMetadataDisplay (ppy, MIT).
 use crate::{
-    Client, carousel,
+    Client,
+    arrange::{self, Stage},
+    carousel,
     chips::Chips,
     footer::{self, Tile},
     map_panel::{pill, pill_width},
@@ -17,6 +19,7 @@ use crate::{
 use egui::{Align2, Color32, Context, Id, Key, Painter, Rect, Ui, pos2, vec2};
 use ritsu_contracts::{
     MapInfo, Settings,
+    interface::Slot,
     profiles::PlayConfig,
     run::{Before, Clicks},
 };
@@ -70,6 +73,8 @@ pub struct Response {
 /// Height of each part of the column in the middle.
 struct Column {
     cover: egui::Vec2,
+    /// The one it was measured with.
+    unit: f32,
     meta: Vec<(String, String)>,
     mods: Vec<String>,
 }
@@ -83,11 +88,28 @@ impl Client {
         offset: &mut i32,
     ) -> Response {
         self.heading.update_cover(ctx, page.cover, page.revision);
+        self.settings.launching = true;
+        let mut lent = None;
+        if self.settings.arranging() {
+            arrange::watch(ctx);
+            lent = Some(self.settings.now().clone());
+        }
+        let own = &mut *settings;
+        let settings = lent.as_mut().unwrap_or(own);
         let mut answer = Response::default();
-        let frame = egui::CentralPanel::default().frame(egui::Frame::NONE);
-        frame.show(ctx, |ui| {
+        crate::page(ctx, |ui| {
             answer = self.launch_screen(ui, page, settings, offset);
         });
+        arrange::restack(ctx, &settings.interface);
+        if self.settings.arranging() {
+            self.settings.arranged(arrange::parts(ctx));
+        } else if page.enabled
+            && !crate::kit::Select::is_open(ctx)
+            && !ctx.wants_keyboard_input()
+            && crate::shortcuts::consume(ctx, Cmd::EditInterface)
+        {
+            self.edit_screen(settings, None);
+        }
         // Only the news about the volume can be answered from here.
         self.notices.update(ctx.input(|i| i.time), false, false);
         let unit = crate::topbar::unit(ctx.screen_rect());
@@ -98,7 +120,7 @@ impl Client {
         answer
     }
 
-    fn launch_screen(
+    pub(crate) fn launch_screen(
         &mut self,
         ui: &mut Ui,
         page: &Launch<'_>,
@@ -146,8 +168,22 @@ impl Client {
         let sides = if motion::reduced(ctx) { 1. } else { sides };
         let edge = settings.play.quick_edge;
         let (panel, tucked, open) = quick_place(ui, screen, u, edge, 1. - sides);
-        let over = open || ui.rect_contains_pointer(panel);
-        if tucked < 1. {
+        let sets = settings.interface.clone();
+        let stage = Stage {
+            ctx,
+            screen,
+            sets: &sets,
+        };
+        // Tucked at the edge, it stays there.
+        let stand = if edge {
+            None
+        } else {
+            stage.stand(Slot::LaunchQuick, panel, u)
+        };
+        let hidden = !edge && stand.is_none();
+        let (panel, inner) = stand.map_or((panel, u), |s| (s.rect, s.u));
+        let over = !hidden && (open || ui.rect_contains_pointer(panel));
+        if tucked < 1. && !hidden {
             if edge {
                 let face = panel.with_min_x(panel.left() - 1.6 * u);
                 Panel::new(BACKGROUND).paint(ui.painter(), Region::new(face));
@@ -164,11 +200,13 @@ impl Client {
                 input: !page.replay,
                 settings,
             };
-            let set = quick.show(&mut side, id.with("quick"), panel, u);
+            let set = arrange::part(&mut side, &sets, Slot::LaunchQuick, |ui| {
+                quick.show(ui, id.with("quick"), panel, inner)
+            });
             answer.visual_hover = set.visual;
             answer.paused |= set.busy;
         }
-        if tucked < 1. {
+        if tucked < 1. && !hidden {
             spot::mark(ctx, "launch.quick", panel, Form::Upright);
         }
         if tucked > 0. {
@@ -272,7 +310,7 @@ impl Client {
         let ctx = &ui.ctx().clone();
         let r = REM * unit;
         let map = page.map;
-        let (song, look) = (&self.about.song, settings.play);
+        let (song, look) = (self.about.song.clone(), settings.play);
         let rate = page.config.rate();
         let insight = song.insight.as_deref();
         let now = insight.map(|i| i.now).or(map.difficulty);
@@ -293,6 +331,7 @@ impl Client {
             meta.push(("BPM".into(), format!("{bpm:.0}")));
         }
         let column = Column {
+            unit: r,
             cover: vec2(64. * r, 24. * r).min(vec2(room.width() - 5. * r, 24. * r)),
             meta,
             mods: page.config.codes().into_iter().map(Into::into).collect(),
@@ -326,18 +365,114 @@ impl Client {
             );
         }
 
+        let screen = ui.max_rect();
+        let sets = &settings.interface;
+        let stage = Stage { ctx, screen, sets };
+        let top = room.center().y - height * r * 0.5;
+        let place = |top: f32, high: f32, wide: f32| {
+            Rect::from_min_size(
+                pos2(room.center().x - wide * 0.5, top),
+                vec2(wide, high * r),
+            )
+        };
+        let under = if block > 0. { block } else { 0. } + queue;
+        let whole = place(top, height - under, room.width().min(72. * r));
+        let goals = place(top + (height - under) * r, under.max(1.), 62. * r);
         let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(room));
         ui.multiply_opacity(opacity);
+        if let Some(stand) = stage.stand(Slot::LaunchMap, whole, r) {
+            let room = Rect::from_center_size(stand.rect.center(), room.size() * stand.u / r);
+            let top = stand.rect.top();
+            stand.show(&mut ui, |ui| {
+                self.launch_map(
+                    ui, page, &column, lines, room, top, stand.u, plain, now, hold,
+                );
+            });
+        }
+        if under <= 0. {
+            return;
+        }
+        let Some(stand) = stage.stand(Slot::LaunchGoal, goals, r) else {
+            return;
+        };
+        let (r, x, mut y) = (stand.u, stand.rect.center().x, stand.rect.top());
+        stand.show(&mut ui, |ui| {
+            let p = ui.painter();
+
+            if block > 0. {
+                y += 2.4 * r;
+                let high = (block - 2.4) * r;
+                let goal = goal.then(|| Goal::new(ctx, r, best.map(|s| s.points)));
+                let wide = graph.map_or(0., |_| 46. * r);
+                let gap = if goal.is_some() && graph.is_some() {
+                    2.4 * r
+                } else {
+                    0.
+                };
+                let all = goal.as_ref().map_or(0., |g| g.width) + gap + wide;
+                let mut left = x - all * 0.5;
+                if let Some(goal) = goal {
+                    let area = Rect::from_min_size(pos2(left, y), vec2(goal.width, high));
+                    goal.paint(p, area, r);
+                    left += goal.width + gap;
+                }
+                if let Some(insight) = graph {
+                    let area = Rect::from_min_size(pos2(left, y), vec2(wide, high));
+                    card(p, area, r);
+                    Graph {
+                        insight,
+                        seconds: map.duration_ms / 1000. / rate,
+                        position: None,
+                        compared: true,
+                    }
+                    .paint(p, area.shrink2(vec2(3., 1.2) * r), r);
+                }
+                y += high;
+            }
+            if let Some(left) = page.left {
+                let text = if left == 0 {
+                    tr("launch.queue_last").to_owned()
+                } else {
+                    count("launch.queue", left)
+                };
+                let shade = vec2(0., 0.12 * r);
+                let label = Label::new(1.6 * r, GOLD).shadow(shade, Color32::from_black_alpha(110));
+                let width = label.measure(ctx, &text).x;
+                let y = y + 2.8 * r;
+                let start = x - (width + 2.6 * r) * 0.5;
+                drawing::QUEUE.paint(p, pos2(start + 0.9 * r, y), 1.8 * r, GOLD, 0.);
+                label.at(p, pos2(start + 2.6 * r, y), Align2::LEFT_CENTER, &text);
+            }
+        });
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn launch_map(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        column: &Column,
+        lines: Vec<std::ops::Range<usize>>,
+        room: Rect,
+        top: f32,
+        r: f32,
+        plain: Option<ritsu_contracts::Difficulty>,
+        now: Option<ritsu_contracts::Difficulty>,
+        hold: f32,
+    ) {
+        let ctx = &ui.ctx().clone();
+        let map = page.map;
         let x = room.center().x;
-        let mut y = room.center().y - height * r * 0.5;
-        let cover = Rect::from_min_size(pos2(x - column.cover.x * 0.5, y), column.cover);
-        let all = cover.with_max_y(cover.top() + height * r);
+        let size = column.cover * r / column.unit;
+        let mut y = top;
+        let cover = Rect::from_min_size(pos2(x - size.x * 0.5, y), size);
+        let all = cover.with_max_y(cover.bottom() + 17.6 * r);
         spot::mark(ctx, "launch.map", all, Form::Upright);
-        self.launch_cover(&ui, cover, r, hold);
+        self.launch_cover(ui, cover, r, hold);
         y = cover.bottom();
         let side = 13. * r;
         let logo = Rect::from_center_size(pos2(x, y - 1.5 * r), egui::Vec2::splat(side));
-        self.menu.select_logo(&mut ui, logo, false);
+        self.menu.select_logo(ui, logo, false);
         y += 5.4 * r;
 
         let p = ui.painter();
@@ -364,50 +499,6 @@ impl Client {
             let chips = Chips::new(ctx, 1.15 * r, &column.mods, room.width(), 12);
             let left = x - chips.width(ctx) * 0.5;
             chips.paint(p, left, y + 2.2 * r);
-            y += 4. * r;
-        }
-        if block > 0. {
-            y += 2.4 * r;
-            let high = (block - 2.4) * r;
-            let goal = goal.then(|| Goal::new(ctx, r, best.map(|s| s.points)));
-            let wide = graph.map_or(0., |_| 46. * r);
-            let gap = if goal.is_some() && graph.is_some() {
-                2.4 * r
-            } else {
-                0.
-            };
-            let all = goal.as_ref().map_or(0., |g| g.width) + gap + wide;
-            let mut left = x - all * 0.5;
-            if let Some(goal) = goal {
-                let area = Rect::from_min_size(pos2(left, y), vec2(goal.width, high));
-                goal.paint(p, area, r);
-                left += goal.width + gap;
-            }
-            if let Some(insight) = graph {
-                let area = Rect::from_min_size(pos2(left, y), vec2(wide, high));
-                card(p, area, r);
-                Graph {
-                    insight,
-                    seconds: map.duration_ms / 1000. / rate,
-                    position: None,
-                    compared: true,
-                }
-                .paint(p, area.shrink2(vec2(3., 1.2) * r), r);
-            }
-            y += high;
-        }
-        if let Some(left) = page.left {
-            let text = if left == 0 {
-                tr("launch.queue_last").to_owned()
-            } else {
-                count("launch.queue", left)
-            };
-            let label = shade(Label::new(1.6 * r, GOLD));
-            let width = label.measure(ctx, &text).x;
-            let y = y + 2.8 * r;
-            let start = x - (width + 2.6 * r) * 0.5;
-            drawing::QUEUE.paint(p, pos2(start + 0.9 * r, y), 1.8 * r, GOLD, 0.);
-            label.at(p, pos2(start + 2.6 * r, y), Align2::LEFT_CENTER, &text);
         }
     }
 

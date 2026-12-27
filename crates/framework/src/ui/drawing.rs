@@ -117,8 +117,21 @@ pub const MODS: Drawing = Drawing::full("M12 3a9 9 0 0 0 0 18ZM12 3a9 9 0 0 1 0 
 pub const TARGET: Drawing = Drawing::line(
     "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
 );
+/// One with its approach circle.
+pub const CIRCLE: Drawing = Drawing::line(
+    "M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19ZM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z",
+);
+pub const SLIDER: Drawing = Drawing::line(
+    "M6 11.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM9.6 13.6C12 9.5 13.5 5 18 5M18 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+);
+pub const SPINNER: Drawing =
+    Drawing::line("M12 3a9 9 0 1 1-8.4 5.8M3 3.5l.6 5.3 5-1.6M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z");
+pub const CURSOR: Drawing = Drawing::full("M4 3l6.5 17 2.6-7 7-2.6Z");
 pub const METRONOME: Drawing = Drawing::line("M9 3h6l4 18h-14ZM6.5 15h11M12 15l6-8");
 pub const UNDO: Drawing = Drawing::full("M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11");
+pub const REDO: Drawing = Drawing::full("M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13");
+pub const GRIP: Drawing = Drawing::full("M5 9h14M5 15h14");
+pub const GROUP: Drawing = Drawing::line("M4 4h11v11h-11ZM9 19.5h10.5v-10.5");
 pub const DOTS: Drawing = Drawing::full(
     "M5 11.4a.6.6 0 1 0 0 1.2 .6.6 0 0 0 0-1.2ZM12 11.4a.6.6 0 1 0 0 1.2 .6.6 0 0 0 0-1.2ZM19 11.4a.6.6 0 1 0 0 1.2 .6.6 0 0 0 0-1.2Z",
 );
@@ -191,8 +204,15 @@ const ALL: &[Drawing] = &[
     SMART,
     MODS,
     TARGET,
+    CIRCLE,
+    SLIDER,
+    SPINNER,
+    CURSOR,
     METRONOME,
     UNDO,
+    REDO,
+    GRIP,
+    GROUP,
     DOTS,
     DOWN,
     UP,

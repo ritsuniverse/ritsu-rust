@@ -1,5 +1,5 @@
 use super::*;
-use egui::{Event, Modifiers, PointerButton, RawInput, pos2};
+use egui::pos2;
 fn item(id: &str, x: f32) -> Item {
     let base = Rect::from_min_size(pos2(x, 180.), vec2(80., 40.));
     let g = Geometry::new(base, Rect::from_min_size(Pos2::ZERO, vec2(600., 400.)), 0.5);
@@ -98,174 +98,21 @@ fn relative_placement_survives_reload_and_layout_changes() {
     assert!(edits.is_empty());
 }
 
-#[derive(Default)]
-struct Fixture {
-    ctx: egui::Context,
-    canvas: Canvas,
-    edits: Edits,
-}
-impl Fixture {
-    fn frame(&mut self, items: &[Item], modifiers: Modifiers, events: Vec<Event>) {
-        let rect = items[0].geometry.reference;
-        let _ = self.ctx.run(
-            RawInput {
-                screen_rect: Some(rect),
-                events,
-                modifiers,
-                ..Default::default()
-            },
-            |ctx| {
-                egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE)
-                    .show(ctx, |ui| {
-                        self.canvas.show(ui, rect, items, &mut self.edits);
-                    });
-            },
-        );
-    }
-    fn button(&mut self, items: &[Item], pos: Pos2, pressed: bool) {
-        self.frame(
-            items,
-            Modifiers::NONE,
-            vec![
-                Event::PointerMoved(pos),
-                Event::PointerButton {
-                    pos,
-                    button: PointerButton::Primary,
-                    pressed,
-                    modifiers: Modifiers::NONE,
-                },
-            ],
-        );
-    }
-    fn movement(&mut self, items: &[Item], p: Pos2, free: bool) {
-        self.frame(
-            items,
-            Modifiers {
-                alt: free,
-                ..Modifiers::NONE
-            },
-            vec![Event::PointerMoved(p)],
-        );
-    }
-    fn center(&self, i: &Item) -> Pos2 {
-        i.geometry.pivot(self.edits.get(&i.id, i.geometry))
-    }
-}
-
 #[test]
-fn drag_snap_free_move_then_cancel_with_real_pointer() {
-    let items = [item("score", 80.), item("combo", 400.)];
-    let mut f = Fixture::default();
-    let start = items[0].hit_center();
-    f.movement(&items, start, false);
-    f.button(&items, start, true);
-    f.movement(&items, pos2(302., 201.), false);
-    assert!(f.canvas.dragging());
-    assert_eq!(f.center(&items[0]), pos2(300., 200.));
-    f.movement(&items, pos2(302., 201.), true);
-    assert_eq!(f.center(&items[0]), pos2(302., 201.));
-    f.movement(&items, pos2(357., 199.), false);
-    assert_eq!(f.center(&items[0]), pos2(360., 200.));
-    assert!(f.canvas.cancel(&mut f.edits));
-    assert!(f.edits.is_empty());
-}
-
-#[test]
-fn group_scale_and_rotate_keep_locked_items_unchanged() {
-    let mut items = [item("a", 80.), item("b", 240.), item("c", 400.)];
-    items[2].geometry.initial.locked = true;
-    items[2].edit.locked = true;
-    let mut f = Fixture::default();
-    for i in &items {
-        f.canvas.select(&i.id, true);
-    }
-    let start = items[1].hit.max;
-    f.movement(&items, start, false);
-    f.button(&items, start, true);
-    f.movement(&items, pos2(440., 240.), true);
-    assert_eq!(f.edits.get("a", items[0].geometry).scale, [1.5; 2]);
-    assert_eq!(f.center(&items[1]), pos2(380., 210.));
-    assert_eq!(f.center(&items[2]), items[2].hit_center());
-    f.button(&items, pos2(440., 240.), false);
-    assert!(!f.canvas.dragging());
-    let knob = pos2(260., 158.);
-    f.button(&items, knob, true);
-    f.movement(&items, pos2(312., 210.), false);
-    assert_eq!(f.edits.get("b", items[1].geometry).rotation, 90.);
-    assert!(f.center(&items[1]).distance(pos2(260., 330.)) < 0.01);
-}
-#[test]
-fn click_topmost_shift_select_then_nudge_in_logical_units() {
-    let items = [item("back", 80.), item("front", 80.), item("other", 400.)];
-    let mut f = Fixture::default();
-    let start = items[0].hit_center();
-    f.movement(&items, start, false);
-    f.button(&items, start, true);
-    f.button(&items, start, false);
-    assert_eq!(f.canvas.selected, ["front"]);
-    let modifiers = Modifiers {
-        shift: true,
-        ..Modifiers::NONE
-    };
-    let pos = items[2].hit_center();
-    for pressed in [true, false] {
-        f.frame(
-            &items,
-            modifiers,
-            vec![
-                Event::PointerMoved(pos),
-                Event::PointerButton {
-                    pos,
-                    button: PointerButton::Primary,
-                    pressed,
-                    modifiers,
-                },
-            ],
-        );
-    }
-    assert_eq!(f.canvas.selected, ["front", "other"]);
-    for modifiers in [modifiers, Modifiers::NONE] {
-        f.frame(
-            &items,
-            modifiers,
-            vec![Event::Key {
-                key: egui::Key::ArrowRight,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers,
-            }],
-        );
-    }
-    assert_eq!(f.center(&items[0]), start);
-    assert_eq!(f.center(&items[1]), start + vec2(5.5, 0.));
-    assert_eq!(f.center(&items[2]), pos + vec2(5.5, 0.));
-}
-#[test]
-fn linked_progress_moves_once_and_keeps_parent_scale_after_offset() {
+fn linked_progress_keeps_parent_scale_after_offset() {
     let mut items = [item("hud.health", 80.), item("hud.progress", 240.)];
     items[0].kind = HudKind::Health;
     items[1].kind = HudKind::Progress;
     items[1].geometry.follows_health = true;
-    let mut f = Fixture::default();
-    for i in &items {
-        f.canvas.select(&i.id, true);
-    }
-    let start = items[0].hit_center();
-    f.movement(&items, start, false);
-    f.button(&items, start, true);
-    f.movement(&items, start + vec2(20., 40.), true);
-    assert_eq!(f.center(&items[0]), start + vec2(20., 40.));
-    assert!(!f.edits.0.contains_key("hud.progress"));
+    let mut edits = Edits::default();
     let p = &items[1];
     let mut e = p.edit;
     e.position[0] += 10.;
-    assert!(f.edits.set(p, e));
+    assert!(edits.set(p, e));
     let mut g = p.geometry;
     g.initial.scale = [2., 2.];
     g.initial.rotation = 25.;
-    let after = f.edits.get(&p.id, g);
+    let after = edits.get(&p.id, g);
     assert_eq!(after.rotation, 25.);
     assert_eq!(after.scale, [2., 2.]);
 }
@@ -335,9 +182,6 @@ fn partial_regroup_removes_singletons_and_ignores_absent_or_locked_items() {
     assert!(invalid.validate().is_err());
     invalid.0.values_mut().for_each(|a| a.group = Some(0));
     assert!(invalid.validate().is_err());
-    let mut canvas = Canvas::default();
-    canvas.select_item("b", false, &edits, &items[..2]);
-    assert_eq!(canvas.selected, ["b"]);
     edits.set(
         &items[2],
         Edit {
@@ -345,46 +189,7 @@ fn partial_regroup_removes_singletons_and_ignores_absent_or_locked_items() {
             ..items[2].edit
         },
     );
-    canvas.select_item("b", false, &edits, &items);
-    assert_eq!(canvas.selected, ["b"]);
     assert_eq!(edits.members("b"), ["b", "c"]);
     assert!(edits.ungroup(&["b".into()]));
     assert!(edits.get("c", items[2].geometry).locked);
-}
-
-#[test]
-fn persistent_group_click_ctrl_toggle_and_drag() {
-    let items = [item("a", 80.), item("b", 240.), item("c", 400.)];
-    let mut f = Fixture::default();
-    assert!(f.edits.group(&items, &["a".into(), "b".into()]));
-    let start = items[0].hit_center();
-    f.movement(&items, start, false);
-    f.button(&items, start, true);
-    f.button(&items, start, false);
-    assert_eq!(f.canvas.selected, ["a", "b"]);
-    let modifiers = Modifiers {
-        ctrl: true,
-        ..Modifiers::NONE
-    };
-    for pressed in [true, false] {
-        f.frame(
-            &items,
-            modifiers,
-            vec![Event::PointerButton {
-                pos: start,
-                button: PointerButton::Primary,
-                pressed,
-                modifiers,
-            }],
-        );
-    }
-    assert!(f.canvas.selected.is_empty());
-    f.button(&items, start, true);
-    f.movement(&items, start + vec2(30., 10.), true);
-    assert_eq!(f.center(&items[0]), start + vec2(30., 10.));
-    assert_eq!(f.center(&items[1]), items[1].hit_center() + vec2(30., 10.));
-    assert_eq!(f.center(&items[2]), items[2].hit_center());
-    assert_eq!(f.edits.members("a"), ["a", "b"]);
-    f.canvas.select("b", false);
-    assert_eq!(f.canvas.selected, ["b"]);
 }

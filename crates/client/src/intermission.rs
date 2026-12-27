@@ -788,6 +788,7 @@ mod tests {
             client.set_live(Live {
                 pp: None,
                 ahead: Some(45),
+                stars: None,
             });
             let mut player = Self {
                 ctx: Context::default(),

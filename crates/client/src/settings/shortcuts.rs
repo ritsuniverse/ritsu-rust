@@ -69,7 +69,7 @@ BeatmapStats, "SONG SELECT", "Beatmap stats", 2, F9, 0;
 ModChanges, "SONG SELECT", "Mod changes", 2, F9, 2;
 QueueAdd, "SONG SELECT", "Add to the queue", 2, Q, 1;
 QueueNext, "SONG SELECT", "Play next in the queue", 2, Q, 3;
-EditInterface, "SONG SELECT", "Edit the interface", 2, S, 3;
+EditInterface, "GENERAL", "Edit this screen", 47, S, 3;
 Start, "SONG SELECT", "Play", 2, Enter, 0;
 Prev, "SONG SELECT", "Previous difficulty", 2, ArrowUp, 0;
 Next, "SONG SELECT", "Next difficulty", 2, ArrowDown, 0;

@@ -1,6 +1,6 @@
 # Ritsu Rust
 
-Version 0.4.6. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+Version 0.4.7. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
 
 Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
@@ -86,7 +86,7 @@ Pour capturer ce panneau, `--self-test-queue` prend les mêmes arguments que `--
 - Échap ferme une chose à la fois : la question, la recherche, les touches, puis les réglages.
 - **Still to come**, à la fin de chaque catégorie, nomme les réglages du client C# qui ne sont pas encore portés.
 
-L’Interface Workshop et l’assistant de premier lancement gardent leur ancien rendu à l’intérieur. Le graphique des PP et le rang estimé, visibles seulement dans les anciens réglages, attendent la page de profil.
+L’assistant de premier lancement garde son ancien rendu à l’intérieur. Le graphique des PP et le rang estimé, visibles seulement dans les anciens réglages, attendent la page de profil.
 
 Pour capturer les guides, `--self-test-guides` prend les mêmes arguments que `--self-test-mods`. Ajouter `guides` après la langue à `--self-test-play` montre ceux des résultats, de l’analyse et du replay.
 
@@ -120,7 +120,6 @@ Pour capturer l’écran, exécuter `ritsu-desktop.exe --self-test-song <dossier
 - Settings → Twitch active la lecture anonyme d’un canal. Tab → Twitch requests permet de valider, écarter ou chercher les demandes. Aucun téléchargement automatique, compte, réponse ou jeton.
 - Éditeur → Mapperatorinator propose une installation locale sur demande avec Python 3.10, la génération CPU dans les quatre modes et l’import du résultat OSZ. Le téléchargement de modèles est à autoriser pour la génération concernée. Les dépendances amont sont exécutées sans isolation système ni épinglage des empreintes. GPU et presets locaux restent à porter.
 - Maintenance restaure les références de skins masquées et recalcule à la demande les statistiques des quatre modes dans `statistics-report.json` sous le profil. Les scores et les dossiers liés restent intacts.
-- Skin Workshop → Sources enregistre et recharge des versions nommées par skin. Elles dépendent des fichiers source. Save applique le brouillon. Interface Workshop → Results permet de positionner, dimensionner ou masquer le titre, les jugements, la précision et les performances. Les actions de navigation restent accessibles.
 - Validation hors ligne. Connexion Twitch, téléchargements réels, installation Python, inférence et rendu en jeu restent à vérifier.
 
 ## Phase 3.14.5 · Jeu et outils multimodes
@@ -206,11 +205,9 @@ Voir aussi « Recherche globale » plus bas pour ouvrir et parcourir la palette.
 
 ## Phase 3.11 · Création locale
 
-Ouvrir **Create → Beatmap editor** depuis le menu principal (C puis E, ou E), ou **Edit beatmap** dans les options de Song Select. **New from audio** crée une difficulté standard. **Copy selected standard map** en copie une avec son audio et son fond dans le profil courant. Les fichiers sources restent intacts. Les storyboards et les sons personnalisés de la map sont exclus.
+Ouvrir **Create → Beatmap editor** depuis le menu principal (C puis E, ou E), ou **Edit beatmap** dans les options de Song Select. **New from a song** crée une difficulté standard. **Copy the selected map** en copie une avec son audio et son fond dans le profil courant. Les fichiers sources restent intacts. Les storyboards et les sons personnalisés de la map sont exclus.
 
-Utiliser la timeline pour se déplacer et la grille temporelle pour placer les objets. **Ctrl+S** enregistre le brouillon dans `editor` sous le profil actif. **F5** teste l’état courant dans un profil temporaire. Revenir depuis la pause ou les résultats pour poursuivre les modifications. **Export .osz** demande un nouveau nom de fichier. Déposer ensuite le fichier sur Song Select pour l’importer.
-
-Dans **Interface Workshop**, **Layers** sélectionne un composant. Les flèches déplacent de 1 unité ou de 10 avec Maj. Alt suspend l’aimantation aux guides. Ctrl+Z et Ctrl+Y annulent et rétablissent. F3 compare avec la disposition enregistrée et F4 agrandit l’aperçu. Le transfert JSON concerne une disposition à la fois.
+Utiliser la timeline pour se déplacer et l’aimant (1/1 à 1/16) pour placer les objets. Touches 1 à 4 pour les outils, clic droit pour supprimer un objet, flèches pour changer de repère. **Ctrl+S** enregistre le brouillon dans `editor` sous le profil actif. **F5** teste l’état courant dans un profil temporaire. Revenir depuis la pause ou les résultats pour poursuivre les modifications. **Export .osz** demande un nouveau nom de fichier. Déposer ensuite le fichier sur Song Select pour l’importer.
 
 ## Phase 3.10.3 · osu!mania local
 
@@ -261,15 +258,34 @@ Playlists, Collections et Get beatmaps s’ouvrent depuis le lecteur musical (F6
 
 Le contrôle visuel local utilise la variante **--services** de la commande de capture ci-dessous avec un profil temporaire. Le test Rust live_catalogue est désactivé par défaut et contacte les deux fournisseurs pour vérifier recherche, pagination et téléchargement dans un dossier temporaire.
 
-## Interfaces 3.5
+## Ateliers 4.7
 
-Depuis Song Select, ouvrir **Settings → Appearance → Interface Workshop**. Choisir Lazer ou Stable dans la liste. L’écran derrière le panneau suit chaque changement, enregistré tout de suite pour ce profil. Compare with before (F3) montre l’interface d’avant l’ouverture des réglages. Le menu principal conserve sa propre présentation.
+Les deux ateliers partagent la même page. Les onglets en haut à gauche passent de l’un à l’autre.
 
-Entrer un nom puis cliquer sur **Create copy** pour éditer l’un des deux modèles protégés. Dans la miniature, cliquer ou glisser un élément. Utiliser aussi la liste sous la miniature pour retrouver un élément masqué. Régler la position, la taille et la visibilité. Le glisser peut suivre une grille de 8 unités sur la base de 1366 × 768. Les réglages numériques permettent de sortir de la grille. Le bouton Reset du panneau réactive Lazer et conserve les copies. L’historique Undo/Redo dure tant que le panneau est ouvert.
+### Interface Workshop
 
-Les neuf éléments sont la recherche, la liste, les informations de la map, le classement, les mods, le pied de page, le retour, la barre haute et le bouton de jeu. Les raccourcis restent disponibles lorsque leurs contrôles sont cachés. Échap permet de revenir au menu. La barre haute reste contrainte à l’écran pour préserver ses commandes. Les autres éléments peuvent se chevaucher ou sortir du cadre. Reset component restaure l’élément sélectionné.
+Menu principal → **Create** → **Interface Workshop**, ou **Ctrl+Maj+S**.
 
-Le modèle Stable utilise par défaut `menu-button-background` du skin. Sur une copie de chaque modèle, cette priorité est réglable. Les images absentes utilisent le dessin natif. La présentation Stable reste provisoire, notamment la recherche à droite et les boutons du bas. L’éditeur concerne la sélection musicale. Il ne modifie ni le HUD ni le dossier du skin.
+- À gauche, l’écran à modifier : menu, Song Select, mods, lancement, partie, pause, résultats, Library, profil. Au milieu, cet écran. À droite, ses parties et leurs réglages : position, taille, opacité, couleur, forme.
+- Cliquer une partie pour la choisir, la tirer pour la déplacer, tirer son coin pour l’agrandir. **Ctrl** + clic en choisit plusieurs, **Ctrl+G** les groupe. Les flèches déplacent de 1, de 10 avec **Maj**. **Alt** suspend l’aimant.
+- **Library** (Tab) propose des formes toutes faites, dont les dispositions du HUD. **Compare** (F3) montre la version enregistrée. **Test** (F5) essaie l’écran.
+- **Ctrl+S** enregistre. Ritsu, Lazer et Stable sont protégés : le premier changement en crée une copie. Une disposition s’exporte et s’importe en JSON depuis la liste du haut.
+- **Edit** dans les options d’un écran déplace ses parties sur place, sans ouvrir l’atelier.
+- Le modèle Stable utilise par défaut `menu-button-background` du skin. Son rendu reste provisoire jusqu’à la version 0.4.8.
+
+### Skin Workshop
+
+Menu principal → **Create** → **Skin Workshop**. Aucune map n’est nécessaire.
+
+- À gauche, la catégorie : cercles, sliders, spinners, curseur, sons, éléments. Au milieu, une scène faite pour elle, **Everything** ou **This beatmap**. À droite, l’élément seul, ses couleurs, ses tailles et ses fichiers.
+- Une couleur est fixe ou en dégradé, immobile, au rythme de la musique ou à vitesse constante. Les couleurs et les tailles marchent aussi avec Argon, qui n’a pas de fichiers.
+- **Library** (Tab) montre le même élément dans tous les skins. Clic pour le prendre, clic droit pour plus de choix. Déposer un PNG ou un son sur la fenêtre remplace l’élément correspondant.
+- **Compare** (F3) partage la scène entre le skin et ta version. **Reset** (F2) rend sa forme à la catégorie. **Full preview** (F4) cache les outils.
+- **Save** (Ctrl+S) garde les changements dans le profil, dans `workshop-v1.json`. Les fichiers du skin ne changent jamais. La liste du haut garde des versions nommées et enregistre un nouveau skin en `.osk` dans le dossier `skins` du profil. Seules les couleurs fixes vont dans son `skin.ini`.
+- Elements → les morceaux de la barre de vie se séparent et se déplacent quand `scorebar-bg.png` est une image fixe.
+- Limites : 16 Mio d’images par famille, 32 Mio par skin, 2 Mio par son, 128 Mio pour le document.
+
+Pour capturer les deux ateliers et l’éditeur dans un profil temporaire : `./ritsu-desktop.exe --self-test-workshop DOSSIER-LAZER NOUVEAU_DOSSIER [largeur hauteur] [langue] [skin]`. `interface` à la place du skin montre l’Interface Workshop. Les captures peuvent contenir des médias privés.
 
 Pour reproduire le contrôle Windows avec un profil temporaire, exécuter `ritsu-desktop.exe --self-test-select <dossier-lazer> <nouveau-dossier-captures> --interfaces [chemin-skin] [titre] [difficulté] [largeur hauteur]`. Le test ouvre le menu et la sélection, change le modèle, crée une copie temporaire, ouvre l’éditeur puis revient à Lazer. Il vérifie la sélection et l’état de préécoute, sans mesurer la continuité sonore. La taille est exprimée en pixels physiques, par défaut 1280 × 720. La fenêtre doit tenir sur le bureau. Vérifier le titre sur les captures, car le test utilise une autre map lisible si la difficulté demandée manque.
 
@@ -309,7 +325,7 @@ Les changements de source et les ajouts de skins sont immédiats, même en quitt
 
 Avec Rust stable MSVC et les outils de compilation Visual Studio installés, exécuter `cargo run --locked --release -p ritsu-desktop`. Le binaire Windows se trouve dans `target/release/ritsu-desktop.exe`. Une sortie audio et un pilote graphique compatible wgpu sont nécessaires.
 
-Sans argument, le client ouvre l’accueil. Le logo est seul au départ. Un clic ou n’importe quelle touche montre les boutons, puis **Play** (P), le logo ou Entrée ouvre la sélection et **Settings** (O) les réglages. **Settings → Appearance → Skin Workshop** ouvre l’atelier de la difficulté sélectionnée. Échap remonte d’un niveau et revient de la sélection à l’accueil. Sans action pendant six secondes, le logo reste seul. Si aucune map n’est disponible, choisir un dossier ou lier lazer dans la sélection. Un chemin de dossier passé au démarrage ouvre directement la sélection.
+Sans argument, le client ouvre l’accueil. Le logo est seul au départ. Un clic ou n’importe quelle touche montre les boutons, puis **Play** (P), le logo ou Entrée ouvre la sélection et **Settings** (O) les réglages. **Settings → Appearance → Skin Workshop** ouvre l’atelier de skin. Échap remonte d’un niveau et revient de la sélection à l’accueil. Sans action pendant six secondes, le logo reste seul. Si aucune map n’est disponible, choisir un dossier ou lier lazer dans la sélection. Un chemin de dossier passé au démarrage ouvre directement la sélection.
 
 Sous les boutons, **Continue** (R) relance la dernière partie du profil avec ses mods, même ratée ou quittée. **Play queue** lance la file. Un clic droit propose les autres actions. Les parties des autres modes que standard n’y figurent pas. Sans autre map que celles fournies, deux boutons proposent d’en trouver ou de lier osu!lazer.
 
@@ -499,32 +515,6 @@ La sélection prépare une difficulté après 350 ms de stabilité. Play et la l
 Ajouter `-Diagnostics` à `tools/compare-builds.ps1` pour relever par seconde les appels d’acquisition, soumission, présentation et les mises à jour de textures sur les exécutables compatibles. Le rapport distingue les données absentes. Avec `-CheckFocus`, il indique aussi les FPS sur les tranches entières communes dont tous les relevés confirment le premier plan. La comparaison principale garde toutes les tranches.
 
 Pour isoler une optimisation en jeu, donner le même binaire récent à `-Before` et `-After` et ajouter `-DisableAfter active` (parcours des objets), `geometry` (écritures partielles), `slider` (projection) ou `hud` (texte et chiffres). Une option par essai. Pour les deux workers seuls, `RITSU_BENCH_DIAGNOSTICS=1` active les diagnostics sans sonde NVIDIA. Le test de replay est silencieux et commence après le préchauffage. Pour tester le chargement interactif, lancer Continuous depuis Settings avant de changer de difficulté. Les marqueurs du rapport détaillent préparation de la difficulté, décodage, reprise à chaud, premier dessin et démarrage audio. Pour forcer le rechargement au retry, lancer le client avec `RITSU_DISABLE_MEDIA_CACHE=1`, puis retirer cette variable pour la session suivante.
-
-### Skin Workshop et bibliothèque
-
-- **Skin** change la cible de l’édition. **+ Folder** et **+ Archive** ajoutent une source locale sans changer de cible. **Refresh** relit la liste. Les dossiers voisins dans un répertoire nommé `Skins` sont proposés automatiquement. Les skins du dossier osu!lazer lié y figurent aussi.
-- **Library** ou Tab bascule entre la galerie et l’aperçu. **Gameplay** permet de choisir les éléments du HUD déjà présents. **Circles**, **Sliders**, **Spinners**, **Cursor** et **Elements** proposent douze familles graphiques. Changer d’onglet conserve les retouches en cours. Les miniatures visibles sont chargées en arrière-plan.
-- Cliquer sur une vignette copie le composant dans le brouillon. Un clic droit limite la copie à un calque lorsque plusieurs sont disponibles. **Import** remplace un calque par un PNG, **Clear** enlève son remplacement. Les chiffres se copient par jeu de glyphes. Le cadre rose marque le contenu actif. Le survol de la grande vue montre le mouvement du composant, avec une image composite fixe pour les séquences animées.
-- Dans **Sounds**, choisir une banque et un échantillon. **Play** ou clic droit écoute la source. Cliquer sur la ligne la copie et l’écoute. **Choose sound** accepte WAV, OGG et MP3. Les sons propres à la map gardent leur priorité.
-- Les fichiers copiés sont intégrés dans le profil. Pour les images, la limite est de 16 Mio par famille et 32 Mio par skin. Chaque échantillon est limité à 2 Mio et 524 288 valeurs décodées. Le document complet est limité à 128 Mio. Les copies sauvegardées restent disponibles si le skin donneur est retiré. Le skin de base doit rester accessible.
-
-### Atelier de gameplay
-
-Sélectionner une difficulté, puis **Settings → Appearance → Skin Workshop**. L’atelier reprend le dernier replay local v2 ou v3 s’il existe, sinon une visée générée. La lecture reste muette et indépendante de la partie. **Classic / Studio** essaie deux palettes de l’atelier pour la session. Le gameplay reste habillé par le skin.
-
-- **Play** ou Espace lance la lecture. Déplacer le curseur temporel pour s’arrêter à un instant. **Two views** ouvre un deuxième aperçu. **Sync** recale B sur A. Choisir 16:9, 4:3 ou 21:9 pour voir les limites du canevas Legacy. F4 affiche la vue A sur toute la fenêtre. F4 ou Échap ramène aux outils.
-- **… → Source report** permet de chercher les ressources résolues, les dimensions, les fournisseurs et les avertissements. Dans **Sources**, **Open layout** accepte un ensemble d’interfaces C#, un document de gameplay ou son fichier active.json. **Prefer skin layout** donne la priorité aux zones définies par le skin. **Open C# edits** lit un fichier de retouches v1 et les médias associés. Les références aux fichiers restent locales. Les graphismes de map se prévisualisent depuis un dossier extrait. Le lien lazer conserve le fond, les données de jeu et les couleurs de la map.
-- **Gameplay** permet de cliquer sur un élément de l’aperçu A ou de le choisir dans **Layers**. **Library** ou Tab affiche les éléments présents dans la disposition. L’œil masque un calque, le cadenas protège ses transformations. **Forward / Backward** règlent l’ordre de dessin.
-- Ctrl ou Maj + clic sélectionne plusieurs éléments. **Group** (Ctrl+G) crée un groupe enregistré avec le skin. **Ungroup** (Ctrl+Maj+G) le dissout. Cliquer sur l’aperçu reprend le groupe. Cliquer sur une ligne de **Layers** donne accès aux propriétés d’un seul membre.
-- Tirer un coin pour redimensionner proportionnellement, la poignée ronde pour tourner. **Snap** aligne les bords et les centres sur l’écran et les autres éléments. Les rotations avancent par pas de 15°. Maintenir Alt pour bouger ou tourner librement. Les flèches déplacent de 1 unité et Maj de 10.
-- **Anchor** choisit le point de référence et **Origin** le pivot sur l’élément. Le changement de repère conserve la position à l’écran. **Closest anchor** choisit le point le plus proche. Les champs permettent le réglage précis de la position, de chaque axe d’échelle, de l’angle et de l’opacité.
-- **Elements**, avec la bibliothèque fermée, agit sur les morceaux d’un décor fixe `scorebar-bg.png`. **Ungroup** sépare les parties compatibles entre SD et HD. Ctrl ou Maj + clic puis **Group** les réunit. Les déplacer dans l’aperçu A ou la miniature. **Move progress with group** lie la jauge ronde du HUD Legacy par défaut à ce morceau. Elle suit aussi la transformation du calque de vie et reste derrière le décor par défaut. Les dispositions personnalisées conservent leurs propres positions.
-- **Ctrl+Z / Ctrl+Y** annule ou rétablit une opération. **F2** réinitialise le composant graphique actif, la banque de retouches sonores, le décor ou les transformations du HUD selon la vue et **F3** montre l’original. **Ctrl+S** ou **Save** active les changements dans ce profil. Les groupes, transformations et liens sont associés à leur skin. La disposition importée est commune au profil. Le document local est `%LOCALAPPDATA%\RitsuRust\local-001\workshop-v1.json`. Les sources restent en lecture seule. La sauvegarde refuse un changement concurrent du document ou des fichiers d’un décor ouvert. Utiliser la version 3.4 ou ultérieure pour rouvrir les nouvelles retouches.
-- **… → Export .osk** crée une archive dans `exports` pour tout skin Legacy ouvert, même sans décor de scorebar. Saisir le nom dans **Elements**. La copie inclut les images et animations du brouillon à la cadence globale du skin, les polices et leur espacement, les sons et les déplacements non masqués du décor. Groupes, transformations du HUD, liens dynamiques, dispositions et retouches C# externes restent propres à Ritsu. Régler l’espacement dans **Numbers** et comparer le son original dans l’inspecteur.
-
-Pour les morceaux du décor, les déplacements restent entiers dans le canevas original. L’export refuse un chevauchement de pixels visibles, une correspondance SD/HD ambiguë ou un skin.ini sans nom unique dans [General] en UTF-8. La découpe automatique vise les décors fixes, jusqu’à 512 composantes et 4 millions de pixels par image. Une image prévue pour le 16:9 peut déborder en 4:3. Les recherches temporelles reconstruisent l’historique à 120 Hz et peuvent prendre du temps sur une longue difficulté. Limite de l’aperçu, une heure.
-
-Pour reproduire les contrôles GPU dans un profil temporaire, exécuter `./ritsu-desktop.exe --self-test-workshop MAP SKIN NOUVEAU_DOSSIER` et ajouter éventuellement `--dx12`. Le dossier de sortie doit être inexistant. Les captures peuvent contenir des médias privés. Pour inclure les contrôles WhiteCat dans les tests Cargo, définir `RITSU_TEST_WHITECAT` et `RITSU_TEST_SKIN` vers le dossier WhiteCat 2.1 new-lite original.
 
 ## État du portage
 

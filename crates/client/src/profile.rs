@@ -17,6 +17,7 @@ mod tests;
 mod words;
 
 use crate::{
+    arrange::Stage,
     carousel::thumbnails,
     footer::{self, Tile},
     presentation::lazer,
@@ -25,6 +26,7 @@ use crate::{
 use egui::{Id, Modifiers, Pos2, TextureHandle, UiBuilder, Vec2, pos2};
 use ritsu_contracts::{
     LocalAction,
+    interface::{InterfaceSettings, Slot},
     profiles::{
         Ruleset,
         page::{Ask, Card, Death, Kind, Layout, Look, Period, Section, Sheet},
@@ -157,6 +159,7 @@ fn tint(card: &Card, look: &Look) -> Option<Color32> {
 }
 
 /// What the page shows without owning it.
+#[derive(Clone)]
 struct Facts<'a> {
     maps: &'a [MapInfo],
     report: &'a Report,
@@ -176,6 +179,7 @@ struct Facts<'a> {
     busy: bool,
     tone: Tone,
     u: f32,
+    sets: &'a InterfaceSettings,
 }
 impl Facts<'_> {
     fn card(&self) -> Option<&Card> {
@@ -200,7 +204,7 @@ enum Do {
     Watch(usize),
     Export(usize),
     Say(String),
-    Settings,
+    Edit,
     Leave,
 }
 
@@ -474,15 +478,14 @@ impl Client {
             busy: view.lazer_busy,
             tone: Tone::new(own.and_then(|card| tint(card, &look))),
             u,
+            sets: &view.settings.interface,
         };
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                if covered {
-                    ui.disable();
-                }
-                page.show(ui, &facts, covered);
-            });
+        crate::page(ctx, |ui| {
+            if covered {
+                crate::arrange::rest(ui);
+            }
+            page.show(ui, &facts, covered);
+        });
         page.leaving(ctx, covered);
         // The first one now, the others with the next frames.
         let first = (!page.done.is_empty()).then(|| page.done.remove(0));
@@ -530,7 +533,7 @@ impl Client {
                 *action = Action::Local(LocalAction::ProfileEdit(edit));
             }
             Do::Say(text) => self.say(text),
-            Do::Settings => self.open_setting(ctx, view.settings, "screens", "profile_layout"),
+            Do::Edit => self.edit_screen(view.settings, None),
             Do::Leave => self.close_profile(),
         }
     }
@@ -548,6 +551,20 @@ impl Client {
             file,
             false,
         ))
+    }
+}
+
+/// One of the page, where the player put it.
+struct Part<'a> {
+    area: Rect,
+    top: f32,
+    facts: Facts<'a>,
+    stand: arrange::Stand,
+}
+impl Part<'_> {
+    /// The window, as this part sees it.
+    fn view(&self, view: Rect) -> Rect {
+        self.stand.area(view)
     }
 }
 
@@ -638,6 +655,50 @@ impl Page {
     }
 
     /// One column that scrolls: every layout but the card.
+    /// Draws one that can be moved, and says where the next one starts. Its
+    /// height is the one it had the last time.
+    fn part(
+        &mut self,
+        ui: &mut Ui,
+        area: Rect,
+        top: f32,
+        facts: &Facts<'_>,
+        slot: Slot,
+        draw: impl FnOnce(&mut Self, &mut Ui, &Part<'_>) -> f32,
+    ) -> f32 {
+        let ctx = ui.ctx().clone();
+        let id = Id::new(("profile-part", slot));
+        let tall = ctx.data(|d| d.get_temp::<f32>(id)).unwrap_or(20. * facts.u);
+        let base = area.with_min_y(top).with_max_y(top + tall);
+        let stage = Stage {
+            ctx: &ctx,
+            screen: ui.max_rect(),
+            sets: facts.sets,
+        };
+        let Some(stand) = stage.stand(slot, base, facts.u) else {
+            // The bar at the top still needs its place.
+            return top
+                + if slot == Slot::ProfileHead {
+                    2. * facts.u
+                } else {
+                    0.
+                };
+        };
+        let part = Part {
+            area: stand.rect,
+            top: stand.rect.top(),
+            facts: Facts {
+                u: stand.u,
+                ..facts.clone()
+            },
+            stand,
+        };
+        let end = stand.show(ui, |ui| draw(self, ui, &part));
+        let tall = (end - part.top) * facts.u / stand.u;
+        ctx.data_mut(|d| d.insert_temp(id, tall));
+        top + tall
+    }
+
     fn whole(&mut self, ui: &mut Ui, view: Rect, facts: &Facts<'_>) {
         let u = facts.u;
         let id = Id::new("profile-scroll").with(facts.look.layout);
@@ -671,11 +732,17 @@ impl Page {
         let margin = self::margin(view, u);
         let area = view.shrink2(vec2(margin, 0.));
         let top = view.top() - scroll.offset();
-        let mut y = self.head(ui, view, area, top, facts);
+        let mut y = self.part(ui, area, top, facts, Slot::ProfileHead, |page, ui, at| {
+            page.head(ui, at.view(view), at.area, at.top, &at.facts)
+        });
         let page = facts.look.layout == Layout::Page;
         if page {
-            y = self.summary(ui, area, y, facts);
-            y = self.grades(ui, view, area, y, facts);
+            y = self.part(ui, area, y, facts, Slot::ProfileNumbers, |page, ui, at| {
+                page.summary(ui, at.area, at.top, &at.facts)
+            });
+            y = self.part(ui, area, y, facts, Slot::ProfileGrades, |page, ui, at| {
+                page.grades(ui, at.view(view), at.area, at.top, &at.facts)
+            });
         }
         // The tabs stay at the top once the page has passed them.
         let strip = Rect::from_min_size(pos2(view.left(), y), vec2(view.width(), head));
@@ -761,7 +828,7 @@ impl Page {
             LILAC,
         );
         if edit.show(ui, place(2), u).0 {
-            self.push(Do::Settings);
+            self.push(Do::Edit);
         }
         let back = footer::back_place(screen, u);
         if footer::back(ui, Id::new("profile-back"), back, u) {

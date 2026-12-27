@@ -191,6 +191,13 @@ impl Chart {
         Self::parse_with_config(file, &Self::read(file)?, media, config)
     }
 
+    /// A beatmap that is not a file. It has no music and no background.
+    pub fn from_text(text: &str) -> Result<Self, String> {
+        let media = Some((PathBuf::new(), None));
+        let config = PlayConfig::standard(0);
+        Self::parse_with_config(Path::new(""), text.as_bytes(), media, &config)
+    }
+
     #[cfg(test)]
     fn parse(
         file: &Path,

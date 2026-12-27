@@ -112,6 +112,17 @@ Use where the player combines conditions. Built in `crates/client/src/shelf/rule
 - **A value opens under its own button**: how to compare, a slider whose number can be typed, and the usual values.
 - **The result follows each change**, with the play that explains each row. Done saves, Cancel and Escape bring back what was there.
 
+## Approved: 4.0 Profile and Ranking (Nathan, 2026-12-26)
+
+Use for a page of numbers about the player, and for choosing between profiles. Built in `crates/client/src/profile.rs` and `profile/`. Preview: `projects/ritsu/previews/2026-12-24-roles-interfaces/ritsu.html`.
+
+- **One page instead of windows.** Numbers first, then sections as tabs that the player orders and hides.
+- **Several layouts of the same blocks**, chosen in Edit and in Settings.
+- **A panel that has nothing to compare says what it is for**, in one sentence, instead of staying empty.
+- **An estimate is called an estimate.** The rank is never shown as an official one.
+- **Changing profile changes the scores, nothing else the player sees**: same page, same music, playing or paused as before.
+- **Archive, not delete.** The question says what is kept.
+
 # From the C# client
 
 Approved in the C# client, whose classes and `client/` paths are in the neighbouring `ritsu` repository. Keep the decisions, and draw them with the components of this repository. A 4.0 section above wins when both cover the same screen.

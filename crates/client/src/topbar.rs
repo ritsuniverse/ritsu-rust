@@ -150,11 +150,23 @@ pub(crate) fn shows_notices(ctx: &Context) -> bool {
     state(ctx, |s| s.popup == Some(Popup::Notices))
 }
 
+thread_local! {
+    /// Of the window, for a screen that is drawn smaller than it is.
+    static PART: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
+}
+/// Draws a screen at this part of its size. The text may then be small.
+pub(crate) fn smaller<T>(part: f32, draw: impl FnOnce() -> T) -> T {
+    let before = PART.replace(part);
+    let value = draw();
+    PART.set(before);
+    value
+}
+
 /// One unit: ten pixels in 1080p, and never too small to read.
 pub(crate) fn unit(screen: Rect) -> f32 {
     (screen.width() / 192.)
         .min(screen.height() / 108.)
-        .max(7.4)
+        .max(7.4 * PART.get())
         .min(screen.width() / layout::NARROWEST)
 }
 
@@ -179,20 +191,6 @@ pub(super) fn bar_rect(screen: Rect, h: f32, p: Placement) -> Rect {
     let x = offset.x.clamp(0., (screen.width() - width).max(0.));
     let y = offset.y.clamp(0., (screen.height() - h).max(0.));
     Rect::from_min_size(screen.min + vec2(x, y), vec2(width, h))
-}
-
-/// For screens of their own: settings, main menu and Song Select only.
-pub(crate) fn show(ctx: &Context, current: Destination, enabled: bool) -> Destination {
-    let mut state = begin(ctx, current, enabled);
-    state.popup = None;
-    let enabled = enabled && !ctx.memory(|m| m.any_popup_open());
-    let mut hit = draw::Hit::new();
-    if enabled && consume(ctx, Cmd::Settings) {
-        hit.go = Some(Destination::Settings);
-    }
-    bar(ctx, &mut state, current, enabled, false, &mut hit);
-    ctx.data_mut(|d| d.insert_temp(state_id(), state));
-    hit.go.unwrap_or(Destination::None)
 }
 
 fn begin(ctx: &Context, current: Destination, enabled: bool) -> State {
@@ -226,6 +224,12 @@ fn bar(
         return screen.top();
     }
     let resting = bar_rect(screen, h, placement);
+    let seen = crate::arrange::Seen {
+        slot: Slot::TopBar,
+        rect: resting,
+        shown: true,
+    };
+    crate::arrange::note(ctx, seen);
     let tucked = current == Destination::Home
         && ctx.data(|d| d.get_temp::<bool>(Id::new("topbar-tucked")) == Some(true));
     let away = enabled

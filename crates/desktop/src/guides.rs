@@ -45,8 +45,8 @@ impl App {
             elsewhere: sessions
                 || windows
                 || self.editor.is_some()
-                || self.workshop.is_some()
                 || self.loader.pending() && self.launch.is_none(),
+            workshop: self.workshop.as_ref().map(|session| session.panel.place()),
             busy: self.link.busy() || self.bot.is_some(),
             selected: self.selected,
             config: &self.config,

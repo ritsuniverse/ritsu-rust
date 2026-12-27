@@ -87,19 +87,6 @@ pub(crate) fn placed(
     )
 }
 
-/// What the mod screen covers: from the top bar to the footer.
-pub(crate) fn mods_area(screen: Rect, settings: &InterfaceSettings) -> Rect {
-    let u = unit(screen);
-    let bar = settings.placement(Slot::TopBar);
-    let top = if bar.visible { 4. * u * bar.scale } else { 0. };
-    let footer = if settings.placement(Slot::Footer).visible {
-        6. * u
-    } else {
-        0.
-    };
-    Rect::from_min_max(screen.min + vec2(0., top), screen.max - vec2(0., footer))
-}
-
 /// Unit of the 4.0 screen: ten pixels at 1080p.
 pub(crate) fn unit(screen: Rect) -> f32 {
     if narrow(screen) {
@@ -461,7 +448,8 @@ mod tests {
             Placement {
                 scale: 0.75,
                 offset: [-100., 20.],
-                visible: false
+                visible: false,
+                ..Default::default()
             }
         ));
         let changed = frames(screen, 0., &settings, info(39.));

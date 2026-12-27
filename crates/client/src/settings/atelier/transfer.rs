@@ -6,9 +6,10 @@ fn dialog() -> rfd::FileDialog {
     rfd::FileDialog::new().add_filter("Ritsu interface", &["json"])
 }
 
-pub(super) fn import(settings: &mut InterfaceSettings) -> Result<(), String> {
+/// False when no file was chosen.
+pub(super) fn import(settings: &mut InterfaceSettings) -> Result<bool, String> {
     let Some(path) = dialog().pick_file() else {
-        return Ok(());
+        return Ok(false);
     };
     let mut bytes = Vec::new();
     const LIMIT: u64 = 64 * 1024;
@@ -18,7 +19,8 @@ pub(super) fn import(settings: &mut InterfaceSettings) -> Result<(), String> {
     if bytes.len() as u64 > LIMIT {
         return Err("Interface files must be under 64 KiB.".into());
     }
-    settings.import_set(&bytes).map_err(String::from)
+    settings.import_set(&bytes).map_err(String::from)?;
+    Ok(true)
 }
 
 pub(super) fn export(settings: &InterfaceSettings) -> Result<(), String> {

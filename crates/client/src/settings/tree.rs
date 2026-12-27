@@ -12,7 +12,7 @@ use ritsu_contracts::{
         Edit,
         page::{GradesView, Layout, ScoreRows, Section, Showcase},
     },
-    run::{Before, Board, Pace, Resume, Under},
+    run::{Before, Board, Element, Hud, Pace, Resume, Under},
 };
 use ritsu_framework::ui::{
     drawing::{self, Drawing},
@@ -311,6 +311,23 @@ macro_rules! section {
             )
         )
         .on(Seen::Profile)
+    };
+}
+/// What the layout of the HUD in use shows.
+macro_rules! element {
+    ($key:literal, $element:ident) => {
+        item!(
+            $key,
+            Kind::Flag((
+                |h| h.now.hud_shows(super::parts::layout(h), Element::$element),
+                |h, on| {
+                    let layout = super::parts::layout(h);
+                    h.now.show_in_hud(layout, Element::$element, on);
+                }
+            ))
+        )
+        .needs("hud", |h| h.now.show_hud)
+        .on(Seen::Play)
     };
 }
 macro_rules! number {
@@ -710,7 +727,7 @@ pub(super) static ALL: &[Category] = &[
                 to: |h, row| {
                     let name = h.now.interface.names().nth(row).map(str::to_owned);
                     if let Some(name) = name {
-                        h.now.interface.select(&name);
+                        h.now.choose_interface(&name);
                     }
                 },
                 usual: None,
@@ -796,6 +813,26 @@ pub(super) static ALL: &[Category] = &[
         ]),
         part!("playing", &[
             switch!("hud", show_hud).on(Seen::Play),
+            pick!("hud_layout", play.hud, [
+                Hud::Lazer => "lazer", Hud::Centred => "centred", Hud::Focus => "focus", Hud::Stable => "stable",
+            ]).needs("hud", |h| h.now.show_hud).on(Seen::Play),
+            switch!("skin_hud", play.skin_hud).needs("hud", |h| h.now.show_hud).on(Seen::Play),
+            switch!("hud_rests", play.hud_rests).needs("hud", |h| h.now.show_hud).on(Seen::Play),
+            element!("hud_score", Score),
+            element!("hud_accuracy", Accuracy),
+            element!("hud_combo", Combo),
+            element!("hud_health", Health),
+            element!("hud_progression", Progress),
+            element!("hud_timing", Timing),
+            element!("hud_mods", Mods),
+            element!("hud_pp", Pp),
+            element!("hud_pp_table", PpTable),
+            element!("hud_grade", Grade),
+            element!("hud_ur", UnstableRate),
+            element!("hud_judgements", Judgements),
+            element!("hud_stars", Stars),
+            element!("hud_bpm", Bpm),
+            element!("hud_clicks", Clicks),
             switch!("hud_progress", progress_above_skin).needs("hud", |h| h.now.show_hud).on(Seen::Play),
             switch!("hud_keys", show_keys).needs("hud", |h| h.now.show_hud).on(Seen::Play),
         ]),

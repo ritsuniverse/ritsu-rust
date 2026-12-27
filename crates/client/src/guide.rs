@@ -46,6 +46,8 @@ pub struct Around<'a> {
     pub searching: bool,
     /// Another window or a screen without a guide.
     pub elsewhere: bool,
+    /// The Skin Workshop is open, on this category.
+    pub workshop: Option<usize>,
     /// A library is being read: nothing opens by itself.
     pub busy: bool,
     pub selected: usize,
@@ -155,6 +157,10 @@ impl Guide {
     fn remember(&mut self, place: Place) {
         self.left.retain(|(other, _)| *other != place);
         self.changed |= self.seen.insert(place.id().into());
+        // Who can edit a screen can also change its options.
+        if place == Place::Edit {
+            self.seen.insert(Place::EditOptions.id().into());
+        }
     }
 
     fn start(&mut self, ctx: &Context, place: Place, auto: bool, style: Style, facts: &Facts) {
@@ -325,10 +331,18 @@ impl Client {
 
     /// Nothing during a play or its pause.
     fn guide_place(&self, now: &Around<'_>) -> Option<Place> {
+        if let Some(place) = self.settings.guide_place()
+            && !now.elsewhere
+        {
+            return Some(place);
+        }
         let playing = matches!(now.screen, Screen::Playing | Screen::Paused);
         let playing = playing && !now.launching && !now.replay;
         if now.elsewhere || playing || self.data_source.open {
             return None;
+        }
+        if now.workshop.is_some() {
+            return Some(Place::Skin);
         }
         if self.settings_open() {
             return self.settings.on_page().then_some(Place::Settings);
@@ -358,7 +372,6 @@ impl Client {
             }
             Screen::Playing | Screen::Paused => Some(Place::Replay),
             Screen::Results if self.result_collections.open => None,
-            Screen::Results if crate::results::moved(&now.settings.interface) => None,
             Screen::Results => self.results.guide_place(),
         }
     }
@@ -381,6 +394,9 @@ impl Client {
             node: self.shelf.node(),
             chosen: self.shelf.marked(),
             period: now.settings.profile.period as usize,
+            sets: self.settings.edited().map(Box::new),
+            part: self.settings.edited_part(),
+            category: now.workshop.unwrap_or(0),
         }
     }
 

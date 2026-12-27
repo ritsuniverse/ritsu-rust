@@ -112,8 +112,8 @@ enum Ask {
     Fetch(Vec<u64>, u64, Vec<usize>),
     Say(String),
     Similar,
-    /// Another way to show the list.
-    Settings,
+    /// Its parts are moved where they are.
+    EditScreen,
     QueuePanel,
     /// To the extract of this set, or stop it.
     Listen(Option<Media>),
@@ -740,15 +740,13 @@ impl Client {
         }
         shelf.start();
         let over = self.over_queue(ctx);
-        let ask = egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                if covered {
-                    ui.disable();
-                }
-                shelf.show(ui, &facts, covered, over)
-            })
-            .inner;
+        let ask = crate::page(ctx, |ui| {
+            if covered {
+                crate::arrange::rest(ui);
+            }
+            shelf.show(ui, &facts, covered, over)
+        })
+        .inner;
         // The catalogue and its explicit beatmaps are kept in the settings.
         let mut settings = None;
         let query = &shelf.shop.query;
@@ -834,14 +832,7 @@ impl Client {
             }
             Ask::Say(text) => self.say(text),
             Ask::Similar => *action = Action::Catalogue(Request::Similar),
-            Ask::Settings => {
-                let what = if self.shelf.get() {
-                    "list_catalogue"
-                } else {
-                    "list_rows"
-                };
-                self.open_setting(ctx, view.settings, "screens", what);
-            }
+            Ask::EditScreen => self.edit_screen(view.settings, None),
             Ask::QueuePanel => self.toggle_queue(),
             Ask::Listen(media) => {
                 let ear = &mut self.shelf.shop.ear;
@@ -1052,7 +1043,7 @@ impl Shelf {
             LILAC,
         );
         if edit.show(ui, place(2), u).0 {
-            ask = Some(Ask::Settings);
+            ask = Some(Ask::EditScreen);
         }
         let back = footer::back_place(screen, u);
         self.gone |= footer::back(ui, Id::new("library-back"), back, u);

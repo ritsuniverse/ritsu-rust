@@ -493,6 +493,16 @@ fn nothing_shows_in_the_corner_during_a_play() {
     assert!(player.client.notices.pause(player.time).is_some());
 }
 
+/// The bar alone, as the screens draw it.
+fn show(ctx: &Context, current: Destination, enabled: bool) -> Destination {
+    let mut state = begin(ctx, current, enabled);
+    state.popup = None;
+    let mut hit = draw::Hit::new();
+    bar(ctx, &mut state, current, enabled, false, &mut hit);
+    ctx.data_mut(|d| d.insert_temp(state_id(), state));
+    hit.go.unwrap_or(Destination::None)
+}
+
 /// Click on a bar without a client around it.
 fn limited(at: Pos2, current: Destination, tucked: bool) -> Destination {
     let ctx = Context::default();

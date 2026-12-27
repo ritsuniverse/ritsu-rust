@@ -438,3 +438,37 @@ fn cinema_only_renders_the_background() {
             <= 4
     );
 }
+
+#[test]
+fn a_plain_backdrop_hides_the_picture_of_the_beatmap() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bg.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 10, 10, 255]))
+        .save(&path)
+        .unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let ctx = Context::default();
+    set_renderer(&ctx, Some(recorder.clone()));
+    let mut game = Gameplay::default();
+    let picture = crate::background::PreparedBackground::load(Some(&path));
+    game.background.install(picture, None);
+    let (settings, stats) = (Settings::default(), Stats::default());
+    let mut shown = |backdrop| {
+        recorder.0.lock().unwrap().clear();
+        game.backdrop = backdrop;
+        let _ = ctx.run(Default::default(), |ctx| {
+            game.draw(ctx, &snapshot(&settings, &stats, &[], 0.));
+        });
+        let egui::TextureId::Managed(id) = game.background.texture().unwrap().id() else {
+            unreachable!()
+        };
+        let picture = ritsu_framework::render::TextureId::Managed(id);
+        let frames = recorder.0.lock().unwrap();
+        frames
+            .iter()
+            .flat_map(|f| &f.batches)
+            .any(|b| b.texture == picture)
+    };
+    assert!(shown(None));
+    assert!(!shown(Some(Color32::from_rgb(15, 14, 22))));
+}

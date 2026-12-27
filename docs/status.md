@@ -2,6 +2,21 @@
 
 > Auteur : codex · 2026-12-20
 
+## 4.7 · Ateliers, éditeur, dispositions du HUD · 27 décembre 2026
+
+> Auteur : claude
+
+- Atelier de skin (`client/src/workshop/`), d’après la démo du 24 décembre : catégories, élément seul en grand, couleurs et dégradés, tailles, fichiers, sons, bibliothèque, comparaison, versions. Il partage sa coque (`bench.rs`) avec l’atelier d’interface. Les fichiers des skins ne sont jamais modifiés.
+- Les couleurs, tailles et éléments masqués (`skin/look.rs`) sont dans `workshop-v1.json`, champ `look`. Une version plus ancienne de Ritsu Rust refuse alors ce fichier.
+- Scènes de démonstration écrites en code (`desktop/src/workshop/scenes.rs`), jouées par le vrai moteur. L’atelier s’ouvre donc sans map.
+- « Enregistrer comme nouveau skin » écrit un `.osk` dans `skins/` du profil. Seules les couleurs simples vont dans son `skin.ini`. Dégradés et tailles restent des changements de Ritsu.
+- Atelier d’interface (`client/src/settings/atelier/`) et modification sur place (`client/src/settings/edit.rs`) : tous les écrans, position, taille, opacité, couleur, alignement, groupes, historique.
+- Éditeur de maps : écran dans `client/src/editor/`, fichiers et musique dans `desktop/src/editor/`. La démo n’a pas d’éditeur : la forme reprend celle des ateliers, à valider par Nathan. Les fonctions sont celles d’avant.
+- Écarts avec la démo : les dégradés de la piste et du bord d’un slider ne tournent pas, pas de réglage du flash kiai (il n’existe pas dans ce client), la rotation ne concerne que le HUD, les calques du HUD gardent leur ordre, l’atelier d’interface compare une version à la fois, « Follows Playfield » n’est pas proposé. Les autres dispositions des résultats attendent 4.8.
+- L’essai du skin propre à une map a quitté l’atelier.
+- La pile du programme passe à 8 Mo sous Windows (`desktop/build.rs`) : une version non optimisée dépassait 1 Mo.
+- Contrôles : 1225 tests réussis, 21 ignorés, Clippy strict et format validés, avec les ajouts de Codex (Twitch, installateur) présents dans le dossier. Captures avec `--self-test-workshop`, relues à côté de la démo : les deux ateliers et l’éditeur en 1920 × 1080 anglais, atelier de skin et éditeur en 1024 × 768 français, avec WhiteCat et Argon. Pas encore essayé en jeu par Nathan. Installation et génération de Mapperatorinator non relancées.
+
 ## 4.6 · Profil, Ranking et notifications · 26 décembre 2026
 
 - Une seule page, d’après la démo du 24 décembre, avec ses quatre dispositions. Elle remplace les fenêtres Profile, Statistics, Scores and PP, Ranked et Speedrun. Les chiffres sont calculés à part, l’écran reste fluide.
@@ -16,7 +31,7 @@
 - Rang estimé : courbe locale de novembre 2026, jamais présentée comme un rang officiel.
 - Notifications : le décalage audio est proposé après dix parties standard au même écart, 4 ms au moins et huit parties sur dix du même côté. Les parties gardent maintenant le décalage utilisé. Celles d’avant ne comptent pas, ni Relax.
 - Écarts avec la démo : pas de synchronisation des parties au même nom, pas de parties « à analyser ».
-- Contrôles : 1180 tests réussis, 19 ignorés. Captures comparées à la démo avec `--self-test-profile`, en 1920 × 1080 et en 1024 × 768 français. Cette capture demande une version optimisée : sans optimisation, le changement de profil dépasse la pile. Pas encore essayé en jeu par Nathan.
+- Contrôles : 1180 tests réussis, 19 ignorés. Captures comparées à la démo avec `--self-test-profile`, en 1920 × 1080 et en 1024 × 768 français. Cette capture demande une version optimisée : sans optimisation, le changement de profil dépasse la pile. Validé par Nathan le 26 décembre 2026.
 
 ## 4.5 · Library, collections et téléchargement · 26 décembre 2026
 

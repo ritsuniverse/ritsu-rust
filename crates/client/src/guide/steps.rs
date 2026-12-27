@@ -1,6 +1,7 @@
 //! What each guide says, in order. Written once for the three styles.
 use crate::shortcuts::Command as Cmd;
 use egui::Context;
+use ritsu_contracts::interface::{InterfaceSettings, Slot};
 use ritsu_lang::tr;
 
 /// Where the player is, for the screens that have a guide.
@@ -18,11 +19,17 @@ pub enum Place {
     Library,
     Get,
     Profile,
+    /// The two workshops.
+    Skin,
+    Interface,
+    /// A screen edited in place, and one where nothing moves.
+    Edit,
+    EditOptions,
 }
 
 impl Place {
     #[cfg(test)]
-    pub(super) const ALL: [Self; 12] = [
+    pub(super) const ALL: [Self; 16] = [
         Self::Home,
         Self::Select,
         Self::Queue,
@@ -35,6 +42,10 @@ impl Place {
         Self::Library,
         Self::Get,
         Self::Profile,
+        Self::Skin,
+        Self::Interface,
+        Self::Edit,
+        Self::EditOptions,
     ];
     /// Saved once its guide was seen.
     pub(super) fn id(self) -> &'static str {
@@ -51,6 +62,10 @@ impl Place {
             Self::Library => "library",
             Self::Get => "get",
             Self::Profile => "profile",
+            Self::Skin => "skin",
+            Self::Interface => "interface",
+            Self::Edit => "edit",
+            Self::EditOptions => "edit_options",
         }
     }
     pub(super) fn name(self) -> &'static str {
@@ -67,6 +82,9 @@ impl Place {
             Self::Library => tr("guide.library.name"),
             Self::Get => tr("guide.get.name"),
             Self::Profile => tr("guide.profile.name"),
+            Self::Skin => tr("guide.skin.name"),
+            Self::Interface => tr("guide.interface.name"),
+            Self::Edit | Self::EditOptions => tr("guide.edit.name"),
         }
     }
 }
@@ -88,6 +106,11 @@ pub(super) struct Facts {
     pub node: Option<u64>,
     pub chosen: String,
     pub period: usize,
+    /// The arrangement being edited, and the part chosen in it.
+    pub sets: Option<Box<InterfaceSettings>>,
+    pub part: Option<Slot>,
+    /// Of the Skin Workshop.
+    pub category: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -175,6 +198,10 @@ pub(super) fn steps(place: Place) -> &'static [Step] {
         Place::Library => LIBRARY,
         Place::Get => GET,
         Place::Profile => PROFILE,
+        Place::Skin => SKIN,
+        Place::Interface => INTERFACE,
+        Place::Edit => EDIT,
+        Place::EditOptions => EDIT_OPTIONS,
     }
 }
 
@@ -281,6 +308,41 @@ static PROFILE: &[Step] = &[
         go: Some(("guide.profile.numbers.go", |a, b| a.period != b.period))),
     step!("profile.mastery", ["profile.mastery"]),
     step!("profile.more", ["profile.tabs"], card: Some([82., 77.])),
+];
+
+static SKIN: &[Step] = &[
+    step!("skin.yours", ["bench.picker"]),
+    step!("skin.what", ["skin.categories"],
+        go: Some(("guide.skin.what.go", |a, b| a.category != b.category))),
+    step!("skin.change", ["skin.settings"]),
+    step!("skin.live", ["skin.bar"]),
+    step!("skin.compare", ["skin.compare"], keys: &[Key("F3")]),
+];
+
+static INTERFACE: &[Step] = &[
+    step!("interface.screen", ["atelier.screens"]),
+    step!("interface.move", ["atelier.part"],
+        go: Some(("guide.interface.move.go", |a, b| a.sets != b.sets))),
+    step!("interface.layers", ["atelier.layers"]),
+    step!("interface.window", ["atelier.window"]),
+    step!("interface.test", ["atelier.test"], keys: &[Key("F5")]),
+];
+
+static EDIT: &[Step] = &[
+    step!("edit.move", ["edit.part"],
+        go: Some(("guide.edit.move.go", |a, b| a.sets != b.sets))),
+    step!("edit.look", ["edit.box"],
+        go: Some(("guide.edit.look.go", |a, b| b.part.is_some() && a.sets != b.sets))),
+    step!("edit.mess", ["edit.reset"]),
+    step!("edit.further", ["edit.workshop"]),
+    step!("edit.done", ["edit.done"], last: true,
+        go: Some(("guide.edit.done.go", |_, now| now.place != Some(Place::Edit)))),
+];
+
+static EDIT_OPTIONS: &[Step] = &[
+    step!("edit_options.change", ["edit.box"]),
+    step!("edit_options.mess", ["edit.reset"]),
+    step!("edit_options.done", ["edit.done"]),
 ];
 
 #[cfg(test)]

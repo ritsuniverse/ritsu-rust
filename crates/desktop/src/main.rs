@@ -1319,10 +1319,10 @@ impl App {
                 &mut self.sounds_dirty,
                 &mut self.skin_source,
             ) {
-                self.ui.leave_workshop(&session.panel, &self.settings);
+                if session.panel.interface {
+                    self.ui.open_interface_workshop(&self.settings);
+                }
                 self.workshop = None;
-            } else if std::mem::take(&mut session.panel.settings_requested) {
-                self.ui.open_settings(&self.settings);
             } else if let Some(sample) = session.panel.audition.take() {
                 if let Err(error) = audio.audition(sample) {
                     session.panel.message = error;
@@ -1702,7 +1702,11 @@ fn main() -> Result<(), String> {
         .nth(1)
         .is_some_and(|s| s == "--self-test-workshop")
     {
-        return workshop::check::run();
+        let mut args = std::env::args_os().skip(2);
+        return workshop::check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
     }
     if std::env::args_os()
         .nth(1)
@@ -1787,7 +1791,7 @@ fn main() -> Result<(), String> {
                             .app
                             .error
                             .take()
-                            .unwrap_or_else(|| "Test finished".into());
+                            .unwrap_or_else(|| ritsu_lang::tr("editor.tested").into());
                     }
                     app.playtest = None;
                 }

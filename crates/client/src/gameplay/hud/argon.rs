@@ -1,14 +1,15 @@
+//! The counters of Ritsu, in the look of each layout.
 // ArgonSkin and Screens/Play/HUD/ArgonCounterTextComponent (ppy Pty Ltd, MIT).
 use super::super::extras::LABEL;
 use super::*;
 use crate::song_select::modern::draw::white;
-use ritsu_framework::ui::{Grid, Label};
+use ritsu_framework::ui::{Gradient, Grid, Label};
 
 const RED_HEALTH: Color32 = Color32::from_rgb(255, 102, 102);
 /// Windows of the timing bars.
-const GREAT: Color32 = Color32::from_rgb(102, 204, 255);
-const GOOD: Color32 = Color32::from_rgb(179, 217, 68);
-const MEH: Color32 = Color32::from_rgb(255, 204, 34);
+pub(super) const GREAT: Color32 = Color32::from_rgb(102, 204, 255);
+pub(super) const GOOD: Color32 = Color32::from_rgb(179, 217, 68);
+pub(super) const MEH: Color32 = Color32::from_rgb(255, 204, 34);
 
 /// On the 192 by 108 grid of the 4.0 screens, from the edges of the window.
 pub(super) struct Layout {
@@ -17,7 +18,6 @@ pub(super) struct Layout {
     pub(super) health: Region,
     pub(super) accuracy: Region,
     pub(super) combo: Region,
-    pub(super) judgments: Region,
     pub(super) progress: Region,
     pub(super) replay: Region,
 }
@@ -52,7 +52,6 @@ impl Layout {
             health: left(7., 2.6, 42.2, 7.),
             accuracy: right(2.8, 2.4, 24., above - 2.4),
             combo: left(5.1, from, 26., high),
-            judgments: right(2.8, from, 26., high.min(5.4)),
             progress: left(9.6, screen.height() / u - 4.6, wide - 19.2, 3.4),
             replay: left(50., 0., wide - 100., above),
         }
@@ -177,13 +176,13 @@ fn tube(p: &Painter, points: &[Pos2], width: f32, ink: Color32) {
     p.add(egui::Shape::mesh(mesh));
 }
 
-fn big(size: f32, u: f32, ink: Color32) -> Label {
+pub(super) fn big(size: f32, u: f32, ink: Color32) -> Label {
     Label::new(size * u, ink)
         .bold()
         .tabular()
         .shadow(vec2(0., 0.2 * u), Color32::from_black_alpha(130))
 }
-fn small(u: f32) -> Label {
+pub(super) fn small(u: f32) -> Label {
     Label::new(1.25 * u, LABEL).weight(700)
 }
 
@@ -206,9 +205,11 @@ impl Layout {
             Health => self.health.rect,
             Accuracy => self.accuracy.rect,
             Combo => self.combo.rect,
-            Judgments => self.judgments.rect,
             Progress => self.progress.rect,
-            Replay => self.replay.rect,
+            Replay => {
+                let size = vec2(20., 3.4) * self.scale;
+                Rect::from_center_size(self.replay.rect.center(), size)
+            }
             Timing => {
                 Rect::from_center_size(screen.center(), vec2(screen.width(), 28. * self.scale))
             }
@@ -217,21 +218,119 @@ impl Layout {
     }
 }
 
-pub(super) fn draw(
-    painter: &Painter,
-    view: &GameplaySnapshot<'_>,
-    text: &HudText,
-    kind: HudKind,
-    area: Region,
-    u: f32,
-    opacity: f32,
-) {
-    let stats = view.stats;
+/// The colour of the numbers in the centred layout.
+const PALE: Color32 = Color32::from_rgb(205, 238, 255);
+const LIGHT: Color32 = Color32::from_rgb(247, 244, 255);
+
+pub(super) fn draw(frame: &Frame<'_>, kind: HudKind, area: Region, u: f32) {
+    let (painter, view, text) = (frame.painter, frame.view, frame.text);
+    let layout = frame.layout;
     let rect = area.rect;
     match kind {
-        Timing => timing_bars(painter, rect, view, u, opacity),
-        Health => {
-            let health = view.health.clamp(0., 1.);
+        Timing if rect.width() < rect.height() * 10. => {
+            timing_bars(painter, rect, view, u, frame.opacity);
+        }
+        Timing => timing_line(painter, rect, view, u, frame.opacity),
+        Health => health(painter, rect, view.health.clamp(0., 1.), layout, u),
+        Score => match layout {
+            Hud::Lazer => {
+                plate(painter, rect.min, u);
+                let at = Pos2::new(rect.right() - 0.8 * u, rect.bottom() - 2. * u);
+                let label = big(4.8, u, WHITE);
+                label.at(painter, at, Align2::RIGHT_CENTER, &text.score.value);
+            }
+            Hud::Centred => {
+                let label = big(5.4, u, PALE);
+                label.paint(painter, area, Align2::CENTER_CENTER, &text.padded.value);
+            }
+            Hud::Focus => {
+                let label = big(3.6, u, WHITE);
+                label.paint(painter, area, Align2::LEFT_CENTER, &text.score.value);
+            }
+            _ => {
+                let label = big(6.2, u, WHITE).weight(800);
+                label.paint(painter, area, Align2::RIGHT_CENTER, &text.padded.value);
+            }
+        },
+        Accuracy => {
+            let value = &text.accuracy.value;
+            let (main, rest) = value.split_at(value.find('.').unwrap_or(value.len()));
+            match layout {
+                Hud::Lazer => {
+                    let label = big(5., u, WHITE);
+                    let ctx = painter.ctx();
+                    let width = label.measure(ctx, main).x + label.sized(0.6).measure(ctx, rest).x;
+                    let left = rect.right() - width;
+                    let at = Pos2::new(left, rect.top() + 1. * u);
+                    small(u).at(painter, at, Align2::LEFT_CENTER, tr("select.accuracy"));
+                    number(painter, left, rect.top() + 7.5 * u, label, main, rest);
+                }
+                Hud::Focus => {
+                    let label = big(3.2, u, WHITE);
+                    number(painter, rect.left(), rect.bottom(), label, main, rest);
+                }
+                Hud::Centred => {
+                    let label = big(2.9, u, PALE);
+                    label.paint(painter, area, Align2::RIGHT_CENTER, value);
+                }
+                _ => {
+                    let label = big(3.6, u, WHITE).weight(800);
+                    label.paint(painter, area, Align2::RIGHT_CENTER, value);
+                }
+            }
+        }
+        Combo => {
+            let broken = view.stats.combo == 0
+                && view
+                    .hits
+                    .last()
+                    .is_some_and(|hit| hit.1 == 0 && view.time_ms - hit.2 < 500.);
+            let ink = |usual| if broken { RED } else { usual };
+            let count = text.combo.value.trim_end_matches('x');
+            match layout {
+                Hud::Lazer => {
+                    let k = (rect.height() / (8.8 * u)).min(1.);
+                    let at = rect.left_top() + vec2(0., 0.9 * u);
+                    let name = Label::new(1.4 * u, LABEL).weight(700);
+                    name.at(painter, at, Align2::LEFT_CENTER, tr("play.combo"));
+                    let label = big(6.6 * k, u, ink(WHITE));
+                    number(painter, rect.left(), rect.bottom(), label, count, "x");
+                }
+                Hud::Focus => {
+                    let label = big(3.2, u, ink(WHITE));
+                    let ctx = painter.ctx();
+                    let width = label.measure(ctx, count).x + label.sized(0.6).measure(ctx, "x").x;
+                    let left = rect.right() - width;
+                    number(painter, left, rect.bottom(), label, count, "x");
+                }
+                Hud::Centred => {
+                    let label = big(2.9, u, ink(PALE));
+                    label.paint(painter, area, Align2::LEFT_CENTER, &text.combo.value);
+                }
+                _ => {
+                    let label = big(8.4, u, ink(WHITE)).weight(800);
+                    label.paint(painter, area, Align2::LEFT_CENTER, &text.combo.value);
+                }
+            }
+        }
+        Progress => progress(frame, rect, u),
+        Replay if view.replay => {
+            Panel::new(alpha(BACKGROUND, 0.9))
+                .rounded(0.6 * u)
+                .slanted()
+                .paint(painter, area);
+            let label = Label::new(1.5 * u, PINK).weight(800);
+            label.paint(painter, area, Align2::CENTER_CENTER, tr("play.watching"));
+        }
+        Replay | Unknown => {}
+        _ => stats::draw(frame, kind, rect, u),
+    }
+}
+
+fn health(painter: &Painter, rect: Rect, health: f32, layout: Hud, u: f32) {
+    let area = Region::new(rect);
+    match layout {
+        Hud::Lazer => {
             let scale = rect.width() / 300.;
             let place = |v: &Vec2| rect.min + *v * scale;
             let whole = path();
@@ -246,7 +345,7 @@ pub(super) fn draw(
                 let (ink, light) = if health < 0.2 {
                     (RED_HEALTH, RED_HEALTH)
                 } else {
-                    (Color32::from_rgb(247, 244, 255), GREAT)
+                    (LIGHT, GREAT)
                 };
                 let points: Vec<_> = cut(&whole, health).iter().map(place).collect();
                 for (wider, part) in [(1.9, 0.05), (1.4, 0.09), (0.9, 0.14), (0.45, 0.22)] {
@@ -255,90 +354,150 @@ pub(super) fn draw(
                 tube(painter, &points, width, ink);
             }
         }
-        Score => {
-            plate(painter, rect.min, u);
-            let at = Pos2::new(rect.right() - 0.8 * u, rect.bottom() - 2. * u);
-            let label = big(4.8, u, WHITE);
-            label.at(painter, at, Align2::RIGHT_CENTER, &text.score.value);
+        Hud::Centred => {
+            painter.rect_filled(rect, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 144));
+            let ink = if health < 0.2 { RED_HEALTH } else { LABEL };
+            let size = vec2(rect.width() * health, rect.height());
+            painter.rect_filled(Rect::from_center_size(rect.center(), size), 0., ink);
         }
-        Accuracy => {
-            let label = big(5., u, WHITE);
-            let value = &text.accuracy.value;
-            let (main, rest) = value.split_at(value.find('.').unwrap_or(value.len()));
-            let ctx = painter.ctx();
-            let width = label.measure(ctx, main).x + label.sized(0.6).measure(ctx, rest).x;
-            let left = rect.right() - width;
-            let at = Pos2::new(left, rect.top() + 1. * u);
-            small(u).at(painter, at, Align2::LEFT_CENTER, tr("select.accuracy"));
-            number(painter, left, rect.top() + 7.5 * u, label, main, rest);
+        Hud::Focus => {
+            let ink = if health < 0.2 { RED_HEALTH } else { LIGHT };
+            let track = Panel::new(white(43)).rounded(0.25 * u);
+            track.progress(painter, area, health, ink);
         }
-        Combo => {
-            let broken = stats.combo == 0
-                && view
-                    .hits
-                    .last()
-                    .is_some_and(|hit| hit.1 == 0 && view.time_ms - hit.2 < 500.);
-            let k = (rect.height() / (8.8 * u)).min(1.);
-            let at = rect.left_top() + vec2(0., 0.9 * u);
-            Label::new(1.4 * u, LABEL).weight(700).at(
-                painter,
-                at,
-                Align2::LEFT_CENTER,
-                tr("play.combo"),
-            );
-            let label = big(6.6 * k, u, if broken { RED } else { WHITE });
-            let count = text.combo.value.trim_end_matches('x');
-            number(painter, rect.left(), rect.bottom(), label, count, "x");
-        }
-        Judgments => {
-            let cells = area.row(0.6 * u, [Fr(1.); 4]);
-            for (cell, (label, count, color)) in cells.into_iter().zip([
-                ("300", &text.judgments[0].value, GREAT),
-                ("100", &text.judgments[1].value, GOOD),
-                ("50", &text.judgments[2].value, MEH),
-                ("Miss", &text.judgments[3].value, RED_HEALTH),
-            ]) {
-                let [caption, digits] = cell.column(0., [Fr(0.4), Fr(0.6)]);
-                let name = Label::new(1.4 * u, color).weight(700);
-                name.paint(painter, caption, Align2::RIGHT_CENTER, label);
-                big(2., u, WHITE).paint(painter, digits, Align2::RIGHT_CENTER, count);
-            }
-        }
-        Progress => {
-            let progress = (view.time_ms / view.duration_ms.max(1.)).clamp(0., 1.) as f32;
-            let label = Label::new(1.45 * u, WHITE)
-                .weight(700)
-                .tabular()
-                .shadow(vec2(0., 0.1 * u), Color32::from_black_alpha(130));
-            let y = rect.top() + 1.1 * u;
-            for (x, align, text) in [
-                (rect.left(), Align2::LEFT_CENTER, &text.elapsed.value),
-                (rect.center().x, Align2::CENTER_CENTER, &text.percent.value),
-                (rect.right(), Align2::RIGHT_CENTER, &text.left.value),
-            ] {
-                label.at(painter, Pos2::new(x, y), align, text);
-            }
-            let bar = Region::new(rect.with_min_y(rect.bottom() - 0.9 * u));
-            Panel::new(white(43)).rounded(0.45 * u).progress(
-                painter,
-                bar,
-                progress,
-                Color32::from_rgb(247, 244, 255),
-            );
-        }
-
-        Replay if view.replay => {
-            Panel::new(alpha(BACKGROUND, 0.9))
-                .rounded(0.6 * u)
-                .slanted()
+        _ => {
+            let round = rect.height() * 0.5;
+            Panel::new(Color32::from_black_alpha(153))
+                .rounded(round)
                 .paint(painter, area);
-            let label = Label::new(1.5 * u, PINK).weight(800);
-            label.paint(painter, area, Align2::CENTER_CENTER, tr("play.watching"));
+            let done = rect.with_max_x(rect.left() + rect.width() * health);
+            let rgb = Color32::from_rgb;
+            if health > 0. {
+                let fill = Gradient::horizontal(rgb(255, 154, 138), LIGHT).stops(&[
+                    (0., rgb(255, 154, 138)),
+                    (0.45, rgb(255, 224, 138)),
+                    (1., LIGHT),
+                ]);
+                // The colours belong to the whole bar.
+                let clip = painter.clip_rect().intersect(done);
+                let part = painter.with_clip_rect(clip);
+                Panel::new(LIGHT)
+                    .gradient(fill)
+                    .rounded(round)
+                    .paint(&part, area);
+            }
+            painter.rect_stroke(
+                rect,
+                round,
+                Stroke::new(0.2 * u, white(140)),
+                egui::StrokeKind::Inside,
+            );
         }
-
-        _ => {}
     }
 }
+
+fn progress(frame: &Frame<'_>, rect: Rect, u: f32) {
+    let (painter, view, text) = (frame.painter, frame.view, frame.text);
+    let done = (view.time_ms / view.duration_ms.max(1.)).clamp(0., 1.) as f32;
+    let labels = |left: f32, right: f32, y: f32| {
+        let label = Label::new(1.45 * u, WHITE)
+            .weight(700)
+            .tabular()
+            .shadow(vec2(0., 0.1 * u), Color32::from_black_alpha(130));
+        for (x, align, text) in [
+            (left, Align2::LEFT_CENTER, &text.elapsed.value),
+            (rect.center().x, Align2::CENTER_CENTER, &text.percent.value),
+            (right, Align2::RIGHT_CENTER, &text.left.value),
+        ] {
+            label.at(painter, Pos2::new(x, y), align, text);
+        }
+    };
+    match frame.layout {
+        Hud::Lazer => {
+            labels(rect.left(), rect.right(), rect.top() + 1.1 * u);
+            let bar = Region::new(rect.with_min_y(rect.bottom() - 0.9 * u));
+            Panel::new(white(43))
+                .rounded(0.45 * u)
+                .progress(painter, bar, done, LIGHT);
+        }
+        Hud::Centred => {
+            labels(
+                rect.left() + 1.4 * u,
+                rect.right() - 1.4 * u,
+                rect.top() + 1.3 * u,
+            );
+            let bar = rect.with_min_y(rect.bottom() - 0.8 * u);
+            painter.rect_filled(bar, 0., white(43));
+            let done = bar.with_max_x(bar.left() + bar.width() * done);
+            painter.rect_filled(done, 0., Color32::from_rgb(153, 235, 71));
+        }
+        Hud::Focus => {
+            painter.rect_filled(rect, 0., white(43));
+            let done = rect.with_max_x(rect.left() + rect.width() * done);
+            painter.rect_filled(done, 0., LIGHT);
+        }
+        _ => {
+            let radius = 0.5 * rect.width();
+            stats::pie(
+                painter,
+                rect.center(),
+                radius - 0.2 * u,
+                done,
+                Color32::from_rgba_unmultiplied(216, 212, 230, 176),
+            );
+            let ring = Stroke::new(0.3 * u, alpha(LIGHT, frame.opacity));
+            painter.circle_stroke(rect.center(), radius - 0.15 * u, ring);
+        }
+    }
+}
+
+/// Early on the left, late on the right.
+fn timing_line(p: &Painter, rect: Rect, view: &GameplaySnapshot<'_>, u: f32, opacity: f32) {
+    let [great, good, limit] = view.windows;
+    if limit <= 0. {
+        return;
+    }
+    let half = rect.width() * 0.5 / limit as f32;
+    let y = rect.top() + 1.2 * u;
+    let mid = Pos2::new(rect.center().x, y);
+    for (ms, color) in [(limit, MEH), (good, GOOD), (great, GREAT)] {
+        let size = vec2(2. * half * ms as f32, 0.4 * u);
+        let bar = Rect::from_center_size(mid, size);
+        p.rect_filled(bar, 0.2 * u, alpha(color, opacity));
+    }
+    let mut total = 0.;
+    let mut weight = 0.;
+    for &(time, delta) in view.timing.iter().rev().take(50) {
+        let a = (1. - (view.time_ms - time) / 5000.).clamp(0., 1.) as f32;
+        let x = delta.clamp(-limit, limit) as f32 * half;
+        total += a * x;
+        weight += a;
+        let tick = Rect::from_center_size(mid + vec2(x, 0.), vec2(0.35, 1.8) * u);
+        let color = window(delta, great, good);
+        p.rect_filled(tick, 0.15 * u, alpha(color, 0.95 * a * opacity));
+    }
+    if weight > 0. {
+        let tip = mid + vec2(total / weight, -u);
+        let up = vec2(0., -0.7 * u);
+        let side = vec2(0.6 * u, 0.);
+        let mut mesh = egui::Mesh::default();
+        for at in [tip, tip + up + side, tip + up - side] {
+            mesh.colored_vertex(at, alpha(WHITE, opacity));
+        }
+        mesh.add_triangle(0, 1, 2);
+        p.add(egui::Shape::mesh(mesh));
+    }
+}
+fn window(delta: f64, great: f64, good: f64) -> Color32 {
+    if delta.abs() <= great {
+        GREAT
+    } else if delta.abs() <= good {
+        GOOD
+    } else {
+        MEH
+    }
+}
+
 fn timing_bars(p: &Painter, screen: Rect, view: &GameplaySnapshot<'_>, u: f32, opacity: f32) {
     let [great, good, limit] = view.windows;
     if limit <= 0. {
@@ -359,13 +518,7 @@ fn timing_bars(p: &Painter, screen: Rect, view: &GameplaySnapshot<'_>, u: f32, o
         let mut weight = 0.;
         for &(time, delta) in view.timing.iter().rev().take(50) {
             let a = (1. - (view.time_ms - time) / 5000.).clamp(0., 1.) as f32;
-            let color = if delta.abs() <= great {
-                GREAT
-            } else if delta.abs() <= good {
-                GOOD
-            } else {
-                MEH
-            };
+            let color = window(delta, great, good);
             let y = delta as f32 * units;
             total += a * y;
             weight += a;

@@ -650,6 +650,7 @@ fn a_part_of_the_screens_opens_alone_over_its_screen() {
     assert_eq!(p.panel.host.go.take(), None);
     // During a game it only opens.
     p.panel.host.behind = Some(Seen::Play);
+    p.panel.page.go(To::Category("screens"));
     p.rest();
     p.click(fold("select"));
     p.rest();

@@ -4,6 +4,7 @@
 use super::{analysis, ring, timeline};
 use crate::{
     Client,
+    arrange::Stage,
     chips::Chips,
     footer::{self, Tile},
     gameplay::extras::{UP, hue, signed},
@@ -19,6 +20,7 @@ use crate::{
 use egui::{Align2, Color32, Id, Painter, Pos2, Rect, Sense, Ui, pos2, vec2};
 use ritsu_contracts::{
     Action, MapInfo, ResultReport, View,
+    interface::Slot,
     profiles::{Timing, badge},
     run::{Kind, Review, Run, Under},
     song_select::{Score, ScoreSort},
@@ -49,6 +51,10 @@ pub(super) fn judged(grade: u32) -> Color32 {
         50 => 2,
         _ => 3,
     }]
+}
+/// Where a value starts, from the left.
+fn column(i: usize) -> f32 {
+    4.4 + 19.6 * i as f32
 }
 const FACE: Color32 = Color32::from_rgba_premultiplied(27, 25, 36, 244);
 
@@ -225,34 +231,32 @@ impl Client {
     ) {
         let play = Play::new(view, self);
         let mut state = std::mem::take(&mut self.results);
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                let screen = ui.max_rect();
-                let u = Grid::new(screen).unit;
-                backdrop(ui.painter(), screen);
-                self.heading.draw_cover(ui, screen, 0.);
-                let veil = Color32::from_rgba_unmultiplied(11, 10, 18, 105);
-                ui.painter().rect_filled(screen, 0., veil);
-                let over = state.pane == Pane::Analysis;
-                if !over {
-                    body(ui, screen, u, &play, &mut state, action);
-                }
-                let pane = screen.with_max_y(screen.bottom() - 9. * u);
-                match state.pane {
-                    Pane::Analysis => analysis::show(ui, pane, u, &play, &mut state, action),
-                    Pane::Scores => scores(ui, pane, u, &play, &mut state),
-                    Pane::None => {}
-                }
-                self.results_footer(ui, screen, u, &play, &mut state, action);
-                if let Some(error) = view.error {
-                    let label = Label::new(1.5 * u, LOW);
-                    let strip = pane.with_min_y(pane.bottom() - 2.8 * u);
-                    ui.painter().rect_filled(strip, 0., BACKGROUND);
-                    let cell = Region::new(strip).pad_xy(2. * u, 0.);
-                    label.paint(ui.painter(), cell, Align2::CENTER_CENTER, error);
-                }
-            });
+        crate::page(ctx, |ui| {
+            let screen = ui.max_rect();
+            let u = Grid::new(screen).unit;
+            backdrop(ui.painter(), screen);
+            self.heading.draw_cover(ui, screen, 0.);
+            let veil = Color32::from_rgba_unmultiplied(11, 10, 18, 105);
+            ui.painter().rect_filled(screen, 0., veil);
+            let over = state.pane == Pane::Analysis;
+            if !over {
+                body(ui, screen, u, &play, &mut state, action);
+            }
+            let pane = screen.with_max_y(screen.bottom() - 9. * u);
+            match state.pane {
+                Pane::Analysis => analysis::show(ui, pane, u, &play, &mut state, action),
+                Pane::Scores => scores(ui, pane, u, &play, &mut state),
+                Pane::None => {}
+            }
+            self.results_footer(ui, screen, u, &play, &mut state, action);
+            if let Some(error) = view.error {
+                let label = Label::new(1.5 * u, LOW);
+                let strip = pane.with_min_y(pane.bottom() - 2.8 * u);
+                ui.painter().rect_filled(strip, 0., BACKGROUND);
+                let cell = Region::new(strip).pad_xy(2. * u, 0.);
+                label.paint(ui.painter(), cell, Align2::CENTER_CENTER, error);
+            }
+        });
         self.results = state;
     }
 
@@ -415,31 +419,91 @@ fn body(
     let come = motion::animate(ctx, id.with("come"), 1., 0., 0.5, motion::out_quint);
     let at = |x: f32, y: f32| screen.min + vec2(x, y) * u;
     // The panel comes from the left.
+    let sets = &play.view.settings.interface;
+    let stage = Stage { ctx, screen, sets };
     let slide = (1. - come) * -12. * u;
     let face = Rect::from_min_max(at(-18., 2.7), at(87.3, 63.8)).translate(vec2(slide, 0.));
     Panel::new(FACE)
         .rounded(1.6 * u)
         .slanted()
         .paint(ui.painter(), Region::new(leaning(face)));
-    {
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(face));
-        child.multiply_opacity(come);
-        let origin = screen.min + vec2(slide, 0.);
-        header(&child, origin, u, play, action);
-        numbers(&child, origin, u, play, action);
+    let pen = egui::Stroke::new((0.1 * u).max(1.), white(28).gamma_multiply(come));
+    let rule = at(4.4, 0.).x + slide..=at(88.3, 0.).x + slide;
+    ui.painter().hline(rule, at(0., 16.8).y, pen);
+    let origin = screen.min + vec2(slide, 0.);
+    let wide = screen.width() / u;
+    let center = at(0.5 * (wide + 94.8), 30.6);
+    let ring = Rect::from_center_size(center, egui::Vec2::splat(2. * ring::RADIUS * u));
+    let band = Rect::from_min_max(at(0., 65.7), pos2(screen.right(), screen.bottom() - 9. * u));
+    let left = |x: f32, y: f32, to: f32, down: f32| Rect::from_min_max(at(x, y), at(to, down));
+    let failed = play.view.failed;
+    // From the back to the front.
+    let parts = [
+        (Slot::ResultHeader, left(4.4, 5., 76., 15.4)),
+        (Slot::ResultPlayer, left(78.4, 6.4, 93.5, 14.6)),
+        (Slot::ResultScore, left(4.4, 23.6, 41., 34.4)),
+        (Slot::ResultCompare, left(43.6, 24., 87., 34.)),
+        (Slot::ResultPerformance, left(4.4, 41., 82., 48.6)),
+        (Slot::ResultJudged, left(4.4, 55.2, 81., 61.6)),
+        (Slot::ResultAccuracy, ring),
+        (
+            Slot::ResultPlace,
+            Rect::from_center_size(center + vec2(0., 28.1 * u), vec2(30., 3.9) * u),
+        ),
+        (Slot::ResultTimeline, band),
+    ];
+    let usual = parts.map(|(slot, _)| slot);
+    for slot in sets.order(&usual) {
+        let Some((_, base)) = parts.iter().find(|part| part.0 == slot) else {
+            continue;
+        };
+        let shown = match slot {
+            Slot::ResultTimeline => play.view.settings.play.under != Under::Nothing,
+            Slot::ResultPlace => play.report.is_some(),
+            _ => true,
+        };
+        if !shown {
+            continue;
+        }
+        let Some(stand) = stage.stand(slot, *base, u) else {
+            continue;
+        };
+        let (u, origin) = (stand.u, stand.at(origin));
+        let fades = !matches!(
+            slot,
+            Slot::ResultAccuracy | Slot::ResultPlace | Slot::ResultTimeline
+        );
+        stand.show(ui, |ui| {
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(face));
+            if fades {
+                child.multiply_opacity(come);
+            }
+            match slot {
+                Slot::ResultHeader => header(&child, origin, u, play, action),
+                Slot::ResultPlayer => player(&child, origin, u, play),
+                Slot::ResultScore => total(&child, origin, u, play),
+                Slot::ResultCompare => {
+                    let from = origin + vec2(43.6 * u, 0.);
+                    comparison(&child, from, origin.x + 87. * u, u, play, action);
+                }
+                Slot::ResultPerformance => numbers(&child, origin, u, play, failed),
+                Slot::ResultJudged => counts(&child, origin, u, play),
+                Slot::ResultAccuracy => {
+                    if ring::show(&child, stand.rect.center(), u, play, come) {
+                        state.pane = Pane::Analysis;
+                    }
+                }
+                Slot::ResultPlace => standing(&child, stand.rect.center(), u, play),
+                _ => under(&mut child, stand.rect, u, play, state, action),
+            }
+        });
     }
     let score = Rect::from_min_max(at(3., 23.), at(87., 40.));
     spot::mark(ctx, "results.score", score, Form::Upright);
-    let wide = screen.width() / u;
-    let center = at(0.5 * (wide + 94.8), 30.6);
-    if ring::show(ui, center, u, play, come) {
-        state.pane = Pane::Analysis;
-    }
-    standing(ui, center + vec2(0., 28.1 * u), u, play);
-    if play.view.settings.play.under == Under::Nothing {
-        return;
-    }
-    let band = Rect::from_min_max(at(0., 65.7), pos2(screen.right(), screen.bottom() - 9. * u));
+}
+
+/// What goes under the numbers.
+fn under(ui: &mut Ui, band: Rect, u: f32, play: &Play<'_>, state: &mut State, action: &mut Action) {
     ui.painter().rect_filled(band, 0., FACE);
     if play.view.settings.play.under == Under::Timing {
         let area = band.shrink2(vec2(4.4, 2.4) * u);
@@ -451,11 +515,17 @@ fn body(
         timeline::bars(ui.painter(), bars, u, play);
         return;
     }
-    spot::mark(ctx, "results.timeline", band.shrink(0.9 * u), Form::Upright);
+    let ctx = ui.ctx().clone();
+    spot::mark(
+        &ctx,
+        "results.timeline",
+        band.shrink(0.9 * u),
+        Form::Upright,
+    );
     timeline::show(ui, band, u, play, state, action);
 }
 
-/// Title, difficulty and player.
+/// Title and difficulty.
 fn header(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
     let p = ui.painter();
     let at = |x: f32, y: f32| origin + vec2(x, y) * u;
@@ -498,7 +568,11 @@ fn header(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
         let by = fill("results.mapped", &[("name", &map.creator)]);
         line(p, pos2(x, y), limit, Label::new(1.7 * u, TEXT), &by);
     }
+}
 
+fn player(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
+    let p = ui.painter();
+    let at = |x: f32, y: f32| origin + vec2(x, y) * u;
     let badge = Rect::from_min_size(at(78.4, 6.8), vec2(3.7, 3.7) * u);
     let color = hue(&play.run.player);
     Panel::new(color)
@@ -530,17 +604,13 @@ fn header(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
         let chips = Chips::new(ui.ctx(), 0.9 * u, &play.mods, 16. * u, 4);
         chips.paint(p, at(78.4, 0.).x, at(0., 13.1).y);
     }
-    let pen = egui::Stroke::new((0.1 * u).max(1.), white(28));
-    p.hline(at(4.4, 0.).x..=at(88.3, 0.).x, at(0., 16.8).y, pen);
 }
 
-/// Score, comparison, then every value of the play.
-fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
+fn total(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     let ctx = ui.ctx();
     let p = ui.painter();
     let at = |x: f32, y: f32| origin + vec2(x, y) * u;
     let stats = play.view.stats;
-    let failed = play.view.failed;
     let small = Label::new(1.45 * u, SOFT);
     let left = Align2::LEFT_CENTER;
     let end = small
@@ -562,14 +632,18 @@ fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) 
     let score = (stats.score as f64 * f64::from(part)).round() as u64;
     let label = Label::new(7.6 * u, Color32::from_rgb(232, 249, 255)).tabular();
     label.at(p, at(4., 30.1), left, &thousands(score));
+}
 
-    comparison(ui, at(43.6, 0.), at(87., 0.).x, u, play, action);
-
+/// Every value of the play.
+fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, failed: bool) {
+    let p = ui.painter();
+    let at = |x: f32, y: f32| origin + vec2(x, y) * u;
+    let stats = play.view.stats;
+    let small = Label::new(1.45 * u, SOFT);
     let against = play.against.as_ref();
     let value = Label::new(2.9 * u, TEXT).bold().tabular();
     let more = Label::new(1.45 * u, TEXT).bold().tabular();
     let soft = Label::new(1.35 * u, SOFT).tabular();
-    let column = |i: usize| 4.4 + 19.6 * i as f32;
     let cell = |i: usize,
                 name: &str,
                 main: &str,
@@ -663,7 +737,18 @@ fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) 
         let main = stats.tail_hits.to_string();
         cell(3, tr("results.ends"), &main, "", None, &note);
     }
+}
 
+/// How many of each judgement.
+fn counts(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
+    let p = ui.painter();
+    let at = |x: f32, y: f32| origin + vec2(x, y) * u;
+    let stats = play.view.stats;
+    let left = Align2::LEFT_CENTER;
+    let small = Label::new(1.45 * u, SOFT);
+    let value = Label::new(2.9 * u, TEXT).bold().tabular();
+    let more = Label::new(1.45 * u, TEXT).bold().tabular();
+    let against = play.against.as_ref();
     let gap = against.map(|b| f64::from(stats.misses) - f64::from(b.misses));
     let gap = gap.filter(|gap| *gap != 0.);
     for (i, (name, n)) in [

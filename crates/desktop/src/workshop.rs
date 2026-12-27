@@ -2,6 +2,7 @@
 //! consumes live inputs, starts audio or writes to the score store.
 pub(super) mod check;
 mod inventory;
+mod scenes;
 pub(crate) use inventory::{choices, edit_label, index_skins, restore_hidden, select_skin};
 #[cfg(test)]
 mod tests;
@@ -10,7 +11,8 @@ use super::*;
 use egui::Rect;
 use ritsu_client::{
     fragments::Editor,
-    workshop::{Intent, Panel, Project, SoundEdits, Sources},
+    look::Look,
+    workshop::{Backdrop, Category, Intent, Panel, Project, Show, SoundEdits, Sources, Stage},
     Component, ComponentEdits, Gameplay, GameplayState,
 };
 use serde::{Deserialize, Serialize};
@@ -30,6 +32,8 @@ struct SkinDraft {
     components: ComponentEdits,
     #[serde(default, skip_serializing_if = "SoundEdits::is_empty")]
     sounds: SoundEdits,
+    #[serde(default, skip_serializing_if = "Look::is_empty")]
+    look: Look,
     retouches: Option<PathBuf>,
     recipe: Option<String>,
     #[serde(default)]
@@ -78,26 +82,16 @@ impl Designs {
     }
 
     fn sources(&self, key: &str) -> Sources {
+        let draft = self.skins.get(key).cloned().unwrap_or_default();
         Sources {
-            edits: self
-                .skins
-                .get(key)
-                .map(|s| s.hud.clone())
-                .unwrap_or_default(),
-            components: self
-                .skins
-                .get(key)
-                .map(|s| s.components.clone())
-                .unwrap_or_default(),
-            sounds: self
-                .skins
-                .get(key)
-                .map(|s| s.sounds.clone())
-                .unwrap_or_default(),
+            edits: draft.hud,
+            components: draft.components,
+            sounds: draft.sounds,
+            look: draft.look,
             layout: self.layout.clone(),
             prefer_skin: self.prefer_skin,
-            retouches: self.skins.get(key).and_then(|e| e.retouches.clone()),
-            progress_group: self.skins.get(key).and_then(|e| e.progress_group),
+            retouches: draft.retouches,
+            progress_group: draft.progress_group,
         }
     }
     fn recipe(&self, key: &str) -> Option<&str> {
@@ -137,18 +131,17 @@ pub(super) fn saved_visuals(root: &Path, skin: Option<&Path>) -> Result<Gameplay
     } else {
         None
     };
-    compose(skin, &sources, None, editor.as_ref())
+    compose(skin, &sources, editor.as_ref())
 }
 
 // The player, workshop draft and a freshly opened profile resolve the same
-// stack. Only the draft can supply a map override for local inspection.
+// stack.
 fn compose(
     skin: Option<&Path>,
     sources: &Sources,
-    map: Option<&Path>,
     editor: Option<&Editor>,
 ) -> Result<Gameplay, String> {
-    let mut game = Gameplay::from_sources(skin, sources, map)?;
+    let mut game = Gameplay::from_sources(skin, sources, None)?;
     if let Some(editor) = editor {
         // Fragment coordinates belong to the original scorebar. Never overlay
         // those pixels on top of a replacement from the library.
@@ -168,6 +161,8 @@ struct Timeline {
     generated: Vec<Frame>,
     recorded: Option<Vec<Frame>>,
     settings: Settings,
+    /// When it starts again.
+    until: f64,
 }
 impl Timeline {
     fn snapshot<'a>(&'a self, game: &'a Game, objects: &'a [Object]) -> GameplaySnapshot<'a> {
@@ -176,7 +171,7 @@ impl Timeline {
             config: &self.chart.config,
             settings: &self.settings,
             stats: &game.stats,
-            replay: true,
+            replay: false,
             duration_ms: self.chart.info.duration_ms,
             show_cursor: true,
             time_ms: game.input.ms,
@@ -209,6 +204,13 @@ struct Head {
     next_event: usize,
     tick: Option<u32>,
     rect: Option<Rect>,
+    played: Played,
+}
+/// What the simulation was made for.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Played {
+    /// None is the beatmap.
+    scene: Option<Option<Category>>,
     recorded: bool,
 }
 
@@ -218,25 +220,23 @@ impl Head {
         ctx: &Context,
         timeline: &Timeline,
         visuals: &Gameplay,
-        rect: Rect,
+        [rect, clip]: [Rect; 2],
         ms: f64,
-        recorded: bool,
+        played: Played,
     ) {
         // Quantise only the preview clock. Rebuilding at fixed 120 Hz gives
         // both views exactly the same history regardless of the window FPS.
         let target = (ms * 0.12).round() as u32;
-        if self.rect != Some(rect)
-            || self.recorded != recorded
-            || self.tick.is_some_and(|t| t > target)
+        if self.rect != Some(rect) || self.played != played || self.tick.is_some_and(|t| t > target)
         {
             *self = Self {
                 rect: Some(rect),
-                recorded,
+                played,
                 ..Default::default()
             };
             self.game.allow_failure_playback = true;
         }
-        let frames = if recorded {
+        let frames = if played.recorded {
             timeline.recorded.as_ref().unwrap_or(&timeline.generated)
         } else {
             &timeline.generated
@@ -271,6 +271,7 @@ impl Head {
         self.tick = Some(target);
         self.game.prepare_objects(chart, self.game.input.ms);
         self.state.set_editing(true);
+        self.state.draw_in(egui::LayerId::background(), clip);
         visuals.draw_view(
             ctx,
             &mut self.state,
@@ -285,17 +286,26 @@ pub(super) struct Session {
     skin: Option<PathBuf>,
     key: String,
     skin_name: String,
-    title: String,
-    local_map: Option<PathBuf>,
     saved: Designs,
     sources: Sources,
     editor: Option<Editor>,
     editor_error: String,
     pub(super) panel: Panel,
     skins: Vec<PathBuf>,
-    timeline: Timeline,
+    /// The ones that have saved changes. Empty is the one of the game.
+    kept: Vec<PathBuf>,
+    settings: Settings,
+    /// The selected beatmap, when there is one.
+    map: Option<Timeline>,
+    bpm: f64,
+    background: Option<PathBuf>,
+    scenes: Vec<(Option<Category>, Timeline)>,
     visuals: Gameplay,
+    /// The skin without the changes, once it was asked for.
+    before: Option<Gameplay>,
     heads: [Head; 2],
+    /// The last thing that was played, to start a beatmap where it plays.
+    show: Show,
 }
 
 struct Loaded {
@@ -316,8 +326,7 @@ impl Loaded {
     ) -> Result<Self, String> {
         let key = source_key(skin);
         let sources = saved.sources(&key);
-        let mut editor_error =
-            "Choose a Legacy skin with scorebar-bg.png to edit its artwork.".to_owned();
+        let mut editor_error = ritsu_lang::tr("skin.no_bar").to_owned();
         let mut editor = skin.and_then(|p| Editor::open(p).map_err(|e| editor_error = e).ok());
         let mut panel = Panel::default();
         panel.versions = saved.versions.get(&key).cloned().unwrap_or_default();
@@ -326,13 +335,12 @@ impl Loaded {
                 panel.message = format!("{msg} Save to replace the old recipe.");
             }
         }
-        let mut visuals = compose(skin, &sources, None, editor.as_ref())?;
+        let mut visuals = compose(skin, &sources, editor.as_ref())?;
         visuals.preview_background(background);
         let skin_name = skin.map_or_else(
-            || "Built-in Argon".into(),
+            || "Argon".into(),
             |path| ritsu_client::skin_name(path).trim().to_owned(),
         );
-        panel.export_name = "Ritsu edit".into();
         if let Some(path) = skin.filter(|_| editor.is_none()) {
             panel.remember_source(path);
         }
@@ -350,15 +358,19 @@ impl Loaded {
     }
 }
 
-impl Session {
-    pub fn open(app: &mut App) -> Result<Self, String> {
+/// The selected beatmap with its last replay.
+struct Selected {
+    chart: Chart,
+    recorded: Option<Vec<Frame>>,
+    bpm: f64,
+}
+impl Selected {
+    fn open(app: &mut App) -> Result<Option<Self>, String> {
         let index = app.selected;
         app.lib.select_linked(index)?;
-        let file = app
-            .lib
-            .files
-            .get(index)
-            .ok_or("Select a difficulty first")?;
+        let Some(file) = app.lib.files.get(index) else {
+            return Ok(None);
+        };
         let record = app
             .lib
             .has(index)
@@ -369,23 +381,20 @@ impl Session {
             .map(Record::config)
             .transpose()?
             .unwrap_or_else(|| ritsu_contracts::advanced::NONE.clone());
-        let (chart, map) = if let Some(store) = app.lib.linked_for(index) {
-            (
-                Chart::load_with_config(
-                    &store.resolve(file)?,
-                    Some((PathBuf::new(), app.lib.covers[index].clone())),
-                    &config,
-                )?,
-                None,
-            )
+        let chart = if let Some(store) = app.lib.linked_for(index) {
+            Chart::load_with_config(
+                &store.resolve(file)?,
+                Some((PathBuf::new(), app.lib.covers[index].clone())),
+                &config,
+            )?
         } else {
-            (
-                Chart::load_with_config(file, None, &config)?,
-                file.parent().map(Path::to_owned),
-            )
+            Chart::load_with_config(file, None, &config)?
         };
         if app.lib.ids[index] != chart.id {
             return Err("Map changed. Reopen its folder.".into());
+        }
+        if !(1.0..=3_600_000.).contains(&chart.info.duration_ms) {
+            return Ok(None);
         }
         let recorded = if let Some(record) = record {
             record.validate(&chart.id, chart.info.duration_ms)?;
@@ -393,31 +402,47 @@ impl Session {
         } else {
             None
         };
+        let bpm = app
+            .lib
+            .maps
+            .get(index)
+            .and_then(|map| map.difficulty)
+            .map_or(0., |d| d.bpm);
+        Ok(Some(Self {
+            chart,
+            recorded,
+            bpm: if bpm > 0. { bpm } else { 120. },
+        }))
+    }
+}
+
+impl Session {
+    pub fn open(app: &mut App) -> Result<Self, String> {
+        // A beatmap that cannot be read does not close the workshop.
+        let (map, trouble) = match Selected::open(app) {
+            Ok(map) => (map, None),
+            Err(why) => (None, Some(why)),
+        };
         let mut session = Self::new(
             app.lib.dir.clone(),
             app.skin_source.clone(),
-            chart,
             map,
-            recorded,
             app.settings.clone(),
         )?;
-        session.panel.library = true;
+        if let (Some(why), true) = (trouble, session.panel.message.is_empty()) {
+            session.panel.message = why;
+        }
         Ok(session)
     }
 
     fn new(
         root: PathBuf,
         skin: Option<PathBuf>,
-        chart: Chart,
-        local_map: Option<PathBuf>,
-        recorded: Option<Vec<Frame>>,
+        map: Option<Selected>,
         settings: Settings,
     ) -> Result<Self, String> {
-        if !(1.0..=3_600_000.).contains(&chart.info.duration_ms) {
-            return Err("Workshop previews support maps up to one hour.".into());
-        }
-        let generated = trace::generate(&chart, "clean");
         let saved = Designs::read(&root)?;
+        let background = map.as_ref().and_then(|map| map.chart.background.clone());
         let Loaded {
             key,
             sources,
@@ -426,44 +451,83 @@ impl Session {
             mut panel,
             visuals,
             skin_name,
-        } = Loaded::open(&saved, skin.as_deref(), chart.background.as_deref())?;
-        let mut settings = settings;
-        if !settings.show_hud {
-            if panel.message.is_empty() {
-                panel.message = "HUD preview enabled. Your gameplay setting is unchanged.".into();
-            }
-            settings.show_hud = true;
-        }
+        } = Loaded::open(&saved, skin.as_deref(), background.as_deref())?;
+        let bpm = map.as_ref().map_or(120., |map| map.bpm);
         let skins = inventory::catalogue(&root, skin.as_deref(), &saved, &mut panel);
-        panel.recorded = recorded.is_some();
-        let title = format!("{}   [{}]", chart.info.title, chart.info.version);
-        let first = chart.objects[0].start.max(0.);
-        panel.time = [
-            first + (chart.info.duration_ms - first) * 0.35,
-            first + (chart.info.duration_ms - first) * 0.7,
-        ];
-        Ok(Self {
+        let map = map.map(|map| Timeline {
+            generated: trace::generate(&map.chart, "clean"),
+            until: map.chart.info.duration_ms,
+            chart: map.chart,
+            recorded: map.recorded,
+            settings: Settings {
+                show_hud: true,
+                ..settings.clone()
+            },
+        });
+        panel.recorded = map.as_ref().is_some_and(|map| map.recorded.is_some());
+        let mut session = Self {
             root,
             skins,
+            kept: vec![],
             skin,
             key,
             skin_name,
-            title,
-            local_map,
             saved,
             sources,
             editor,
             editor_error,
             panel,
             visuals,
-            timeline: Timeline {
-                chart,
-                generated,
-                recorded,
-                settings,
-            },
+            before: None,
+            settings,
+            map,
+            bpm,
+            background,
+            scenes: vec![],
             heads: Default::default(),
-        })
+            show: Show::One,
+        };
+        session.find_kept();
+        Ok(session)
+    }
+
+    /// Reads the paths once: a list asks for them at every frame.
+    fn find_kept(&mut self) {
+        let all = std::iter::once(PathBuf::new()).chain(self.skins.iter().cloned());
+        let key = |path: &PathBuf| source_key((!path.as_os_str().is_empty()).then_some(path));
+        self.kept = all
+            .filter(|path| self.saved.skins.contains_key(&key(path)))
+            .collect();
+    }
+
+    /// What is played now.
+    fn played(&self) -> Played {
+        let scene = match (self.panel.show, self.panel.category) {
+            (Show::Map, _) if self.map.is_some() => None,
+            (_, Category::Elements) => Some(Some(Category::Elements)),
+            (Show::One, category) if category != Category::Sounds => Some(Some(category)),
+            _ => Some(None),
+        };
+        Played {
+            scene,
+            recorded: scene.is_none() && self.panel.recorded,
+        }
+    }
+    fn prepare(&mut self, played: Played) -> Result<(), String> {
+        if let Some(scene) = played.scene {
+            if !self.scenes.iter().any(|known| known.0 == scene) {
+                let made = scenes::make(scene, &self.settings)?;
+                self.scenes.push((scene, made));
+            }
+        }
+        Ok(())
+    }
+    fn timeline(&self, played: Played) -> &Timeline {
+        let made = |scene| self.scenes.iter().find(|known| known.0 == scene);
+        match played.scene {
+            Some(scene) => &made(scene).expect("made before it is played").1,
+            None => self.map.as_ref().expect("only shown with a beatmap"),
+        }
     }
 
     fn switch_skin(&mut self, path: PathBuf, ui: &mut ritsu_client::Client) -> Result<(), String> {
@@ -475,22 +539,11 @@ impl Session {
         // Load both before committing the preference. An unavailable source or
         // failed write must leave the previous editor (including undo) intact.
         let saved = Designs::read(&self.root)?;
-        let mut next = Loaded::open(
-            &saved,
-            skin.as_deref(),
-            self.timeline.chart.background.as_deref(),
-        )?;
-        let game = compose(skin.as_deref(), &next.sources, None, next.editor.as_ref())?;
+        let mut next = Loaded::open(&saved, skin.as_deref(), self.background.as_deref())?;
+        let game = compose(skin.as_deref(), &next.sources, next.editor.as_ref())?;
         select_skin(&self.root, skin.as_deref())?;
         ui.install_visuals(game);
-        next.panel.time = self.panel.time;
-        next.panel.recorded = self.panel.recorded;
-        next.panel.alternate = self.panel.alternate;
-        next.panel.pair = self.panel.pair;
-        next.panel.aspect = self.panel.aspect;
-        next.panel.library = self.panel.library;
-        next.panel.category = self.panel.category;
-        next.panel.canvas.snap = self.panel.canvas.snap;
+        next.panel.keep_view(&self.panel);
         self.skin = skin;
         self.saved = saved;
         self.key = next.key;
@@ -500,7 +553,9 @@ impl Session {
         self.editor_error = next.editor_error;
         self.panel = next.panel;
         self.visuals = next.visuals;
+        self.before = None;
         self.heads = Default::default();
+        self.find_kept();
         Ok(())
     }
 
@@ -513,26 +568,16 @@ impl Session {
     }
 
     fn build(&self, preview: bool) -> Result<Gameplay, String> {
-        let original = preview && self.panel.original;
-        let sources = if original {
-            Sources::default()
-        } else {
-            self.sources.clone()
-        };
-        let map = if preview && self.panel.map_preview && !original {
-            self.local_map.as_deref()
-        } else {
-            None
-        };
-        let mut v = compose(
-            self.skin.as_deref(),
-            &sources,
-            map,
-            self.editor.as_ref().filter(|_| !original),
-        )?;
+        let mut v = compose(self.skin.as_deref(), &self.sources, self.editor.as_ref())?;
         if preview {
-            v.preview_background(self.timeline.chart.background.as_deref());
+            v.preview_background(self.background.as_deref());
         }
+        Ok(v)
+    }
+    /// The skin as its author made it.
+    fn untouched(&self) -> Result<Gameplay, String> {
+        let mut v = compose(self.skin.as_deref(), &Sources::default(), None)?;
+        v.preview_background(self.background.as_deref());
         Ok(v)
     }
 
@@ -546,10 +591,10 @@ impl Session {
                 .keys()
                 .any(|v| v.to_lowercase() == name.to_lowercase())
         {
-            return Err("Choose a unique version name".into());
+            return Err(ritsu_lang::tr("skin.bad_name").into());
         }
         if Designs::read(&self.root)? != self.saved {
-            return Err("Workshop changed on disk. Reopen before saving.".into());
+            return Err(ritsu_lang::tr("skin.stale").into());
         }
         self.sources.edits.validate()?;
         if let Some(editor) = &self.editor {
@@ -568,14 +613,15 @@ impl Session {
             .insert(name.clone(), version.clone());
         document.persist(&self.root)?;
         self.saved = document;
-        self.panel.message = format!("Saved version {name}");
+        self.panel.message = ritsu_lang::fill("skin.kept_version", &[("name", &name)]);
         self.panel.versions.insert(name, version);
         Ok(())
     }
     fn save(&mut self, ui: &mut ritsu_client::Client) -> Result<(), String> {
         self.sources.edits.validate()?;
+        self.sources.look.validate()?;
         if Designs::read(&self.root)? != self.saved {
-            return Err("Workshop changed on disk. Reopen before saving.".into());
+            return Err(ritsu_lang::tr("skin.stale").into());
         }
         if let Some(editor) = &self.editor {
             editor.verify_source()?;
@@ -587,6 +633,7 @@ impl Session {
             hud: self.sources.edits.clone(),
             components: self.sources.components.clone(),
             sounds: self.sources.sounds.clone(),
+            look: self.sources.look.clone(),
             retouches: self.sources.retouches.clone(),
             recipe: self.recipe(),
             progress_group: self.sources.progress_group,
@@ -600,33 +647,70 @@ impl Session {
         designs.persist(&self.root)?;
         ui.install_visuals(visuals);
         self.saved = designs;
-        self.panel.message = "Saved to this Ritsu profile.".into();
+        self.find_kept();
+        self.panel.message = ritsu_lang::tr("skin.saved").into();
         Ok(())
     }
 
-    fn output(&mut self, export: bool) -> Result<(), String> {
-        let dir = self.root.join("exports");
+    /// Writes the skin with its changes in a file of this profile, then opens
+    /// it. What a skin file cannot say stays in the changes of the new one.
+    fn save_as(&mut self, name: &str, ui: &mut ritsu_client::Client) -> Result<(), String> {
+        let source = self
+            .skin
+            .clone()
+            .ok_or(ritsu_lang::tr("skin.needs_files"))?;
+        self.sources.look.validate()?;
+        let mut designs = Designs::read(&self.root)?;
+        if designs != self.saved {
+            return Err(ritsu_lang::tr("skin.stale").into());
+        }
+        let dir = self.root.join("skins");
+        let clean: String = name
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || " -_().".contains(c) {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let clean = clean.trim_matches([' ', '.']);
+        let file = dir.join(format!("{clean}.osk"));
+        if clean.is_empty() || file.exists() {
+            return Err(ritsu_lang::tr("skin.bad_name").into());
+        }
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        if export {
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_err(|e| e.to_string())?
-                .as_millis();
-            let file = dir.join(format!("Ritsu-{now}.osk"));
-            self.panel.export_legacy(
-                self.skin.as_deref().ok_or("Choose a Legacy skin first.")?,
-                self.editor.as_ref(),
-                &self.sources,
-                &file,
-            )?;
-            self.panel.message = format!("Exported {}", file.display());
-        } else {
-            #[cfg(windows)]
-            std::process::Command::new("explorer.exe")
-                .arg(&dir)
-                .spawn()
-                .map_err(|e| e.to_string())?;
-            self.panel.message = dir.display().to_string();
+        self.panel.export_name = name.to_owned();
+        let editor = self.editor.as_ref();
+        self.panel
+            .export_legacy(&source, editor, &self.sources, &file)?;
+        let rest = SkinDraft {
+            hud: self.sources.edits.clone(),
+            look: self.sources.look.split().1,
+            ..Default::default()
+        };
+        if rest != SkinDraft::default() {
+            designs.skins.insert(source_key(Some(&file)), rest);
+            designs.persist(&self.root)?;
+            self.saved = designs;
+        }
+        self.refresh_skins(Some(&file))?;
+        self.switch_skin(file, ui)?;
+        self.panel.message = ritsu_lang::fill("skin.made", &[("name", &name)]);
+        Ok(())
+    }
+
+    fn forget(&mut self, path: &Path) -> Result<(), String> {
+        let mut designs = Designs::read(&self.root)?;
+        if designs != self.saved {
+            return Err(ritsu_lang::tr("skin.stale").into());
+        }
+        let key = source_key((!path.as_os_str().is_empty()).then_some(path));
+        if key != self.key && designs.skins.remove(&key).is_some() {
+            designs.persist(&self.root)?;
+            self.saved = designs;
+            self.find_kept();
         }
         Ok(())
     }
@@ -641,54 +725,67 @@ impl Session {
         let dirty =
             self.sources != current || self.saved.recipe(&self.key) != self.recipe().as_deref();
         let old = self.sources.clone();
-        let compare = self.panel.original;
-        let map = self.panel.map_preview;
-        let can_drag = self.visuals.default_bar_visible()
-            && self.timeline.settings.show_hud
-            && !replaces_artwork(&self.sources);
-        let (intent, regions) = self.panel.show(
+        let played = self.played();
+        self.prepare(played)?;
+        let timeline = self.timeline(played);
+        let (until, hud) = (timeline.until, timeline.settings.show_hud);
+        let can_drag =
+            self.visuals.default_bar_visible() && hud && !replaces_artwork(&self.sources);
+        let (intent, stage) = self.panel.show(
             ctx,
             Project {
+                game: &self.visuals,
+                settings: &self.settings,
                 items: self.heads[0].state.hud_items(),
-                item_view: self.heads[0].rect,
-                title: &self.title,
                 skin: &self.skin_name,
                 skins: &self.skins,
+                kept: &self.kept,
                 active_skin: self.skin.as_deref(),
-                until: self.timeline.chart.info.duration_ms,
+                until,
                 sources: &mut self.sources,
                 editor: self.editor.as_mut(),
                 editor_error: &self.editor_error,
                 dirty,
-                has_recording: self.timeline.recorded.is_some(),
-                local_map: self.local_map.is_some(),
+                has_map: self.map.is_some(),
+                has_recording: self.map.as_ref().is_some_and(|map| map.recorded.is_some()),
                 can_drag,
             },
         );
-        if let Some(name) = self.panel.save_version.take() {
-            self.save_version(name)?;
+        if self.panel.show != self.show {
+            self.show = self.panel.show;
+            if let (Show::Map, Some(map)) = (self.show, &self.map) {
+                // Past the introduction, where something happens.
+                let first = map.chart.objects[0].start.max(0.);
+                self.panel.time = first + (map.until - first) * 0.35;
+            }
         }
+        let version = self.panel.save_version.take();
+        let new = self.panel.new_skin.take();
+        let forget = self.panel.forget.take();
         let switch = self.panel.switch_skin.take();
         let added = self.panel.browse_skin.take();
-        if std::mem::take(&mut self.panel.refresh_skins) || added.is_some() {
-            self.refresh_skins(added.as_deref())?;
-        }
         // A transform changes only the live layout. Keep the replay clock,
         // textures and both sets of animation state alive during a drag.
-        if old.edits != self.sources.edits && !self.panel.original {
+        if old.edits != self.sources.edits {
             self.visuals.set_hud_edits(&self.sources.edits)?;
+        }
+        if old.look != self.sources.look {
+            self.visuals.set_look(&self.sources.look)?;
         }
         match intent {
             Intent::Close => return Ok(true),
             Intent::Refresh => {
-                if old == self.sources
-                    && compare == self.panel.original
-                    && map == self.panel.map_preview
-                    && !self.panel.original
-                    && !replaces_artwork(&self.sources)
-                    && self.editor.as_ref().is_some_and(moved)
-                {
-                    let editor = self.editor.as_ref().unwrap();
+                let files = Sources {
+                    edits: self.sources.edits.clone(),
+                    look: self.sources.look.clone(),
+                    ..old
+                };
+                let editor = self.editor.as_ref().filter(|editor| moved(editor));
+                if let (true, false, Some(editor)) = (
+                    files == self.sources,
+                    replaces_artwork(&self.sources),
+                    editor,
+                ) {
                     self.visuals.apply_bar(editor)?;
                     self.visuals
                         .bind_progress(editor, self.sources.progress_group);
@@ -705,9 +802,22 @@ impl Session {
                     return Ok(true);
                 }
             }
-            Intent::Export => self.output(true)?,
-            Intent::OutputFolder => self.output(false)?,
             Intent::None => {}
+        }
+        if let Some(name) = version {
+            self.save_version(name)?;
+        }
+        if let Some(path) = forget {
+            self.forget(&path)?;
+        }
+        if let Some(path) = added {
+            self.refresh_skins(Some(&path))?;
+        }
+        if let Some(name) = new {
+            self.save_as(&name, ui)?;
+            *dirty_audio = true;
+            ctx.request_repaint();
+            return Ok(false);
         }
         if let Some(path) = switch {
             self.switch_skin(path, ui)?;
@@ -715,30 +825,51 @@ impl Session {
             ctx.request_repaint();
             return Ok(false);
         }
-        self.visuals.prepare(ctx);
-        // Populate HUD layers once even when the library covers the stage.
-        if self.panel.library && regions.is_empty() && self.heads[0].rect.is_none() {
-            self.heads[0].draw(
-                ctx,
-                &self.timeline,
-                &self.visuals,
-                Rect::from_min_size(egui::pos2(-4096., -4096.), egui::vec2(1280., 720.)),
-                0.,
-                self.panel.recorded,
-            );
-            ctx.request_repaint();
-        }
-        for (i, rect) in regions.into_iter().enumerate() {
-            self.heads[i].draw(
-                ctx,
-                &self.timeline,
-                &self.visuals,
-                rect,
-                self.panel.time[i],
-                self.panel.recorded,
-            );
+        if let Some(stage) = stage {
+            self.stage(ctx, stage)?;
         }
         Ok(false)
+    }
+
+    /// Plays the skin under the hole the screen leaves for it.
+    fn stage(&mut self, ctx: &Context, stage: Stage) -> Result<(), String> {
+        let played = self.played();
+        self.prepare(played)?;
+        if stage.skin.is_some() && self.before.is_none() {
+            self.before = Some(self.untouched()?);
+        }
+        let backdrop = match self.panel.backdrop {
+            Backdrop::Dark => Some(egui::Color32::from_rgb(0x0f, 0x0e, 0x16)),
+            Backdrop::Light => Some(egui::Color32::from_rgb(0xc9, 0xc5, 0xd6)),
+            Backdrop::Map => None,
+        };
+        // The made ones all have the same.
+        let bpm = played.scene.map_or(self.bpm, |_| 120.);
+        for game in std::iter::once(&mut self.visuals).chain(&mut self.before) {
+            game.backdrop = backdrop;
+            game.set_bpm(bpm);
+            game.prepare(ctx);
+        }
+        let mut heads = std::mem::take(&mut self.heads);
+        let parts = [
+            (stage.mine, Some(&self.visuals)),
+            (stage.skin, self.before.as_ref()),
+        ];
+        for (head, (clip, game)) in heads.iter_mut().zip(parts) {
+            if let (Some(clip), Some(game)) = (clip, game) {
+                let place = [stage.rect, clip];
+                head.draw(
+                    ctx,
+                    self.timeline(played),
+                    game,
+                    place,
+                    self.panel.time,
+                    played,
+                );
+            }
+        }
+        self.heads = heads;
+        Ok(())
     }
 
     pub fn frame(
@@ -750,6 +881,8 @@ impl Session {
     ) -> bool {
         let close = self.update(ctx, ui, dirty_audio).unwrap_or_else(|e| {
             self.panel.message = e;
+            // It stays open: what was asked did not happen.
+            self.panel.interface = false;
             false
         });
         if *active != self.skin {

@@ -21,10 +21,10 @@ fn no_setup_or_network_when_opening_or_cancelling() {
     };
     let _ = ctx.run(input, |ctx| {
         assert!(editor
-            .ui(ctx, &mut ritsu_framework::Audio::default())
+            .ui(ctx, &mut ritsu_framework::Audio::default(), None)
             .is_none());
     });
-    assert!(!editor.back());
+    editor.mapper.close();
     assert!(!editor.mapper.open);
     let t = task();
     t.cancel.store(true, Ordering::Relaxed);
@@ -46,7 +46,7 @@ fn inference_uses_isolated_paths_and_explicit_parameters() {
         seed: Some(42),
         ..Default::default()
     };
-    let args = p.args("run-123", &name);
+    let made = args(&p, "run-123", &name);
     for expected in [
         "v32-mini",
         "gamemode=3",
@@ -55,11 +55,10 @@ fn inference_uses_isolated_paths_and_explicit_parameters() {
         "device=cpu",
         "export_osz=true",
     ] {
-        assert!(args.contains(&expected.to_owned()))
+        assert!(made.contains(&expected.to_owned()))
     }
     p.mode = 1;
-    assert!(!p
-        .args("run-123", &name)
+    assert!(!args(&p, "run-123", &name)
         .iter()
         .any(|a| a.starts_with("keycount=")));
     for online in [false, true] {

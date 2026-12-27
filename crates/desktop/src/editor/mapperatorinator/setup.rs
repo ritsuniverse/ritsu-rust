@@ -130,7 +130,7 @@ fn requirements(text: &str) -> Result<Vec<&str>> {
     Ok(specs)
 }
 pub(super) fn install(root: &Path, task: &Task) -> Result<()> {
-    task.step("Checking Python 3.10…")?;
+    task.step("mapper.step.python")?;
     fs::create_dir_all(root).map_err(err)?;
     if !local(root) || root.join("current").exists() {
         return Err("Invalid or occupied installation directory".into());
@@ -155,10 +155,10 @@ pub(super) fn install(root: &Path, task: &Task) -> Result<()> {
     task.execute(
         python.args(["-I", "-m", "venv", ".venv"]),
         base,
-        "Creating environment · requires Python 3.10 and the Python launcher",
+        "mapper.step.venv",
     )?;
     let py = base.join(PYTHON);
-    task.step("Downloading Mapperatorinator…")?;
+    task.step("mapper.step.source")?;
     download(SOURCE, base, task)?;
     if !base.join("inference.py").is_file() {
         return Err("Missing inference.py".into());
@@ -166,7 +166,7 @@ pub(super) fn install(root: &Path, task: &Task) -> Result<()> {
     let text = fs::read_to_string(base.join("requirements.txt")).map_err(err)?;
     let specs = requirements(&text)?;
     if cfg!(windows) {
-        task.step("Downloading ffmpeg…")?;
+        task.step("mapper.step.ffmpeg")?;
         download(FFMPEG, base, task)?;
     }
     let exe = if cfg!(windows) {
@@ -177,9 +177,9 @@ pub(super) fn install(root: &Path, task: &Task) -> Result<()> {
     task.execute(
         command(&exe, base, false)?.arg("-version"),
         base,
-        "Checking ffmpeg",
+        "mapper.step.ffmpeg_check",
     )?;
-    task.step("Downloading OliBomby's slider dependency…")?;
+    task.step("mapper.step.slider")?;
     download(SLIDER, &base.join("slider-src"), task)?;
     let pip = |args: &[&str], label| {
         task.execute(
@@ -190,7 +190,7 @@ pub(super) fn install(root: &Path, task: &Task) -> Result<()> {
             label,
         )
     };
-    pip(&["--upgrade", "pip"], "Preparing pip")?;
+    pip(&["--upgrade", "pip"], "mapper.step.pip")?;
     pip(
         &[
             "torch",
@@ -198,19 +198,19 @@ pub(super) fn install(root: &Path, task: &Task) -> Result<()> {
             "--index-url",
             "https://download.pytorch.org/whl/cpu",
         ],
-        "Installing PyTorch · CPU",
+        "mapper.step.torch",
     )?;
-    pip(&["./slider-src"], "Installing slider")?;
-    pip(&specs, "Installing Mapperatorinator dependencies from PyPI")?;
+    pip(&["./slider-src"], "mapper.step.slider_install")?;
+    pip(&specs, "mapper.step.packages")?;
     task.execute(
         command(&py, base, false)?.args(["-I", "-m", "pip", "check"]),
         base,
-        "Checking Python packages",
+        "mapper.step.packages_check",
     )?;
     task.execute(
         command(&py, base, false)?.args(["inference.py", "--help"]),
         base,
-        "Checking Mapperatorinator",
+        "mapper.step.check",
     )?;
     task.check()?;
     // Venv scripts contain absolute paths. Publish a pointer without moving the environment.

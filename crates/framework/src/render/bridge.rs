@@ -136,11 +136,24 @@ impl Painter {
         y_axis: Vec2,
         opacity: f32,
     ) -> Self {
+        self.transformed_tinted(origin, x_axis, y_axis, opacity, [255; 3])
+    }
+    /// The same with a colour that everything is multiplied by.
+    pub fn transformed_tinted(
+        &self,
+        origin: Pos2,
+        x_axis: Vec2,
+        y_axis: Vec2,
+        opacity: f32,
+        tint: [u8; 3],
+    ) -> Self {
         self.flush();
         let mut layer = self.layer.0.clone();
         let mut transform =
             Transform::redirect(&mut layer, self.transform.clone(), origin, x_axis, y_axis);
-        transform.opacity = opacity.clamp(0., 1.);
+        let opacity = opacity.clamp(0., 1.);
+        let [r, g, b] = tint.map(|part| opacity * f32::from(part) / 255.);
+        transform.color = [r, g, b, opacity];
         Self {
             layer: WgpuLayer(layer, Cell::new(self.layer.1.get())),
             backend: self.backend.clone(),
@@ -191,6 +204,93 @@ impl Painter {
             corners(uv).map(|p| [p.x, p.y]),
             tint.to_array(),
         );
+    }
+
+    /// A sprite whose colour changes over it. `tint` gets its places, from -1
+    /// to 1 on both sides of the middle.
+    #[allow(clippy::too_many_arguments)]
+    pub fn graded_sprite(
+        &self,
+        id: egui::TextureId,
+        rect: Rect,
+        uv: Rect,
+        angle: f32,
+        pivot: Pos2,
+        steps: usize,
+        tint: impl Fn(Vec2) -> Color32,
+    ) {
+        if angle == 0. && !self.clip_rect().intersects(rect) {
+            return;
+        }
+        let texture = match id {
+            egui::TextureId::Managed(i) => TextureId::Managed(i),
+            egui::TextureId::User(i) => TextureId::User(i),
+        };
+        let turn = Vec2::angled(angle);
+        let side = steps.max(1);
+        let place = |r: Rect, x: f32, y: f32| r.min + r.size() * egui::vec2(x, y);
+        let mut vertices = Vec::with_capacity((side + 1) * (side + 1));
+        for i in 0..(side + 1) * (side + 1) {
+            let x = (i % (side + 1)) as f32 / side as f32;
+            let y = (i / (side + 1)) as f32 / side as f32;
+            let d = place(rect, x, y) - pivot;
+            let at = pivot + egui::vec2(d.x * turn.x - d.y * turn.y, d.x * turn.y + d.y * turn.x);
+            let from = place(uv, x, y);
+            vertices.push(Vertex {
+                pos: [at.x, at.y],
+                uv: [from.x, from.y],
+                color: tint(egui::vec2(x, y) * 2. - Vec2::splat(1.)).to_array(),
+            });
+        }
+        let row = side as u32 + 1;
+        let indices: Vec<_> = (0..(side * side) as u32)
+            .flat_map(|i| {
+                let a = i / side as u32 * row + i % side as u32;
+                [a, a + 1, a + row + 1, a, a + row + 1, a + row]
+            })
+            .collect();
+        self.frame.borrow_mut().mesh(texture, &vertices, &indices);
+    }
+
+    /// A ring, or a disk from 0, whose colour changes over it as above.
+    pub fn graded_ring(
+        &self,
+        center: Pos2,
+        inner: f32,
+        outer: f32,
+        tint: impl Fn(Vec2) -> Color32,
+    ) {
+        const TURN: u32 = 72;
+        let aa = 0.5 / self.layer.0.pixels_per_point();
+        let reach = Rect::from_center_size(center, Vec2::splat(2. * (outer + aa)));
+        if outer <= inner || !self.clip_rect().intersects(reach) {
+            return;
+        }
+        let half = aa.min((outer - inner) * 0.5);
+        let mut radii = vec![((inner - aa).max(0.), inner <= 0.), (inner + half, true)];
+        for i in 1..6 {
+            radii.push((inner + (outer - inner) * i as f32 / 6., true));
+        }
+        radii.extend([(outer - half, true), (outer + aa, false)]);
+        let mut g = self.geometry();
+        for &(radius, full) in &radii {
+            for i in 0..TURN {
+                let way = Vec2::angled(std::f32::consts::TAU * i as f32 / TURN as f32);
+                let color = if full {
+                    tint(way * (radius / outer))
+                } else {
+                    Color32::TRANSPARENT
+                };
+                g.colored_vertex(center + way * radius, color);
+            }
+        }
+        for ring in 0..radii.len() as u32 - 1 {
+            for i in 0..TURN {
+                let (a, b) = (ring * TURN + i, ring * TURN + (i + 1) % TURN);
+                g.add_triangle(a, b, b + TURN);
+                g.add_triangle(a, b + TURN, a + TURN);
+            }
+        }
     }
 
     pub fn geometry(&self) -> Geometry<'_> {

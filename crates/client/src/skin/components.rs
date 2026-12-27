@@ -26,9 +26,11 @@ pub enum Component {
     Scorebar,
     ScoreNumbers,
     ComboNumbers,
+    Judgements,
+    FollowPoints,
 }
 impl Component {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::HitCircle,
         Self::Approach,
         Self::Numbers,
@@ -41,6 +43,8 @@ impl Component {
         Self::Scorebar,
         Self::ScoreNumbers,
         Self::ComboNumbers,
+        Self::Judgements,
+        Self::FollowPoints,
     ];
 
     pub fn label(self) -> &'static str {
@@ -57,6 +61,8 @@ impl Component {
             Self::Scorebar => "Scorebar",
             Self::ScoreNumbers => "Score numbers",
             Self::ComboNumbers => "Combo numbers",
+            Self::Judgements => "Judgements",
+            Self::FollowPoints => "Follow points",
         }
     }
 
@@ -92,6 +98,10 @@ impl Component {
                 "scorebar-kidanger",
                 "scorebar-kidanger2",
             ],
+            Self::Judgements => &[
+                "hit300", "hit300g", "hit300k", "hit100", "hit100k", "hit50", "hit0",
+            ],
+            Self::FollowPoints => &["followpoint"],
             Self::Numbers | Self::ScoreNumbers | Self::ComboNumbers => &[],
         }
     }
@@ -348,7 +358,7 @@ impl ComponentEdits {
         }
         files.extend(added);
         if !settings.is_empty() {
-            write_font_settings(ini, settings)?;
+            write_settings(ini, "Fonts", settings)?;
         }
         Ok(())
     }
@@ -384,8 +394,10 @@ impl ComponentEdits {
     }
 }
 
-fn write_font_settings(
+/// Replaces these lines of a section. An empty value only removes the line.
+pub(crate) fn write_settings(
     ini: &mut Vec<u8>,
+    section: &str,
     settings: BTreeMap<String, String>,
 ) -> Result<(), String> {
     let source = std::str::from_utf8(ini).map_err(|_| "Invalid skin.ini")?;
@@ -401,7 +413,7 @@ fn write_font_settings(
         if !out.ends_with('\n') {
             out.push_str(eol);
         }
-        for (k, v) in &settings {
+        for (k, v) in settings.iter().filter(|(_, v)| !v.is_empty()) {
             out.push_str(&format!("{k}: {v}{eol}"));
         }
     };
@@ -411,9 +423,9 @@ fn write_font_settings(
             if fonts {
                 append(&mut output);
             }
-            fonts = body.eq_ignore_ascii_case("[Fonts]");
+            fonts = body.eq_ignore_ascii_case(&format!("[{section}]"));
             if fonts && found {
-                return Err("Multiple [Fonts] sections in skin.ini".into());
+                return Err(format!("Multiple [{section}] sections in skin.ini"));
             }
             found |= fonts;
         }
@@ -426,7 +438,7 @@ fn write_font_settings(
         output.push_str(line);
     }
     if !found {
-        output.push_str(&format!("{eol}[Fonts]{eol}"));
+        output.push_str(&format!("{eol}[{section}]{eol}"));
     }
     if fonts || !found {
         append(&mut output);
@@ -459,6 +471,11 @@ impl ComponentData {
 
     pub fn has_layer(&self, layer: &str) -> bool {
         self.parts.contains_key(layer)
+    }
+    /// Name of the image that was chosen for a layer.
+    pub(crate) fn file(&self, layer: &str) -> Option<String> {
+        let pictures = &self.parts.get(layer)?.pictures;
+        pictures.values().next().map(|picture| picture.name.clone())
     }
     pub fn component(&self) -> Component {
         self.component
@@ -668,6 +685,13 @@ impl ComponentData {
                     *layer,
                     "spinner-metre" | "spinner-rpm" | "spinner-clear" | "spinner-spin"
                 )
+            {
+                continue;
+            }
+            // The one that is seen the most stands for all of them.
+            if self.component == Component::Judgements
+                && *layer != "hit100"
+                && (self.parts.contains_key("hit100") || !images.is_empty())
             {
                 continue;
             }

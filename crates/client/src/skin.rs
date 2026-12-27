@@ -2,7 +2,9 @@ use egui::{Color32, ColorImage, Context, Pos2, Rect, TextureHandle, TextureOptio
 use ritsu_framework::render::Painter;
 mod archive;
 mod components;
+pub(crate) use components::write_settings;
 pub use components::{Component, ComponentData, ComponentEdits};
+pub mod look;
 mod resolve;
 pub mod select;
 pub(crate) use archive::safe_name;
@@ -106,6 +108,9 @@ pub(super) struct Skin {
     report: SkinReport,
     selection: Option<Box<select::Cache>>,
     hide_numbers: bool,
+    pub(crate) look: look::Look,
+    /// Of the song, for the colours that turn with it.
+    pub(crate) bpm: f64,
     pending: std::collections::VecDeque<String>,
     decoded_bytes: usize,
 }
@@ -320,6 +325,70 @@ impl Skin {
         self.draw_rotated(painter, name, center, scale, tint, 0.0, true)
     }
 
+    /// With a gradient in place of the colour, when there is one.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_painted(
+        &self,
+        painter: &Painter,
+        name: &str,
+        center: Pos2,
+        scale: f32,
+        tint: Color32,
+        rotate: f32,
+        centered: bool,
+        paint: Option<(&look::Gradient, f32)>,
+    ) -> bool {
+        let Some((gradient, turn)) = paint else {
+            return self.draw_rotated(painter, name, center, scale, tint, rotate, centered);
+        };
+        let Some(sprite) = self.sprites.get(name) else {
+            return false;
+        };
+        let Some(texture) = &sprite.texture else {
+            return false;
+        };
+        let size = sprite.logical_size * scale;
+        let rect = if centered {
+            Rect::from_center_size(center, size)
+        } else {
+            Rect::from_min_size(center, size)
+        };
+        let opacity = f32::from(tint.a()) / 255.;
+        painter.graded_sprite(
+            texture.id(),
+            rect,
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+            rotate,
+            center,
+            20,
+            |at| gradient.color(at, turn).gamma_multiply(opacity),
+        );
+        true
+    }
+
+    /// The gradient of a colour, and how far it turned.
+    pub(crate) fn gradient(&self, hue: look::Hue, ms: f64) -> Option<(&look::Gradient, f32)> {
+        self.turned(self.look.paint(hue)?, ms)
+    }
+    pub(crate) fn turned<'a>(
+        &self,
+        paint: &'a look::Paint,
+        ms: f64,
+    ) -> Option<(&'a look::Gradient, f32)> {
+        let gradient = paint.gradient()?;
+        Some((gradient, gradient.turn(ms, self.bpm)))
+    }
+    /// The one of a combo colour, unless the beatmap has its own.
+    pub(crate) fn combo_gradient(
+        &self,
+        of_the_map: bool,
+        index: usize,
+        ms: f64,
+    ) -> Option<(&look::Gradient, f32)> {
+        let combos = self.look.combos.as_ref().filter(|_| !of_the_map)?;
+        self.turned(combos.get(index % combos.len().max(1))?, ms)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn draw_rotated(
         &self,
@@ -362,7 +431,7 @@ impl Skin {
         scale: f32,
         opacity: f32,
     ) -> bool {
-        if self.hide_numbers {
+        if self.hide_numbers || !self.look.shows(look::Piece::Numbers) {
             return true;
         }
         let Some(digits) = self.cached_number(

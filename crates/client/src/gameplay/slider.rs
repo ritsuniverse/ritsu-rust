@@ -1,34 +1,47 @@
 //! A slider is one translucent surface, even where it doubles back. Rasterise
 //! the union of round-ended segments, shading only the closest centreline.
 use super::{Skin, WHITE, alpha, shade};
+use crate::skin::look::{Gradient, Hue, Size, Way};
 use egui::{Color32, ColorImage, Pos2, Rect, TextureHandle, TextureOptions};
 use ritsu_framework::render::Painter;
 use std::sync::Arc;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(super) struct Style {
     legacy: bool,
     radius: f32,
     border: Color32,
     body: Color32,
+    /// Of the border, as a multiple.
+    thick: f32,
+    /// Instead of the colours of the body and of the border.
+    graded: [Option<Gradient>; 2],
 }
+
+/// Colours of a gradient that are told apart along a track.
+const SHADES: usize = 48;
 
 impl Style {
     pub(super) fn new(skin: &Skin, radius: f32, combo: Color32) -> Self {
-        if skin.active {
-            Self {
-                legacy: true,
-                radius,
-                border: skin.slider_border.unwrap_or(WHITE),
-                body: skin.slider_track.unwrap_or(combo),
-            }
+        let look = &skin.look;
+        let own = |hue, usual| look.flat(hue).unwrap_or(usual);
+        let graded = [Hue::Track, Hue::Border]
+            .map(|hue| look.paint(hue).and_then(|paint| paint.gradient().cloned()));
+        let (border, body) = if skin.active {
+            (
+                skin.slider_border.unwrap_or(WHITE),
+                skin.slider_track.unwrap_or(combo),
+            )
         } else {
-            Self {
-                legacy: false,
-                radius,
-                border: combo,
-                body: shade(combo, 0.20),
-            }
+            (combo, shade(combo, 0.20))
+        };
+        Self {
+            legacy: skin.active,
+            radius: radius * look.size(Size::Body),
+            border: own(Hue::Border, border),
+            body: own(Hue::Track, body),
+            thick: look.size(Size::Border),
+            graded,
         }
     }
 
@@ -38,15 +51,36 @@ impl Style {
             radius,
             border,
             body: Color32::TRANSPARENT,
+            thick: 1.,
+            graded: [None, None],
         }
     }
 
     // LegacySliderBody.ColourAt and ArgonSliderBody (ppy, MIT). Fade-in
     // is applied separately to the entire texture at draw time.
-    fn palette(self) -> Vec<Color32> {
+    fn palette(&self) -> Vec<Color32> {
+        self.palette_of(self.body, self.border).0
+    }
+    /// One for each step of the gradients, and where the border begins.
+    fn palettes(&self) -> Vec<(Vec<Color32>, f32)> {
+        if self.graded == [None, None] {
+            return vec![];
+        }
+        let color = |i: usize, usual: Color32, t| {
+            let graded = self.graded[i].as_ref();
+            graded.map_or(usual, |gradient| gradient.at(t))
+        };
+        (0..SHADES)
+            .map(|i| {
+                let t = i as f32 / (SHADES - 1) as f32;
+                self.palette_of(color(0, self.body, t), color(1, self.border, t))
+            })
+            .collect()
+    }
+    fn palette_of(&self, colour: Color32, border: Color32) -> (Vec<Color32>, f32) {
         let (body, edge, outer, inner) = if self.legacy {
             let lighten = |v: u8| (v as f32 * 1.125 + 63.75).round() as u8;
-            let c = self.body;
+            let c = colour;
             (
                 0.8125,
                 59. / 64.,
@@ -57,15 +91,18 @@ impl Style {
                 ),
             )
         } else {
-            let c = alpha(self.body, 0.98);
+            let c = alpha(colour, 0.98);
             (0.690, 0.862, c, c)
         };
-        let aa = (0.55 / self.radius).min((edge - body) * 0.45);
+        let body = (edge - (edge - body) * self.thick).max(0.01);
+        let aa = (0.55 / self.radius)
+            .min((edge - body) * 0.45)
+            .min(body * 0.5);
         let stops = [
             (0., inner),
             (body - aa, outer),
-            (body + aa, self.border),
-            (edge - aa, self.border),
+            (body + aa, border),
+            (edge - aa, border),
             (
                 edge + aa,
                 if self.legacy {
@@ -76,15 +113,16 @@ impl Style {
             ),
             (1., Color32::TRANSPARENT),
         ];
-        (0..=1024)
+        let all = (0..=1024)
             .map(|i| {
                 let t = i as f32 / 1024.;
                 let j = stops.partition_point(|(d, _)| *d < t).max(1);
                 let (a, c) = stops[j - 1];
                 let (b, next) = stops[j];
-                c.lerp_to_gamma(next, (t - a) / (b - a))
+                c.lerp_to_gamma(next, ((t - a) / (b - a).max(1e-6)).min(1.))
             })
-            .collect()
+            .collect();
+        (all, body)
     }
 }
 
@@ -142,6 +180,7 @@ struct Track {
     scale: f32,
     texture: TextureHandle,
     palette: Vec<Color32>,
+    palettes: Vec<(Vec<Color32>, f32)>,
 }
 
 impl Cache {
@@ -309,11 +348,12 @@ impl Projection {
                 (
                     Track {
                         bounds,
-                        style,
+                        style: style.clone(),
                         texture,
                         size,
                         scale,
                         palette: style.palette(),
+                        palettes: style.palettes(),
                     },
                     Some(if self.cut == Some(Cut::Full) {
                         self.bounds
@@ -335,12 +375,29 @@ impl Projection {
                 metrics.partial_updates += 1;
                 metrics.rasterized_pixels += w * h;
                 let offset = egui::vec2(x as f32, y as f32);
-                let image = raster(
-                    [w, h],
-                    points.iter().map(|&p| to_pixel(p) - offset),
-                    style.radius,
-                    &track.palette,
-                );
+                let path = points.iter().map(|&p| to_pixel(p) - offset);
+                let image = if track.palettes.is_empty() {
+                    raster([w, h], path, style.radius, &track.palette)
+                } else {
+                    let whole =
+                        Rect::from_min_max(to_pixel(self.bounds.min), to_pixel(self.bounds.max))
+                            .expand(style.radius)
+                            .translate(-offset);
+                    let graded = Graded {
+                        ways: style.graded.each_ref().map(|graded| {
+                            let Some(graded) = graded else {
+                                return Course::Along;
+                            };
+                            match graded.way {
+                                Way::Along => Course::Along,
+                                _ => Course::across(graded.angle, whole),
+                            }
+                        }),
+                        palettes: &track.palettes,
+                        path: along(&self.points, self.cut, scale),
+                    };
+                    graded.raster([w, h], path, style.radius)
+                };
                 track
                     .texture
                     .set_partial([x, y], image, TextureOptions::LINEAR);
@@ -373,6 +430,94 @@ fn changed_bounds(before: &[Pos2], after: &[Pos2]) -> Option<Rect> {
         Rect::from_points(&path[prefix.saturating_sub(1)..path.len() - suffix.saturating_sub(1)])
     };
     Some(changed(before).union(changed(after)))
+}
+
+/// Lengths of the whole path and of what comes before the visible part.
+fn along(points: &[Pos2], cut: Option<Cut>, scale: f32) -> [f32; 2] {
+    let length = |points: &[Pos2]| -> f32 {
+        points.windows(2).map(|p| p[0].distance(p[1])).sum::<f32>() * scale
+    };
+    let before = match cut {
+        Some(Cut::From(i, tip)) => length(&points[..=i]) + points[i].distance(tip) * scale,
+        _ => 0.,
+    };
+    [length(points).max(1.), before]
+}
+
+/// How a gradient goes over a track.
+#[derive(Clone, Copy)]
+enum Course {
+    /// With the slider, from its start to its end.
+    Along,
+    /// Across the screen: how much each pixel adds, and the start.
+    Across(egui::Vec2, f32),
+}
+impl Course {
+    fn across(angle: f32, whole: Rect) -> Self {
+        let way = egui::Vec2::angled(angle.to_radians());
+        let reach = 0.5 * (way.x.abs() * whole.width() + way.y.abs() * whole.height());
+        let step = way / (2. * reach.max(1.));
+        Self::Across(step, 0.5 - step.dot(whole.center().to_vec2()))
+    }
+}
+struct Graded<'a> {
+    ways: [Course; 2],
+    palettes: &'a [(Vec<Color32>, f32)],
+    path: [f32; 2],
+}
+impl Graded<'_> {
+    fn raster(
+        &self,
+        size: [usize; 2],
+        points: impl Iterator<Item = Pos2>,
+        radius: f32,
+    ) -> ColorImage {
+        let [width, height] = size;
+        // How far each pixel is from the closest part of the path, and how far
+        // that part is from the start.
+        let mut near = vec![(f32::INFINITY, 0f32); width * height];
+        let [whole, mut gone] = self.path;
+        let points: Vec<_> = points.collect();
+        for pair in points.windows(2) {
+            let (a, d) = (pair[0], pair[1] - pair[0]);
+            let long = d.length();
+            let rect = Rect::from_two_pos(pair[0], pair[1]).expand(radius);
+            let x = (rect.left() as usize).min(width)..(rect.right().ceil() as usize).min(width);
+            let y = rect.top() as usize..(rect.bottom().ceil() as usize).min(height);
+            for y in y {
+                for x in x.clone() {
+                    let to = egui::vec2(x as f32 + 0.5 - a.x, y as f32 + 0.5 - a.y);
+                    let t = (to.dot(d) / d.length_sq().max(f32::EPSILON)).clamp(0., 1.);
+                    let far = (to - d * t).length_sq();
+                    let pixel = &mut near[y * width + x];
+                    if far < pixel.0 {
+                        *pixel = (far, gone + t * long);
+                    }
+                }
+            }
+            gone += long;
+        }
+        let pixel = |(i, (far, at)): (usize, (f32, f32))| {
+            let far = far.sqrt() / radius;
+            if far >= 1. {
+                return Color32::TRANSPARENT;
+            }
+            let border = usize::from(far >= self.palettes[0].1);
+            let t = match self.ways[border] {
+                Course::Along => at / whole,
+                Course::Across(step, start) => {
+                    start + step.dot(egui::vec2((i % width) as f32, (i / width) as f32))
+                }
+            };
+            let last = (self.palettes.len() - 1) as f32;
+            let palette = &self.palettes[(t.clamp(0., 1.) * last).round() as usize].0;
+            palette[(far * (palette.len() - 1) as f32) as usize]
+        };
+        ColorImage {
+            size,
+            pixels: near.into_iter().enumerate().map(pixel).collect(),
+        }
+    }
 }
 
 fn raster(
@@ -438,6 +583,8 @@ mod tests {
             legacy: true,
             border: WHITE,
             body: Color32::BLACK,
+            thick: 1.,
+            graded: [None, None],
         }
     }
 
@@ -480,6 +627,66 @@ mod tests {
             assert_eq!(image[(32, 32)], image[(23, 32)]);
             assert_eq!(image[(32, 32)], image[(32, 41)]);
         }
+    }
+
+    #[test]
+    fn a_gradient_follows_the_slider_or_crosses_it() {
+        let gradient = |way| Gradient {
+            way,
+            stops: vec![(0., [255, 0, 0]), (1., [0, 0, 255])],
+            angle: 0.,
+            spin: Default::default(),
+            turns: 0.,
+        };
+        // Down on the left, then up on the right: both ends are level.
+        let path = [
+            pos2(15., 12.),
+            pos2(15., 90.),
+            pos2(85., 90.),
+            pos2(85., 12.),
+        ];
+        let whole = Rect::from_min_size(Pos2::ZERO, egui::vec2(100., 100.));
+        let draw = |way, cut, path: &[Pos2], full: &[Pos2]| {
+            let style = Style {
+                graded: [None, Some(gradient(way))],
+                ..legacy()
+            };
+            let palettes = style.palettes();
+            let course = match way {
+                Way::Along => Course::Along,
+                _ => Course::across(0., whole),
+            };
+            let graded = Graded {
+                ways: [Course::Along, course],
+                palettes: &palettes,
+                path: along(full, cut, 1.),
+            };
+            graded.raster([100, 100], path.iter().copied(), 10.)
+        };
+        let border = |image: &ColorImage, x| image[(x, 40)];
+        let across = draw(Way::Linear, None, &path, &path);
+        let (left, right) = (border(&across, 6), border(&across, 93));
+        assert!(left.r() > 190 && right.b() > 190, "{left:?} {right:?}");
+        let with = draw(Way::Along, None, &path, &path);
+        let early = with[(6, 14)];
+        let bottom = with[(50, 98)];
+        assert!(
+            early.r() > 190 && bottom.r().abs_diff(bottom.b()) < 20,
+            "{early:?} {bottom:?}"
+        );
+        // What is left of a slider keeps its colours.
+        let rest = [pos2(50., 90.), path[2], path[3]];
+        let cut = draw(Way::Along, Some(Cut::From(1, rest[0])), &rest, &path);
+        assert_eq!(cut[(93, 40)], with[(93, 40)]);
+        assert_eq!(cut[(6, 40)], Color32::TRANSPARENT);
+    }
+
+    #[test]
+    fn a_thicker_border_leaves_less_of_the_track() {
+        let palette = |thick| Style { thick, ..legacy() }.palette();
+        let white = |all: Vec<Color32>| all.iter().filter(|c| **c == WHITE).count();
+        let usual = white(palette(1.));
+        assert!(white(palette(2.)) > usual * 3 / 2 && white(palette(0.)) < usual / 4);
     }
 
     #[test]

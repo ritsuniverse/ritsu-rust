@@ -204,6 +204,10 @@ fn export_draft(
         .components
         .bake(&files.prefix, &mut files.files, &mut contents)?;
     edits.sounds.bake(&files.prefix, &mut files.files)?;
+    let (colours, _) = edits.look.split();
+    if !colours.is_empty() {
+        crate::skin::write_settings(&mut contents, "Colours", colours)?;
+    }
     files.files.insert(ini, contents);
     if let Some(editor) = editor
         && editor.has_moves()

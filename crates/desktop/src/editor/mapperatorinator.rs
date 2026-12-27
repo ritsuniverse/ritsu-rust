@@ -1,7 +1,9 @@
 //! Local Mapperatorinator bridge, following Torii's MapperatorinatorRunner.
 //! No worker or network request is started when a profile or editor opens.
 mod setup;
-use super::{err, local, Action, AUDIO};
+use super::{err, local, AUDIO};
+use ritsu_client::editor::{Parameters, MODELS};
+use ritsu_lang::tr;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -15,71 +17,42 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, String>;
-const MODES: [&str; 4] = ["osu!", "taiko", "catch", "mania"];
-const MODELS: [&str; 3] = ["v32", "v32-mini", "v31"];
 const PYTHON: &str = if cfg!(windows) {
     ".venv/Scripts/python.exe"
 } else {
     ".venv/bin/python"
 };
 
-#[derive(Clone)]
-struct Parameters {
-    mode: usize,
-    model: usize,
-    stars: f32,
-    keys: u8,
-    seed: Option<u32>,
-    year: Option<u16>,
-    hitsounds: bool,
-    timing: bool,
-}
-impl Default for Parameters {
-    fn default() -> Self {
-        Self {
-            mode: 0,
-            model: 0,
-            stars: 5.,
-            keys: 4,
-            seed: None,
-            year: None,
-            hitsounds: true,
-            timing: false,
-        }
+// All paths here are generated names, relative to the checkout. Never put a
+// user-provided path through Hydra's override/interpolation grammar.
+fn args(params: &Parameters, run: &str, track: &str) -> Vec<String> {
+    let mut args = vec![
+        "inference.py".into(),
+        "--config-name".into(),
+        MODELS[params.model].into(),
+        format!("audio_path=\"{run}/{track}\""),
+        format!("output_path=\"{run}/out\""),
+        format!("gamemode={}", params.mode),
+        "export_osz=true".into(),
+        "device=cpu".into(),
+        format!("difficulty={}", params.stars),
+    ];
+    if params.mode == 3 {
+        args.push(format!("keycount={}", params.keys));
     }
-}
-impl Parameters {
-    // All paths here are generated names, relative to the checkout. Never put a
-    // user-provided path through Hydra's override/interpolation grammar.
-    fn args(&self, run: &str, track: &str) -> Vec<String> {
-        let mut args = vec![
-            "inference.py".into(),
-            "--config-name".into(),
-            MODELS[self.model].into(),
-            format!("audio_path=\"{run}/{track}\""),
-            format!("output_path=\"{run}/out\""),
-            format!("gamemode={}", self.mode),
-            "export_osz=true".into(),
-            "device=cpu".into(),
-            format!("difficulty={}", self.stars),
-        ];
-        if self.mode == 3 {
-            args.push(format!("keycount={}", self.keys));
-        }
-        if let Some(seed) = self.seed {
-            args.push(format!("seed={seed}"));
-        }
-        if let Some(year) = self.year {
-            args.push(format!("year={year}"));
-        }
-        if !self.hitsounds {
-            args.push("hitsounded=false".into());
-        }
-        if self.timing {
-            args.push("super_timing=true".into());
-        }
-        args
+    if let Some(seed) = params.seed {
+        args.push(format!("seed={seed}"));
     }
+    if let Some(year) = params.year {
+        args.push(format!("year={year}"));
+    }
+    if !params.hitsounds {
+        args.push("hitsounded=false".into());
+    }
+    if params.timing {
+        args.push("super_timing=true".into());
+    }
+    args
 }
 struct Task {
     cancel: Arc<AtomicBool>,
@@ -88,7 +61,7 @@ struct Task {
 impl Task {
     fn check(&self) -> Result<()> {
         if self.cancel.load(Ordering::Relaxed) {
-            Err("Cancelled".into())
+            Err(tr("mapper.cancelled").into())
         } else {
             Ok(())
         }
@@ -107,7 +80,7 @@ impl Task {
             .stdout(Stdio::null())
             .stderr(log.try_clone().map_err(err)?)
             .spawn()
-            .map_err(|e| format!("{label} · {e}"))?;
+            .map_err(|e| format!("{} · {e}", tr(label)))?;
         loop {
             if let Some(status) = child.try_wait().map_err(err)? {
                 if status.success() {
@@ -120,14 +93,15 @@ impl Task {
                 let mut tail = Vec::new();
                 log.read_to_end(&mut tail).map_err(err)?;
                 return Err(format!(
-                    "{label} · {status}\n{}",
+                    "{} · {status}\n{}",
+                    tr(label),
                     String::from_utf8_lossy(&tail)
                 ));
             }
             if self.check().is_err() {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("Cancelled".into());
+                return Err(tr("mapper.cancelled").into());
             }
             thread::sleep(Duration::from_millis(150));
         }
@@ -230,7 +204,7 @@ fn generate(
     models: bool,
     task: &Task,
 ) -> Result<PathBuf> {
-    task.step("Preparing a local copy…")?;
+    task.step("mapper.step.copy")?;
     let base = installed(root).ok_or("Install Mapperatorinator first")?;
     let run = tempfile::Builder::new()
         .prefix("run-")
@@ -240,14 +214,18 @@ fn generate(
     let out = run.path().join("out");
     fs::create_dir(&out).map_err(err)?;
     let mut cmd = command(&base.join(PYTHON), &base, models)?;
-    cmd.args(params.args(&run.path().file_name().unwrap().to_string_lossy(), &track));
+    cmd.args(args(
+        &params,
+        &run.path().file_name().unwrap().to_string_lossy(),
+        &track,
+    ));
     task.execute(
         &mut cmd,
         &base,
         if models {
-            "Loading models and generating…"
+            "mapper.step.models"
         } else {
-            "Generating offline…"
+            "mapper.step.offline"
         },
     )?;
     task.check()?;

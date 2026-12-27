@@ -41,7 +41,9 @@ fn disabled_cache() -> &'static DisabledCache {
     &DISABLED
 }
 
+mod arrange;
 mod background;
+mod bench;
 mod catalogue;
 pub use background::PreparedBackground;
 mod footer;
@@ -52,6 +54,7 @@ pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
 pub use gameplay::{FALL, Gameplay, GameplayState, Skip, SliderMetrics};
+pub use skin::look;
 pub use skin::{
     Component, ComponentData, ComponentEdits, LinkedSkin, Provider, SkinArchive, SkinOptions,
     SkinReport, skin_name,
@@ -89,7 +92,9 @@ mod settings;
 mod shelf;
 pub use settings::{shortcuts, stable_skins};
 pub use shelf::Cover;
+pub mod editor;
 mod skin;
+mod snap;
 pub use skin::select as select_skin;
 mod media;
 mod mode_select;
@@ -98,6 +103,7 @@ mod queue;
 mod ranked;
 mod song_select;
 mod sorting;
+mod stand_in;
 mod status;
 mod theme;
 mod topbar;
@@ -152,6 +158,8 @@ pub struct Client {
     themed: bool,
     game: gameplay::Gameplay,
     settings: settings::SettingsPanel,
+    /// By a screen of the Interface Workshop.
+    asked: Option<Action>,
     heading: scene::LibraryHeading,
     guide: guide::Guide,
     /// Chosen in the search, to do with the next frame.
@@ -288,19 +296,6 @@ impl Client {
         self.last_play = last;
         self.empty_library = empty;
     }
-    pub fn leave_workshop(
-        &mut self,
-        panel: &workshop::Panel,
-        settings: &ritsu_contracts::Settings,
-    ) {
-        match panel.navigate {
-            Some(topbar::Destination::Home) => self.home = true,
-            Some(topbar::Destination::Select) => self.home = false,
-            Some(topbar::Destination::Settings) => self.open_settings(settings),
-            _ => {}
-        }
-    }
-
     fn browse(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
         use topbar::Destination;
         self.run_found(ctx, view, action);
@@ -442,14 +437,9 @@ impl Client {
                 *action = Action::ChooseMode(mode);
             }
             Destination::Settings => self.open_settings(view.settings),
-            Destination::Workshop if view.lazer_busy || view.maps.get(view.selected).is_none() => {
-                self.home = false
-            }
+            Destination::Workshop if view.lazer_busy => {}
             Destination::Workshop => *action = Action::Workshop,
-            Destination::InterfaceEditor => {
-                self.open_settings(view.settings);
-                self.settings.open_interface();
-            }
+            Destination::InterfaceEditor => self.open_interface_workshop(view.settings),
             Destination::None => {}
         }
     }
@@ -499,7 +489,105 @@ impl Client {
     }
 
     pub fn open_settings(&mut self, current: &ritsu_contracts::Settings) {
-        self.settings.open(current);
+        // The workshop shows screens that would open it over itself.
+        if !self.settings.trying() {
+            self.settings.open(current);
+        }
+    }
+
+    /// Frames over the screen that is shown, to change it in place.
+    pub fn edit_screen(
+        &mut self,
+        current: &ritsu_contracts::Settings,
+        slot: Option<ritsu_contracts::interface::Slot>,
+    ) {
+        if !self.settings_open() && !self.settings.trying() {
+            self.settings.open(current);
+            self.settings.open_edit(slot);
+        }
+    }
+    /// Every screen from one place, over the one that is shown.
+    pub fn open_interface_workshop(&mut self, current: &ritsu_contracts::Settings) {
+        if !self.settings_open() && !self.settings.trying() {
+            self.settings.open(current);
+            self.settings.open_interface();
+        }
+    }
+    /// The screen of the player, if something of it can be edited.
+    fn seen(&self, view: &View<'_>) -> Option<settings::Seen> {
+        use settings::Seen;
+        Some(match view.screen {
+            Screen::Select if self.profile_open() => Seen::Profile,
+            Screen::Select if self.catalogue_open() => Seen::Get,
+            Screen::Select if self.library_open() => Seen::Library,
+            Screen::Select if self.home => Seen::Home,
+            Screen::Select if self.song.mods_shown() => Seen::Mods,
+            Screen::Select => Seen::Select,
+            Screen::Results => Seen::Results,
+            Screen::Paused => Seen::Play,
+            Screen::Playing => return view.replay.then_some(Seen::Play),
+        })
+    }
+
+    /// The shortcut and the right click that edit the screen.
+    fn edit_entries(&mut self, ctx: &Context, view: &View<'_>) {
+        const MENU: &str = "edit-menu";
+        let id = egui::Id::new(MENU);
+        let parts = arrange::parts(ctx);
+        let Some(seen) = self.seen(view) else { return };
+        let busy = kit::Select::is_open(ctx)
+            || topbar::is_open(ctx)
+            || self.data_source.open
+            || self.menu.confirming_exit()
+            || self.queue.open
+            || ctx.wants_keyboard_input()
+            || view.failed && view.screen == Screen::Paused;
+        if !busy
+            && !kit::Menu::is_open(ctx)
+            && shortcuts::consume(ctx, shortcuts::Command::EditInterface)
+        {
+            return self.edit_screen(view.settings, None);
+        }
+        let asked = ctx.input(|i| {
+            i.pointer
+                .secondary_clicked()
+                .then(|| i.pointer.interact_pos())
+        });
+        let taken = ctx.interaction_snapshot(|s| s.clicked.is_some());
+        if let Some(at) = asked.flatten().filter(|_| !busy && !taken)
+            && !kit::Menu::is_open(ctx)
+        {
+            let part = parts.iter().rev();
+            let mut part = part.filter(|p| p.shown && p.rect.contains(at));
+            let slot = part.next().map(|part| part.slot);
+            ctx.data_mut(|d| d.insert_temp(id, slot));
+            kit::Menu::open(ctx, id, at);
+        }
+        if !kit::Menu::is_open(ctx) {
+            return;
+        }
+        let screen = ctx.screen_rect();
+        let place = egui::UiBuilder::new().layer_id(egui::LayerId::background());
+        let ui = Ui::new(ctx.clone(), id, place.max_rect(screen));
+        type Chosen = Option<ritsu_contracts::interface::Slot>;
+        let slot = ctx.data(|d| d.get_temp::<Chosen>(id)).flatten();
+        use ritsu_framework::ui::drawing;
+        let name = slot.map(settings::part_name).unwrap_or_default();
+        let part = ritsu_lang::fill("edit.customise", &[("name", &name)]);
+        let whole = if seen == settings::Seen::Play {
+            ritsu_lang::tr("edit.hud")
+        } else {
+            ritsu_lang::tr("edit.this_screen")
+        };
+        let mut entries = vec![];
+        if slot.is_some() {
+            entries.push(kit::Entry::new(&part, drawing::GEAR));
+        }
+        entries.push(kit::Entry::new(whole, drawing::LAYOUT));
+        let Some(row) = kit::Menu::show(&ui, id, topbar::unit(screen), &entries) else {
+            return;
+        };
+        self.edit_screen(view.settings, slot.filter(|_| row == 0));
     }
 
     pub fn profile_gpu(&self) -> bool {
@@ -602,14 +690,18 @@ impl Client {
             underlay(ctx, || self.screen(ctx, view));
             return self.show_score_details(ctx, view);
         }
+        if self.settings.interface_open() {
+            return self.interface_workshop(ctx, view);
+        }
         if self.settings_open() {
-            let home = self.home;
-            if self.settings.interface_open() {
-                self.home = false;
+            let arranging = self.settings.arranging();
+            if arranging {
+                arrange::watch(ctx);
             }
             underlay(ctx, || {
                 // What is being changed shows at once.
-                if view.screen == Screen::Select && self.settings.previews() {
+                let select = view.screen == Screen::Select;
+                if (select || arranging) && self.settings.previews() {
                     let now = self.settings.lend();
                     self.screen(
                         ctx,
@@ -623,14 +715,36 @@ impl Client {
                     self.screen(ctx, view);
                 }
             });
-            self.home = home;
+            if arranging {
+                self.settings.arranged(arrange::parts(ctx));
+            }
             return self.settings_layer(ctx, view, view.screen == Screen::Select);
         }
+        if ctx.input(|i| i.pointer.secondary_clicked()) {
+            arrange::watch(ctx);
+        }
         let action = self.screen(ctx, view);
+        if !self.settings_open() {
+            self.edit_entries(ctx, view);
+        }
         if !self.settings_open() {
             self.settings.closing(ctx);
         }
         action
+    }
+
+    /// The screen it shows is drawn first, then what is around it.
+    fn interface_workshop(&mut self, ctx: &Context, view: &View<'_>) -> Action {
+        let window = ctx.screen_rect();
+        let behind = self.seen(view);
+        let (scene, settings) = self.settings.scene(ctx, behind, view.settings);
+        let parts = self.stand_in(ctx, view, &settings, &scene);
+        self.settings.scene_drawn(parts);
+        debug_assert_eq!(window, ctx.screen_rect());
+        match self.settings_layer(ctx, view, true) {
+            Action::None => self.asked.take().unwrap_or(Action::None),
+            action => action,
+        }
     }
 
     pub fn settings_layer(&mut self, ctx: &Context, view: &View<'_>, manage: bool) -> Action {
@@ -641,14 +755,12 @@ impl Client {
             || self.settings.host.status.exporting
             || self.settings.host.status.comparing;
         self.settings.host.local.linked = view.lazer_linked.is_some();
-        self.settings.host.behind = Some(match view.screen {
-            Screen::Select if self.profile_open() => settings::Seen::Profile,
-            Screen::Select if self.catalogue_open() => settings::Seen::Get,
-            Screen::Select if self.library_open() => settings::Seen::Library,
-            Screen::Select if self.home => settings::Seen::Home,
-            Screen::Select if self.song.mods_shown() => settings::Seen::Mods,
-            Screen::Select => settings::Seen::Select,
-            _ => settings::Seen::Play,
+        let launching = std::mem::take(&mut self.settings.launching);
+        self.settings.host.can_workshop = !launching && view.screen == Screen::Select;
+        self.settings.host.behind = Some(if launching {
+            settings::Seen::Launch
+        } else {
+            self.seen(view).unwrap_or(settings::Seen::Play)
         });
         self.settings.host.status.replay_available = view.can_replay;
         self.settings.host.status.map_available = view.maps.get(view.selected).is_some();
@@ -701,11 +813,17 @@ impl Client {
             Seen::Library => self.open_library(),
             Seen::Get => self.open_catalogue(),
             Seen::Profile => self.open_profile(None),
-            Seen::Play => {}
+            Seen::Play | Seen::Pause | Seen::Launch | Seen::Results => {}
         }
     }
 
     fn screen(&mut self, ctx: &Context, view: &View<'_>) -> Action {
+        let action = self.screen_parts(ctx, view);
+        arrange::restack(ctx, &view.settings.interface);
+        action
+    }
+
+    fn screen_parts(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         let mut action = Action::None;
         match view.screen {
             Screen::Select => {
@@ -747,11 +865,17 @@ impl Client {
                 if view.screen == Screen::Playing && !view.replay {
                     ctx.set_cursor_icon(egui::CursorIcon::None);
                 }
+                let map = view
+                    .maps
+                    .get(view.selected)
+                    .and_then(|map| map.difficulty.as_ref());
+                self.game.set_bpm(map.map_or(120., |map| map.bpm));
                 self.game.extras = Some(gameplay::extras::Extras {
                     run: self.run.clone(),
                     live: self.live,
-                    skinned: self.game.skin.active,
-                    covered: view.screen == Screen::Paused && !view.replay,
+                    covered: view.screen == Screen::Paused
+                        && !view.replay
+                        && !self.settings.arranging(),
                     back: self.back.take(),
                     skip: self.skip.filter(|_| view.screen == Screen::Playing),
                 });
@@ -764,6 +888,7 @@ impl Client {
                 if view.replay {
                     replay::show(ctx, view, &mut action);
                 } else if view.screen == Screen::Paused
+                    && !self.settings.arranging()
                     && self.pause_screen(ctx, view, &mut action)
                     && !self.settings_open()
                 {
@@ -781,19 +906,7 @@ impl Client {
                     .filter(|_| !view.replay && !view.failed);
                 let best = report.is_some_and(|report| report.best);
                 self.watch.results(ctx, results::grade(view), best);
-                // Panels moved in the workshop only exist on the screen before.
-                if results::moved(&view.settings.interface) {
-                    results::show(
-                        ctx,
-                        view,
-                        &mut action,
-                        &mut self.heading,
-                        report,
-                        &mut self.result_collections.open,
-                    );
-                } else {
-                    self.results_screen(ctx, view, &mut action);
-                }
+                self.results_screen(ctx, view, &mut action);
             }
         }
         action
@@ -807,6 +920,21 @@ pub fn screen_overlay(ctx: &Context) -> egui::Painter {
         egui::Order::Middle,
         egui::Id::new("screen-overlay"),
     ))
+}
+
+/// A whole screen. Unlike the panels of egui, it follows the window that a
+/// workshop makes up for it.
+pub(crate) fn page<T>(ctx: &Context, draw: impl FnOnce(&mut Ui) -> T) -> egui::InnerResponse<T> {
+    let screen = ctx.screen_rect();
+    let place = egui::UiBuilder::new()
+        .layer_id(egui::LayerId::background())
+        .max_rect(screen);
+    let id = egui::Id::new((ctx.viewport_id(), "central_panel"));
+    let mut ui = Ui::new(ctx.clone(), id, place);
+    ui.set_clip_rect(screen);
+    ui.expand_to_include_rect(screen);
+    let inner = draw(&mut ui);
+    egui::InnerResponse::new(inner, ui.response())
 }
 
 /// The clock and the window go on, without a pointer or a key.

@@ -1,4 +1,12 @@
+//! The background of the scorebar, cut in pieces that can be moved.
 use super::*;
+use crate::bench::Column;
+use ritsu_framework::ui::{
+    Panel as Panel2,
+    kit::{Button, Slider, Switch},
+    press,
+};
+use ritsu_lang::{count, fill as fill_text};
 
 impl Panel {
     fn choose_part(&mut self, i: usize, toggle: bool) {
@@ -20,109 +28,172 @@ impl Panel {
         }
     }
 
-    pub(super) fn groups(&mut self, ui: &mut Ui, p: &mut Project<'_>) {
-        let Some(editor) = p.editor.as_deref_mut() else {
-            return;
-        };
-        section(ui, "Artwork groups");
-        ui.add_enabled_ui(!self.original, |ui| {
-            let extend = ui.input(|i| i.modifiers.shift || i.modifiers.command);
-            ui.colored_label(SECONDARY, "Ctrl or Shift selects multiple pieces.");
-            let mut action = None;
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled_ui(self.multi.len() > 1, |ui| button(ui, "Group", false))
-                    .inner
-                    .clicked()
-                {
-                    action = Some(editor.group(&self.multi));
-                }
-                let reason = editor.ungroup_reason(self.selected);
-                let ungroup = ui
-                    .add_enabled_ui(reason.is_none(), |ui| button(ui, "Ungroup", false))
-                    .inner;
-                if let Some(why) = reason {
-                    ungroup.on_disabled_hover_text(why);
-                } else if ungroup.clicked() {
-                    action = Some(editor.ungroup(self.selected));
-                }
-            });
-            match action {
-                Some(Ok(i)) => {
-                    self.select_group(i);
-                    self.changed();
-                    self.message.clear();
-                }
-                Some(Err(e)) => self.message = e,
-                None => {}
-            }
-            ui.spacing_mut().item_spacing.y = 3.;
-            for (i, g) in editor.groups().iter().enumerate() {
-                let selected = self.selected == i || self.multi.contains(&i);
-                let label = format!("Group {}   ·   {} px", i + 1, g.bounds[2]);
-                if button(ui, &label, selected).clicked() {
-                    self.choose_part(i, extend);
-                }
-            }
-        });
-    }
-
-    pub(super) fn art_inspector(
+    /// The groups of pieces, then the one that is chosen.
+    pub(super) fn pieces(
         &mut self,
         ui: &mut Ui,
         p: &mut Project<'_>,
+        column: &mut Column,
         intent: &mut Intent,
-        shortcuts: bool,
     ) {
+        let u = column.u;
+        let can_link = p.can_drag;
         let Some(editor) = p.editor.as_deref_mut() else {
-            section(ui, "Scorebar");
-            ui.label(p.editor_error);
-            if self.export_revision.is_some() {
-                ui.add_enabled_ui(!self.original, |ui| self.legacy_copy(ui, intent));
-            }
+            self.art_mode = false;
             return;
         };
-        ui.add_enabled_ui(!self.original, |ui| {
-            self.inspect(ui, editor, intent, shortcuts);
-            if let Some(g) = editor.groups().get(self.selected) {
-                let mut linked = p
-                    .sources
-                    .progress_group
-                    .and_then(|id| editor.group_for_part(id))
-                    == Some(self.selected);
-                if (p.can_drag || linked)
-                    && ritsu_framework::ui::controls::checkbox(
-                        ui,
-                        &mut linked,
-                        "Move progress with group",
-                    )
-                    .on_hover_text("Move the default Legacy progress circle with this artwork.")
-                    .changed()
-                {
-                    p.sources.progress_group = linked.then_some(g.id());
-                }
-            }
-            self.legacy_copy(ui, intent);
-        });
-    }
-
-    fn legacy_copy(&mut self, ui: &mut Ui, intent: &mut Intent) {
-        section(ui, "Legacy copy");
-        ui.text_edit_singleline(&mut self.export_name);
-        if button(ui, "Open exports folder", false).clicked() {
-            *intent = Intent::OutputFolder;
+        column.title(ui, tr("skin.art.title"));
+        column.note(ui, tr("skin.art.note"));
+        let done = Button::new(tr("skin.art.done"), Tone::Primary);
+        if done
+            .show(ui, Id::new("skin-art-done"), column.next(3.8, 0.6), u)
+            .clicked
+        {
+            self.art_mode = false;
         }
-        ui.colored_label(
-                SECONDARY,
-                "Exports artwork, images, fonts and sounds. Animations use the skin’s frame rate. HUD edits, links and C# edits stay in Ritsu.",
+        settings::part(ui, column, tr("skin.art.groups"));
+        let more = ui.input(|i| i.modifiers.shift || i.modifiers.command);
+        let mut chosen = None;
+        for (i, group) in editor.groups().iter().enumerate() {
+            let on = self.selected == i || self.multi.contains(&i);
+            let cell = column.next(4.4, 0.5);
+            let shape = Panel2::new(SURFACE).rounded(0.7 * u);
+            let hit = press(ui, Id::new(("skin-art", i)), &shape, cell);
+            let painter = ui.painter();
+            let fill = if on {
+                CONTROL
+            } else {
+                SURFACE.lerp_to_gamma(RAISED, hit.hover)
+            };
+            Panel2::new(fill)
+                .rounded(0.7 * u)
+                .paint(painter, Region::new(cell));
+            let text = Region::new(cell).pad_xy(1.6 * u, 0.);
+            let name = fill_text("atelier.group_name", &[("n", &(i + 1))]);
+            Label::new(1.65 * u, TEXT).paint(painter, text, Align2::LEFT_CENTER, &name);
+            let parts = count("skin.art.parts", group.parts);
+            Label::new(1.45 * u, SECONDARY).paint(painter, text, Align2::RIGHT_CENTER, &parts);
+            if on {
+                shape.ring(0.2 * u, PINK).paint(painter, Region::new(cell));
+            }
+            hit.ring(painter, shape, cell, u);
+            if hit.clicked {
+                chosen = Some(i);
+            }
+        }
+        if let Some(i) = chosen {
+            self.choose_part(i, more);
+        }
+        let row = column.next(3.8, 0.6);
+        let (left, right) = row.split_left_right_at_fraction(0.5);
+        let (left, right) = (
+            left.with_max_x(left.right() - 0.3 * u),
+            right.with_min_x(right.left() + 0.3 * u),
+        );
+        let join = Button::new(tr("atelier.group"), Tone::Normal).enabled(self.multi.len() > 1);
+        let mut action = None;
+        if join.show(ui, Id::new("skin-art-group"), left, u).clicked {
+            action = Some(editor.group(&self.multi));
+        }
+        let reason = editor.ungroup_reason(self.selected);
+        let split = Button::new(tr("atelier.ungroup"), Tone::Normal).enabled(reason.is_none());
+        if split
+            .show(ui, Id::new("skin-art-ungroup"), right, u)
+            .clicked
+        {
+            action = Some(editor.ungroup(self.selected));
+        }
+        match action {
+            Some(Ok(i)) => {
+                self.select_group(i);
+                self.changed();
+            }
+            Some(Err(why)) => self.message = why,
+            None => {}
+        }
+        self.selected = self.selected.min(editor.groups().len().saturating_sub(1));
+        let Some(group) = editor.groups().get(self.selected).cloned() else {
+            return;
+        };
+        let name = fill_text("atelier.group_name", &[("n", &(self.selected + 1))]);
+        settings::part(ui, column, &name);
+        if self
+            .detail
+            .as_ref()
+            .is_none_or(|(id, _)| *id != self.selected)
+        {
+            let rgba = editor.preview_group(self.selected, false);
+            let texture = crate::load_texture(
+                ui.ctx(),
+                "selected artwork",
+                crate::skin::sprite_image(&rgba),
+                egui::TextureOptions::LINEAR,
             );
+            self.detail = Some((self.selected, texture));
+        }
+        let view = column.next(9., 0.6);
+        ui.painter().rect_filled(view, 0.7 * u, bench::DARK);
+        if let Some((_, texture)) = &self.detail {
+            let size = vec2(group.bounds[2] as f32, group.bounds[3] as f32);
+            let inside = view.shrink(u).size() / size;
+            let place = Rect::from_center_size(view.center(), size * inside.min_elem());
+            let whole = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
+            ui.painter()
+                .image(texture.id(), place, whole, Color32::WHITE);
+        }
+        let [l, t, r, b] = editor.limits(self.selected);
+        let mut offset = group.offset;
+        for (axis, (name, least, most)) in [("X", l, r), ("Y", t, b)].into_iter().enumerate() {
+            let mut now = f64::from(offset[axis]);
+            let cell = column.next(5.4, 0.6);
+            if least == most {
+                continue;
+            }
+            let slider = Slider::new(name, least.into(), most.into(), 1.)
+                .suffix(" px")
+                .usual(0.);
+            if slider.show(ui, Id::new(("skin-art-at", axis)), cell, u, &mut now) {
+                offset[axis] = now as i32;
+            }
+        }
+        if !ui.ctx().wants_keyboard_input() {
+            use crate::shortcuts::Command::*;
+            let [left, right, up, down] = [Left, Right, Up, Down].map(|cmd| cmd.active(ui.ctx()));
+            ui.input(|i| {
+                let step = if i.modifiers.shift { 10 } else { 1 };
+                offset[0] += step * (right.nudge(i) as i32 - left.nudge(i) as i32);
+                offset[1] += step * (down.nudge(i) as i32 - up.nudge(i) as i32);
+            });
+        }
+        let offset = [offset[0].clamp(l, r), offset[1].clamp(t, b)];
+        if offset != group.offset {
+            match editor.set_offset(self.selected, offset) {
+                Ok(()) => {
+                    self.changed();
+                    *intent = Intent::Refresh;
+                }
+                Err(why) => self.message = why,
+            }
+        }
+        let linked = p
+            .sources
+            .progress_group
+            .and_then(|id| editor.group_for_part(id));
+        let mut on = linked == Some(self.selected);
+        if can_link || on {
+            let switch = Switch::new(tr("skin.art.link")).tip(tr("skin.art.link_tip"));
+            let cell = column.next(4.8, 0.6);
+            if switch.show(ui, Id::new("skin-art-link"), cell, u, &mut on) {
+                p.sources.progress_group = on.then_some(group.id());
+            }
+        }
     }
 
     pub(super) fn interact_art(
         &mut self,
         ui: &mut Ui,
-        index: usize,
         rect: Rect,
+        u: f32,
         editor: &mut Editor,
         intent: &mut Intent,
         health: Option<&Item>,
@@ -161,13 +232,11 @@ impl Panel {
             );
             if hit.drag_started() {
                 self.playing = false;
-                self.live_drag = Some((index, i, editor.groups()[i].offset));
+                self.live_drag = Some((i, editor.groups()[i].offset));
             }
         }
         let mut guides = [None; 2];
-        if let Some((view, group, mut offset)) = self.live_drag
-            && index == view
-        {
+        if let Some((group, mut offset)) = self.live_drag {
             let g = &editor.groups()[group];
             if hit.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -178,7 +247,7 @@ impl Panel {
                         .map(|(p, a)| (local(p) - local(a)) / scale)
                 }) {
                     let mut delta = delta;
-                    if self.canvas.snap && !ui.input(|s| s.modifiers.alt) {
+                    if !ui.input(|s| s.modifiers.alt) {
                         let bounds = |group: &crate::fragments::Group, translation: egui::Vec2| {
                             let [x, y, w, h] = group.bounds;
                             let o = egui::Vec2::from(group.offset.map(|v| v as f32));
@@ -206,7 +275,7 @@ impl Panel {
                                 .map(|(_, other)| bounds(other, egui::Vec2::ZERO)),
                         );
                         let dest = bounds(g, delta);
-                        let (correction, lines) = crate::hud_edit::snap_translation(dest, &targets);
+                        let (correction, lines) = crate::snap::snap(dest, targets.into_iter(), 5.);
                         delta += (local(dest.center() + correction) - local(dest.center())) / scale;
                         guides = lines;
                     }
@@ -223,7 +292,7 @@ impl Panel {
                     {
                         guides = [None; 2];
                     }
-                    self.live_drag = Some((view, group, offset));
+                    self.live_drag = Some((group, offset));
                 }
             } else {
                 self.live_drag = None;
@@ -232,18 +301,14 @@ impl Panel {
                         Ok(()) => {
                             self.changed();
                             *intent = Intent::Refresh;
-                            self.message.clear();
                         }
                         Err(e) => self.message = e,
                     }
                 }
             }
         }
-        let overlay = ui
-            .ctx()
-            .layer_painter(egui::LayerId::new(egui::Order::Middle, hit.id))
-            .with_clip_rect(rect);
-        let stroke = Stroke::new(1_f32, self.accent());
+        let overlay = ui.painter().with_clip_rect(rect);
+        let stroke = Stroke::new((0.2 * u).max(1.), PINK);
         if let Some(x) = guides[0] {
             overlay.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], stroke);
         }
@@ -257,8 +322,8 @@ impl Panel {
             let [x, y, w, h] = g.bounds;
             let [dx, dy] = self
                 .live_drag
-                .filter(|(_, j, _)| *j == i)
-                .map_or(g.offset, |(_, _, o)| o);
+                .filter(|(j, _)| *j == i)
+                .map_or(g.offset, |(_, o)| o);
             let dest = Rect::from_min_size(
                 rect.min + vec2((x + dx) as f32, (y + dy) as f32) * scale,
                 vec2(w as f32, h as f32) * scale,
@@ -285,165 +350,7 @@ impl Panel {
                 }
                 overlay.add(egui::Shape::mesh(mesh));
             }
-            overlay.add(egui::Shape::closed_line(
-                quad.to_vec(),
-                Stroke::new(1.3_f32, self.accent()),
-            ));
-        }
-    }
-    fn inspect(&mut self, ui: &mut Ui, editor: &mut Editor, intent: &mut Intent, shortcuts: bool) {
-        section(ui, "Scorebar background");
-        let accent = self.accent();
-        let texture = self.texture.get_or_insert_with(|| {
-            let rgba = editor.preview(self.original);
-            crate::load_texture(
-                ui.ctx(),
-                "scorebar-editor",
-                crate::skin::sprite_image(&rgba),
-                egui::TextureOptions::LINEAR,
-            )
-        });
-        let (canvas, response) =
-            ui.allocate_exact_size(vec2(ui.available_width(), 54.), Sense::click_and_drag());
-        ui.painter()
-            .rect_filled(canvas, 4, Color32::from_rgb(15, 14, 21));
-        let size = texture.size_vec2();
-        let k = ((canvas.width() - 8.) / size.x).min((canvas.height() - 8.) / size.y);
-        let art = Rect::from_center_size(canvas.center(), size * k);
-        let ratio = k * editor.density() as f32;
-        let paint = ui.painter().with_clip_rect(canvas);
-        paint.image(
-            texture.id(),
-            art,
-            Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
-            Color32::WHITE,
-        );
-        if (response.drag_started() || response.clicked())
-            && let Some(p) = ui
-                .input(|i| i.pointer.press_origin())
-                .or_else(|| response.interact_pointer_pos())
-        {
-            let at = (p - art.min) / k;
-            if at.x >= 0.
-                && at.y >= 0.
-                && let Some(i) = editor.group_at([at.x as u32, at.y as u32])
-            {
-                self.choose_part(
-                    i,
-                    response.clicked() && ui.input(|s| s.modifiers.command || s.modifiers.shift),
-                );
-            }
-        }
-        let Some(g) = editor.groups().get(self.selected) else {
-            return;
-        };
-        let [x, y, w, h] = if self.original {
-            g.original_bounds()
-        } else {
-            g.bounds
-        };
-        let mut offset = if self.original { [0, 0] } else { g.offset };
-        let [l, t, r, b] = editor.limits(self.selected);
-        if response.drag_started() {
-            self.drag = Some(g.offset);
-        }
-        if let Some(start) = self.drag {
-            let d = ui
-                .input(|i| {
-                    i.pointer
-                        .interact_pos()
-                        .zip(i.pointer.press_origin())
-                        .map(|(p, a)| p - a)
-                })
-                .unwrap_or_default()
-                / ratio;
-            if response.dragged() {
-                self.drag = Some(start);
-                offset = [
-                    (start[0] + d.x.round() as i32).clamp(l, r),
-                    (start[1] + d.y.round() as i32).clamp(t, b),
-                ];
-                ui.data_mut(|a| a.insert_temp(response.id, offset));
-            }
-            if response.drag_stopped() {
-                offset = ui
-                    .data_mut(|a| a.remove_temp::<[i32; 2]>(response.id))
-                    .unwrap_or(offset);
-                self.drag = None;
-            }
-        }
-        let pos = art.min + vec2((x + offset[0]) as f32, (y + offset[1]) as f32) * ratio;
-        let bounds = Rect::from_min_size(pos, vec2(w as f32, h as f32) * ratio);
-        paint.rect_stroke(
-            bounds.expand(2.),
-            1,
-            Stroke::new(1.5_f32, accent),
-            egui::StrokeKind::Outside,
-        );
-        let (detail, _) = ui.allocate_exact_size(vec2(ui.available_width(), 108.), Sense::hover());
-        let target = vec2(w as f32, h as f32);
-        let factor = ((detail.width() - 16.) / target.x).min((detail.height() - 16.) / target.y);
-        ui.painter()
-            .rect_filled(detail, 4, Color32::from_rgb(15, 14, 21));
-        if self
-            .detail
-            .as_ref()
-            .is_none_or(|(id, _)| *id != self.selected)
-        {
-            let rgba = editor.preview_group(self.selected, self.original);
-            self.detail = Some((
-                self.selected,
-                crate::load_texture(
-                    ui.ctx(),
-                    "selected artwork",
-                    crate::skin::sprite_image(&rgba),
-                    egui::TextureOptions::LINEAR,
-                ),
-            ));
-        }
-        if let Some((_, tex)) = &self.detail {
-            ui.painter().image(
-                tex.id(),
-                Rect::from_center_size(detail.center(), target * factor),
-                Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
-                Color32::WHITE,
-            );
-        }
-        ui.label(
-            RichText::new(format!(
-                "Group {}   ·   {} parts",
-                self.selected + 1,
-                g.parts
-            ))
-            .strong(),
-        );
-        ui.colored_label(SECONDARY, format!("{w} × {h}   /   @{}x", editor.density()));
-        ui.horizontal(|ui| {
-            ui.label("X");
-            ui.add(egui::DragValue::new(&mut offset[0]).range(l..=r).speed(1));
-            ui.label("Y");
-            ui.add(egui::DragValue::new(&mut offset[1]).range(t..=b).speed(1));
-        });
-        if shortcuts && !self.original {
-            use crate::shortcuts::Command::*;
-            let [left, right, up, down] = [Left, Right, Up, Down].map(|cmd| cmd.active(ui.ctx()));
-            ui.input(|i| {
-                let step = if i.modifiers.shift { 10 } else { 1 };
-                offset[0] =
-                    (offset[0] + step * (right.nudge(i) as i32 - left.nudge(i) as i32)).clamp(l, r);
-                offset[1] =
-                    (offset[1] + step * (down.nudge(i) as i32 - up.nudge(i) as i32)).clamp(t, b);
-            });
-        }
-        if !self.original && self.drag.is_none() && offset != g.offset {
-            match editor.set_offset(self.selected, offset) {
-                Ok(()) => {
-                    self.changed();
-                    *intent = Intent::Refresh;
-                    self.message.clear();
-                }
-                Err(e) => self.message = e,
-            }
+            overlay.add(egui::Shape::closed_line(quad.to_vec(), stroke));
         }
     }
 }

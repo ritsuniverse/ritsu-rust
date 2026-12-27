@@ -1,12 +1,19 @@
-//! Profile-local song selection layouts. Built-ins are resolved from code and
-//! only named copies carry editable component overrides.
+//! Interface sets: where the parts of every screen sit, and the choices about
+//! what they show. Built-ins are resolved from code and only named copies
+//! carry changes.
+use crate::run::{Element, Hud};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-const VERSION: u32 = 1;
+mod looks;
+pub use looks::Looks;
+
+/// The first version had the screens of Ritsu under the name `Lazer`.
+const VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Preset {
+    Ritsu,
     Lazer,
     Stable,
 }
@@ -14,6 +21,7 @@ pub enum Preset {
 impl Preset {
     pub fn label(self) -> &'static str {
         match self {
+            Self::Ritsu => "Ritsu",
             Self::Lazer => "Lazer",
             Self::Stable => "Stable",
         }
@@ -24,7 +32,9 @@ impl Preset {
     }
 }
 
+/// A part of a screen that can be moved. Its name is what a set keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(into = "String", try_from = "String")]
 pub enum Slot {
     Search,
     List,
@@ -35,24 +45,52 @@ pub enum Slot {
     Back,
     TopBar,
     Play,
-    ResultHeader,
-    ResultScore,
-    ResultAccuracy,
-    ResultPerformance,
     ModList,
     ModEffects,
+    LaunchMap,
+    LaunchGoal,
+    LaunchQuick,
+    /// Each layout of the HUD has its own places.
+    Hud(Hud, Element),
+    ResultHeader,
+    ResultPlayer,
+    ResultScore,
+    ResultCompare,
+    ResultPerformance,
+    ResultJudged,
+    ResultAccuracy,
+    ResultPlace,
+    ResultTimeline,
+    ProfileHead,
+    ProfileNumbers,
+    ProfileGrades,
+    ProfileSections,
+}
+
+/// A screen whose parts can be moved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Page {
+    Select,
+    Mods,
+    Launch,
+    Play,
+    Results,
+    Profile,
+}
+impl Page {
+    pub const ALL: [Self; 6] = [
+        Self::Select,
+        Self::Mods,
+        Self::Launch,
+        Self::Play,
+        Self::Results,
+        Self::Profile,
+    ];
 }
 
 impl Slot {
-    /// Parts of the mod screen.
-    pub const MODS: [Slot; 2] = [Self::ModList, Self::ModEffects];
-    pub const RESULTS: [Slot; 4] = [
-        Self::ResultHeader,
-        Self::ResultScore,
-        Self::ResultAccuracy,
-        Self::ResultPerformance,
-    ];
-    pub const ALL: [Slot; 9] = [
+    /// All but those of the HUD.
+    pub const FIXED: [Slot; 27] = [
         Self::Search,
         Self::List,
         Self::Info,
@@ -62,26 +100,74 @@ impl Slot {
         Self::Back,
         Self::TopBar,
         Self::Play,
+        Self::ModList,
+        Self::ModEffects,
+        Self::LaunchMap,
+        Self::LaunchGoal,
+        Self::LaunchQuick,
+        Self::ResultHeader,
+        Self::ResultPlayer,
+        Self::ResultScore,
+        Self::ResultCompare,
+        Self::ResultPerformance,
+        Self::ResultJudged,
+        Self::ResultAccuracy,
+        Self::ResultPlace,
+        Self::ResultTimeline,
+        Self::ProfileHead,
+        Self::ProfileNumbers,
+        Self::ProfileGrades,
+        Self::ProfileSections,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn page(self) -> Page {
         match self {
-            Self::Search => "Search",
-            Self::List => "Beatmap list",
-            Self::Info => "Beatmap info",
-            Self::Ranking => "Ranking",
-            Self::Mods => "Active mods",
-            Self::Footer => "Footer",
-            Self::Back => "Back",
-            Self::TopBar => "Top bar",
-            Self::Play => "Play",
-            Self::ResultHeader => "Map & mods",
-            Self::ResultScore => "Score & judgements",
-            Self::ResultAccuracy => "Accuracy",
-            Self::ResultPerformance => "Performance",
-            Self::ModList => "Mod list",
-            Self::ModEffects => "Mod changes",
+            Self::ModList | Self::ModEffects => Page::Mods,
+            Self::LaunchMap | Self::LaunchGoal | Self::LaunchQuick => Page::Launch,
+            Self::Hud(..) => Page::Play,
+            Self::ResultHeader
+            | Self::ResultPlayer
+            | Self::ResultScore
+            | Self::ResultCompare
+            | Self::ResultPerformance
+            | Self::ResultJudged
+            | Self::ResultAccuracy
+            | Self::ResultPlace
+            | Self::ResultTimeline => Page::Results,
+            Self::ProfileHead
+            | Self::ProfileNumbers
+            | Self::ProfileGrades
+            | Self::ProfileSections => Page::Profile,
+            _ => Page::Select,
         }
+    }
+    /// Stays at the edge of the window: only its size and what it shows change.
+    pub fn pinned(self) -> bool {
+        matches!(self, Self::TopBar | Self::Footer)
+    }
+}
+impl From<Slot> for String {
+    fn from(slot: Slot) -> Self {
+        match slot {
+            Slot::Hud(layout, element) => format!("Hud:{layout:?}:{element:?}"),
+            _ => format!("{slot:?}"),
+        }
+    }
+}
+impl TryFrom<String> for Slot {
+    type Error = String;
+    fn try_from(name: String) -> Result<Self, String> {
+        let known = if let Some(rest) = name.strip_prefix("Hud:") {
+            let (layout, element) = rest.split_once(':').unwrap_or_default();
+            let layout = Hud::ALL.into_iter().find(|v| format!("{v:?}") == layout);
+            let mut all = Element::ALL.into_iter().chain([Element::Pace]);
+            let element = all.find(|v| format!("{v:?}") == element);
+            layout.zip(element).map(|(a, b)| Self::Hud(a, b))
+        } else {
+            let mut all = Self::FIXED.into_iter();
+            all.find(|slot| format!("{slot:?}") == name)
+        };
+        known.ok_or_else(|| format!("unknown part {name}"))
     }
 }
 
@@ -92,6 +178,22 @@ pub struct Placement {
     pub offset: [f32; 2],
     pub scale: f32,
     pub visible: bool,
+    /// In degrees. Only the HUD turns.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub rotation: f32,
+    #[serde(skip_serializing_if = "is_one")]
+    pub opacity: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tint: Option<[u8; 3]>,
+    /// The mouse no longer takes it in the workshop.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
+}
+fn is_zero(value: &f32) -> bool {
+    *value == 0.
+}
+fn is_one(value: &f32) -> bool {
+    *value == 1.
 }
 
 impl Default for Placement {
@@ -100,16 +202,30 @@ impl Default for Placement {
             offset: [0.; 2],
             scale: 1.,
             visible: true,
+            rotation: 0.,
+            opacity: 1.,
+            tint: None,
+            locked: false,
         }
     }
 }
 
 impl Placement {
+    pub const SCALES: std::ops::RangeInclusive<f32> = 0.25..=3.;
     pub fn valid(&self) -> bool {
-        self.offset[0].abs() <= 1366.
-            && self.offset[1].abs() <= 768.
-            && (0.5..=2.).contains(&self.scale)
+        self.offset.iter().all(|v| v.abs() <= 3000.)
+            && Self::SCALES.contains(&self.scale)
+            && self.rotation.abs() <= 180.
+            && (0. ..=1.).contains(&self.opacity)
     }
+}
+
+/// Parts that are selected and moved together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Group {
+    pub name: String,
+    pub parts: Vec<Slot>,
 }
 
 /// Row-major points on the screen and component 3 × 3 grids.
@@ -174,6 +290,14 @@ struct Layout {
     placements: BTreeMap<Slot, Placement>,
     #[serde(default = "BarPart::usual", skip_serializing_if = "BarPart::is_usual")]
     bar: [BarPart; 4],
+    /// From the back to the front, once the player changed it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    order: Vec<Slot>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    groups: Vec<Group>,
+    /// As they were when the player left the set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    looks: Option<Box<Looks>>,
 }
 
 impl Layout {
@@ -184,28 +308,77 @@ impl Layout {
             placements: BTreeMap::new(),
             alignments: BTreeMap::new(),
             bar: BarPart::USUAL,
+            order: vec![],
+            groups: vec![],
+            looks: None,
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "Stored")]
 pub struct InterfaceSettings {
     version: u32,
     active: String,
     copies: BTreeMap<String, Layout>,
 }
 
+#[derive(Deserialize)]
+struct Stored {
+    version: u32,
+    active: String,
+    copies: BTreeMap<String, Layout>,
+}
+impl From<Stored> for InterfaceSettings {
+    fn from(old: Stored) -> Self {
+        let mut sets = Self {
+            version: old.version,
+            active: old.active,
+            copies: old.copies,
+        };
+        if sets.version == 1 {
+            sets.version = VERSION;
+            let ritsu = Preset::Ritsu.label();
+            for layout in sets.copies.values_mut() {
+                layout.renamed();
+            }
+            // The name is taken now.
+            let taken = sets.copies.keys().find(|n| n.eq_ignore_ascii_case(ritsu));
+            if let Some(name) = taken.cloned() {
+                let layout = sets.copies.remove(&name).unwrap();
+                let next = sets.unique_name(ritsu);
+                if sets.active == name {
+                    sets.active.clone_from(&next);
+                }
+                sets.copies.insert(next, layout);
+            }
+            if sets.active == Preset::Lazer.label() {
+                ritsu.clone_into(&mut sets.active);
+            }
+        }
+        sets
+    }
+}
+impl Layout {
+    /// From the first version.
+    fn renamed(&mut self) {
+        if self.preset == Preset::Lazer {
+            self.preset = Preset::Ritsu;
+        }
+    }
+}
+
 impl Default for InterfaceSettings {
     fn default() -> Self {
         Self {
             version: VERSION,
-            active: Preset::Lazer.label().into(),
+            active: Preset::Ritsu.label().into(),
             copies: BTreeMap::new(),
         }
     }
 }
 
-const BUILT_INS: [Preset; 2] = [Preset::Lazer, Preset::Stable];
+const BUILT_INS: [Preset; 3] = [Preset::Ritsu, Preset::Lazer, Preset::Stable];
 
 fn valid_name(name: &str) -> bool {
     !name.is_empty()
@@ -224,6 +397,12 @@ impl InterfaceSettings {
                     && BarPart::whole(&layout.bar)
                     && names.insert(name.to_lowercase())
                     && layout.placements.values().all(Placement::valid)
+                    && layout.order.len() <= 256
+                    && layout.groups.len() <= 64
+                    && layout
+                        .groups
+                        .iter()
+                        .all(|g| valid_name(&g.name) && g.parts.len() <= 64)
                     && layout
                         .alignments
                         .iter()
@@ -249,10 +428,10 @@ impl InterfaceSettings {
     pub fn preset(&self) -> Preset {
         if let Some(layout) = self.copies.get(&self.active) {
             layout.preset
-        } else if self.active == Preset::Stable.label() {
-            Preset::Stable
         } else {
-            Preset::Lazer
+            let mut all = BUILT_INS.into_iter();
+            all.find(|p| p.label() == self.active)
+                .unwrap_or(Preset::Ritsu)
         }
     }
 
@@ -340,6 +519,10 @@ impl InterfaceSettings {
         }
     }
 
+    /// This name, or the first free one after it.
+    pub fn free_name(&self, base: &str) -> String {
+        self.unique_name(base)
+    }
     fn unique_name(&self, base: &str) -> String {
         if self.available(base, false) {
             return base.to_owned();
@@ -369,8 +552,12 @@ impl InterfaceSettings {
     }
 
     pub fn import_set(&mut self, data: &[u8]) -> Result<(), &'static str> {
-        let set: Export =
+        let mut set: Export =
             serde_json::from_slice(data).map_err(|_| "Invalid Ritsu interface file.")?;
+        if set.version == 1 {
+            set.layout.renamed();
+            set.version = VERSION;
+        }
         if set.version != VERSION || !valid_name(&set.name) {
             return Err("Unsupported interface version or invalid name.");
         }
@@ -451,6 +638,75 @@ impl InterfaceSettings {
         true
     }
 
+    /// Puts one screen back, with its order and its groups.
+    pub fn reset_page(&mut self, on: impl Fn(Slot) -> bool) -> bool {
+        let Some(layout) = self.copies.get_mut(&self.active) else {
+            return false;
+        };
+        layout.placements.retain(|slot, _| !on(*slot));
+        layout.alignments.retain(|slot, _| !on(*slot));
+        layout.order.retain(|slot| !on(*slot));
+        layout
+            .groups
+            .retain(|g| !g.parts.iter().any(|slot| on(*slot)));
+        if on(Slot::TopBar) {
+            layout.bar = BarPart::USUAL;
+        }
+        true
+    }
+
+    /// Those parts from the back to the front. The ones that were never moved
+    /// keep the place they have on the screen.
+    pub fn order(&self, usual: &[Slot]) -> Vec<Slot> {
+        let known = self.copies.get(&self.active).map_or(&[][..], |l| &l.order);
+        if !known.iter().any(|slot| usual.contains(slot)) {
+            return usual.to_vec();
+        }
+        let mut all: Vec<_> = known
+            .iter()
+            .copied()
+            .filter(|slot| usual.contains(slot))
+            .collect();
+        // One that appeared since comes right after the one it follows.
+        for (i, slot) in usual.iter().enumerate() {
+            if !all.contains(slot) {
+                let before = usual[..i].iter().rev();
+                let mut before = before.filter_map(|s| all.iter().position(|known| known == s));
+                let at = before.next().map_or(0, |at| at + 1);
+                all.insert(at, *slot);
+            }
+        }
+        all
+    }
+    /// The order of the parts of one screen, from the back to the front.
+    pub fn set_order(&mut self, order: &[Slot]) -> bool {
+        let Some(layout) = self.copies.get_mut(&self.active) else {
+            return false;
+        };
+        layout.order.retain(|slot| !order.contains(slot));
+        layout.order.extend(order);
+        true
+    }
+    pub fn groups(&self) -> &[Group] {
+        self.copies.get(&self.active).map_or(&[][..], |l| &l.groups)
+    }
+    /// A part is in one group at most, and an empty group goes away.
+    pub fn set_groups(&mut self, mut groups: Vec<Group>) -> bool {
+        let Some(layout) = self.copies.get_mut(&self.active) else {
+            return false;
+        };
+        let mut seen = BTreeSet::new();
+        for group in &mut groups {
+            group.parts.retain(|slot| seen.insert(*slot));
+        }
+        groups.retain(|group| !group.parts.is_empty());
+        if groups.len() > 64 || !groups.iter().all(|g| valid_name(&g.name)) {
+            return false;
+        }
+        layout.groups = groups;
+        true
+    }
+
     pub fn delete(&mut self) -> bool {
         let Some(layout) = self.copies.remove(&self.active) else {
             return false;
@@ -468,6 +724,10 @@ mod tests {
         offset: [-42., 100.],
         scale: 1.5,
         visible: false,
+        rotation: 0.,
+        opacity: 1.,
+        tint: None,
+        locked: false,
     };
 
     #[test]
@@ -533,12 +793,12 @@ mod tests {
     }
 
     #[test]
-    fn old_profiles_start_with_lazer() {
+    fn old_profiles_start_with_ritsu() {
         let old = MapDeserializer::<_, Error>::new([("offset_ms", 37)].into_iter());
         let profile = crate::Settings::deserialize(old).unwrap();
         assert_eq!(profile.offset_ms, 37);
         assert_eq!(profile.interface, InterfaceSettings::default());
-        assert_eq!(profile.interface.preset(), Preset::Lazer);
+        assert_eq!(profile.interface.preset(), Preset::Ritsu);
         assert!(!profile.interface.skin_priority());
     }
 
@@ -593,7 +853,7 @@ mod tests {
             assert!(!settings.rename(bad));
             assert!(!settings.create(bad));
         }
-        for scale in [0.49, 2.01, f32::NAN] {
+        for scale in [0.24, 3.01, f32::NAN] {
             assert!(!settings.set_placement(Slot::TopBar, Placement { scale, ..CUSTOM }));
         }
         assert_eq!(settings, before);
@@ -618,10 +878,71 @@ mod tests {
         settings.copies.get_mut("Test").unwrap().placements.insert(
             Slot::Play,
             Placement {
-                offset: [0., 769.],
+                offset: [0., 3001.],
                 ..CUSTOM
             },
         );
         assert!(!settings.valid());
+    }
+
+    #[test]
+    fn the_first_version_called_ritsu_lazer() {
+        let old = r#"{"version":1,"active":"Lazer","copies":{
+            "Mine":{"preset":"Lazer","skin_priority":false,"placements":{"List":{"offset":[4,5],"scale":1.0,"visible":true}}},
+            "Ritsu":{"preset":"Stable","skin_priority":true,"placements":{}}}}"#;
+        let mut sets: InterfaceSettings = serde_json::from_str(old).unwrap();
+        assert!(sets.valid());
+        assert_eq!((sets.name(), sets.preset()), ("Ritsu", Preset::Ritsu));
+        assert!(!sets.editable());
+        assert!(sets.select("Mine"));
+        assert_eq!(sets.preset(), Preset::Ritsu);
+        assert_eq!(sets.placement(Slot::List).offset, [4., 5.]);
+        assert!(sets.select("Ritsu (1)"));
+        assert_eq!(sets.preset(), Preset::Stable);
+        // Read again, the new Lazer stays what it is.
+        assert!(sets.select("Lazer"));
+        let again = serde_json::to_string(&sets).unwrap();
+        let again: InterfaceSettings = serde_json::from_str(&again).unwrap();
+        assert_eq!(again, sets);
+    }
+
+    #[test]
+    fn the_name_of_every_part_can_be_read_back() {
+        let hud = Hud::ALL.into_iter().flat_map(|layout| {
+            let all = Element::ALL.into_iter().chain([Element::Pace]);
+            all.map(move |element| Slot::Hud(layout, element))
+        });
+        for slot in Slot::FIXED.into_iter().chain(hud) {
+            assert_eq!(Slot::try_from(String::from(slot)), Ok(slot));
+        }
+        assert!(Slot::try_from("Hud:Lazer".to_owned()).is_err());
+    }
+
+    #[test]
+    fn a_screen_keeps_its_order_when_a_part_appears() {
+        use Slot::{Info, List, Play, Ranking, Search};
+        let mut sets = InterfaceSettings::default();
+        let usual = [Search, List, Info, Ranking];
+        assert!(!sets.set_order(&usual));
+        assert_eq!(sets.order(&usual), usual);
+        sets.make_editable();
+        assert!(sets.set_order(&[Info, Search, List, Ranking]));
+        assert_eq!(sets.order(&usual), [Info, Search, List, Ranking]);
+        let more = [Search, List, Play, Info, Ranking];
+        assert_eq!(sets.order(&more), [Info, Search, List, Play, Ranking]);
+        // Another screen is not concerned.
+        assert_eq!(sets.order(&[Slot::ModList]), [Slot::ModList]);
+        let group = |name: &str, parts: &[Slot]| Group {
+            name: name.into(),
+            parts: parts.to_vec(),
+        };
+        assert!(sets.set_groups(vec![group("A", &[Info, List]), group("B", &[List])]));
+        assert_eq!(sets.groups(), [group("A", &[Info, List])]);
+        sets.set_placement(Info, CUSTOM);
+        sets.set_placement(Slot::ModList, CUSTOM);
+        assert!(sets.reset_page(|slot| slot.page() == Page::Select));
+        assert_eq!(sets.order(&usual), usual);
+        assert!(sets.groups().is_empty() && sets.placement(Info).visible);
+        assert_eq!(sets.placement(Slot::ModList), CUSTOM);
     }
 }

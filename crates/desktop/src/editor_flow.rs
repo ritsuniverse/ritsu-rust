@@ -25,10 +25,12 @@ impl Playtest {
 
 impl App {
     pub(super) fn editor_frame(&mut self, ctx: &Context, audio: &mut Audio) {
+        let selected = self.lib.maps.get(self.selected);
+        let selected = selected.map(|map| format!("{} [{}]", map.title, map.version));
         let Some(editor) = self.editor.as_mut() else {
             return;
         };
-        let Some(action) = editor.ui(ctx, audio) else {
+        let Some(action) = editor.ui(ctx, audio, selected) else {
             return;
         };
         let result = match action {

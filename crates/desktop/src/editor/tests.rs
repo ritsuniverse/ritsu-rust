@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 #[test]
 fn copy_save_reopen_play_and_export_are_isolated() {
@@ -14,26 +15,20 @@ fn copy_save_reopen_play_and_export_are_isolated() {
     let original = fs::read(&lib.files[idx]).unwrap();
     let mut editor = Editor::open(root.path());
     editor.fork(&lib, idx).unwrap();
-    assert!(!editor.back());
-    assert!(editor.confirm);
-    assert!(!editor.back());
     let s = editor.session.as_mut().unwrap();
-    let before = s.doc.clone();
-    s.doc.fields[0] = "Draft".into();
-    Arc::make_mut(&mut s.doc.notes).remove(0);
-    s.checkpoint(before.clone(), false);
-    s.history(false);
-    assert!(s.doc == before);
-    s.history(true);
-    assert_eq!(s.doc.fields[0], "Draft");
-    assert_eq!(s.snap(126, 1), 250);
+    assert!(s.sheet.changed());
+    s.sheet.doc.fields[0] = "Draft".into();
+    Arc::make_mut(&mut s.sheet.doc.notes).remove(0);
+    assert_eq!(s.sheet.snap(126, 1), 250);
     s.save().unwrap();
-    assert!(!editor.back());
-    let path = editor.drafts[0].1.clone();
+    assert!(!s.sheet.changed());
+    editor.close();
+    assert_eq!(editor.rows[0].title, "Draft");
+    let path = editor.drafts[0].clone();
     let doc = read(&path.join("draft.osu")).unwrap();
     assert_eq!(doc.fields[0], "Draft");
-    assert!(doc.notes.iter().any(|n| n.name() == "Slider"));
-    assert!(doc.notes.iter().any(|n| n.name() == "Spinner"));
+    assert!(doc.notes.iter().any(|n| n.kind & 2 != 0));
+    assert!(doc.notes.iter().any(|n| n.kind & 8 != 0));
     editor.load(path, doc, None).unwrap();
     let out = root.path().join("export.osz");
     editor.export(&out).unwrap();
@@ -53,50 +48,16 @@ fn blank_draft_and_tempo_roundtrip() {
     let s = editor.session.as_mut().unwrap();
     s.save().unwrap();
     assert!(s.playtest().is_err());
-    s.doc.tempo(None, 1000., 150.);
-    assert_eq!(s.snap(1151, 0), 1200);
+    s.sheet.doc.tempo(None, 1000., 150.);
+    assert_eq!(s.sheet.snap(1151, 0), 1200);
     let mut n = Note::parse("256,192,1000,8,0,2000,0:0:0:0:").unwrap();
     n.retime(1500);
     assert_eq!(n.end(), 2500);
-    Arc::make_mut(&mut s.doc.notes).push(n);
+    Arc::make_mut(&mut s.sheet.doc.notes).push(n);
     s.save().unwrap();
     let d = read(&s.path.join("draft.osu")).unwrap();
     assert_eq!(d.beat(1151).2, 400.);
     assert_eq!(d.notes[0].end(), 2500);
-    assert!(!editor.back());
-    assert!(editor.back());
-}
-
-#[test]
-fn editor_draws_blank_and_selected_objects_in_a_narrow_window() {
-    let root = tempfile::tempdir().unwrap();
-    let demo = library::demo(root.path()).unwrap();
-    let ctx = egui::Context::default();
-    let mut audio = Audio::default();
-    let mut editor = Editor::open(root.path());
-    editor.new_map(&demo.join("pulse.wav")).unwrap();
-    for row in [
-        "",
-        "256,192,500,2,0,L|396:192,2,140",
-        "256,192,750,8,0,2000,0:0:0:0:",
-    ] {
-        let s = editor.session.as_mut().unwrap();
-        if let Some(n) = Note::parse(row) {
-            Arc::make_mut(&mut s.doc.notes).push(n);
-            s.selected = Some(s.doc.notes.len() - 1);
-        }
-        let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(640., 480.),
-            )),
-            ..Default::default()
-        };
-        let output = ctx.run(input, |ctx| {
-            assert!(editor.ui(ctx, &mut audio).is_none());
-        });
-        assert!(!output.shapes.is_empty());
-    }
 }
 
 #[test]

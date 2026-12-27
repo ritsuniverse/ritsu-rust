@@ -507,6 +507,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                                         offset: [16., 32.],
                                         scale: 0.9,
                                         visible: true,
+                                        ..Default::default()
                                     },
                                 ))
                             {

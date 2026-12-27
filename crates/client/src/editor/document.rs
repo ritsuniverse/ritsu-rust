@@ -1,7 +1,8 @@
+//! A beatmap file as it is edited. What the editor does not change is kept.
 use std::{fmt::Write, sync::Arc};
 
 #[derive(Clone, PartialEq)]
-pub(super) struct Note {
+pub struct Note {
     pub x: i32,
     pub y: i32,
     pub time: i32,
@@ -28,6 +29,44 @@ impl Note {
             8 => "Spinner",
             _ => "Circle",
         }
+    }
+    /// With all of its path.
+    pub fn move_to(&mut self, x: i32, y: i32) {
+        let by = (x - self.x, y - self.y);
+        (self.x, self.y) = (x, y);
+        if self.kind & 2 == 0 || by == (0, 0) {
+            return;
+        }
+        let (path, rest) = self.tail.split_once(',').unwrap_or((&self.tail, ""));
+        let moved: Vec<_> = path
+            .split('|')
+            .map(|part| {
+                let point = part
+                    .split_once(':')
+                    .and_then(|(x, y)| Some((x.parse::<i32>().ok()?, y.parse::<i32>().ok()?)));
+                point.map_or_else(
+                    || part.to_owned(),
+                    |(x, y)| format!("{}:{}", x + by.0, y + by.1),
+                )
+            })
+            .collect();
+        self.tail = format!("{},{rest}", moved.join("|")).into();
+    }
+    /// Its end and how often it is played, for a slider that is one line.
+    pub fn line(&self) -> Option<(i32, i32, i32)> {
+        let (path, rest) = self.tail.split_once(',')?;
+        if self.kind & 2 == 0 || !path.starts_with("L|") || path.matches('|').count() != 1 {
+            return None;
+        }
+        let (x, y) = self.points().next()?;
+        Some((x, y, rest.split(',').next()?.parse().ok()?))
+    }
+    pub fn set_line(&mut self, x: i32, y: i32, spans: i32) {
+        let long = f64::from(x - self.x).hypot(f64::from(y - self.y)).max(1.);
+        // What comes after the length: the sounds of each end.
+        let rest = self.tail.splitn(4, ',').nth(3);
+        let rest = rest.map(|rest| format!(",{rest}")).unwrap_or_default();
+        self.tail = format!("L|{x}:{y},{spans},{long}{rest}").into();
     }
     pub fn end(&self) -> i32 {
         if self.kind & 8 != 0 {
@@ -67,7 +106,7 @@ impl Note {
     }
 }
 #[derive(Clone, PartialEq)]
-pub(super) struct Document {
+pub struct Document {
     version: String,
     general: Arc<str>,
     extra: Arc<str>,
@@ -77,7 +116,7 @@ pub(super) struct Document {
     pub timing: Arc<Vec<String>>,
     pub notes: Arc<Vec<Note>>,
 }
-pub(super) const META: [&str; 8] = [
+pub const META: [&str; 8] = [
     "Title",
     "Artist",
     "Creator",
@@ -87,7 +126,7 @@ pub(super) const META: [&str; 8] = [
     "TitleUnicode",
     "ArtistUnicode",
 ];
-pub(super) const STATS: [&str; 6] = [
+pub const STATS: [&str; 6] = [
     "HPDrainRate",
     "CircleSize",
     "OverallDifficulty",
@@ -221,14 +260,12 @@ impl Document {
             if let (Some(offset), Some(beat)) = (
                 fields.next().and_then(|v| v.parse::<f64>().ok()),
                 fields.next().and_then(|v| v.parse::<f64>().ok()),
-            ) {
-                if beat > 0.
-                    && beat.is_finite()
-                    && offset.is_finite()
-                    && (active.0.is_none() || offset <= t as f64)
-                {
-                    active = (Some(i), offset, beat)
-                }
+            ) && beat > 0.
+                && beat.is_finite()
+                && offset.is_finite()
+                && (active.0.is_none() || offset <= t as f64)
+            {
+                active = (Some(i), offset, beat)
             }
         }
         active
