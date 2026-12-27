@@ -36,6 +36,11 @@ impl Looks {
     pub fn of(settings: &Settings) -> Self {
         let select = &settings.song_select;
         let usual = run::Look::default();
+        let (mut play, mut keys) = (settings.play, settings.show_keys);
+        // The one of the skin in use is not the choice of the set.
+        if let Some(common) = settings.interface.common {
+            common.put(&mut play, &mut keys);
+        }
         Self {
             stats: select.stats,
             changes: select.changes,
@@ -45,12 +50,13 @@ impl Looks {
             mod_badges: select.mod_badges,
             library: settings.library,
             profile: settings.profile,
-            play: settings.play.rules_of(&usual),
-            keys: settings.show_keys,
+            play: play.rules_of(&usual),
+            keys,
             menu_stacked: settings.menu_stacked,
         }
     }
     pub fn apply(&self, settings: &mut Settings) {
+        let own = settings.interface.common.map(|_| settings.hud_look());
         let select = &mut settings.song_select;
         select.stats = self.stats;
         select.changes = self.changes;
@@ -63,6 +69,10 @@ impl Looks {
         settings.play = self.play.rules_of(&settings.play);
         settings.show_keys = self.keys;
         settings.menu_stacked = self.menu_stacked;
+        if let Some(own) = own {
+            settings.interface.common = Some(settings.hud_look());
+            settings.set_hud_look(own);
+        }
     }
     pub fn preset(preset: Preset) -> Self {
         let mut looks = Self::default();

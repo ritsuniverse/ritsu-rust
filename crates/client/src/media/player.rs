@@ -1,7 +1,7 @@
 //! The music player that the top bar opens.
 use super::{Transport, Volume, playlist};
 use crate::theme::*;
-use egui::{Align2, Area, Color32, Context, Id, Order, Pos2, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, Area, Color32, Context, Id, Pos2, Rect, Sense, Ui, pos2, vec2};
 use ritsu_contracts::{Action, MapInfo, View};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Picture, Region,
@@ -57,8 +57,9 @@ impl crate::Client {
         let size = vec2(WIDTH * u, height(open.then_some(found.len()), room, u));
         let rect = Rect::from_min_size(corner - vec2(size.x, 0.), size);
         let mut show = false;
+        let order = crate::topbar::order(ctx);
         Area::new(Id::new("ritsu-music"))
-            .order(Order::Middle)
+            .order(order)
             .fixed_pos(rect.min)
             .constrain(false)
             .default_size(size)
@@ -73,7 +74,7 @@ impl crate::Client {
                     self.songs(ui, view, rect, u, &found, action);
                 }
             });
-        ctx.move_to_top(egui::LayerId::new(Order::Middle, Id::new("ritsu-music")));
+        ctx.move_to_top(egui::LayerId::new(order, Id::new("ritsu-music")));
         show
     }
 

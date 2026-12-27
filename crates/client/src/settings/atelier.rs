@@ -23,6 +23,8 @@ use ritsu_framework::ui::{
 };
 use ritsu_lang::{count, fill, tr};
 
+mod desk;
+pub(crate) use desk::Desk;
 mod inspector;
 mod layers;
 mod library;
@@ -37,11 +39,10 @@ const SHAPES: [(&str, f32); 4] = [
     ("16:9", 16. / 9.),
     ("21:9", 64. / 27.),
 ];
-const SCREENS: [Seen; 9] = [
+const SCREENS: [Seen; 8] = [
     Seen::Select,
     Seen::Mods,
     Seen::Launch,
-    Seen::Play,
     Seen::Pause,
     Seen::Results,
     Seen::Library,
@@ -80,6 +81,10 @@ pub(super) struct Done {
 }
 
 pub(super) struct Atelier {
+    /// Where the scene is, when something else decides it.
+    place: Option<Rect>,
+    /// The height of the bar above the workshop.
+    pub top: f32,
     /// The screen to come back to.
     from: Option<Seen>,
     on: Seen,
@@ -95,6 +100,8 @@ pub(super) struct Atelier {
     full: bool,
     test: bool,
     compare: bool,
+    /// The bar above was used to go somewhere else.
+    away: bool,
     ask: Option<Ask>,
     hold: Option<Hold>,
     lines: [Option<f32>; 2],
@@ -105,6 +112,8 @@ pub(super) struct Atelier {
 impl Default for Atelier {
     fn default() -> Self {
         Self {
+            place: None,
+            top: 0.,
             from: None,
             on: Seen::Select,
             shape: 2,
@@ -118,6 +127,7 @@ impl Default for Atelier {
             full: false,
             test: false,
             compare: false,
+            away: false,
             ask: None,
             hold: None,
             lines: [None; 2],
@@ -135,6 +145,10 @@ impl Atelier {
         if let Some(from) = from.filter(|from| SCREENS.contains(from)) {
             self.on = from;
         }
+        self.fit(screen);
+    }
+    /// The shape that is the closest to the window.
+    fn fit(&mut self, screen: Rect) {
         let ratio = screen.width() / screen.height().max(1.);
         let near = |shape: &(&str, f32)| (shape.1 - ratio).abs();
         let all = SHAPES.iter().enumerate();
@@ -144,6 +158,17 @@ impl Atelier {
     }
     pub fn testing(&self) -> bool {
         self.test
+    }
+    /// The bar of the game is above it.
+    pub fn barred(&self) -> bool {
+        !self.test && !self.full
+    }
+    pub fn leave_for_bar(&mut self) {
+        self.away = true;
+    }
+    /// Going away was not given up.
+    pub fn asks_or_leaves(&self) -> bool {
+        self.away || matches!(self.ask, Some(Ask::Leave(_)))
     }
     /// Nothing is in front of its parts.
     pub fn at_rest(&self) -> bool {
@@ -155,11 +180,14 @@ impl Atelier {
         if self.test {
             return screen;
         }
+        if let Some(place) = self.place {
+            return place;
+        }
         let u = Grid::new(screen).unit;
         let room = if self.full {
             screen
         } else {
-            let room = Room::new(screen, u).stage;
+            let room = self.room(screen, u).stage;
             let room = if self.library {
                 room.with_max_y(room.bottom() - library::share(room))
             } else {
@@ -167,6 +195,13 @@ impl Atelier {
             };
             room.shrink(1.6 * u)
         };
+        self.shaped(room)
+    }
+    /// Under the bar.
+    fn room(&self, screen: Rect, u: f32) -> Room {
+        Room::new(screen.with_min_y(screen.top() + self.top), u)
+    }
+    fn shaped(&self, room: Rect) -> Rect {
         let ratio = SHAPES[self.shape].1;
         let width = room.width().min(room.height() * ratio);
         Rect::from_center_size(room.center(), vec2(width, width / ratio))
@@ -228,9 +263,31 @@ impl Atelier {
     }
     /// The ones it goes with.
     fn with(&self, host: &Host, slot: Slot) -> Vec<Slot> {
-        let groups = host.now.interface.groups();
+        let groups = self.groups(host);
         let group = groups.iter().find(|group| group.parts.contains(&slot));
         group.map_or(vec![slot], |group| group.parts.clone())
+    }
+    /// The HUD has groups of its own.
+    fn groups<'a>(&self, host: &'a Host) -> &'a [Group] {
+        if self.on == Seen::Play {
+            host.now.interface.hud_groups()
+        } else {
+            host.now.interface.groups()
+        }
+    }
+    fn set_groups(&self, host: &mut Host, groups: Vec<Group>) -> bool {
+        if self.on == Seen::Play {
+            host.now.interface.set_hud_groups(groups)
+        } else {
+            host.now.interface.set_groups(groups)
+        }
+    }
+    /// Before its layers are changed.
+    fn own(&self, host: &mut Host) {
+        match self.all(host).first() {
+            Some(slot) => host.now.interface.make_part_editable(*slot),
+            None => host.now.interface.make_editable(),
+        }
     }
     fn take(&mut self, host: &Host, slot: Slot, more: bool, alone: bool) {
         let all = if alone {
@@ -259,6 +316,10 @@ impl Atelier {
         }
         self.tried = None;
         let changed = host.now != *saved;
+        if std::mem::take(&mut self.away) {
+            self.picker = false;
+            self.leave(changed, &mut done);
+        }
         // Asked before what opens over it, which then closes first.
         let back = escape(ctx, id.with("escape"));
         let free = !self.busy(ctx) && !host.typing && !ctx.wants_keyboard_input();
@@ -278,7 +339,7 @@ impl Atelier {
                 if self.full {
                     return;
                 }
-                let room = Room::new(screen, u);
+                let room = self.room(screen, u);
                 ui.painter().rect_filled(room.left, 0., BACKGROUND);
                 ui.painter().rect_filled(room.right, 0., BACKGROUND);
                 self.screens(ui, host, room.left, u);
@@ -318,7 +379,6 @@ impl Atelier {
             Seen::Select => drawing::LIST,
             Seen::Mods => drawing::MODS,
             Seen::Launch => drawing::CLOCK,
-            Seen::Play => drawing::GAMEPAD,
             Seen::Pause => drawing::PAUSE,
             Seen::Results => drawing::TROPHY,
             Seen::Library => drawing::FOLDER,
@@ -329,7 +389,7 @@ impl Atelier {
         spot::mark(
             ui.ctx(),
             "atelier.screens",
-            inner.with_max_y(inner.top() + 48.6 * u),
+            inner.with_max_y(inner.top() + 5.4 * SCREENS.len() as f32 * u),
             Form::Upright,
         );
         let mut y = inner.top();
@@ -786,7 +846,7 @@ impl Atelier {
                     new: true,
                 });
             }
-            let head = Room::new(screen, u).head;
+            let head = self.room(screen, u).head;
             let mut ui = Ui::new(
                 ctx.clone(),
                 Id::new("atelier-sets"),
@@ -869,7 +929,8 @@ impl Atelier {
         }
         let sets = &host.now.interface;
         let locked = self.chosen.iter().all(|s| sets.placement(*s).locked);
-        let group = |slot: &Slot| sets.groups().iter().position(|g| g.parts.contains(slot));
+        let groups = self.groups(host);
+        let group = |slot: &Slot| groups.iter().position(|g| g.parts.contains(slot));
         let grouped = self.chosen.iter().find_map(group);
         let pinned = self.chosen.iter().all(|slot| slot.pinned());
         let mut all = vec![];
@@ -917,11 +978,11 @@ impl Atelier {
             Do::Back => self.stack(host, false),
             Do::Group => self.group(host),
             Do::Ungroup => {
-                let mut groups = host.now.interface.groups().to_vec();
+                let mut groups = self.groups(host).to_vec();
                 if let Some(at) = grouped {
                     groups.remove(at);
                 }
-                host.now.interface.set_groups(groups);
+                self.set_groups(host, groups);
             }
             Do::Lock => {
                 for slot in &self.chosen {
@@ -942,7 +1003,7 @@ impl Atelier {
             .all(host)
             .into_iter()
             .partition(|slot| self.chosen.contains(slot));
-        host.now.interface.make_editable();
+        self.own(host);
         if front {
             rest.append(&mut chosen);
             host.now.interface.set_order(&rest);
@@ -955,8 +1016,8 @@ impl Atelier {
         if self.chosen.len() < 2 {
             return;
         }
-        host.now.interface.make_editable();
-        let mut groups = host.now.interface.groups().to_vec();
+        self.own(host);
+        let mut groups = self.groups(host).to_vec();
         for group in &mut groups {
             group.parts.retain(|slot| !self.chosen.contains(slot));
         }
@@ -968,7 +1029,7 @@ impl Atelier {
             name: name.unwrap_or_default(),
             parts: self.chosen.clone(),
         });
-        host.now.interface.set_groups(groups);
+        self.set_groups(host, groups);
     }
     fn hide(&mut self, host: &mut Host) {
         for slot in std::mem::take(&mut self.chosen) {
@@ -1057,11 +1118,11 @@ impl Atelier {
             Naming::New => sets.create(text),
             Naming::Set => text == sets.name() || sets.rename(text),
             Naming::Group(at) => {
-                let mut groups = sets.groups().to_vec();
+                let mut groups = self.groups(host).to_vec();
                 if let Some(group) = groups.get_mut(at) {
                     text.trim().clone_into(&mut group.name);
                 }
-                sets.set_groups(groups)
+                self.set_groups(host, groups)
             }
         };
         if known {
@@ -1086,7 +1147,7 @@ impl Atelier {
         bench::notice(ctx, screen, u, text);
     }
 
-    fn busy(&self, ctx: &Context) -> bool {
+    pub fn busy(&self, ctx: &Context) -> bool {
         self.ask.is_some() || self.picker || Menu::is_open(ctx) || Select::is_open(ctx)
     }
     /// One press closes one thing.
@@ -1133,6 +1194,12 @@ impl Atelier {
         if shortcuts::consume(ctx, shortcuts::Command::EditInterface) {
             self.leave(changed, done);
         }
+        self.part_keys(ctx, host);
+    }
+
+    /// What the keys do to the parts.
+    fn part_keys(&mut self, ctx: &Context, host: &mut Host) {
+        let once = |modifiers, key| ctx.input_mut(|i| i.consume_key(modifiers, key));
         if once(Modifiers::COMMAND, Key::A) {
             let sets = &host.now.interface;
             let free = |slot: &Slot| {

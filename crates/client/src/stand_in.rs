@@ -115,6 +115,28 @@ impl Sample {
     }
 }
 
+const LIVE: Live = Live {
+    pp: Some(148.2),
+    stars: Some(4.86),
+    ahead: Some(12_400),
+};
+impl crate::Gameplay {
+    /// What the HUD says around a play, made up for a workshop.
+    pub fn stand_in(&mut self, player: Option<&str>) {
+        if player.is_some() == self.extras.is_some() {
+            return;
+        }
+        self.extras = player.map(|player| {
+            let run = Sample::new(None, false).run(&Default::default(), player, false);
+            crate::gameplay::extras::Extras {
+                run: Arc::new(run),
+                live: LIVE,
+                ..Default::default()
+            }
+        });
+    }
+}
+
 /// A slider, then a few circles in its rhythm.
 fn objects(now: f64) -> Vec<Object> {
     let object = |index: usize, pos, start: f64, end: f64, kind| Object {
@@ -218,17 +240,12 @@ impl Client {
                 arrange::restack(ctx, &view.settings.interface);
             }
             Seen::Play | Seen::Pause => {
-                let live = Live {
-                    pp: Some(148.2),
-                    stars: Some(4.86),
-                    ahead: Some(12_400),
-                };
                 let screen = if on == Seen::Pause {
                     Screen::Paused
                 } else {
                     Screen::Playing
                 };
-                self.with_sample(ctx, view, &sample(false), screen, live);
+                self.with_sample(ctx, view, &sample(false), screen, LIVE);
             }
             Seen::Results => {
                 self.with_sample(ctx, view, &sample(true), Screen::Results, Live::default());

@@ -293,7 +293,7 @@ Un choix répété pendant qu’une liste se recalcule doit compter à chaque fo
 
 ## Liste, arbre et détails : Library
 
-Pas encore validé par Nathan. Code dans [shelf.rs](../../../../crates/client/src/shelf.rs) et `shelf/`.
+Validé par Nathan le 26 décembre 2026. Code dans [shelf.rs](../../../../crates/client/src/shelf.rs) et `shelf/`.
 
 | Besoin | Où | À savoir |
 |---|---|---|
@@ -307,6 +307,23 @@ Pas encore validé par Nathan. Code dans [shelf.rs](../../../../crates/client/sr
 - Une demande qui change la liste (`go`) ne montre la nouvelle qu’à l’image suivante : ne rien consommer avant que `stamp` soit rempli.
 - Dans un test, Ctrl s’écrit `ctrl` et `command` ensemble, comme Windows l’envoie.
 - Capture sans réseau : remplir `discover.staged`, comme `library_check.rs`.
+
+## Ateliers
+
+Validés par Nathan le 27 décembre 2026.
+
+| Besoin | Où | À savoir |
+|---|---|---|
+| Place des colonnes et de la scène | `Room` dans [bench.rs](../../../../crates/client/src/bench.rs) | Lui donner l’écran sous la barre du haut (`topbar::taken`). Elle laisse libre la ligne de temps au-dessus des boutons du bas |
+| Rendre une partie déplaçable | `arrange::part`, avec un `Slot` | `watch` avant le dessin, `parts` après, pour savoir où elles sont |
+| HUD d’un skin | `Desk` dans [desk.rs](../../../../crates/client/src/settings/atelier/desk.rs), `SkinHud` dans [skins.rs](../../../../crates/contracts/src/interface/skins.rs) | `None` suit la disposition commune du joueur. Ne rien y copier sans changement |
+| Garder la barre du haut | `Client::workshop_bar`, puis `take_errand` | L’atelier décide s’il peut partir (`leave_for`), le client y va (`arrive`) |
+| Suivre la musique | [song.rs](../../../../crates/client/src/workshop/song.rs) | Une demande au lecteur à la fois, relue à l’image suivante. Ne jamais reculer un peu : la partie serait rejouée depuis le début |
+| Montrer un skin déjà chargé | `Client::skin_twin` | Partage ses images. Appeler `prepare` avant |
+| Lecture lente | [scorebar.rs](../../../../crates/desktop/src/workshop/scorebar.rs) côté desktop | Sur un fil à part, avec `arrivals(true)` seulement quand le résultat est indispensable |
+
+- Sous un panneau, `underlay` retire les entrées mais doit garder le temps écoulé (`stable_dt`), sinon la scène va trop vite.
+- Mesurer avec un vrai skin : Argon n’a pas de fichiers et s’ouvre toujours vite.
 
 ## Guides : en ajouter un
 

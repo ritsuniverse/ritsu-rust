@@ -189,6 +189,13 @@ impl crate::Client {
     pub fn set_transport(&mut self, status: Option<(f64, f64, bool)>) {
         self.media.status = status;
     }
+    /// Seconds, length and whether it is paused.
+    pub fn transport(&self) -> Option<(f64, f64, bool)> {
+        self.media.status
+    }
+    pub fn ask_transport(&mut self, what: Transport) {
+        self.media.request = Some(what);
+    }
     /// Beat and loudness of the song playing now, for the main menu.
     pub fn set_music(
         &mut self,

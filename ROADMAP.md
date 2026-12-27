@@ -32,9 +32,10 @@ This is a separate client from the C# one, with its own versions and its own rep
 | --- | --- | --- |
 | 0.4.5 | Library, collections, catalogue and their guides | Approved by Nathan on 2026-12-26, with the blocks of conditions |
 | 0.4.6 | Profile, Ranking and notifications, with the PP graph, the estimated rank and the Profile guide | Approved by Nathan on 2026-12-26 |
-| 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Built, to be tried in game by Nathan |
+| 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Approved by Nathan on 2026-12-27 |
 | 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Next |
-| 0.4.9 | Accessibility, proofreading of both languages, performance on a modest computer, finishing touches | Planned |
+| 0.4.9 | Accessibility, proofreading of both languages, finishing touches | Planned |
+| 0.4.10 | Optimisation of the framework and of the play itself: frame rate, input latency, memory and stability, also on a modest computer. Separate from the interface work, done by Nathan with Codex | Planned |
 | 0.5.0 | Complete check in game by Nathan, installer and first public release | Planned |
 
 Also expected by 0.5.0:

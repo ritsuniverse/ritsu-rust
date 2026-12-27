@@ -84,15 +84,39 @@ struct State {
     profiles: bool,
     /// To open them with the next frame.
     asked: bool,
-    /// Put away by the player until they ask for it again.
-    gone: bool,
     screen: Option<Destination>,
     live: Live,
     time: time::Time,
 }
 
+/// A workshop shows screens with a bar of their own, under its own one.
+fn inside() -> bool {
+    PART.get() < 1.
+}
+fn named(name: &str) -> Id {
+    if inside() {
+        Id::new(("scene", name))
+    } else {
+        Id::new(name)
+    }
+}
 fn state_id() -> Id {
-    Id::new("ritsu-topbar-state")
+    named("ritsu-topbar-state")
+}
+/// Whether this is the one of a workshop, over everything the workshop draws.
+fn over_workshop(screen: Option<Destination>) -> bool {
+    matches!(
+        screen,
+        Some(Destination::Workshop | Destination::InterfaceEditor)
+    )
+}
+/// Where the bar and what it opens are drawn.
+pub(crate) fn order(ctx: &Context) -> Order {
+    if over_workshop(state(ctx, |s| s.screen)) {
+        Order::Foreground
+    } else {
+        Order::Middle
+    }
 }
 fn state<T>(ctx: &Context, read: impl FnOnce(&mut State) -> T) -> T {
     ctx.data_mut(|d| read(d.get_temp_mut_or_default::<State>(state_id())))
@@ -100,7 +124,7 @@ fn state<T>(ctx: &Context, read: impl FnOnce(&mut State) -> T) -> T {
 
 /// Puts the bar away while the logo is alone, even under the pointer.
 pub(crate) fn tuck(ctx: &Context, tucked: bool) {
-    ctx.data_mut(|d| d.insert_temp(Id::new("topbar-tucked"), tucked));
+    ctx.data_mut(|d| d.insert_temp(named("topbar-tucked"), tucked));
 }
 
 /// Something of the bar covers the screen, which must not react.
@@ -120,15 +144,20 @@ pub(crate) fn open(ctx: &Context, popup: Popup) {
 
 /// The player put the bar away.
 pub(crate) fn is_gone(ctx: &Context) -> bool {
-    state(ctx, |s| s.gone)
+    ctx.data(|d| d.get_temp(Id::new("topbar-gone"))) == Some(true)
+}
+fn put_away(ctx: &Context, gone: bool) {
+    ctx.data_mut(|d| d.insert_temp(Id::new("topbar-gone"), gone));
+}
+/// What the bar of a workshop leaves for the workshop to start under.
+pub(crate) fn taken(ctx: &Context) -> f32 {
+    if is_gone(ctx) { 0. } else { height(ctx) }
 }
 
 /// Puts the bar away or brings it back. Returns what to say about it.
 pub(crate) fn toggle(ctx: &Context) -> String {
-    let gone = state(ctx, |s| {
-        s.gone = !s.gone;
-        s.gone
-    });
+    let gone = !is_gone(ctx);
+    put_away(ctx, gone);
     said(ctx, gone)
 }
 fn said(ctx: &Context, gone: bool) -> String {
@@ -231,23 +260,29 @@ fn bar(
     };
     crate::arrange::note(ctx, seen);
     let tucked = current == Destination::Home
-        && ctx.data(|d| d.get_temp::<bool>(Id::new("topbar-tucked")) == Some(true));
+        && ctx.data(|d| d.get_temp::<bool>(named("topbar-tucked")) == Some(true));
     let away = enabled
-        && current != Destination::Workshop
+        && !over_workshop(Some(current))
         && state.live.hide
         && !ctx.input(|i| {
             i.pointer
                 .hover_pos()
                 .is_some_and(|p| p.y < resting.bottom())
         });
-    let hidden = state.gone || (tucked || away) && state.popup.is_none() && !state.profiles;
-    let slide = motion::toggle(ctx, Id::new("hide-toolbar"), hidden, 0.2);
+    let hidden = is_gone(ctx) || (tucked || away) && state.popup.is_none() && !state.profiles;
+    let slide = motion::toggle(ctx, named("hide-toolbar"), hidden, 0.2);
     let bounds = resting.translate(vec2(0., -slide * (resting.bottom() - screen.top())));
     if bounds.bottom() <= screen.top() {
         return screen.top();
     }
-    Area::new(Id::new("ritsu-topbar"))
-        .order(Order::Middle)
+    let id = named("ritsu-topbar");
+    let order = if over_workshop(Some(current)) {
+        Order::Foreground
+    } else {
+        Order::Middle
+    };
+    Area::new(id)
+        .order(order)
         .fixed_pos(bounds.min)
         .constrain(false)
         .default_size(bounds.size())
@@ -257,7 +292,7 @@ fn bar(
             ui.set_min_size(bounds.size());
             draw::bar(ui, bounds, state, current, enabled, full, hit);
         });
-    ctx.move_to_top(egui::LayerId::new(Order::Middle, Id::new("ritsu-topbar")));
+    ctx.move_to_top(egui::LayerId::new(order, id));
     if hit.over_music {
         crate::let_wheel_set_volume(ctx, crate::Wheel::Master);
     }
@@ -268,8 +303,9 @@ fn bar(
 /// the pointer passing over it. True when it is clicked.
 fn shield(ctx: &Context) -> bool {
     let screen = ctx.screen_rect();
-    Area::new(Id::new("ritsu-topbar-shield"))
-        .order(Order::Middle)
+    let id = named("ritsu-topbar-shield");
+    Area::new(id)
+        .order(order(ctx))
         .fixed_pos(screen.min)
         .constrain(false)
         .default_size(screen.size())
@@ -321,7 +357,7 @@ impl crate::Client {
             state.popup = None;
         }
         let slides = [Popup::Music, Popup::Notices].map(|popup| {
-            let id = Id::new(("ritsu-topbar-panel", popup == Popup::Music));
+            let id = named("ritsu-topbar-panel").with(popup == Popup::Music);
             let target = f32::from(state.popup == Some(popup));
             motion::animate(ctx, id, target, 0., 0.25, motion::out_expo)
         });
@@ -423,8 +459,7 @@ impl crate::Client {
             hit.popup = Some(Popup::Notices);
         }
         if consume(ctx, Cmd::ToggleBar) {
-            state.gone = !state.gone;
-            self.notices.say(said(ctx, state.gone));
+            self.notices.say(toggle(ctx));
         }
         if current == Destination::Home || state.popup == Some(Popup::Music) {
             if consume(ctx, Cmd::PreviousTrack) {
@@ -447,7 +482,7 @@ impl crate::Client {
         hit: &mut draw::Hit,
         action: &mut Action,
     ) {
-        let owner = Id::new("ritsu-topbar-profiles");
+        let owner = named("ritsu-topbar-profiles");
         if hit.switch || std::mem::take(&mut state.asked) {
             let u = unit(ctx.screen_rect());
             Menu::open(ctx, owner, hit.profile.right_bottom() + vec2(0., 0.6 * u));

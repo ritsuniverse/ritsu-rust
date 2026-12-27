@@ -77,6 +77,7 @@ impl Edit {
     /// Whether the player is done.
     pub fn show(&mut self, ctx: &Context, host: &mut Host) -> bool {
         let on = host.behind.unwrap_or(Seen::Select);
+        let before = host.now.hud_look();
         let screen = ctx.screen_rect();
         let u = Grid::new(screen).unit;
         let mut done = false;
@@ -119,6 +120,9 @@ impl Edit {
             } else {
                 done = true;
             }
+        }
+        if on == Seen::Play {
+            host.now.own_hud_look(before);
         }
         done || free && super::shortcuts::consume(ctx, super::shortcuts::Command::EditInterface)
     }

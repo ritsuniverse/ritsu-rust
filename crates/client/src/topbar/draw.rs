@@ -124,12 +124,21 @@ pub(super) fn bar(
         ("home", drawing::HOUSE, Destination::Home, true),
         ("library", drawing::FOLDER, Destination::Collections, full),
         ("get", drawing::DOWNLOAD, Destination::Catalogue, full),
+        ("skin", drawing::BRUSH, Destination::Workshop, full),
+        (
+            "interface",
+            drawing::LAYOUT,
+            Destination::InterfaceEditor,
+            full,
+        ),
     ];
     for ((name, icon, to, on), cell) in places.into_iter().zip(frame.left) {
         let tip = match to {
             Destination::Settings => with_key(ctx, tr("bar.settings"), Cmd::Settings),
             Destination::Home => with_key(ctx, tr("bar.home"), Cmd::MainMenu),
             Destination::Collections => tr("bar.library").into(),
+            Destination::Workshop => tr("set.workshops.skin").into(),
+            Destination::InterfaceEditor => tr("set.workshops.interface").into(),
             _ => with_key(ctx, tr("bar.get"), Cmd::GetBeatmaps),
         };
         if bar.button(name, cell, on, current == to, &tip).clicked {
@@ -371,8 +380,11 @@ fn help(bar: &Bar<'_>, frame: &Frame, on: bool) {
         crate::guide::ask(ctx);
     }
     bar.icon(drawing::HELP, frame.help.center(), on);
-    spot::mark(ctx, "bar.guide", frame.help, Form::Upright);
-    spot::mark(ctx, "bar.find", frame.find, Form::Upright);
+    // Not the bar of a screen that a workshop shows.
+    if !super::inside() {
+        spot::mark(ctx, "bar.guide", frame.help, Form::Upright);
+        spot::mark(ctx, "bar.find", frame.find, Form::Upright);
+    }
 }
 
 fn bell(bar: &Bar<'_>, frame: &Frame, state: &State, on: bool, hit: &mut Hit) {

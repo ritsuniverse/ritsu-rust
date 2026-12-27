@@ -12,7 +12,7 @@ enum Line {
 
 impl Atelier {
     fn lines(&self, host: &Host) -> Vec<Line> {
-        let groups = host.now.interface.groups();
+        let groups = self.groups(host);
         let all: Vec<_> = self.all(host).into_iter().rev().collect();
         let mut done = vec![];
         let mut lines = vec![];
@@ -117,9 +117,8 @@ impl Atelier {
         if to == Ok(slot) {
             return;
         }
-        let sets = &mut host.now.interface;
-        sets.make_editable();
-        let mut groups = sets.groups().to_vec();
+        self.own(host);
+        let mut groups = self.groups(host).to_vec();
         let into = match to {
             Ok(other) => groups.iter().position(|g| g.parts.contains(&other)),
             Err(at) => Some(at),
@@ -131,7 +130,7 @@ impl Atelier {
             group.parts.push(slot);
         }
         groups.retain(|group| !group.parts.is_empty());
-        sets.set_groups(groups);
+        self.set_groups(host, groups);
         if let (Ok(other), true) = (to, self.stacks()) {
             let mut order = self.all(host);
             order.retain(|s| *s != slot);
@@ -144,7 +143,7 @@ impl Atelier {
 
     fn group_line(&mut self, ui: &Ui, host: &mut Host, at: usize, cell: Rect, u: f32) {
         let ctx = ui.ctx();
-        let Some(group) = host.now.interface.groups().get(at).cloned() else {
+        let Some(group) = self.groups(host).get(at).cloned() else {
             return;
         };
         let p = ui.painter();

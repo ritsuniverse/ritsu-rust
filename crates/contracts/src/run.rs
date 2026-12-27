@@ -147,6 +147,51 @@ impl Elements {
     }
 }
 
+/// What the HUD shows, and how. A skin may have its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HudLook {
+    pub hud: Hud,
+    skin_hud: bool,
+    hud_rests: bool,
+    board: Board,
+    pace: Pace,
+    keys: bool,
+    shown: [Option<Elements>; 5],
+}
+impl Default for HudLook {
+    fn default() -> Self {
+        crate::Settings::default().hud_look()
+    }
+}
+impl crate::Settings {
+    pub fn hud_look(&self) -> HudLook {
+        HudLook {
+            hud: self.play.hud,
+            skin_hud: self.play.skin_hud,
+            hud_rests: self.play.hud_rests,
+            board: self.play.board,
+            pace: self.play.pace,
+            keys: self.show_keys,
+            shown: self.play.shown,
+        }
+    }
+    pub fn set_hud_look(&mut self, look: HudLook) {
+        look.put(&mut self.play, &mut self.show_keys);
+    }
+}
+impl HudLook {
+    pub fn put(self, play: &mut Look, keys: &mut bool) {
+        play.hud = self.hud;
+        play.skin_hud = self.skin_hud;
+        play.hud_rests = self.hud_rests;
+        play.board = self.board;
+        play.pace = self.pace;
+        play.shown = self.shown;
+        *keys = self.keys;
+    }
+}
+
 /// Remembered per profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

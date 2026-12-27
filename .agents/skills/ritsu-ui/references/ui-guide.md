@@ -123,6 +123,17 @@ Use for a page of numbers about the player, and for choosing between profiles. B
 - **Changing profile changes the scores, nothing else the player sees**: same page, same music, playing or paused as before.
 - **Archive, not delete.** The question says what is kept.
 
+## Approved: 4.0 workshops (Nathan, 2026-12-27)
+
+Use for a screen where the player changes how the game looks. Built in `crates/client/src/workshop.rs`, `settings/atelier.rs` and `bench.rs`. Preview: `projects/ritsu/previews/2026-12-24-roles-interfaces/ritsu.html`.
+
+- **What to change on the left, the scene in the middle, its settings on the right.** Both workshops share this page.
+- **What belongs to the play is in the Skin Workshop**, the place of the HUD included. Each skin keeps its own arrangement. The Interface Workshop has every other screen.
+- **The top bar stays above both workshops**, with an icon for each. Leaving through it asks first about unsaved changes.
+- **The beatmap and the music go together.** The song chosen in the music player is the one shown, at the same place and with the same pause. Moving one moves the other.
+- **It opens at once.** What is slow to read comes after, and is not read again while the files are the same.
+- **Nothing is hidden behind the buttons at the bottom**, the time line included.
+
 # From the C# client
 
 Approved in the C# client, whose classes and `client/` paths are in the neighbouring `ritsu` repository. Keep the decisions, and draw them with the components of this repository. A 4.0 section above wins when both cover the same screen.

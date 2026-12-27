@@ -1,12 +1,14 @@
 //! Interface sets: where the parts of every screen sit, and the choices about
 //! what they show. Built-ins are resolved from code and only named copies
 //! carry changes.
-use crate::run::{Element, Hud};
+use crate::run::{Element, Hud, HudLook};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod looks;
+mod skins;
 pub use looks::Looks;
+pub use skins::SkinHud;
 
 /// The first version had the screens of Ritsu under the name `Lazer`.
 const VERSION: u32 = 2;
@@ -321,6 +323,16 @@ pub struct InterfaceSettings {
     version: u32,
     active: String,
     copies: BTreeMap<String, Layout>,
+    /// The skin in use, by the name its changes are saved under.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    skin: String,
+    /// The HUD of each skin that has its own.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    skins: BTreeMap<String, SkinHud>,
+    /// What the HUD shows for the other skins, while the one in use has its
+    /// own look. The settings then hold that one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    common: Option<HudLook>,
 }
 
 #[derive(Deserialize)]
@@ -328,6 +340,12 @@ struct Stored {
     version: u32,
     active: String,
     copies: BTreeMap<String, Layout>,
+    #[serde(default)]
+    skin: String,
+    #[serde(default)]
+    skins: BTreeMap<String, SkinHud>,
+    #[serde(default)]
+    common: Option<HudLook>,
 }
 impl From<Stored> for InterfaceSettings {
     fn from(old: Stored) -> Self {
@@ -335,6 +353,9 @@ impl From<Stored> for InterfaceSettings {
             version: old.version,
             active: old.active,
             copies: old.copies,
+            skin: old.skin,
+            skins: old.skins,
+            common: old.common,
         };
         if sets.version == 1 {
             sets.version = VERSION;
@@ -374,6 +395,9 @@ impl Default for InterfaceSettings {
             version: VERSION,
             active: Preset::Ritsu.label().into(),
             copies: BTreeMap::new(),
+            skin: String::new(),
+            skins: BTreeMap::new(),
+            common: None,
         }
     }
 }
@@ -387,11 +411,22 @@ fn valid_name(name: &str) -> bool {
         && !name.chars().any(char::is_control)
 }
 
+fn tidy(mut groups: Vec<Group>) -> Option<Vec<Group>> {
+    let mut seen = BTreeSet::new();
+    for group in &mut groups {
+        group.parts.retain(|slot| seen.insert(*slot));
+    }
+    groups.retain(|group| !group.parts.is_empty());
+    (groups.len() <= 64 && groups.iter().all(|g| valid_name(&g.name))).then_some(groups)
+}
+
 impl InterfaceSettings {
     pub fn valid(&self) -> bool {
         let mut names: BTreeSet<_> = BUILT_INS.map(|p| p.label().to_lowercase()).into();
         self.version == VERSION
             && self.names().any(|name| name == self.active)
+            && self.skins.len() <= 4096
+            && self.skins.values().all(SkinHud::valid)
             && self.copies.iter().all(|(name, layout)| {
                 valid_name(name)
                     && BarPart::whole(&layout.bar)
@@ -436,6 +471,9 @@ impl InterfaceSettings {
     }
 
     pub fn placement(&self, slot: Slot) -> Placement {
+        if let Some(own) = self.worn_for(slot) {
+            return own.placements.get(&slot).copied().unwrap_or_default();
+        }
         self.copies
             .get(&self.active)
             .and_then(|l| l.placements.get(&slot))
@@ -572,6 +610,9 @@ impl InterfaceSettings {
     }
 
     pub fn alignment(&self, slot: Slot) -> Option<Alignment> {
+        if let Some(own) = self.worn_for(slot) {
+            return own.alignments.get(&slot).copied();
+        }
         self.copies
             .get(&self.active)?
             .alignments
@@ -580,16 +621,21 @@ impl InterfaceSettings {
     }
 
     pub fn set_alignment(&mut self, slot: Slot, value: Option<Alignment>) -> bool {
-        let Some(layout) = self.copies.get_mut(&self.active) else {
-            return false;
+        let own = self.skins.get_mut(&self.skin);
+        let alignments = match own.filter(|_| matches!(slot, Slot::Hud(..))) {
+            Some(own) => &mut own.alignments,
+            None => match self.copies.get_mut(&self.active) {
+                Some(layout) => &mut layout.alignments,
+                None => return false,
+            },
         };
         if let Some(a) = value {
             if slot == Slot::TopBar || a.anchor >= 9 || a.origin >= 9 {
                 return false;
             }
-            layout.alignments.insert(slot, a);
+            alignments.insert(slot, a);
         } else {
-            layout.alignments.remove(&slot);
+            alignments.remove(&slot);
         }
         true
     }
@@ -608,16 +654,21 @@ impl InterfaceSettings {
     }
     pub fn set_placement(&mut self, slot: Slot, placement: Placement) -> bool {
         let default = self.initial(slot);
-        let Some(layout) = self.copies.get_mut(&self.active) else {
-            return false;
+        let own = self.skins.get_mut(&self.skin);
+        let placements = match own.filter(|_| matches!(slot, Slot::Hud(..))) {
+            Some(own) => &mut own.placements,
+            None => match self.copies.get_mut(&self.active) {
+                Some(layout) => &mut layout.placements,
+                None => return false,
+            },
         };
         if !placement.valid() {
             return false;
         }
         if placement == default {
-            layout.placements.remove(&slot);
+            placements.remove(&slot);
         } else {
-            layout.placements.insert(slot, placement);
+            placements.insert(slot, placement);
         }
         true
     }
@@ -658,7 +709,10 @@ impl InterfaceSettings {
     /// Those parts from the back to the front. The ones that were never moved
     /// keep the place they have on the screen.
     pub fn order(&self, usual: &[Slot]) -> Vec<Slot> {
-        let known = self.copies.get(&self.active).map_or(&[][..], |l| &l.order);
+        let own = usual.first().and_then(|slot| self.worn_for(*slot));
+        let set = || self.copies.get(&self.active).map(|l| &l.order);
+        let known = own.map(|own| &own.order).or_else(set);
+        let known = known.map_or(&[][..], |order| order);
         if !known.iter().any(|slot| usual.contains(slot)) {
             return usual.to_vec();
         }
@@ -680,29 +734,30 @@ impl InterfaceSettings {
     }
     /// The order of the parts of one screen, from the back to the front.
     pub fn set_order(&mut self, order: &[Slot]) -> bool {
-        let Some(layout) = self.copies.get_mut(&self.active) else {
-            return false;
+        let hud = matches!(order.first(), Some(Slot::Hud(..)));
+        let own = self.skins.get_mut(&self.skin).filter(|_| hud);
+        let known = match own {
+            Some(own) => &mut own.order,
+            None => match self.copies.get_mut(&self.active) {
+                Some(layout) => &mut layout.order,
+                None => return false,
+            },
         };
-        layout.order.retain(|slot| !order.contains(slot));
-        layout.order.extend(order);
+        known.retain(|slot| !order.contains(slot));
+        known.extend(order);
         true
     }
     pub fn groups(&self) -> &[Group] {
         self.copies.get(&self.active).map_or(&[][..], |l| &l.groups)
     }
     /// A part is in one group at most, and an empty group goes away.
-    pub fn set_groups(&mut self, mut groups: Vec<Group>) -> bool {
+    pub fn set_groups(&mut self, groups: Vec<Group>) -> bool {
+        let Some(groups) = tidy(groups) else {
+            return false;
+        };
         let Some(layout) = self.copies.get_mut(&self.active) else {
             return false;
         };
-        let mut seen = BTreeSet::new();
-        for group in &mut groups {
-            group.parts.retain(|slot| seen.insert(*slot));
-        }
-        groups.retain(|group| !group.parts.is_empty());
-        if groups.len() > 64 || !groups.iter().all(|g| valid_name(&g.name)) {
-            return false;
-        }
         layout.groups = groups;
         true
     }

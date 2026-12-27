@@ -120,7 +120,7 @@ impl Atelier {
             ("atelier.origin", "atelier.origin_tip", &mut next.origin),
         ] {
             let box_ = Rect::from_min_size(pos2(left, cell.top()), vec2(9.2 * u, 12. * u));
-            left += 11.4 * u;
+            left += 10. * u;
             points(ui, name, tr(tip), box_, u, set.is_some(), at);
         }
         if (next != now)

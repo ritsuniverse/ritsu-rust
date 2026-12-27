@@ -54,7 +54,7 @@ impl Room {
             bar: middle.with_max_y(middle.top() + BAR * u),
             stage: middle
                 .with_min_y(middle.top() + BAR * u)
-                .with_max_y(middle.bottom() - 3. * u),
+                .with_max_y(footer::place(screen, u, 0, 1).top() - 3.2 * u),
             right,
         }
     }

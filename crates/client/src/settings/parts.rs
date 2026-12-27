@@ -241,7 +241,7 @@ pub(super) fn shows(host: &Host, slot: Slot) -> bool {
     kept && host.now.interface.placement(slot).visible
 }
 
-/// A protected set is copied by the first change.
+/// A protected set is copied by the first change. The HUD belongs to the skin.
 pub(super) fn change(sets: &mut InterfaceSettings, slot: Slot, edit: impl FnOnce(&mut Placement)) {
     let mut place = sets.placement(slot);
     let before = place;
@@ -252,13 +252,17 @@ pub(super) fn change(sets: &mut InterfaceSettings, slot: Slot, edit: impl FnOnce
     place.offset = place.offset.map(|v| v.clamp(-3000., 3000.));
     place.opacity = place.opacity.clamp(0., 1.);
     if place != before {
-        sets.make_editable();
+        sets.make_part_editable(slot);
         sets.set_placement(slot, place);
     }
 }
 
 pub(super) fn reset(host: &mut Host, on: Seen, slot: Slot) {
-    host.now.interface.reset_component(slot);
+    let sets = &mut host.now.interface;
+    if matches!(slot, Slot::Hud(..)) && sets.placement(slot) != Placement::default() {
+        sets.make_part_editable(slot);
+    }
+    sets.reset_component(slot);
     if let Slot::Hud(layout, element) = slot {
         let usual = host.usual.hud_shows(layout, element);
         host.now.show_in_hud(layout, element, usual);
@@ -269,6 +273,10 @@ pub(super) fn reset(host: &mut Host, on: Seen, slot: Slot) {
 }
 /// The whole screen as it was at first.
 pub(super) fn reset_all(host: &mut Host, on: Seen) {
+    if on == Seen::Play && host.now.skin_hud().is_some() {
+        // The skin follows the player again.
+        return host.now.set_skin_hud(None);
+    }
     if let Some(page) = on.page() {
         let hud = layout(host);
         let same = |slot: Slot| match slot {
@@ -310,7 +318,7 @@ pub(super) fn attach(
     rect: Rect,
     to: Alignment,
 ) {
-    sets.make_editable();
+    sets.make_part_editable(slot);
     if !sets.set_alignment(slot, Some(to)) {
         return;
     }
@@ -449,5 +457,12 @@ mod tests {
         assert!(!host.now.hud_shows(Hud::Lazer, Element::Combo));
         reset_all(&mut host, Seen::Play);
         assert!(host.now.hud_shows(Hud::Lazer, Element::Combo));
+        // Moved for one skin: it follows the player again.
+        let slot = Slot::Hud(Hud::Lazer, Element::Combo);
+        change(&mut host.now.interface, slot, |p| p.scale = 2.);
+        assert!(host.now.skin_hud().is_some());
+        reset_all(&mut host, Seen::Play);
+        assert!(host.now.skin_hud().is_none());
+        assert_eq!(host.now.interface.placement(slot).scale, 1.);
     }
 }

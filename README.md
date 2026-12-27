@@ -260,15 +260,15 @@ Le contrôle visuel local utilise la variante **--services** de la commande de c
 
 ## Ateliers 4.7
 
-Les deux ateliers partagent la même page. Les onglets en haut à gauche passent de l’un à l’autre.
+Les deux ateliers partagent la même page. Les onglets en haut à gauche passent de l’un à l’autre. La barre du haut reste visible au-dessus d’eux et a une icône pour chacun. Quitter par la barre demande d’abord quoi faire des changements non enregistrés.
 
 ### Interface Workshop
 
 Menu principal → **Create** → **Interface Workshop**, ou **Ctrl+Maj+S**.
 
-- À gauche, l’écran à modifier : menu, Song Select, mods, lancement, partie, pause, résultats, Library, profil. Au milieu, cet écran. À droite, ses parties et leurs réglages : position, taille, opacité, couleur, forme.
+- À gauche, l’écran à modifier : menu, Song Select, mods, lancement, pause, résultats, Library, profil. La partie se règle dans le Skin Workshop. Au milieu, cet écran. À droite, ses parties et leurs réglages : position, taille, opacité, couleur, forme.
 - Cliquer une partie pour la choisir, la tirer pour la déplacer, tirer son coin pour l’agrandir. **Ctrl** + clic en choisit plusieurs, **Ctrl+G** les groupe. Les flèches déplacent de 1, de 10 avec **Maj**. **Alt** suspend l’aimant.
-- **Library** (Tab) propose des formes toutes faites, dont les dispositions du HUD. **Compare** (F3) montre la version enregistrée. **Test** (F5) essaie l’écran.
+- **Library** (Tab) propose des formes toutes faites. **Compare** (F3) montre la version enregistrée. **Test** (F5) essaie l’écran.
 - **Ctrl+S** enregistre. Ritsu, Lazer et Stable sont protégés : le premier changement en crée une copie. Une disposition s’exporte et s’importe en JSON depuis la liste du haut.
 - **Edit** dans les options d’un écran déplace ses parties sur place, sans ouvrir l’atelier.
 - Le modèle Stable utilise par défaut `menu-button-background` du skin. Son rendu reste provisoire jusqu’à la version 0.4.8.
@@ -277,15 +277,17 @@ Menu principal → **Create** → **Interface Workshop**, ou **Ctrl+Maj+S**.
 
 Menu principal → **Create** → **Skin Workshop**. Aucune map n’est nécessaire.
 
-- À gauche, la catégorie : cercles, sliders, spinners, curseur, sons, éléments. Au milieu, une scène faite pour elle, **Everything** ou **This beatmap**. À droite, l’élément seul, ses couleurs, ses tailles et ses fichiers.
+- À gauche, la catégorie : cercles, sliders, spinners, curseur, sons, éléments, gameplay. Au milieu, une scène faite pour elle, **Everything** ou **This beatmap**. À droite, l’élément seul, ses couleurs, ses tailles et ses fichiers.
 - Une couleur est fixe ou en dégradé, immobile, au rythme de la musique ou à vitesse constante. Les couleurs et les tailles marchent aussi avec Argon, qui n’a pas de fichiers.
+- **Gameplay** place le score, le combo, le classement et les autres compteurs, comme les parties d’un écran dans l’autre atelier. **Library** y propose les dispositions du HUD. Chaque skin garde les siennes, dans `settings.json`. Un skin jamais modifié suit la disposition commune du joueur, et **Reset** y revient.
+- La map jouée est celle de la musique. En choisir une autre dans la barre du haut l’affiche. Avec **This beatmap**, la map et la musique avancent ensemble : mettre en pause ou déplacer l’une fait pareil pour l’autre. La musique attend en 0,25× et 0,5×, puis reprend au bon endroit.
 - **Library** (Tab) montre le même élément dans tous les skins. Clic pour le prendre, clic droit pour plus de choix. Déposer un PNG ou un son sur la fenêtre remplace l’élément correspondant.
 - **Compare** (F3) partage la scène entre le skin et ta version. **Reset** (F2) rend sa forme à la catégorie. **Full preview** (F4) cache les outils.
 - **Save** (Ctrl+S) garde les changements dans le profil, dans `workshop-v1.json`. Les fichiers du skin ne changent jamais. La liste du haut garde des versions nommées et enregistre un nouveau skin en `.osk` dans le dossier `skins` du profil. Seules les couleurs fixes vont dans son `skin.ini`.
 - Elements → les morceaux de la barre de vie se séparent et se déplacent quand `scorebar-bg.png` est une image fixe.
 - Limites : 16 Mio d’images par famille, 32 Mio par skin, 2 Mio par son, 128 Mio pour le document.
 
-Pour capturer les deux ateliers et l’éditeur dans un profil temporaire : `./ritsu-desktop.exe --self-test-workshop DOSSIER-LAZER NOUVEAU_DOSSIER [largeur hauteur] [langue] [skin]`. `interface` à la place du skin montre l’Interface Workshop. Les captures peuvent contenir des médias privés.
+Pour capturer les deux ateliers et l’éditeur dans un profil temporaire : `./ritsu-desktop.exe --self-test-workshop DOSSIER-LAZER NOUVEAU_DOSSIER [largeur hauteur] [langue] [skin]`. `interface` à la place du skin montre l’éditeur et l’Interface Workshop. Les captures peuvent contenir des médias privés.
 
 Pour reproduire le contrôle Windows avec un profil temporaire, exécuter `ritsu-desktop.exe --self-test-select <dossier-lazer> <nouveau-dossier-captures> --interfaces [chemin-skin] [titre] [difficulté] [largeur hauteur]`. Le test ouvre le menu et la sélection, change le modèle, crée une copie temporaire, ouvre l’éditeur puis revient à Lazer. Il vérifie la sélection et l’état de préécoute, sans mesurer la continuité sonore. La taille est exprimée en pixels physiques, par défaut 1280 × 720. La fenêtre doit tenir sur le bureau. Vérifier le titre sur les captures, car le test utilise une autre map lisible si la difficulté demandée manque.
 

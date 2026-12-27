@@ -13,7 +13,9 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 - **Skin Workshop**, rebuilt. Pick circles, sliders, spinners, the cursor, sounds or elements, see the element large and alone, and change its colours, sizes, trail and images. Colours can be gradients, still, turning with the beat or at a constant speed. Changes show at once in a scene made for what you are changing, in a mix of everything, or in your beatmap.
 - Compare your version with the skin side by side, or look at the skin alone. Save your changes, keep named versions of them, or save them as a new skin. The files of your skins never change.
 - The library of the workshop shows the same element in all your skins. Take one with a click, everything of a category with a right click. Drop images and sounds on the window to use them.
-- **Interface Workshop**: every screen in one place, its parts on the left, their position, size, opacity and colour on the right, with alignment, groups, undo and a test of the result.
+- **Gameplay** in the Skin Workshop: move, resize, turn, colour, group or hide the score, the combo, the leaderboard and the other counters, and choose which ones show. Each skin keeps its own arrangement. A skin you never arranged follows the one you already had.
+- Both workshops open from the top bar, which stays above them. The Skin Workshop plays the beatmap of the song you choose there, together with the music: pausing or moving one does the same to the other.
+- **Interface Workshop**: every other screen in one place, its parts on the left, their position, size, opacity and colour on the right, with alignment, groups, undo and a test of the result.
 - **Edit** moves the parts of a screen where they are. A right click on a part offers it too.
 - Layouts for the gameplay HUD, with more counters to choose from: unstable rate, hit error, judgements, key counter, PP at several accuracies and others.
 - Guides for both workshops and for Edit.
@@ -21,8 +23,12 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 ### Changed
 
 - The beatmap editor and the Mapperatorinator page have the new look, in English and French. A slider now moves with its whole path, and the draft asks before it closes with changes.
-- The parts of the gameplay HUD are moved in the Interface Workshop. What was moved in a skin before still applies, and can be cleared in its Elements category.
-- The Skin Workshop opens without a selected beatmap.
+- The parts of the gameplay HUD are moved in the Skin Workshop, or with **Edit** during a pause. What was moved in a skin before still applies, and can be cleared in its Elements category.
+- The Skin Workshop opens without a selected beatmap, and in about 20 ms instead of 3.4 s with a large skin (WhiteCat 2.1, measured once on one PC). The first visit of a skin still reads it whole, without holding the screen.
+
+### Fixed
+
+- The scene behind a guide or a panel no longer plays too fast.
 
 ## [0.4.6] - 2026-12-26
 

@@ -218,7 +218,7 @@ fn play(chart: &Chart, parts: &[Part]) -> Vec<Frame> {
     frames
 }
 
-pub(super) fn make(category: Option<Category>, settings: &Settings) -> Result<Timeline, String> {
+pub(super) fn make(category: Option<Category>) -> Result<Timeline, String> {
     let parts = parts(category);
     let chart = Chart::from_text(&write(&parts))?;
     let generated = play(&chart, &parts);
@@ -227,10 +227,7 @@ pub(super) fn make(category: Option<Category>, settings: &Settings) -> Result<Ti
         chart,
         generated,
         recorded: None,
-        settings: Settings {
-            show_hud: category == Some(Category::Elements),
-            ..settings.clone()
-        },
+        show_hud: matches!(category, Some(Category::Elements | Category::Gameplay)),
     })
 }
 
@@ -246,10 +243,11 @@ mod tests {
             Some(Category::Spinners),
             Some(Category::Cursor),
             Some(Category::Elements),
+            Some(Category::Gameplay),
             None,
         ];
         for category in all {
-            let scene = make(category, &Settings::default()).unwrap();
+            let scene = make(category).unwrap();
             let mut game = Game::default();
             game.allow_failure_playback = true;
             for frame in &scene.generated {
@@ -280,7 +278,7 @@ mod tests {
 
     #[test]
     fn a_slider_lasts_as_long_as_it_says() {
-        let scene = make(Some(Category::Sliders), &Settings::default()).unwrap();
+        let scene = make(Some(Category::Sliders)).unwrap();
         let lasts: Vec<_> = scene
             .chart
             .objects

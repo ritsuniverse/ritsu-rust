@@ -366,8 +366,9 @@ impl crate::Client {
         let rect = Rect::from_min_size(corner - vec2(size.x, 0.), size);
         let id = Id::new("ritsu-notices");
         let (mut touched, mut cancelled, mut clear) = (None, None, false);
+        let order = crate::topbar::order(ctx);
         Area::new(id)
-            .order(Order::Middle)
+            .order(order)
             .fixed_pos(rect.min)
             .constrain(false)
             .default_size(size)
@@ -437,7 +438,7 @@ impl crate::Client {
                 }
                 scroll.save(ui, id);
             });
-        ctx.move_to_top(egui::LayerId::new(Order::Middle, id));
+        ctx.move_to_top(egui::LayerId::new(order, id));
         ctx.request_repaint_after(std::time::Duration::from_secs(1));
         if let Some(set) = cancelled {
             self.cancel_download(set);

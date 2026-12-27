@@ -5,7 +5,7 @@ use ritsu_contracts::{Clock, interface::BarPart};
 /// Height of the bar in units. One unit is ten pixels in 1080p.
 pub(super) const HEIGHT: f32 = 4.;
 /// The narrowest bar where everything still fits.
-pub(super) const NARROWEST: f32 = 66.;
+pub(super) const NARROWEST: f32 = 81.;
 
 /// Widths of the texts as they are, before anything is shortened.
 #[derive(Clone, Copy, Debug, Default)]
@@ -60,8 +60,8 @@ impl Level {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Frame {
     pub level: Level,
-    /// Settings, main menu, library, new beatmaps.
-    pub left: [Rect; 4],
+    /// Settings, main menu, library, new beatmaps, the two workshops.
+    pub left: [Rect; 6],
     /// Line before the modes.
     pub line: f32,
     pub modes: [Rect; 4],
@@ -108,7 +108,7 @@ impl Frame {
             |x: f32, width: f32| Rect::from_min_size(pos2(x, bar.top()), vec2(width, bar.height()));
         let left = std::array::from_fn(|i| cell(bar.left() + i as f32 * button, button));
         let gap = if level.0 < 4 { 1. } else { 0.4 } * u;
-        let line = left[3].right() + gap;
+        let line = left[5].right() + gap;
         let first = line + 0.1 * u + gap;
         let modes = std::array::from_fn(|i| cell(first + i as f32 * button, button));
         let size = vec2(level.find(), if level.find_text() { 3. } else { HEIGHT }) * u;
@@ -195,11 +195,14 @@ mod tests {
     fn full_hd_matches_the_approved_measures() {
         let frame = Frame::new(bar(192.), Clock::Full, texts(), BarPart::USUAL);
         let near = |a: f32, b: f32| assert!((a - b).abs() < 1.5, "{a} is not {b}");
-        for (i, x) in [23.5, 70.5, 117.5, 164.5].into_iter().enumerate() {
+        for (i, x) in [23.5, 70.5, 117.5, 164.5, 211.5, 258.5]
+            .into_iter()
+            .enumerate()
+        {
             near(frame.left[i].center().x, x);
         }
-        near(frame.line, 198.);
-        for (i, x) in [232., 279., 326., 373.].into_iter().enumerate() {
+        near(frame.line, 292.);
+        for (i, x) in [326., 373., 420., 467.].into_iter().enumerate() {
             near(frame.modes[i].center().x, x);
         }
         assert_eq!(frame.find.x_range(), egui::Rangef::new(740., 1180.));

@@ -149,6 +149,8 @@ struct App {
     replay_options: Option<Settings>,
     /// Changed during a pause, not written yet.
     unsaved: bool,
+    /// The skin the HUD was taken from, and the name of its changes.
+    worn: Option<(Option<PathBuf>, String)>,
     /// The scores of the play, once they are shown again.
     board: ritsu_contracts::run::Board,
     normal_speed: Option<f64>,
@@ -169,6 +171,16 @@ fn skin_error(path: Option<&std::path::Path>, reason: &str) -> String {
         return format!("{} is no longer in {folder}.", name(path));
     }
     format!("{} was not loaded. {reason}", name(path))
+}
+
+/// What of the client is drawn.
+#[derive(Clone, Copy, PartialEq)]
+enum Layer {
+    Screen,
+    /// The settings, over something else.
+    Settings,
+    /// The bar over the workshop, and whether it reacts.
+    Bar(bool),
 }
 
 impl App {
@@ -311,6 +323,7 @@ impl App {
             pause_held_since: None,
             replay_options: None,
             unsaved: false,
+            worn: None,
             board: Default::default(),
             guides: Default::default(),
             normal_speed: None,
@@ -943,9 +956,9 @@ impl App {
         }
     }
     fn draw(&mut self, ctx: &Context) -> Action {
-        self.draw_layer(ctx, false)
+        self.draw_layer(ctx, Layer::Screen)
     }
-    fn draw_layer(&mut self, ctx: &Context, overlay_only: bool) -> Action {
+    fn draw_layer(&mut self, ctx: &Context, layer: Layer) -> Action {
         self.refresh_ranked();
         self.song_frame(ctx);
         self.follow_run();
@@ -1075,8 +1088,10 @@ impl App {
             hits: &self.game.hits,
             last_hit: self.game.last,
         };
-        if overlay_only {
+        if let Layer::Settings = layer {
             self.ui.settings_layer(ctx, &view, false)
+        } else if let Layer::Bar(enabled) = layer {
+            self.ui.workshop_bar(ctx, &view, enabled)
         } else {
             let action = self.ui.show(ctx, &view);
             if self.screen == Screen::Select && !self.searches_readonly {
@@ -1100,8 +1115,21 @@ impl App {
         let more = more.filter(|dir| !choices.iter().any(|skin| skin.path.starts_with(dir)));
         self.ui.set_skin_choices(choices, more);
     }
+    /// The HUD goes with the skin that is in use.
+    fn wear_skin(&mut self) {
+        let known = self.worn.as_ref();
+        if known.is_none_or(|(path, _)| *path != self.skin_source) {
+            let key = workshop::source_key(self.skin_source.as_deref());
+            self.worn = Some((self.skin_source.clone(), key));
+        }
+        let Some((_, key)) = &self.worn else { return };
+        if self.settings.wear(key) {
+            self.unsaved = true;
+        }
+    }
     fn frame(&mut self, ctx: &Context, audio: &mut Audio) {
         use ritsu_client::shortcuts::{self, Command as Cmd};
+        self.wear_skin();
         shortcuts::install(ctx, &self.settings);
         if self.screen == Screen::Select {
             self.poll_twitch();
@@ -1270,7 +1298,6 @@ impl App {
             && !self.loader.pending()
             && !self.lib.maps.is_empty()
             && self.ui.preview_enabled()
-            && self.workshop.is_none()
             && !self.link.busy();
         let cmd = self.ui.take_transport();
         if self.launch.is_some() {
@@ -1293,41 +1320,12 @@ impl App {
                 .preview(self.link.revision, self.selected)
                 .and_then(|_| self.preview.status()),
         );
-        if self.screen == Screen::Select && self.ui.is_home() {
+        // The song stays while a workshop plays its beatmap.
+        if self.screen == Screen::Select && self.ui.is_home() && self.workshop.is_none() {
             self.home_frame(audio, enabled);
         }
-        if let Some(session) = &mut self.workshop {
-            if self.ui.settings_open() {
-                ritsu_client::underlay(ctx, || {
-                    session.frame(
-                        ctx,
-                        &mut self.ui,
-                        &mut self.sounds_dirty,
-                        &mut self.skin_source,
-                    )
-                });
-                let action = self.draw_layer(ctx, true);
-                if let Err(e) = self.command(action, audio) {
-                    self.error = Some(e);
-                }
-                return;
-            }
-            self.ui.settings_transition(ctx);
-            if session.frame(
-                ctx,
-                &mut self.ui,
-                &mut self.sounds_dirty,
-                &mut self.skin_source,
-            ) {
-                if session.panel.interface {
-                    self.ui.open_interface_workshop(&self.settings);
-                }
-                self.workshop = None;
-            } else if let Some(sample) = session.panel.audition.take() {
-                if let Err(error) = audio.audition(sample) {
-                    session.panel.message = error;
-                }
-            }
+        if let Some(session) = self.workshop.take() {
+            self.workshop_frame(ctx, audio, session);
             return;
         }
         if self.sessions.open() || self.analysis.is_some() {

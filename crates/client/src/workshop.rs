@@ -9,10 +9,12 @@ mod paint;
 mod picker;
 mod samples;
 mod settings;
+mod song;
 mod stage;
 #[cfg(test)]
 mod tests;
 pub use samples::SoundEdits;
+pub use song::Heard;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Category {
     #[default]
@@ -22,8 +24,11 @@ pub enum Category {
     Cursor,
     Sounds,
     Elements,
+    /// The HUD, where the skin puts it.
+    Gameplay,
 }
 use crate::hud_edit::{Edits, Item};
+use crate::settings::atelier::Desk;
 use crate::{
     Gameplay, SkinOptions,
     fragments::Editor,
@@ -40,6 +45,7 @@ use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Rect, Sense, Stroke, Ui, pos2, vec2,
 };
 use history::Snapshot;
+use ritsu_contracts::interface::SkinHud;
 use ritsu_framework::ui::{
     Grid, Label, Panel as Plate, Region,
     drawing::{self, Drawing},
@@ -62,6 +68,10 @@ pub struct Sources {
     pub progress_group: Option<usize>,
     #[serde(skip_serializing_if = "Look::is_empty")]
     pub look: Look,
+    /// Kept with the settings, not with the images. Without one the HUD
+    /// follows the player.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub play: Option<SkinHud>,
 }
 
 impl Gameplay {
@@ -109,9 +119,23 @@ impl Gameplay {
         Ok(())
     }
 
-    pub fn preview_background(&mut self, path: Option<&Path>) {
-        self.background
-            .install(crate::PreparedBackground::load(path), None);
+    pub fn set_cover(&mut self, cover: crate::PreparedBackground) {
+        self.background.install(cover, None);
+    }
+
+    /// Whether these images are the ones of this skin as it is on the disk.
+    pub(crate) fn is_of(&self, source: Option<&Path>) -> bool {
+        self.skin.is_of(source)
+    }
+    /// The same images, with a play of its own. What is on the graphics card
+    /// is shared, so make them ready first.
+    pub fn twin(&self) -> Self {
+        let mut twin = Self::default();
+        twin.background = self.background.clone();
+        twin.skin = self.skin.twin();
+        twin.hud_layout.clone_from(&self.hud_layout);
+        twin.piece_skins = self.piece_skins.twin();
+        twin
     }
 
     pub fn apply_bar(&mut self, editor: &Editor) -> Result<(), String> {
@@ -208,6 +232,8 @@ enum Way {
     Out,
     Interface,
     Skin(PathBuf),
+    /// Where the bar leads.
+    Bar,
 }
 
 pub struct Panel {
@@ -244,6 +270,8 @@ pub struct Panel {
     pub new_skin: Option<String>,
     /// The other workshop was asked for.
     pub interface: bool,
+    /// Where the bar leads once this is closed.
+    pub errand: Option<crate::Errand>,
     pub audition: Option<ritsu_framework::Audition>,
     gallery: gallery::Gallery,
     samples: samples::Library,
@@ -252,10 +280,12 @@ pub struct Panel {
     ask: Option<Ask>,
     /// The colour being changed, and its stop.
     open: Option<(paint::Spot, usize)>,
+    desk: Desk,
     selected: usize,
     multi: Vec<usize>,
     detail: Option<(usize, egui::TextureHandle)>,
     live_drag: Option<(usize, [i32; 2])>,
+    song: song::Song,
 }
 impl Default for Panel {
     fn default() -> Self {
@@ -286,6 +316,7 @@ impl Default for Panel {
             forget: None,
             new_skin: None,
             interface: false,
+            errand: None,
             audition: None,
             gallery: Default::default(),
             samples: Default::default(),
@@ -293,10 +324,12 @@ impl Default for Panel {
             picker: None,
             ask: None,
             open: None,
+            desk: Default::default(),
             selected: 0,
             multi: vec![],
             detail: None,
             live_drag: None,
+            song: Default::default(),
         }
     }
 }
@@ -333,13 +366,14 @@ pub fn first_colour() -> Id {
 }
 
 impl Category {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Circles,
         Self::Sliders,
         Self::Spinners,
         Self::Cursor,
         Self::Sounds,
         Self::Elements,
+        Self::Gameplay,
     ];
     fn icon(self) -> Drawing {
         match self {
@@ -349,6 +383,7 @@ impl Category {
             Self::Cursor => drawing::CURSOR,
             Self::Sounds => drawing::SOUND,
             Self::Elements => drawing::STAR,
+            Self::Gameplay => drawing::GAMEPAD,
         }
     }
     pub(crate) fn name(self) -> &'static str {
@@ -359,6 +394,7 @@ impl Category {
             Self::Cursor => tr("skin.cursor"),
             Self::Sounds => tr("skin.sounds"),
             Self::Elements => tr("skin.elements"),
+            Self::Gameplay => tr("skin.hud"),
         }
     }
     /// What was changed in it.
@@ -367,6 +403,7 @@ impl Category {
         let files = files.filter(|c| p.sources.components.contains(**c)).count();
         let more = match self {
             Self::Sounds => p.sources.sounds.len(),
+            Self::Gameplay => p.sources.play.as_ref().map_or(0, SkinHud::changes),
             Self::Elements => {
                 usize::from(p.editor.as_deref().is_some_and(|e| e.is_modified()))
                     + usize::from(!p.sources.edits.is_empty())
@@ -394,6 +431,7 @@ impl Panel {
         self.backdrop = old.backdrop;
         self.speed = old.speed;
         self.playing = old.playing;
+        self.keep_song(old);
         self.recorded = old.recorded;
         self.alone = old.alone;
         self.cut = old.cut;
@@ -402,6 +440,24 @@ impl Panel {
     }
     pub fn open_versions(&mut self) {
         self.picker = Some(picker::List::Versions);
+    }
+    /// Nothing is in front of it: the bar above reacts.
+    pub fn at_rest(&self, ctx: &Context) -> bool {
+        !self.busy(ctx) && !self.desk.typing() && !ctx.wants_keyboard_input()
+    }
+    /// The bar leads somewhere else: what is not saved is asked about first.
+    pub fn leave_for(&mut self, errand: crate::Errand, dirty: bool) {
+        let way = if errand.interface() {
+            Way::Interface
+        } else {
+            self.errand = Some(errand);
+            Way::Bar
+        };
+        if dirty {
+            self.ask = Some(Ask::Leave(way));
+        } else {
+            self.follow(way);
+        }
     }
     /// The skin without the changes, on its own.
     pub fn compare_alone(&mut self) {
@@ -412,17 +468,39 @@ impl Panel {
     pub fn place(&self) -> usize {
         self.category as usize
     }
+    /// Its parts are noted while they are drawn, for `drawn`.
+    pub fn watches(&self) -> bool {
+        self.category == Category::Gameplay
+    }
+    pub fn watch(ctx: &Context) {
+        crate::arrange::watch(ctx);
+    }
+    pub fn drawn(&mut self, ctx: &Context) {
+        self.desk.found(crate::arrange::parts(ctx));
+    }
+    /// The HUD of the choice under the pointer.
+    pub fn tried_hud(&self) -> Option<Option<SkinHud>> {
+        self.watches().then(|| self.desk.tried()).flatten()
+    }
 
     pub fn show(&mut self, ctx: &Context, mut p: Project<'_>) -> (Intent, Option<Stage>) {
         use crate::shortcuts::Command as Cmd;
         let screen = ctx.screen_rect();
         let u = Grid::new(screen).unit;
+        let under = screen.with_min_y(screen.top() + crate::topbar::taken(ctx));
         let id = Id::new("skin-workshop");
         if !p.classic() && self.category == Category::Elements {
             self.category = Category::Circles;
         }
         self.art_mode &= self.category == Category::Elements && p.editor.is_some();
         let before = Snapshot::take(&p);
+        let hud = self.category == Category::Gameplay;
+        if hud {
+            let skin = &p.game.skin();
+            let skin = if skin.active { &skin.name } else { "" };
+            let own = p.sources.play.as_ref();
+            self.desk.enter(ctx, p.settings, own, skin);
+        }
         let mut intent = Intent::None;
         // Asked before what opens over it, which then closes first.
         let back = escape(ctx, id.with("escape"));
@@ -433,7 +511,9 @@ impl Panel {
             self.said = Some((std::mem::take(&mut self.message), until));
         }
         self.dropped(ctx, &p);
-        self.advance(ctx, p.until);
+        let heard = self.advance(ctx, &mut p.until);
+        // Said again by the time line while it is held.
+        let grabbed = std::mem::take(&mut self.song.held);
         let mut stage = None;
         Area::new(id)
             .order(Order::Foreground)
@@ -449,7 +529,7 @@ impl Panel {
                     stage = Some(self.scene(ui, &mut p, screen, u, &mut intent));
                     return;
                 }
-                let room = Room::new(screen, u);
+                let room = Room::new(under, u);
                 let p2 = ui.painter();
                 for rect in [
                     room.head,
@@ -461,18 +541,37 @@ impl Panel {
                     p2.rect_filled(rect, 0., BACKGROUND);
                 }
                 self.categories(ui, &p, room.left, u);
-                if self.library && !self.art_mode {
+                if hud {
+                    self.bar(ui, &p, room.bar, u);
+                    let mut view = room.stage;
+                    if self.library {
+                        view.max.y -= Desk::share(room.stage);
+                        let rest = room.stage.with_min_y(view.bottom());
+                        self.desk.choices(ui, rest, u);
+                    }
+                    stage = Some(self.scene(ui, &mut p, view, u, &mut intent));
+                    self.desk.inspector(ui, room.right, u);
+                    spot::mark(ctx, "skin.settings", room.right, Form::Upright);
+                } else if self.library && !self.art_mode {
                     let whole = room.bar.union(room.stage);
                     self.choices(ui, &mut p, whole, u);
                 } else {
                     self.bar(ui, &p, room.bar, u);
                     stage = Some(self.scene(ui, &mut p, room.stage, u, &mut intent));
                 }
-                self.column(ui, &mut p, room.right, u, &mut intent);
+                if !hud {
+                    self.column(ui, &mut p, room.right, u, &mut intent);
+                }
                 self.header(ui, &mut p, room.head, u, &mut intent);
                 self.foot(ui, &mut p, screen, u, &mut intent);
             });
-        self.lists(ctx, &mut p, screen, u);
+        if hud {
+            self.desk.over(ctx, u);
+            if let Some(own) = self.desk.leave() {
+                p.sources.play = own;
+            }
+        }
+        self.lists(ctx, &mut p, under, u);
         self.question(ctx, &mut p, u, &mut intent);
         if back {
             self.step_back(&p, &mut intent);
@@ -505,9 +604,10 @@ impl Panel {
                 self.turn(&mut p, redo);
             }
         }
+        self.answer(heard, grabbed && !self.song.held);
         self.notice(ctx, screen, u);
         let after = Snapshot::take(&p);
-        let held = ctx.input(|i| i.pointer.any_down());
+        let held = ctx.input(|i| i.pointer.any_down()) || self.desk.typing();
         self.history.follow(&after, held);
         let files = before.recipe != after.recipe || before.reads(&after);
         if matches!(intent, Intent::None) && files {
@@ -520,7 +620,11 @@ impl Panel {
     }
 
     fn busy(&self, ctx: &Context) -> bool {
-        self.ask.is_some() || self.picker.is_some() || Menu::is_open(ctx) || Select::is_open(ctx)
+        self.ask.is_some()
+            || self.desk.asks()
+            || self.picker.is_some()
+            || Menu::is_open(ctx)
+            || Select::is_open(ctx)
     }
 
     fn turn(&mut self, p: &mut Project<'_>, redo: bool) {
@@ -561,25 +665,6 @@ impl Panel {
         }
         let all = inner.with_max_y(y - 0.4 * u);
         spot::mark(ui.ctx(), "skin.categories", all, Form::Upright);
-        let note = Label::new(1.45 * u, SECONDARY);
-        let lines = note.lines(ui.ctx(), tr("skin.hud_note"), inner.width() - 0.8 * u);
-        let high = 1.95 * u * lines.len() as f32;
-        let button = Rect::from_min_size(
-            pos2(inner.left(), inner.bottom() - 6. * u),
-            vec2(inner.width(), 5. * u),
-        );
-        let mut at = pos2(inner.left() + 0.4 * u, button.top() - high - 1.2 * u);
-        if at.y < y {
-            return;
-        }
-        for line in lines {
-            note.at(ui.painter(), at, Align2::LEFT_TOP, &line);
-            at.y += 1.95 * u;
-        }
-        let name = tr("skin.hud");
-        if bench::category(ui, button, u, drawing::GAMEPAD, name, 0, false) {
-            self.leave(p, Way::Interface);
-        }
     }
 
     fn header(&mut self, ui: &Ui, p: &mut Project<'_>, area: Rect, u: f32, intent: &mut Intent) {
@@ -704,6 +789,10 @@ impl Panel {
         if self.category == Category::Sounds {
             p.sources.sounds = SoundEdits::default();
         }
+        if self.category == Category::Gameplay {
+            p.sources.play = None;
+            self.desk.let_go();
+        }
         if self.category == Category::Elements {
             p.sources.edits = Edits::default();
             p.sources.progress_group = None;
@@ -725,7 +814,7 @@ impl Panel {
     }
     fn follow(&mut self, way: Way) {
         match way {
-            Way::Out => self.ask = None,
+            Way::Out | Way::Bar => self.ask = None,
             Way::Interface => self.interface = true,
             Way::Skin(path) => self.switch_skin = Some(path),
         }
@@ -740,7 +829,8 @@ impl Panel {
 
     fn question(&mut self, ctx: &Context, p: &mut Project<'_>, u: f32, intent: &mut Intent) {
         // Asked from the column on the left, which has no intent to give.
-        if self.interface && self.ask.is_none() && *intent == Intent::None {
+        let leaves = self.interface || self.errand.is_some();
+        if leaves && self.ask.is_none() && *intent == Intent::None {
             *intent = Intent::Close;
         }
         let Some(mut ask) = self.ask.take() else {
@@ -790,7 +880,10 @@ impl Panel {
                 return;
             }
             Answer::Chosen(i) if i < last => i,
-            _ => return,
+            _ => {
+                self.errand = None;
+                return;
+            }
         };
         match ask {
             Ask::Leave(way) => {
@@ -819,6 +912,7 @@ impl Panel {
         } else if self.open.take().is_some() {
         } else if self.art_mode {
             self.art_mode = false;
+        } else if self.watches() && self.desk.let_go() {
         } else {
             self.leave(p, Way::Out);
             self.gone(intent);

@@ -5,20 +5,32 @@ use ritsu_framework::ui::{kit, press};
 use ritsu_lang::fill;
 
 const SPEEDS: [(&str, f64); 3] = [("0.25×", 0.25), ("0.5×", 0.5), ("1×", 1.)];
+pub(super) const FULL: usize = 2;
 
 impl Panel {
-    pub(super) fn advance(&mut self, ctx: &Context, until: f64) {
-        if !self.playing || self.live_drag.is_some() {
-            return;
+    /// Against the speed of the beatmap.
+    pub(super) fn slowness(&self) -> f64 {
+        // Arranging the HUD does not offer the speeds.
+        if self.watches() {
+            1.
+        } else {
+            SPEEDS[self.speed].1
         }
-        let step = ctx.input(|i| f64::from(i.stable_dt.min(0.1))) * 1000.;
-        self.time = (self.time + step * SPEEDS[self.speed].1).rem_euclid(until.max(1.));
     }
 
     pub(super) fn bar(&mut self, ui: &Ui, p: &Project<'_>, area: Rect, u: f32) {
         let ctx = ui.ctx();
-        let shows = !matches!(self.category, Category::Sounds | Category::Elements);
-        let speeds = SPEEDS.map(|speed| speed.0);
+        let hud = self.watches();
+        let shows = !matches!(
+            self.category,
+            Category::Sounds | Category::Elements | Category::Gameplay
+        );
+        // The shape of the window matters more there than the speed.
+        let speeds = if hud {
+            Desk::shapes().to_vec()
+        } else {
+            SPEEDS.map(|speed| speed.0).to_vec()
+        };
         let mut played = vec![];
         if shows {
             played.push((Show::One, self.category.name()));
@@ -35,7 +47,11 @@ impl Panel {
         backs.push((Backdrop::Light, tr("skin.light")));
         let back_names: Vec<_> = backs.iter().map(|back| back.1).collect();
         let small = Label::new(1.5 * u, SECONDARY);
-        let mut titles = [tr("skin.speed"), tr("skin.show"), tr("skin.background")];
+        let mut titles = [
+            tr(if hud { "atelier.window" } else { "skin.speed" }),
+            tr("skin.show"),
+            tr("skin.background"),
+        ];
         let choices = [&speeds[..], &names, &back_names];
         let width = |titles: &[&str; 3]| -> f32 {
             let parts = titles.iter().zip(choices).map(|(title, options)| {
@@ -48,11 +64,17 @@ impl Panel {
             });
             parts.sum::<f32>() + 4.6 * u
         };
-        let mut whole = width(&titles);
+        let snap = tr("atelier.snap");
+        let snaps = if hud {
+            small.measure(ctx, snap).x + 5.8 * u
+        } else {
+            0.
+        };
+        let mut whole = width(&titles) + snaps;
         if whole > area.width() - 2. * u {
             // The choices say enough on a narrow window.
             titles = [""; 3];
-            whole = width(&titles);
+            whole = width(&titles) + snaps;
         }
         let mut x = (area.center().x - whole * 0.5).max(area.left() + u);
         let start = x;
@@ -93,7 +115,12 @@ impl Panel {
                 now,
             )
         };
-        place(ui, titles[0], &speeds, &mut self.speed, 0);
+        let first = if hud {
+            self.desk.shape()
+        } else {
+            &mut self.speed
+        };
+        place(ui, titles[0], &speeds, first, if hud { 3 } else { 0 });
         let mut now = played
             .iter()
             .position(|show| show.0 == self.show)
@@ -108,6 +135,15 @@ impl Panel {
             .unwrap_or(0);
         if place(ui, titles[2], &back_names, &mut now, 2) {
             self.backdrop = backs[now].0;
+        }
+        if hud {
+            let at = pos2(x, area.center().y);
+            let name = small.at(ui.painter(), at, Align2::LEFT_CENTER, snap);
+            let at = pos2(name.right() + u, area.center().y - 1.4 * u);
+            let cell = Rect::from_min_size(at, vec2(4.8, 2.8) * u);
+            let switch = kit::Switch::bare().tip(tr("atelier.snap_tip"));
+            switch.show(ui, Id::new("skin-snap"), cell, u, self.desk.snap());
+            x = cell.right() + 1.8 * u;
         }
         let all = Rect::from_min_max(
             pos2(start, area.top() + 0.6 * u),
@@ -125,14 +161,20 @@ impl Panel {
         u: f32,
         intent: &mut Intent,
     ) -> Stage {
+        let seeks = self.show == Show::Map && !self.full;
+        if seeks && !(self.watches() && self.library) {
+            self.seek(ui, p, area, u);
+        }
+        let area = if self.watches() {
+            self.desk.place(ui, area, self.full, u)
+        } else {
+            area
+        };
         let mut stage = Stage {
             rect: area,
             mine: Some(area),
             skin: None,
         };
-        if self.show == Show::Map && !self.full {
-            self.seek(ui, p, area, u);
-        }
         if self.art_mode {
             let health = p.items.iter().find(|i| i.id == "hud.health");
             if p.can_drag
@@ -144,6 +186,9 @@ impl Panel {
             return stage;
         }
         if !self.original {
+            if self.watches() {
+                self.desk.stage(ui, area, u);
+            }
             return stage;
         }
         let painter = ui.painter();
@@ -225,7 +270,8 @@ impl Panel {
         if hit.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
-        if hit.is_pointer_button_down_on()
+        self.song.held = hit.is_pointer_button_down_on();
+        if self.song.held
             && let Some(at) = hit.interact_pointer_pos()
         {
             let at = ((at.x - line.left()) / line.width()).clamp(0., 1.);

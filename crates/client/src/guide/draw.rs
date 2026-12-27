@@ -323,6 +323,8 @@ pub(super) fn button(ctx: &Context, place: Place, lit: bool) -> bool {
     let square = |at: Pos2, side: f32| Rect::from_min_size(at, Vec2::splat(side * u));
     let bar = spot::find(ctx, "bar.guide");
     let area = match place {
+        // Their bar has it, unless the player put it away.
+        Place::Skin | Place::Interface if bar.is_some() => None,
         Place::Launch | Place::Results | Place::Analysis | Place::Skin | Place::Interface => {
             let corner = screen.right_bottom() - vec2(2., 0.5 * (footer::HEIGHT - 4.2)) * u;
             Some(square(corner - Vec2::splat(4.2 * u), 4.2))

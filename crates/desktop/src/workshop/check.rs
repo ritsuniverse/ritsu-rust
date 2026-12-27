@@ -4,7 +4,8 @@ use crate::screen_check::{click, point, send, Check, Shared};
 use egui::Id;
 use std::path::PathBuf;
 
-const STAGES: [(&str, u64); 44] = [
+const STAGES: [(&str, u64); 47] = [
+    ("skin", 2500),
     ("circles", 2600),
     ("circles-colour", 1500),
     ("circles-gradient", 1500),
@@ -19,6 +20,11 @@ const STAGES: [(&str, u64); 44] = [
     ("light", 1500),
     ("map", 2500),
     ("full", 1500),
+    ("hud", 1500),
+    ("hud-part", 1000),
+    ("hud-library", 1200),
+    ("hud-compare", 1200),
+    ("hud-music", 1200),
     ("library", 3500),
     ("library-sounds", 1500),
     ("skins", 1500),
@@ -36,9 +42,6 @@ const STAGES: [(&str, u64); 44] = [
     ("mapper-missing", 1000),
     ("editor-drafts", 1000),
     ("ui-open", 1000),
-    ("ui-play", 1500),
-    ("ui-play-layer", 1000),
-    ("ui-play-library", 1200),
     ("ui-pause", 1200),
     ("ui-results", 1500),
     ("ui-launch", 1200),
@@ -55,7 +58,7 @@ pub(crate) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let mut check = Check::new(root, out)?;
     check.app.init_profiles();
     // Two runs, each under a minute.
-    let cut = STAGES.iter().position(|s| s.0 == "ui-open").unwrap_or(0);
+    let cut = STAGES.iter().position(|s| s.0 == "argon").unwrap_or(0);
     let interface = std::env::args()
         .nth(7)
         .is_some_and(|what| what == "interface");
@@ -76,19 +79,23 @@ fn enter(stage: &str, app: &mut App, ctx: &Context, audio: &Shared) -> Result<()
         click(ctx, found.interact_rect.center(), PointerButton::Primary);
         Ok(())
     };
-    if stage == "circles" {
+    if stage == "skin" {
         // The one with the most to show, or any other.
         let skins = choices(&app.lib.dir, None);
         let wanted = std::env::args().nth(7).unwrap_or_else(|| "WhiteCat".into());
         let found = skins.iter().find(|skin| skin.name.contains(&wanted));
         let there = PathBuf::from(&wanted);
-        let path = if there.is_dir() {
+        let path = if there.exists() {
             Some(there)
         } else {
             found.or(skins.first()).map(|skin| skin.path.clone())
         };
-        app.command(Action::Skin(path), &mut audio.lock().unwrap())?;
+        return app.command(Action::Skin(path), &mut audio.lock().unwrap());
+    }
+    if stage == "circles" {
+        let start = std::time::Instant::now();
         app.command(Action::Workshop, &mut audio.lock().unwrap())?;
+        println!("The workshop opens in {} ms", start.elapsed().as_millis());
         let session = app.workshop.as_mut().ok_or("Workshop did not open")?;
         // Something to compare.
         session
@@ -113,14 +120,7 @@ fn enter(stage: &str, app: &mut App, ctx: &Context, audio: &Shared) -> Result<()
                 app.editor = None;
                 app.ui.open_interface_workshop(&app.settings);
             }
-            // Its layers follow its name.
-            "play-layer" => {
-                let area = ctx.screen_rect();
-                let at = area.center_top() + egui::vec2(0., 0.3) * area.size();
-                click(ctx, at, PointerButton::Primary);
-            }
             "back" => hit(Id::new("atelier-foot").with("back"))?,
-            "play-library" => hit(Id::new("atelier-foot").with(3usize))?,
             other => {
                 let key = match other {
                     "pause" => "edit.screen.pause",
@@ -131,7 +131,7 @@ fn enter(stage: &str, app: &mut App, ctx: &Context, audio: &Shared) -> Result<()
                     "mods" => "edit.screen.mods",
                     "profile" => "edit.screen.profile",
                     "library" => "edit.screen.library",
-                    _ => "edit.screen.play",
+                    _ => return Err(format!("no screen {other}")),
                 };
                 let name = ritsu_lang::tr(key);
                 hit(Id::new(("bench-category", name)))?;
@@ -163,7 +163,17 @@ fn enter(stage: &str, app: &mut App, ctx: &Context, audio: &Shared) -> Result<()
         }
         return Ok(());
     }
+    let heard = app.ui.transport();
     let session = app.workshop.as_mut().ok_or("The workshop was closed")?;
+    if stage == "full" {
+        // The beatmap was played for a moment: it is where the music is.
+        let (at, _, paused) = heard.ok_or("The music is not played")?;
+        let apart = session.panel.time - at * 1000.;
+        println!("Beatmap and music: {apart:.0} ms apart, paused {paused}");
+        if apart.abs() > 100. {
+            return Err(format!("The beatmap is {apart:.0} ms from the music"));
+        }
+    }
     let panel = &mut session.panel;
     let foot = |i: usize| hit(Id::new("skin-foot").with(i));
     match stage {
@@ -200,8 +210,31 @@ fn enter(stage: &str, app: &mut App, ctx: &Context, audio: &Shared) -> Result<()
             panel.show = Show::Map;
         }
         "full" => foot(4)?,
-        "library" => {
+        "hud" => {
             panel.full = false;
+            panel.category = Category::Gameplay;
+        }
+        "hud-part" => {
+            let slot = ritsu_contracts::interface::Slot::Hud(
+                app.settings.play.layout(session.skin.is_some()),
+                ritsu_contracts::run::Element::Combo,
+            );
+            hit(Id::new(("atelier-part", slot)))?;
+        }
+        "hud-library" => panel.library = true,
+        "hud-compare" => {
+            panel.library = false;
+            panel.original = true;
+        }
+        "hud-music" => {
+            panel.original = false;
+            ritsu_client::Client::show_music(ctx);
+        }
+        "library" => {
+            // Beside the music player, which only closes it.
+            let aside = ctx.screen_rect().left_center() + egui::vec2(4., 0.);
+            click(ctx, aside, PointerButton::Primary);
+            panel.category = Category::Circles;
             panel.show = Show::One;
             panel.backdrop = Backdrop::Dark;
             panel.library = true;

@@ -138,6 +138,7 @@ pub(crate) fn sprite_image(image: &image::RgbaImage) -> ColorImage {
     }
 }
 
+#[derive(Clone)]
 struct Sprite {
     logical_size: Vec2,
     image: Option<ColorImage>,
@@ -164,6 +165,58 @@ impl UploadBudget {
 }
 
 impl Skin {
+    /// Without the images of Song Select, which only the one in use needs.
+    pub(crate) fn twin(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            combos: self.combos.clone(),
+            slider_border: self.slider_border,
+            slider_track: self.slider_track,
+            slider_ball_tint: self.slider_ball_tint,
+            slider_ball_colour: self.slider_ball_colour,
+            cursor_expand: self.cursor_expand,
+            cursor_centre: self.cursor_centre,
+            cursor_rotate: self.cursor_rotate,
+            cursor_trail_rotate: self.cursor_trail_rotate,
+            overlay_above_number: self.overlay_above_number,
+            number_prefix: self.number_prefix.clone(),
+            number_overlap: self.number_overlap,
+            score_prefix: self.score_prefix.clone(),
+            score_overlap: self.score_overlap,
+            combo_prefix: self.combo_prefix.clone(),
+            combo_overlap: self.combo_overlap,
+            animation_fps: self.animation_fps,
+            component_fps: self.component_fps.clone(),
+            font_fallback: self.font_fallback.clone(),
+            sprites: self.sprites.clone(),
+            variants: self.variants.clone(),
+            animation_counts: self.animation_counts.clone(),
+            sounds: self.sounds.clone(),
+            active: self.active,
+            report: self.report.clone(),
+            hide_numbers: self.hide_numbers,
+            look: self.look.clone(),
+            bpm: self.bpm,
+            pending: self.pending.clone(),
+            decoded_bytes: self.decoded_bytes,
+            numbers: Default::default(),
+            selection: None,
+        }
+    }
+    /// Whether it was read from this skin, whose files are still the same.
+    pub(crate) fn is_of(&self, source: Option<&std::path::Path>) -> bool {
+        let Some(source) = source else {
+            return !self.active;
+        };
+        let read = self.report.manifests.iter();
+        let mut read = read.filter(|m| m.provider == Provider::Legacy && m.origin == source);
+        self.active
+            && read.next().is_some_and(|known| {
+                SkinArchive::inventory(source, true)
+                    .is_ok_and(|now| now.manifest().0 == known.revision)
+            })
+    }
+
     fn parse_ini(&mut self, text: &str) {
         let mut colors = BTreeMap::new();
         let mut section = String::new();

@@ -131,7 +131,7 @@ impl SkinArchive {
         Ok(archive)
     }
 
-    pub(super) fn inventory(path: &Path, detect_root: bool) -> Result<Self, String> {
+    pub(crate) fn inventory(path: &Path, detect_root: bool) -> Result<Self, String> {
         let mut source = Self::default();
         let meta = path
             .symlink_metadata()
@@ -286,7 +286,7 @@ impl SkinArchive {
         &self.prefix
     }
 
-    pub(super) fn manifest(&self) -> (String, BTreeMap<String, u64>) {
+    pub(crate) fn manifest(&self) -> (String, BTreeMap<String, u64>) {
         // Inventory revision is cheap for large archives. Selected assets have separate content digests.
         let mut hash = blake3::Hasher::new();
         let files = self

@@ -29,11 +29,13 @@ const HOME: Pos2 = pos2(70., 20.);
 const LIBRARY: Pos2 = pos2(117., 20.);
 const GET: Pos2 = pos2(164., 20.);
 const MODES: [Pos2; 4] = [
-    pos2(232., 20.),
-    pos2(279., 20.),
     pos2(326., 20.),
     pos2(373., 20.),
+    pos2(420., 20.),
+    pos2(467., 20.),
 ];
+const SKIN: Pos2 = pos2(211., 20.);
+const INTERFACE: Pos2 = pos2(258., 20.);
 const FIND: Pos2 = pos2(900., 20.);
 const CLOCK: Pos2 = pos2(1698., 20.);
 const BELL: Pos2 = pos2(1896., 20.);
@@ -548,4 +550,43 @@ fn a_tucked_bar_ignores_the_pointer() {
     let click = |tucked| limited(SETTINGS, Destination::Home, tucked);
     assert_eq!(click(false), Destination::Settings);
     assert_eq!(click(true), Destination::None);
+}
+
+#[test]
+fn both_workshops_open_from_the_bar_which_stays_over_them() {
+    let mut player = Player::new();
+    player.client.open_menu();
+    player.frame(vec![]);
+    assert!(matches!(player.click(SKIN), Action::Workshop));
+    player.click(INTERFACE);
+    player.frame(vec![]);
+    assert!(player.client.settings.interface_open());
+    // The song is chosen from there, and the screen of the scene follows it.
+    let song = pos2(1520., 20.);
+    player.click(song);
+    assert!(is_open(&player.ctx));
+    player.frame(press(Key::Escape, Modifiers::NONE));
+    player.frame(vec![]);
+    assert!(!is_open(&player.ctx));
+    assert!(
+        player.client.settings.interface_open(),
+        "only the panel closed"
+    );
+    player.click(LIBRARY);
+    player.frame(vec![]);
+    assert!(!player.client.settings.interface_open());
+    assert!(player.client.library_open());
+}
+
+#[test]
+fn the_other_workshop_is_reached_from_the_bar() {
+    let mut player = Player::new();
+    player.click(INTERFACE);
+    player.frame(vec![]);
+    let mut asked = matches!(player.click(SKIN), Action::Workshop);
+    for _ in 0..3 {
+        asked |= matches!(player.frame(vec![]), Action::Workshop);
+    }
+    assert!(asked);
+    assert!(!player.client.settings.interface_open());
 }

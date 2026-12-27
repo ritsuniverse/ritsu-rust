@@ -439,7 +439,6 @@ impl App {
             || self.mania.is_some()
             || self.practice.is_some()
             || self.link.busy()
-            || self.workshop.is_some()
             || self.synthetic
         {
             return Ok(());

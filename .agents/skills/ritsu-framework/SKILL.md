@@ -32,6 +32,8 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Petit panneau sous le bouton qui l’ouvre | [kit::Bubble](../../../crates/framework/src/ui/kit/bubble.rs) | [Conditions](../../../crates/client/src/shelf/rule.rs) |
 | Longue page à sections, onglets qui suivent le défilement, panneau de réglages, dispositions au choix | [profile](../../../crates/client/src/profile.rs) | [Parties de la page](../../../crates/client/src/profile/), [desktop](../../../crates/desktop/src/page.rs) |
 | Chiffres d’un profil, calculés hors de l’écran | [report](../../../crates/contracts/src/profiles/report.rs), [page](../../../crates/contracts/src/profiles/page.rs) | [desktop](../../../crates/desktop/src/page.rs) |
+| Atelier : en-tête, colonnes, scène, historique, question avant de partir | [bench](../../../crates/client/src/bench.rs) | [Skin](../../../crates/client/src/workshop.rs), [interface](../../../crates/client/src/settings/atelier.rs) |
+| Déplacer les parties d’un écran | [arrange](../../../crates/client/src/arrange.rs) | [Edit](../../../crates/client/src/settings/edit.rs), [HUD d’un skin](../../../crates/client/src/settings/atelier/desk.rs) |
 | Badge de rang | [map_panel::grade_pill](../../../crates/client/src/map_panel.rs) | [Lignes du profil](../../../crates/client/src/profile/rows.rs) |
 | Notification, avec ou sans bouton | [notices](../../../crates/client/src/notices.rs) | [Décalage audio](../../../crates/desktop/src/profiles.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |

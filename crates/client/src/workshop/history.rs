@@ -2,10 +2,17 @@
 //! textures or a copy of the skin.
 use super::*;
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub(super) struct Snapshot {
     pub(super) sources: Sources,
     pub(super) recipe: Option<String>,
+}
+/// The scorebar may still be read: that is not a change.
+impl PartialEq for Snapshot {
+    fn eq(&self, other: &Self) -> bool {
+        let known = self.recipe.is_some() && other.recipe.is_some();
+        self.sources == other.sources && (!known || self.recipe == other.recipe)
+    }
 }
 impl Snapshot {
     pub(super) fn take(p: &Project<'_>) -> Self {
@@ -17,6 +24,9 @@ impl Snapshot {
     pub(super) fn apply(&self, p: &mut Project<'_>) -> Result<(), String> {
         self.sources.edits.validate()?;
         self.sources.look.validate()?;
+        if self.sources.play.as_ref().is_some_and(|own| !own.valid()) {
+            return Err(ritsu_lang::tr("skin.bad_hud").into());
+        }
         if let (Some(recipe), Some(editor)) = (&self.recipe, &mut p.editor)
             && editor.recipe() != *recipe
         {

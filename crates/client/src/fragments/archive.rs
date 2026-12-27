@@ -12,8 +12,19 @@ pub(super) struct Files {
 
 impl Files {
     pub fn load(path: &Path) -> Result<Self, String> {
+        Self::read(path, |_| true)
+    }
+    /// The images of the scorebar alone. Their revision is not the one of the skin.
+    pub fn scorebar(path: &Path) -> Result<Self, String> {
+        Self::read(path, |name| {
+            let name = name.to_lowercase();
+            name.ends_with("scorebar-bg.png") || name.ends_with("scorebar-bg@2x.png")
+        })
+    }
+    fn read(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Self, String> {
         let mut archive = SkinArchive::open(path)?;
-        let names = archive.files().map(str::to_owned).collect::<Vec<_>>();
+        let names = archive.files().filter(|name| wanted(name));
+        let names = names.map(str::to_owned).collect::<Vec<_>>();
         let mut files = BTreeMap::new();
         for name in names {
             let bytes = archive.read(&name, 96 * 1024 * 1024)?;
@@ -57,6 +68,17 @@ impl Files {
         }
         zip.finish()?.sync_all()
     }
+}
+
+/// Of the names, sizes and dates of its files, which are not read.
+pub fn quick_revision(source: &Path) -> Option<String> {
+    SkinArchive::inventory(source, true)
+        .ok()
+        .map(|files| files.manifest().0)
+}
+/// Of every file of the skin. Slow: it reads them all.
+pub fn source_revision(source: &Path) -> Option<String> {
+    Files::load(source).map(|files| files.revision()).ok()
 }
 
 // Replace the value only. Preserve the BOM, indentation, line endings, inline
@@ -132,8 +154,12 @@ pub(super) fn export(editor: &Editor, destination: &Path, name: &str) -> Result<
 
 impl Panel {
     // A skin without scorebar-bg has no Editor to remember its source revision.
+    #[cfg(test)]
     pub fn remember_source(&mut self, source: &Path) {
-        self.export_revision = Files::load(source).map(|files| files.revision()).ok();
+        self.set_revision(source_revision(source));
+    }
+    pub fn set_revision(&mut self, revision: Option<String>) {
+        self.export_revision = revision;
     }
 
     pub fn export_legacy(

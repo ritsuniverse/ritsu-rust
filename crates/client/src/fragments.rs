@@ -2,7 +2,7 @@
 //! The source revision and segmentation version make masks reproducible.
 //! A recipe contains no local path, image data or undo history.
 mod archive;
-pub use archive::export_source;
+pub use archive::{export_source, quick_revision, source_revision};
 mod mask;
 #[cfg(test)]
 mod tests;
@@ -93,6 +93,14 @@ pub struct Editor {
 impl Editor {
     pub fn open(source: &Path) -> Result<Self, String> {
         let files = archive::Files::load(source)?;
+        let revision = files.revision();
+        Self::cut(source, &files, revision)
+    }
+    /// The same when the revision of the skin is known: two images are read.
+    pub fn open_known(source: &Path, revision: String) -> Result<Self, String> {
+        Self::cut(source, &archive::Files::scorebar(source)?, revision)
+    }
+    fn cut(source: &Path, files: &archive::Files, revision: String) -> Result<Self, String> {
         let source = source.canonicalize().map_err(|e| e.to_string())?;
         let sd = files.layer("scorebar-bg.png", 1)?;
         let hd = files.layer("scorebar-bg@2x.png", 2)?;
@@ -108,7 +116,7 @@ impl Editor {
             .collect();
         Ok(Self {
             source,
-            revision: files.revision(),
+            revision,
             primary,
             secondary,
             groups: automatic.clone(),

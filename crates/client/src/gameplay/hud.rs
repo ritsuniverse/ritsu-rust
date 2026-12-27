@@ -254,8 +254,7 @@ pub(super) fn hud<'a>(
         }
     };
     let sets = &settings.interface;
-    // Only a set of the player has an order of its own.
-    let ranks = sets.editable().then(|| {
+    let ranks = sets.orders_hud().then(|| {
         let base = defaults(settings.progress_above_skin).iter().copied();
         let more = places::ALL.into_iter();
         let all: Vec<_> = if skinned {

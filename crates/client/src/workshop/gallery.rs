@@ -25,7 +25,7 @@ pub(super) fn components(category: Category) -> &'static [Component] {
             ScoreNumbers,
             ComboNumbers,
         ],
-        Category::Sounds => &[],
+        Category::Sounds | Category::Gameplay => &[],
     }
 }
 fn name(component: Component) -> &'static str {

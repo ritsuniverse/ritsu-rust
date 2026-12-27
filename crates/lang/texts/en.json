@@ -2964,14 +2964,15 @@
     }
   },
   "skin": {
+    "reading": "Reading the scorebar…",
+    "bad_hud": "This gameplay layout cannot be read.",
     "circles": "Circles",
     "sliders": "Sliders",
     "spinners": "Spinners",
     "cursor": "Cursor",
     "sounds": "Sounds",
     "elements": "Elements",
-    "hud_note": "The score, combo and other gameplay displays are in the Interface Workshop.",
-    "hud": "Gameplay HUD",
+    "hud": "Gameplay",
     "changes": { "one": "{n} change", "other": "{n} changes" },
     "from_skin": "From the skin",
     "colours": "Colours",
@@ -3116,7 +3117,7 @@
     "scorebar_note": "Its background is cut into pieces that you can move one by one.",
     "scorebar_go": "Move its pieces",
     "no_bar": "This skin has no scorebar background to cut into pieces.",
-    "old_hud": "Displays of the game were moved in this skin before the Interface Workshop could do it. These moves still apply.",
+    "old_hud": "Gameplay displays were moved in this skin with an older version. These moves still apply.",
     "old_hud_away": "Forget these moves",
     "art": {
       "title": "Pieces of the scorebar",
@@ -3187,7 +3188,7 @@
     "needs_files": "Only a skin made of images can be saved as a new one."
   },
   "atelier": {
-    "note": "These are the settings that Edit opens on each screen.",
+    "note": "These are the settings that Edit opens on each screen. Gameplay is in the Skin Workshop.",
     "window": "Window",
     "snap": "Snap",
     "snap_tip": "To edges, centres and other elements. Hold Alt to place freely.",
@@ -3720,7 +3721,7 @@
       },
       "what": {
         "title": "What to change",
-        "text": "Circles, sliders, cursor, sounds: one at a time.",
+        "text": "Circles, sliders, cursor, sounds, gameplay: one at a time.",
         "go": "Choose another category."
       },
       "change": {

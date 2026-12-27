@@ -164,7 +164,7 @@ impl App {
         page = self.launch.take().unwrap();
         if self.ui.settings_open() {
             ritsu_client::underlay(ctx, || self.launch_page(ctx, &mut page, false));
-            let action = self.draw_layer(ctx, true);
+            let action = self.draw_layer(ctx, crate::Layer::Settings);
             if !matches!(
                 action,
                 Action::None | Action::Settings(_) | Action::Profile(_) | Action::Local(_)

@@ -22,6 +22,7 @@ impl Player {
         let mut atelier = Atelier::default();
         atelier.begin(Some(on), SCREEN);
         atelier.snap = false;
+        atelier.on = on;
         let mut player = Self {
             ctx: Context::default(),
             host: Host::default(),
@@ -71,7 +72,11 @@ impl Player {
             ..Default::default()
         };
         let _ = self.ctx.clone().run(input, |ctx| {
+            let before = self.host.now.hud_look();
             self.done = self.atelier.show(ctx, &mut self.host, &self.saved);
+            if self.atelier.on == Seen::Play {
+                self.host.now.own_hud_look(before);
+            }
         });
     }
     fn button(&mut self, pos: Pos2, pressed: bool, modifiers: Modifiers) {

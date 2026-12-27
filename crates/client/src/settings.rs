@@ -1,7 +1,7 @@
 //! Settings, over whichever screen is open. Everything is on one page, applies
 //! at once and is saved by the desktop shortly after. The layout follows the
 //! approved preview, the behaviour ppy's SettingsPanel (MIT).
-mod atelier;
+pub(crate) mod atelier;
 mod bar;
 mod devices;
 mod edit;
@@ -144,6 +144,8 @@ pub(super) struct SettingsPanel {
     paged: bool,
     /// The workshop was on the screen with the last frame.
     inside: bool,
+    /// Where the bar leads once the workshop is closed.
+    errand: Option<crate::Errand>,
     /// The page of a play was drawn this frame.
     pub launching: bool,
     wizard: Option<setup::Wizard>,
@@ -175,6 +177,7 @@ impl SettingsPanel {
         self.atelier = Default::default();
         self.inside = false;
         self.paged = false;
+        self.errand = None;
         let host = &mut self.host;
         host.now.clone_from(current);
         host.asked.clear();
@@ -211,6 +214,7 @@ impl SettingsPanel {
             self.atelier.begin(behind, screen);
         }
         self.atelier.stops(ctx);
+        self.atelier.top = crate::topbar::taken(ctx);
         let scene = self.atelier.scene(screen);
         // The screen that is tried behaves as if nothing was over it.
         self.open = !scene.live;
@@ -224,6 +228,33 @@ impl SettingsPanel {
     /// A screen of the workshop is being used for real.
     pub(super) fn trying(&self) -> bool {
         self.inside && self.atelier.testing()
+    }
+    /// Whether the bar over the workshop reacts, none without a bar.
+    pub(super) fn under_bar(&self, ctx: &Context) -> Option<bool> {
+        self.atelier
+            .barred()
+            .then(|| !self.atelier.busy(ctx) && !self.host.typing && !ctx.wants_keyboard_input())
+    }
+    /// The bar leads somewhere else: what is not saved is asked about first.
+    pub(super) fn leave_for(&mut self, errand: crate::Errand) {
+        self.errand = Some(errand);
+        self.atelier.leave_for_bar();
+    }
+    /// Once the workshop is closed.
+    pub(super) fn take_errand(&mut self) -> Option<crate::Errand> {
+        if self.inside {
+            None
+        } else {
+            self.errand.take()
+        }
+    }
+    /// What the bar changed stays when the workshop is saved.
+    pub(super) fn hear_bar(&mut self, action: &Action) {
+        match action {
+            Action::Bar(bar) => self.host.now.bar.clone_from(bar),
+            Action::Settings(settings) => self.host.now.offset_ms = settings.offset_ms,
+            _ => {}
+        }
     }
     /// The screen behind, with this part chosen.
     pub(super) fn open_edit(&mut self, slot: Option<ritsu_contracts::interface::Slot>) {
@@ -347,6 +378,9 @@ impl SettingsPanel {
         let time = ctx.input(|i| i.time);
         let saved = done.save.then_some(&self.host.now);
         let saved = saved.and_then(|now| self.keep.save(current, now, time, true, true));
+        if self.errand.is_some() && !self.atelier.asks_or_leaves() && !done.leave {
+            self.errand = None;
+        }
         if done.leave {
             if !done.save {
                 self.host.now.clone_from(current);
@@ -354,7 +388,7 @@ impl SettingsPanel {
             self.atelier.end(&mut self.host);
             self.inside = false;
             // It was opened from the settings: they are still there.
-            self.open = self.paged && !done.other;
+            self.open = self.paged && !done.other && self.errand.is_none();
             if done.other {
                 self.host.asked.push_back(Action::Workshop);
             }

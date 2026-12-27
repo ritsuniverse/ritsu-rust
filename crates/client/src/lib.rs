@@ -164,6 +164,22 @@ pub struct Client {
     guide: guide::Guide,
     /// Chosen in the search, to do with the next frame.
     found: Option<finder::Do>,
+    /// Asked by the bar of a workshop, which closes first.
+    errand: Option<Errand>,
+    /// To do with the next frame, once it is closed.
+    next: Option<Errand>,
+}
+
+/// Where the bar leads from a workshop.
+pub struct Errand {
+    to: topbar::Destination,
+    action: Action,
+}
+impl Errand {
+    /// The other workshop, which knows how to follow this one.
+    pub(crate) fn interface(&self) -> bool {
+        self.to == topbar::Destination::InterfaceEditor
+    }
 }
 
 /// What the wheel changes without Alt.
@@ -411,6 +427,67 @@ impl Client {
         self.go(next, view, action);
     }
 
+    /// The bar over a workshop. What leaves the workshop is not done yet.
+    fn workshop_top(
+        &mut self,
+        ctx: &Context,
+        view: &View<'_>,
+        current: topbar::Destination,
+        enabled: bool,
+    ) -> (Action, Option<Errand>) {
+        use topbar::Destination;
+        let mut action = Action::None;
+        self.observe_music(view);
+        let to = self.top_bar(ctx, view, current, enabled, &mut action);
+        let now = ctx.input(|i| i.time);
+        self.notices.update(now, false, topbar::shows_notices(ctx));
+        self.toasts(ctx, topbar::unit(ctx.screen_rect()), false);
+        if let Some(wait) = self.notices.pause(now) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f32(wait.min(1.)));
+        }
+        let leaves = match to {
+            Destination::None => matches!(action, Action::Local(_) | Action::PlayRow(_)),
+            _ => to != current,
+        };
+        if leaves {
+            (Action::None, Some(Errand { to, action }))
+        } else {
+            (action, None)
+        }
+    }
+    /// The bar over the Skin Workshop, which is drawn before it.
+    pub fn workshop_bar(&mut self, ctx: &Context, view: &View<'_>, enabled: bool) -> Action {
+        let (action, errand) = self.workshop_top(ctx, view, topbar::Destination::Workshop, enabled);
+        match errand {
+            // They open over it.
+            Some(errand) if errand.to == topbar::Destination::Settings => {
+                self.open_settings(view.settings);
+            }
+            errand => self.errand = errand,
+        }
+        action
+    }
+    /// What the workshop has to close for.
+    pub fn take_errand(&mut self) -> Option<Errand> {
+        self.errand.take()
+    }
+    /// The workshop is closed.
+    pub fn arrive(&mut self, errand: Errand) {
+        self.next = Some(errand);
+    }
+    /// Opens the music player of the bar.
+    pub fn show_music(ctx: &Context) {
+        topbar::open(ctx, topbar::Popup::Music);
+    }
+    /// Something of the bar is over the screen.
+    pub fn bar_open(ctx: &Context) -> bool {
+        topbar::is_open(ctx)
+    }
+    /// The same skin as the one in use, without reading it again.
+    pub fn skin_twin(&self, source: Option<&std::path::Path>) -> Option<Gameplay> {
+        self.game.is_of(source).then(|| self.game.twin())
+    }
+
     /// Opens what the bar or the menu asks for.
     fn go(&mut self, next: topbar::Destination, view: &View<'_>, action: &mut Action) {
         use topbar::Destination;
@@ -623,7 +700,20 @@ impl Client {
     }
 
     pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
+        let next = if view.screen == Screen::Select && !self.settings_open() {
+            self.next.take()
+        } else {
+            None
+        };
+        let next = next.map(|errand| {
+            let mut action = errand.action;
+            self.go(errand.to, view, &mut action);
+            action
+        });
         let mut action = self.show_screen(ctx, view);
+        if let Some(next) = next.filter(|next| !matches!(next, Action::None)) {
+            action = next;
+        }
         self.corner(ctx, view, &mut action);
         if matches!(action, Action::None)
             && view.screen == Screen::Select
@@ -741,7 +831,27 @@ impl Client {
         let parts = self.stand_in(ctx, view, &settings, &scene);
         self.settings.scene_drawn(parts);
         debug_assert_eq!(window, ctx.screen_rect());
-        match self.settings_layer(ctx, view, true) {
+        let mut action = if topbar::is_open(ctx) {
+            underlay(ctx, || self.settings_layer(ctx, view, true))
+        } else {
+            self.settings_layer(ctx, view, true)
+        };
+        if let Some(errand) = self.settings.take_errand() {
+            self.arrive(errand);
+        } else if self.settings.interface_open()
+            && let Some(free) = self.settings.under_bar(ctx)
+        {
+            let current = topbar::Destination::InterfaceEditor;
+            let (asked, errand) = self.workshop_top(ctx, view, current, free);
+            if let Some(errand) = errand {
+                self.settings.leave_for(errand);
+            }
+            if matches!(action, Action::None) {
+                self.settings.hear_bar(&asked);
+                action = asked;
+            }
+        }
+        match action {
             Action::None => self.asked.take().unwrap_or(Action::None),
             action => action,
         }
@@ -940,7 +1050,7 @@ pub(crate) fn page<T>(ctx: &Context, draw: impl FnOnce(&mut Ui) -> T) -> egui::I
 /// The clock and the window go on, without a pointer or a key.
 pub(crate) fn without_input(ctx: &Context) -> egui::InputState {
     ctx.input(|i| {
-        egui::InputState::default().begin_pass(
+        let mut empty = egui::InputState::default().begin_pass(
             egui::RawInput {
                 screen_rect: Some(i.screen_rect()),
                 time: Some(i.time),
@@ -951,7 +1061,10 @@ pub(crate) fn without_input(ctx: &Context) -> egui::InputState {
             true,
             i.pixels_per_point(),
             &Default::default(),
-        )
+        );
+        // A new clock counts from the start of the game.
+        (empty.unstable_dt, empty.stable_dt) = (i.unstable_dt, i.stable_dt);
+        empty
     })
 }
 
@@ -1282,6 +1395,29 @@ mod tests {
                     client.data_source.open = false;
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod covered_tests {
+    use super::*;
+
+    #[test]
+    fn what_plays_under_a_guide_keeps_its_speed() {
+        let ctx = Context::default();
+        for frame in 0..4 {
+            let input = egui::RawInput {
+                // The game has been open for a while.
+                time: Some(300. + f64::from(frame) * 0.004),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                ctx.request_repaint();
+                let real = ctx.input(|i| i.stable_dt);
+                let under = underlay(ctx, || ctx.input(|i| i.stable_dt));
+                assert_eq!(under, real);
+            });
         }
     }
 }

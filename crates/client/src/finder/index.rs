@@ -365,14 +365,14 @@ impl Client {
                 "Skin Workshop",
                 drawing::BRUSH,
                 go(To::Workshop),
-                "atelier skins editor",
+                "atelier skins editor hud gameplay",
             ),
             (
                 "go:interface",
                 "Interface Workshop",
                 drawing::WINDOW,
                 go(To::InterfaceEditor),
-                "atelier interface editor hud modifier",
+                "atelier interface editor modifier",
             ),
             (
                 "go:editor",

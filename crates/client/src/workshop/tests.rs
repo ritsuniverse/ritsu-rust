@@ -120,6 +120,13 @@ fn every_category_fits_every_window() {
                     player.panel.category = category;
                     player.rest();
                     let stage = player.stage;
+                    if category == Category::Gameplay {
+                        // With the shape of the window, and its choices under it.
+                        let area = stage.expect("the HUD is always seen").rect;
+                        assert!(area.height() > 0.25 * player.screen.y, "{screen:?} {area}");
+                        assert!(area.width() < player.screen.x);
+                        continue;
+                    }
                     assert_eq!(stage.is_none(), library);
                     if let Some(stage) = stage {
                         assert!(stage.rect.width() > 0.3 * player.screen.x, "{screen:?}");
@@ -212,14 +219,21 @@ fn another_skin_waits_for_the_answer() {
 
 #[test]
 fn the_other_workshop_closes_this_one() {
-    for id in ["bench-tab", "bench-category"] {
-        let mut player = Player::new(None);
-        let id = match id {
-            "bench-tab" => Id::new((id, false)),
-            _ => Id::new((id, tr("skin.hud"))),
-        };
-        assert_eq!(player.click(id), Intent::Close);
-        assert!(player.panel.interface);
+    let mut player = Player::new(None);
+    assert_eq!(player.click(Id::new(("bench-tab", false))), Intent::Close);
+    assert!(player.panel.interface);
+}
+
+#[test]
+fn the_buttons_leave_the_time_line_free() {
+    let mut player = Player::new(None);
+    for screen in [[1024., 768.], [1920., 1080.]] {
+        player.screen = screen.into();
+        player.rest();
+        let u = Grid::new(Rect::from_min_size(pos2(0., 0.), player.screen)).unit;
+        let bottom = player.stage.unwrap().rect.bottom() + 3. * u;
+        let foot = player.ctx.read_response(Id::new("skin-foot").with(0usize));
+        assert!(bottom < foot.unwrap().rect.top(), "{screen:?}");
     }
 }
 
@@ -275,4 +289,69 @@ fn every_file_has_a_name() {
             }
         }
     }
+}
+
+#[test]
+fn the_hud_is_arranged_for_this_skin() {
+    use ritsu_contracts::{
+        interface::Slot,
+        run::{Element, Hud},
+    };
+    let mut player = Player::new(Some("One.osk"));
+    player.category(Category::Gameplay);
+    let area = player.stage.expect("the game").rect;
+    assert!((area.width() / area.height() - 16. / 9.).abs() < 0.01);
+    let slot = Slot::Hud(Hud::Lazer, Element::Combo);
+    let rect = Rect::from_center_size(area.center(), vec2(120., 60.));
+    let seen = crate::arrange::Seen {
+        slot,
+        rect,
+        shown: true,
+    };
+    player.panel.desk.found(vec![seen]);
+    player.rest();
+    player.click(Id::new(("atelier-part", slot)));
+    player.key(Key::ArrowRight);
+    let mut worn = player.settings.clone();
+    worn.set_skin_hud(player.sources.play.clone());
+    assert_eq!(worn.interface.placement(slot).offset, [2., 0.]);
+    // It is a change of the skin like the others.
+    let undo = Event::Key {
+        key: Key::Z,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::COMMAND,
+    };
+    player.frame(vec![undo]);
+    assert_eq!(player.sources.play, None);
+    player.panel.desk.found(vec![seen]);
+    player.rest();
+    player.key(Key::Delete);
+    let own = player.sources.play.clone().expect("the counter is hidden");
+    worn.set_skin_hud(Some(own));
+    assert!(!worn.hud_shows(Hud::Lazer, Element::Combo));
+    player.key(Key::F2);
+    assert_eq!(player.sources.play, None);
+}
+
+#[test]
+fn the_bar_asks_before_it_leads_away_from_changes() {
+    let mut player = Player::new(Some("One.osk"));
+    let home = || crate::Errand {
+        to: crate::topbar::Destination::Home,
+        action: Default::default(),
+    };
+    player.sources.prefer_skin = true;
+    player.rest();
+    player.panel.leave_for(home(), true);
+    player.rest();
+    assert_eq!(player.intent, Intent::None);
+    assert!(!player.panel.at_rest(&player.ctx));
+    assert_eq!(player.key(Key::Escape), Intent::None);
+    assert!(player.panel.errand.is_none(), "it was given up");
+    player.panel.leave_for(home(), false);
+    player.frame(vec![]);
+    assert_eq!(player.intent, Intent::Close);
+    assert!(player.panel.errand.is_some());
 }

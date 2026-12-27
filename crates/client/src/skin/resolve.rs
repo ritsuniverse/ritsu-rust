@@ -24,7 +24,7 @@ pub enum Provider {
     Draft,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Manifest {
     pub provider: Provider,
     pub origin: PathBuf,
@@ -69,7 +69,7 @@ impl Asset {
     }
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct SkinReport {
     pub id: Option<String>,
     pub family: String,

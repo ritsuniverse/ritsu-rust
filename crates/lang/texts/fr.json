@@ -2964,14 +2964,15 @@
     }
   },
   "skin": {
+    "reading": "Lecture de la barre de vie…",
+    "bad_hud": "Cette disposition du gameplay est illisible.",
     "circles": "Cercles",
     "sliders": "Sliders",
     "spinners": "Spinners",
     "cursor": "Curseur",
     "sounds": "Sons",
     "elements": "Éléments",
-    "hud_note": "Le score, le combo et les autres affichages du jeu sont dans l'atelier d'interface.",
-    "hud": "HUD de jeu",
+    "hud": "Gameplay",
     "changes": { "one": "{n} changement", "other": "{n} changements" },
     "from_skin": "Du skin",
     "colours": "Couleurs",
@@ -3116,7 +3117,7 @@
     "scorebar_note": "Son fond est découpé en morceaux que tu peux déplacer un par un.",
     "scorebar_go": "Déplacer ses morceaux",
     "no_bar": "Ce skin n'a pas de fond de barre de vie à découper en morceaux.",
-    "old_hud": "Des affichages du jeu ont été déplacés dans ce skin avant que l'atelier d'interface sache le faire. Ces déplacements s'appliquent toujours.",
+    "old_hud": "Des éléments de jeu ont été déplacés dans ce skin avec une ancienne version. Ces déplacements s’appliquent encore.",
     "old_hud_away": "Oublier ces déplacements",
     "art": {
       "title": "Morceaux de la barre de vie",
@@ -3187,7 +3188,7 @@
     "needs_files": "Seul un skin fait d'images peut être enregistré comme nouveau."
   },
   "atelier": {
-    "note": "Ce sont les réglages que Modifier ouvre sur chaque écran.",
+    "note": "Ce sont les réglages que Modifier ouvre sur chaque écran. Le gameplay est dans l’atelier de skin.",
     "window": "Fenêtre",
     "snap": "Aimant",
     "snap_tip": "Aux bords, aux centres et aux autres éléments. Maintiens Alt pour placer librement.",
@@ -3720,7 +3721,7 @@
       },
       "what": {
         "title": "Quoi changer",
-        "text": "Cercles, sliders, curseur, sons : une chose à la fois.",
+        "text": "Cercles, sliders, curseur, sons, gameplay : une chose à la fois.",
         "go": "Choisis une autre catégorie."
       },
       "change": {
