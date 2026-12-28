@@ -6,6 +6,39 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 
 ## Unreleased
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- **Ritsu for Windows x64** is available as an installer and a portable ZIP. Use the installer for automatic update checks. Windows may show an unknown publisher warning.
+- **Play locally** in osu!, osu!taiko, osu!catch and osu!mania. Keep separate profiles, scores and replays. Ritsu does not import your existing scores.
+- **Song Select** supports local imports and linked osu!lazer and osu!stable libraries. Organize beatmaps in collections or queue them for later.
+- **Updates** appear in the notification bell once the download is verified. Choose **Restart and install** from the main menu when ready. If you used a test build, run the new installer once to switch to the release signing key.
+- For contributors: PowerShell scripts build packages, verify signed update feeds and preview release notes locally.
+
+### Known limitations
+
+- The portable ZIP requires manual updates. Public feed upgrades and replay compatibility with other clients have not been verified.
+- Some beatmap skin features, storyboards and videos are incomplete. Advanced filters can still load all difficulty summaries in large libraries.
+
+## [0.4.10] - 2026-12-28 (local test)
+
+### Added
+
+- **Windows x64 installer** with optional update checks in General. Installed builds look for a signed update feed on GitHub and ask before restarting. This local build trusts a test key. The public installer will need to be installed separately.
+
+### Changed
+
+- **Windows** launches the release client without opening a console window.
+- **Ritsu’s app icon** now appears on the game window and Windows executable, including the DirectX 11 taskbar icon.
+- **Gameplay** prepares slider graphics ahead of time. The frame rate menu offers 60, 144, 240, 1,000, 2,000 and unlimited FPS. The slider still accepts custom limits.
+
+- **Notifications** show one progress card for the ten-million-difficulty trial and for profile PP recalculation. Each card updates at most once per second and shows the result immediately.
+- **Large linked libraries** load faster with parallel metadata parsing, fewer Windows path operations and overlapping cache writes. A local RDC catalogue indexes text and loads linked audio and sample metadata on demand. The first import takes longer and uses extra disk space. Song Select pages title, artist and mapper order in large linked libraries, and looks up text matches and saved references across pages. Advanced filters and other orders can still load all summaries. [Stress checks](docs/status.md).
+- **Song Select testing** on Windows includes an isolated ten-million-difficulty browsing trial. Its Maintenance section can reset the test catalogue and restart the trial. A separate first-run trial builds the simulated library when the player chooses Link in the setup wizard. Both trials require prepared local fixture input.
+- **Startup** is faster with DX11 when the Windows SDK shader compiler is available at build time. Song Select can now load up to three visible thumbnails in parallel. [Local timings](docs/status.md).
+- **Song Select** scrolls more smoothly while star ratings arrive and spends less time sorting large search results. In a local DX11 test with 42,400 simulated difficulties on an RTX 3060 Laptop, the slowest scrolling frame across two passes went from 41.8 to 8.5 ms. See [test conditions](docs/status.md).
+
 ## [0.4.9] - 2026-12-27
 
 ### Added

@@ -2,6 +2,162 @@
 
 > Auteur : codex · 2026-12-20
 
+## 0.5.0 · Windows x64 release preparation
+
+The Windows x64 installer, portable ZIP and full package were built locally. The update catalogue uses the release public key. The installer has no Authenticode signature. The ZIP and full package contain identical client executables. The portable DX11 self-test and replay each scored 1,000,070 with a maximum combo of 20 and no misses. Both signed update tests and 20 targeted desktop tests passed, including the two audio profile tests run separately. No public GitHub feed, other platform or cross-client replay was verified for this release.
+
+## Local Windows upgrade rehearsal
+
+A separate RitsuUpgradeLab installation used the Windows setup for 0.4.10 and a signed test 0.5.0 package served on loopback. The original prompt triggered a Velopack restart. The new running executable matched the full package. Both versions read the same two synthetic Pulse scores (654321 and 456789), replay record, profile, volume, offset, sensitivity and FPS cap. The first launch populated the default Argon skin in settings before the update. The saved settings, history and replay files were unchanged across installation. No public release was used. After this rehearsal, a separate 1000 × 640 preview with a simulated ready event showed the corner card and a single action in the bell. All 15 notification tests passed. A second local installation (RitsuBellLab) used the restart button in the bell after the toast expired. Velopack started a new process running the expected 0.5.0 executable. The active profile, settings saved before restart, both scores and replay were preserved. Nathan confirmed the version displayed.
+
+## 0.4.10 · Local release workflow
+
+The root scripts built Windows x64 and Linux x64 (Ubuntu under WSL) packages with one test public key. Both signed feeds passed the two Rust update tests on their respective platforms. The combined preview listed 18 files including checksums. The offline fixture rejected a modified package, invalid signature, key overwrite and trial draft. The local Windows installer has no Authenticode signature. No production signing, GitHub draft, public upgrade, ARM64 or macOS build was tested in this run.
+
+## 0.4.10 · Windows startup
+
+The Windows release client now uses the GUI subsystem. The x64 Setup, portable and full packages were checked for GUI launchers and client executables. A shell launch opened Ritsu with a temporary profile. Explicit standard error redirection with Start-Process captured the DX11 diagnostic output. Debug builds keep the console.
+
+## 0.4.10 · Desktop icon checks
+
+The local Windows x64 test package contains all seven sizes of the original Ritsu icon in Setup, the launcher and the game executable. The portable client returned both window icon handles in DX11 and Vulkan during 190-frame first-run checks. The Linux x64 AppImage contains the original 256 px PNG at both desktop icon locations and rendered 24 frames in WSL using software Vulkan. No ARM64 or macOS visual checks have been run.
+
+## 0.4.10 in progress · Linked Song Select windows
+
+The standard desktop link uses RDC set windows from 4,096 linked difficulties onwards. Smaller catalogues keep the eager projection. The link worker builds or validates the title directory, artist and mapper ranks and file locator before rating workers run. Up to eight workers decode independent ranges of 32 RDC pages. One ordered consumer combines the ranges, including sets crossing a boundary. The rank and locator files are disposable and bound to the source digest. The locator checks the complete file name after matching its short lookup key.
+
+The carousel keeps a margin of 32 sets on either side and recentres its data window after 12 sets. Selection, saved references and interacted-with slots can keep other rows resident. File keys restore manual collection and playlist members independently of visible page position. Text queries including field terms use the global text index. A local download joins the in-memory order and search after the profile scan. It remains separate from the linked snapshot and is rediscovered on startup. A changed Realm snapshot still requires a rebuild.
+
+The current implementation uses the full projection for smart collections, grouping, reverse order, derived filters and sorts outside title, artist and mapper. This can take substantial time and memory at very large sizes. Only resident difficulties get background ratings while paged. General-purpose library consumers that enumerate the resident slice, such as random selection, can see a subset. Timing checks below use standard Song Select with temporary profiles and simulated rows. They exclude helper startup, validation of a live Realm, artwork, audio, scores and rating workers.
+
+### DX11 measurements
+
+On the RTX 3060 Laptop GPU, three sequential runs per size and variant. Median times in milliseconds and process working set in MiB. A is the eager path. D uses the regular paging implementation. The fixture has 424 repeated source difficulties, distinct synthetic file and set IDs and shared media. Opening starts at executable entry and ends on the frame following the first list draw. The scroll test advances two set heights per frame for 144 frames. The search string was `love`. Each run then opens a one-item manual collection and reveals the queued file. These are scripted interactions.
+
+| Difficulties | Path | Open ms | MiB | Artist / mapper ms | Scroll p50 / p99 ms | Search ms | Collection ms | Queue ms |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42,400 | A | 796 | 144.6 | 27.22 / 26.90 | 1.49 / 2.27 | 5.88 | 3.16 | 18.57 |
+| 42,400 | D | 473 | 77.7 | 5.66 / 5.39 | 1.60 / 7.60 | 7.63 | 1.84 | 5.82 |
+| 424,000 | A | 3110 | 737.1 | 257.08 / 230.00 | 1.39 / 2.23 | 30.83 | 20.56 | 193.29 |
+| 424,000 | D | 511 | 77.8 | 5.88 / 6.59 | 1.56 / 4.92 | 10.93 | 2.13 | 5.86 |
+| 10,000,000 | D | 455 | 77.8 | 5.91 / 6.22 | 1.47 / 4.70 | 83.33 | 2.37 | 5.80 |
+
+A full 10-million-row eager baseline was skipped after the earlier safety stop. D reported 1,600, 16,000 and 377,360 matches. No missing row draws during 1,296 tracked scrolling frames. This does not check frame accuracy with a physical mouse or real thumbnails. Reusing the overlap between windows reduced median scroll p99 from 13.49, 5.42 and 5.31 ms respectively (E) to the D values. Eager scrolling is still smoother when the full data fit. The benchmarks use `--self-test-pages <directory> A|D|E <rows>`.
+
+### Preparing the new indexes from an existing RDC
+
+One run per thread count and size. Times include reading, merging, sorting and publishing both files. All outputs verified byte-for-byte against reference files. Peak RAM here is for the standalone index preparation process. These timings exclude generating the source data.
+
+| Difficulties | 1 worker | 2 workers | 4 workers | 8 workers | 8-worker peak | Extra disk |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42,400 | 139 ms | 48 ms | 37 ms | 34 ms | 14 MiB | 1.08 MB |
+| 424,000 | 666 ms | 463 ms | 330 ms | 295 ms | 41 MiB | 10.79 MB |
+| 10,000,000 | 17.65 s | 10.64 s | 7.39 s | 6.86 s | 617 MiB | 254.47 MB |
+
+### Interactive trial
+
+On Windows, `--first-run-10m` opens the first-run wizard with a new temporary profile and no generated catalogue. Choosing Link on the lazer step starts the simulated build using only `Ritsu-10M/base` beside the executable. The selected path is for display only. The wizard stays open on completion. Every launch starts fresh. This is a browsing trial with no playable maps. The additional `--verify` flag sends the link action programmatically after the first frame and checks the resulting row count.
+
+On Windows, `--try-pages` uses a temporary profile and a private helper response in `Ritsu-10M/base` next to the executable. It supports browsing, scrolling, text filters and the three static orders. There is no playable audio or chart data. The trial's Maintenance confirmation clears only the three generated test cache files and launches a fresh process. Resetting includes generating 10 million rows and building the indexes. One notification tracks rows generated, scanned, grouped into ranks and written to the locator, weighting each pass equally. The percentage measures work rather than elapsed time. It stays below 100% until Song Select paints the selection. This does not reproduce an actual Realm scan, first-run wizard or cold Windows disk cache.
+
+On this machine the manual launcher with automated exit after the first selection draw (`--try-pages --verify`) took 33.559 s from scratch including the fixture generator, with 9.160 s spent preparing indexes while the menu was running. Subsequent processes took 472 and 467 ms. The generated test files occupy about 4.10 GB. The launcher leaves the prepared files available for hands-on testing.
+
+## 0.4.10 earlier experiment · Song Select windows in the Windows desktop client
+
+This local benchmark uses the actual client, carousel and DX11 presentation with a temporary profile. At this stage the linked library still followed the complete projection path below. The experiment controls selection directly. It does not replace live queue, rating, collection or filter behavior. No helper enumeration, cache validation against a live folder, cover loading, audio preview or background ratings are included in these timings.
+
+The fixture repeats 424 source difficulties with distinct synthetic file and set IDs. It shares media records. The test reuses RDCcat02 pages and their integrity checks, title order, and existing lazy media lookup. The rank file maps each set to its source ordinals and adds two 32-bit set positions per set for artist and mapper. The displayed window holds up to 24 adjacent sets on each side. The existing rating caches remain separate and unchanged.
+
+On Windows, use an isolated directory containing only a local helper response named `base`. Keep that directory private. Run `ritsu-desktop --self-test-pages <directory> fixture`, then replace `fixture` with `build`, then with `A 42400`, `B 42400` or `C 42400`. Other supported sizes are 424000 and 10000000. Use a fresh directory for each fixture. A projects the full library and has a one-million-row safety stop. B uses the title directory, recomputing artist and mapper order by scanning the source. C reads those orders from the prepared directory. B and C use the same physical rank file. B ignores the saved sort positions. Each run selects the start, middle, end and start again, then orders by artist and mapper. Time runs sequentially. Opening is from entry to the next frame after the first Song Select draw. RAM is the process working set in MiB at that point. Jump and sort times include the frame boundary. Windows file caches can be warm.
+
+Medians of three sequential runs on the RTX 3060 Laptop GPU on 28 December 2026. All 144 sampled frames reported an active selection screen with the selected row in the carousel draw pass. This does not measure continuous wheel scrolling or confirm pixel alignment at extreme offsets.
+
+| Rows | Variant | Open ms | RAM MiB | Middle / end ms | Artist / mapper ms | Peak MiB through sorts |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: |
+| 42,400 | A | 742.64 | 143.93 | 22.33 / 19.80 | 25.50 / 27.42 | 155.63 |
+| 42,400 | B | 502.32 | 77.87 | 6.96 / 5.33 | 69.90 / 77.07 | 89.65 |
+| 42,400 | C | 472.65 | 77.77 | 7.46 / 5.27 | 4.40 / 3.78 | 89.56 |
+| 424,000 | A | 3106.75 | 737.24 | 197.59 / 202.29 | 217.97 / 258.65 | 812.13 |
+| 424,000 | B | 464.62 | 77.77 | 6.42 / 7.07 | 710.35 / 754.12 | 103.89 |
+| 424,000 | C | 487.87 | 77.57 | 6.50 / 6.57 | 4.42 / 3.48 | 89.32 |
+| 10,000,000 | B | 437.12 | 77.52 | 20.50 / 5.22 | 18458.92 / 18205.17 | 466.67 |
+| 10,000,000 | C | 461.15 | 77.85 | 6.34 / 5.39 | 3.82 / 3.29 | 89.55 |
+
+At 10 million, A stopped during projection after 1,000,064 rows, 5213 ms and 1243 MiB. No full baseline is available. Building the rank files once from existing RDC data took 85, 824 and 17,954 ms respectively. File sizes were 0.30, 2.95 and 69.58 MB. The 10-million fixture contained 1,816,041 sets. Index construction still needs a background or incremental path. The current rank file is specific to an immutable test directory. A live implementation must bind ranks to the validated source digest, keep persistent selections independent of window indices and reconcile filtered results, queues, profiles and dynamic ratings. No change to production selection or scores is implied.
+
+## 0.4.10 earlier measurements · Paged RDC catalogue and search
+
+The linked standard library now keeps a disposable RDCcat02 file alongside the last good JSONL snapshot. It uses a separate schema from rating caches. The helper stream is compared with the previous snapshot in bounded buffers. Changed input or a missing index triggers a rebuild. A source digest binds pages to the helper output. The reader verifies checksums on access. Failed index creation can fall back to the original parser. The client keeps up to 32 decoded media records per linked store. The songs, scores and source folder remain untouched.
+
+RDC pages contain 128 rows. At this stage Song Select projected **every summary** into memory to preserve global row numbers, queue keys, grouping, filters and dynamic sort order. Only audio, hits and samples are fetched on demand. A positive text term can narrow candidates via indexed byte trigrams on titles, artists, mappers and versions. Live tags and local additions remain searchable. The existing matcher handles final validation, short or broad queries, alternatives and custom filters. UI queries can still request all matches.
+
+### Full Windows DX11 startup
+
+Same release setup as the previous stress check below. The helper read 424 real maps, then a simulated response from disk fed the client. Warm runs compared that stream with the previous snapshot using local files. Timed from Rust main to the frame after catalogue adoption, excluding fixture generation and process creation. Each build used one fresh trial and three subsequent launches with a matching index. Peak working set includes the first 250 ms after adoption. Previous numbers are historical on the same laptop.
+
+| Difficulties | Previous readiness / peak | New first import / peak | Reopen median / peak | Reopen range |
+| --- | --- | --- | --- | --- |
+| 42,400 | 1,034 ms / 364 MiB | 1,444 ms / 309 MiB | 833 ms / 161 MiB | 750–906 ms |
+| 424,000 | 5.12 s / 2,914 MiB | 11.43 s / 2,374 MiB | 2.93 s / 610 MiB | 2.87–3.07 s |
+
+The extra RDC file used 81.4 and 814.3 MB respectively. The 424,000-row UI still stalled for a median worst frame of 424 ms at adoption. A full 10-million-row client launch was not attempted.
+
+### Isolated storage comparison
+
+A different fixture used 42,400 distinct text tuples derived from 424 real rows with numbered title variants. Each tuple occupied a contiguous run of unique numeric IDs in sorted order. Both engines returned the same counts and ID sums on the sampled queries. The Rust RDC example and Python SQLite FTS5 trigram reference ran in separate processes, seven warm-cache reads per size. Open includes fetching the first 100 rows. RAM is the median increase in process peak working set from just before opening through that page. Runtime, API and allocation differences matter at this scale. Builds used one pass with pre-sorted input and exclude the game, scores, real media and source enumeration.
+
+| Rows | Open ms RDC / SQLite | Extra MiB RDC / SQLite | Build seconds RDC / SQLite | Build extra MiB RDC / SQLite | “love” first 100 IDs ms RDC / SQLite |
+| --- | --- | --- | --- | --- | --- |
+| 42,400 | 0.37 / 1.02 | 0.23 / 0.71 | 0.190 / 2.458 | 41.5 / 17.6 | 0.534 / 0.900 |
+| 424,000 | 0.33 / 1.01 | 0.23 / 0.75 | 0.302 / 2.392 | 41.6 / 18.0 | 0.072 / 0.369 |
+| 10,000,000 | 0.28 / 0.98 | 0.26 / 0.75 | 1.432 / 11.920 | 43.2 / 18.3 | 0.023 / 0.305 |
+
+The 10-million-row synthetic indexes occupied 173.4 and 298.2 MiB. This fixture has 42,400 unique text tuples, not 10 million unique strings. With the original 424 tuples the successive RDC changes reduced 10-million-row opening from 20.28 to 1.62 ms (direct page addressing), then 0.30 ms (deferred text and posting reads). Limiting reads once the leading results were guaranteed reduced “love” on the more varied fixture from 15.86 to 0.023 ms. That early stop only applies when callers request a limited result.
+
+### Secondary sort experiment outside the game
+
+Synthetic star values in hundredths, (row × 7919) modulo 1201. First 100 IDs only. Rust used a compact u16 column, a top-k selection and a separate sorted u32 position file. SQLite used a table scan then a covering index. Median unindexed reads over three runs, indexed reads over seven. One build per size. No PP or difficulty calculation. The game has no persistent secondary order yet.
+
+| Rows | Unindexed ms binary / SQL | Build ms binary / SQL | Indexed ms binary / SQL |
+| --- | --- | --- | --- |
+| 42,400 | 0.20 / 4.34 | 2.37 / 20.61 | 0.030 / 0.440 |
+| 424,000 | 2.40 / 38.18 | 19.88 / 218.96 | 0.034 / 0.433 |
+| 10,000,000 | 60.87 / 750.38 | 471.71 / 6,158.12 | 0.031 / 0.416 |
+
+## 0.4.10 in progress · Earlier catalogue stress checks
+
+Local Windows DX11 release, RTX 3060 Laptop, one run at a time. Temporary instrumentation in fresh profiles timed Rust main through the frame following catalogue adoption. The normal helper read 424 actual difficulties, then a local JSONL file simulated a larger response with distinct hashes and set IDs, repeated metadata and shared media. This includes reading the extra file, parsing, sorting, writing a snapshot, indexing and drawing. It excludes process startup and generating the fixture. The helper itself did not enumerate millions of objects. Windows caches were left intact.
+
+| Simulated difficulties | Before | After | First menu after changes | Peak resident memory before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 42,400 | 1,984 ms (3) | 1,034 ms (8) | 593 ms | 365 → 364 MiB |
+| 424,000 | 37.66 s (1) | 5.12 s (3) | 616 ms | 2,931 → 2,914 MiB |
+
+Medians with launch counts in parentheses. Only three of the eight final 42,400 runs reached catalogue readiness in under one second. The worst was 1,262 ms. The median longest frame after first presentation fell from 214 to 50 ms at 42,400 and from 2,008 to 431 ms at 424,000.
+
+- At 42,400, short-circuiting known linked queue keys reduced queue work from 194 to 25 ms. Up to four ordered JSON chunks reduced parsing from 377 to 150 ms. Appending validated hex components directly to canonical Windows paths reduced the asset construction phase from 715 to 122 ms. The phases have separate medians across 3, 6, 6 and 11 launches at the respective steps. Path and vector capacity changes alone were discarded.
+- Preparing the temporary snapshot during validation reduced the 424,000 median from 6.34 to 5.12 s over three launches each. The last good snapshot is replaced only after successful validation.
+- Six synthetic 6,000 × 4,000 RGB images through the thumbnail worker in isolation, three passes per setting. JPEG with three, two or one concurrent decodes took 241, 304 or 517 ms at 218, 149 or 80 MiB peak process working set. PNG took 442, 603 or 1,075 ms at 216, 147 or 79 MiB. Kept three for speed. These peaks exclude the game window and GPU memory.
+- A separate Rust throughput check processed 10,000,000 distinct map hashes in 236 batches of up to 42,400, sorting each batch independently and releasing it. One pass took 86.76 s at 377 MiB peak. This does not measure a full client launch or global sorting.
+- A disposable SQLite prototype stored 10,000,000 simplified rows and a sorted position index on disk. Building it took 24.56 s and 1,130 MiB of disk. With Windows caches warm, opening the database and fetching the first 100 rows took a median 0.58 ms over seven attempts. Seeking to the middle or end took 0.27 ms. A full substring scan for “anime” with no matches took 1.90 s. These are storage queries only. Paging and indexed search remain future work.
+
+## 0.4.10 in progress · Startup, covers and screen transitions
+
+Local release build on Windows, DX11, RTX 3060 Laptop, 1920 × 1080, unlimited, VSync off. One process at a time with a disposable profile and a read-only link to 424 actual difficulties. Each launch started in Rust main, skipped onboarding and used the normal presentation loop. Windows file caches were left intact. Process creation and DLL loading precede the timer. The screen checks requested each view directly and timed the next frame after presentation. Intentional animation durations and physical input latency are outside these measurements.
+
+- Visible thumbnails, median time until every requested row had a cover, with one, two and three decoders respectively (3, 3 and 5 runs). First list 248.9 → 149.4 → 127.2 ms. Two jumps in the list 159.1 → 88.4 → 66.2 ms and 104.1 → 71.9 → 52.8 ms. The queue stays bounded and the cache still accepts at most three results per frame. Parallel decoding can increase peak RAM use.
+- With three decoders, three launches per variant in the shader comparison. Compiling the DX11 slider shader at build time changed median first presentation from 734.2 to 534.4 ms and catalogue readiness from 734.2 to 541.1 ms. The device creation time varied. Excluding that step, the rest of DX11 setup took 186.9 → 21.7 ms. The 3,028 bytes produced by fxc matched the original D3DCompile output locally. Builds without fxc compile the source at startup.
+- With both changes, the slowest of three runs reached the menu at 617.4 ms and catalogue readiness at 624.4 ms. Median first frame after switching to Song Select 15.2 ms, Library 9.3 ms, Profile 7.3 ms, settings 18.5 ms. The longest observed frame during these switches was 18.55 ms. Returning to Song Select took 2.6–4.0 ms across the three route medians.
+- Rejected preloading the selected background while the menu buttons were visible. Across three more runs it brought the background forward from 29.5 to 17.0 ms but the first Song Select frame went from 15.2 to 17.0 ms and the median worst menu frame from 3.0 to 6.9 ms.
+
+## 0.4.10 in progress · Song Select
+
+Local release build, Windows DX11, RTX 3060 Laptop, 1920 × 1080, unlimited frame rate, VSync off. The Song Select check repeated 424 local difficulties 100 times in memory, with distinct IDs but shared artwork. Two passes per variant, one process at a time. Temporary instrumentation timed the interval between consecutive frame starts, including rendering and presentation. The measurements exclude startup, reading the library and generating the fixture.
+
+- With ratings updating, 400 scrolling frames per pass at 68 logical pixels per frame, reversing after 200 frames. The median changed from 3.09 to 3.26 ms, p99 from 26.41 to 7.36 ms and the maximum from 41.79 to 8.52 ms. Nine frames exceeded 16.67 ms before and none after.
+- For comparable queries, ratings were calculated once per original difficulty before duplication (423 rated). Each pass cycled five times through the same inputs, one change every four frames. The median changed frame went from 18.34 to 12.03 ms for typing “anime” one letter at a time, 28.56 to 17.31 ms for stars above 4 with and without a BPM threshold of 150, and 11.56 to 8.07 ms for the 3.5–6.5 and 4.5–6.5 star ranges.
+- Sorting by difficulty went from 38.49 to 23.73 ms. Grouping by artist went from 39.90 to 24.46 ms and grouping by difficulty from 52.79 to 16.96 ms. These are medians, not upper bounds. The check changed the query and filter state directly before the UI frame and did not time physical keyboard input.
+
 ## 0.4.9 · Lisibilité, onze langues, premier lancement, retours
 
 Validé par Nathan en jeu le 27 décembre 2026, d’autres retours d’interface restant possibles.

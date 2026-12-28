@@ -1,8 +1,22 @@
 # Ritsu Rust
 
-Version 0.4.9. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+Version 0.5.0 pour Windows x64. Utilise l’installateur pour les mises à jour automatiques ou le ZIP pour une installation portable. Windows peut indiquer un éditeur inconnu. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
 
-Prototype desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
+Client desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
+
+## Releases locales
+
+Dans PowerShell 7 depuis la racine du dépôt, choisir les plateformes à compiler. Par défaut, le script prépare Windows x64 et Linux x64 via WSL.
+
+```powershell
+./Package.ps1 -Plan
+./Package.ps1 -Platforms win-x64,linux-x64
+./Package.ps1 -SkipPublish
+```
+
+Pour Windows seul, utiliser `./Package.ps1 -Platforms win-x64`. Le résultat est dans `artifacts/trial-X.Y.Z/`. L’option `-SkipPublish` vérifie les paquets signés existants sans les reconstruire. Pour un nouvel essai, choisir un autre dossier avec `-ReleaseDirectory`.
+
+Le [guide de release](artifacts/README.md) détaille les commandes séparées `Build-Release.ps1`, `Sign-Release.ps1` et `Publish-Release.ps1`. Par défaut, cette dernière affiche un aperçu local.
 
 ## De la map aux résultats
 
@@ -409,7 +423,7 @@ Le panneau suit les groupes You, Game, Look & sound et System. **Library** perme
 - **Input → Key debounce** permet de filtrer les nouveaux appuis trop proches du dernier relâchement de la même touche (1 à 50 ms, désactivé par défaut). Le filtre peut aussi écarter des frappes rapides légitimes. Les clics souris et la lecture des replays existants restent indépendants.
 - **Screens → Gameplay HUD** affiche ou masque les indicateurs de jeu. Dans **Game modes**, choisir les animations de jugement et la bordure du terrain.
 - **Graphics → Renderer** propose Automatic, Vulkan et DirectX 12 avec wgpu sous Windows. **DirectX 11 (native · experimental)** est un moteur indépendant sur Windows MSVC. Appliquer et redémarrer. En cas de problème, définir `$env:RITSU_RENDERER='auto'` dans PowerShell puis lancer le client depuis cette console et rétablir Automatic. La variable force le choix au démarrage sans modifier le profil.
-- **Graphics** propose plein écran et limite de 30 à 1 000 FPS ou illimitée. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows. Le limiteur vise une période moyenne. Il compense les petits retards sur les images suivantes, avec une réduction maximale de 12,5 % de la période par intervalle. Il abandonne le rattrapage si un intervalle atteint deux périodes. Un intervalle isolé peut donc être plus court que la période visée. À 1 000 FPS sans VSync, **Precise 1000 FPS limiter** réserve jusqu’à 600 µs à la fin de chaque image en partie pour une attente active au lieu de 300 µs. Désactivé par défaut, il peut améliorer la régularité au prix de davantage de temps CPU et de chaleur. Le mode illimité reste inchangé.
+- **Graphics** propose plein écran et limites de 60, 144, 240, 1 000 ou 2 000 FPS, ou le mode illimité. Le curseur permet de choisir toute valeur de 30 à 2 000 FPS. La synchronisation verticale s’applique au redémarrage. La cadence réelle dépend du GPU et de Windows. Le limiteur vise une période moyenne. Il compense les petits retards sur les images suivantes, avec une réduction maximale de 12,5 % de la période par intervalle. Il abandonne le rattrapage si un intervalle atteint deux périodes. Un intervalle isolé peut donc être plus court que la période visée. À 1 000 FPS sans VSync, **Precise 1000 FPS limiter** réserve jusqu’à 600 µs à la fin de chaque image en partie pour une attente active au lieu de 300 µs. Désactivé par défaut, il peut améliorer la régularité au prix de davantage de temps CPU et de chaleur. Le mode illimité reste inchangé.
 
 ### Mesurer les performances
 
@@ -568,3 +582,22 @@ Icônes des mods : osu-resources, ppy, sous CC BY-NC 4.0, et dessins du client C
 Icônes : tracés de [Lucide](crates/framework/assets/Lucide-ISC.txt) 0.468, licence ISC, remplis et adaptés pour Ritsu.
 
 Références de conception et règles issues du travail de ppy, osu!framework, du fork Torii et de Ritsu. Voir [la licence de la référence](docs/LICENCE-ppy.txt). Le morceau de démonstration et ses sons sont générés localement. Les dépendances et leurs versions sont répertoriées dans Cargo.lock. Vérifier les licences et mentions de chaque dépendance avant toute distribution publique.
+
+
+## Paquets locaux
+
+[Préparation locale par système et architecture](docs/local-packages.md). Les paquets de test ne sont pas destinés à la diffusion publique.
+
+## Installation et mises à jour Windows x64
+
+L’installateur Velopack place Ritsu dans le compte Windows courant. Il utilise un identifiant distinct du client C# et conserve les données du client Rust dans leur emplacement habituel. Le ZIP de `tools/package-windows.ps1` reste portable et se met à jour manuellement.
+
+Avec l’installateur, **Réglages → Général** permet de désactiver la recherche automatique ou de lancer une vérification. La recherche automatique démarre au menu principal puis peut se répéter après 15 minutes quand tu y reviens ou y restes. Le jeu télécharge en arrière-plan le paquet complet depuis les [releases publiques](https://github.com/ritsuniverse/ritsu-rust/releases). Sans réseau, tu peux continuer à jouer. Une recherche manuelle signale les erreurs, y compris si aucun flux n’est publié.
+
+Une fois le téléchargement vérifié, une notification apparaît dans le coin du menu principal. Fermer cette carte la laisse dans la cloche. Depuis le menu principal, son bouton **Redémarrer et installer** ferme le jeu et demande à Velopack de le relancer après installation. Supprimer la notification de la cloche reporte la proposition au prochain lancement ou à une vérification manuelle.
+
+### Préparer une version
+
+Suivre le [guide des commandes de release](artifacts/README.md) pour préparer les clés, compiler, signer et vérifier les paquets. Les [prérequis par plateforme](docs/local-packages.md) détaillent aussi les essais isolés.
+
+Avant diffusion, tester la mise à niveau et le redémarrage sur un profil Windows jetable. Le test Rust ignoré par défaut `signed_release` vérifie hors ligne le catalogue, le refus d’une modification et le transfert Velopack dans un dossier temporaire. Pour l’exécuter, définir `RITSU_TEST_RELEASE` sur le dossier produit et `RITSU_UPDATE_PUBLIC_HEX` sur la clé publique RSA PKCS#1 DER en hexadécimal, puis lancer `cargo test --release --locked -p ritsu-desktop signed_release -- --ignored`.

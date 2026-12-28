@@ -2,7 +2,7 @@
 
 Where the Rust client stands and what comes next. What each version brought is in the [changelog](CHANGELOG.md). Checks and known limits are in [docs/status.md](docs/status.md).
 
-The current version is **0.4.9**. The first public release will be **0.5.0**. Each step below raises the last number.
+**0.5.0** is prepared for Windows x64 only. Publication is pending.
 
 This is a separate client from the C# one, with its own versions and its own repository. Ideas that began there are listed here in the form they should take in this client.
 
@@ -26,7 +26,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 - **Anonymous Twitch requests**, off by default.
 - **Skin Workshop, Interface Workshop and standard editor**, in the new look, and Ritsu, Lazer and Stable as three looks over the same game.
 
-## Before 0.5.0
+## Preparation history
 
 | Version | Step | State |
 | --- | --- | --- |
@@ -35,20 +35,19 @@ This is a separate client from the C# one, with its own versions and its own rep
 | 0.4.7 | Skin Workshop, Interface Workshop, editor, HUD layouts, and Edit with its guide | Approved by Nathan on 2026-12-27 |
 | 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Approved by Nathan on 2026-12-27 |
 | 0.4.9 | Accessibility, eleven languages, a new first launch, the feedback of Nathan on every screen | Approved by Nathan on 2026-12-27 |
-| 0.4.10 | Optimisation of the framework and of the play itself: frame rate, input latency, memory and stability, also on a modest computer. Separate from the interface work, done by Nathan with Codex | Planned |
-| 0.5.0 | Complete check in game by Nathan, installer and first public release | Planned |
+| 0.4.10 | Optimisation of the framework, gameplay and Song Select, including frame rate, input latency, memory and stability on modest hardware | Local testing. Startup tested with up to 424,000 simulated difficulties on one laptop. RDC media paging and indexed search in progress. Standard linked Song Select pages static orders and text search. DX11 tested with 10 million simulated difficulties. Dynamic orders and advanced filters can still require the full projection |
+| 0.5.0 | Windows x64 installer and portable ZIP | Local release preparation |
 
-Also expected by 0.5.0:
+Remaining work and acceptance checks:
 
 - A new look for the leaderboard during play. Its three modes and **Tab** already work.
 - Beatmap skins, storyboards and videos, looping slider sounds and the skin options that are still missing.
 - The options listed under **Still to come** in Settings, either finished or removed.
 - A complete play in each mode, profiles after a restart, and replays exchanged with other clients, following [the local acceptance list](docs/audit-mvp-316.md).
 
-### To decide before the release
+### Distribution
 
-- **Where it is published.** `v0.5.0` goes in this repository, `ritsuniverse/ritsu-rust`, which is private for now. Players can only download the game and its updates once the releases are public.
-- **Installer and updates.** A Windows x64 installer with signed updates is being prepared. Its address still points to the repository of the C# client. Production signing, an upgrade from the public feed and recovery after an interruption remain to be checked. The portable archive stays available.
+The [release workflow](artifacts/README.md) targets Windows x64 for 0.5.0. Update feeds are signed separately from the executable. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
 
 ## After 0.5.0
 
@@ -93,7 +92,7 @@ In no fixed order.
 
 - **Performance.** Frame times, latency, memory and search delay on the same beatmaps and skins from one version to the next. Compare two recordings and mark the spikes.
 - **tosu.** A Ritsu adaptation for stream counters, with its own protocol and checks.
-- **Linux and macOS.** Not started.
+- **Linux and macOS.** Local packaging experiments only. Native acceptance and release signing remain pending.
 
 ## Reference
 
