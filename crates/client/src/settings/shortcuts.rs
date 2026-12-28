@@ -86,6 +86,9 @@ Decrease, "LAUNCH", "Decrease value", 4, ArrowLeft, 0;
 Increase, "LAUNCH", "Increase value", 4, ArrowRight, 0;
 Pause, "GAMEPLAY", "Pause / resume", 40, Escape, 0;
 Retry, "GAMEPLAY", "Retry", 40, R, 0;
+PreviousSkinAlt, "GAMEPLAY", "Previous skin (alternate)", 168, E, 1;
+RandomSkinAlt, "GAMEPLAY", "Random skin (alternate)", 168, R, 1;
+NextSkinAlt, "GAMEPLAY", "Next skin (alternate)", 168, T, 1;
 Leaderboard, "GAMEPLAY", "Show or hide the leaderboard", 8, Tab, 0;
 Above, "PAUSE MENU", "Previous", 32, ArrowUp, 0;
 Below, "PAUSE MENU", "Next", 32, ArrowDown, 0;
@@ -222,6 +225,9 @@ impl Command {
                 | Self::PreviousSkin
                 | Self::RandomSkin
                 | Self::NextSkin
+                | Self::PreviousSkinAlt
+                | Self::RandomSkinAlt
+                | Self::NextSkinAlt
                 | Self::VolumeUp
                 | Self::VolumeDown
                 | Self::Mute

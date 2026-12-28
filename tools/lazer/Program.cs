@@ -20,11 +20,13 @@ internal static class LazerCatalog
             [_, "--catch"] => "fruits",
             [_, "--mania"] => "mania",
             [_, "--skins"] => "skins",
+            [_, "--settings"] => "settings",
+            [_, "--collections"] => "collections",
             _ => null,
         };
         if (mode == null)
         {
-            Console.Error.WriteLine("Usage: Ritsu.Lazer.exe <osu!lazer data directory> [--taiko|--catch|--mania|--skins]");
+            Console.Error.WriteLine("Usage: Ritsu.Lazer.exe <osu!lazer data directory> [--taiko|--catch|--mania|--skins|--settings|--collections]");
             return 2;
         }
 
@@ -49,6 +51,17 @@ internal static class LazerCatalog
             if (mode == "skins")
             {
                 WriteSkins(realm);
+                return 0;
+            }
+
+            if (mode == "settings")
+            {
+                WriteSettings(realm);
+                return 0;
+            }
+            if (mode == "collections")
+            {
+                WriteCollections(realm);
                 return 0;
             }
 
@@ -120,6 +133,55 @@ internal static class LazerCatalog
             var files = Files(skin);
             if (files.Count > 0)
                 Console.WriteLine(JsonSerializer.Serialize(new { id = fields.Get<Guid>("ID"), name = fields.Get<string>("Name"), files }));
+        }
+    }
+
+    // The keys of the rulesets and their settings. The shortcuts of the client
+    // have no ruleset, and are left out.
+    private static void WriteSettings(Realm realm)
+    {
+        if (realm.Schema.Any(s => s.Name == "KeyBinding"))
+        {
+            foreach (IRealmObjectBase binding in realm.DynamicApi.All("KeyBinding"))
+            {
+                var fields = binding.DynamicApi;
+                var ruleset = fields.Get<string?>("RulesetName");
+                if (!string.IsNullOrEmpty(ruleset))
+                    Console.WriteLine(JsonSerializer.Serialize(new { ruleset, variant = fields.Get<int?>("Variant") ?? 0, action = fields.Get<int>("Action"), keys = fields.Get<string>("KeyCombination") }));
+            }
+        }
+        if (realm.Schema.Any(s => s.Name == "RulesetSetting"))
+        {
+            foreach (IRealmObjectBase setting in realm.DynamicApi.All("RulesetSetting"))
+            {
+                var fields = setting.DynamicApi;
+                Console.WriteLine(JsonSerializer.Serialize(new { ruleset = fields.Get<string>("RulesetName"), key = fields.Get<string>("Key"), value = fields.Get<string>("Value") }));
+            }
+        }
+    }
+
+    // Collections name their beatmaps by MD5, and the file store by SHA-256.
+    private static void WriteCollections(Realm realm)
+    {
+        if (realm.Schema.Any(s => s.Name == "BeatmapCollection"))
+        {
+            foreach (IRealmObjectBase collection in realm.DynamicApi.All("BeatmapCollection"))
+            {
+                var fields = collection.DynamicApi;
+                Console.WriteLine(JsonSerializer.Serialize(new { id = fields.Get<Guid>("ID"), name = fields.Get<string>("Name"), hashes = fields.GetList<string>("BeatmapMD5Hashes").ToArray() }));
+            }
+        }
+        foreach (IRealmObjectBase set in realm.DynamicApi.All("BeatmapSet"))
+        {
+            if (set.DynamicApi.Get<bool>("DeletePending"))
+                continue;
+            foreach (var beatmap in set.DynamicApi.GetList<IRealmObjectBase>("Beatmaps"))
+            {
+                var file = ValidHash(beatmap.DynamicApi.Get<string>("Hash"));
+                var md5 = beatmap.DynamicApi.Get<string>("MD5Hash");
+                if (file != null && !string.IsNullOrEmpty(md5) && !beatmap.DynamicApi.Get<bool>("Hidden"))
+                    Console.WriteLine(JsonSerializer.Serialize(new { md5, file }));
+            }
         }
     }
 

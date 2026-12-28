@@ -2,6 +2,7 @@ pub mod advanced;
 pub mod automation;
 pub mod catalogue;
 pub mod challenges;
+pub mod clients;
 pub mod collections;
 pub mod guide;
 pub mod home;
@@ -281,6 +282,8 @@ pub enum Action {
     /// Another folder for the beatmaps, of any kind.
     AddSource(PathBuf),
     RemoveSource(PathBuf),
+    /// The settings and the collections of another client.
+    Client(clients::Ask),
     Skin(Option<PathBuf>),
     RenameSkin(String),
     CheckUpdates,

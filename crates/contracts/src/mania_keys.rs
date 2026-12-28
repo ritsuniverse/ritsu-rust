@@ -57,6 +57,15 @@ impl ManiaKeys {
             .map_or(DEFAULTS[n - 1], Vec::as_slice)
     }
 
+    /// The whole layout at once, so that two keys can change places.
+    pub fn set(&mut self, keys: Vec<u16>) -> bool {
+        let valid = Self::valid(&keys);
+        if valid {
+            self.0.insert(keys.len() as u8, keys);
+        }
+        valid
+    }
+
     pub fn bind(&mut self, count: u8, column: usize, code: u16) -> bool {
         let mut keys = self.keys(count).to_vec();
         let Some(key) = keys.get_mut(column) else {

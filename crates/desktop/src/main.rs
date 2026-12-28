@@ -12,6 +12,7 @@ mod catalogue;
 mod catch;
 mod catch_maps;
 mod catch_scores;
+mod clients;
 mod collections;
 mod commands;
 mod comparison;
@@ -459,6 +460,7 @@ impl App {
                     self.ui.collection_result(result);
                 }
             }
+            Action::Client(ask) => self.client_command(ask, audio)?,
             Action::Queue(cmd) => {
                 if let Err(message) = self.queue_command(cmd, audio) {
                     self.ui.queue_message(message);
@@ -668,6 +670,7 @@ impl App {
                         .settings_message("Select a skin and wait for any active transfer".into());
                 }
             }
+            Action::Skin(path) if self.in_play() => self.skin_in_play(path),
             Action::Skin(path) => {
                 self.skins_ready = false;
                 let visuals = match workshop::saved_visuals(&self.lib.dir, path.as_deref()) {
