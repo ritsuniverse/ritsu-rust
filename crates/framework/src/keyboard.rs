@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn keys_egui_does_not_know_reach_it_once() {
         let shift = spare_key(160).unwrap();
-        let mut frame = |heard: &[(Key, bool)], focused| {
+        let frame = |heard: &[(Key, bool)], focused| {
             HEARD.with_borrow_mut(|all| all.extend(heard));
             let mut input = egui::RawInput {
                 events: vec![egui::Event::Text("a".into())],

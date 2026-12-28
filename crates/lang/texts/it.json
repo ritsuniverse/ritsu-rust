@@ -3774,7 +3774,7 @@
     "same": "Le tue impostazioni coincidono già.",
     "taken": {"one": "{n} impostazione importata", "other": "{n} impostazioni importate"},
     "no_collections": "Non ci sono nuove collezioni da importare.",
-    "made": {"one": "{n} collezione creata", "other": "{n} collezioni create"},
+    "made": {"one": "{n} collezione importata", "other": "{n} collezioni importate"},
     "maps": {"one": "{n} difficoltà", "other": "{n} difficoltà"},
     "missing": {"one": "Manca {n} difficoltà", "other": "Mancano {n} difficoltà"},
     "empty": "Nessun client trovato in questa cartella.",

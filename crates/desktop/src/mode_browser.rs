@@ -529,6 +529,7 @@ impl App {
             | Action::ImportOsz(_)
             | Action::Twitch(_)
             | Action::Settings(_)
+            | Action::Client(_)
             | Action::Skin(_)
             | Action::Local(_)
             | Action::Precalc(_)

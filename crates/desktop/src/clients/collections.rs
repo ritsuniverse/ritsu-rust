@@ -1,5 +1,4 @@
 //! Read another client's collections without changing its files.
-#![cfg_attr(not(test), allow(dead_code))]
 
 use crate::collections::{Brought, Folder};
 use ritsu_contracts::{picked::Picked, presets};

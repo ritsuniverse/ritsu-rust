@@ -3695,7 +3695,7 @@
     "same": "设置已经相同。",
     "taken": {"other": "已导入 {n} 项设置"},
     "no_collections": "没有新的收藏夹可导入。",
-    "made": {"other": "已创建 {n} 个收藏夹"},
+    "made": {"other": "已导入 {n} 个收藏夹"},
     "maps": {"other": "{n} 个难度"},
     "missing": {"other": "缺少 {n} 个难度"},
     "empty": "在这个文件夹里找不到客户端。",

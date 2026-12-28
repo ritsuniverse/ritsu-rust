@@ -3853,7 +3853,7 @@
     "same": "Masz już takie same ustawienia.",
     "taken": {"one": "Zaimportowano {n} ustawienie", "few": "Zaimportowano {n} ustawienia", "many": "Zaimportowano {n} ustawień"},
     "no_collections": "Brak nowych kolekcji do zaimportowania.",
-    "made": {"one": "Utworzono {n} kolekcję", "few": "Utworzono {n} kolekcje", "many": "Utworzono {n} kolekcji"},
+    "made": {"one": "Zaimportowano {n} kolekcję", "few": "Zaimportowano {n} kolekcje", "many": "Zaimportowano {n} kolekcji"},
     "maps": {"one": "{n} poziom trudności", "few": "{n} poziomy trudności", "many": "{n} poziomów trudności"},
     "missing": {"one": "Brakuje {n} poziomu trudności", "few": "Brakuje {n} poziomów trudności", "many": "Brakuje {n} poziomów trudności"},
     "empty": "Nie znaleziono klienta w tym folderze.",

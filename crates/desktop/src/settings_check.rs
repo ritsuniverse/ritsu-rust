@@ -4,7 +4,7 @@ use egui::{Event, Id, Key, Modifiers, PointerButton};
 use ritsu_contracts::Action;
 use std::path::PathBuf;
 
-const STAGES: [Stage; 36] = [
+const STAGES: [Stage; 38] = [
     ("general", 2500),
     ("library", 900),
     ("profiles", 900),
@@ -41,6 +41,8 @@ const STAGES: [Stage; 36] = [
     ("setup-skins", 900),
     ("setup-play", 900),
     ("sources", 1500),
+    ("clients", 1500),
+    ("clients-done", 600),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
@@ -185,6 +187,34 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 app.lib.merged = true;
                 app.ui.open_settings(&app.settings);
                 app.ui.manage_sources();
+            }
+            "clients" => {
+                send(app, ctx, audio, key(Key::Escape));
+                app.ui.open_settings(&app.settings);
+                app.ui.import_clients();
+            }
+            // Invented: the real ones hold the folders of the player.
+            "clients-done" => {
+                use ritsu_contracts::clients::{Found, State, Told};
+                let found = |name: &str, path: &str| Found {
+                    name: name.into(),
+                    path: path.into(),
+                };
+                app.ui.set_clients(State {
+                    clients: vec![
+                        found("osu!lazer", "D:/Games/osu"),
+                        found("Torii", "D:/Games/osu"),
+                        found("Ritsu C#", "D:/Games/ritsu"),
+                        found("osu!stable", "D:/Games/osu!"),
+                    ],
+                    told: Some(Told::Collections {
+                        made: 3,
+                        maps: 544,
+                        missing: 12,
+                    }),
+                    can_undo: true,
+                    ..Default::default()
+                });
             }
             page if page.starts_with("setup-") => {
                 send(app, ctx, audio, key(Key::Enter));

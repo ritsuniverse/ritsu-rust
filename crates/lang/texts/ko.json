@@ -3695,7 +3695,7 @@
     "same": "이미 설정이 같아요.",
     "taken": {"other": "설정 {n}개 가져옴"},
     "no_collections": "새로 가져올 컬렉션이 없어요.",
-    "made": {"other": "컬렉션 {n}개 생성"},
+    "made": {"other": "컬렉션 {n}개 가져옴"},
     "maps": {"other": "난이도 {n}개"},
     "missing": {"other": "난이도 {n}개 누락"},
     "empty": "이 폴더에서 클라이언트를 찾지 못했어요.",

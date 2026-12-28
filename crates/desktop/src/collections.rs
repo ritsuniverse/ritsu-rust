@@ -540,15 +540,21 @@ pub(crate) struct Folder {
 }
 
 impl Store {
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn bring(&mut self, lib: &Library, revision: u64, all: Vec<Brought>) -> Result<(), String> {
+    /// Returns whether something changed.
+    pub fn bring(
+        &mut self,
+        lib: &Library,
+        revision: u64,
+        all: Vec<Brought>,
+    ) -> Result<bool, String> {
+        let before = self.saved.clone();
         self.change(lib, revision, false, |book| {
             for item in all {
                 book.merge(item)?;
             }
             Ok(None)
         })
-        .map(|_| ())
+        .map(|_| self.saved != before)
     }
     pub fn sync(&mut self, lib: &Library, revision: u64) -> Option<Snapshot> {
         let reset = self.synced.as_ref().is_none_or(|(dir, _)| dir != &lib.dir);

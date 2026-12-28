@@ -18,6 +18,14 @@ impl Ini {
                 .collect(),
         )
     }
+    pub fn open(path: &std::path::Path) -> Result<Self, String> {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        Ok(Self::parse(&String::from_utf8_lossy(&bytes)))
+    }
+    /// Empty when there is none.
+    pub fn read(path: &std::path::Path) -> Self {
+        Self::open(path).unwrap_or_else(|_| Self::parse(""))
+    }
     pub fn text(&self, name: &str) -> Option<&str> {
         self.0.get(name).map(String::as_str)
     }

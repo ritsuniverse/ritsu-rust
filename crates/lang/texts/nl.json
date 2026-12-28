@@ -3774,7 +3774,7 @@
     "same": "Je instellingen zijn al hetzelfde.",
     "taken": {"one": "{n} instelling overgenomen", "other": "{n} instellingen overgenomen"},
     "no_collections": "Er zijn geen nieuwe collecties om te importeren.",
-    "made": {"one": "{n} collectie gemaakt", "other": "{n} collecties gemaakt"},
+    "made": {"one": "{n} collectie geïmporteerd", "other": "{n} collecties geïmporteerd"},
     "maps": {"one": "{n} moeilijkheid", "other": "{n} moeilijkheden"},
     "missing": {"one": "{n} moeilijkheid ontbreekt", "other": "{n} moeilijkheden ontbreken"},
     "empty": "Geen client gevonden in deze map.",

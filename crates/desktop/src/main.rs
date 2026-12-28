@@ -128,6 +128,7 @@ struct App {
     ratings: difficulty::Ratings,
     preview: audition::Preview,
     collections: collections::Store,
+    clients: clients::Clients,
     searches_readonly: bool,
     hidden: hidden::State,
     favorites: favorites::Favorites,
@@ -340,6 +341,7 @@ impl App {
             announce_sources: false,
             preview: Default::default(),
             collections: Default::default(),
+            clients: Default::default(),
             searches_readonly: false,
             hidden: Default::default(),
             favorites: Default::default(),
@@ -393,6 +395,10 @@ impl App {
                     | Action::RefreshLazer
                     | Action::AddSource(_)
                     | Action::RemoveSource(_)
+                    | Action::Client(
+                        ritsu_contracts::clients::Ask::Settings(_)
+                            | ritsu_contracts::clients::Ask::Collections(_)
+                    )
                     | Action::Queue(
                         ritsu_contracts::QueueAction::Start | ritsu_contracts::QueueAction::Play(_)
                     )
@@ -408,6 +414,7 @@ impl App {
                     | Action::Profile(_)
                     | Action::Skin(_)
                     | Action::Settings(_)
+                    | Action::Client(_)
                     | Action::Twitch(_)
                     | Action::Local(_)
                     | Action::Bar(_)
@@ -1319,6 +1326,7 @@ impl App {
             return;
         }
         self.skin_frame(ctx, audio);
+        self.clients_frame(ctx, audio);
         self.poll_files(ctx, audio);
         if self.practice.is_some() || self.catch.is_some() || self.mania.is_some() {
             ctx.request_repaint();
@@ -1551,6 +1559,7 @@ impl App {
                         | Action::SimulateScore(_)
                         | Action::Queue(_)
                         | Action::Collection(_)
+                        | Action::Client(_)
                         | Action::Mods(_)
                         | Action::ApplyMods(_)
                         | Action::ModeMods(..)

@@ -3774,7 +3774,7 @@
     "same": "Tus ajustes ya coinciden.",
     "taken": {"one": "{n} ajuste importado", "other": "{n} ajustes importados"},
     "no_collections": "No hay colecciones nuevas que importar.",
-    "made": {"one": "{n} colección creada", "other": "{n} colecciones creadas"},
+    "made": {"one": "{n} colección importada", "other": "{n} colecciones importadas"},
     "maps": {"one": "{n} dificultad", "other": "{n} dificultades"},
     "missing": {"one": "Falta {n} dificultad", "other": "Faltan {n} dificultades"},
     "empty": "No se encontró ningún cliente en esta carpeta.",

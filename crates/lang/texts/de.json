@@ -3774,7 +3774,7 @@
     "same": "Deine Einstellungen stimmen bereits überein.",
     "taken": {"one": "{n} Einstellung übernommen", "other": "{n} Einstellungen übernommen"},
     "no_collections": "Keine neuen Sammlungen zum Importieren.",
-    "made": {"one": "{n} Sammlung erstellt", "other": "{n} Sammlungen erstellt"},
+    "made": {"one": "{n} Sammlung importiert", "other": "{n} Sammlungen importiert"},
     "maps": {"one": "{n} Schwierigkeit", "other": "{n} Schwierigkeiten"},
     "missing": {"one": "{n} Schwierigkeit fehlt", "other": "{n} Schwierigkeiten fehlen"},
     "empty": "In diesem Ordner wurde kein Client gefunden.",

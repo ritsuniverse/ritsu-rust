@@ -164,7 +164,8 @@ pub(super) fn show(
                 page.nav(host, &mut nav, panel.with_max_x(left + NAV * u), u);
             }
             if to_keys > 0. {
-                let ground = SIDE.gamma_multiply(to_keys);
+                // One list goes before the icons come.
+                let ground = SIDE.gamma_multiply((2. * to_keys).min(1.));
                 ui.painter().rect_filled(side, 0, ground);
                 let mut rail = child(ui, "rail", side, side, to_keys);
                 rail_of(&mut rail, side.with_max_x(left + RAIL * u), u);
