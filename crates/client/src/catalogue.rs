@@ -110,10 +110,14 @@ impl super::Client {
     /// Downloads go on whatever the screen, one at a time.
     pub fn next_download(&mut self, library_busy: bool) -> Option<Request> {
         let panel = &mut self.catalogue;
-        if library_busy || panel.busy || panel.arriving.is_some() {
+        if library_busy || panel.busy {
             return None;
         }
-        let next = panel.pending.pop_front()?;
+        // Desktop did not hear of this one: what is under another page is
+        // drawn without being followed.
+        let again = panel.arriving.take().filter(|_| !panel.cancelled);
+        panel.cancelled = false;
+        let next = again.or_else(|| panel.pending.pop_front())?;
         panel.done = 0.;
         // Desktop starts it after this frame.
         panel.busy = true;
@@ -139,7 +143,9 @@ impl Panel {
 
     fn enqueue(&mut self, sets: Vec<Download>) {
         for set in sets {
-            let known = self.pending.iter().chain(&self.arriving);
+            // One that was given up can be asked again before it has stopped.
+            let arriving = self.arriving.iter().filter(|_| !self.cancelled);
+            let known = self.pending.iter().chain(arriving);
             if known.into_iter().all(|other| other.id != set.id) {
                 self.pending.push_back(set);
             }
@@ -206,6 +212,32 @@ fn a_download_joins_its_collection_once_the_library_has_it() {
     };
     assert_eq!(rows, [1, 3]);
     assert!(matches!(file(&maps), Action::None));
+}
+
+#[test]
+fn a_download_nobody_started_is_asked_again() {
+    let mut client = crate::Client::default();
+    client.download(vec![set(7), set(8)]);
+    for _ in 0..2 {
+        // Desktop has nothing on its way.
+        client.set_download(false, 0.);
+        let asked = client.next_download(false);
+        assert!(matches!(asked, Some(Request::Download(_, 7))));
+        assert!(client.next_download(false).is_none(), "once a frame");
+    }
+    client.set_download(true, 0.2);
+    assert!(client.next_download(false).is_none());
+    // Given up, then wanted after all.
+    client.cancel_download(7);
+    client.download(vec![set(7)]);
+    client.catalogue_result(Err("Cancelled".into()));
+    client.set_download(false, 0.);
+    let next = client.next_download(false);
+    assert!(matches!(next, Some(Request::Download(_, 8))));
+    client.catalogue_result(Ok(()));
+    client.set_download(false, 0.);
+    let next = client.next_download(false);
+    assert!(matches!(next, Some(Request::Download(_, 7))));
 }
 
 #[test]

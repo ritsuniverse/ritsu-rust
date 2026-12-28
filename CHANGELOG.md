@@ -9,6 +9,8 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 ### Fixed
 
 - **Song Select** no longer sorts the list again, nor works out all the stars and pp again, when you click a beatmap or scroll in a linked osu!lazer library.
+- **Downloads** no longer look stuck the first time. Torii can take up to half a minute to prepare a beatmap: after two seconds, Hinai is asked too and the first good answer is kept. Cancelling is immediate, and the beatmap can be asked again at once.
+- **Skins** can be changed during a play with Ctrl+E, Ctrl+R and Ctrl+T too, and a skin chosen in the settings over a pause keeps the background and brings its sounds.
 
 ## [0.5.1] - 2026-12-28
 

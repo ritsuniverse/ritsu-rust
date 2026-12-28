@@ -364,41 +364,89 @@ fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<()> {
         Request::Download(s, _) | Request::DownloadVideo(s, _) => *s,
         _ => return Err("Browser action only".into()),
     };
-    let attempt = |s| match &req {
-        Request::Download(_, id) | Request::DownloadVideo(_, id) => {
-            let video = matches!(req, Request::DownloadVideo(..));
-            let url = download_url(s, *id, video);
-            let mut file = tempfile::tempfile().map_err(err)?;
-            fetch(&client, url, &mut file, 256 << 20, progress)?;
-            file.rewind().map_err(err)?;
-            install(
-                dir,
-                if video {
-                    Origin::CatalogueVideo(*id)
-                } else {
-                    Origin::Catalogue(*id)
-                },
-                file,
-            )?;
-            Ok(())
-        }
-        _ => Err("Browser action only".into()),
+    let (id, video) = match req {
+        Request::Download(_, id) => (id, false),
+        Request::DownloadVideo(_, id) => (id, true),
+        _ => return Err("Browser action only".into()),
     };
-    match source {
-        Source::Auto => attempt(Source::Torii).or_else(|first| {
-            if progress.stopped() {
-                return Err(first);
+    let sources: &[Source] = match source {
+        Source::Auto => &[Source::Torii, Source::Hinai],
+        Source::Torii => &[Source::Torii],
+        Source::Hinai => &[Source::Hinai],
+    };
+    const MOST: u64 = 256 << 20;
+    race(
+        sources,
+        PATIENCE,
+        progress,
+        move |source| open(&client, download_url(source, id, video), MOST),
+        |reply| {
+            let mut file = tempfile::tempfile().map_err(err)?;
+            let length = reply.content_length();
+            progress.done.store(0, Ordering::Relaxed);
+            receive(reply, length, &mut file, MOST, progress)?;
+            file.rewind().map_err(err)?;
+            let origin = if video {
+                Origin::CatalogueVideo(id)
+            } else {
+                Origin::Catalogue(id)
+            };
+            install(dir, origin, file).map(|_| ())
+        },
+    )
+}
+/// Torii first gets a beatmap it does not have yet, for up to half a minute.
+/// After this, the other one is asked too.
+const PATIENCE: Duration = Duration::from_secs(2);
+
+/// Takes the first answer that is good to the end. The next source is asked
+/// when the ones before are slow or have failed. Giving up never waits.
+fn race<R: Send + 'static>(
+    sources: &[Source],
+    patience: Duration,
+    progress: &Progress,
+    ask: impl Fn(Source) -> Result<R> + Send + Sync + 'static,
+    mut take: impl FnMut(R) -> Result<()>,
+) -> Result<()> {
+    let ask = Arc::new(ask);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut failed: Vec<Option<String>> = vec![None; sources.len()];
+    let (mut asked, mut answers) = (0, 0);
+    let mut since = std::time::Instant::now();
+    loop {
+        if progress.stopped() {
+            return Err("Cancelled".into());
+        }
+        if asked < sources.len() && (answers == asked || since.elapsed() >= patience) {
+            let (at, source) = (asked, sources[asked]);
+            let (ask, tx) = (ask.clone(), tx.clone());
+            std::thread::spawn(move || {
+                // Nobody listens any more once another one has answered.
+                let _ = tx.send((at, ask(source)));
+            });
+            asked += 1;
+            since = std::time::Instant::now();
+        }
+        if let Ok((at, answer)) = rx.recv_timeout(Duration::from_millis(50)) {
+            answers += 1;
+            match answer.and_then(&mut take) {
+                Ok(()) => return Ok(()),
+                Err(e) => failed[at] = Some(e),
             }
-            attempt(Source::Hinai).map_err(|second| {
-                if first == UNREACHABLE && second == UNREACHABLE {
-                    second
-                } else {
-                    format!("Torii · {first} / Hinai · {second}")
-                }
-            })
-        }),
-        s => attempt(s),
+        } else if answers == sources.len() {
+            break;
+        }
     }
+    let failed: Vec<_> = failed.into_iter().flatten().collect();
+    if failed.iter().all(|e| *e == failed[0]) {
+        return Err(failed[0].clone());
+    }
+    let named = |(source, e): (&Source, &String)| match source {
+        Source::Hinai => format!("Hinai · {e}"),
+        _ => format!("Torii · {e}"),
+    };
+    let named: Vec<_> = sources.iter().zip(&failed).map(named).collect();
+    Err(named.join(" / "))
 }
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -410,6 +458,11 @@ pub(super) fn fetch(
     max: u64,
     progress: &Progress,
 ) -> Result<()> {
+    let reply = open(client, url, max)?;
+    let length = reply.content_length();
+    receive(reply, length, out, max, progress)
+}
+fn open(client: &Client, url: Url, max: u64) -> Result<reqwest::blocking::Response> {
     let r = client.get(url).send().map_err(|e| {
         if e.is_connect() || e.is_timeout() {
             UNREACHABLE.into()
@@ -420,11 +473,10 @@ pub(super) fn fetch(
     if !r.status().is_success() {
         return Err(format!("HTTP {}", r.status()));
     }
-    let length = r.content_length();
-    if length.is_some_and(|len| len > max) {
+    if r.content_length().is_some_and(|len| len > max) {
         return Err("Response too large".into());
     }
-    receive(r, length, out, max, progress)
+    Ok(r)
 }
 fn receive(
     mut from: impl Read,
@@ -862,6 +914,66 @@ mod tests {
                 assert!(found.is_err());
             }
         }
+    }
+
+    #[test]
+    fn a_slow_source_does_not_keep_a_download_waiting() {
+        use std::sync::Mutex;
+        const BOTH: [Source; 2] = [Source::Torii, Source::Hinai];
+        const LONG: Duration = Duration::from_secs(20);
+        let run = |torii: (u64, Result<u8>), hinai: Result<u8>, patience| {
+            let asked = Arc::new(Mutex::new(vec![]));
+            let seen = asked.clone();
+            let mut got = vec![];
+            let result = race(
+                &BOTH,
+                patience,
+                &Progress::default(),
+                move |source| {
+                    seen.lock().unwrap().push(source);
+                    if source == Source::Torii {
+                        std::thread::sleep(Duration::from_millis(torii.0));
+                        return torii.1.clone();
+                    }
+                    hinai.clone()
+                },
+                |answer| {
+                    got.push(answer);
+                    // The end of this one never comes.
+                    (answer != 9).then_some(()).ok_or("cut".into())
+                },
+            );
+            let asked = asked.lock().unwrap().len();
+            (result, got, asked)
+        };
+        let soon = Duration::from_millis(20);
+        let start = std::time::Instant::now();
+        assert_eq!(run((8000, Ok(1)), Ok(2), soon), (Ok(()), vec![2], 2));
+        assert!(start.elapsed() < Duration::from_secs(4));
+        // The other one is left alone when the first is quick.
+        assert_eq!(run((0, Ok(1)), Ok(2), LONG), (Ok(()), vec![1], 1));
+        // It takes over at once from one that fails, even halfway.
+        assert_eq!(run((0, Err("no".into())), Ok(2), LONG).0, Ok(()));
+        assert_eq!(run((0, Ok(9)), Ok(2), LONG), (Ok(()), vec![9, 2], 2));
+        assert!(start.elapsed() < Duration::from_secs(8));
+        let failed = run((0, Err("HTTP 503".into())), Err("HTTP 404".into()), LONG);
+        assert_eq!(failed.0, Err("Torii · HTTP 503 / Hinai · HTTP 404".into()));
+        let gone = || Err(UNREACHABLE.to_owned());
+        assert_eq!(run((0, gone()), gone(), LONG).0, Err(UNREACHABLE.into()));
+    }
+
+    #[test]
+    fn giving_up_does_not_wait_for_the_answer() {
+        let progress = Progress::default();
+        progress.stop.store(true, Ordering::Relaxed);
+        let start = std::time::Instant::now();
+        let slow = |_| {
+            std::thread::sleep(Duration::from_secs(8));
+            Ok(())
+        };
+        let result = race(&[Source::Torii], PATIENCE, &progress, slow, |()| Ok(()));
+        assert_eq!(result, Err("Cancelled".into()));
+        assert!(start.elapsed() < Duration::from_secs(2));
     }
 
     #[test]
