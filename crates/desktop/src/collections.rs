@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 type Paths = BTreeSet<String>;
+const MAX_DEPTH: usize = 64;
 
 #[derive(Default)]
 pub(crate) struct Store {
@@ -33,6 +34,8 @@ struct Node {
     parent: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     query: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    imported_from: Option<String>,
     // In a collection, the difficulties without a folder.
     files: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -96,7 +99,7 @@ impl Book {
         let mut path = vec![];
         let mut next = Some(id);
         while let Some(i) = next {
-            if path.len() >= 64 {
+            if path.len() >= MAX_DEPTH {
                 return Err("Cyclic or too deeply nested folder".into());
             }
             path.push(i);
@@ -105,14 +108,110 @@ impl Book {
         Ok(path)
     }
 
+    fn named(&self, parent: Option<u64>, skip: Option<u64>, name: &str) -> Option<u64> {
+        let lower = name.to_lowercase();
+        self.nodes.iter().find_map(|(&id, n)| {
+            (Some(id) != skip && n.parent == parent && n.name.to_lowercase() == lower).then_some(id)
+        })
+    }
+
+    fn destination(
+        &mut self,
+        parent: Option<u64>,
+        input: &str,
+        single: bool,
+    ) -> Result<u64, String> {
+        let clean: String = input.chars().filter(|c| !c.is_control()).collect();
+        let short: String = clean.trim().chars().take(80).collect();
+        let mut name = short.trim_end().to_owned();
+        if name.is_empty() {
+            name = "Collection".into();
+        }
+        let mut imported_from = None;
+        if let Some(id) = self.named(parent, None, &name) {
+            if self.nodes[&id].query.is_none() {
+                return Ok(id);
+            }
+            // Remember which numbered copy belongs to this smart name.
+            let original = name.to_lowercase();
+            if let Some((&copy, _)) = self.nodes.iter().find(|(_, n)| {
+                n.parent == parent
+                    && n.query.is_none()
+                    && n.imported_from.as_ref() == Some(&original)
+            }) {
+                return Ok(copy);
+            }
+            imported_from = Some(original);
+            name = self.free_name(parent, 0, &name);
+        }
+        let id = self.create(parent, &name, None)?.unwrap();
+        let node = self.nodes.get_mut(&id).unwrap();
+        node.single = single;
+        node.imported_from = imported_from;
+        Ok(id)
+    }
+
+    fn merge(&mut self, item: Brought) -> Result<(), String> {
+        let root = self.destination(None, &item.name, item.single)?;
+        let mut ids = vec![None; item.folders.len()];
+        for start in 0..ids.len() {
+            let mut chain = Vec::new();
+            let mut next = Some(start);
+            let mut parent = root;
+            while let Some(i) = next.filter(|&i| i < ids.len()) {
+                if let Some(id) = ids[i] {
+                    parent = id;
+                    break;
+                }
+                if let Some(pos) = chain.iter().position(|&j| j == i) {
+                    // Every member of a cycle goes directly under the collection.
+                    for j in chain.drain(pos..) {
+                        let folder: &Folder = &item.folders[j];
+                        ids[j] = Some(self.destination(Some(root), &folder.name, folder.single)?);
+                    }
+                    parent = ids[i].unwrap();
+                    break;
+                }
+                chain.push(i);
+                next = item.folders[i].parent;
+            }
+            for i in chain.into_iter().rev() {
+                if self.lineage(parent)?.len() >= MAX_DEPTH {
+                    parent = root;
+                }
+                let folder = &item.folders[i];
+                parent = self.destination(Some(parent), &folder.name, folder.single)?;
+                ids[i] = Some(parent);
+            }
+        }
+        for (id, folder) in ids.into_iter().zip(item.folders) {
+            let id = id.unwrap();
+            let mut files = folder.files;
+            let exclusive = self.alone(id);
+            // Existing placements win inside exclusive folders.
+            files.retain(|p| {
+                !exclusive
+                    .iter()
+                    .any(|&i| i != root && self.nodes[&i].files.contains(p))
+            });
+            self.put(id, &files)?;
+        }
+        self.put(root, &item.files)?;
+        let mods = &mut self.nodes.get_mut(&root).unwrap().mods;
+        for (key, picked) in item.mods {
+            if !picked.is_empty() {
+                mods.entry(key).or_insert_with(|| Saved::new(&picked));
+            }
+        }
+        Ok(())
+    }
+
     fn name(&self, parent: Option<u64>, skip: Option<u64>, input: &str) -> Result<String, String> {
         let name = input.trim();
         if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
             return Err("Enter a name of 1–80 characters".into());
         }
-        if self.nodes.iter().any(|(&id, n)| {
-            Some(id) != skip && n.parent == parent && n.name.to_lowercase() == name.to_lowercase()
-        }) {
+        if self.named(parent, skip, name).is_some() {
             return Err("That name is already in use".into());
         }
         Ok(name.into())
@@ -136,6 +235,7 @@ impl Book {
                 name,
                 parent,
                 query,
+                imported_from: None,
                 files: Default::default(),
                 single: false,
                 mods: Default::default(),
@@ -215,7 +315,10 @@ impl Book {
         let mut tries = (1..).map(|n| match n {
             1 => name.to_owned(),
             n => {
-                let short: String = name.chars().take(76).collect();
+                let short: String = name
+                    .chars()
+                    .take(76.min(79 - n.to_string().len()))
+                    .collect();
                 format!("{short} {n}")
             }
         });
@@ -256,7 +359,9 @@ impl Book {
             Edit::Rename(id, input) => {
                 let parent = self.nodes.get(&id).ok_or("Unknown collection")?.parent;
                 let name = self.name(parent, Some(id), &input)?;
-                self.nodes.get_mut(&id).unwrap().name = name;
+                let node = self.nodes.get_mut(&id).unwrap();
+                node.name = name;
+                node.imported_from = None;
             }
             Edit::Delete(id) => {
                 let parent = self.nodes.get(&id).ok_or("Unknown collection")?.parent;
@@ -415,7 +520,36 @@ fn paths(lib: &Library, maps: &[usize]) -> Result<Paths, String> {
     maps.iter().map(path).collect()
 }
 
+/// A collection of another client. Files are the keys of `queue::key`.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Brought {
+    pub name: String,
+    pub files: BTreeSet<String>,
+    pub single: bool,
+    pub mods: BTreeMap<String, Picked>,
+    pub folders: Vec<Folder>,
+}
+
+/// `parent` is the place of another folder of the list, none for the collection itself.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Folder {
+    pub name: String,
+    pub files: BTreeSet<String>,
+    pub single: bool,
+    pub parent: Option<usize>,
+}
+
 impl Store {
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn bring(&mut self, lib: &Library, revision: u64, all: Vec<Brought>) -> Result<(), String> {
+        self.change(lib, revision, false, |book| {
+            for item in all {
+                book.merge(item)?;
+            }
+            Ok(None)
+        })
+        .map(|_| ())
+    }
     pub fn sync(&mut self, lib: &Library, revision: u64) -> Option<Snapshot> {
         let reset = self.synced.as_ref().is_none_or(|(dir, _)| dir != &lib.dir);
         if !reset && !self.dirty && self.synced.as_ref()?.1 == revision {
@@ -451,6 +585,18 @@ impl Store {
         revision: u64,
         edit: Edit,
     ) -> Result<Option<u64>, String> {
+        self.change(lib, revision, matches!(edit, Edit::Undo), |book| {
+            book.apply(edit, lib)
+        })
+    }
+
+    fn change(
+        &mut self,
+        lib: &Library,
+        revision: u64,
+        undo: bool,
+        apply: impl FnOnce(&mut Book) -> Result<Option<u64>, String>,
+    ) -> Result<Option<u64>, String> {
         if self
             .synced
             .as_ref()
@@ -463,14 +609,13 @@ impl Store {
             self.dirty = true;
             return Err("Collections changed. Try again.".into());
         }
-        let undo = matches!(edit, Edit::Undo);
         let mut next = old.clone();
         let focus = if undo {
             next = self.undo.back().cloned().ok_or("Nothing to undo")?;
             next.last_id = old.last_id;
             None
         } else {
-            next.apply(edit, lib)?
+            apply(&mut next)?
         };
         if next != old {
             atomic(
@@ -643,6 +788,166 @@ mod tests {
                 .unwrap();
         }
         (dir, lib, store)
+    }
+
+    #[test]
+    fn bring_merges_once_and_undo_restores_every_collection() {
+        use ritsu_contracts::{mods, profiles::PlayConfig};
+        let (_dir, lib, mut store) = store(&[(None, "My"), (Some(1), "Old")]);
+        let fast = Picked::Standard(PlayConfig::standard(mods::DT));
+        let hidden = Picked::Standard(PlayConfig::standard(mods::HD));
+        store
+            .edit(&lib, 0, Edit::PutWith(2, vec![0], fast.clone()))
+            .unwrap();
+        store
+            .edit(
+                &lib,
+                0,
+                Edit::CreateSmart {
+                    name: "Auto".into(),
+                    query: "played=yes".into(),
+                },
+            )
+            .unwrap();
+        let key = |i| crate::queue::key(&lib, i).unwrap();
+        let all = vec![
+            Brought {
+                name: " m\ny ".into(),
+                single: true,
+                files: [key(0), key(1), key(2)].into(),
+                mods: [(key(0), hidden.clone()), (key(1), hidden.clone())].into(),
+                folders: vec![Folder {
+                    name: "old".into(),
+                    single: true,
+                    files: [key(1)].into(),
+                    parent: None,
+                }],
+            },
+            Brought {
+                name: "Auto".into(),
+                ..Default::default()
+            },
+            Brought::default(),
+            Brought {
+                name: "é".repeat(90),
+                ..Default::default()
+            },
+        ];
+        store.bring(&lib, 0, all.clone()).unwrap();
+        let rows = store.sync(&lib, 0).unwrap().rows;
+        assert_eq!(rows.len(), 6);
+        assert_eq!(rows[0].own, [2].into());
+        assert_eq!(rows[1].own, [0, 1].into());
+        assert!(!rows[0].single && !rows[1].single);
+        assert_eq!(rows[0].mods, [(0, fast), (1, hidden)].into());
+        assert_eq!(rows[3].name, "Auto 2");
+        assert_eq!(rows[4].name, "Collection");
+        assert_eq!(rows[5].name, "é".repeat(80));
+        store.bring(&lib, 0, all).unwrap();
+        assert!(store.sync(&lib, 0).is_none());
+        store.edit(&lib, 0, Edit::Undo).unwrap();
+        assert_eq!(
+            held(&mut store, &lib),
+            [(1, vec![]), (2, vec![0]), (3, vec![])]
+        );
+    }
+
+    #[test]
+    fn bring_handles_bad_parents_and_deep_trees() {
+        let (_dir, lib, mut store) = store(&[]);
+        let mut folders: Vec<_> = (0..70)
+            .map(|i| Folder {
+                name: i.to_string(),
+                parent: Some(i + 1),
+                ..Default::default()
+            })
+            .collect();
+        folders[69].parent = None;
+        folders[68].parent = Some(67);
+        folders[66].parent = Some(100);
+        store
+            .bring(
+                &lib,
+                0,
+                vec![Brought {
+                    folders,
+                    single: true,
+                    ..Default::default()
+                }],
+            )
+            .unwrap();
+        let rows = Store::default().sync(&lib, 0).unwrap().rows;
+        assert_eq!(rows.len(), 71);
+        assert!(rows[0].single);
+        for name in ["66", "67", "68", "69"] {
+            assert_eq!(rows.iter().find(|r| r.name == name).unwrap().depth, 1);
+        }
+        assert!(rows.iter().all(|r| r.depth < 64));
+        assert!(rows.iter().any(|r| r.depth > 1));
+    }
+
+    #[test]
+    fn failed_batch_keeps_file_and_history() {
+        let (dir, lib, mut store) = store(&[]);
+        let path = dir.path().join("collections.json");
+        let before = format!(r#"{{"last_id":{},"nodes":{{}}}}"#, u64::MAX - 1);
+        std::fs::write(&path, &before).unwrap();
+        store.sync(&lib, 1);
+        let all = vec![
+            Brought::default(),
+            Brought {
+                name: "Next".into(),
+                ..Default::default()
+            },
+        ];
+        assert!(store.bring(&lib, 1, all).is_err());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), before);
+        assert!(store.undo.is_empty());
+        assert_eq!(store.saved.unwrap().last_id, u64::MAX - 1);
+    }
+
+    #[test]
+    fn bring_keeps_existing_exclusive_members_and_taken_suffixes() {
+        let (_dir, lib, mut store) = store(&[(None, "Old"), (Some(1), "Here"), (None, "Auto 2")]);
+        store.edit(&lib, 0, Edit::Single(1, true)).unwrap();
+        store.edit(&lib, 0, Edit::Put(2, vec![0])).unwrap();
+        store
+            .edit(
+                &lib,
+                0,
+                Edit::CreateSmart {
+                    name: "Auto".into(),
+                    query: "played=yes".into(),
+                },
+            )
+            .unwrap();
+        let key = crate::queue::key(&lib, 0).unwrap();
+        let all = vec![
+            Brought {
+                name: "Old".into(),
+                folders: vec![Folder {
+                    name: "There".into(),
+                    files: [key.clone()].into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            Brought {
+                name: "Auto".into(),
+                files: [key].into(),
+                ..Default::default()
+            },
+        ];
+        store.bring(&lib, 0, all.clone()).unwrap();
+        let rows = Store::default().sync(&lib, 0).unwrap().rows;
+        assert_eq!(rows[1].own, [0].into());
+        assert!(rows[2].own.is_empty());
+        assert!(rows[3].own.is_empty());
+        assert_eq!(rows[5].name, "Auto 3");
+        let mut reopened = Store::default();
+        reopened.sync(&lib, 0);
+        reopened.bring(&lib, 0, all).unwrap();
+        assert!(reopened.undo.is_empty());
     }
 
     fn held(store: &mut Store, lib: &Library) -> Vec<(u64, Vec<usize>)> {
