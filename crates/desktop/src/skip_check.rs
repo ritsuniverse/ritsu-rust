@@ -1,10 +1,12 @@
-//! Captures of the first notes when the intro is skipped at once, or later.
+//! Captures of the first notes when the loading and the intro are skipped at
+//! once, or later. `load` and `wait` take a beatmap without an intro, and leave
+//! the loading screen at once or let it end.
 use super::screen_check::{mouse, press, send, Check, Stage};
 use super::{Action, Screen};
 use egui::{Event, Key, Modifiers, PointerButton};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 21] = [
+const INTRO: [Stage; 21] = [
     ("launch", 150),
     ("wait", 1),
     ("skip", 1500),
@@ -28,9 +30,31 @@ const STAGES: [Stage; 21] = [
     ("18", 120),
 ];
 
+/// The loading screen ends by itself after 2.6 seconds.
+const LOAD: [Stage; 21] = first_notes(300);
+const WAIT: [Stage; 21] = first_notes(2900);
+
+const fn first_notes(from: u64) -> [Stage; 21] {
+    let mut stages = INTRO;
+    stages[0].1 = from;
+    let mut i = 1;
+    while i < stages.len() {
+        stages[i].1 = 150;
+        i += 1;
+    }
+    stages
+}
+
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let mut check = Check::new(root, out)?;
-    let late = std::env::args().nth(7).is_some_and(|a| a == "late");
+    let how = std::env::args().nth(7).unwrap_or_default();
+    let late = how == "late";
+    let stages: &'static [Stage] = match how.as_str() {
+        "load" => &LOAD,
+        "wait" => &WAIT,
+        _ => &INTRO,
+    };
+    let intro = !matches!(how.as_str(), "load" | "wait");
     let mut chosen = None;
     // The first ones left out, to try others.
     let mut left: usize = std::env::args()
@@ -49,7 +73,10 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             ritsu_core::Kind::Slider { path, .. } => path.len() > 60,
             _ => false,
         });
-        if chart.objects[0].start > 6000. && sliders.count() >= 2 {
+        if (chart.objects[0].start > 6000.) == intro
+            && (intro || chart.objects[0].start < 1500.)
+            && sliders.count() >= 2
+        {
             if left == 0 {
                 chosen = Some(row);
                 break;
@@ -62,7 +89,8 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     check.app.settings.snake_in = true;
     check.app.settings.snake_out = true;
     check.app.settings.dim = 1.;
-    check.app.settings.fps = 1000;
+    check.app.settings.fps = 0;
+    check.app.settings.performance = ritsu_contracts::Performance::Fps;
     if let Some(skin) = std::env::args_os().nth(8) {
         let skin = super::lazer::skins::asked(check.temp.path(), skin.into());
         check.app.ui.set_skin(Some(&skin))?;
@@ -82,7 +110,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         frames.push(frame);
         last = frame;
     }
-    check.run(&STAGES, move |stage, app, ctx, audio| {
+    check.run(stages, move |stage, app, ctx, audio| {
         println!(
             "{stage} at {:.0} {:?}",
             app.game.input.ms,
@@ -93,10 +121,12 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 super::settings::apply(&app.settings, &mut audio.lock().unwrap());
                 app.bot = Some(frames.clone());
                 app.command(Action::Play, &mut audio.lock().unwrap())?;
-                send(app, ctx, audio, press(Key::Enter, Modifiers::NONE));
+                if how != "wait" {
+                    send(app, ctx, audio, press(Key::Enter, Modifiers::NONE));
+                }
             }
             "wait" if late => std::thread::sleep(std::time::Duration::from_millis(1)),
-            "skip" => {
+            "skip" if intro => {
                 let pos = ritsu_client::Skip::area(ctx.screen_rect(), false).center();
                 let button = |pressed| Event::PointerButton {
                     pos,
