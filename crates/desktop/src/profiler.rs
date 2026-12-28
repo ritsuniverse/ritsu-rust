@@ -441,11 +441,7 @@ impl App {
         let status = self.ui.profiler_status();
         self.profiler.push(row, begin, metrics.wait_ms, status);
         if let Some(mode) = status.active {
-            ctx.layer_painter(egui::LayerId::new(
-                egui::Order::Foreground,
-                egui::Id::new("capture"),
-            ))
-            .text(
+            ritsu_client::screen_overlay(ctx).text(
                 ctx.screen_rect().right_top() + egui::vec2(-10., 88.),
                 egui::Align2::RIGHT_TOP,
                 format!("REC  {mode:?}  {} s", status.seconds),

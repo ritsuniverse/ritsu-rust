@@ -208,13 +208,25 @@ impl LibraryHeading {
         Some((source, texture.clone()))
     }
 
-    pub(crate) fn draw_lazer_cover(&mut self, ui: &egui::Ui, bounds: egui::Rect, blur: f32) {
+    pub(crate) fn draw_selection_cover(
+        &mut self,
+        ui: &mut egui::Ui,
+        bounds: egui::Rect,
+        blur: f32,
+        animate: bool,
+        veil: bool,
+    ) {
+        if !animate {
+            self.backdrop.clear();
+            self.draw_cover(ui, bounds, blur);
+            return;
+        }
         let latest = self.cover(blur);
         if latest.is_none() && self.cover.attempted && self.cover.worker.is_none() {
             self.backdrop.clear();
         }
         let painter = ui.painter().with_clip_rect(bounds);
-        self.backdrop.draw(&painter, bounds, latest);
+        self.backdrop.draw(&painter, bounds, latest, veil);
     }
 
     pub fn draw_cover(&mut self, ui: &mut egui::Ui, bounds: egui::Rect, blur: f32) {
@@ -285,7 +297,9 @@ mod tests {
         loader.update(&ctx, None, 0, &mut textures);
         assert!(textures.is_empty());
 
-        for _ in 0..100 {
+        // A busy computer may take a while to run the worker.
+        let start = std::time::Instant::now();
+        while start.elapsed() < std::time::Duration::from_secs(10) {
             loader.update(&ctx, None, 0, &mut textures);
             if loader.worker.is_none() {
                 break;

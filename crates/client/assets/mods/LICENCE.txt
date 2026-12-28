@@ -1,0 +1,14 @@
+Icons of the mods
+
+EZ NF HT DC HR SD PF DT NC HD TC FL BL ST AC AT CN RX AP SO TP DA CL RD MR AL SG
+TR WG SI GR DF BR AD MU NS MG RP FR BU SY DP BM FI SW DS 1K 2K 3K 4K 5K 6K 7K 8K 9K
+come from osu-resources, https://github.com/ppy/osu-resources
+Copyright (c) ppy Pty Ltd <contact@ppy.sh>
+Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
+https://creativecommons.org/licenses/by-nc/4.0/
+ME and HS use the metronome of the same project.
+
+RDV2 uses the icon of RD. HST MC NL HFR DFK DCY RSL CG SA SOT were drawn for the
+Ritsu C# client. Copyright (c) 2026 Ritsu contributors.
+
+The files are not modified. Ritsu scales and colours them when it draws them.

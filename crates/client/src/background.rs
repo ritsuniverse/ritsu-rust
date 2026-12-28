@@ -66,7 +66,7 @@ impl PreparedBackground {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Background {
     digest: Option<blake3::Hash>,
     pending: std::collections::VecDeque<Arc<ColorImage>>,

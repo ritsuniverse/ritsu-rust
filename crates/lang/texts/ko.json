@@ -1,0 +1,4506 @@
+{
+  "updates": {
+    "checking": "업데이트 확인 중…",
+    "current": "Ritsu가 최신 버전입니다.",
+    "error": "업데이트를 확인하지 못했습니다.",
+    "home": "업데이트가 준비되었습니다. 메인 메뉴로 돌아가면 설치할 수 있습니다.",
+    "ready": "Ritsu {version} 준비 완료",
+    "restart": "다시 시작하고 설치",
+    "later": "나중에",
+    "failed": "설치하지 못했습니다. Ritsu를 다시 시작해 다시 시도하세요."
+  },
+  "language": {
+    "name": "한국어",
+    "plural": "none"
+  },
+  "menu": {
+    "settings": "설정",
+    "play": "플레이",
+    "library": "라이브러리",
+    "create": "만들기",
+    "exit": "종료",
+    "back": "뒤로",
+    "editor": "비트맵 에디터",
+    "skin_workshop": "스킨 공방",
+    "interface_workshop": "인터페이스 공방",
+    "mapperatorinator": "mapperatorinator"
+  },
+  "continue": {
+    "title": "이어서 하기",
+    "again": "다시 플레이",
+    "failed": "실패",
+    "failed_at": "{percent}%에서 실패",
+    "left": "완료 안 함",
+    "play": "플레이",
+    "show": "Song Select에서 보기",
+    "add": "대기열에 추가",
+    "missing": "이 비트맵은 더 이상 라이브러리에 없습니다"
+  },
+  "ago": {
+    "now": "방금",
+    "minutes": {
+      "other": "{n}분 전"
+    },
+    "hours": {
+      "other": "{n}시간 전"
+    },
+    "yesterday": "어제",
+    "days": {
+      "other": "{n}일 전"
+    }
+  },
+  "skills": {
+    "none": "내 스킬 카드",
+    "balanced": "올라운더",
+    "rung": {
+      "newcomer": "새내기",
+      "beginner": "초보자",
+      "regular": "단골",
+      "skilled": "숙련자",
+      "expert": "전문가",
+      "elite": "엘리트",
+      "master": "마스터",
+      "legend": "전설"
+    },
+    "reading": "최고 플레이 읽는 중: {n} / {all}",
+    "from": {
+      "other": "최고 플레이 {n}개 기준"
+    },
+    "missing": {
+      "other": "{n}개를 읽지 못했습니다"
+    },
+    "wait": "플레이를 읽는 대로 레벨이 나타납니다.",
+    "empty": "pp가 인정되는 플레이의 비트맵을 찾지 못했습니다.",
+    "mean": "평균 {pp} pp",
+    "best": "최고: {title}",
+    "open": "이 플레이 열기",
+    "total": "종합",
+    "rank": "예상 순위",
+    "stars": "평소 별 수",
+    "work_on": "가장 약한 스킬: {skill}.",
+    "estimate": "0에서 100까지의 레벨이며, 이 컴퓨터에서 Ritsu가 추정합니다."
+  },
+  "country": {
+    "AD": "안도라",
+    "AE": "아랍에미리트",
+    "AF": "아프가니스탄",
+    "AL": "알바니아",
+    "AM": "아르메니아",
+    "AO": "앙골라",
+    "AR": "아르헨티나",
+    "AT": "오스트리아",
+    "AU": "오스트레일리아",
+    "AZ": "아제르바이잔",
+    "BA": "보스니아 헤르체고비나",
+    "BB": "바베이도스",
+    "BD": "방글라데시",
+    "BE": "벨기에",
+    "BF": "부르키나파소",
+    "BG": "불가리아",
+    "BH": "바레인",
+    "BJ": "베냉",
+    "BO": "볼리비아",
+    "BR": "브라질",
+    "BS": "바하마",
+    "BW": "보츠와나",
+    "BY": "벨라루스",
+    "CA": "캐나다",
+    "CD": "콩고-킨샤사",
+    "CG": "콩고-브라자빌",
+    "CH": "스위스",
+    "CI": "코트디부아르",
+    "CL": "칠레",
+    "CM": "카메룬",
+    "CN": "중국",
+    "CO": "콜롬비아",
+    "CR": "코스타리카",
+    "CU": "쿠바",
+    "CY": "키프로스",
+    "CZ": "체코",
+    "DE": "독일",
+    "DK": "덴마크",
+    "DO": "도미니카 공화국",
+    "DZ": "알제리",
+    "EC": "에콰도르",
+    "EE": "에스토니아",
+    "EG": "이집트",
+    "ES": "스페인",
+    "ET": "에티오피아",
+    "FI": "핀란드",
+    "FO": "페로 제도",
+    "FR": "프랑스",
+    "GA": "가봉",
+    "GB": "영국",
+    "GE": "조지아",
+    "GH": "가나",
+    "GL": "그린란드",
+    "GM": "감비아",
+    "GN": "기니",
+    "GR": "그리스",
+    "GT": "과테말라",
+    "GY": "가이아나",
+    "HK": "홍콩",
+    "HN": "온두라스",
+    "HR": "크로아티아",
+    "HT": "아이티",
+    "HU": "헝가리",
+    "ID": "인도네시아",
+    "IE": "아일랜드",
+    "IL": "이스라엘",
+    "IN": "인도",
+    "IQ": "이라크",
+    "IR": "이란",
+    "IS": "아이슬란드",
+    "IT": "이탈리아",
+    "JM": "자메이카",
+    "JO": "요르단",
+    "JP": "일본",
+    "KE": "케냐",
+    "KG": "키르기스스탄",
+    "KH": "캄보디아",
+    "KR": "대한민국",
+    "KW": "쿠웨이트",
+    "KZ": "카자흐스탄",
+    "LA": "라오스",
+    "LB": "레바논",
+    "LI": "리히텐슈타인",
+    "LK": "스리랑카",
+    "LR": "라이베리아",
+    "LT": "리투아니아",
+    "LU": "룩셈부르크",
+    "LV": "라트비아",
+    "LY": "리비아",
+    "MA": "모로코",
+    "MC": "모나코",
+    "MD": "몰도바",
+    "ME": "몬테네그로",
+    "MG": "마다가스카르",
+    "MK": "북마케도니아",
+    "ML": "말리",
+    "MM": "미얀마",
+    "MN": "몽골",
+    "MT": "몰타",
+    "MU": "모리셔스",
+    "MV": "몰디브",
+    "MX": "멕시코",
+    "MY": "말레이시아",
+    "MZ": "모잠비크",
+    "NA": "나미비아",
+    "NE": "니제르",
+    "NG": "나이지리아",
+    "NI": "니카라과",
+    "NL": "네덜란드",
+    "NO": "노르웨이",
+    "NP": "네팔",
+    "NZ": "뉴질랜드",
+    "OM": "오만",
+    "PA": "파나마",
+    "PE": "페루",
+    "PH": "필리핀",
+    "PK": "파키스탄",
+    "PL": "폴란드",
+    "PR": "푸에르토리코",
+    "PS": "팔레스타인",
+    "PT": "포르투갈",
+    "PY": "파라과이",
+    "QA": "카타르",
+    "RO": "루마니아",
+    "RS": "세르비아",
+    "RU": "러시아",
+    "RW": "르완다",
+    "SA": "사우디아라비아",
+    "SD": "수단",
+    "SE": "스웨덴",
+    "SG": "싱가포르",
+    "SI": "슬로베니아",
+    "SK": "슬로바키아",
+    "SL": "시에라리온",
+    "SM": "산마리노",
+    "SN": "세네갈",
+    "SO": "소말리아",
+    "SR": "수리남",
+    "SV": "엘살바도르",
+    "SY": "시리아",
+    "TD": "차드",
+    "TG": "토고",
+    "TH": "태국",
+    "TN": "튀니지",
+    "TR": "튀르키예",
+    "TT": "트리니다드 토바고",
+    "TW": "대만",
+    "TZ": "탄자니아",
+    "UA": "우크라이나",
+    "UG": "우간다",
+    "US": "미국",
+    "UY": "우루과이",
+    "UZ": "우즈베키스탄",
+    "VA": "바티칸 시국",
+    "VE": "베네수엘라",
+    "VN": "베트남",
+    "XK": "코소보",
+    "YE": "예멘",
+    "ZA": "남아프리카",
+    "ZM": "잠비아",
+    "ZW": "짐바브웨"
+  },
+  "prof": {
+    "wait": "라이브러리를 읽는 중입니다. 끝나면 바로 표시됩니다.",
+    "everyone": "모든 프로필",
+    "alone": "두 번째 프로필이 있으면 둘의 최고 플레이와 비교가 여기에 표시됩니다.",
+    "title": "프로필",
+    "settings": "프로필 설정",
+    "new": "새 프로필",
+    "scores": "점수",
+    "mastery": "모드 숙련도",
+    "history": "기록",
+    "changes": "달라진 점",
+    "achievements": "업적",
+    "did": {
+      "latest": "최근 달성",
+      "none": "첫 달성이 여기에 표시됩니다.",
+      "all": "달성한 것",
+      "total": "{all}단계 중 {n}",
+      "complete": "모두 완료",
+      "left": "{n} 남음",
+      "plays": "플레이",
+      "hours": "플레이 시간",
+      "beatmaps": "클리어한 비트맵",
+      "pp": "총 pp",
+      "best_pp": "최고 플레이",
+      "passed": "클리어한 가장 어려운 비트맵",
+      "clean": "가장 어려운 풀 콤보",
+      "full_combos": "풀 콤보한 비트맵",
+      "great": "S 이상 비트맵",
+      "perfect": "퍼펙트 비트맵",
+      "combo": "최장 콤보",
+      "streak": "연속 일수",
+      "badges": "숙련도 배지"
+    },
+    "goals": "가장 가까운 목표",
+    "ranking": "순위",
+    "progress": "진행",
+    "journal": "일지",
+    "week": "7일",
+    "month": "30일",
+    "quarter": "90일",
+    "year": "1년",
+    "all": "전체",
+    "in": "{period} 동안",
+    "last": "최근 {period}",
+    "since_start": "처음부터",
+    "before": "이전 {period} 대비",
+    "no_change": "{within} 변화 없음",
+    "points": "{n}점",
+    "performance": "퍼포먼스",
+    "rank": "예상 세계 순위",
+    "rank_tip": "osu! 프로필 표본을 이용한 오프라인 추정이며, 공식 순위가 아닙니다.",
+    "local_rank": "로컬 순위",
+    "local_tip": "이 PC의 프로필 중에서.",
+    "of_profiles": {
+      "other": "{n}개 프로필 중"
+    },
+    "accuracy": "정확도",
+    "plays": "플레이",
+    "time": "플레이 시간",
+    "counts_ranked": "랭크 비트맵만 집계,",
+    "counts_all": "모든 비트맵 집계,",
+    "counts_assist": "Relax와 Autopilot 포함.",
+    "counts_no_assist": "Relax와 Autopilot 제외.",
+    "counts_change": "우클릭으로 변경.",
+    "pp_history": "pp 기록",
+    "no_curve": "pp가 있는 점수가 몇 개 쌓이면 pp 기록이 표시됩니다.",
+    "reading": "점수 읽는 중…",
+    "miss": "미스",
+    "stats": {
+      "ranked": "랭크 점수",
+      "hit": "적중 정확도",
+      "total_accuracy": "전체 정확도",
+      "plays": "플레이 횟수",
+      "time": "총 플레이 시간",
+      "score": "총점",
+      "hits": "총 적중 수",
+      "per_play": "플레이당 적중 수",
+      "combo": "최고 콤보"
+    },
+    "grades": "등급",
+    "grades_note": "비트맵별 최고 등급",
+    "grade_tip": {
+      "other": "최고 등급이 {grade}인 비트맵 {n}개"
+    },
+    "with_hidden": "Hidden 포함",
+    "left": "{n} 남음",
+    "today": "오늘",
+    "yesterday": "어제",
+    "ago_today": "오늘",
+    "weeks_ago": {
+      "other": "{n}주 전"
+    },
+    "months_ago": {
+      "other": "{n}개월 전"
+    },
+    "from_to": "{from} ~ {to}",
+    "plays_n": {
+      "other": "{n}회 플레이"
+    },
+    "best": "최고 퍼포먼스",
+    "recent": "최근 플레이",
+    "no_pp_yet": "아직 pp가 있는 점수가 없습니다.",
+    "no_plays": "이 프로필에는 아직 플레이가 없습니다.",
+    "more": "더 보기",
+    "counts": "{percent}% 반영, {pp}pp",
+    "no_pp": "pp 없음",
+    "misses": {
+      "other": "미스 {n}"
+    },
+    "full_combo": "풀 콤보",
+    "failed": "실패",
+    "by": "{artist}",
+    "combo": "{n}x 콤보",
+    "failed_open": "실패한 플레이에는 결과가 없습니다. 비트맵은 여기 있습니다.",
+    "not_here": "이 비트맵은 라이브러리에 없습니다.",
+    "show": "Song Select에서 보기",
+    "open_play": "결과 보기",
+    "watch": "리플레이 보기",
+    "export": "리플레이 내보내기",
+    "count_play": "이 플레이 집계",
+    "skip_play": "이 플레이 집계 안 함",
+    "count_map": "이 난이도 집계",
+    "skip_map": "이 난이도 집계 안 함",
+    "count_set": "세트 전체 집계",
+    "skip_set": "세트 전체 집계 안 함",
+    "move": "다른 프로필로 이동…",
+    "move_to": "이동할 곳",
+    "why": {
+      "play": "이 플레이는 집계하지 않도록 설정했습니다",
+      "map": "이 난이도는 집계하지 않도록 설정했습니다",
+      "set": "이 세트는 집계하지 않도록 설정했습니다",
+      "practice": "연습 플레이는 pp를 주지 않습니다",
+      "assist": "여기서는 Relax와 Autopilot을 집계하지 않습니다",
+      "modified": "이 비트맵은 이 PC에서 변경되었습니다",
+      "unknown": "이 비트맵의 상태를 알 수 없습니다",
+      "unranked": "이 비트맵은 랭크 대상이 아닙니다",
+      "mods": "이 모드들은 랭크 대상이 아닙니다",
+      "unavailable": "pp를 계산하지 못했습니다",
+      "unclear": "집계할 수 없습니다"
+    },
+    "new_best": "새로운 최고 퍼포먼스",
+    "new_top": "새로운 퍼포먼스 {n}위",
+    "reached": "{pp}pp 달성",
+    "reached_with": "{map}에서",
+    "hardest": "지금까지 가장 어려운 S",
+    "tier": "{mods} 레벨 {n}",
+    "tier_of": "레벨 {n} / {most}",
+    "tier_plays": "A 이상 플레이 {n}회",
+    "until_next": {
+      "other": "다음 레벨까지 {n}회 플레이"
+    },
+    "last_tier": "마지막 레벨 달성",
+    "graded": {
+      "other": "A 이상 플레이 {n}회"
+    },
+    "nomod": "모드 없음",
+    "mastery_more": "모드나 조합별 A 이상 플레이. {steps}회 플레이마다 레벨이 오릅니다.",
+    "all_badges": "종류별로 모두 보기",
+    "max": "최대",
+    "group": {
+      "difficulty": "난이도",
+      "combinations": "조합",
+      "safety": "안전",
+      "variants": "변형",
+      "ritsu": "Ritsu 모드"
+    },
+    "play_history": "플레이 기록",
+    "by_month": "월",
+    "by_week": "주",
+    "most_played": "가장 많이 한 비트맵",
+    "no_history": "첫 플레이 후에 플레이 기록이 표시됩니다.",
+    "no_changes": "이 기간에는 새로운 것이 없습니다. 최고 플레이, 더 어려운 비트맵의 S, 숙련도 레벨이 여기에 표시됩니다.",
+    "no_goals": "첫 플레이 후에 목표가 표시됩니다.",
+    "goal_misses": {
+      "other": "최고 플레이의 미스 {n}"
+    },
+    "goal_plays": {
+      "other": "A 이상 플레이 {n}회 더"
+    },
+    "goal_rank": "예상 세계 순위 약 #{rank}",
+    "goal_left": "{n}pp 남음",
+    "no_days": "플레이한 날마다 최고 플레이와 달라진 점이 여기에 표시됩니다.",
+    "back_today": "오늘로 돌아가기",
+    "earlier": "이전 날짜 보기",
+    "no_plays_day": "플레이 없음",
+    "days_n": {
+      "other": "{n}일"
+    },
+    "in_a_year": "1년 동안 플레이함",
+    "in_a_row": "연속",
+    "fewer": "적음",
+    "more_plays": "많음",
+    "no_gain": "얻은 pp 없음",
+    "only_failed": "실패한 플레이뿐입니다.",
+    "on_this_pc": "이 PC",
+    "top_plays": "최고 플레이",
+    "top_maps": "비트맵",
+    "versus": "비교",
+    "held_by": "먼저: {name}",
+    "profiles_n": {
+      "other": "프로필 {n}개"
+    },
+    "beatmaps_n": {
+      "other": "공통 비트맵 {n}개"
+    },
+    "shared": "{all} · {won}승 {lost}패",
+    "no_shared": "아직 공통 비트맵이 없습니다.",
+    "no_rival": "비교하려면 점수가 있는 다른 프로필이 필요합니다.",
+    "no_board": "이 모드에는 아직 로컬 점수가 없습니다.",
+    "skipped": {
+      "other": "프로필 {n}개를 읽지 못했습니다."
+    },
+    "play_as": "{name}(으)로 플레이",
+    "play_as_it": "이 프로필로 플레이",
+    "chip_active": "사용 중인 프로필",
+    "chip_more": "드래그해 정렬, 우클릭해 더 보기",
+    "chips_more": "다른 프로필",
+    "created": "만든 날짜",
+    "last_played": "마지막 플레이",
+    "never": "없음",
+    "name": "프로필 이름",
+    "rename": "이름 변경",
+    "save": "저장",
+    "close": "닫기",
+    "name_taken": "다른 프로필이 이미 이 이름을 쓰고 있습니다.",
+    "flag": "국기",
+    "flag_tip": "국기 변경",
+    "no_flag": "국기 없음",
+    "banner": "배너",
+    "banner_change": "배너 변경",
+    "banner_frame": "위치 조정",
+    "banner_remove": "배너 제거",
+    "picture_tip": "이미지 변경",
+    "picture_change": "이미지 변경",
+    "picture_remove": "이미지 제거",
+    "frame": "드래그해 이동, 스크롤해 확대",
+    "kind": {
+      "normal": "일반",
+      "normal_more": "자체 점수와 pp.",
+      "ruled": "모드 규칙 사용",
+      "ruled_more": "고른 모드를 허용하거나 막거나 자동 선택합니다.",
+      "sudden": "SD 프로필",
+      "sudden_more": "미스 한 번이면 플레이와 프로필이 끝납니다.",
+      "perfect": "PF 프로필",
+      "perfect_more": "SS가 아니면 프로필이 끝납니다.",
+      "speedrun": "스피드런",
+      "speedrun_more": "pp나 순위 목표를 시간과 겨룹니다."
+    },
+    "sudden_strip": "실패하면 점수와 함께 보관함으로 갑니다.",
+    "perfect_strip": "SS가 아니면 점수와 함께 보관함으로 갑니다.",
+    "rule": {
+      "free": "모든 모드 허용",
+      "only": "다음만 허용",
+      "block": "차단",
+      "select": "전환할 때 선택",
+      "only_short": "다음만 허용",
+      "block_short": "차단",
+      "select_short": "선택"
+    },
+    "set": {
+      "identity": "꾸미기",
+      "colour": "페이지 색",
+      "colour_on": "이 페이지에 색을 입힙니다",
+      "colour_off": "색을 골라 이 페이지에 입히세요",
+      "colour_fixed": "SD와 PF 프로필은 고유한 색을 씁니다",
+      "counts": "로컬 pp 집계 대상",
+      "assist": "Relax와 Autopilot",
+      "mods": "랭크 대상이 아닌 모드",
+      "every": "랭크 여부와 관계없이 모든 비트맵",
+      "modified": "이 PC에서 변경된 비트맵",
+      "again": "pp 다시 계산",
+      "again_more": "저장된 리플레이로 현재 공식 적용",
+      "again_go": "계산",
+      "rules": "모드 규칙",
+      "this": "이 프로필",
+      "no_rule": "모드를 하나 이상 고르세요. 그 전에는 모두 허용됩니다.",
+      "more": "전환과 리플레이",
+      "auto": "자동 전환",
+      "auto_more": "모드에 따라 프로필을 바꿉니다",
+      "open": "열기",
+      "export": "상위 리플레이 50개 내보내기",
+      "export_more": "이 프로필의 새 폴더로",
+      "export_go": "내보내기",
+      "danger": "위험 구역",
+      "archive": "이 프로필 보관…",
+      "archive_more": "아무것도 지워지지 않으며 폴더는 이 PC에 남습니다",
+      "archive_go": "보관…",
+      "only_one": "첫 프로필은 항상 남습니다"
+    },
+    "ask": {
+      "flag": "프로필 국기",
+      "flag_more": "하나를 고르거나 국가 이름 또는 두 글자 코드를 입력하세요.",
+      "code": "KR",
+      "search": "국가 검색",
+      "no_country": "이 이름의 국가가 없습니다",
+      "speedrun": "새 스피드런 프로필",
+      "speedrun_more": "{mode}에서 0부터 시작합니다. 이 프로필을 쓰는 동안 메뉴에서도 시계가 가며, 목표에 닿으면 멈춥니다. pp 수치나 #10000 같은 순위를 입력하세요.",
+      "goal_hint": "pp 또는 #10000 같은 순위",
+      "goal_rank": "예상 순위 #{rank}",
+      "start": "런 시작",
+      "archive": "“{name}” 프로필을 보관할까요?",
+      "archive_more": "점수와 리플레이와 함께 이 페이지에서 사라집니다. 아무것도 지워지지 않으며 폴더는 Ritsu 프로필에 남습니다.",
+      "archive_go": "프로필 보관"
+    },
+    "not_allowed": "이 프로필은 {mods}을(를) 허용하지 않습니다.",
+    "buried": "{name}이(가) 끝났습니다. 점수와 함께 보관함에 있습니다.",
+    "over": "이 플레이로 프로필이 끝나며, 점수와 함께 보관함으로 갑니다.",
+    "run_started": "{mode} 스피드런을 시작했습니다",
+    "estimating": "pp 다시 계산하는 중…",
+    "estimated": {
+      "other": "점수 {n}개를 다시 계산했습니다."
+    },
+    "estimate_kept": {
+      "other": "{n}개는 그대로입니다."
+    },
+    "days": {
+      "1": "월요일",
+      "2": "화요일",
+      "3": "수요일",
+      "4": "목요일",
+      "5": "금요일",
+      "6": "토요일",
+      "7": "일요일"
+    },
+    "months": {
+      "1": "1월",
+      "2": "2월",
+      "3": "3월",
+      "4": "4월",
+      "5": "5월",
+      "6": "6월",
+      "7": "7월",
+      "8": "8월",
+      "9": "9월",
+      "10": "10월",
+      "11": "11월",
+      "12": "12월"
+    },
+    "short": {
+      "1": "1월",
+      "2": "2월",
+      "3": "3월",
+      "4": "4월",
+      "5": "5월",
+      "6": "6월",
+      "7": "7월",
+      "8": "8월",
+      "9": "9월",
+      "10": "10월",
+      "11": "11월",
+      "12": "12월"
+    }
+  },
+  "queue": {
+    "title": "플레이 대기열",
+    "beatmaps": {
+      "other": "비트맵 {n}개"
+    },
+    "next": "다음: {title}",
+    "play_next": "다음 곡 플레이",
+    "show": "대기열 보기",
+    "clear": "대기열 비우기",
+    "selected": "선택됨",
+    "nothing_selected": "선택한 난이도가 없습니다.",
+    "add": "대기열에 추가",
+    "queued": "대기열에 있음 · #{n} · 제거",
+    "after": "다음에 플레이",
+    "use_mods": "현재 모드 사용",
+    "off": "끔",
+    "no_channel": "채널 없음",
+    "reads_tip": "Twitch 채팅 신청을 받는 중: 클릭하면 멈춥니다",
+    "ignores_tip": "클릭하면 Twitch 채팅 신청을 받습니다",
+    "requests": "Twitch 신청",
+    "connected": "연결됨",
+    "connecting": "연결 중",
+    "retrying": "다시 시도 중",
+    "open": "열림",
+    "closed": "닫힘",
+    "open_tip": "대기열이 열려 있습니다: 클릭하면 닫히고 채팅 링크를 무시합니다",
+    "closed_tip": "대기열이 닫혀 있습니다: 클릭하면 채팅 링크를 받습니다",
+    "twitch_tip": "Twitch 신청 설정",
+    "no_requests": "아직 신청이 없습니다.",
+    "by": "{name}님의 신청",
+    "accept": "추가",
+    "accept_tip": "플레이 대기열에 추가",
+    "find": "찾기",
+    "find_tip": "없는 비트맵입니다: 비트맵 받기에서 검색",
+    "looking": "검색 중…",
+    "copy": "링크 복사",
+    "copied": "링크를 복사했습니다",
+    "dismiss": "거절",
+    "up_next": "다음",
+    "shuffle": "섞기",
+    "empty_it": "비우기",
+    "start": "대기열 시작",
+    "stop": "대기열 중지",
+    "playing": "플레이 중",
+    "now": "지금 플레이",
+    "remove": "제거",
+    "show_map": "Song Select에서 선택",
+    "first": "다음",
+    "missing": "이 라이브러리에 없음",
+    "unknown": "알 수 없는 비트맵",
+    "nothing": "비어 있음",
+    "build": "다음 세션을 만들어 보세요",
+    "build_select": "선택한 난이도를 추가하거나, 난이도를 우클릭해 대기열에 추가를 고르세요.",
+    "build_home": "Song Select나 라이브러리에서 난이도를 추가하세요.",
+    "key_add": "선택 항목 추가",
+    "key_after": "다음에 플레이",
+    "close": "닫기",
+    "saved": "저장한 대기열",
+    "save": "이 대기열 저장",
+    "save_name": "이 대기열의 이름",
+    "save_it": "저장",
+    "save_over": "바꾸기",
+    "load_after": "대기열에 추가",
+    "load_over": "대기열 바꾸기",
+    "delete": "삭제",
+    "said_added": "{name}을(를) 대기열에 넣었습니다",
+    "said_after": "{name}을(를) 다음에 플레이합니다",
+    "said_there": "{name}은(는) 이미 대기열에 있습니다",
+    "said_first": "{name}은(는) 이미 다음입니다",
+    "said_many": {
+      "other": "비트맵 {n}개를 대기열에 추가했습니다"
+    },
+    "said_missing": {
+      "other": "이 대기열의 비트맵 {n}개가 이 라이브러리에 없습니다"
+    },
+    "said_saved": "대기열을 {name}(으)로 저장했습니다",
+    "said_deleted": "{name}을(를) 삭제했습니다",
+    "done": "플레이 대기열 완료",
+    "none_playable": "이 모드에서 플레이할 수 있는 비트맵이 없습니다",
+    "choose_first": "먼저 난이도를 고르세요"
+  },
+  "empty": {
+    "title": "아직 비트맵이 없습니다",
+    "get": "비트맵 받기",
+    "link": "osu!lazer 연결"
+  },
+  "leave": {
+    "title": "Ritsu를 종료할까요?",
+    "downloads": {
+      "other": "다운로드 {n}개가 중단됩니다"
+    },
+    "more": {
+      "other": "외 {n}개"
+    },
+    "stay": "머무르기",
+    "exit": "종료"
+  },
+  "bar": {
+    "settings": "설정",
+    "home": "메인 메뉴",
+    "library": "라이브러리",
+    "get": "비트맵 받기",
+    "search": "검색 또는 명령 실행",
+    "music": "재생 중",
+    "volume_hint": "스크롤해 음량 조절",
+    "clock": "클릭해 시계 변경",
+    "notices": "알림",
+    "profile": "프로필",
+    "switch": "우클릭해 전환",
+    "running": "실행한 지 {time}",
+    "hidden": "상단 바를 숨겼습니다. {key}(으)로 되돌립니다",
+    "shown": "상단 바를 표시했습니다",
+    "new_profile": "새 프로필",
+    "ranked": "랭크됨"
+  },
+  "command": {
+    "map": "선택한 난이도의 수치와 pp",
+    "map_find": "설치한 난이도 찾기",
+    "strains": "시간에 따른 난이도",
+    "simulate": "pp 시뮬레이션",
+    "simulate_map": "다른 난이도에서 pp 시뮬레이션",
+    "favorite": "즐겨찾기에 추가하거나 제거",
+    "recent": "최근 점수 열기",
+    "top": "이 프로필의 최고 점수",
+    "history": "점수 기록",
+    "scores": "이 난이도의 점수",
+    "pinned": "표시한 점수",
+    "mapper_top": "매퍼별 최고 점수",
+    "mostplayed": "가장 많이 한 비트맵",
+    "recommend": "내 수준에 맞는 미플레이 설치 비트맵",
+    "nochoke": "풀 콤보였다면 받았을 점수",
+    "whatif": "새 점수 이후의 프로필 총합",
+    "reach": "프로필 총합에 필요한 점수",
+    "profile": "사용 중인 프로필의 통계",
+    "skillcard": "에임, 스피드, 정확도, 리딩 레벨",
+    "only_osu": "osu!에서만!",
+    "compare_score": "이 난이도의 점수 비교",
+    "compare_profile": "로컬 프로필 비교",
+    "compare_top": "다른 프로필과 최고 점수 비교",
+    "scores_manage": "로컬 pp 규칙과 점수 관리",
+    "import_replay": "이 프로필로 리플레이 가져오기",
+    "watch_replay": "리플레이 파일 보기",
+    "speedrun": "스피드런을 만들거나 목표 확인",
+    "hide": "이 난이도를 Song Select에서 숨기기",
+    "restore_maps": "숨긴 난이도 모두 다시 표시",
+    "queue_add": "선택한 난이도를 대기열에 추가",
+    "queue_next": "대기열의 다음 항목 선택",
+    "queue_remove": "대기열에서 제거",
+    "queue_up": "대기열에서 위로",
+    "queue_down": "대기열에서 아래로",
+    "mods": "모드 프리셋 불러오기",
+    "mods_save": "이 모드와 속도 저장",
+    "mods_load": "이 모드의 프리셋 불러오기",
+    "mods_delete": "이 모드의 프리셋 삭제",
+    "mods_import": "이 모드의 프리셋 가져오기",
+    "mods_export": "이 모드의 프리셋 내보내기",
+    "rate": "속도 설정",
+    "bpm": "목표 BPM 설정",
+    "session_save": "모드, 스킨, HUD, 검색 저장",
+    "session_load": "세션 불러오기",
+    "session_delete": "세션 삭제",
+    "profiler_start": "30초 동안 프레임 기록",
+    "profiler_continuous": "멈출 때까지 프레임 기록",
+    "profiler_spikes": "느린 프레임만 기록",
+    "profiler_stop": "프레임 기록 중지",
+    "hint_map": "<제목 또는 아티스트>",
+    "hint_mapper": "<매퍼>",
+    "hint_score": "<점수 pp>",
+    "hint_total": "<프로필 pp>",
+    "hint_name": "<이름>",
+    "hint_simulate": "<정확도> [미스] [콤보]",
+    "only_select": "Song Select에서만",
+    "no_map": "아직 비트맵이 없음",
+    "queue_empty": "대기열이 비어 있음",
+    "no_score": "아직 로컬 점수가 없음",
+    "no_score_here": "이 난이도의 점수가 없음",
+    "no_other_profile": "두 번째 프로필이 필요함",
+    "no_session": "저장한 세션 없음",
+    "no_capture": "기록 중이 아님",
+    "type_bpm": "목표 BPM을 입력하세요",
+    "bpm_is": "이 비트맵은 {bpm} BPM입니다",
+    "bpm_positive": "BPM은 양수입니다",
+    "out_of_reach": "범위를 벗어남",
+    "bpm_between": "이 비트맵에서는 {low}~{high} BPM",
+    "set_bpm": "{bpm} BPM으로 설정",
+    "original_speed": "원래 속도",
+    "other_tempo": "곡의 다른 부분을 고르세요",
+    "tempo_changes": "이 비트맵은 템포가 바뀝니다",
+    "type_rate": "속도를 입력하세요",
+    "set_rate": "{rate}(으)로 설정",
+    "type_score": "점수의 pp를 입력하세요",
+    "type_total": "프로필 총합을 입력하세요",
+    "has_pp": "{name}은(는) {pp}입니다",
+    "pp_positive": "PP는 양수입니다",
+    "with_pp": "이 난이도에서 {pp} 점수를 내면",
+    "already_better": "이 난이도의 점수가 이미 더 높습니다",
+    "already_reached": "이미 달성함",
+    "to_reach": "이 난이도에서 {pp}에 도달하려면",
+    "near": "미플레이, 약 ★ {stars}",
+    "type_name": "이름을 입력하세요",
+    "for_session": "이 세션용",
+    "for_preset": "이 프리셋용",
+    "save_as": "“{name}” 저장",
+    "replaces": "같은 이름의 세션을 대체합니다",
+    "loaded": "{name}을(를) 불러왔습니다",
+    "use_mods": "이 모드 사용",
+    "place": "{at} / {of}",
+    "missing": "비트맵 없음",
+    "plays": {
+      "other": "{n}회 플레이"
+    },
+    "scores_count": {
+      "other": "점수 {n}개"
+    }
+  },
+  "find": {
+    "hint": "화면, 비트맵, 설정을 검색하거나 /로 명령 입력",
+    "hint_paused": "설정 검색",
+    "recent": "최근",
+    "places": "이동",
+    "maps": "비트맵",
+    "settings": "설정",
+    "commands": "명령",
+    "search": "검색",
+    "all_commands": "모든 명령",
+    "more": {
+      "other": "설정에서 {n}개 모두 보기"
+    },
+    "search_select": "Song Select에서 “{text}” 검색",
+    "search_online": "비트맵 받기에서 “{text}” 검색",
+    "nothing_yet": "아직 아무것도 없습니다",
+    "nothing_for": "“{text}”에 맞는 항목이 없습니다",
+    "nothing_paused": "맞는 항목이 없습니다. 플레이 중에는 설정만 열 수 있습니다.",
+    "no_command": "“{text}”에 맞는 명령이 없습니다.",
+    "again": "Enter를 한 번 더 누르면 삭제",
+    "peak": "{name}, 최대 {value}",
+    "on": "켬",
+    "off": "끔",
+    "empty": "비어 있음",
+    "new": {
+      "other": "새 항목 {n}개"
+    },
+    "difficulties": {
+      "other": "난이도 {n}개"
+    },
+    "requests": "신청",
+    "from_twitch": "Twitch 채팅에서",
+    "collection": "컬렉션",
+    "music": "음악 플레이어",
+    "editor": "비트맵 에디터",
+    "mastery": "모드 숙련도",
+    "history": "프로필 기록",
+    "ranking": "로컬 프로필 순위",
+    "play": "{title} 플레이",
+    "random": "무작위 비트맵",
+    "remove_mods": "모드 모두 제거",
+    "play_as": "{name}(으)로 플레이",
+    "local_profile": "로컬 프로필",
+    "play_music": "음악 재생",
+    "pause_music": "음악 일시정지",
+    "next_song": "다음 곡",
+    "show_bar": "상단 바 표시",
+    "hide_bar": "상단 바 숨기기",
+    "exit": "Ritsu 종료"
+  },
+  "music": {
+    "nothing": "선택한 비트맵 없음",
+    "show": "Song Select에서 보기",
+    "shuffle": "섞기",
+    "previous": "이전",
+    "play": "재생",
+    "pause": "일시정지",
+    "next": "다음",
+    "playlist": "재생 목록",
+    "mute": "음소거",
+    "unmute": "음소거 해제",
+    "search": "검색",
+    "all": "모든 비트맵",
+    "no_match": "맞는 비트맵 없음",
+    "empty": "이 모드에서 재생할 것이 없음"
+  },
+  "volume": {
+    "master": "전체",
+    "music": "음악",
+    "effects": "효과음",
+    "hitsounds": "히트사운드"
+  },
+  "notice": {
+    "into": "{name}에 추가함",
+    "early": "{n} ms 빠르게 치고 있습니다",
+    "late": "{n} ms 늦게 치고 있습니다",
+    "plays": "최근 플레이 {n}회 기준",
+    "apply": "오프셋을 {ms} ms로 설정",
+    "applied": "오디오 오프셋을 {ms} ms로 설정했습니다",
+    "silence": "음량이 너무 작아 들리지 않습니다!",
+    "restore": "음량 되돌리기",
+    "asks": "{name}님이 {title} 신청",
+    "requests": {
+      "other": "채팅 신청 {n}개"
+    },
+    "queue": "대기열에서 보기",
+    "title": "알림",
+    "todo": "확인 필요",
+    "running": "진행 중",
+    "done": "완료",
+    "clear": "지우기",
+    "none": "새로운 알림 없음",
+    "downloaded": "{title} 다운로드 완료",
+    "downloads": {
+      "other": "비트맵 {n}개 다운로드 완료"
+    },
+    "importing": "{title} 가져오는 중…",
+    "imported": "{title} 가져오기 완료",
+    "imports": {
+      "other": "비트맵 {n}개 가져오기 완료"
+    },
+    "failed": "{title}을(를) 다운로드하지 못했습니다",
+    "failures": {
+      "other": "비트맵 {n}개를 다운로드하지 못했습니다"
+    },
+    "unreachable": "서버에 연결할 수 없습니다",
+    "retry": "다시 시도",
+    "play": "플레이",
+    "show": "Song Select에서 보기",
+    "dismiss": "닫기",
+    "cancel": "취소",
+    "waiting": "대기 중",
+    "now": "지금",
+    "minutes": {
+      "other": "{n}분"
+    },
+    "hours": {
+      "other": "{n}시간"
+    }
+  },
+  "tip": {
+    "title": "작은 팁",
+    "settings": "*{key}* 키로 거의 모든 화면에서 설정을 엽니다.",
+    "music": "*{key}* 키로 음악 플레이어를 엽니다.",
+    "continue": "*{key}* 키로 마지막 플레이를 같은 모드로 다시 시작합니다.",
+    "random": "*{key}* 키로 Song Select에서 무작위 비트맵을 고릅니다.",
+    "previous_random": "*{key}* 키로 무작위 선택 전의 비트맵으로 돌아갑니다.",
+    "pause": "*{key}* 키로 리플레이를 멈춥니다. 진행 바를 드래그하면 이동합니다.",
+    "stats": "*{key}* 키로 Ritsu가 얼마나 부드럽게 도는지 봅니다.",
+    "search": "*{key}* 키로 비트맵, 화면, 명령을 모두 찾습니다.",
+    "volume": "메인 메뉴에서 스크롤하면 음량이 바뀝니다.",
+    "last_play": "마지막 플레이를 우클릭하면 더 많은 동작이 있습니다.",
+    "presets": "자주 함께 쓰는 모드는 프리셋으로 저장하세요.",
+    "drop": "비트맵, 스킨, 리플레이를 창에 놓으면 가져옵니다.",
+    "shortcuts": "거의 모든 단축키를 설정에서 바꿀 수 있습니다.",
+    "scaling": "작은 글자가 읽기 어렵나요? 설정에서 더 크고 밝게 할 수 있습니다.",
+    "stacked": "메인 메뉴 버튼을 세로로 쌓을 수도 있습니다. 설정에서 메뉴를 찾아보세요."
+  },
+  "rule": {
+    "mod": "모드",
+    "acc": "정확도",
+    "misses": "미스",
+    "grade": "등급",
+    "playpp": "획득 PP",
+    "combo": "콤보",
+    "score": "최고 점수",
+    "plays": "플레이 횟수",
+    "lastplayed": "마지막 플레이",
+    "played": "플레이함",
+    "not_played": "플레이 안 함",
+    "favorite": "즐겨찾기",
+    "not_favorite": "즐겨찾기 아님",
+    "stars": "별",
+    "pp": "최대 PP",
+    "length": "길이",
+    "bpm": "BPM",
+    "ar": "AR",
+    "od": "OD",
+    "cs": "CS",
+    "hp": "HP",
+    "objects": "오브젝트",
+    "circles": "서클",
+    "sliders": "슬라이더",
+    "spinners": "스피너",
+    "keys": "키 수",
+    "farm": "pp 효율",
+    "status": "상태",
+    "title": "제목",
+    "artist": "아티스트",
+    "mapper": "매퍼",
+    "diff": "난이도 이름",
+    "tag": "태그",
+    "text": "모든 텍스트",
+    "mode": "게임 모드",
+    "native": "이 모드용",
+    "not_native": "이 모드용 아님",
+    "converted": "변환됨",
+    "not_converted": "변환 안 됨",
+    "ranked": "Ranked",
+    "approved": "Approved",
+    "qualified": "Qualified",
+    "loved": "Loved",
+    "pending": "Pending",
+    "wip": "작업 중",
+    "graveyard": "Graveyard",
+    "modified": "변경됨",
+    "osu": "osu!",
+    "taiko": "osu!taiko",
+    "catch": "osu!catch",
+    "mania": "osu!mania",
+    "least": "이상",
+    "most": "이하",
+    "between": "사이",
+    "exactly": "정확히",
+    "range": "{from} ~ {to}",
+    "ago": "{value}일 전",
+    "days": "일 전",
+    "without": "{mod} 없이",
+    "not": "{name} {values} 제외",
+    "lacks": "{name}에 “{text}” 없음",
+    "has": "{name} “{text}”",
+    "or": " 또는 ",
+    "one_play": "한 번의 플레이에서",
+    "history": "기록",
+    "beatmap": "비트맵",
+    "more": "더 보기…",
+    "nothing": "아직 아무것도 없습니다",
+    "add": "조건 추가",
+    "remove": "제거",
+    "block": "또는…",
+    "block_tip": "다른 블록: 하나만 맞아도 됩니다",
+    "remove_block": "이 블록 제거",
+    "done": "완료",
+    "contains": "포함…",
+    "several": "하나 이상 고르세요.",
+    "start": "더하기를 클릭해 조건을 추가하세요.",
+    "tip_mod": "{name}. 우클릭: 제외",
+    "tip_not": "우클릭: 반대로",
+    "tip_turn": "클릭: 포함 또는 제외. 우클릭: 제거",
+    "tip_edit": "클릭해 변경, 우클릭해 제거",
+    "no_mod": "모드 없음",
+    "played_with": {
+      "other": "{mods} · {acc} % · 미스 {n}"
+    }
+  },
+  "lib": {
+    "library": "라이브러리",
+    "collections": "컬렉션",
+    "installed": "설치됨",
+    "linked": "osu!lazer와 연결됨",
+    "new_collection": "새 컬렉션",
+    "new_tip": "새 컬렉션. 우클릭하면 자동으로 채워지는 컬렉션",
+    "new_smart": "새 스마트 컬렉션",
+    "new_smart_name": "스마트 컬렉션",
+    "new_folder": "새 폴더",
+    "new_subfolder": "새 하위 폴더",
+    "no_collection": "더하기를 클릭해 첫 컬렉션을 만드세요.",
+    "smart_tip": "조건에 따라 자동으로 채워집니다",
+    "edit_rule": "조건 편집",
+    "save": "저장",
+    "cancel": "취소",
+    "clear": "검색 지우기",
+    "close": "상세 정보 닫기",
+    "name": "이름",
+    "rename": "이름 변경",
+    "rename_tip": "더블클릭해 이름 변경",
+    "undo": "실행 취소",
+    "delete": "삭제",
+    "delete_folder": "폴더 삭제",
+    "delete_collection": "컬렉션 삭제",
+    "delete_up": "삭제하고 내용은 위로 이동",
+    "delete_keep": "삭제하고 하위 폴더 유지",
+    "delete_all": "하위 폴더와 함께 삭제",
+    "queue_tip": "비트맵을 여기에 놓으면 대기열에 추가됩니다",
+    "queue_all": "이 목록을 대기열 끝에 추가합니다",
+    "add_queue": "대기열에 추가",
+    "add_many": {
+      "other": "{n}개 대기열에 추가"
+    },
+    "show": "Song Select에서 보기",
+    "play": "지금 플레이",
+    "collections_menu": "컬렉션…",
+    "remove_folder": "이 폴더에서 제거",
+    "remove_collection": "컬렉션에서 제거",
+    "saved_with": "함께 저장됨",
+    "use_mods": "이 모드 사용",
+    "in": "속한 컬렉션",
+    "nothing": "비트맵을 고르면 난이도가 보입니다.",
+    "not_played": "플레이 안 함",
+    "by": "{artist} · 매퍼 {name}",
+    "mapped": "매퍼 {name}",
+    "drag": "컬렉션, 폴더, 대기열로 드래그하세요.",
+    "from_to": "{low} ~ {high}",
+    "difficulties": {
+      "other": "난이도 {n}개"
+    },
+    "beatmaps": {
+      "other": "비트맵 {n}개"
+    },
+    "results": {
+      "other": "결과 {n}개"
+    },
+    "selected_difficulties": {
+      "other": "난이도 {n}개 선택됨"
+    },
+    "selected_beatmaps": {
+      "other": "비트맵 {n}개 선택됨"
+    },
+    "more": {
+      "other": "외 {n}개"
+    },
+    "missing": {
+      "other": "없는 난이도 {n}개"
+    },
+    "missing_more": "이 라이브러리에 없습니다. 비트맵을 다시 설치하면 돌아옵니다.",
+    "search": "이 목록에서 검색",
+    "find": "난이도 찾기",
+    "sort": "정렬",
+    "reverse": "순서 뒤집기",
+    "by_title": "제목",
+    "by_artist": "아티스트",
+    "by_difficulty": "난이도",
+    "by_length": "길이",
+    "by_added": "추가한 날짜",
+    "by_status": "상태",
+    "deep": "하위 폴더 포함",
+    "single": "폴더 하나만",
+    "single_tip": "난이도는 한 폴더에만 있으며, 마지막에 고른 폴더입니다",
+    "none_difficulty": "검색에 맞는 난이도가 없습니다.",
+    "empty_folder": "이 폴더는 비어 있습니다. 난이도를 드래그해 넣으세요.",
+    "empty_collection": "이 컬렉션은 비어 있습니다. 아무 목록에서나 난이도를 드래그해 넣으세요.",
+    "empty_library": "이 모드에는 아직 비트맵이 없습니다. 비트맵 받기에서 온라인으로 찾을 수 있습니다.",
+    "move_here": "여기로 이동",
+    "copy_here": "이 컬렉션에 복사 · Ctrl을 누르면 이동",
+    "move_away": "이 컬렉션으로 이동",
+    "add_here": "여기에 추가",
+    "download_here": "다운로드하고 추가",
+    "no_smart": "조건에 따라 자동으로 채워집니다",
+    "no_already": "이미 있습니다",
+    "no_other": "폴더는 자기 컬렉션에만 있을 수 있습니다",
+    "no_here": "여기는 안 됩니다",
+    "no_download": "먼저 다운로드하세요",
+    "said_put": {
+      "other": "난이도 {n}개를 {name}에 추가했습니다"
+    },
+    "said_moved": {
+      "other": "난이도 {n}개를 {name}(으)로 옮겼습니다"
+    },
+    "said_removed": {
+      "other": "난이도 {n}개를 제거했습니다. Ctrl+Z로 되돌립니다"
+    },
+    "said_in": "{name}에 추가했습니다",
+    "said_out": "{name}에서 제거했습니다",
+    "said_undone": "되돌렸습니다",
+    "said_folder": "폴더를 삭제했습니다. 난이도는 컬렉션에 남아 있습니다",
+    "said_deleted": "{name}을(를) 삭제했습니다. 비트맵은 그대로 설치되어 있습니다. Ctrl+Z로 되돌립니다",
+    "said_mods": "모드 설정: {mods}",
+    "said_fetch": "다운로드한 뒤 {name}에 추가합니다"
+  },
+  "get": {
+    "tile": "비트맵 받기",
+    "search": "카탈로그 검색",
+    "catalogue": "카탈로그",
+    "auto": "자동",
+    "hinai": "hinai 미러",
+    "searching": "검색 중…",
+    "failed": "카탈로그가 응답하지 않습니다. 연결을 확인하고 다시 시도하세요.",
+    "retry": "다시 시도",
+    "none": "검색에 맞는 비트맵이 없습니다.",
+    "none_filters": "필터에 맞는 비트맵이 없습니다.",
+    "more": "더 불러오기",
+    "download": "다운로드",
+    "download_many": {
+      "other": "{n}개 다운로드"
+    },
+    "coming": "다운로드 중",
+    "listen": "듣기",
+    "stop": "멈춤",
+    "no_extract": "이 미리듣기는 재생할 수 없습니다.",
+    "similar": "비슷한 곡 검색 · BoBERT",
+    "hide": "설치한 것 숨기기",
+    "filters": "필터 더 보기",
+    "into": "다운로드를 넣을 곳",
+    "no_collection": "컬렉션 없음",
+    "find_collection": "컬렉션 찾기",
+    "no_match": "맞는 항목이 없습니다.",
+    "modes": "모든 모드",
+    "leaderboard": "순위표 있음",
+    "any": "모든 상태",
+    "ranked": "Ranked",
+    "qualified": "Qualified",
+    "loved": "Loved",
+    "pending": "Pending",
+    "graveyard": "Graveyard",
+    "video": "동영상",
+    "storyboard": "스토리보드",
+    "converts": "변환 비트맵",
+    "converts_tip": "다른 모드에서 osu!용 비트맵도 표시합니다",
+    "torii": "Torii 맵",
+    "ai": "AI 맵",
+    "explicit": "노골적인 내용",
+    "only_torii": "Torii만 제외할 수 있습니다",
+    "by_ranked": "랭크된 날짜",
+    "by_relevance": "관련도",
+    "by_updated": "업데이트",
+    "by_plays": "플레이",
+    "by_favourites": "즐겨찾기 수",
+    "by_rating": "평점"
+  },
+  "genre": {
+    "any": "모든 장르",
+    "game": "비디오 게임",
+    "anime": "애니메이션",
+    "rock": "록",
+    "pop": "팝",
+    "rest": "기타",
+    "novelty": "노벨티",
+    "hip_hop": "힙합",
+    "electronic": "일렉트로닉",
+    "metal": "메탈",
+    "classical": "클래식",
+    "folk": "포크",
+    "jazz": "재즈"
+  },
+  "spoken": {
+    "any": "모든 언어",
+    "english": "영어",
+    "japanese": "일본어",
+    "chinese": "중국어",
+    "instrumental": "연주곡",
+    "korean": "한국어",
+    "french": "프랑스어",
+    "german": "독일어",
+    "swedish": "스웨덴어",
+    "spanish": "스페인어",
+    "italian": "이탈리아어",
+    "russian": "러시아어",
+    "polish": "폴란드어",
+    "rest": "기타"
+  },
+  "select": {
+    "stats": "수치",
+    "stats_open": "그래프와 pp 표시  F9",
+    "stats_close": "그래프와 pp 숨기기  F9",
+    "mapped": "매퍼 {name}",
+    "converted": "변환됨",
+    "native": "원본",
+    "circle_size": "서클 크기",
+    "approach_rate": "접근 속도",
+    "accuracy": "정확도",
+    "drain": "HP 감소",
+    "keys": "키 수",
+    "no_pp": "이 모드로는 pp 없음",
+    "one_number": "이 모드는 수치가 하나입니다",
+    "best_score": "최고 점수",
+    "best_accuracy": "최고 정확도",
+    "best_combo": "최고 콤보",
+    "fewest_misses": "최소 미스",
+    "full_combo": "풀 콤보",
+    "last_score": "최근 점수",
+    "best_pp": "최고 pp",
+    "your_best": "내 최고",
+    "no_score": "아직 점수 없음",
+    "score": "점수",
+    "combo": "콤보",
+    "max_combo": "최대 콤보",
+    "sort_misses": "미스",
+    "date": "날짜",
+    "misses": {
+      "other": "미스 {n}"
+    },
+    "scores": {
+      "other": "점수 {n}개"
+    },
+    "matches": {
+      "other": "일치 {n}개"
+    },
+    "stars": {
+      "other": "별 {n}개"
+    },
+    "minutes": {
+      "other": "{n}분"
+    },
+    "circles": {
+      "other": "서클 {n}개"
+    },
+    "sliders": {
+      "other": "슬라이더 {n}개"
+    },
+    "spinners": {
+      "other": "스피너 {n}개"
+    },
+    "hits": {
+      "other": "타격 {n}개"
+    },
+    "rolls": {
+      "other": "연타 {n}개"
+    },
+    "swells": {
+      "other": "스웰 {n}개"
+    },
+    "fruits": {
+      "other": "과일 {n}개"
+    },
+    "streams": {
+      "other": "주스 스트림 {n}개"
+    },
+    "bananas": {
+      "other": "바나나 샤워 {n}개"
+    },
+    "notes": {
+      "other": "노트 {n}개"
+    },
+    "holds": {
+      "other": "롱노트 {n}개"
+    },
+    "day": "{year}. {month}. {day}.",
+    "ranking": "순위",
+    "details": "상세",
+    "current_profile": "현재 프로필",
+    "all_profiles": "모든 프로필",
+    "same_mods": "선택한 모드",
+    "same_mods_tip": "지금 고른 모드로 낸 점수만",
+    "no_scores": "아직 기록이 없습니다!",
+    "no_best": "아직 개인 기록이 없습니다",
+    "no_records": "아직 기록이 없습니다. 플레이해서 첫 기록을 세워 보세요.",
+    "no_match": "필터에 맞는 점수가 없습니다.",
+    "where_pp": "pp가 나오는 곳",
+    "over_time": "시간에 따른 플레이",
+    "runs_end": "시도가 끝나는 곳",
+    "aim": "에임",
+    "speed": "스피드",
+    "reading": "리딩",
+    "reading_library": "라이브러리 읽는 중",
+    "flashlight": "Flashlight",
+    "difficulty": "난이도",
+    "mostly_aim": "주로 에임 맵입니다.",
+    "mostly_aim_mods": "이 모드에서는 주로 에임 맵입니다.",
+    "mostly_speed": "주로 스피드 맵입니다.",
+    "mostly_speed_mods": "이 모드에서는 주로 스피드 맵입니다.",
+    "mostly_reading": "주로 리딩 맵입니다.",
+    "mostly_reading_mods": "이 모드에서는 주로 리딩 맵입니다.",
+    "mostly_accuracy": "주로 정확도 맵입니다.",
+    "mostly_accuracy_mods": "이 모드에서는 주로 정확도 맵입니다.",
+    "mostly_difficulty": "주로 난이도에서 나옵니다.",
+    "no_plays": "아직 없습니다. 첫 점수부터 그래프가 시작됩니다.",
+    "no_runs": "아직 기록된 것이 없습니다.",
+    "runs_stopped": {
+      "other": "도중에 끝난 시도 {n}회."
+    },
+    "most_often": "주로 {time} 부근.",
+    "last_one": "마지막 {ago}",
+    "best_of": "최고 {accuracy}",
+    "source": "출처",
+    "added": "추가됨",
+    "plays": "내 플레이",
+    "collections": "컬렉션",
+    "simulate": "점수 시뮬레이션",
+    "tag_tip": "이 태그 검색",
+    "sort": "정렬",
+    "group": "그룹",
+    "collection": "컬렉션",
+    "turn": "{order} · 클릭해 뒤집기",
+    "no_group_yet": "먼저 그룹을 고르세요",
+    "a_to_z": "A부터 Z",
+    "z_to_a": "Z부터 A",
+    "newest": "최신순",
+    "oldest": "오래된 순",
+    "highest": "높은 순",
+    "lowest": "낮은 순",
+    "shortest": "짧은 순",
+    "longest": "긴 순",
+    "your_order": "내 순서",
+    "reversed_order": "순서 반대로",
+    "date_added": "추가한 날짜",
+    "title": "제목",
+    "artist": "아티스트",
+    "mapper": "매퍼",
+    "max_pp": "최대 pp",
+    "farm": "pp 효율",
+    "length": "길이",
+    "last_played": "마지막 플레이",
+    "none": "없음",
+    "status": "상태",
+    "played": "플레이함",
+    "unplayed": "플레이 안 함",
+    "unknown": "알 수 없음",
+    "favourites": "즐겨찾기 수",
+    "manage": "컬렉션 관리…",
+    "search": "검색…",
+    "clear_search": "검색 지우기",
+    "star_rating": "별",
+    "only_converted": "키 모드는 변환 비트맵에서만 쓸 수 있습니다",
+    "advanced": "고급",
+    "advanced_tip": "필터 더 보기: pp, 변환 비트맵",
+    "advanced_active": "필터 더 보기 · 사용 중인 것이 있음",
+    "pp_groups": "pp 그룹",
+    "pp_calc": "pp 계산",
+    "pp_calc_tip": "현재 모드에 빠진 pp와 별을 계산합니다. 끄면 이미 아는 값만 씁니다.",
+    "show_converted": "변환 비트맵 표시",
+    "show_converted_tip": "osu!taiko, osu!catch, osu!mania용으로 변환한 osu! 비트맵",
+    "without_pp": "pp 없음",
+    "origin_all": "모두",
+    "back": "뒤로",
+    "mods": "모드",
+    "random": "무작위",
+    "queue": "대기열",
+    "options": "옵션",
+    "edit": "편집",
+    "mods_tip": "모드 · 우클릭하면 모두 제거",
+    "random_tip": "무작위 · 우클릭하면 이전 비트맵",
+    "collections_tip": "내 컬렉션",
+    "edit_tip": "인터페이스 편집",
+    "no_previous": "이전 무작위 비트맵 없음",
+    "play": "플레이",
+    "favourite": "즐겨찾기에 추가",
+    "unfavourite": "즐겨찾기에서 제거",
+    "edit_beatmap": "비트맵 편집",
+    "hide": "이 난이도 숨기기",
+    "keys_replays": "키와 리플레이",
+    "watch": "리플레이 보기",
+    "open_replay": "리플레이 파일 열기…",
+    "import": "비트맵 가져오기 (.osz)…",
+    "local_ranked": "로컬 랭크",
+    "changes_both": "모드 영향: 전과 후",
+    "changes_difference": "모드 영향: 차이",
+    "changes_colour": "모드 영향: 색만",
+    "no_beatmap": "맞는 비트맵 없음",
+    "show_all": "모든 비트맵 표시"
+  },
+  "mods": {
+    "title": "모드 선택",
+    "search": "Tab으로 검색",
+    "customise": "맞춤 설정",
+    "customise_tip": "고른 모드의 설정",
+    "no_settings_tip": "고른 모드에 설정이 없습니다",
+    "presets": "내 프리셋",
+    "reduction": "난이도 낮추기",
+    "automation": "자동",
+    "increase": "난이도 높이기",
+    "challenge": "도전",
+    "fail": "실패 조건",
+    "training": "연습",
+    "conversion": "변환",
+    "fun": "재미",
+    "from": "{name}에서",
+    "from_tip": "이 모드는 {name}에서 왔습니다",
+    "wip": "작업 중",
+    "replaces": "{mods}을(를) 대체합니다",
+    "with": "{name} 적용",
+    "without": "{name} 제외",
+    "hint": "모드에 커서를 올리면 바뀌는 점이 보입니다. 클릭해 추가하세요.",
+    "remove": "{name} 제거",
+    "show_settings": "{name} 설정 보기",
+    "has_no_settings": "{name}에는 설정이 없습니다",
+    "close": "닫기",
+    "reset": "초기화",
+    "reset_mods": "모드 모두 제거",
+    "done": "완료",
+    "stars": "별",
+    "length": "길이",
+    "pp_at": "98%일 때 PP",
+    "score": "점수",
+    "local_pp": "로컬 PP",
+    "no_local_pp": "로컬 PP 없음",
+    "counts": "로컬 PP에 반영됨",
+    "because": "{mods} 때문에",
+    "unranked_map": "이 비트맵은 랭크 대상이 아닙니다",
+    "add_preset": "프리셋 추가",
+    "pick_first": "먼저 모드를 고르세요",
+    "already": "이미 프리셋에 있는 조합입니다",
+    "add_tip": "고른 모드와 설정 저장",
+    "preset_name": "프리셋 이름",
+    "save": "저장",
+    "use": "사용",
+    "rename": "이름 변경",
+    "use_current": "현재 모드 사용",
+    "delete": "삭제",
+    "delete_named": "“{name}” 삭제",
+    "keep": "유지",
+    "added": "프리셋 “{name}” 추가됨",
+    "replaced": "“{name}”에 고른 모드를 저장했습니다",
+    "renamed": "프리셋 이름을 “{name}”(으)로 바꿨습니다",
+    "deleted": "프리셋 “{name}” 삭제됨",
+    "name_taken": "다른 프리셋이 이미 이 이름을 쓰고 있습니다",
+    "seed": "시드",
+    "reset_mod": "{name}을(를) 기본 설정으로",
+    "go_to": "{name}(으)로 이동",
+    "new_seed": "새로 만들기",
+    "no_mod": "검색에 맞는 모드가 없습니다",
+    "key_mods": "키 모드와 Dual Stages는 변환 비트맵에서만 쓸 수 있습니다",
+    "keys": "{n}키로 플레이합니다.",
+    "one_key": "한 키로 플레이합니다.",
+    "about": {
+      "ez": "큰 서클, 느린 HP 감소, 너그러운 정확도, 그리고 추가 목숨까지!",
+      "ez_taiko": "박자가 느려지고 정확도도 너그러워집니다!",
+      "ez_catch": "큰 과일, 느린 HP 감소, 너그러운 정확도, 그리고 추가 목숨까지!",
+      "ez_mania": "느린 HP 감소, 너그러운 정확도, 그리고 추가 목숨까지!",
+      "hd_taiko": "치기 전에 노트가 사라집니다!",
+      "hd_catch": "사라지는 과일로 플레이합니다.",
+      "hd_mania": "치기 전에 키가 사라집니다!",
+      "mr_catch": "과일이 좌우로 뒤집힙니다.",
+      "mr_mania": "노트가 좌우로 뒤집힙니다.",
+      "hst": "긴 스트림을 솎아냅니다.",
+      "nf": "무슨 일이 있어도 실패하지 않습니다.",
+      "ht": "느긋하게...",
+      "dc": "우와아아아아...",
+      "at": "곡 전체를 완벽한 자동 플레이로 감상합니다.",
+      "cn": "방해 없이 영상만 감상합니다.",
+      "rx": "클릭하지 않아도 됩니다. 손가락을 쉬게 하세요.",
+      "ap": "커서가 저절로 움직입니다. 리듬만 타세요.",
+      "so": "스피너가 저절로 완료됩니다.",
+      "hr": "모든 것이 조금 더 어려워졌습니다...",
+      "dt": "슈우우우우웅...",
+      "nc": "우구우우우우...",
+      "hd": "접근 원 없이, 사라지는 서클과 슬라이더로 플레이합니다.",
+      "tc": "접근 원을 믿으세요...",
+      "fl": "시야가 제한됩니다.",
+      "bl": "화면에 블라인드를 치고 플레이합니다.",
+      "nl": "슬라이더를 서클로 바꿉니다.",
+      "hfr": "접근 속도를 절반으로 줄입니다.",
+      "dfk": "화살표 방향으로 휘두르세요.",
+      "dcy": "가짜 서클을 피하세요.",
+      "rsl": "반복이 없는 슬라이더를 거꾸로 뒤집습니다.",
+      "sd": "한 번 놓치면 끝.",
+      "pf": "SS 아니면 끝.",
+      "ac": "정확도가 너무 떨어지면 실패합니다!",
+      "mc": "미스 한도를 넘으면 실패합니다.",
+      "st": "슬라이더를 시작했으면 정확히 따라가세요. 벗어나면 미스입니다.",
+      "tp": "곡의 박자를 따라가는 연습을 하세요.",
+      "al": "같은 키를 두 번 연속으로 쓰지 마세요!",
+      "sg": "키 하나만 쓸 수 있습니다!",
+      "me": "메트로놈이 비트맵의 BPM에 맞춰 울리며, 첫 박은 더 높은 소리입니다.",
+      "mu": "음악 없이도 리듬이 느껴지나요?",
+      "da": "비트맵의 난이도 수치를 바꿉니다.",
+      "cl": "그 시절이 그리운가요?",
+      "cg": "서클을 정사각형으로 배치합니다.",
+      "rdv2": "질리지 않아요!",
+      "rd": "질리지 않아요!",
+      "sa": "오브젝트 간격을 원하는 대로 조절하세요.",
+      "sot": "간격이 시간에 따라 벌어지거나 좁아집니다.",
+      "mr": "고른 축으로 오브젝트를 뒤집습니다.",
+      "hs": "히트사운드가 노트가 아니라 손가락을 따라갑니다. 마음껏 두드리세요.",
+      "tr": "모든 것이 돕니다. 모든 것이.",
+      "wg": "가만히 있지를 않네요...",
+      "si": "서클이 돌면서 나타납니다. 접근 원은 없습니다.",
+      "gr": "딱 맞는 크기일 때 치세요!",
+      "df": "딱 맞는 크기일 때 치세요!",
+      "br": "플레이필드 전체가 바퀴 위에!",
+      "ad": "접근 원을 절대 믿지 마세요...",
+      "ns": "커서가 어디 있지?",
+      "mg": "서클을 쫓아갈 필요가 없습니다. 커서가 자석이니까요!",
+      "rp": "오브젝트가 도망갑니다!",
+      "fr": "노트를 기억에 새기세요.",
+      "bu": "터지는 소리에 정신 팔리지 마세요!",
+      "sy": "리듬에 따라 오브젝트에 색을 입힙니다.",
+      "dp": "3D. 거의.",
+      "bm": "커서가 피어나서... 더 큰 커서가 됩니다!",
+      "fi": "키가 난데없이 나타납니다!",
+      "sw": "동은 캇으로, 캇은 동으로",
+      "ds": "필드도 두 배, 재미도 두 배!"
+    },
+    "set": {
+      "speed": "스피드",
+      "only_fade": "접근 원만 사라지게",
+      "follow_delay": "따라오는 지연",
+      "light_size": "손전등 크기",
+      "combo_size": "콤보에 따라 크기 변경",
+      "metronome": "메트로놈 소리",
+      "divisor": "박자 분할",
+      "square": "정사각형 한 변",
+      "break_shift": "휴식 후 이동",
+      "breaks": "휴식 포함",
+      "run": "구간당 서클 수",
+      "break_length": "휴식 길이 (서클 수)",
+      "full_map": "맵 전체",
+      "skip": "첫 서클 건너뛰기",
+      "circle_count": "서클 수, 0은 무제한",
+      "growing": "점점 길어지는 구간",
+      "kicksliders": "휴식을 슬라이더로 채우기",
+      "angles": "각도의 날카로움",
+      "axes": "뒤집는 축",
+      "horizontal": "가로",
+      "vertical": "세로",
+      "both_axes": "둘 다",
+      "stream_length": "가장 짧은 스트림, 0은 자동",
+      "to_convert": "바꿀 슬라이더",
+      "all_sliders": "모두",
+      "short": "짧은 것",
+      "long": "긴 것",
+      "repeats": "반복",
+      "replace": "바꿀 형태",
+      "streams": "스트림",
+      "head": "머리만",
+      "head_tail": "머리와 꼬리",
+      "short_limit": "짧은 슬라이더 한도",
+      "slow_streams": "긴 스트림 늦추기",
+      "slow_fast": "빠른 구간 늦추기",
+      "spacing": "오브젝트 간격",
+      "longest_jump": "가장 먼 점프, 0은 무제한",
+      "first_spacing": "시작 간격",
+      "last_spacing": "끝 간격",
+      "jump_spacing": "점프 간격",
+      "stream_spacing": "스트림 간격",
+      "stacks": "겹침 없애기",
+      "jump_angles": "점프 각도의 날카로움",
+      "stream_angles": "스트림 각도의 날카로움",
+      "first_size": "시작 크기",
+      "max_misses": "최대 미스",
+      "min_accuracy": "최소 정확도",
+      "current_accuracy": "현재 정확도 사용",
+      "by_parts": "슬라이더를 맞힌 부분으로 판정",
+      "note_lock": "클래식 노트락",
+      "tail_sample": "슬라이더 끝 소리 항상 재생",
+      "early_fade": "서클을 일찍 사라지게",
+      "samples": "샘플 세트",
+      "map_samples": "맵대로",
+      "normal": "일반",
+      "soft": "소프트",
+      "drum": "드럼",
+      "note_samples": "노트 히트사운드 유지",
+      "linear": "선형화",
+      "roll": "회전 속도",
+      "direction": "방향",
+      "clockwise": "시계 방향",
+      "counterclockwise": "반시계 방향",
+      "tempo": "템포 배율",
+      "start_muted": "음소거로 시작",
+      "with_metronome": "메트로놈 켜기",
+      "final_volume": "최종 음량이 되는 콤보",
+      "mute_hits": "히트사운드 음소거",
+      "style": "스타일",
+      "linear_style": "선형",
+      "gravity": "중력",
+      "in_out": "처음과 끝 {n}",
+      "accelerate": "가속 {n}",
+      "decelerate": "감속 {n}",
+      "strength": "세기",
+      "max_size_combo": "최대 크기가 되는 콤보",
+      "last_size": "최종 크기",
+      "depth": "최대 깊이",
+      "approach": "접근 원 표시",
+      "interval": "최소 간격 (박)",
+      "note_spacing": "노트 최소 간격 (박)",
+      "colour": "색",
+      "greyscale": "회색조",
+      "decoy_number": "가짜 서클 번호, -1은 십자",
+      "hidden_combo": "숨겨지는 콤보"
+    }
+  },
+  "set": {
+    "title": "설정",
+    "search": "입력해 검색",
+    "back": "뒤로",
+    "cancel": "취소",
+    "only_with": "“{name}”와 함께일 때만 사용됨",
+    "reset_part": "이 부분 초기화",
+    "open_workshop": "인터페이스 공방에서 열기",
+    "nothing": "“{text}”에 맞는 설정이 없습니다.",
+    "everywhere": "전체에서 검색",
+    "all_usual": "모두 기본값입니다.",
+    "changed": {
+      "other": "변경 {n}개"
+    },
+    "changed_tip": "기본값과 다른 것만 표시",
+    "reset_all": "모두 초기화",
+    "reset_sure": "초기화",
+    "from_menu": "일부 설정은 메뉴나 Song Select에서만 열립니다.",
+    "group": {
+      "you": "나",
+      "game": "게임",
+      "look": "화면과 소리",
+      "system": "시스템"
+    },
+    "cat": {
+      "general": {
+        "name": "일반"
+      },
+      "library": {
+        "name": "라이브러리"
+      },
+      "profiles": {
+        "name": "점수와 pp"
+      },
+      "twitch": {
+        "name": "Twitch"
+      },
+      "input": {
+        "name": "조작"
+      },
+      "gameplay": {
+        "name": "게임플레이"
+      },
+      "modes": {
+        "name": "게임 모드"
+      },
+      "appearance": {
+        "name": "외형"
+      },
+      "screens": {
+        "name": "화면"
+      },
+      "audio": {
+        "name": "오디오"
+      },
+      "graphics": {
+        "name": "그래픽"
+      },
+      "maintenance": {
+        "name": "유지 관리"
+      },
+      "debug": {
+        "name": "디버그"
+      }
+    },
+    "part": {
+      "quick": {
+        "name": "빠른 동작"
+      },
+      "language": {
+        "name": "언어"
+      },
+      "folders": {
+        "name": "데이터 폴더"
+      },
+      "downloads": {
+        "name": "다운로드"
+      },
+      "switching": {
+        "name": "자동 전환"
+      },
+      "pp": {
+        "name": "통계와 PP"
+      },
+      "recordings": {
+        "name": "리플레이"
+      },
+      "danger_data": {
+        "name": "위험 구역"
+      },
+      "connection": {
+        "name": "연결"
+      },
+      "requests": {
+        "name": "신청"
+      },
+      "moderation": {
+        "name": "관리"
+      },
+      "keys": {
+        "name": "키"
+      },
+      "debounce": {
+        "name": "키 중복 입력"
+      },
+      "mouse": {
+        "name": "마우스"
+      },
+      "tablet": {
+        "name": "태블릿"
+      },
+      "background": {
+        "name": "배경"
+      },
+      "beatmap": {
+        "name": "비트맵"
+      },
+      "hitsounds": {
+        "name": "히트사운드"
+      },
+      "cursor": {
+        "name": "커서"
+      },
+      "pauses": {
+        "name": "일시정지, 재시도, 휴식"
+      },
+      "osu": {
+        "name": "osu!"
+      },
+      "taiko": {
+        "name": "osu!taiko"
+      },
+      "mania": {
+        "name": "osu!mania"
+      },
+      "workshops": {
+        "name": "공방"
+      },
+      "skin": {
+        "name": "스킨"
+      },
+      "interface": {
+        "name": "인터페이스"
+      },
+      "reading": {
+        "name": "리딩"
+      },
+      "motion": {
+        "name": "움직임"
+      },
+      "menus": {
+        "name": "메뉴"
+      },
+      "select": {
+        "name": "Song Select"
+      },
+      "mods": {
+        "name": "모드 선택"
+      },
+      "playing": {
+        "name": "게임 중 HUD"
+      },
+      "before": {
+        "name": "플레이 전"
+      },
+      "lists": {
+        "name": "라이브러리와 컬렉션"
+      },
+      "profile_page": {
+        "name": "프로필"
+      },
+      "during": {
+        "name": "플레이 중"
+      },
+      "after": {
+        "name": "결과"
+      },
+      "replays": {
+        "name": "리플레이"
+      },
+      "volume": {
+        "name": "음량"
+      },
+      "devices": {
+        "name": "오디오 장치"
+      },
+      "offset": {
+        "name": "오프셋"
+      },
+      "display": {
+        "name": "디스플레이"
+      },
+      "frame": {
+        "name": "인터페이스 프레임"
+      },
+      "playfield": {
+        "name": "플레이필드"
+      },
+      "renderer": {
+        "name": "렌더러"
+      },
+      "maxpp": {
+        "name": "최대 PP"
+      },
+      "data": {
+        "name": "로컬 데이터"
+      },
+      "presets": {
+        "name": "모드 프리셋"
+      },
+      "miss": {
+        "name": "미스 소리"
+      },
+      "profiler": {
+        "name": "프레임 프로파일러"
+      },
+      "benchmark": {
+        "name": "렌더러 테스트"
+      },
+      "later": {
+        "name": "추가 예정"
+      }
+    },
+    "setup": {
+      "go": "설정 안내 시작"
+    },
+    "diagnostics": {
+      "note": "로컬 보고서: 렌더러, 라이브러리 크기, FPS 제한. 파일 이름이나 계정은 없습니다.",
+      "go": "진단 내보내기"
+    },
+    "language": {
+      "name": "언어",
+      "note": "오래된 화면은 당분간 영어로 표시됩니다."
+    },
+    "clock": {
+      "name": "24시간제"
+    },
+    "auto_updates": {
+      "name": "업데이트 자동 확인",
+      "note": "메인 메뉴에서 서명된 업데이트를 GitHub에서 내려받습니다. 다시 시작할 시점은 직접 정합니다."
+    },
+    "check_updates": {
+      "go": "업데이트 확인"
+    },
+    "source": {
+      "note": "osu!lazer를 연결하거나 별도의 라이브러리를 쓰세요.",
+      "go": "데이터 출처 관리"
+    },
+    "folder": {
+      "go": "Ritsu 폴더 열기"
+    },
+    "extracted": {
+      "title": "압축을 푼 .osu 파일이 있는 폴더 선택",
+      "go": "압축을 푼 비트맵 열기"
+    },
+    "import": {
+      "note": "창에 파일을 놓아도 됩니다.",
+      "kind": "비트맵, 스킨, 리플레이",
+      "go": "파일 가져오기"
+    },
+    "catalogue": {
+      "name": "비트맵 카탈로그",
+      "note": "자동은 Torii를 먼저, 그다음 Hinai를 시도합니다.",
+      "auto": "자동",
+      "torii": "Torii",
+      "hinai": "Hinai"
+    },
+    "video": {
+      "name": "동영상이 있으면 포함",
+      "note": "동영상은 저장되지만 아직 재생되지 않습니다."
+    },
+    "explicit": {
+      "name": "검색 결과에 노골적인 내용 표시"
+    },
+    "switching": {
+      "name": "맵을 시작할 때 프로필 전환",
+      "note": "처음 맞는 규칙이 적용됩니다. 두 프로필 모두 그 난이도가 있어야 합니다."
+    },
+    "request_notices": {
+      "name": "신청이 오면 알림",
+      "note": "구석에 알리며, 플레이 중이면 끝난 뒤에 알립니다."
+    },
+    "notify": {
+      "name": "전환되면 알림"
+    },
+    "rules": {
+      "remove": "이 규칙 제거",
+      "up": "위로",
+      "gone": "사용할 수 없음",
+      "none": "모드 없음",
+      "exact": "정확히 이 모드",
+      "add": "규칙 추가",
+      "alone": "규칙을 추가하려면 다른 프로필을 만드세요"
+    },
+    "playtime": {
+      "name": "플레이 시간 계산",
+      "note": "휴식을 뺀, 실제 플레이한 시간만.",
+      "map": "맵 전체",
+      "drain": "휴식 제외"
+    },
+    "gray": {
+      "name": "PP 없는 점수를 회색으로"
+    },
+    "hit_accuracy": {
+      "name": "전체 적중 정확도 표시"
+    },
+    "import_replays": {
+      "note": "Ritsu 리플레이만. 이미 있는 것은 그대로입니다.",
+      "title": "Ritsu 리플레이가 있는 폴더 선택",
+      "go": "폴더에서 리플레이 가져오기"
+    },
+    "top_replays": {
+      "go": "상위 50개 내보내기"
+    },
+    "all_replays": {
+      "note": "이 프로필의 새 폴더로.",
+      "go": "모든 리플레이 내보내기"
+    },
+    "twitch": {
+      "name": "Twitch 채팅에서 신청 읽기",
+      "note": "익명, 읽기 전용."
+    },
+    "channel": {
+      "name": "채널",
+      "hint": "이름 또는 twitch.tv 링크"
+    },
+    "twitch_state": {
+      "channel": "연결하려면 채널을 입력하세요.",
+      "wrong": "올바르지 않은 채널 이름입니다.",
+      "waiting": {
+        "other": "신청 {n}개 대기 중"
+      }
+    },
+    "requests": {
+      "name": "새 신청 받기",
+      "note": "플레이 대기열(Tab)에서 기다립니다."
+    },
+    "request_limit": {
+      "name": "한 번에 받는 신청"
+    },
+    "viewer_limit": {
+      "name": "시청자당 신청"
+    },
+    "min_stars": {
+      "name": "최소 별"
+    },
+    "max_stars": {
+      "name": "최대 별",
+      "none": "제한 없음"
+    },
+    "blocked": {
+      "name": "차단한 시청자",
+      "note": "대기 중인 신청도 사라집니다.",
+      "hint": "이름을 쉼표나 공백으로 구분"
+    },
+    "keys": {
+      "go": "설정하기",
+      "title": "키 설정",
+      "hint": "키를 클릭한 뒤 새 키를 누르세요. Esc로 취소합니다.",
+      "search": "단축키나 키 검색",
+      "press": "키를 누르세요…",
+      "none": "“{text}”에 맞는 키가 없습니다.",
+      "used": "{key}은(는) 이미 “{name}”에서 쓰고 있습니다.",
+      "keep": "그대로 두기",
+      "swap": "둘을 맞바꾸기",
+      "columns": "열",
+      "column": "{n}열",
+      "hit": "타격 {n}",
+      "hits": "타격",
+      "moves": "이동",
+      "layout": "배치",
+      "global": "일반",
+      "gameplay": "게임플레이",
+      "select": "Song Select",
+      "workshop": "스킨 공방",
+      "general": "어디서나",
+      "menu": "메인 메뉴",
+      "playing": "플레이 중",
+      "launch": "플레이 전",
+      "pause": "일시정지 메뉴",
+      "replay": "리플레이",
+      "left_rim": "왼쪽 테두리",
+      "left_centre": "왼쪽 중앙",
+      "right_centre": "오른쪽 중앙",
+      "right_rim": "오른쪽 테두리",
+      "left": "왼쪽",
+      "right": "오른쪽",
+      "dash": "대시",
+      "other_left": "왼쪽, 두 번째 키",
+      "other_right": "오른쪽, 두 번째 키",
+      "other_dash": "대시, 두 번째 키",
+      "reserved": "이 키는 여기서 예약되어 있습니다.",
+      "gameplay_command": "게임 중 단축키가 이미 이 키를 씁니다.",
+      "for_back": "뒤로 가기나 창 닫기용으로 예약되어 있습니다.",
+      "for_speed": "여기서 Shift는 리플레이 속도를 바꿉니다.",
+      "for_steps": "여기서 Shift는 이동 폭을 키웁니다.",
+      "for_hits": "타격이 이미 이 키를 씁니다."
+    },
+    "debounce": {
+      "name": "중복 입력 걸러내기",
+      "note": "두 번 입력되는 키나 너무 낮은 래피드 트리거용."
+    },
+    "threshold": {
+      "name": "기준값"
+    },
+    "sensitivity": {
+      "name": "감도"
+    },
+    "confine": {
+      "name": "커서를 창 안에 가두기",
+      "never": "안 함",
+      "playing": "게임 중",
+      "always": "항상"
+    },
+    "clicks": {
+      "name": "마우스 버튼으로 플레이"
+    },
+    "wheel": {
+      "name": "게임 중 휠로 음량을 바꾸지 않기",
+      "note": "Alt와 휠은 계속 작동합니다."
+    },
+    "tablet": {
+      "name": "펜 영역 사용",
+      "note": "Windows Ink, 플레이 중."
+    },
+    "tablet_state": {
+      "windows": "펜 영역에는 Windows Ink가 필요합니다.",
+      "pressure": "펜 감지됨 · 필압 {n}%",
+      "contact": "펜 감지됨 · 필압 없음, 닿으면 클릭",
+      "none": "아직 펜이 없습니다. 이 창 위에서 움직여 보세요."
+    },
+    "tablet_width": {
+      "name": "너비",
+      "note": "Windows가 펜에 할당한 영역 기준."
+    },
+    "tablet_height": {
+      "name": "높이"
+    },
+    "tablet_ratio": {
+      "name": "비율 고정"
+    },
+    "tablet_x": {
+      "name": "가로 위치"
+    },
+    "tablet_y": {
+      "name": "세로 위치"
+    },
+    "tablet_rotation": {
+      "name": "회전"
+    },
+    "tablet_preset": {
+      "full": "전체 영역",
+      "game": "게임에 맞추기"
+    },
+    "tablet_taps": {
+      "name": "게임 중 펜 탭 무시"
+    },
+    "tablet_pressure": {
+      "name": "클릭에 필요한 펜촉 필압"
+    },
+    "dim": {
+      "name": "배경 어둡게"
+    },
+    "blur": {
+      "name": "배경 흐림"
+    },
+    "lighten": {
+      "name": "휴식 중 밝게"
+    },
+    "red": {
+      "name": "체력이 낮으면 붉게"
+    },
+    "colours": {
+      "name": "비트맵 색상"
+    },
+    "normalisation": {
+      "name": "콤보 색 밝기 맞추기"
+    },
+    "lighting": {
+      "name": "타격 조명"
+    },
+    "map_hitsounds": {
+      "name": "비트맵 히트사운드"
+    },
+    "ticks": {
+      "name": "슬라이더 틱 소리"
+    },
+    "separation": {
+      "name": "스테레오 분리"
+    },
+    "first_break": {
+      "name": "첫 콤보 끊김 소리 항상 재생"
+    },
+    "constant": {
+      "name": "히트사운드 음량 고정"
+    },
+    "cursor_size": {
+      "name": "커서 크기"
+    },
+    "cursor_auto": {
+      "name": "서클 크기에 맞추기"
+    },
+    "hold_pause": {
+      "name": "키를 길게 눌러 일시정지"
+    },
+    "pause_penalty": {
+      "name": "일시정지하면 pp 감소",
+      "note": "일시정지할 때마다 일시정지 메뉴와 결과의 pp가 7% 줄어듭니다. 프로필은 바뀌지 않습니다."
+    },
+    "confirm": {
+      "name": "긴 시도에서는 확인",
+      "note": "재시도하거나 그만두기 전에."
+    },
+    "skip": {
+      "name": "휴식 건너뛰기",
+      "note": "점수는 바뀌지 않습니다."
+    },
+    "skip_once": {
+      "name": "한 번 누르면"
+    },
+    "skip_end": {
+      "name": "끝까지 바로",
+      "note": "준비할 시간이 없습니다."
+    },
+    "snake_in": {
+      "name": "슬라이더가 자라며 나타남"
+    },
+    "snake_out": {
+      "name": "슬라이더가 줄며 사라짐"
+    },
+    "animations": {
+      "name": "타격 애니메이션"
+    },
+    "trail": {
+      "name": "커서 궤적"
+    },
+    "ripples": {
+      "name": "커서 물결"
+    },
+    "border": {
+      "name": "플레이필드 테두리"
+    },
+    "taiko_animations": {
+      "name": "태고 타격 애니메이션"
+    },
+    "taiko_rate": {
+      "name": "맵 속도 따르기"
+    },
+    "mania_speed": {
+      "name": "스크롤 속도"
+    },
+    "mania_direction": {
+      "name": "노트 방향",
+      "down": "아래",
+      "up": "위"
+    },
+    "mania_colours": {
+      "name": "리듬에 따라 노트 색칠"
+    },
+    "workshops": {
+      "skin": "스킨 공방",
+      "skin_note": "서클, 커서, 소리",
+      "skin_map": "먼저 비트맵을 고르세요",
+      "skin_menu": "메뉴나 Song Select에서만",
+      "interface": "인터페이스 공방",
+      "interface_note": "Song Select, 모드, 결과"
+    },
+    "skin": {
+      "name": "현재 스킨",
+      "argon": "Argon",
+      "search": "스킨 검색",
+      "none": "이 이름의 스킨이 없습니다."
+    },
+    "skin_step": {
+      "back": "이전 스킨",
+      "next": "다음 스킨"
+    },
+    "skin_pinned": {
+      "name": "고정한 스킨만 넘기기"
+    },
+    "skin_import": {
+      "file": ".osk 파일 가져오기",
+      "folder": "폴더 가져오기"
+    },
+    "skin_stable": {
+      "note": "여기에 표시합니다. 파일은 원래 자리에 있습니다.",
+      "go": "내 osu!stable 스킨 추가"
+    },
+    "skin_pin": {
+      "go": "이 스킨 고정",
+      "export": "내보내기"
+    },
+    "skin_unpin": {
+      "go": "고정 해제",
+      "export": "내보내기"
+    },
+    "skin_name": {
+      "name": "Ritsu에서 쓸 이름",
+      "hint": "스킨 이름",
+      "go": "이름 변경"
+    },
+    "skin_remove": {
+      "name": "이 스킨 제거",
+      "note": "이 프로필에서만. 파일은 남습니다.",
+      "go": "제거",
+      "yes": "스킨 제거",
+      "question": "“{name}”을(를) 이 프로필에서 제거할까요? 파일은 남습니다."
+    },
+    "numbers": {
+      "name": "서클 번호 표시"
+    },
+    "interface": {
+      "name": "인터페이스 세트",
+      "note": "모든 화면에 쓰입니다."
+    },
+    "larger_text": {
+      "name": "작은 글자 크게",
+      "note": "모든 화면에서. 제목은 크기를 유지합니다."
+    },
+    "clearer_text": {
+      "name": "회색 글자 밝게",
+      "note": "어두운 배경에서 세부 내용이 더 잘 보입니다."
+    },
+    "reduce": {
+      "name": "애니메이션 줄이기"
+    },
+    "play_parallax": {
+      "name": "게임 중 시차 효과",
+      "note": "플레이 배경이 커서 반대로 살짝 움직입니다."
+    },
+    "parallax": {
+      "name": "배경이 커서를 따라감"
+    },
+    "menu_buttons": {
+      "name": "메인 메뉴 버튼",
+      "side": "나란히",
+      "stacked": "쌓기"
+    },
+    "toolbar": {
+      "name": "상단 바 자동 숨김"
+    },
+    "exit_hold": {
+      "name": "Esc를 길게 눌러 종료",
+      "ask": "항상 묻기"
+    },
+    "tips": {
+      "name": "메뉴 팁"
+    },
+    "menu_motion": {
+      "name": "움직이는 배경"
+    },
+    "guides": {
+      "name": "새 화면마다 안내 표시",
+      "note": "? 버튼으로 언제든 다시 볼 수 있습니다."
+    },
+    "guide_style": {
+      "name": "안내 방식",
+      "steps": "단계별로",
+      "all": "한꺼번에",
+      "try": "직접 해보기"
+    },
+    "guides_again": {
+      "name": "안내",
+      "go": "모두 다시 표시"
+    },
+    "panels": {
+      "name": "비트맵 패널",
+      "slanted": "기울임",
+      "classic": "클래식"
+    },
+    "stats": {
+      "name": "비트맵 수치",
+      "swap": "번갈아 표시",
+      "keep": "위에 표시",
+      "open": "펼쳐서 표시"
+    },
+    "changes": {
+      "name": "모드 영향",
+      "both": "전과 후",
+      "difference": "차이",
+      "colour": "색"
+    },
+    "best": {
+      "name": "내 최고",
+      "follow": "정렬 기준대로",
+      "accuracy": "정확도",
+      "pp": "PP",
+      "score": "점수"
+    },
+    "titles": {
+      "name": "정렬 제목",
+      "colour": "색",
+      "panel": "패널",
+      "border": "가장자리"
+    },
+    "random": {
+      "name": "무작위 대상",
+      "difficulty": "난이도",
+      "set": "비트맵"
+    },
+    "converted": {
+      "name": "변환 비트맵 표시"
+    },
+    "expand": {
+      "name": "모든 그룹 열기"
+    },
+    "select_blur": {
+      "name": "Song Select 배경 흐림"
+    },
+    "mod_list": {
+      "name": "모드 목록",
+      "detailed": "상세",
+      "compact": "간결",
+      "tiles": "타일"
+    },
+    "mod_badges": {
+      "name": "모드 배지",
+      "both": "아이콘과 글자",
+      "icon": "아이콘",
+      "text": "글자"
+    },
+    "mod_keys": {
+      "name": "모드 키",
+      "classic": "클래식",
+      "sequential": "순서대로"
+    },
+    "mod_search": {
+      "name": "열자마자 검색"
+    },
+    "list_rows": {
+      "name": "비트맵 목록",
+      "comfortable": "넉넉하게",
+      "compact": "간결",
+      "cards": "카드"
+    },
+    "list_spread": {
+      "name": "비트맵의 난이도",
+      "marks": "하나씩 표시",
+      "range": "별 범위"
+    },
+    "list_grouped": {
+      "name": "컬렉션 속 난이도",
+      "single": "한 줄씩",
+      "set": "비트맵 아래로 묶기"
+    },
+    "list_details": {
+      "name": "비트맵 상세 정보",
+      "side": "오른쪽",
+      "under": "줄 아래"
+    },
+    "list_catalogue": {
+      "name": "온라인 카탈로그",
+      "cards": "카드",
+      "list": "목록"
+    },
+    "profile_layout": {
+      "name": "프로필 페이지",
+      "page": "페이지",
+      "progress": "진행",
+      "card": "카드",
+      "journal": "일지"
+    },
+    "profile_first": {
+      "name": "첫 번째 수치",
+      "rank": "예상 순위",
+      "pp": "pp"
+    },
+    "profile_showcase": {
+      "name": "이름 옆 배지",
+      "highest": "최고 레벨",
+      "closest": "거의 달성",
+      "hidden": "숨김"
+    },
+    "profile_grades": {
+      "name": "등급",
+      "badges": "배지",
+      "bars": "막대"
+    },
+    "profile_rows": {
+      "name": "프로필 점수",
+      "detailed": "상세",
+      "compact": "간결"
+    },
+    "profile_coloured": {
+      "name": "페이지에 프로필 색 사용"
+    },
+    "profile_scores": {
+      "name": "점수 표시",
+      "note": "페이지에서 이름을 드래그하면 순서가 바뀝니다."
+    },
+    "profile_mastery": {
+      "name": "모드 숙련도 표시"
+    },
+    "profile_history": {
+      "name": "기록 표시"
+    },
+    "profile_changes": {
+      "name": "달라진 점 표시"
+    },
+    "profile_goals": {
+      "name": "가까운 목표 표시"
+    },
+    "profile_ranking": {
+      "name": "순위 표시"
+    },
+    "mod_effects": {
+      "name": "모드가 바꾸는 점 표시"
+    },
+    "hud": {
+      "name": "HUD 표시"
+    },
+    "hud_layout": {
+      "name": "HUD 배치",
+      "lazer": "Lazer",
+      "centred": "가운데",
+      "focus": "집중",
+      "stable": "Stable"
+    },
+    "skin_hud": {
+      "name": "스킨의 카운터 사용",
+      "note": "스킨이 있으면 아래 배치 대신 씁니다."
+    },
+    "hud_rests": {
+      "name": "노트가 있는 동안 HUD 숨기기",
+      "note": "휴식, 일시정지, Ctrl을 누르는 동안 다시 나타납니다."
+    },
+    "hud_score": {
+      "name": "점수"
+    },
+    "hud_accuracy": {
+      "name": "정확도"
+    },
+    "hud_combo": {
+      "name": "콤보"
+    },
+    "hud_health": {
+      "name": "체력"
+    },
+    "hud_progression": {
+      "name": "진행"
+    },
+    "hud_timing": {
+      "name": "타이밍 바"
+    },
+    "hud_mods": {
+      "name": "모드"
+    },
+    "hud_pp": {
+      "name": "PP"
+    },
+    "hud_pp_table": {
+      "name": "정확도별 PP"
+    },
+    "hud_grade": {
+      "name": "등급"
+    },
+    "hud_ur": {
+      "name": "Unstable rate"
+    },
+    "hud_judgements": {
+      "name": "판정"
+    },
+    "hud_stars": {
+      "name": "지금까지의 별"
+    },
+    "hud_bpm": {
+      "name": "BPM"
+    },
+    "hud_clicks": {
+      "name": "초당 클릭"
+    },
+    "hud_progress": {
+      "name": "스킨 위에 원형 진행 표시"
+    },
+    "hud_keys": {
+      "name": "키 항상 표시"
+    },
+    "before": {
+      "name": "비트맵 아래",
+      "note": "시작 화면이 비트맵에 대해 보여줄 내용.",
+      "score": "최고 점수",
+      "graph": "난이도",
+      "both": "둘 다",
+      "nothing": "없음"
+    },
+    "quick_edge": {
+      "name": "가장자리에서 빠른 설정 열기",
+      "note": "포인터가 창 오른쪽에 닿을 때까지 기다립니다."
+    },
+    "start_key": {
+      "name": "시작 전에 키 입력 기다리기"
+    },
+    "board": {
+      "name": "게임 중 순위표",
+      "note": "플레이 중 Tab으로 표시하거나 숨깁니다.",
+      "compact": "간결",
+      "full": "전체",
+      "hidden": "숨김"
+    },
+    "pace": {
+      "name": "최고 기록과의 차이",
+      "breaks": "휴식 중",
+      "always": "항상",
+      "never": "안 함"
+    },
+    "break_details": {
+      "name": "휴식 중 상세 정보"
+    },
+    "pause_details": {
+      "name": "일시정지 메뉴의 상세 정보"
+    },
+    "resume": {
+      "name": "일시정지 후",
+      "cursor": "커서를 제자리로",
+      "countdown": "카운트다운"
+    },
+    "against": {
+      "name": "비교 대상",
+      "best": "내 최고",
+      "last": "지난 시도"
+    },
+    "results_layout": {
+      "name": "결과 배치",
+      "note": "기본 배치입니다. 각 부분은 여전히 옮길 수 있습니다.",
+      "modern": "Ritsu",
+      "lazer": "Lazer",
+      "stable": "Stable"
+    },
+    "loading": {
+      "name": "불러오는 동안의 비트맵",
+      "cover": "큰 커버",
+      "logo": "로고 아래",
+      "corner": "왼쪽 아래"
+    },
+    "under": {
+      "name": "점수 아래",
+      "timeline": "실수",
+      "timing": "타격 타이밍",
+      "nothing": "없음"
+    },
+    "next_up": {
+      "name": "대기열의 다음 비트맵 제안"
+    },
+    "replay_settings": {
+      "name": "리플레이 설정 표시"
+    },
+    "master": {
+      "name": "전체"
+    },
+    "inactive": {
+      "name": "전체, 창이 뒤에 있을 때"
+    },
+    "music": {
+      "name": "음악"
+    },
+    "preview": {
+      "name": "곡 미리듣기"
+    },
+    "effects": {
+      "name": "효과음"
+    },
+    "hitsound": {
+      "name": "히트사운드"
+    },
+    "output": {
+      "name": "출력 장치",
+      "system": "시스템 기본값",
+      "gone": "{name} (사용할 수 없음)"
+    },
+    "refresh": {
+      "go": "장치 새로 고침"
+    },
+    "output_state": {
+      "error": "출력 장치 목록을 가져오지 못했습니다. {error}",
+      "empty": "출력 장치를 찾지 못했습니다.",
+      "gone": "돌아올 때까지 시스템 기본값을 씁니다."
+    },
+    "buffer": {
+      "name": "출력 버퍼",
+      "note": "작을수록 빠릅니다. 소리가 끊기면 키우세요.",
+      "driver": "드라이버 기본값",
+      "usual": "{n} (권장)",
+      "frames": "{n} 샘플"
+    },
+    "offset": {
+      "name": "전체 오프셋"
+    },
+    "fullscreen": {
+      "name": "전체 화면"
+    },
+    "minimise": {
+      "name": "게임을 벗어나면 최소화"
+    },
+    "resolution": {
+      "name": "창 크기",
+      "system": "자유"
+    },
+    "frame": {
+      "name": "인터페이스 축소",
+      "note": "게임은 창 전체를 씁니다."
+    },
+    "frame_width": {
+      "name": "너비"
+    },
+    "frame_height": {
+      "name": "높이"
+    },
+    "frame_x": {
+      "name": "가로 위치"
+    },
+    "frame_y": {
+      "name": "세로 위치"
+    },
+    "playfield": {
+      "name": "플레이필드 크기"
+    },
+    "playfield_x": {
+      "name": "가로 위치"
+    },
+    "playfield_y": {
+      "name": "세로 위치"
+    },
+    "renderer": {
+      "name": "렌더러",
+      "note": "다시 시작하면 적용됩니다.",
+      "auto": "자동",
+      "dx11": "DirectX 11",
+      "now": "{name}에서 실행 중"
+    },
+    "vsync": {
+      "name": "수직 동기화",
+      "note": "다시 시작하면 적용됩니다."
+    },
+    "fps": {
+      "name": "FPS 제한",
+      "none": "무제한"
+    },
+    "fps_exact": {
+      "name": "정확한 제한"
+    },
+    "precise": {
+      "name": "정밀한 1000 FPS 제한",
+      "note": "더 고르지만 프로세서를 더 씁니다."
+    },
+    "performance": {
+      "name": "성능 표시",
+      "off": "끔",
+      "fps": "FPS",
+      "basic": "기본",
+      "advanced": "고급"
+    },
+    "precalc": {
+      "name": "미리 계산",
+      "note": "라이브러리의 최대 PP를 백그라운드에서 계산합니다.",
+      "active": "현재 모드",
+      "auto": "모드 조합 8개",
+      "full": "36개 모두"
+    },
+    "workers": {
+      "name": "프로세서 코어",
+      "auto": "자동",
+      "used": "{n}개 사용 중"
+    },
+    "grid": {
+      "go": "지금 모두 계산"
+    },
+    "grid_pause": {
+      "note": "계산한 값을 지우려면 일시정지하세요.",
+      "go": "일시정지"
+    },
+    "grid_resume": {
+      "go": "계속"
+    },
+    "trial_reset": {
+      "name": "첫 실행 · 난이도 1,000만 개",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "테스트 다시 시작",
+      "yes": "다시 시작",
+      "question": "모의 목록과 색인을 지우고 새 임시 프로필로 테스트를 다시 시작할까요? 기존 프로필은 유지됩니다."
+    },
+    "grid_clear": {
+      "name": "계산한 값 지우기",
+      "go": "지우기",
+      "yes": "지우기",
+      "question": "별과 최대 PP를 지울까요? 맵과 점수는 남습니다."
+    },
+    "statistics": {
+      "go": "점수로 플레이 통계 다시 만들기"
+    },
+    "ratings": {
+      "go": "별 다시 계산"
+    },
+    "hidden_maps": {
+      "go": "숨긴 난이도 되돌리기"
+    },
+    "hidden_skins": {
+      "go": "제거한 스킨 되돌리기"
+    },
+    "presets": {
+      "note": "JSON 파일. 이미 있는 이름은 그대로입니다.",
+      "name": "파일에서 프리셋",
+      "import": "가져오기",
+      "export": "내보내기"
+    },
+    "presets_back": {
+      "go": "삭제한 프리셋 되돌리기"
+    },
+    "offsets": {
+      "name": "모든 비트맵 오프셋 초기화",
+      "note": "백업 폴더에 사본이 남습니다.",
+      "go": "초기화",
+      "yes": "백업하고 초기화",
+      "question": "이 프로필의 오프셋을 모두 초기화할까요? 사본은 남습니다."
+    },
+    "profiler_state": {
+      "comparing": "비교가 진행 중입니다.",
+      "active": "기록 중 · {time}",
+      "saving": "보고서 저장 중…",
+      "idle": "여기서 시작한 뒤 플레이하세요. {key}(으)로도 시작하거나 멈춥니다."
+    },
+    "gpu": {
+      "name": "그래픽 카드도 읽기",
+      "note": "NVIDIA 전용."
+    },
+    "record": {
+      "note": "스파이크는 8 ms 이상인 프레임만 남깁니다.",
+      "go": "기록",
+      "timed": "30초",
+      "spikes": "스파이크"
+    },
+    "record_stop": {
+      "go": "중지하고 저장"
+    },
+    "reports": {
+      "go": "보고서 열기"
+    },
+    "bench_map": {
+      "name": "선택한 난이도에서"
+    },
+    "bench_replay": {
+      "name": "마지막 리플레이로"
+    },
+    "bench_twice": {
+      "name": "양쪽 순서로 두 번"
+    },
+    "bench": {
+      "note": "전체 화면 창을 엽니다. Esc로 취소합니다.",
+      "go": "렌더러 비교"
+    },
+    "bench_cancel": {
+      "go": "비교 취소"
+    },
+    "bench_folder": {
+      "go": "결과 열기"
+    }
+  },
+  "keys": {
+    "Stats": "통계",
+    "Record": "성능 기록",
+    "Settings": "설정 열기",
+    "FindSettings": "설정에서 검색",
+    "Profile": "로컬 프로필",
+    "Music": "현재 곡",
+    "Notifications": "알림",
+    "Find": "검색 또는 명령 실행",
+    "MainMenu": "메인 메뉴",
+    "GetBeatmaps": "비트맵 받기",
+    "Standard": "osu!standard",
+    "Taiko": "osu!taiko",
+    "Catch": "osu!catch",
+    "Mania": "osu!mania",
+    "Guide": "안내 보기",
+    "ToggleBar": "상단 바 표시 또는 숨기기",
+    "VolumeUp": "음량 높이기",
+    "VolumeDown": "음량 낮추기",
+    "Mute": "음소거",
+    "PreviousMeter": "이전 음량 조절",
+    "NextMeter": "다음 음량 조절",
+    "Primary": "확인",
+    "PrimaryAlt": "확인 (보조)",
+    "Options": "설정",
+    "OptionsAlt": "설정 (보조)",
+    "Play": "플레이",
+    "OpenLibrary": "라이브러리",
+    "Create": "만들기",
+    "EditBeatmap": "비트맵 에디터",
+    "Continue": "마지막 플레이 이어서 하기",
+    "Exit": "종료",
+    "PreviousTrack": "이전 곡",
+    "PauseTrack": "곡 일시정지 / 계속",
+    "NextTrack": "다음 곡",
+    "Search": "검색",
+    "Mods": "모드",
+    "Random": "무작위",
+    "PreviousRandom": "이전 무작위 비트맵",
+    "MapOptions": "옵션",
+    "RefreshMaps": "라이브러리 새로 고침",
+    "LimitFrames": "FPS 제한 바꾸기",
+    "ChatInfo": "채팅 가능 여부",
+    "BeatmapStats": "비트맵 수치",
+    "ModChanges": "모드 영향",
+    "QueueAdd": "대기열에 추가",
+    "QueueNext": "대기열의 다음 곡 플레이",
+    "EditInterface": "이 화면 편집",
+    "Start": "플레이",
+    "Prev": "이전 난이도",
+    "Next": "다음 난이도",
+    "PrevSet": "이전 세트",
+    "NextSet": "다음 세트",
+    "First": "처음",
+    "Last": "마지막",
+    "PrevPage": "이전 페이지",
+    "NextPage": "다음 페이지",
+    "Decrease": "값 낮추기",
+    "Increase": "값 높이기",
+    "Pause": "일시정지 / 계속",
+    "Retry": "재시도",
+    "Leaderboard": "순위표 표시 또는 숨기기",
+    "Above": "이전",
+    "Below": "다음",
+    "Choose": "확인",
+    "Toggle": "재생 / 일시정지",
+    "StepBack": "이전 프레임",
+    "Step": "다음 프레임",
+    "Rewind": "되감기",
+    "Forward": "빨리 감기",
+    "Faster": "빠르게",
+    "Slower": "느리게",
+    "Restart": "처음부터",
+    "RestartAlt": "처음부터 (보조)",
+    "Finish": "끝으로 이동",
+    "Hud": "HUD 표시 또는 숨기기",
+    "Library": "보기 전환",
+    "Preview": "미리보기 재생 / 일시정지",
+    "Full": "전체 미리보기",
+    "Compare": "비교",
+    "Reset": "초기화",
+    "Save": "저장",
+    "Undo": "실행 취소",
+    "Redo": "다시 실행",
+    "RedoAlt": "다시 실행 (보조)",
+    "Group": "그룹으로 묶기",
+    "Ungroup": "그룹 해제",
+    "Left": "왼쪽으로",
+    "Right": "오른쪽으로",
+    "Up": "위로",
+    "Down": "아래로"
+  },
+  "launch": {
+    "start": "시작",
+    "mods_tip": "Song Select의 모드로 되돌리기",
+    "paused": "불러오기 일시정지됨",
+    "best": "넘어야 할 최고 점수",
+    "first": "이 난이도의 첫 플레이",
+    "record": "첫 기록을 세워 보세요",
+    "queue": {
+      "other": "플레이 대기열 · 이후 {n}개 남음"
+    },
+    "queue_last": "플레이 대기열 · 마지막"
+  },
+  "quick": {
+    "visual": "화면 설정",
+    "audio": "오디오 설정",
+    "input": "조작 설정",
+    "offset": "오디오 오프셋 (이 비트맵)",
+    "later": "(오브젝트가 늦게 나타남)",
+    "earlier": "(오브젝트가 일찍 나타남)",
+    "locked": "일시정지 중에는 잠깁니다. 맵의 휴식 중이나 처음 10초 안에 바꾸세요.",
+    "previous": "지난 플레이",
+    "early": "평균 {n} ms 빠름",
+    "late": "평균 {n} ms 늦음",
+    "calibrate": "지난 플레이로 맞추기",
+    "calibrated": "맞춤 완료"
+  },
+  "part": {
+    "search": "검색과 필터",
+    "list": "비트맵 목록",
+    "info": "비트맵 정보",
+    "ranking": "순위표",
+    "mods": "모드 버튼",
+    "footer": "하단 바",
+    "back": "뒤로 버튼",
+    "top_bar": "상단 바",
+    "play": "플레이 버튼",
+    "mod_list": "모드 목록",
+    "mod_effects": "영향과 설정",
+    "launch_map": "비트맵",
+    "launch_goal": "플레이 전",
+    "launch_quick": "빠른 설정",
+    "result_header": "비트맵 제목",
+    "result_player": "플레이어",
+    "result_score": "점수",
+    "result_compare": "비교",
+    "result_performance": "수치",
+    "result_judged": "판정",
+    "result_accuracy": "정확도 원",
+    "result_place": "내 점수 중 순위",
+    "result_timeline": "타임라인",
+    "profile_head": "배너",
+    "profile_numbers": "주요 수치",
+    "profile_grades": "등급과 숙련도",
+    "profile_sections": "구역",
+    "home_menu": "로고와 버튼",
+    "home_last": "마지막 플레이",
+    "home_queue": "플레이 대기열",
+    "home_song": "곡 제목",
+    "home_tip": "팁",
+    "hud": {
+      "score": "점수",
+      "accuracy": "정확도",
+      "combo": "콤보",
+      "health": "체력",
+      "progress": "진행",
+      "board": "순위표",
+      "timing": "타이밍 바",
+      "mods": "모드",
+      "keys": "키 수",
+      "pp": "PP",
+      "pp_table": "정확도별 PP",
+      "grade": "등급",
+      "unstable_rate": "Unstable rate",
+      "judgements": "판정",
+      "stars": "별",
+      "bpm": "BPM",
+      "clicks": "초당 클릭",
+      "pace": "최고 기록과 비교"
+    },
+    "bar": {
+      "music": "음악",
+      "clock": "시계",
+      "profile": "프로필",
+      "notices": "경고",
+      "order": "바의 오른쪽. 드래그해 정렬"
+    }
+  },
+  "edit": {
+    "screen": {
+      "home": "메인 메뉴",
+      "select": "Song Select",
+      "mods": "모드 선택",
+      "library": "라이브러리",
+      "get": "비트맵 받기",
+      "profile": "프로필",
+      "launch": "불러오기",
+      "play": "게임플레이",
+      "pause": "일시정지와 실패",
+      "results": "결과"
+    },
+    "editing": "{name} 편집",
+    "hint": "요소를 클릭하거나 드래그하세요",
+    "settings": "설정",
+    "reset_screen": "화면 초기화",
+    "done": "완료",
+    "screen_settings": "{name} 설정",
+    "scale": "크기",
+    "opacity": "불투명도",
+    "hide": "이 요소 숨기기",
+    "reset_part": "이 요소 초기화",
+    "customise": "{name} 맞춤 설정",
+    "this_screen": "이 화면 편집",
+    "hud": "HUD 편집",
+    "nothing": "이 화면에는 편집할 것이 없습니다"
+  },
+  "bench": {
+    "skin": "스킨 공방",
+    "interface": "인터페이스 공방",
+    "undo": "실행 취소  Ctrl+Z",
+    "redo": "다시 실행  Ctrl+Y",
+    "saved": "저장됨",
+    "unsaved": "저장하지 않은 변경",
+    "save": "저장",
+    "reset": "초기화",
+    "compare": "비교",
+    "full": "전체 미리보기",
+    "leave": "변경 사항을 저장할까요?",
+    "leave_note": "저장하지 않고 나가면 사라집니다.",
+    "discard": "버리기",
+    "cancel": "취소"
+  },
+  "editor": {
+    "title": "비트맵 에디터",
+    "note": "초안은 내보낼 때까지 이 프로필에 남습니다.",
+    "new": "곡으로 새로 만들기",
+    "new_note": "이 컴퓨터의 곡을 골라 처음부터 시작합니다.",
+    "copy": "선택한 맵 복사",
+    "copy_note": "{name}. 원본은 그대로이며, 전용 소리와 스토리보드는 복사하지 않습니다.",
+    "copy_none": "먼저 Song Select에서 standard 맵을 고르세요.",
+    "mapper_note": "이 컴퓨터가 곡으로 비트맵을 만들게 합니다.",
+    "drafts": "내 초안",
+    "no_drafts": "저장한 난이도가 여기에 표시됩니다.",
+    "unreadable": "읽을 수 없음",
+    "objects": {
+      "other": "오브젝트 {n}개"
+    },
+    "select": "선택",
+    "circle": "서클",
+    "slider": "슬라이더",
+    "spinner": "스피너",
+    "select_note": "오브젝트를 클릭해 바꾸고, 드래그해 옮기세요. 우클릭하면 제거됩니다.",
+    "add_note": "필드를 클릭하면 지금 위치에 추가됩니다. 우클릭하면 제거됩니다.",
+    "snap": "박자에 맞추기",
+    "previous": "이전 표시",
+    "next": "다음 표시",
+    "test": "테스트 플레이",
+    "export": ".osz 내보내기",
+    "object": "오브젝트",
+    "timing": "타이밍",
+    "song": "비트맵",
+    "no_object": "선택 도구로 오브젝트를 클릭하면 여기서 바꿀 수 있습니다.",
+    "time": "시간",
+    "end": "끝",
+    "end_x": "끝 X",
+    "end_y": "끝 Y",
+    "spans": "왕복 수",
+    "path": "경로, 왕복 수, 길이",
+    "combo": "새 콤보",
+    "whistle": "Whistle",
+    "finish": "Finish",
+    "clap": "Clap",
+    "delete": "오브젝트 삭제",
+    "tempo": "여기의 템포",
+    "tempo_note": "타임라인의 다음 빨간 표시까지 적용됩니다.",
+    "bpm": "BPM",
+    "offset": "오프셋",
+    "tempo_add": "여기에 템포 추가",
+    "tempo_away": "이 템포 제거",
+    "difficulty": "난이도",
+    "about": "비트맵 정보",
+    "stat": {
+      "hp": "HP 감소",
+      "cs": "서클 크기",
+      "od": "정확도",
+      "ar": "접근 속도",
+      "velocity": "슬라이더 속도",
+      "ticks": "박자당 슬라이더 틱"
+    },
+    "meta": {
+      "title": "제목",
+      "artist": "아티스트",
+      "creator": "매퍼",
+      "version": "난이도 이름",
+      "source": "출처",
+      "tags": "태그",
+      "title_unicode": "원어 제목",
+      "artist_unicode": "원어 아티스트"
+    },
+    "leave": "이 초안을 닫을까요?",
+    "saved": "초안을 저장했습니다.",
+    "exported": "{name}을(를) 내보냈습니다.",
+    "tested": "테스트에서 돌아왔습니다."
+  },
+  "mapper": {
+    "note": "제작: OliBomby. 모든 작업은 이 컴퓨터의 프로세서에서 이루어집니다.",
+    "missing": "아직 설치되지 않음",
+    "missing_note": "Windows 실행기가 포함된 Python 3.10과 15 GB의 여유 공간이 필요합니다. GitHub에서 Mapperatorinator, slider, ffmpeg를, PyPI와 PyTorch에서 패키지를 이 프로필로 내려받습니다.",
+    "install": "다운로드하고 설치",
+    "working": "작업 중…",
+    "made": "비트맵이 준비되었습니다",
+    "import": "이 프로필에 추가",
+    "song": "곡",
+    "no_song": "아직 곡이 없음",
+    "beatmap": "비트맵",
+    "mode": "모드",
+    "model": "모델",
+    "stars": "목표 별",
+    "keys": "키 수",
+    "hitsounds": "히트사운드",
+    "timing": "변하는 템포",
+    "timing_tip": "템포가 바뀌는 곡용. 더 느립니다.",
+    "seed": "시드 고정",
+    "seed_tip": "시드와 설정이 같으면 같은 비트맵이 나옵니다.",
+    "seed_value": "시드",
+    "year": "연도별 스타일",
+    "year_tip": "그 해에 만들던 방식의 맵.",
+    "year_value": "연도",
+    "start": "시작",
+    "models": "이번에 모델 내려받기",
+    "models_tip": "Hugging Face에서 몇 GB. 모델마다 처음 한 번만 필요합니다.",
+    "go": "오프라인으로 만들기",
+    "go_download": "내려받고 만들기",
+    "wait": "끝날 때까지 기다리거나 먼저 취소하세요.",
+    "cancelling": "취소 중…",
+    "cancelled": "취소됨",
+    "starting": "시작 중…",
+    "installed": "설치했습니다. 첫 비트맵을 위해 모델 다운로드를 허용하세요.",
+    "interrupted": "Mapperatorinator가 저절로 멈췄습니다.",
+    "busy": "현재 가져오기가 끝날 때까지 기다리세요.",
+    "step": {
+      "copy": "곡 복사 중…",
+      "models": "모델을 불러와 만드는 중…",
+      "offline": "오프라인으로 만드는 중…",
+      "python": "Python 3.10 찾는 중…",
+      "venv": "Python 준비 중 (3.10과 실행기 필요)…",
+      "source": "Mapperatorinator 내려받는 중…",
+      "ffmpeg": "ffmpeg 내려받는 중…",
+      "ffmpeg_check": "ffmpeg 확인 중…",
+      "slider": "slider 내려받는 중 (제작: OliBomby)…",
+      "pip": "패키지 준비 중…",
+      "torch": "PyTorch 설치 중…",
+      "slider_install": "slider 설치 중…",
+      "packages": "PyPI 패키지 설치 중…",
+      "packages_check": "패키지 확인 중…",
+      "check": "Mapperatorinator 확인 중…"
+    }
+  },
+  "skin": {
+    "reading": "체력 바 읽는 중…",
+    "bad_hud": "이 배치는 읽을 수 없습니다.",
+    "circles": "서클",
+    "sliders": "슬라이더",
+    "spinners": "스피너",
+    "cursor": "커서",
+    "sounds": "소리",
+    "elements": "요소",
+    "hud": "게임플레이",
+    "changes": {
+      "other": "변경 {n}개"
+    },
+    "from_skin": "스킨에서",
+    "colours": "색",
+    "settings": "설정",
+    "files": "파일",
+    "combos": "콤보 색",
+    "combo_add": "색 추가",
+    "combo_away": "이 색 제거",
+    "as_combo": "콤보 색",
+    "judged": "타격 색",
+    "judged_note": "맞았을 때 서클이 바뀌는 색입니다.",
+    "hue": {
+      "approach": "접근 원",
+      "miss": "미스",
+      "track": "슬라이더 트랙",
+      "border": "슬라이더 테두리",
+      "ball": "슬라이더 볼",
+      "spinner": "스피너",
+      "cursor": "커서",
+      "pressed": "누를 때",
+      "trail": "궤적"
+    },
+    "size": {
+      "whole": "크기",
+      "approach": "접근 원",
+      "body": "트랙 너비",
+      "border": "테두리 너비",
+      "cursor": "크기",
+      "pressed": "누를 때 크기",
+      "length": "궤적 길이",
+      "density": "궤적 밀도",
+      "width": "궤적 너비"
+    },
+    "piece": {
+      "trail": "궤적",
+      "numbers": "콤보 번호",
+      "approach": "접근 원",
+      "lighting": "타격 조명",
+      "follow": "팔로우 포인트"
+    },
+    "fixed": "단색",
+    "gradient": "그라데이션",
+    "stops": "바를 클릭해 색을 추가하고, 드래그해 옮기세요.",
+    "stops_full": "색을 드래그해 옮기세요.",
+    "stop_away": "제거",
+    "type": "종류",
+    "linear": "선형",
+    "radial": "방사형",
+    "conic": "원뿔형",
+    "along": "슬라이더를 따라",
+    "angle": "각도",
+    "rotation": "회전",
+    "still": "정지",
+    "beat": "박자에 맞춰",
+    "free": "일정하게",
+    "per_beat": "박자당 회전",
+    "per_second": "초당 회전",
+    "overlap": "숫자 간격",
+    "overlap_score": "점수 숫자 간격",
+    "overlap_combo": "콤보 숫자 간격",
+    "no_files": "{name}은(는) 모두 직접 그리므로 바꿀 파일이 없습니다. 이미지를 바꾸려면 다른 스킨을 고르세요.",
+    "no_library": "라이브러리는 이미지 스킨에서 쓸 수 있습니다. {name}은(는) 모두 직접 그립니다.",
+    "no_file": "스킨에 없음",
+    "choose": "파일 고르기",
+    "file": {
+      "hitcircle": "서클",
+      "hitcircleoverlay": "서클 위",
+      "approachcircle": "접근 원",
+      "sliderb": "슬라이더 볼",
+      "sliderb_nd": "볼 배경",
+      "sliderb_spec": "볼 반사",
+      "sliderfollowcircle": "볼 주변",
+      "reversearrow": "되돌이 화살표",
+      "spinner_background": "스피너 배경",
+      "spinner_bottom": "스피너, 아래",
+      "spinner_glow": "스피너 빛",
+      "spinner_circle": "스피너 원",
+      "spinner_middle2": "스피너 중심점",
+      "spinner_middle": "스피너, 중간",
+      "spinner_top": "스피너, 위",
+      "spinner_approachcircle": "스피너 접근 원",
+      "spinner_metre": "스피너 게이지",
+      "spinner_rpm": "스피너 속도",
+      "spinner_spin": "“Spin!” 글자",
+      "spinner_clear": "“Clear” 글자",
+      "cursor": "커서",
+      "cursormiddle": "커서 중심",
+      "cursortrail": "커서 궤적",
+      "scorebar_bg": "체력 바 배경",
+      "scorebar_colour": "체력 바 채움",
+      "scorebar_marker": "체력 바 표시",
+      "scorebar_ki": "표시, 체력 많음",
+      "scorebar_kidanger": "표시, 체력 적음",
+      "scorebar_kidanger2": "표시, 실패 직전",
+      "hit300": "300",
+      "hit300g": "300, 완벽한 콤보의 끝",
+      "hit300k": "300, 콤보의 끝",
+      "hit100": "100",
+      "hit100k": "100, 콤보의 끝",
+      "hit50": "50",
+      "hit0": "미스",
+      "followpoint": "팔로우 포인트"
+    },
+    "part": {
+      "circle": "서클",
+      "approach": "접근 원",
+      "numbers": "번호",
+      "ball": "슬라이더 볼",
+      "follow": "볼 주변",
+      "reverse": "되돌이 화살표",
+      "spinner": "스피너",
+      "cursor": "커서",
+      "trail": "궤적",
+      "scorebar": "체력 바",
+      "score": "점수 숫자",
+      "combo": "콤보 숫자",
+      "judgements": "판정",
+      "points": "팔로우 포인트",
+      "sounds": "소리"
+    },
+    "sound": {
+      "normal": "일반",
+      "whistle": "Whistle",
+      "finish": "Finish",
+      "clap": "Clap",
+      "tick": "틱",
+      "slide": "슬라이드",
+      "spin": "스피너",
+      "bonus": "스피너 보너스",
+      "break": "콤보 끊김",
+      "bank_normal": "일반",
+      "bank_soft": "소프트",
+      "bank_drum": "드럼",
+      "hits": "히트사운드",
+      "others": "다른 소리",
+      "none": "이 스킨에는 {name} 소리가 없습니다.",
+      "empty": "이 스킨에는 소리가 없습니다.",
+      "own": "여기서는 Ritsu의 소리가 납니다. 파일을 고르면 바뀝니다.",
+      "from": "{name}에서"
+    },
+    "scorebar": "체력 바",
+    "scorebar_note": "배경을 조각으로 나눠 하나씩 옮길 수 있습니다.",
+    "scorebar_go": "조각 옮기기",
+    "no_bar": "이 스킨에는 나눌 체력 바 배경이 없습니다.",
+    "old_hud": "이전 버전에서 이 스킨의 게임 요소를 옮겼습니다. 지금도 적용됩니다.",
+    "old_hud_away": "옮긴 것 잊기",
+    "art": {
+      "title": "체력 바 조각",
+      "note": "미리보기에서 클릭하거나 드래그하세요. Shift로 여러 개를 고릅니다.",
+      "done": "완료",
+      "groups": "그룹",
+      "parts": {
+        "other": "조각 {n}개"
+      },
+      "link": "맵 진행이 따라감",
+      "link_tip": "맵 진행을 보여주는 원이 이 그룹과 함께 움직입니다."
+    },
+    "speed": "스피드",
+    "show": "표시",
+    "everything": "모두",
+    "map": "이 비트맵",
+    "background": "배경",
+    "dark": "어둡게",
+    "beatmap": "비트맵",
+    "light": "밝게",
+    "play": "재생",
+    "pause": "일시정지",
+    "time": "{m}:{s}",
+    "split": "나란히",
+    "one": "스킨만",
+    "of_skin": "스킨",
+    "yours": "내 버전",
+    "without": "변경 없이",
+    "search": "스킨 검색",
+    "no_skins": "아직 다른 스킨이 없습니다. 위쪽 스킨 이름에서 추가하세요.",
+    "no_match": "이 이름의 스킨이 없습니다.",
+    "missing": "이 스킨에 없음",
+    "use": "사용",
+    "use_only": "이것만 사용: {name}",
+    "use_all": "여기 모두 {name}의 것 사용",
+    "retouch": "{name} 다듬기",
+    "retouch_this": "이 스킨 다듬기",
+    "forget": "변경 잊기",
+    "classic": "클래식 형식",
+    "built_in": "내장",
+    "kept": "저장된 변경 있음",
+    "new": "새 스킨으로 저장",
+    "new_note": "변경 사항이 담긴 새 스킨 파일을 씁니다. 원본은 그대로입니다.",
+    "version": "버전 남기기",
+    "version_note": "스킨 이름에서 언제든 돌아갈 수 있습니다.",
+    "version_of": "변경 사항의 버전",
+    "version_lost": "이 버전의 체력 바는 더 이상 열 수 없습니다.",
+    "versions": "버전과 출처",
+    "versions_note": "버전을 클릭하면 돌아갑니다.",
+    "add_file": "스킨 파일 추가",
+    "add_folder": "스킨 폴더 추가",
+    "list_note": "스킨을 우클릭하면 더 많은 동작이 있습니다.",
+    "layout": "배치 파일",
+    "prefer": "스킨의 배치 우선",
+    "retouches": "다른 클라이언트의 수정 파일",
+    "none": "없음",
+    "on": "켬",
+    "off": "끔",
+    "import": {
+      "other": "파일 {n}개 사용"
+    },
+    "import_note": "각 파일이 무엇을 대체할지 고르세요. 스킨의 파일은 그대로입니다.",
+    "import_go": "사용하기",
+    "skip": "사용 안 함",
+    "drop": "이미지(PNG)나 소리(WAV, OGG, MP3)를 여기에 놓으세요.",
+    "drop_sounds": "{name}에는 소리(WAV, OGG, MP3)만 쓸 수 있습니다.",
+    "saved": "변경 사항을 이 프로필에 저장했습니다.",
+    "made": "{name}을(를) 내 스킨에 추가했습니다.",
+    "kept_version": "{name}을(를) 남겼습니다.",
+    "bad_name": "아직 쓰지 않는 이름을 고르세요.",
+    "stale": "이 변경 사항은 다른 곳에서도 저장되었습니다. 저장하기 전에 공방을 다시 여세요.",
+    "needs_files": "이미지 스킨만 새 스킨으로 저장할 수 있습니다."
+  },
+  "atelier": {
+    "note": "각 화면의 편집에서 여는 설정입니다. 게임플레이는 스킨 공방에 있습니다.",
+    "window": "창",
+    "snap": "박자에 맞추기",
+    "snap_tip": "가장자리, 가운데, 다른 요소에 맞춥니다. Alt를 누르면 자유롭게 놓습니다.",
+    "hint": "요소를 드래그해 옮기세요. Ctrl+클릭으로 여러 개 선택",
+    "hint_group": "Ctrl+G로 묶습니다",
+    "own": "모든 화면에서 쓰는 내 세트",
+    "built_in": "내장 세트. 처음 바꾸면 사본이 만들어집니다",
+    "yours": "내 것",
+    "ritsu": "Ritsu 4.0의 모습",
+    "lazer": "osu!lazer와 비슷함",
+    "stable": "osu!stable과 비슷함",
+    "sets_note": "세트를 우클릭하면 복제, 내보내기, 이름 변경, 삭제가 됩니다.",
+    "new": "지금 모습으로 새 세트",
+    "new_note": "지금 보이는 그대로 시작합니다.",
+    "import": "세트 가져오기",
+    "export": "내보내기",
+    "duplicate": "복제",
+    "rename": "이름 변경",
+    "rename_group": "그룹 이름 변경",
+    "delete": "삭제",
+    "delete_title": "“{name}”을(를) 삭제할까요?",
+    "delete_note": "대신 바탕이 된 내장 세트를 씁니다.",
+    "failed": "잘되지 않았습니다",
+    "ok": "확인",
+    "taken": "이미 있거나 쓸 수 없는 이름입니다",
+    "library": "라이브러리",
+    "hide_library": "라이브러리 숨기기",
+    "test": "테스트",
+    "testing": "테스트: {name}  ·  F5 또는 Esc로 돌아가기",
+    "before": "변경 전",
+    "comparing": "변경하기 전의 모습입니다. 비교를 다시 누르면 계속합니다.",
+    "no_map": "먼저 비트맵을 고르세요",
+    "layers": "레이어",
+    "front_first": "앞쪽부터",
+    "group_name": "그룹 {n}",
+    "group_many": {
+      "other": "요소 {n}개 묶기"
+    },
+    "elements": {
+      "other": "요소 {n}개"
+    },
+    "front": "앞으로",
+    "back": "뒤로",
+    "group": "그룹으로 묶기",
+    "ungroup": "그룹 해제",
+    "lock": "위치 잠금",
+    "unlock": "잠금 해제",
+    "hide": "숨기기",
+    "show": "표시",
+    "choose": "미리보기나 위 목록에서 요소를 고르세요.",
+    "pause_note": "실패 화면도 같은 설정을 따릅니다.",
+    "anchor": "앵커",
+    "anchor_tip": "요소가 거리를 유지하는 화면의 점",
+    "origin": "원점",
+    "origin_tip": "그곳에 고정되는 요소의 점",
+    "rotation": "회전",
+    "tint": "색조",
+    "no_tint": "없음",
+    "align": "정렬",
+    "lefts": "왼쪽",
+    "centres": "가운데",
+    "rights": "오른쪽",
+    "tops": "위",
+    "middles": "중간",
+    "bottoms": "아래"
+  },
+  "play": {
+    "you": "나",
+    "pace": "최고 기록과 비교",
+    "progress": "현재 진행",
+    "grade": "등급",
+    "misses": "미스",
+    "combo": "콤보",
+    "watching": "리플레이 보는 중",
+    "skip": "건너뛰기",
+    "skip_key": "스페이스",
+    "skip_again": "한 번 더 누르면 휴식을 건너뜁니다"
+  },
+  "pause": {
+    "paused": "일시정지",
+    "failed": "실패",
+    "continue": "계속",
+    "again": "재시도",
+    "retry": "한 번 더 누르면 재시도",
+    "quit": "그만두기",
+    "quit_again": "한 번 더 누르면 종료",
+    "retries": "재시도",
+    "progress": "진행",
+    "pauses": "일시정지",
+    "failed_at": "실패 지점",
+    "combo": "최고 콤보",
+    "furthest": "가장 멀리",
+    "this": "이번 시도",
+    "health": "체력이 바닥났습니다",
+    "miss": "Sudden Death: 미스 한 번",
+    "perfect": "Perfect: 콤보가 끊겼습니다",
+    "rule": "모드가 플레이를 끝냈습니다",
+    "earlier": "이전 시도",
+    "attempt": "이번 시도",
+    "save": "리플레이 저장 (F1)",
+    "settings": "모든 설정",
+    "resume": "주황색 커서를 클릭하면 계속합니다"
+  },
+  "classic": {
+    "open_search": "입력해서 검색!",
+    "search": "검색:",
+    "more": "••• 더 보기",
+    "more_filters": "필터 더 보기",
+    "clear_filters": "필터 지우기",
+    "show_all": "모두 보기",
+    "matches": {
+      "other": "일치 {n}개"
+    },
+    "tab_collection": "컬렉션",
+    "tab_recent": "최근",
+    "tab_artist": "아티스트",
+    "tab_difficulty": "난이도",
+    "tab_none": "그룹 없음",
+    "range": "가장자리를 드래그 · 우클릭으로 초기화",
+    "manual": "직접 정렬",
+    "most_used": "많이 쓴 순",
+    "pin": "맨 위에 고정",
+    "unpin": "고정 해제",
+    "mapped_by": "매퍼 {name}",
+    "length": "길이: {time}   BPM: {bpm}   오브젝트: {n}",
+    "objects": "서클: {circles}   슬라이더: {sliders}   스피너: {spinners}",
+    "values": "CS:{cs} AR:{ar} OD:{od} HP:{hp}   별: {stars}★",
+    "loading": "비트맵 불러오는 중…",
+    "none": "아직 비트맵이 없습니다",
+    "no_match": "맞는 비트맵 없음",
+    "select_difficulty": "난이도를 고르세요",
+    "favourite": "즐겨찾기에 추가",
+    "unfavourite": "즐겨찾기에서 제거",
+    "no_previous": "이전 무작위 비트맵 없음",
+    "previous_random": "이전 무작위 비트맵",
+    "limit": "FPS 제한 바꾸기",
+    "unlimited": "FPS 무제한",
+    "chat": "채팅 · 오프라인",
+    "no_chat": "이 클라이언트에는 채팅이 없습니다",
+    "ranking": "순위",
+    "queue": "플레이 대기열 · Tab",
+    "reverse": "정렬 순서 뒤집기",
+    "import": ".osz 가져오기…",
+    "open_replay": "리플레이 열기 (.osr / .orr)…",
+    "ranked": "이 PC의 순위",
+    "open_folder": "폴더 열기",
+    "hit": "{a} / {b}(으)로 치기",
+    "hit_click": "{a} / {b} 또는 클릭으로 치기",
+    "pause": "{pause}(으)로 일시정지 · {retry}(으)로 재시도",
+    "skin": "스킨  ·  {name}",
+    "skin_file": ".osk 파일 선택",
+    "skin_folder": "스킨 폴더 선택",
+    "skin_none": "내장 Argon 사용",
+    "pick_folder": "로컬 비트맵 폴더 선택",
+    "pick_skin": "osu! 스킨 선택",
+    "pick_skin_folder": "압축을 푼 osu! 스킨 폴더 선택",
+    "listen": "듣기",
+    "mute": "음소거",
+    "order_drag": "줄을 드래그해 옮기세요. 별을 켜면 맨 위에 고정됩니다.",
+    "order_star": "별을 켠 줄은 맨 위에 고정됩니다.",
+    "move": "이동",
+    "profile": "프로필"
+  },
+  "saved": {
+    "pinned": "고정한 검색",
+    "pin": "이 검색과 필터 고정",
+    "unpin": "검색 고정 해제",
+    "empty": "아직 없음",
+    "clear": "기록 지우기",
+    "nothing": "검색한 내용이 여기에 표시됩니다",
+    "forget": "최근 검색에서 제거",
+    "recent": "최근 검색",
+    "add": "검색을 즐겨찾기에 추가",
+    "remove": "검색을 즐겨찾기에서 제거",
+    "complete": "{what} · Ctrl+왼쪽 Alt로 필터 완성",
+    "stars_from": "별 {n}개 이상",
+    "stars": "별 {a}–{b}개"
+  },
+  "replay": {
+    "playback": "재생",
+    "before": "< 프레임",
+    "after": "프레임 >",
+    "review": "검토",
+    "jump": "분:초.s / 초 / #오브젝트",
+    "go": "이동",
+    "object": "오브젝트",
+    "miss": "미스",
+    "mark": "표시",
+    "add_mark": "세션 북마크 추가",
+    "remove_mark": "북마크 제거",
+    "set_a": "A 설정",
+    "set_b": "B 설정",
+    "clear": "지우기",
+    "loop": "반복   {a}초  –  {b}초",
+    "loop_b": "A   {a}초     B는 0.1초 이상 뒤로 설정하세요",
+    "loop_none": "A와 B를 차례로 설정하면 구간을 반복합니다",
+    "analysis": "분석   /   최근 800 ms",
+    "clicks": "클릭",
+    "path": "경로",
+    "points": "점",
+    "time": "맵 시간   {n}초",
+    "restart_key": "처음부터 ({key})",
+    "restart": "처음부터",
+    "back": {
+      "other": "{n}초 뒤로"
+    },
+    "forward": {
+      "other": "{n}초 앞으로"
+    },
+    "toggle": "재생 또는 일시정지 ({key})",
+    "exit": "리플레이 나가기 (Esc)",
+    "reset_speed": "속도를 1.00×로 되돌리기",
+    "pick": "리플레이 보기",
+    "save": "리플레이 내보내기 · 새 .osr 또는 .orr 파일 선택"
+  },
+  "details": {
+    "title": "점수 상세 정보",
+    "saving": "마지막 변경을 저장하는 중입니다. 다시 시도하세요.",
+    "go": "비트맵으로 이동",
+    "export": "리플레이 내보내기…",
+    "no_replay": "이 플레이의 리플레이가 저장되어 있지 않습니다",
+    "counts": "로컬 PP에 반영됨",
+    "out": "로컬 PP에 반영되지 않음",
+    "here": "이 난이도 · {n}",
+    "line": "{grade}   ·   {acc}%   ·   {combo}×   ·   미스 {n}",
+    "rates": "{mods}    ·    속도 {speed}×    ·    점수 {score}×",
+    "seed": "무작위 시드 {n}",
+    "timing": "평균 {mean} ms   ·   UR {ur}",
+    "parts": "틱 {ticks} · 슬라이더 끝 {ends} · 보너스 {bonus}",
+    "mean": "평균",
+    "speed": "스피드",
+    "factor": "점수 배율",
+    "old": "이 오래된 점수에는 판정 상세 정보가 없습니다.",
+    "difficulty": "난이도 {id}"
+  },
+  "other": {
+    "gameplay": "게임플레이",
+    "hud": "HUD 표시",
+    "keys": "키 표시",
+    "red": "체력이 낮으면 붉은 테두리",
+    "hold": "길게 눌러 일시정지",
+    "replay": "리플레이 조작을 기본으로 표시",
+    "scroll_up": "위로 스크롤",
+    "colours": "리듬 색",
+    "speed": "스크롤 속도",
+    "animations": "타격 애니메이션",
+    "rate": "애니메이션을 속도에 맞추기",
+    "apply": "적용",
+    "change": "모드 변경",
+    "key_mods": "키 모드 · 변환 비트맵만",
+    "all_keys": "모든 키 수",
+    "pick_replays": "리플레이가 있는 Ritsu 프로필 폴더 선택",
+    "import_json": "Ritsu v2/v3 JSON 리플레이를 이 프로필로 가져오기",
+    "export_skin": "스킨 내보내기",
+    "catch_counts": "과일 {fruit}    드롭 {drops}    작은 드롭 {tiny} / {all}    미스 {miss}    바나나 {bananas}",
+    "taiko_counts": "Great {great}    OK {ok}    미스 {miss}    강타 {strong}    보너스 {bonus}",
+    "analysis_tip": "정확도, 콤보, 미스를 현재 모드로 사용",
+    "best": "   최고 {n}",
+    "open": "키와 리플레이",
+    "great": "Great",
+    "strong": "강타",
+    "bonus": "보너스",
+    "fruit": "과일",
+    "droplets": "드롭",
+    "tiny": "작은 드롭",
+    "tiny_miss": "놓친 작은 드롭",
+    "bananas": "바나나",
+    "combo": "최대 콤보",
+    "difficulty": "난이도",
+    "before": "내 최고",
+    "unsaved": "리플레이 · 새 점수가 저장되지 않음",
+    "replay_failed": "리플레이 · 실패",
+    "replay_results": "리플레이 결과",
+    "mapped": "{version}   ·   매퍼 {creator}",
+    "total": "총점",
+    "accuracy": "정확도",
+    "again": "다시 보기",
+    "collections": "컬렉션과 대기열",
+    "next": "다음에 플레이",
+    "uncheck": "체크를 해제하면 이 난이도가 그 컬렉션에서 빠집니다."
+  },
+  "source": {
+    "title": "비트맵 라이브러리",
+    "linked": "연결된 라이브러리",
+    "own": "Ritsu 비트맵",
+    "about": "Ritsu는 osu!lazer나 Torii 폴더의 곡과 비트맵을 그 자리에서 쓸 수 있습니다. 폴더는 읽기만 하며, 점수와 리플레이는 Ritsu에 남습니다.",
+    "leave": "연결을 끊으면 Ritsu의 비트맵으로 돌아갑니다. 파일은 삭제되지 않습니다.",
+    "reading": "라이브러리 읽는 중…",
+    "refresh": "새로 고침",
+    "unlink": "연결 끊기",
+    "found": "이 PC에서 찾은 폴더",
+    "none": "osu!lazer나 Torii 폴더를 찾지 못했습니다.",
+    "in_use": "{path} · 연결됨",
+    "choose": "폴더 선택…",
+    "pick": "client.realm이 있는 폴더를 고르세요",
+    "chosen": "선택한 폴더",
+    "link": "이 폴더 연결",
+    "import": "이 Ritsu 프로필로 비트맵 가져오기",
+    "archive": "비트맵 압축 파일",
+    "refresh_hint": "연결된 폴더는 설정 ➡ 라이브러리에서 새로 고치거나 관리합니다.",
+    "empty_hint": "비트맵이 있는 폴더를 열거나 osu!lazer 라이브러리를 연결하세요."
+  },
+  "said": {
+    "calc_limit": "이 난이도는 로컬 계산기의 한도를 넘습니다",
+    "need_standard": "osu!standard 난이도를 고르세요",
+    "wait_import": "카탈로그나 가져오기가 끝날 때까지 기다리세요.",
+    "wait": "현재 작업이 끝날 때까지 기다리세요.",
+    "import_stopped": "가져오기가 중단되었습니다",
+    "downloaded": "이미 다운로드했습니다",
+    "cancelled": "취소됨",
+    "archive_big": "압축 파일이 너무 큽니다",
+    "file_big": "파일이 너무 큽니다",
+    "need_osz": "로컬 .osz 파일을 고르세요",
+    "in_library": "이미 라이브러리에 있습니다",
+    "installed": "이미 이 프로필에 설치되어 있습니다",
+    "other_difficulty": "다른 난이도의 리플레이입니다",
+    "replay_big": "리플레이가 너무 큽니다",
+    "bad_collection": "올바르지 않은 컬렉션입니다",
+    "smart_search": "검색어를 1~1024자로 입력하세요",
+    "no_collection": "알 수 없는 컬렉션",
+    "smart_only": "검색을 바꾸면 스마트 컬렉션이 업데이트됩니다",
+    "name_80": "이름을 1~80자로 입력하세요",
+    "name_used": "이미 쓰고 있는 이름입니다",
+    "many_collections": "컬렉션이 너무 많습니다",
+    "no_difficulty": "알 수 없는 난이도",
+    "collections_unread": "collections.json을 불러올 수 없습니다: {e}",
+    "library_changed": "라이브러리가 바뀌었습니다. 다시 시도하세요.",
+    "collections_changed": "컬렉션이 바뀌었습니다. 다시 시도하세요.",
+    "nothing_undo": "되돌릴 것이 없습니다",
+    "mode_changed": "모드를 바꿨습니다",
+    "no_scores": "로컬 점수가 없습니다",
+    "no_preset": "프리셋을 쓸 수 없습니다",
+    "queue_place": "대기열에서 올바른 위치를 고르세요",
+    "search_stopped": "검색이 멈췄습니다",
+    "extract_stopped": "미리듣기가 멈췄습니다",
+    "favourites_unread": "favorites.json을 읽을 수 없습니다: {e}",
+    "select": "난이도를 고르세요",
+    "select_first": "먼저 난이도를 고르세요",
+    "formats": ".osr 또는 .orr를 쓰세요",
+    "exporting": "리플레이를 내보내는 중입니다",
+    "no_score": "알 수 없는 점수",
+    "not_installed": "난이도가 설치되어 있지 않습니다",
+    "score_replay": "점수의 리플레이가 없습니다",
+    "replay_other": "리플레이가 점수와 맞지 않습니다",
+    "no_active_replay": "진행 중인 리플레이 없음",
+    "map_changed": "비트맵이 바뀌었습니다",
+    "no_play": "진행 중인 플레이 없음",
+    "imported_other": "이 프로필로 가져왔습니다 · Taiko, Catch, Mania를 열어 플레이하세요",
+    "no_maps": "플레이할 수 있는 맵이 없습니다",
+    "refresh": "라이브러리를 새로 고치세요",
+    "reopen_replay": "라이브러리가 바뀌었습니다. 리플레이를 다시 여세요",
+    "opened": "비트맵을 열었습니다",
+    "export_stopped": "내보내기가 중단되었습니다",
+    "replay_saved": "리플레이 저장됨 · {e}",
+    "file_stopped": "파일 가져오기가 중단되었습니다",
+    "drop": ".osk, .osu, .osz, .osr, .orr 파일을 놓으세요",
+    "guides": "안내를 저장하지 못했습니다 · {e}",
+    "play_unkept": "이 플레이를 기억하지 못했습니다. {e}",
+    "no_standard": "이 lazer 폴더에 standard 맵이 없습니다.",
+    "lazer_closed": "lazer 라이브러리를 열 수 없습니다. {e}",
+    "lazer_unread": "연결된 저장소에 읽을 수 있는 비트맵이 없습니다.",
+    "lazer_folder": "client.realm과 files가 있는 저장소 폴더를 고르세요.",
+    "lazer_realm": "client.realm이 없습니다",
+    "lazer_files": "읽을 수 있는 lazer 비트맵이 없습니다. files 폴더를 확인하세요.",
+    "lazer_reader": "lazer 읽기가 멈췄습니다.",
+    "lazer_missing": "lazer 파일이 없습니다. 연결된 라이브러리를 새로 고치거나 폴더를 확인하세요.",
+    "lazer_run": "포함된 lazer 리더를 시작할 수 없습니다. lazer 하위 폴더를 확인하세요. {e}",
+    "no_standard_maps": "플레이할 수 있는 standard 맵이 없습니다. {e}",
+    "incompatible": "호환되지 않는 리플레이",
+    "map_reopen": "맵이 바뀌었습니다. 폴더를 다시 여세요.",
+    "map_loading": "불러오는 동안 맵이나 미디어가 바뀌었습니다. 다시 시도하세요.",
+    "map_failed": "맵을 준비하지 못했습니다.",
+    "no_replay": "쓸 수 있는 리플레이 없음",
+    "skin_pref": "스킨 설정을 읽을 수 없습니다. {e}",
+    "original": "원래 이미지를 씁니다. {e}",
+    "settings_reset": "이번 세션의 설정을 초기화했습니다: {e}",
+    "no_local_score": "알 수 없는 로컬 점수",
+    "ratings_cleared": "로컬 별 캐시를 지웠습니다",
+    "link_first": "먼저 폴더를 연결하세요",
+    "unlink_first": "로컬 폴더를 열기 전에 lazer 연결을 끊으세요.",
+    "skins_updated": "스킨 라이브러리를 업데이트했습니다",
+    "skin_export": "스킨 내보내는 중…",
+    "skin_wait": "스킨을 고르고 진행 중인 작업이 끝날 때까지 기다리세요",
+    "skin_changed": "스킨을 바꿨습니다",
+    "replay_score": "리플레이 점수가 맞지 않습니다",
+    "searches": "검색을 저장하지 못했습니다 · {e}",
+    "transfer_stopped": "전송이 중단되었습니다",
+    "lazer_skins": "osu!lazer 스킨 목록을 가져오지 못했습니다. {e}",
+    "replay_mods": "리플레이의 모드가 바뀌었습니다. 점수를 다시 여세요.",
+    "replay_keys": "리플레이의 키 수가 맵과 맞지 않습니다",
+    "scan_mania": "Mania 검색이 중단되었습니다",
+    "lookup": "리플레이 검색이 중단되었습니다",
+    "mania_replay": "Mania 리플레이의 난이도가 설치되어 있지 않습니다",
+    "loading_stopped": "불러오기가 중단되었습니다",
+    "preview": "미리보기를 쓸 수 없습니다 · {e}",
+    "key_escape": "다른 키를 고르세요. Esc는 예약되어 있습니다.",
+    "key_space": "서로 다른 키를 고르세요. 스페이스와 Esc는 예약되어 있습니다.",
+    "busy": "Song Select가 작업 중입니다",
+    "key_mods": "키 모드와 Dual Stages에는 standard 변환이 필요합니다",
+    "gone": "난이도를 쓸 수 없습니다",
+    "scan": "맵 검색이 중단되었습니다",
+    "replay_missing": "로컬 리플레이의 난이도가 설치되어 있지 않습니다",
+    "map_moved": "비트맵이나 오디오 파일이 없거나 옮겨졌습니다. 목록을 새로 고치세요.",
+    "map_refresh": "비트맵이 바뀌었습니다. 목록을 새로 고치세요.",
+    "profile_unread": "프로필을 읽지 못했습니다.",
+    "profiles_changed": "프로필이 바뀌었습니다. 페이지를 다시 여세요.",
+    "move_standard": "osu!standard 플레이만 옮길 수 있습니다.",
+    "wait_scores": "점수를 다 읽을 때까지 기다리세요.",
+    "scores_changed": "점수가 바뀌었습니다. 페이지를 다시 여세요.",
+    "saving": "마지막 변경을 저장하는 중입니다. 다시 시도하세요.",
+    "first_profile": "첫 프로필은 항상 남습니다.",
+    "only_profile": "하나뿐인 프로필은 항상 남습니다.",
+    "profile_name": "겹치지 않는 프로필 이름을 고르세요 (1~32자)",
+    "no_profile": "알 수 없는 프로필",
+    "no_match": "이 프로필에 맞는 파일이 없습니다",
+    "no_export": "내보낼 올바른 로컬 리플레이가 없습니다",
+    "speedrun_gone": "스피드런을 쓸 수 없습니다. {e}",
+    "history_gone": "프로필 기록을 쓸 수 없습니다. {e}",
+    "switch_wait": "카탈로그가 끝난 뒤 프로필을 바꾸세요.",
+    "switch_finish": "현재 작업을 끝낸 뒤 프로필을 바꾸세요.",
+    "already": "이미 사용 중인 프로필입니다",
+    "switched": "{e}(으)로 전환했습니다",
+    "activated": "프로필을 사용합니다",
+    "open_select": "파일을 가져오려면 먼저 Song Select를 여세요",
+    "picture": "프로필 이미지를 업데이트했습니다",
+    "profile_updated": "프로필을 업데이트했습니다",
+    "renamed": "프로필 이름을 바꿨습니다",
+    "archive_inactive": "사용하지 않는 추가 프로필만 보관할 수 있습니다",
+    "archive_exists": "보관본이 이미 있습니다",
+    "archived": "프로필을 {e}에 보관했습니다",
+    "skins_menu": "스킨을 추가하려면 먼저 메뉴로 돌아가세요.",
+    "folder_opened": "현재 프로필 폴더를 열었습니다",
+    "saved": "{e} 저장됨",
+    "ratings_later": "별은 Song Select에서 새로 고쳐집니다",
+    "transfer_running": "리플레이 전송이 이미 진행 중입니다",
+    "transferring": "로컬 리플레이 전송 중…",
+    "preset_exists": "같은 이름의 프리셋이 이미 있습니다",
+    "preset_json": ".json 파일 이름을 고르세요",
+    "presets_changed": "디스크의 프리셋이 바뀌었습니다. 먼저 이 프로필을 다시 불러오세요.",
+    "no_known_preset": "알 수 없는 프리셋",
+    "picture_big": "10 MB 이하의 이미지를 고르세요",
+    "open_library": "이 난이도가 있는 라이브러리를 여세요",
+    "return_select": "이 플레이를 보려면 곡 선택으로 돌아가세요",
+    "unknown_play": "알 수 없는 플레이",
+    "play_no_replay": "이 플레이의 리플레이가 없습니다",
+    "replay_file": "리플레이 파일이 없습니다",
+    "no_playlist": "알 수 없는 재생 목록",
+    "playlist_name": "난이도를 대기열에 넣고 올바른 이름을 입력하세요",
+    "queue_changed": "대기열이 바뀌었습니다",
+    "other_profile": "다른 기존 로컬 프로필을 고르세요",
+    "speedrun_move": "스피드런 점수는 옮길 수 없습니다",
+    "history_changed": "기록이 바뀌었거나 리플레이가 없습니다. 프로필을 새로 고치세요.",
+    "score_exists": "대상 프로필에 이미 있는 점수입니다",
+    "session_name": "세션 이름을 1~80자로 고르세요.",
+    "session_exists": "같은 이름의 세션이 이미 있습니다.",
+    "session_select": "먼저 곡 선택으로 돌아가세요.",
+    "session_unknown": "알 수 없는 세션입니다.",
+    "session_open": "세션을 저장하려면 곡 선택을 여세요.",
+    "session_saved": "세션을 저장했습니다",
+    "session_skin": "세션의 스킨을 쓸 수 없습니다.",
+    "session_loaded": "{e}을(를) 불러왔습니다",
+    "session_changed": "세션이 바뀌었습니다. 이 창을 다시 여세요.",
+    "session_deleted": "세션을 삭제했습니다",
+    "session_pick": "세션을 고르세요.",
+    "settings_bad": "올바르지 않은 설정입니다. 서로 다른 키 두 개와 올바른 값을 쓰세요.",
+    "play_note": "이 플레이가 끝난 위치를 기록하지 못했습니다. {e}",
+    "speedrun_goal": "PP 정수나 #10000 같은 순위를 입력하세요.",
+    "speedrun_number": "4294967295 이하의 양의 정수를 입력하세요.",
+    "speedrun_done": "완료! {e} 만에 런을 끝냈습니다!",
+    "speedrun_time": "스피드런 시간을 저장하지 못했습니다. {e}",
+    "not_requested": "신청한 비트맵이 설치되어 있지 않습니다",
+    "volume": "음량을 저장하지 못했습니다 · {e}",
+    "library_busy": "라이브러리가 작업 중입니다. 다 불러온 뒤 다시 시도하세요.",
+    "banner_kind": "16 MB 이하의 PNG나 JPEG를 고르세요.",
+    "banner_unread": "이 프로필의 배너를 읽을 수 없습니다.",
+    "no_banner": "배너가 없습니다.",
+    "pp_again": "점수가 바뀌었습니다. pp를 다시 계산하세요.",
+    "pp_running": "이미 pp를 계산하고 있습니다.",
+    "pp_failed": "pp를 계산하지 못했습니다.",
+    "pp_profile": "프로필이 바뀌었습니다. pp를 다시 계산하세요.",
+    "maintenance": "유지 관리 전에 현재 작업을 끝내세요",
+    "rebuilding": "플레이 통계 다시 만드는 중…",
+    "rule_gone": "전환 규칙의 프로필이 없습니다. 설정에서 고치세요.",
+    "rule_map": "맞는 프로필에 이 난이도가 없습니다. 라이브러리를 확인하거나 규칙을 바꾸세요.",
+    "bpm_select": "먼저 난이도를 고르세요.",
+    "bpm_ar": "접근 속도 유지는 osu!standard에서만 됩니다.",
+    "bpm_none": "이 난이도에는 타이밍 정보가 없습니다.",
+    "bpm_enter": "목표 BPM을 양수로 입력하세요.",
+    "bpm_range": "0.50×에서 2.00× 사이로 고르세요.",
+    "bpm_limit": "AR을 유지하면 Difficulty Adjust 한도(0~10)를 넘습니다.",
+    "bpm_changed": "맵이나 모드가 바뀌었습니다. 이 창을 다시 여세요.",
+    "bpm_done": "재생 속도를 업데이트했습니다",
+    "skin_name": "올바른 이름을 고르세요 (1~100자)",
+    "skin_place": "osu! 설치 폴더나 그 안의 Skins 폴더를 고르세요.",
+    "skin_many": "항목이 너무 많습니다. 더 작은 Skins 폴더를 고르세요.",
+    "skin_nothing": "스킨을 찾지 못했습니다. 개별 스킨이나 .osk 파일이 있는 폴더를 고르세요.",
+    "skin_choose": "스킨 폴더나 .osk 파일을 고르세요.",
+    "saved_locally": "로컬에 저장됨",
+    "save_failed": "저장하지 못했습니다 · {e}"
+  },
+  "hub": {
+    "back": "뒤로 · Esc",
+    "none": "비트맵이 없습니다. osu!lazer를 연결하거나 Song Select에서 .osz를 가져오세요.",
+    "count": "원본 {native}  /  변환 {converted}",
+    "search": "원본과 변환 비트맵 검색",
+    "from": "osu!에서 변환됨",
+    "press": "키를 누르세요",
+    "pause": "일시정지하면 재시도하거나 그만둘 수 있습니다",
+    "play": "플레이 · {mods} {rate}×",
+    "open": ".osr / .orr 열기",
+    "scores": "로컬 점수 · 높은 순",
+    "no_score": "아직 로컬 점수가 없음",
+    "watch": "보기",
+    "export": "내보내기",
+    "no_match": "일치 없음",
+    "conversion": "변환",
+    "stages": "이중 필드",
+    "auto": "자동",
+    "stars": "{keys}K · 모드 없이 별 {stars}개",
+    "rebind": "{keys}K · 키를 클릭해 변경",
+    "reset": "이 배치 초기화",
+    "loading": "난이도 불러오는 중…",
+    "failed": "이 난이도를 시작할 수 없습니다",
+    "select": "Song Select로 돌아가기 · Esc",
+    "native": "원본",
+    "taiko_keys": "테두리 · 중앙 · 중앙 · 테두리",
+    "catch_keys": "왼쪽 · 오른쪽 · 대시  /  보조 키"
+  },
+  "session": {
+    "save": "세션 저장",
+    "delete": "세션 삭제",
+    "load": "세션 불러오기",
+    "tempo": "목표 BPM 설정",
+    "save_go": "저장",
+    "delete_go": "삭제",
+    "load_go": "불러오기",
+    "name": "세션 이름",
+    "about": "모드, 스킨, HUD, 키 표시, 이 프로필의 검색 필터를 저장합니다.",
+    "empty": "이 프로필에 저장한 세션이 없습니다.",
+    "sure": "“{name}”을(를) 영구 삭제할까요?",
+    "reference": "기준 {bpm} BPM",
+    "target": "목표 BPM",
+    "keep": "원래 접근 속도 유지",
+    "result": "재생 {bpm} BPM · {rate}×",
+    "result_ar": "재생 {bpm} BPM · {rate}× · 실제 AR {ar}"
+  },
+  "analysis": {
+    "title": "비트맵 분석",
+    "rate": "속도",
+    "objects": "서클 {circles}   슬라이더 {sliders}   스피너 {spinners}",
+    "simulate": "PP 시뮬레이션",
+    "compare": "점수 비교",
+    "target": "목표 정확도 %",
+    "estimate": "현재 모드로 계산한 로컬 추정입니다. 시뮬레이션은 점수를 저장하지 않습니다.",
+    "plays": "로컬 플레이 · {n} · 최신순",
+    "none": "이 난이도에 로컬 점수가 없습니다."
+  },
+  "setup": {
+    "welcome": "Ritsu에 오신 것을 환영합니다",
+    "beatmaps": "비트맵",
+    "look": "인터페이스",
+    "skins": "스킨",
+    "play": "플레이 준비 완료",
+    "hello": "첫 곡 전에 몇 가지만 고르세요. 나중에 설정에서 모두 바꿀 수 있습니다.",
+    "language": "언어",
+    "skip": "건너뛰기",
+    "next": "계속",
+    "start": "시작",
+    "keep": "이대로 하기",
+    "link": "연결",
+    "own_folder": "비트맵 폴더 사용…",
+    "other_lazer": "다른 osu!lazer 폴더…",
+    "or_download": "아직 비트맵이 없나요? 메인 메뉴의 비트맵 받기에서 계정 없이 내려받을 수 있습니다.",
+    "look_about": "같은 게임, 다른 배치. 점수, 모드, 설정은 그대로입니다.",
+    "ritsu": "먼저 최고 기록과 비교하고, 다음으로 실수를 하나씩.",
+    "lazer": "osu!lazer처럼 카드 한 장에 모두.",
+    "stable": "osu!stable처럼 내 스킨의 이미지로.",
+    "look_later": "각 화면은 인터페이스 공방에서도 바꿀 수 있습니다.",
+    "skins_about": "Ritsu는 osu!stable의 스킨을 보여줄 수 있습니다. 위치만 기억하며, 복사하거나 스킨을 바꾸지 않습니다.",
+    "skins_choose": "osu! 폴더나 그 안의 Skins 폴더를 고르세요.",
+    "skins_add": "이 스킨 추가",
+    "skins_pick": "osu! 폴더나 그 안의 Skins 폴더 선택",
+    "keys": "서클은 {a}와(과) {b}(으)로 칩니다. 다른 키는 설정의 조작에서 고를 수 있습니다.",
+    "mouse": "마우스 버튼으로도 플레이",
+    "ready": "기억할 키 두 개",
+    "after": "{find}(으)로 비트맵, 화면, 설정을 찾습니다. {settings}(으)로 설정을 열면 이 안내를 다시 시작할 수 있습니다."
+  },
+  "perf": {
+    "frame": "프레임",
+    "update": "업데이트",
+    "play": "게임",
+    "queue": "입력 대기열",
+    "limiter": "FPS 제한기",
+    "input": "입력에서 화면까지",
+    "one_percent": "느린 1%",
+    "slowest": "최장",
+    "peak": "최고 {n}",
+    "rates": "{ticks} 틱/s · {events} 입력/s",
+    "audio": "오디오 {buffer} · 소리 {size} MiB",
+    "raw": "Raw 입력",
+    "no_raw": "Raw 입력 없음",
+    "close": "{key} 키로 보기 전환"
+  },
+  "results": {
+    "total": "총점",
+    "record": "개인 최고 기록",
+    "now": "방금",
+    "replay": "리플레이",
+    "no_mods": "모드 없음",
+    "played": "플레이어: {name}",
+    "geki": "Geki",
+    "katu": "Katu",
+    "accuracy": "정확도",
+    "mapped": "매퍼 {name}",
+    "like": "즐겨찾기에 추가",
+    "unlike": "즐겨찾기에서 제거",
+    "of": "/ {n}",
+    "performance": "퍼포먼스",
+    "unstable": "Unstable rate",
+    "ends": "슬라이더 끝",
+    "miss": "미스",
+    "missed": "미스",
+    "slider": "슬라이더",
+    "pp_failed": "실패한 플레이는 pp를 주지 않습니다",
+    "pp_none": "이 플레이의 pp 없음",
+    "pp_paused": "{pauses}로 −{part}%",
+    "pauses": {
+      "other": "일시정지 {n}회"
+    },
+    "pp_full": "풀 콤보면 {n}",
+    "pp_perfect": "100%면 {n}",
+    "failed": "{n}%에서 실패",
+    "same": "이전과 같음",
+    "points": "{n}점",
+    "against_best": "최고 기록과 비교 ({ago})",
+    "against_last": "지난 시도와 비교",
+    "no_last": "이전 시도 없음",
+    "no_last_note": "다시 플레이하면 둘을 비교합니다",
+    "first": "이 난이도의 첫 기록",
+    "first_note": "이제 넘어야 할 점수입니다",
+    "your_best": "내 최고",
+    "last_attempt": "지난 시도",
+    "place": "이 난이도의 {n}개 중",
+    "gain": "프로필에 +{n}pp",
+    "timing": "타격 타이밍",
+    "early": "빠름, −{n} ms",
+    "late": "+{n} ms, 늦음",
+    "no_clicks": "측정한 클릭 없음",
+    "reading": "리플레이 읽는 중…",
+    "nothing": "볼 리플레이 없음",
+    "clean": {
+      "other": "미스 없음, 빠르거나 늦은 타격 {n}회"
+    },
+    "perfect": "모든 노트가 300",
+    "hint": "클릭하면 여기부터 봅니다",
+    "hint_mistake": "실수를 클릭해 보기",
+    "not_played": "플레이 안 함",
+    "always_f": "실패한 플레이는 항상 F입니다",
+    "highest": "최고 등급",
+    "with_mods": "{mods}(으)로 {grade}",
+    "but": "{misses}만 없으면 {grade}",
+    "without": {
+      "other": "미스 {n}개"
+    },
+    "from": "{grade}까지 {n}%",
+    "open": "분석 열기",
+    "close": "닫기",
+    "next": "다음 비트맵",
+    "next_tip": "대기열의 다음: {name}",
+    "retry": "재시도",
+    "watch": "리플레이 보기",
+    "analysis": "분석",
+    "scores": "점수",
+    "simulate": "시뮬레이션",
+    "save": "리플레이 저장",
+    "library": "컬렉션",
+    "shows": "리플레이가 보여주는 것",
+    "by_cause": {
+      "other": "원인별 실수 {n}개"
+    },
+    "no_miss": "미스 없음",
+    "show_all": "모두 보기",
+    "all": "모든 실수",
+    "all_hits": "100과 50",
+    "all_300": "모든 노트가 300입니다. 검토할 것이 없습니다",
+    "nothing_here": "검토할 것이 없습니다",
+    "broke": "{n}x 콤보가 끊김",
+    "kept": "콤보 유지됨",
+    "nth": "{n} / {all}",
+    "before": "이전 실수  ←",
+    "after": "다음 실수  →",
+    "watch_at": "리플레이에서 {at} 보기",
+    "held": "{n}% 유지",
+    "slider_start": "슬라이더 시작",
+    "slider_end": "끝",
+    "no_click": "이 구간에 클릭 없음",
+    "on_time": "정확함",
+    "too_early": "빠름",
+    "too_late": "늦음",
+    "during": "플레이 중",
+    "health": "체력",
+    "lane_timing": "타이밍",
+    "lane_early": "빠름",
+    "lane_late": "늦음",
+    "places": "클릭 위치",
+    "from_centre": "중심에서 평균 {n} px",
+    "outside": {
+      "other": "서클 밖 클릭 {n}회"
+    },
+    "breakdown": "PP 구성",
+    "of_pp": "{n}pp 중",
+    "compared": "완벽한 플레이 {n}pp와 비교.",
+    "with_combo": "같은 정확도에 풀 콤보면 {n}pp."
+  },
+  "cause": {
+    "outside": "서클 밖 클릭",
+    "early": "너무 빠른 클릭",
+    "late": "너무 늦은 클릭",
+    "none": "클릭 없음",
+    "locked": "노트락에 막힘",
+    "released": "슬라이더를 일찍 놓음",
+    "left": "슬라이더를 도중에 벗어남",
+    "spinner": "스피너 회전 부족",
+    "hit_early": "100과 50, 빠름",
+    "hit_late": "100과 50, 늦음",
+    "n_outside": {
+      "other": "서클 밖"
+    },
+    "n_early": {
+      "other": "너무 빠름"
+    },
+    "n_late": {
+      "other": "너무 늦음"
+    },
+    "n_none": {
+      "other": "클릭 없음"
+    },
+    "n_locked": {
+      "other": "노트락에 막힘"
+    },
+    "n_released": {
+      "other": "슬라이더 일찍 놓음"
+    },
+    "n_left": {
+      "other": "슬라이더 벗어남"
+    },
+    "n_spinner": {
+      "other": "스피너 놓침"
+    },
+    "t_hit_early": "{n} ms 빠르게 침",
+    "t_hit_late": "{n} ms 늦게 침",
+    "t_early": "{n} ms 빠르게 클릭, 서클 안",
+    "t_late": "{n} ms 늦게 클릭, 서클 안",
+    "t_outside_early": "{n} ms 빠르게 클릭, 서클에서 {px} px 밖",
+    "t_outside_late": "{n} ms 늦게 클릭, 서클에서 {px} px 밖",
+    "t_none": "클릭 없음. 커서가 가장자리에서 {px} px 떨어져 지나감",
+    "t_locked": "제때 클릭했지만 이전 노트가 남아 있었음",
+    "t_released": "슬라이더 끝 {n} ms 전에 놓음",
+    "t_left": "끝나기 {n} ms 전에 슬라이더를 벗어남",
+    "t_spinner": "스피너를 충분히 돌리지 못함"
+  },
+  "facts": {
+    "together": "실수 {all}개 중 {n}개가 {from}~{to} 사이",
+    "short": "빗나간 클릭 {all}회 중 {n}회는 노트에 못 미침",
+    "past": "빗나간 클릭 {all}회 중 {n}회는 노트를 지나침",
+    "combo": "끊긴 가장 긴 콤보는 {n}x, {at} 지점",
+    "spread": "Unstable rate가 첫 3분의 1의 {a}에서 마지막의 {b}(으)로 변함",
+    "even": "Unstable rate가 고름, 처음 {a}, 끝 {b}",
+    "centred_early": "클릭이 중앙에 모임, 평균 {n} ms 빠름",
+    "centred_late": "클릭이 중앙에 모임, 평균 {n} ms 늦음",
+    "early": "클릭이 평균 {n} ms 빠릅니다. 오프셋으로 고칠 수 있습니다",
+    "late": "클릭이 평균 {n} ms 늦습니다. 오프셋으로 고칠 수 있습니다"
+  },
+  "guide": {
+    "show": "이 화면의 안내 보기",
+    "off": "안내가 꺼져 있습니다. ? 버튼으로 계속 볼 수 있습니다",
+    "again": "모든 안내가 다시 표시됩니다",
+    "none": "여기에는 안내가 없습니다",
+    "done": "해냈어요",
+    "finish": "완료",
+    "next": "다음",
+    "back": "뒤로",
+    "skip": "건너뛰기",
+    "close": "안내 닫기",
+    "skip_step": "이 단계 건너뛰기",
+    "turn_off": "안내 끄기",
+    "ok": "알겠어요",
+    "profile": {
+      "name": "프로필",
+      "chips": {
+        "title": "내 프로필",
+        "text": "각각 점수와 pp가 따로 있습니다. 클릭하면 그 프로필로 플레이하고, +로 새로 만듭니다."
+      },
+      "numbers": {
+        "title": "내 진행 상황",
+        "text": "수치와 그 변화입니다. 기간은 그래프 위에서 고릅니다.",
+        "go": "다른 기간을 골라 보세요."
+      },
+      "mastery": {
+        "title": "모드 숙련도",
+        "text": "모드를 써서 플레이하면 얻는 배지입니다."
+      },
+      "more": {
+        "title": "아래에 더 있습니다",
+        "text": "점수, pp가 움직인 이유, 그리고 가까운 목표."
+      }
+    },
+    "library": {
+      "name": "라이브러리",
+      "where": {
+        "title": "어디를 볼까",
+        "text": "설치한 모든 것, 그 아래에 컬렉션이 있습니다. 컬렉션에는 폴더를 넣을 수 있습니다.",
+        "go": "컬렉션을 하나 열어 보세요."
+      },
+      "list": {
+        "title": "비트맵",
+        "text": "비트맵을 컬렉션으로 드래그하면 들어갑니다. Ctrl이나 Shift로 여러 개를 고릅니다.",
+        "go": "다른 비트맵을 골라 보세요."
+      },
+      "details": {
+        "title": "선택한 비트맵",
+        "text": "난이도와 각각의 최고 점수입니다. 플레이하거나 대기열, 컬렉션에 넣으세요."
+      },
+      "more": {
+        "title": "더 필요한가요?",
+        "text": "비트맵 받기는 온라인 카탈로그를 검색합니다. 계정은 필요 없습니다."
+      }
+    },
+    "get": {
+      "name": "비트맵 받기",
+      "search": {
+        "title": "카탈로그 검색",
+        "text": "제목, 아티스트, 매퍼로. 정렬과 필터가 바로 옆에 있습니다."
+      },
+      "download": {
+        "title": "다운로드",
+        "text": "화살표로 비트맵을 받습니다. 체크 표시는 이미 있다는 뜻입니다."
+      },
+      "into": {
+        "title": "넣을 곳 고르기",
+        "text": "새 다운로드를 바로 컬렉션에 넣을 수 있습니다."
+      }
+    },
+    "home": {
+      "name": "메인 메뉴",
+      "play": {
+        "title": "플레이",
+        "text": "로고를 누르면 Song Select가 열리고, 비트맵이 거기 있습니다.",
+        "go": "로고를 클릭하세요."
+      },
+      "library": {
+        "title": "라이브러리",
+        "text": "설치한 비트맵을 컬렉션으로 정리한 곳입니다."
+      },
+      "create": {
+        "title": "만들기",
+        "text": "비트맵 에디터와, 스킨과 화면을 위한 공방 두 곳."
+      },
+      "resume": {
+        "title": "하던 곳부터 다시",
+        "text": "이어서 하기는 마지막 난이도를 같은 모드로 다시 플레이합니다."
+      },
+      "find": {
+        "title": "어디든 가기",
+        "text": "화면, 비트맵, 설정, 명령이 모두 여기 있습니다. 몇 글자 입력하고 Enter.",
+        "go": "검색을 열어 둘러본 뒤 Esc로 닫으세요."
+      },
+      "guide": {
+        "title": "화면마다 안내가 있습니다",
+        "text": "처음 올 때 열립니다. 다시 보려면 여기를 클릭하세요."
+      }
+    },
+    "select": {
+      "name": "Song Select",
+      "list": {
+        "title": "비트맵 고르기",
+        "text": "클릭하면 곡이 들리고 난이도가 보입니다. 고른 난이도를 한 번 더 클릭하면 플레이합니다.",
+        "go": "다른 비트맵을 골라 보세요."
+      },
+      "filter": {
+        "title": "목록 줄이기",
+        "text": "그냥 입력하면 검색됩니다. 별 바의 양 끝을 드래그해 원하는 것만 남기세요.",
+        "go": "단어를 입력하거나 별 바의 끝을 드래그해 보세요."
+      },
+      "info": {
+        "title": "이제 플레이할 곡",
+        "text": "별, 길이, 속도, 그리고 정확도별 pp. 모드도 이미 반영되어 있습니다."
+      },
+      "ranking": {
+        "title": "내 점수",
+        "text": "이 난이도의 플레이입니다. 상세에서는 무엇이 필요하고 어디가 어려운지 보입니다.",
+        "go": "상세 탭을 열어 보세요."
+      },
+      "mods": {
+        "title": "모드",
+        "text": "더 쉽게, 더 어렵게, 또는 그냥 다르게. 여기를 우클릭하면 모두 제거됩니다.",
+        "go": "모드를 열어 보세요."
+      },
+      "play": {
+        "title": "플레이",
+        "text": "로고를 클릭하거나 Enter를 누르세요.",
+        "go": "준비됐나요? 로고를 클릭하세요."
+      }
+    },
+    "queue": {
+      "name": "플레이 대기열",
+      "add": {
+        "title": "비트맵 추가하기",
+        "text": "목록에서 고른 비트맵입니다. 대기열 끝에 넣거나 다음에 플레이하세요.",
+        "go": "이 비트맵을 대기열에 추가해 보세요."
+      },
+      "next": {
+        "title": "다음",
+        "text": "비트맵을 드래그해 순서를 바꾸세요. 나머지는 우클릭."
+      },
+      "start": {
+        "title": "시작",
+        "text": "한 비트맵이 끝날 때마다 다음 것이 Song Select에 준비됩니다.",
+        "go": "대기열을 시작해 보세요."
+      }
+    },
+    "mods": {
+      "name": "모드 선택",
+      "columns": {
+        "title": "종류마다 한 열",
+        "text": "모드를 클릭해 켜고 끕니다. 커서를 올리면 효과가 보입니다. 글자가 있는 모드는 그 키를 눌러도 됩니다.",
+        "go": "모드를 하나 켜 보세요."
+      },
+      "presets": {
+        "title": "프리셋",
+        "text": "자주 함께 쓰는 모드를 한 번의 클릭으로."
+      },
+      "effects": {
+        "title": "무엇이 바뀌나",
+        "text": "모드 전과 후의 별, 속도, pp, 점수."
+      },
+      "customise": {
+        "title": "모드 조정하기",
+        "text": "Double Time의 속도 같은 설정을 바꿉니다. 모드를 우클릭해도 됩니다."
+      },
+      "done": {
+        "title": "완료",
+        "text": "Song Select로 돌아갑니다. 모드는 켜진 채로 있습니다.",
+        "go": "마음에 드나요? Song Select로 돌아가세요."
+      }
+    },
+    "launch": {
+      "name": "불러오기",
+      "look": {
+        "title": "마지막 확인",
+        "text": "비트맵, 모드, 넘어야 할 점수. 게임은 저절로 시작됩니다."
+      },
+      "quick": {
+        "title": "빠른 설정",
+        "text": "배경, 음량, 오프셋. 커서가 여기 있는 동안 게임이 기다립니다."
+      },
+      "start": {
+        "title": "기다리지 않아도 됩니다",
+        "text": "바로 시작하세요."
+      },
+      "playing": {
+        "title": "플레이할 때",
+        "text": "비트맵 내내 쓸 수 있습니다.",
+        "pause": "일시정지",
+        "skip": "인트로 건너뛰기, 휴식은 두 번 누르기",
+        "retry": "다시 시작",
+        "board": "순위표 표시 또는 숨기기"
+      }
+    },
+    "results": {
+      "name": "결과",
+      "score": {
+        "title": "내 점수",
+        "text": "최고 기록이나 지난 시도와 비교합니다."
+      },
+      "grade": {
+        "title": "내 등급",
+        "text": "원은 다음 등급까지 남은 거리를 보여줍니다. 클릭하면 전체 분석이 열립니다.",
+        "go": "원을 클릭해 보세요."
+      },
+      "mistakes": {
+        "title": "어디서 틀렸나",
+        "text": "표시는 미스이거나 빠르고 늦은 타격입니다. 클릭하면 리플레이에서 볼 수 있습니다."
+      },
+      "after": {
+        "title": "이제 뭘 할까요?",
+        "text": "다시 도전하거나 플레이를 돌아보세요."
+      }
+    },
+    "analysis": {
+      "name": "분석",
+      "causes": {
+        "title": "리플레이가 보여주는 것",
+        "text": "실수를 원인별로 모았습니다."
+      },
+      "each": {
+        "title": "하나씩",
+        "text": "실수를 고르면 커서가 어디 있었고 언제 클릭했는지 보입니다."
+      },
+      "whole": {
+        "title": "플레이 전체",
+        "text": "콤보, 정확도, 타이밍, 클릭 위치, 그리고 pp를 잃은 곳."
+      }
+    },
+    "replay": {
+      "name": "리플레이",
+      "timeline": {
+        "title": "타임라인",
+        "text": "아무 곳이나 클릭해 이동해 보세요."
+      },
+      "controls": {
+        "title": "조작",
+        "text": "재생하거나 멈추고, 1초 또는 10초씩 이동합니다."
+      },
+      "closer": {
+        "title": "자세히 보기",
+        "text": "여기에 커서를 올리면 한 프레임씩 넘기고, 미스 사이를 오가고, 클릭과 커서 경로를 볼 수 있습니다."
+      }
+    },
+    "skin": {
+      "name": "스킨 공방",
+      "yours": {
+        "title": "내 스킨",
+        "text": "시작이 되는 스킨입니다. 파일은 절대 바뀌지 않습니다."
+      },
+      "what": {
+        "title": "무엇을 바꿀까",
+        "text": "서클, 슬라이더, 커서, 소리, 게임플레이를 하나씩.",
+        "go": "다른 항목을 골라 보세요."
+      },
+      "change": {
+        "title": "바꾸기",
+        "text": "색, 크기, 파일. 분홍색 표시는 바꾼 곳입니다."
+      },
+      "live": {
+        "title": "바로 확인",
+        "text": "미리보기가 변경을 바로 따라갑니다. 위 버튼으로 느리게 할 수 있습니다."
+      },
+      "compare": {
+        "title": "비교한 뒤 저장",
+        "text": "남기기 전에 원래 스킨과 내 버전을 나란히 보세요."
+      }
+    },
+    "interface": {
+      "name": "인터페이스 공방",
+      "screen": {
+        "title": "화면 고르기",
+        "text": "다시 배치할 수 있는 모든 화면입니다."
+      },
+      "move": {
+        "title": "옮기기",
+        "text": "요소를 클릭하고 드래그하세요. Ctrl+클릭으로 여러 개를 고릅니다.",
+        "go": "화면의 요소를 드래그해 보세요."
+      },
+      "layers": {
+        "title": "레이어와 옵션",
+        "text": "앞에 있는 것, 숨긴 것, 이 화면의 선택지."
+      },
+      "window": {
+        "title": "다른 화면 비율",
+        "text": "4:3이나 21:9에서도 맞는지 확인하세요."
+      },
+      "test": {
+        "title": "테스트한 뒤 저장",
+        "text": "바꾼 화면을 실제로 써 보세요."
+      }
+    },
+    "edit": {
+      "name": "화면 편집",
+      "move": {
+        "title": "옮기기",
+        "text": "점선 테두리가 있는 것은 모두 옮길 수 있습니다. 드래그하거나, 클릭하고 화살표 키를 쓰세요.",
+        "go": "점선 테두리를 하나 드래그해 보세요."
+      },
+      "look": {
+        "title": "모습 바꾸기",
+        "text": "요소를 클릭하면 크기, 불투명도, 옵션이 나옵니다. 아무것도 고르지 않으면 화면 전체의 옵션입니다.",
+        "go": "요소를 클릭하고 여기서 크기를 바꿔 보세요."
+      },
+      "mess": {
+        "title": "엉망이 됐나요?",
+        "text": "화면 전체를 원래대로 되돌립니다. 요소마다 따로 초기화할 수도 있습니다."
+      },
+      "further": {
+        "title": "더 나아가기",
+        "text": "인터페이스 공방에는 레이어, 그룹, 다른 화면 비율이 있습니다."
+      },
+      "done": {
+        "title": "완료",
+        "text": "모두 이미 저장되었습니다. 편집 버튼이 있는 화면은 모두 이렇게 작동합니다.",
+        "go": "마음에 드나요? 완료를 클릭하세요."
+      }
+    },
+    "edit_options": {
+      "change": {
+        "title": "이 화면의 옵션",
+        "text": "하나를 바꾸면 뒤의 화면이 따라갑니다."
+      },
+      "mess": {
+        "title": "엉망이 됐나요?",
+        "text": "화면을 원래대로 되돌립니다."
+      },
+      "done": {
+        "title": "완료",
+        "text": "모두 이미 저장되었습니다. 다른 화면에서는 요소를 옮길 수도 있습니다."
+      }
+    },
+    "settings": {
+      "name": "설정",
+      "search": {
+        "title": "그냥 입력하세요",
+        "text": "모든 항목에서 검색합니다. 설정이 어디 있는지 몰라도 됩니다.",
+        "go": "“음량” 같은 것을 찾아보세요."
+      },
+      "browse": {
+        "title": "또는 둘러보기",
+        "text": "나, 게임, 화면과 소리, 시스템."
+      },
+      "change": {
+        "title": "원하는 대로 바꾸기",
+        "text": "바로 적용됩니다. 숫자는 클릭하면 입력할 수 있습니다."
+      }
+    }
+  }
+}

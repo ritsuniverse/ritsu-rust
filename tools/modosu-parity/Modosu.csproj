@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <OutputType>Exe</OutputType>
+  <TargetFramework>net11.0</TargetFramework>
+  <ImplicitUsings>enable</ImplicitUsings>
+  <RitsuBin Condition="'$(RitsuBin)' == ''">$(MSBuildThisFileDirectory)..\..\..\ritsu\client\osu.Desktop\bin\Debug\net11.0</RitsuBin>
+ </PropertyGroup>
+ <ItemGroup>
+  <Reference Include="$(RitsuBin)\osu.Game.dll;$(RitsuBin)\osu.Game.Rulesets.Osu.dll;$(RitsuBin)\osu.Framework.dll;$(RitsuBin)\osuTK.dll;$(RitsuBin)\Realm.dll"/>
+ </ItemGroup>
+</Project>

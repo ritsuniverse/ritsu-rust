@@ -2,7 +2,14 @@
 //! colours are premultiplied sRGBA. All indices are absolute within one frame.
 //! The host supplies the viewport, scissor and mapping from texture keys to resources.
 mod bridge;
-pub use eframe::egui_wgpu::profiling_gpu::{SurfaceMetrics, surface_metrics};
+pub use eframe::egui_wgpu::profiling_gpu::SurfaceMetrics;
+pub fn surface_metrics() -> SurfaceMetrics {
+    #[cfg(all(windows, target_env = "msvc"))]
+    if active_backend() == "Dx11" {
+        return crate::dx11::SURFACE.take();
+    }
+    eframe::egui_wgpu::profiling_gpu::surface_metrics()
+}
 
 /// Fixed at first use for reproducible full-upload benchmark runs.
 pub fn geometry_cache_enabled() -> bool {
@@ -12,7 +19,7 @@ pub fn geometry_cache_enabled() -> bool {
     *ENABLED
 }
 
-mod wgpu;
+pub(crate) mod wgpu;
 pub use bridge::{Painter, set_renderer};
 
 #[repr(C)]
@@ -126,7 +133,7 @@ pub struct LayerMetrics {
 }
 
 thread_local! {
-    static METRICS: std::cell::RefCell<[LayerMetrics; 5]> = Default::default();
+    pub(crate) static METRICS: std::cell::RefCell<[LayerMetrics; 5]> = Default::default();
 }
 
 /// Drain on the render thread alongside render_metrics(), in Layer discriminant order.
@@ -134,12 +141,12 @@ pub fn layer_metrics() -> [LayerMetrics; 5] {
     METRICS.take()
 }
 
-static ADAPTER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+pub(crate) static ADAPTER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 pub fn adapter_name() -> &'static str {
     ADAPTER.get().map_or("Unknown", String::as_str)
 }
 
-static ACTIVE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+pub(crate) static ACTIVE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 pub fn active_backend() -> &'static str {
     ACTIVE.get().map_or("Unknown", String::as_str)
 }
@@ -153,7 +160,7 @@ pub(crate) fn configure(
     };
     use ritsu_contracts::RendererPreference::*;
     let wanted = match preference {
-        Automatic => return,
+        Automatic | DirectX11 => return,
         Vulkan => Backend::Vulkan,
         DirectX12 => Backend::Dx12,
     };
@@ -206,4 +213,33 @@ mod tests {
         );
         assert_eq!(&f.indices[18..], &[12, 13, 14, 12, 14, 15]);
     }
+}
+
+/// Update a rectangular portion of a managed texture with a round-ended stroke.
+/// Other backends and oversized patches fall back to the caller's CPU rasterizer.
+pub fn stroke_patch(
+    texture: egui::TextureId,
+    region: [usize; 4],
+    factor: f32,
+    palette: &[egui::Color32],
+    segments: impl Iterator<Item = (egui::Pos2, egui::Pos2)>,
+) -> bool {
+    #[cfg(all(windows, target_env = "msvc"))]
+    {
+        crate::dx11::queue_stroke(texture, region, factor, palette, segments)
+    }
+    #[cfg(not(all(windows, target_env = "msvc")))]
+    {
+        let _ = (texture, region, factor, palette, segments);
+        false
+    }
+}
+
+/// Allocate a stroke target before its first draw, so DX11 can write directly
+/// into its own texture. Other renderers use ordinary partial uploads.
+pub fn stroke_texture(ctx: &egui::Context, image: egui::ColorImage) -> egui::TextureHandle {
+    let texture = ctx.load_texture("slider", image, egui::TextureOptions::LINEAR);
+    #[cfg(all(windows, target_env = "msvc"))]
+    crate::dx11::mark_stroke(texture.id());
+    texture
 }

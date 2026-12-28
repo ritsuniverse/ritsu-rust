@@ -1,0 +1,41 @@
+osu file format v14
+
+[General]
+AudioFilename: test.mp3
+Mode: 0
+
+[Metadata]
+Title:Transformation test
+Artist:Ritsu
+Creator:Ritsu
+Version:Standard
+
+[Difficulty]
+HPDrainRate:5
+CircleSize:5
+OverallDifficulty:5
+ApproachRate:5
+SliderMultiplier:1
+SliderTickRate:1
+
+[TimingPoints]
+0,500,4,2,0,100,1,0
+5000,400,4,2,0,100,1,0
+
+[HitObjects]
+100,100,1000,5,0
+130,120,1125,1,0
+160,140,1250,1,0
+190,160,1375,5,0
+220,180,1500,1,0
+250,200,1625,1,0
+280,220,1750,1,0
+310,240,1875,1,0
+340,260,2000,1,0
+120,200,2500,6,0,L|320:200,1,200
+300,120,3750,2,0,L|200:120,2,100
+400,250,5000,5,0
+140,130,5400,2,0,B|200:230|300:100,1,150
+220,250,6200,1,0
+120,200,6600,2,0,L|170:200,3,50
+320,100,7400,5,0

@@ -33,7 +33,8 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
                                 let now = time(
                                     &state.settings,
                                     audio.position_ms(),
-                                    state.chart.info.duration_ms,
+                                    &state.chart,
+                                    state.chart.config.rate(),
                                 )
                                 .max(state.game.input.ms);
                                 raw(
@@ -63,8 +64,16 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
         .expect("simulation thread");
 }
 
-pub fn time(settings: &Settings, position: f64, duration: f64) -> f64 {
-    (position - f64::from(settings.offset_ms + settings.map_offset_ms)).clamp(0., duration + 1000.)
+// lazer FramedBeatmapClock / OffsetCorrectionClock: subtract the set offset
+// in real milliseconds, scaled by the effective playback rate. Keep Ritsu's
+// existing local calibration convention separate from the linked metadata.
+pub fn delay(settings: &Settings, chart: &Chart, rate: f64) -> f64 {
+    f64::from(settings.offset_ms + settings.map_offset_ms)
+        + f64::from(chart.info.catalogue.online_offset_ms) * rate
+}
+
+pub fn time(settings: &Settings, position: f64, chart: &Chart, rate: f64) -> f64 {
+    (position - delay(settings, chart, rate)).clamp(0., chart.info.duration_ms + 1000.)
 }
 pub fn convert(p: [f32; 2], rect: egui::Rect, gain: f32) -> [f32; 2] {
     // Absolute pointers cannot travel past the monitor edge. Blend low
@@ -108,6 +117,7 @@ impl KeyDebounce {
                 f.pos = convert(event.pos, rect, s.sensitivity);
             }
             Button { mask, pressed } => {
+                let Ok(mask) = u8::try_from(mask) else { return };
                 // Raw keyboard packets carry the untransformed OS cursor.
                 if mask >= 4 || !self.pen_position {
                     self.pen_position = false;
@@ -157,8 +167,9 @@ pub fn raw(
     now: f64,
 ) {
     let mut f = game.input;
+    let offset = delay(settings, chart, chart.config.rate());
     for event in events {
-        f.ms = (event.ms - f64::from(settings.offset_ms + settings.map_offset_ms)).clamp(f.ms, now);
+        f.ms = (event.ms - offset).clamp(f.ms, now);
         debounce.apply(&mut f, event, rect, settings);
         record(game, frames, chart, f);
         if game.health.failed {
@@ -190,13 +201,14 @@ impl App {
         if let Err(e) = prepare {
             self.load_error(&mut audio, e);
         } else {
-            self.frame(ctx, &mut audio);
+            self.guided_frame(ctx, &mut audio);
         }
         let map_ms = self.game.input.ms;
         if self.screen == Screen::Playing
             && !self.loader.armed
             && self.playback.is_none()
             && !self.synthetic
+            && self.bot.is_none()
         {
             *slot.lock().unwrap() = Some(Live {
                 game: std::mem::take(&mut self.game),

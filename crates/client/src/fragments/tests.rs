@@ -309,3 +309,13 @@ fn matching_nested_sd_and_hd_islands_keep_native_pixels() {
     assert_eq!(copy.primary.source, hd);
     assert_eq!(copy.secondary.unwrap().source, low);
 }
+
+#[test]
+fn a_known_skin_is_cut_the_same_from_two_images() {
+    let (_temp, source) = fixture();
+    let whole = Editor::open(&source).unwrap();
+    let known = Editor::open_known(&source, source_revision(&source).unwrap()).unwrap();
+    assert_eq!(known.recipe(), whole.recipe());
+    assert_eq!(known.groups(), whole.groups());
+    assert!(known.verify_source().is_ok());
+}

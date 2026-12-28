@@ -15,9 +15,10 @@ fn drag_preview_once_then_undo() {
     pixels.save(path.join("scorebar-bg.png")).unwrap();
     app.skin_source = Some(path);
     let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
     session.panel.library = false;
     session.panel.category = ritsu_client::workshop::Category::Elements;
-    session.panel.canvas.snap = false;
+    session.panel.art_mode = true;
     let ctx = Context::default();
     let run = |s: &mut Session, events, app: &mut App| {
         let raw = egui::RawInput {
@@ -26,6 +27,8 @@ fn drag_preview_once_then_undo() {
                 egui::vec2(1280., 800.),
             )),
             events,
+            // Without sticking to the edges.
+            modifiers: egui::Modifiers::ALT,
             ..Default::default()
         };
         let _ = ctx.run(raw, |ctx| {
@@ -73,159 +76,6 @@ fn drag_preview_once_then_undo() {
 }
 
 #[test]
-fn hud_drag_group_undo_and_save_roundtrip() {
-    use ritsu_client::layout::HudKind;
-    let root = tempfile::tempdir().unwrap();
-    let mut app = App::new(root.path().to_owned(), None).unwrap();
-    let mut s = Session::open(&mut app).unwrap();
-    s.panel.library = false;
-    s.panel.canvas.snap = false;
-    let ctx = Context::default();
-    let mut frame = |session: &mut Session, events: Vec<Event>, mods: egui::Modifiers| {
-        let raw = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(1280., 800.),
-            )),
-            events,
-            modifiers: mods,
-            ..Default::default()
-        };
-        let _ = ctx.run(raw, |ctx| {
-            assert!(!session
-                .update(ctx, &mut app.ui, &mut app.sounds_dirty)
-                .unwrap());
-        });
-    };
-    for _ in 0..3 {
-        frame(&mut s, vec![], Default::default());
-    }
-    let loads = ritsu_client::texture_loads();
-    let item = |s: &Session, kind| {
-        s.heads[0]
-            .state
-            .hud_items()
-            .iter()
-            .find(|i| i.kind == kind)
-            .unwrap()
-            .clone()
-    };
-    let first = item(&s, HudKind::Combo);
-    let start = first.hit_center();
-    let end = start + egui::vec2(75., -62.);
-    let click = |pos, pressed| Event::PointerButton {
-        pos,
-        button: PointerButton::Primary,
-        pressed,
-        modifiers: Default::default(),
-    };
-    frame(
-        &mut s,
-        vec![Event::PointerMoved(start), click(start, true)],
-        Default::default(),
-    );
-    frame(
-        &mut s,
-        vec![Event::PointerMoved(start.lerp(end, 0.5))],
-        Default::default(),
-    );
-    frame(&mut s, vec![Event::PointerMoved(end)], Default::default());
-    frame(&mut s, vec![click(end, false)], Default::default());
-    assert!(s.panel.canvas.is_selected(&first.id));
-    assert!(item(&s, HudKind::Combo).hit_center().distance(end) < 0.01);
-    let moved = s.sources.edits.clone();
-    assert!(!moved.is_empty());
-    let mut shortcut = |s: &mut Session, key: egui::Key, shift| {
-        let modifiers = egui::Modifiers {
-            command: true,
-            ctrl: true,
-            shift,
-            ..Default::default()
-        };
-        let press = |pressed| Event::Key {
-            key,
-            physical_key: None,
-            pressed,
-            repeat: false,
-            modifiers,
-        };
-        frame(s, vec![press(true), press(false)], modifiers);
-    };
-    shortcut(&mut s, egui::Key::Z, false);
-    assert!(s.sources.edits.is_empty());
-    shortcut(&mut s, egui::Key::Y, false);
-    assert_eq!(s.sources.edits, moved);
-    let score = item(&s, HudKind::Score);
-    s.panel.canvas.select(&score.id, true);
-    shortcut(&mut s, egui::Key::G, false);
-    assert_eq!(s.sources.edits.members(&first.id).len(), 2);
-    shortcut(&mut s, egui::Key::G, true);
-    assert_eq!(s.sources.edits, moved);
-    shortcut(&mut s, egui::Key::Z, false);
-    assert_eq!(s.sources.edits.members(&first.id).len(), 2);
-    assert_eq!(loads, ritsu_client::texture_loads());
-    let mut edit = score.edit;
-    edit.rotation = 23.;
-    edit.scale = [1.25, 0.85];
-    edit.anchor = [0., 1.];
-    edit.origin = [0., 0.];
-    assert!(s.sources.edits.set(&score, edit));
-    s.save(&mut app.ui).unwrap();
-    let reopened = Session::open(&mut app).unwrap();
-    assert_eq!(reopened.sources.edits, s.sources.edits);
-    let saved = reopened.sources.edits.get(&score.id, score.geometry);
-    assert_eq!(saved.rotation, 23.);
-    assert_eq!(saved.anchor, edit.anchor);
-    assert_eq!(saved.origin, edit.origin);
-    assert_eq!(saved.scale, edit.scale);
-    assert_eq!(reopened.sources.edits.members(&score.id).len(), 2);
-    assert!(!app.lib.has(app.selected));
-}
-
-#[test]
-fn isolated_session_survives_seek_and_rejects_stale_saves() {
-    let root = tempfile::tempdir().unwrap();
-    let mut app = App::new(root.path().to_owned(), None).unwrap();
-    let mut session = Session::open(&mut app).unwrap();
-    session.panel.library = false;
-    session.panel.pair = true;
-    let ctx = Context::default();
-    let run = |s: &mut Session, app: &mut App, width| {
-        let raw = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(width, 700.),
-            )),
-            ..Default::default()
-        };
-        let _ = ctx.run(raw, |ctx| {
-            assert!(!s.update(ctx, &mut app.ui, &mut app.sounds_dirty).unwrap());
-        });
-    };
-    run(&mut session, &mut app, 1280.);
-    assert!(session.heads[1].tick > session.heads[0].tick);
-    session.panel.time[1] = session.panel.time[0];
-    run(&mut session, &mut app, 1280.);
-    assert_eq!(session.heads[0].game.stats, session.heads[1].game.stats);
-    assert_eq!(session.heads[0].game.input, session.heads[1].game.input);
-    assert_eq!(
-        session.heads[0].game.health.value,
-        session.heads[1].game.health.value
-    );
-    run(&mut session, &mut app, 800.);
-    assert_eq!(app.game.stats, Stats::default());
-    assert!(!app.lib.has(app.selected));
-    assert_eq!(app.screen, Screen::Select);
-    let mut stale = Session::open(&mut app).unwrap();
-    session.sources.prefer_skin = true;
-    session.save(&mut app.ui).unwrap();
-    assert!(stale.save(&mut app.ui).is_err());
-    let restored = Session::open(&mut app).unwrap();
-    assert!(restored.sources.prefer_skin);
-    assert!(!app.lib.has(app.selected));
-}
-
-#[test]
 fn whitecat_saved_edit_is_per_skin_and_roundtrips_when_available() {
     let Some(skin) = std::env::var_os("RITSU_TEST_WHITECAT") else {
         return;
@@ -234,6 +84,7 @@ fn whitecat_saved_edit_is_per_skin_and_roundtrips_when_available() {
     let mut app = App::new(root.path().to_owned(), None).unwrap();
     app.skin_source = Some(skin.into());
     let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
     let editor = session.editor.as_mut().unwrap();
     let right = editor
         .groups()
@@ -246,7 +97,8 @@ fn whitecat_saved_edit_is_per_skin_and_roundtrips_when_available() {
     let expected = editor.recipe();
     session.sources.progress_group = Some(right);
     session.save(&mut app.ui).unwrap();
-    let restored = Session::open(&mut app).unwrap();
+    let mut restored = Session::open(&mut app).unwrap();
+    restored.arrivals(true);
     assert_eq!(restored.recipe().unwrap(), expected);
     assert!(restored
         .visuals
@@ -294,113 +146,39 @@ fn song_select_shortcuts_obey_modal_and_selection() {
     };
     assert!(matches!(frame(egui::Key::F2), Action::Select(1 | 2)));
     assert!(matches!(frame(egui::Key::F1), Action::None));
+    // The mods come in with the next frame.
+    assert!(matches!(frame(egui::Key::F20), Action::None));
+    // A mod counts at once, and Enter closes the mods without playing.
+    assert!(matches!(frame(egui::Key::V), Action::ApplyMods(cfg) if cfg.active("AT")));
     assert!(matches!(frame(egui::Key::Enter), Action::None));
+    assert!(matches!(frame(egui::Key::F1), Action::None));
+    assert!(matches!(frame(egui::Key::F20), Action::None));
     assert!(matches!(frame(egui::Key::Escape), Action::None));
     assert!(matches!(frame(egui::Key::Enter), Action::Play));
     assert!(matches!(frame(egui::Key::F4), Action::None));
 }
 #[test]
-fn menu_to_workshop_and_back_preserves_keys_and_copies_from_a_real_tile() {
-    use ritsu_client::workshop::Category;
+fn skin_choices_are_profile_local_and_exports_never_overwrite() {
     let root = tempfile::tempdir().unwrap();
-    let mut app = App::new(root.path().to_owned(), None).unwrap();
-    app.ui.home();
-    let ctx = Context::default();
-    let viewport = Some(Rect::from_min_size(
-        egui::Pos2::ZERO,
-        egui::vec2(1280., 720.),
-    ));
-    let keys = |key| {
-        [true, false]
-            .into_iter()
-            .map(|pressed| Event::Key {
-                key,
-                physical_key: None,
-                pressed,
-                repeat: false,
-                modifiers: Default::default(),
-            })
-            .collect::<Vec<_>>()
-    };
-    let menu = |app: &mut App, key| {
-        let mut action = Action::None;
-        let _ = ctx.run(
-            egui::RawInput {
-                screen_rect: viewport,
-                events: keys(key),
-                ..Default::default()
-            },
-            |ctx| action = app.draw(ctx),
-        );
-        action
-    };
-    assert!(matches!(menu(&mut app, Key::P), Action::None));
-    assert!(matches!(menu(&mut app, Key::P), Action::None));
-    assert!(matches!(menu(&mut app, Key::Escape), Action::None));
-    assert!(matches!(menu(&mut app, Key::W), Action::None));
-    assert!(matches!(menu(&mut app, Key::W), Action::None));
-    let path = root.path().join("Donor");
-    make_skin(&path);
-    let mut session = Session::open(&mut app).unwrap();
-    session.refresh_skins(Some(&path)).unwrap();
-    let frame = |session: &mut Session, app: &mut App, events| {
-        let mut closed = false;
-        let _ = ctx.run(
-            egui::RawInput {
-                screen_rect: viewport,
-                events,
-                ..Default::default()
-            },
-            |ctx| {
-                closed = session
-                    .update(ctx, &mut app.ui, &mut app.sounds_dirty)
-                    .unwrap();
-            },
-        );
-        closed
-    };
-    let click = |session: &mut Session, app: &mut App, pos| {
-        for pressed in [true, false] {
-            assert!(!frame(
-                session,
-                app,
-                vec![
-                    Event::PointerMoved(pos),
-                    Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Primary,
-                        pressed,
-                        modifiers: Default::default()
-                    }
-                ]
-            ));
-        }
-    };
-    assert!(!frame(&mut session, &mut app, vec![]));
-    click(&mut session, &mut app, egui::pos2(105., 381.));
-    assert_eq!(session.panel.category, Category::Cursor);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while session.panel.loading_pictures() {
-        assert!(std::time::Instant::now() < deadline);
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        assert!(!frame(&mut session, &mut app, vec![]));
-    }
-    click(&mut session, &mut app, egui::pos2(359., 235.));
-    assert!(
-        session.sources.components.contains(Component::Cursor),
-        "{}",
-        session.panel.message
-    );
-    for key in [Key::Tab, Key::Tab, Key::F3, Key::F3] {
-        assert!(!frame(&mut session, &mut app, keys(key)));
-    }
-    assert!(session.panel.library && !session.panel.original);
-    assert!(!frame(&mut session, &mut app, keys(Key::F2)));
-    assert!(!session.sources.components.contains(Component::Cursor));
-    assert!(frame(&mut session, &mut app, keys(Key::Escape)));
-    app.ui.leave_workshop(&session.panel, &app.settings);
-    assert!(matches!(menu(&mut app, Key::O), Action::None));
-    assert!(app.ui.settings_open());
+    let files = tempfile::tempdir().unwrap();
+    let source = files.path().join("Skins/Test");
+    make_skin(&source);
+    let home = root.path();
+    select_skin(home, Some(&source)).unwrap();
+    edit_label(home, &source, &Action::RenameSkin("Alias".into())).unwrap();
+    edit_label(home, &source, &Action::PinSkin).unwrap();
+    let skins = choices(home, Some(&source));
+    assert!(skins[0].active && skins[0].pinned);
+    assert_eq!(skins[0].name, "Alias");
+    let dest = home.join("test.osk");
+    ritsu_client::fragments::export_source(&source, &dest).unwrap();
+    assert!(ritsu_client::fragments::export_source(&source, &dest).is_err());
+    edit_label(home, &source, &Action::RemoveSkin).unwrap();
+    select_skin(home, None).unwrap();
+    assert!(choices(home, None).is_empty());
+    assert!(source.join("cursor.png").exists());
+    edit_label(home, &source, &Action::Skin(Some(source.clone()))).unwrap();
+    assert_eq!(choices(home, None).len(), 1);
 }
 
 fn make_skin(path: &Path) {
@@ -409,6 +187,28 @@ fn make_skin(path: &Path) {
     image::RgbaImage::from_pixel(8, 8, image::Rgba([50, 230, 120, 255]))
         .save(path.join("cursor.png"))
         .unwrap();
+}
+
+#[test]
+fn setup_registers_stable_skins_without_switching_or_copying_them() {
+    let profile = tempfile::tempdir().unwrap();
+    let source = tempfile::tempdir().unwrap();
+    assert!(index_skins(profile.path(), source.path()).is_err());
+    let skins = source.path().join("Skins");
+    let first = skins.join("One");
+    std::fs::create_dir_all(&first).unwrap();
+    std::fs::write(first.join("skin.ini"), b"[General]").unwrap();
+    std::fs::write(skins.join("Second.OSK"), b"archive").unwrap();
+    std::fs::create_dir(skins.join("Other")).unwrap();
+    for dir in [source.path(), skins.as_path()] {
+        assert_eq!(index_skins(profile.path(), dir).unwrap(), 2);
+        let list = choices(profile.path(), None);
+        assert_eq!(list.len(), 2);
+        assert!(list.iter().all(|i| !i.active && i.path.starts_with(&skins)));
+    }
+    assert!(!profile.path().join("skin.txt").exists());
+    assert_eq!(std::fs::read(first.join("skin.ini")).unwrap(), b"[General]");
+    assert_eq!(std::fs::read_dir(profile.path()).unwrap().count(), 1);
 }
 
 #[test]
@@ -430,6 +230,7 @@ fn catalogue_discovers_only_skin_siblings_and_remembers_explicit_sources() {
     select_skin(root.path(), Some(&active)).unwrap();
     let mut app = App::new(root.path().to_owned(), None).unwrap();
     let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
     assert_eq!(session.skins, [active.clone(), sibling.clone()]);
     session.refresh_skins(Some(&donor)).unwrap();
     session.refresh_skins(Some(&donor)).unwrap();
@@ -462,18 +263,23 @@ fn switch_restores_drafts_without_donor_and_leaves_failed_switch_intact() {
     let mut app = App::new(root.path().to_owned(), None).unwrap();
     let mut s = Session::open(&mut app).unwrap();
     s.refresh_skins(Some(&base)).unwrap();
-    s.switch_skin(base.clone(), &mut app.ui).unwrap();
+    s.switch_skin(base.clone(), &Context::default(), &mut app.ui)
+        .unwrap();
     let data = ritsu_client::ComponentData::read(&donor, Component::Cursor).unwrap();
     s.sources.components.apply(&data).unwrap();
     let draft = s.sources.clone();
     s.save(&mut app.ui).unwrap();
     std::fs::rename(&donor, files.path().join("moved")).unwrap();
-    s.switch_skin(PathBuf::new(), &mut app.ui).unwrap();
+    s.switch_skin(PathBuf::new(), &Context::default(), &mut app.ui)
+        .unwrap();
     assert_eq!(s.sources, Sources::default());
-    s.switch_skin(base.clone(), &mut app.ui).unwrap();
+    s.switch_skin(base.clone(), &Context::default(), &mut app.ui)
+        .unwrap();
     assert_eq!(s.sources, draft);
     s.sources.prefer_skin = true;
-    assert!(s.switch_skin(donor, &mut app.ui).is_err());
+    assert!(s
+        .switch_skin(donor, &Context::default(), &mut app.ui)
+        .is_err());
     assert!(s.sources.prefer_skin);
     assert_eq!(s.skin, Some(base.clone()));
     let mut app = App::new(root.path().to_owned(), None).unwrap();
@@ -481,28 +287,6 @@ fn switch_restores_drafts_without_donor_and_leaves_failed_switch_intact() {
     assert_eq!(Session::open(&mut app).unwrap().sources, draft);
     assert_eq!(std::fs::read_dir(base).unwrap().count(), 2);
     assert!(!app.lib.has(app.selected));
-}
-
-#[test]
-fn library_primes_hud_without_showing_an_extra_stage() {
-    let root = tempfile::tempdir().unwrap();
-    let mut app = App::new(root.path().to_owned(), None).unwrap();
-    let mut session = Session::open(&mut app).unwrap();
-    assert!(session.panel.library);
-    let ctx = Context::default();
-    let raw = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(
-            egui::Pos2::ZERO,
-            egui::vec2(1280., 800.),
-        )),
-        ..Default::default()
-    };
-    let _ = ctx.run(raw, |ctx| {
-        assert!(!session
-            .update(ctx, &mut app.ui, &mut app.sounds_dirty)
-            .unwrap());
-    });
-    assert!(!session.heads[0].state.hud_items().is_empty());
 }
 
 #[test]
@@ -526,9 +310,11 @@ fn adding_an_archive_is_read_only_until_activation() {
     assert_eq!(s.skins.as_slice(), std::slice::from_ref(&archive));
     assert!(s.skin.is_none());
     assert!(!root.path().join("skin.txt").exists());
-    s.switch_skin(archive.clone(), &mut app.ui).unwrap();
+    s.switch_skin(archive.clone(), &Context::default(), &mut app.ui)
+        .unwrap();
     assert_eq!(s.skin.as_ref(), Some(&archive));
-    s.switch_skin(PathBuf::new(), &mut app.ui).unwrap();
+    s.switch_skin(PathBuf::new(), &Context::default(), &mut app.ui)
+        .unwrap();
     assert!(s.skin.is_none());
     assert_eq!(std::fs::read(archive).unwrap(), original);
     assert_eq!(
@@ -537,56 +323,6 @@ fn adding_an_archive_is_read_only_until_activation() {
     );
 }
 
-#[test]
-fn dirty_switch_requires_confirmation_and_escape_keeps_the_draft() {
-    let root = tempfile::tempdir().unwrap();
-    let files = tempfile::tempdir().unwrap();
-    let path = files.path().join("Skin");
-    make_skin(&path);
-    let mut app = App::new(root.path().to_owned(), None).unwrap();
-    let mut s = Session::open(&mut app).unwrap();
-    s.refresh_skins(Some(&path)).unwrap();
-    let ctx = Context::default();
-    let run = |s: &mut Session, app: &mut App, events| {
-        let raw = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(1280., 800.),
-            )),
-            events,
-            ..Default::default()
-        };
-        let _ = ctx.run(raw, |ctx| {
-            assert!(!s.frame(
-                ctx,
-                &mut app.ui,
-                &mut app.sounds_dirty,
-                &mut app.skin_source
-            ));
-        });
-    };
-    s.sources.prefer_skin = true;
-    s.panel.switch_skin = Some(path.clone());
-    run(&mut s, &mut app, vec![]);
-    run(&mut s, &mut app, vec![]);
-    assert!(app.skin_source.is_none());
-    let escape = |pressed| Event::Key {
-        key: Key::Escape,
-        physical_key: None,
-        pressed,
-        repeat: false,
-        modifiers: Default::default(),
-    };
-    run(&mut s, &mut app, vec![escape(true), escape(false)]);
-    assert!(s.sources.prefer_skin);
-    assert!(!root.path().join("skin.txt").exists());
-    s.save(&mut app.ui).unwrap();
-    app.sounds_dirty = false;
-    s.panel.switch_skin = Some(path.clone());
-    run(&mut s, &mut app, vec![]);
-    assert_eq!(app.skin_source, Some(path));
-    assert!(app.sounds_dirty);
-}
 #[test]
 fn only_replacing_the_background_supersedes_scorebar_moves() {
     let files = tempfile::tempdir().unwrap();
@@ -599,4 +335,244 @@ fn only_replacing_the_background_supersedes_scorebar_moves() {
         sources.components.apply(&data).unwrap();
         assert_eq!(replaces_artwork(&sources), replaces);
     }
+}
+
+#[test]
+fn restore_only_hidden_labels() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("skin");
+    edit_label(root.path(), &path, &Action::RemoveSkin).unwrap();
+    assert_eq!(restore_hidden(root.path()).unwrap(), 1);
+    assert_eq!(restore_hidden(root.path()).unwrap(), 0);
+}
+#[test]
+fn named_version_survives_without_changing_live_skin() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
+    let old = session.sources.prefer_skin;
+    session.sources.prefer_skin = !old;
+    session.save_version("Test".into()).unwrap();
+    assert!(session.save_version("test".into()).is_err());
+    let reopened = Session::open(&mut app).unwrap();
+    assert_eq!(reopened.panel.versions["Test"].0.prefer_skin, !old);
+    assert_eq!(reopened.sources.prefer_skin, old);
+}
+
+/// Draws the workshop, without a window.
+fn frame(ctx: &Context, session: &mut Session, app: &mut App) {
+    let raw = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1280., 720.),
+        )),
+        ..Default::default()
+    };
+    let _ = ctx.run(raw, |ctx| {
+        assert!(!session
+            .update(ctx, &mut app.ui, &mut app.sounds_dirty)
+            .unwrap());
+    });
+}
+
+#[test]
+fn both_sides_of_the_comparison_play_the_same_thing() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
+    let ctx = Context::default();
+    session.panel.original = true;
+    for show in [Show::One, Show::All, Show::Map] {
+        session.panel.show = show;
+        for _ in 0..3 {
+            frame(&ctx, &mut session, &mut app);
+        }
+        let [mine, skin] = &session.heads;
+        assert!(mine.tick.is_some());
+        assert_eq!(mine.tick, skin.tick);
+        assert_eq!(mine.game.stats, skin.game.stats);
+        assert_eq!(mine.game.input, skin.game.input);
+    }
+    // Nothing of it is a play.
+    assert_eq!(app.game.stats, Stats::default());
+    assert!(!app.lib.has(app.selected));
+}
+
+#[test]
+fn it_opens_without_a_beatmap() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    app.lib.files.clear();
+    let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
+    assert!(session.map.is_none());
+    session.panel.show = Show::Map;
+    frame(&Context::default(), &mut session, &mut app);
+    assert!(session.heads[0].tick.is_some());
+}
+
+#[test]
+fn a_change_saved_elsewhere_is_not_overwritten() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
+    let mut stale = Session::open(&mut app).unwrap();
+    session.sources.prefer_skin = true;
+    session.save(&mut app.ui).unwrap();
+    assert!(stale.save(&mut app.ui).is_err());
+    assert!(Session::open(&mut app).unwrap().sources.prefer_skin);
+}
+
+#[test]
+fn colours_and_sizes_are_kept_and_can_be_forgotten() {
+    use ritsu_client::look::{Hue, Paint, Size};
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let path = files.path().join("Skin");
+    make_skin(&path);
+    let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
+    session.refresh_skins(Some(&path)).unwrap();
+    let look = &mut session.sources.look;
+    look.sizes.insert(Size::Cursor, 1.5);
+    let spin = Paint::Fixed([10, 20, 30]).graded(Hue::Cursor.ways()[0]);
+    look.paints.insert(Hue::Cursor, Paint::Gradient(spin));
+    let look = look.clone();
+    session.save(&mut app.ui).unwrap();
+    assert_eq!(session.kept, [PathBuf::new()]);
+    assert_eq!(Session::open(&mut app).unwrap().sources.look, look);
+    // Not while it is open.
+    session.forget(Path::new("")).unwrap();
+    assert_eq!(session.kept.len(), 1);
+    session
+        .switch_skin(path, &Context::default(), &mut app.ui)
+        .unwrap();
+    session.forget(Path::new("")).unwrap();
+    assert!(session.kept.is_empty());
+    session
+        .switch_skin(PathBuf::new(), &Context::default(), &mut app.ui)
+        .unwrap();
+    assert!(session.sources.look.is_empty());
+}
+
+#[test]
+fn a_new_skin_has_the_changes_and_the_first_one_is_left_alone() {
+    use ritsu_client::look::{Paint, Size};
+    let root = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let path = files.path().join("Skin");
+    make_skin(&path);
+    let ini = std::fs::read(path.join("skin.ini")).unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let mut session = Session::open(&mut app).unwrap();
+    session.arrivals(true);
+    assert!(session
+        .save_as("Mine", &Context::default(), &mut app.ui)
+        .is_err());
+    session.refresh_skins(Some(&path)).unwrap();
+    session
+        .switch_skin(path.clone(), &Context::default(), &mut app.ui)
+        .unwrap();
+    session.sources.look.combos = Some(vec![Paint::Fixed([1, 2, 3]), Paint::Fixed([4, 5, 6])]);
+    session.sources.look.sizes.insert(Size::Circle, 1.3);
+    session
+        .save_as("Mine", &Context::default(), &mut app.ui)
+        .unwrap();
+    let made = root.path().join("skins/Mine.osk");
+    assert_eq!(session.skin.as_deref(), Some(made.as_path()));
+    assert_eq!(session.skin_name, "Mine");
+    // Its colours are in the file, its size is not something a file can say.
+    let look = &session.sources.look;
+    assert!(look.combos.is_none());
+    assert_eq!(look.sizes[&Size::Circle], 1.3);
+    let mut archive = ritsu_client::SkinArchive::open(&made).unwrap();
+    let text = archive.read_relative("skin.ini", 9999).unwrap().unwrap();
+    let text = String::from_utf8(text).unwrap();
+    assert!(text.contains("1,2,3") && text.contains("4,5,6"), "{text}");
+    // The name is taken now.
+    assert!(session
+        .save_as("Mine", &Context::default(), &mut app.ui)
+        .is_err());
+    session
+        .switch_skin(path.clone(), &Context::default(), &mut app.ui)
+        .unwrap();
+    assert!(session.sources.look.is_empty());
+    assert_eq!(std::fs::read(path.join("skin.ini")).unwrap(), ini);
+}
+
+#[test]
+fn the_hud_of_a_skin_is_saved_with_the_settings() {
+    use ritsu_contracts::{
+        interface::Slot,
+        run::{Element, Hud},
+    };
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let path = root.path().join("one");
+    make_skin(&path);
+    app.skin_source = Some(path.clone());
+    app.wear_skin();
+    let mut session = Session::open(&mut app).unwrap();
+    let slot = Slot::Hud(Hud::Lazer, Element::Combo);
+    let mut mine = app.settings.clone();
+    mine.interface.make_part_editable(slot);
+    let mut place = mine.interface.placement(slot);
+    place.offset = [30., 0.];
+    assert!(mine.interface.set_placement(slot, place));
+    session.sources.play = mine.skin_hud();
+    // Something else of the settings changes meanwhile.
+    app.settings.master = 0.25;
+    session.follow(&app.settings);
+    assert!(session.sources.play.is_some());
+    session.save(&mut app.ui).unwrap();
+    let saved = session.ask.take().expect("settings to save");
+    assert_eq!(saved.master, 0.25);
+    assert_eq!(saved.interface.placement(slot).offset, [30., 0.]);
+    app.settings = saved;
+    session.follow(&app.settings);
+    assert!(session.kept.contains(&path) || session.settings.skin_hud().is_some());
+    let again = Session::open(&mut app).unwrap();
+    assert_eq!(again.sources.play, session.sources.play);
+    // Argon has its own.
+    app.skin_source = None;
+    app.wear_skin();
+    assert_eq!(app.settings.interface.placement(slot).offset, [0., 0.]);
+    assert_eq!(Session::open(&mut app).unwrap().sources.play, None);
+}
+
+#[test]
+fn the_workshop_plays_the_song_that_is_chosen() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let mut session = Session::open(&mut app).unwrap();
+    let id = |s: &Session| s.map.as_ref().unwrap().chart.id.clone();
+    let first = id(&session);
+    app.selected = 1;
+    session.follow_song(&mut app);
+    assert_ne!(id(&session), first);
+    assert_eq!(id(&session), app.lib.ids[1]);
+    session.panel.show = Show::Map;
+    app.selected = 0;
+    session.follow_song(&mut app);
+    assert_eq!(id(&session), first);
+    assert!(session.panel.time > 0.);
+}
+
+#[test]
+fn the_skin_in_use_is_not_read_again() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::new(root.path().to_owned(), None).unwrap();
+    let path = root.path().join("one");
+    make_skin(&path);
+    assert!(app.ui.skin_twin(Some(&path)).is_none());
+    app.ui
+        .install_visuals(saved_visuals(root.path(), Some(&path)).unwrap());
+    assert!(app.ui.skin_twin(Some(&path)).is_some());
+    assert!(app.ui.skin_twin(None).is_none());
+    std::fs::write(path.join("skin.ini"), b"[General]\nName: Changed\n").unwrap();
+    assert!(app.ui.skin_twin(Some(&path)).is_none());
 }

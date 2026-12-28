@@ -6,17 +6,22 @@ use egui::{
 pub(super) struct Artwork {
     pub circle: TextureHandle,
     pub small_circle: TextureHandle,
-    pub logo: TextureHandle,
-    silk: TextureHandle,
+    pub silk: TextureHandle,
 }
 
-impl Artwork {
-    pub fn load(ctx: &Context) -> Self {
+pub(super) struct Prepared {
+    circle: egui::ColorImage,
+    small_circle: egui::ColorImage,
+    silk: egui::ColorImage,
+}
+
+impl Prepared {
+    pub fn decode() -> Self {
         let load = |name, bytes: &[u8]| {
             let rgba = image::load_from_memory(bytes)
                 .expect("bundled Ritsu PNG")
                 .into_rgba8();
-            let image = if name == "launch-circle" {
+            if name == "launch-circle" {
                 let mut rgba = rgba;
                 for pixel in rgba.pixels_mut() {
                     let [r, g, b, a] = pixel.0;
@@ -28,8 +33,7 @@ impl Artwork {
                 egui::ColorImage::from_rgba_premultiplied([104, 104], small.as_raw())
             } else {
                 crate::skin::sprite_image(&rgba)
-            };
-            crate::load_texture(ctx, name, image, TextureOptions::LINEAR)
+            }
         };
         Self {
             small_circle: load(
@@ -40,8 +44,21 @@ impl Artwork {
                 "menu-circle",
                 include_bytes!("../../assets/menu/circle.png"),
             ),
-            logo: load("menu-play", include_bytes!("../../assets/menu/logo.png")),
             silk: load("menu-silk", include_bytes!("../../assets/menu/silk.png")),
+        }
+    }
+}
+
+impl Artwork {
+    pub fn load(ctx: &Context, worker: Option<std::thread::JoinHandle<Prepared>>) -> Self {
+        let images = worker
+            .and_then(|worker| worker.join().ok())
+            .unwrap_or_else(Prepared::decode);
+        let upload = |name, image| crate::load_texture(ctx, name, image, TextureOptions::LINEAR);
+        Self {
+            small_circle: upload("launch-circle", images.small_circle),
+            circle: upload("menu-circle", images.circle),
+            silk: upload("menu-silk", images.silk),
         }
     }
 
@@ -93,66 +110,23 @@ fn flow(uv: Pos2, t: f32) -> Vec2 {
     )
 }
 
-pub fn sprite(p: &Painter, image: &TextureHandle, center: Pos2, side: f32) {
-    p.image(
-        image.id(),
+/// The tint multiplies the image. Without alpha, it lights up what is behind.
+pub fn sprite(
+    p: &Painter,
+    image: &TextureHandle,
+    center: Pos2,
+    side: f32,
+    turn: f32,
+    tint: Color32,
+) {
+    let mut mesh = Mesh::with_texture(image.id());
+    mesh.add_rect_with_uv(
         Rect::from_center_size(center, Vec2::splat(side)),
         Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-        Color32::WHITE,
+        tint,
     );
-}
-
-pub fn symbol(p: &Painter, c: Pos2, s: f32, action: super::Action, logo: &TextureHandle) {
-    use super::Action::*;
-    use egui::{Shape, Stroke};
-    let pt = |x, y| c + vec2(x, y) * s;
-    let pen = Stroke::new(1.75 * s, Color32::WHITE);
-    let path = |points| {
-        p.add(Shape::closed_line(points, pen));
-    };
-    match action {
-        Play => sprite(p, logo, c, 52. * s),
-        Settings => {
-            path(
-                (0..32)
-                    .map(|i| {
-                        let r = if matches!(i % 4, 0 | 1) { 12. } else { 9.3 };
-                        c + Vec2::angled((i as f32 - 0.5) * std::f32::consts::TAU / 32.) * r * s
-                    })
-                    .collect(),
-            );
-            p.circle_stroke(c, 4.2 * s, pen);
-        }
-        Edit => {
-            p.circle_stroke(c, 12.4 * s, pen);
-            crate::controls::icon_scaled(
-                p,
-                c,
-                crate::controls::Icon::Brush,
-                Color32::WHITE,
-                0.93 * s,
-            );
-        }
-        Back => {
-            p.circle_stroke(c, 12. * s, pen);
-            p.add(Shape::line(vec![pt(2., -5.), pt(-3., 0.), pt(2., 5.)], pen));
-        }
-        Solo => {
-            p.circle_stroke(pt(0., -5.), 5. * s, pen);
-            path(vec![
-                pt(-10., 10.),
-                pt(-9., 6.),
-                pt(-6., 3.),
-                pt(6., 3.),
-                pt(9., 6.),
-                pt(10., 10.),
-            ]);
-        }
-        Exit => {
-            p.circle_stroke(c, 12. * s, pen);
-            for d in [-4., 4.] {
-                p.line_segment([pt(-4., d), pt(4., -d)], pen);
-            }
-        }
+    if turn != 0. {
+        mesh.rotate(egui::emath::Rot2::from_angle(turn), center);
     }
+    p.add(mesh);
 }

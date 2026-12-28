@@ -5,10 +5,7 @@ use egui::{Pos2, Rect, Vec2, vec2};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-mod canvas;
 mod groups;
-pub use canvas::Canvas;
-pub(crate) use canvas::snap_translation;
 #[cfg(test)]
 mod tests;
 
@@ -107,7 +104,7 @@ impl Geometry {
     pub fn bounds(self, edit: Edit) -> Rect {
         self.rect(edit, self.base)
     }
-    fn rect(self, edit: Edit, r: Rect) -> Rect {
+    pub(crate) fn rect(self, edit: Edit, r: Rect) -> Rect {
         let corners = [
             r.left_top(),
             r.right_top(),

@@ -1,0 +1,4598 @@
+{
+  "updates": {
+    "checking": "Zoeken naar updates…",
+    "current": "Ritsu is bijgewerkt.",
+    "error": "Kon niet naar updates zoeken.",
+    "home": "Update klaar. Ga terug naar het hoofdmenu om te installeren.",
+    "ready": "Ritsu {version} is klaar",
+    "restart": "Herstarten en installeren",
+    "later": "Later",
+    "failed": "Installatie mislukt. Herstart Ritsu om het opnieuw te proberen."
+  },
+  "language": {
+    "name": "Nederlands",
+    "plural": "one"
+  },
+  "menu": {
+    "settings": "instellingen",
+    "play": "spelen",
+    "library": "bibliotheek",
+    "create": "maken",
+    "exit": "afsluiten",
+    "back": "terug",
+    "editor": "beatmap-editor",
+    "skin_workshop": "skinatelier",
+    "interface_workshop": "interface-atelier",
+    "mapperatorinator": "mapperatorinator"
+  },
+  "continue": {
+    "title": "Verdergaan",
+    "again": "Nog eens spelen",
+    "failed": "Mislukt",
+    "failed_at": "Mislukt op {percent}%",
+    "left": "Niet afgemaakt",
+    "play": "Spelen",
+    "show": "Tonen in Song Select",
+    "add": "Aan de wachtrij toevoegen",
+    "missing": "Deze beatmap staat niet meer in de bibliotheek"
+  },
+  "ago": {
+    "now": "zojuist",
+    "minutes": {
+      "one": "{n} min geleden",
+      "other": "{n} min geleden"
+    },
+    "hours": {
+      "one": "{n} u geleden",
+      "other": "{n} u geleden"
+    },
+    "yesterday": "gisteren",
+    "days": {
+      "one": "{n} dag geleden",
+      "other": "{n} dagen geleden"
+    }
+  },
+  "skills": {
+    "none": "Jouw skillkaart",
+    "balanced": "Allrounder",
+    "rung": {
+      "newcomer": "Nieuweling",
+      "beginner": "Beginner",
+      "regular": "Vaste speler",
+      "skilled": "Geoefend",
+      "expert": "Expert",
+      "elite": "Elite",
+      "master": "Meester",
+      "legend": "Legende"
+    },
+    "reading": "Je beste plays worden gelezen: {n} van {all}",
+    "from": {
+      "one": "Uit je beste play",
+      "other": "Uit je {n} beste plays"
+    },
+    "missing": {
+      "one": "{n} kon niet gelezen worden",
+      "other": "{n} konden niet gelezen worden"
+    },
+    "wait": "De niveaus verschijnen terwijl je plays gelezen worden.",
+    "empty": "Geen play die telt voor pp is met zijn beatmap gevonden.",
+    "mean": "{pp} pp gemiddeld",
+    "best": "Beste: {title}",
+    "open": "Deze play openen",
+    "total": "Totaal",
+    "rank": "Geschatte rang",
+    "stars": "Gebruikelijke sterren",
+    "work_on": "Zwakste skill: {skill}.",
+    "estimate": "Niveaus van 0 tot 100, geschat door Ritsu op deze computer."
+  },
+  "country": {
+    "AD": "Andorra",
+    "AE": "Verenigde Arabische Emiraten",
+    "AF": "Afghanistan",
+    "AL": "Albanië",
+    "AM": "Armenië",
+    "AO": "Angola",
+    "AR": "Argentinië",
+    "AT": "Oostenrijk",
+    "AU": "Australië",
+    "AZ": "Azerbeidzjan",
+    "BA": "Bosnië en Herzegovina",
+    "BB": "Barbados",
+    "BD": "Bangladesh",
+    "BE": "België",
+    "BF": "Burkina Faso",
+    "BG": "Bulgarije",
+    "BH": "Bahrein",
+    "BJ": "Benin",
+    "BO": "Bolivia",
+    "BR": "Brazilië",
+    "BS": "Bahama’s",
+    "BW": "Botswana",
+    "BY": "Belarus",
+    "CA": "Canada",
+    "CD": "Congo-Kinshasa",
+    "CG": "Congo-Brazzaville",
+    "CH": "Zwitserland",
+    "CI": "Ivoorkust",
+    "CL": "Chili",
+    "CM": "Kameroen",
+    "CN": "China",
+    "CO": "Colombia",
+    "CR": "Costa Rica",
+    "CU": "Cuba",
+    "CY": "Cyprus",
+    "CZ": "Tsjechië",
+    "DE": "Duitsland",
+    "DK": "Denemarken",
+    "DO": "Dominicaanse Republiek",
+    "DZ": "Algerije",
+    "EC": "Ecuador",
+    "EE": "Estland",
+    "EG": "Egypte",
+    "ES": "Spanje",
+    "ET": "Ethiopië",
+    "FI": "Finland",
+    "FO": "Faeröer",
+    "FR": "Frankrijk",
+    "GA": "Gabon",
+    "GB": "Verenigd Koninkrijk",
+    "GE": "Georgië",
+    "GH": "Ghana",
+    "GL": "Groenland",
+    "GM": "Gambia",
+    "GN": "Guinee",
+    "GR": "Griekenland",
+    "GT": "Guatemala",
+    "GY": "Guyana",
+    "HK": "Hongkong",
+    "HN": "Honduras",
+    "HR": "Kroatië",
+    "HT": "Haïti",
+    "HU": "Hongarije",
+    "ID": "Indonesië",
+    "IE": "Ierland",
+    "IL": "Israël",
+    "IN": "India",
+    "IQ": "Irak",
+    "IR": "Iran",
+    "IS": "IJsland",
+    "IT": "Italië",
+    "JM": "Jamaica",
+    "JO": "Jordanië",
+    "JP": "Japan",
+    "KE": "Kenia",
+    "KG": "Kirgizië",
+    "KH": "Cambodja",
+    "KR": "Zuid-Korea",
+    "KW": "Koeweit",
+    "KZ": "Kazachstan",
+    "LA": "Laos",
+    "LB": "Libanon",
+    "LI": "Liechtenstein",
+    "LK": "Sri Lanka",
+    "LR": "Liberia",
+    "LT": "Litouwen",
+    "LU": "Luxemburg",
+    "LV": "Letland",
+    "LY": "Libië",
+    "MA": "Marokko",
+    "MC": "Monaco",
+    "MD": "Moldavië",
+    "ME": "Montenegro",
+    "MG": "Madagaskar",
+    "MK": "Noord-Macedonië",
+    "ML": "Mali",
+    "MM": "Myanmar (Birma)",
+    "MN": "Mongolië",
+    "MT": "Malta",
+    "MU": "Mauritius",
+    "MV": "Maldiven",
+    "MX": "Mexico",
+    "MY": "Maleisië",
+    "MZ": "Mozambique",
+    "NA": "Namibië",
+    "NE": "Niger",
+    "NG": "Nigeria",
+    "NI": "Nicaragua",
+    "NL": "Nederland",
+    "NO": "Noorwegen",
+    "NP": "Nepal",
+    "NZ": "Nieuw-Zeeland",
+    "OM": "Oman",
+    "PA": "Panama",
+    "PE": "Peru",
+    "PH": "Filipijnen",
+    "PK": "Pakistan",
+    "PL": "Polen",
+    "PR": "Puerto Rico",
+    "PS": "Palestina",
+    "PT": "Portugal",
+    "PY": "Paraguay",
+    "QA": "Qatar",
+    "RO": "Roemenië",
+    "RS": "Servië",
+    "RU": "Rusland",
+    "RW": "Rwanda",
+    "SA": "Saoedi-Arabië",
+    "SD": "Soedan",
+    "SE": "Zweden",
+    "SG": "Singapore",
+    "SI": "Slovenië",
+    "SK": "Slowakije",
+    "SL": "Sierra Leone",
+    "SM": "San Marino",
+    "SN": "Senegal",
+    "SO": "Somalië",
+    "SR": "Suriname",
+    "SV": "El Salvador",
+    "SY": "Syrië",
+    "TD": "Tsjaad",
+    "TG": "Togo",
+    "TH": "Thailand",
+    "TN": "Tunesië",
+    "TR": "Turkije",
+    "TT": "Trinidad en Tobago",
+    "TW": "Taiwan",
+    "TZ": "Tanzania",
+    "UA": "Oekraïne",
+    "UG": "Oeganda",
+    "US": "Verenigde Staten",
+    "UY": "Uruguay",
+    "UZ": "Oezbekistan",
+    "VA": "Vaticaanstad",
+    "VE": "Venezuela",
+    "VN": "Vietnam",
+    "XK": "Kosovo",
+    "YE": "Jemen",
+    "ZA": "Zuid-Afrika",
+    "ZM": "Zambia",
+    "ZW": "Zimbabwe"
+  },
+  "prof": {
+    "wait": "Je bibliotheek wordt gelezen. Dit komt er direct na.",
+    "everyone": "Alle profielen",
+    "alone": "Met een tweede profiel zie je hier de beste plays van beide en een vergelijking.",
+    "title": "Profiel",
+    "settings": "Profielinstellingen",
+    "new": "Nieuw profiel",
+    "scores": "Scores",
+    "mastery": "Modbeheersing",
+    "history": "Geschiedenis",
+    "changes": "Wat er veranderde",
+    "achievements": "Prestaties",
+    "did": {
+      "latest": "Laatste stappen",
+      "none": "Je eerste stappen komen hier.",
+      "all": "Wat je hebt gedaan",
+      "total": "{n} van {all} stappen",
+      "complete": "alles gedaan",
+      "left": "nog {n}",
+      "plays": "Plays",
+      "hours": "Speeltijd",
+      "beatmaps": "Gehaalde beatmaps",
+      "pp": "Totale pp",
+      "best_pp": "Beste play",
+      "passed": "Moeilijkste gehaalde beatmap",
+      "clean": "Moeilijkste full combo",
+      "full_combos": "Beatmaps met full combo",
+      "great": "Beatmaps met S of beter",
+      "perfect": "Perfecte beatmaps",
+      "combo": "Langste combo",
+      "streak": "Dagen op rij",
+      "badges": "Modbadges"
+    },
+    "goals": "Dichtstbijzijnde doelen",
+    "ranking": "Ranglijst",
+    "progress": "Voortgang",
+    "journal": "Dagboek",
+    "week": "7 dagen",
+    "month": "30 dagen",
+    "quarter": "90 dagen",
+    "year": "1 jaar",
+    "all": "Alles",
+    "in": "in {period}",
+    "last": "laatste {period}",
+    "since_start": "sinds het begin",
+    "before": "t.o.v. de {period} ervoor",
+    "no_change": "Geen verandering {within}",
+    "points": "{n} pt",
+    "performance": "Prestatie",
+    "rank": "Geschatte wereldrang",
+    "rank_tip": "Offline schatting uit een steekproef van osu!-profielen, geen officiële rang.",
+    "local_rank": "Lokale rang",
+    "local_tip": "Onder de profielen van deze pc.",
+    "of_profiles": {
+      "one": "van {n} profiel",
+      "other": "van {n} profielen"
+    },
+    "accuracy": "Precisie",
+    "plays": "Plays",
+    "time": "Speeltijd",
+    "counts_ranked": "Alleen ranked beatmaps tellen,",
+    "counts_all": "Elke beatmap telt,",
+    "counts_assist": "met Relax en Autopilot.",
+    "counts_no_assist": "zonder Relax of Autopilot.",
+    "counts_change": "Rechtsklik om dit te wijzigen.",
+    "pp_history": "pp-verloop",
+    "no_curve": "Het pp-verloop verschijnt na een paar scores met pp.",
+    "reading": "Scores lezen…",
+    "miss": "Misser",
+    "stats": {
+      "ranked": "Ranked score",
+      "hit": "Trefprecisie",
+      "total_accuracy": "Totale precisie",
+      "plays": "Aantal plays",
+      "time": "Totale speeltijd",
+      "score": "Totale score",
+      "hits": "Totaal aantal hits",
+      "per_play": "Hits per play",
+      "combo": "Hoogste combo"
+    },
+    "grades": "Cijfers",
+    "grades_note": "Beste cijfer per beatmap",
+    "grade_tip": {
+      "one": "{n} beatmap met {grade} als beste cijfer",
+      "other": "{n} beatmaps met {grade} als beste cijfer"
+    },
+    "with_hidden": "en Hidden",
+    "left": "nog {n}",
+    "today": "Vandaag",
+    "yesterday": "Gisteren",
+    "ago_today": "vandaag",
+    "weeks_ago": {
+      "one": "{n} week geleden",
+      "other": "{n} weken geleden"
+    },
+    "months_ago": {
+      "one": "{n} maand geleden",
+      "other": "{n} maanden geleden"
+    },
+    "from_to": "{from} tot {to}",
+    "plays_n": {
+      "one": "{n} play",
+      "other": "{n} plays"
+    },
+    "best": "Beste prestatie",
+    "recent": "Recente plays",
+    "no_pp_yet": "Nog geen scores met pp.",
+    "no_plays": "Nog geen plays op dit profiel.",
+    "more": "Meer tonen",
+    "counts": "telt voor {percent}%, {pp}pp",
+    "no_pp": "geen pp",
+    "misses": {
+      "one": "{n} misser",
+      "other": "{n} missers"
+    },
+    "full_combo": "Full combo",
+    "failed": "Mislukt",
+    "by": "van {artist}",
+    "combo": "{n}x combo",
+    "failed_open": "Mislukte plays hebben geen resultaat. Hier is de beatmap.",
+    "not_here": "Deze beatmap staat niet in de bibliotheek.",
+    "show": "Tonen in Song Select",
+    "open_play": "Resultaat bekijken",
+    "watch": "Replay bekijken",
+    "export": "Replay exporteren",
+    "count_play": "Deze play meetellen",
+    "skip_play": "Deze play niet meetellen",
+    "count_map": "Deze moeilijkheid meetellen",
+    "skip_map": "Deze moeilijkheid niet meetellen",
+    "count_set": "De hele set meetellen",
+    "skip_set": "De hele set niet meetellen",
+    "move": "Naar ander profiel verplaatsen…",
+    "move_to": "Verplaatsen naar",
+    "why": {
+      "play": "Je telt deze play niet mee",
+      "map": "Je telt deze moeilijkheid niet mee",
+      "set": "Je telt deze set niet mee",
+      "practice": "Oefenplays geven geen pp",
+      "assist": "Relax en Autopilot tellen hier niet",
+      "modified": "Deze beatmap is op deze pc gewijzigd",
+      "unknown": "De status van deze beatmap is onbekend",
+      "unranked": "Deze beatmap is niet ranked",
+      "mods": "Deze mods zijn niet ranked",
+      "unavailable": "De pp konden niet berekend worden",
+      "unclear": "Het kan niet meetellen"
+    },
+    "new_best": "Nieuwe beste prestatie",
+    "new_top": "Nieuwe prestatie #{n}",
+    "reached": "{pp}pp bereikt",
+    "reached_with": "met {map}",
+    "hardest": "Moeilijkste S tot nu toe",
+    "tier": "{mods} niveau {n}",
+    "tier_of": "niveau {n} van {most}",
+    "tier_plays": "{n} plays met A of beter",
+    "until_next": {
+      "one": "Nog {n} play tot het volgende niveau",
+      "other": "Nog {n} plays tot het volgende niveau"
+    },
+    "last_tier": "Het laatste niveau is bereikt",
+    "graded": {
+      "one": "{n} play met A of beter",
+      "other": "{n} plays met A of beter"
+    },
+    "nomod": "Geen mods",
+    "mastery_more": "Plays met A of beter, per mod of combinatie. Niveaus bij {steps} plays.",
+    "all_badges": "Alles tonen, per soort",
+    "max": "max",
+    "group": {
+      "difficulty": "Moeilijkheid",
+      "combinations": "Combinaties",
+      "safety": "Veiligheid",
+      "variants": "Varianten",
+      "ritsu": "Ritsu-mods"
+    },
+    "play_history": "Speelgeschiedenis",
+    "by_month": "Maanden",
+    "by_week": "Weken",
+    "most_played": "Meest gespeelde beatmaps",
+    "no_history": "De speelgeschiedenis verschijnt na je eerste plays.",
+    "no_changes": "Niets nieuws in deze periode. Topplays, S op moeilijkere beatmaps en modniveaus verschijnen hier.",
+    "no_goals": "Doelen verschijnen na je eerste plays.",
+    "goal_misses": {
+      "one": "{n} misser op je beste play",
+      "other": "{n} missers op je beste play"
+    },
+    "goal_plays": {
+      "one": "Nog {n} play met A of beter",
+      "other": "Nog {n} plays met A of beter"
+    },
+    "goal_rank": "Ongeveer #{rank} op de geschatte wereldranglijst",
+    "goal_left": "nog {n}pp",
+    "no_days": "Elke dag dat je speelt verschijnt hier, met de beste plays en wat er veranderde.",
+    "back_today": "Terug naar vandaag",
+    "earlier": "Eerdere dagen tonen",
+    "no_plays_day": "Geen plays",
+    "days_n": {
+      "one": "{n} dag",
+      "other": "{n} dagen"
+    },
+    "in_a_year": "gespeeld in een jaar",
+    "in_a_row": "op rij",
+    "fewer": "Minder",
+    "more_plays": "meer plays",
+    "no_gain": "Geen pp gewonnen",
+    "only_failed": "Alleen mislukte plays.",
+    "on_this_pc": "Op deze pc",
+    "top_plays": "Beste plays",
+    "top_maps": "Beatmaps",
+    "versus": "Vergelijken",
+    "held_by": "Eerst: {name}",
+    "profiles_n": {
+      "one": "{n} profiel",
+      "other": "{n} profielen"
+    },
+    "beatmaps_n": {
+      "one": "{n} gedeelde beatmap",
+      "other": "{n} gedeelde beatmaps"
+    },
+    "shared": "{all} · {won} gewonnen, {lost} verloren",
+    "no_shared": "Nog geen gemeenschappelijke beatmap.",
+    "no_rival": "Om te vergelijken is een ander profiel met scores nodig.",
+    "no_board": "Nog geen lokale scores in deze modus.",
+    "skipped": {
+      "one": "{n} profiel kon niet gelezen worden.",
+      "other": "{n} profielen konden niet gelezen worden."
+    },
+    "play_as": "Spelen als {name}",
+    "play_as_it": "Met dit profiel spelen",
+    "chip_active": "Het actieve profiel",
+    "chip_more": "Sleep om te ordenen, rechtsklik voor meer",
+    "chips_more": "De andere profielen",
+    "created": "Gemaakt",
+    "last_played": "Laatst gespeeld",
+    "never": "nooit",
+    "name": "Profielnaam",
+    "rename": "Hernoemen",
+    "save": "Opslaan",
+    "close": "Sluiten",
+    "name_taken": "Een ander profiel heeft deze naam al.",
+    "flag": "Vlag",
+    "flag_tip": "Vlag wijzigen",
+    "no_flag": "Geen vlag",
+    "banner": "Banner",
+    "banner_change": "Banner wijzigen",
+    "banner_frame": "Verplaatsen",
+    "banner_remove": "Banner weghalen",
+    "picture_tip": "Afbeelding wijzigen",
+    "picture_change": "Afbeelding wijzigen",
+    "picture_remove": "Afbeelding weghalen",
+    "frame": "Sleep om te verplaatsen, scrol om te zoomen",
+    "kind": {
+      "normal": "Normaal",
+      "normal_more": "Eigen scores en pp.",
+      "ruled": "Met modregels",
+      "ruled_more": "Staat de mods van jouw keuze toe, blokkeert of selecteert ze.",
+      "sudden": "SD-profiel",
+      "sudden_more": "Eén misser beëindigt de play en het profiel.",
+      "perfect": "PF-profiel",
+      "perfect_more": "Alles behalve een SS beëindigt het profiel.",
+      "speedrun": "Speedrun",
+      "speedrun_more": "Een pp- of rangdoel, tegen de klok."
+    },
+    "sudden_strip": "Een mislukte play stuurt het naar het archief, met zijn scores.",
+    "perfect_strip": "Alles behalve een SS stuurt het naar het archief, met zijn scores.",
+    "rule": {
+      "free": "Staat alle mods toe",
+      "only": "Staat alleen toe",
+      "block": "Blokkeert",
+      "select": "Selecteert als je ernaar wisselt",
+      "only_short": "Staat alleen toe",
+      "block_short": "Blokkeert",
+      "select_short": "Selecteert"
+    },
+    "set": {
+      "identity": "Identiteit",
+      "colour": "Paginakleur",
+      "colour_on": "Kleurt deze pagina",
+      "colour_off": "Kies er een om deze pagina te kleuren",
+      "colour_fixed": "SD- en PF-profielen hebben hun eigen kleur",
+      "counts": "Wat telt voor lokale pp",
+      "assist": "Relax en Autopilot",
+      "mods": "Mods gemarkeerd als unranked",
+      "every": "Elke beatmap, ranked of niet",
+      "modified": "Beatmaps gewijzigd op deze pc",
+      "again": "pp opnieuw berekenen",
+      "again_more": "Met de huidige formule, uit de opgeslagen replays",
+      "again_go": "Berekenen",
+      "rules": "Modregels",
+      "this": "Dit profiel",
+      "no_rule": "Kies minstens één mod. Tot dan zijn alle mods toegestaan.",
+      "more": "Wisselen en replays",
+      "auto": "Automatisch wisselen",
+      "auto_more": "Wisselt van profiel met je mods",
+      "open": "Openen",
+      "export": "De 50 beste replays exporteren",
+      "export_more": "In een nieuwe map van dit profiel",
+      "export_go": "Exporteren",
+      "danger": "Gevarenzone",
+      "archive": "Dit profiel archiveren…",
+      "archive_more": "Er wordt niets gewist: de map blijft op deze pc",
+      "archive_go": "Archiveren…",
+      "only_one": "Het eerste profiel blijft altijd"
+    },
+    "ask": {
+      "flag": "Vlag van het profiel",
+      "flag_more": "Kies er een, of typ de naam of de twee letters van een land.",
+      "code": "NL",
+      "search": "Een land zoeken",
+      "no_country": "Geen land met deze naam",
+      "speedrun": "Nieuw speedrunprofiel",
+      "speedrun_more": "Het begint bij nul in {mode}. De klok loopt zolang dit profiel actief is, ook in de menu’s, en stopt bij het doel. Schrijf een aantal pp, of een rang zoals #10000.",
+      "goal_hint": "pp, of een rang zoals #10000",
+      "goal_rank": "Geschatte rang #{rank}",
+      "start": "De run starten",
+      "archive": "“{name}” archiveren?",
+      "archive_more": "Het verlaat deze pagina met zijn scores en replays. Er wordt niets gewist, en de map blijft bij de profielen van Ritsu.",
+      "archive_go": "Profiel archiveren"
+    },
+    "not_allowed": "Dit profiel staat {mods} niet toe.",
+    "buried": "{name} is voorbij. Het staat in het archief, met zijn scores.",
+    "over": "Deze play beëindigt het profiel, dat met zijn scores naar het archief gaat.",
+    "run_started": "Speedrun in {mode} gestart",
+    "estimating": "pp opnieuw berekenen…",
+    "estimated": {
+      "one": "{n} score opnieuw berekend.",
+      "other": "{n} scores opnieuw berekend."
+    },
+    "estimate_kept": {
+      "one": "{n} bleef zoals hij was.",
+      "other": "{n} bleven zoals ze waren."
+    },
+    "days": {
+      "1": "maandag",
+      "2": "dinsdag",
+      "3": "woensdag",
+      "4": "donderdag",
+      "5": "vrijdag",
+      "6": "zaterdag",
+      "7": "zondag"
+    },
+    "months": {
+      "1": "januari",
+      "2": "februari",
+      "3": "maart",
+      "4": "april",
+      "5": "mei",
+      "6": "juni",
+      "7": "juli",
+      "8": "augustus",
+      "9": "september",
+      "10": "oktober",
+      "11": "november",
+      "12": "december"
+    },
+    "short": {
+      "1": "jan",
+      "2": "feb",
+      "3": "mrt",
+      "4": "apr",
+      "5": "mei",
+      "6": "jun",
+      "7": "jul",
+      "8": "aug",
+      "9": "sep",
+      "10": "okt",
+      "11": "nov",
+      "12": "dec"
+    }
+  },
+  "queue": {
+    "title": "Wachtrij",
+    "beatmaps": {
+      "one": "{n} beatmap",
+      "other": "{n} beatmaps"
+    },
+    "next": "Volgende: {title}",
+    "play_next": "De volgende spelen",
+    "show": "Wachtrij tonen",
+    "clear": "Wachtrij legen",
+    "selected": "Geselecteerd",
+    "nothing_selected": "Geen moeilijkheid geselecteerd.",
+    "add": "Aan wachtrij toevoegen",
+    "queued": "In wachtrij · #{n} · Weghalen",
+    "after": "Hierna spelen",
+    "use_mods": "Huidige mods gebruiken",
+    "off": "Uit",
+    "no_channel": "Geen kanaal",
+    "reads_tip": "Verzoeken uit je Twitch-chat worden gelezen: klik om te stoppen",
+    "ignores_tip": "Klik om verzoeken uit je Twitch-chat te ontvangen",
+    "requests": "Twitch-verzoeken",
+    "connected": "Verbonden",
+    "connecting": "Verbinden",
+    "retrying": "Opnieuw proberen",
+    "open": "Open",
+    "closed": "Gesloten",
+    "open_tip": "De wachtrij is open: klik om haar te sluiten, dan worden chatlinks genegeerd",
+    "closed_tip": "De wachtrij is gesloten: klik om haar te openen voor chatlinks",
+    "twitch_tip": "Instellingen van Twitch-verzoeken",
+    "no_requests": "Nog geen verzoeken.",
+    "by": "gevraagd door {name}",
+    "accept": "Toevoegen",
+    "accept_tip": "Aan de wachtrij toevoegen",
+    "find": "Zoeken",
+    "find_tip": "Je hebt hem niet: zoek hem in Beatmaps halen",
+    "looking": "Zoeken…",
+    "copy": "Link kopiëren",
+    "copied": "Link gekopieerd",
+    "dismiss": "Afwijzen",
+    "up_next": "Hierna",
+    "shuffle": "Husselen",
+    "empty_it": "Legen",
+    "start": "Wachtrij starten",
+    "stop": "Wachtrij stoppen",
+    "playing": "Speelt nu",
+    "now": "Nu spelen",
+    "remove": "Weghalen",
+    "show_map": "Selecteren in Song Select",
+    "first": "Volgende",
+    "missing": "Niet in deze bibliotheek",
+    "unknown": "Onbekende beatmap",
+    "nothing": "Leeg",
+    "build": "Stel je volgende sessie samen",
+    "build_select": "Voeg de geselecteerde moeilijkheid toe, of rechtsklik er een en kies Aan wachtrij toevoegen.",
+    "build_home": "Voeg moeilijkheden toe vanuit Song Select of de bibliotheek.",
+    "key_add": "voegt de selectie toe",
+    "key_after": "speelt hem hierna",
+    "close": "Sluiten",
+    "saved": "Opgeslagen wachtrijen",
+    "save": "Deze wachtrij opslaan",
+    "save_name": "Naam van deze wachtrij",
+    "save_it": "Opslaan",
+    "save_over": "Vervangen",
+    "load_after": "Aan de wachtrij toevoegen",
+    "load_over": "Wachtrij vervangen",
+    "delete": "Verwijderen",
+    "said_added": "{name} staat in de wachtrij",
+    "said_after": "{name} komt hierna",
+    "said_there": "{name} staat al in de wachtrij",
+    "said_first": "{name} komt al hierna",
+    "said_many": {
+      "one": "{n} beatmap aan de wachtrij toegevoegd",
+      "other": "{n} beatmaps aan de wachtrij toegevoegd"
+    },
+    "said_missing": {
+      "one": "{n} beatmap van deze wachtrij staat niet in deze bibliotheek",
+      "other": "{n} beatmaps van deze wachtrij staan niet in deze bibliotheek"
+    },
+    "said_saved": "Wachtrij opgeslagen als {name}",
+    "said_deleted": "{name} verwijderd",
+    "done": "Wachtrij klaar",
+    "none_playable": "Geen van deze beatmaps kan in deze modus gespeeld worden",
+    "choose_first": "Kies eerst een moeilijkheid"
+  },
+  "empty": {
+    "title": "Nog geen beatmaps",
+    "get": "Beatmaps halen",
+    "link": "osu!lazer koppelen"
+  },
+  "leave": {
+    "title": "Ritsu verlaten?",
+    "downloads": {
+      "one": "Deze download stopt",
+      "other": "Deze {n} downloads stoppen"
+    },
+    "more": {
+      "one": "en nog {n}",
+      "other": "en nog {n}"
+    },
+    "stay": "Blijven",
+    "exit": "Afsluiten"
+  },
+  "bar": {
+    "settings": "Instellingen",
+    "home": "Hoofdmenu",
+    "library": "Bibliotheek",
+    "get": "Beatmaps halen",
+    "search": "Zoeken of een opdracht uitvoeren",
+    "music": "Nu te horen",
+    "volume_hint": "Scrol om het volume te wijzigen",
+    "clock": "Klik om de klok te wijzigen",
+    "notices": "Meldingen",
+    "profile": "Profiel",
+    "switch": "Rechtsklik om te wisselen",
+    "running": "draait al {time}",
+    "hidden": "Bovenbalk verborgen. {key} haalt hem terug",
+    "shown": "Bovenbalk zichtbaar",
+    "new_profile": "Nieuw profiel",
+    "ranked": "Ranked"
+  },
+  "command": {
+    "map": "Waarden en pp van de geselecteerde moeilijkheid",
+    "map_find": "Een geïnstalleerde moeilijkheid vinden",
+    "strains": "Moeilijkheid door de tijd",
+    "simulate": "pp simuleren",
+    "simulate_map": "pp simuleren op een andere moeilijkheid",
+    "favorite": "Aan favorieten toevoegen, of weghalen",
+    "recent": "De laatste score openen",
+    "top": "Beste scores van dit profiel",
+    "history": "Scoregeschiedenis",
+    "scores": "Scores op deze moeilijkheid",
+    "pinned": "Gemarkeerde scores",
+    "mapper_top": "Beste scores per mapper",
+    "mostplayed": "Meest gespeelde beatmaps",
+    "recommend": "Geïnstalleerde beatmaps rond je niveau, nog niet gespeeld",
+    "nochoke": "Wat je scores met een full combo zouden geven",
+    "whatif": "Profieltotaal na een nieuwe score",
+    "reach": "Score die nodig is voor een profieltotaal",
+    "profile": "Statistieken van het actieve profiel",
+    "skillcard": "Je niveau in aim, snelheid, precisie en lezen",
+    "only_osu": "Alleen in osu!",
+    "compare_score": "Scores op deze moeilijkheid vergelijken",
+    "compare_profile": "Lokale profielen vergelijken",
+    "compare_top": "Beste scores met een ander profiel vergelijken",
+    "scores_manage": "Lokale pp-regels en scorebeheer",
+    "import_replay": "Replays in dit profiel importeren",
+    "watch_replay": "Een replaybestand bekijken",
+    "speedrun": "Een speedrun maken of je doel bekijken",
+    "hide": "Deze moeilijkheid in Song Select verbergen",
+    "restore_maps": "Alle verborgen moeilijkheden weer tonen",
+    "queue_add": "De geselecteerde moeilijkheid aan de wachtrij toevoegen",
+    "queue_next": "De volgende van de wachtrij selecteren",
+    "queue_remove": "Uit de wachtrij halen",
+    "queue_up": "Omhoog in de wachtrij",
+    "queue_down": "Omlaag in de wachtrij",
+    "mods": "Een modpreset laden",
+    "mods_save": "Deze mods en deze snelheid opslaan",
+    "mods_load": "Een preset van deze modus laden",
+    "mods_delete": "Een preset van deze modus verwijderen",
+    "mods_import": "Presets van deze modus importeren",
+    "mods_export": "De presets van deze modus exporteren",
+    "rate": "De snelheid instellen",
+    "bpm": "Een doel-BPM instellen",
+    "session_save": "De mods, skin, HUD en zoekopdracht bewaren",
+    "session_load": "Een sessie laden",
+    "session_delete": "Een sessie verwijderen",
+    "profiler_start": "Frames 30 seconden opnemen",
+    "profiler_continuous": "Frames opnemen tot je stopt",
+    "profiler_spikes": "Alleen trage frames opnemen",
+    "profiler_stop": "Stoppen met opnemen",
+    "hint_map": "<titel of artiest>",
+    "hint_mapper": "<mapper>",
+    "hint_score": "<pp van de score>",
+    "hint_total": "<pp van het profiel>",
+    "hint_name": "<naam>",
+    "hint_simulate": "<precisie> [missers] [combo]",
+    "only_select": "Alleen in Song Select",
+    "no_map": "Nog geen beatmap",
+    "queue_empty": "De wachtrij is leeg",
+    "no_score": "Nog geen lokale score",
+    "no_score_here": "Geen score op deze moeilijkheid",
+    "no_other_profile": "Heeft een tweede profiel nodig",
+    "no_session": "Geen opgeslagen sessie",
+    "no_capture": "Er wordt niets opgenomen",
+    "type_bpm": "Typ een doel-BPM",
+    "bpm_is": "Deze beatmap heeft {bpm} BPM",
+    "bpm_positive": "Een BPM is een positief getal",
+    "out_of_reach": "Buiten bereik",
+    "bpm_between": "Tussen {low} en {high} BPM op deze beatmap",
+    "set_bpm": "{bpm} BPM instellen",
+    "original_speed": "De oorspronkelijke snelheid",
+    "other_tempo": "Kies een ander deel van het nummer",
+    "tempo_changes": "Het tempo verandert in deze beatmap",
+    "type_rate": "Typ een snelheid",
+    "set_rate": "{rate} instellen",
+    "type_score": "Typ de pp van een score",
+    "type_total": "Typ een profieltotaal",
+    "has_pp": "{name} heeft {pp}",
+    "pp_positive": "PP is een positief getal",
+    "with_pp": "Met een score van {pp} op deze moeilijkheid",
+    "already_better": "Je score op deze moeilijkheid is al beter",
+    "already_reached": "Al bereikt",
+    "to_reach": "Op deze moeilijkheid, om {pp} te halen",
+    "near": "Nog niet gespeeld, rond ★ {stars}",
+    "type_name": "Typ een naam",
+    "for_session": "Voor deze sessie",
+    "for_preset": "Voor deze preset",
+    "save_as": "“{name}” opslaan",
+    "replaces": "Vervangt de sessie met deze naam",
+    "loaded": "{name} geladen",
+    "use_mods": "Deze mods gebruiken",
+    "place": "{at} van {of}",
+    "missing": "Beatmap ontbreekt",
+    "plays": {
+      "one": "{n} play",
+      "other": "{n} plays"
+    },
+    "scores_count": {
+      "one": "{n} score",
+      "other": "{n} scores"
+    }
+  },
+  "find": {
+    "hint": "Zoek een scherm, een beatmap, een instelling, of typ / voor opdrachten",
+    "hint_paused": "Een instelling zoeken",
+    "recent": "Recent",
+    "places": "Ga naar",
+    "maps": "Beatmaps",
+    "settings": "Instellingen",
+    "commands": "Opdrachten",
+    "search": "Zoeken",
+    "all_commands": "Alle opdrachten",
+    "more": {
+      "one": "{n} instelling in Instellingen",
+      "other": "Alle {n} in Instellingen"
+    },
+    "search_select": "“{text}” zoeken in Song Select",
+    "search_online": "“{text}” zoeken in Beatmaps halen",
+    "nothing_yet": "Hier is nog niets",
+    "nothing_for": "Niets past bij “{text}”",
+    "nothing_paused": "Niets gevonden. Tijdens een play kun je alleen instellingen openen.",
+    "no_command": "Geen opdracht past bij “{text}”.",
+    "again": "Druk nog eens op Enter om te verwijderen",
+    "peak": "{name}, hoogstens {value}",
+    "on": "Aan",
+    "off": "Uit",
+    "empty": "Leeg",
+    "new": {
+      "one": "{n} nieuw",
+      "other": "{n} nieuw"
+    },
+    "difficulties": {
+      "one": "{n} moeilijkheid",
+      "other": "{n} moeilijkheden"
+    },
+    "requests": "Verzoeken",
+    "from_twitch": "Uit je Twitch-chat",
+    "collection": "Collectie",
+    "music": "Muziekspeler",
+    "editor": "Beatmap-editor",
+    "mastery": "Modbeheersing",
+    "history": "Profielgeschiedenis",
+    "ranking": "Ranglijst van de lokale profielen",
+    "play": "{title} spelen",
+    "random": "Willekeurige beatmap",
+    "remove_mods": "Alle mods weghalen",
+    "play_as": "Spelen als {name}",
+    "local_profile": "Lokaal profiel",
+    "play_music": "Muziek afspelen",
+    "pause_music": "Muziek pauzeren",
+    "next_song": "Volgend nummer",
+    "show_bar": "Bovenbalk tonen",
+    "hide_bar": "Bovenbalk verbergen",
+    "exit": "Ritsu afsluiten"
+  },
+  "music": {
+    "nothing": "Geen beatmap geselecteerd",
+    "show": "Tonen in Song Select",
+    "shuffle": "Husselen",
+    "previous": "Vorige",
+    "play": "Afspelen",
+    "pause": "Pauze",
+    "next": "Volgende",
+    "playlist": "Afspeellijst",
+    "mute": "Dempen",
+    "unmute": "Geluid aan",
+    "search": "Zoeken",
+    "all": "Alle beatmaps",
+    "no_match": "Geen beatmap gevonden",
+    "empty": "Niets af te spelen in deze modus"
+  },
+  "volume": {
+    "master": "ALGEMEEN",
+    "music": "MUZIEK",
+    "effects": "EFFECTEN",
+    "hitsounds": "HITSOUNDS"
+  },
+  "notice": {
+    "into": "Toegevoegd aan {name}",
+    "early": "Je slaat {n} ms te vroeg",
+    "late": "Je slaat {n} ms te laat",
+    "plays": "Op je laatste {n} plays",
+    "apply": "Offset op {ms} ms zetten",
+    "applied": "Audio-offset op {ms} ms gezet",
+    "silence": "Het volume is te laag om iets te horen!",
+    "restore": "Volume herstellen",
+    "asks": "{name} vraagt om {title}",
+    "requests": {
+      "one": "{n} verzoek uit de chat",
+      "other": "{n} verzoeken uit de chat"
+    },
+    "queue": "In de wachtrij bekijken",
+    "title": "Meldingen",
+    "todo": "Heeft je nodig",
+    "running": "Bezig",
+    "done": "Klaar",
+    "clear": "Legen",
+    "none": "Niets nieuws",
+    "downloaded": "{title} gedownload",
+    "downloads": {
+      "one": "{n} beatmap gedownload",
+      "other": "{n} beatmaps gedownload"
+    },
+    "importing": "{title} importeren…",
+    "imported": "{title} geïmporteerd",
+    "imports": {
+      "one": "{n} beatmap geïmporteerd",
+      "other": "{n} beatmaps geïmporteerd"
+    },
+    "failed": "Kon {title} niet downloaden",
+    "failures": {
+      "one": "Kon {n} beatmap niet downloaden",
+      "other": "Kon {n} beatmaps niet downloaden"
+    },
+    "unreachable": "De server is niet bereikbaar",
+    "retry": "Opnieuw",
+    "play": "Spelen",
+    "show": "Tonen in Song Select",
+    "dismiss": "Afwijzen",
+    "cancel": "Annuleren",
+    "waiting": "Wacht",
+    "now": "Nu",
+    "minutes": {
+      "one": "{n} min",
+      "other": "{n} min"
+    },
+    "hours": {
+      "one": "{n} u",
+      "other": "{n} u"
+    }
+  },
+  "tip": {
+    "title": "Een tip voor jou",
+    "settings": "*{key}* opent de instellingen vanuit bijna elk scherm.",
+    "music": "*{key}* opent de muziekspeler.",
+    "continue": "*{key}* start je laatste play opnieuw, met dezelfde mods.",
+    "random": "*{key}* kiest een willekeurige beatmap in Song Select.",
+    "previous_random": "*{key}* gaat terug naar de beatmap van vóór een willekeurige.",
+    "pause": "*{key}* pauzeert een replay. Sleep de voortgangsbalk om te springen.",
+    "stats": "*{key}* toont hoe soepel Ritsu draait.",
+    "search": "*{key}* vindt elke beatmap, elk scherm en elke opdracht.",
+    "volume": "Scrol boven het hoofdmenu om het volume te wijzigen.",
+    "last_play": "Rechtsklik je laatste play voor meer acties.",
+    "presets": "Sla mods die je vaak samen gebruikt op als preset.",
+    "drop": "Sleep beatmaps, skins of replays naar het venster om ze te importeren.",
+    "shortcuts": "Bijna elke sneltoets is te wijzigen in de instellingen.",
+    "scaling": "Kleine teksten slecht leesbaar? De instellingen maken ze groter en lichter.",
+    "stacked": "De knoppen van het hoofdmenu kunnen ook gestapeld. Zoek Menu’s in de instellingen."
+  },
+  "rule": {
+    "mod": "Mod",
+    "acc": "Precisie",
+    "misses": "Missers",
+    "grade": "Cijfer",
+    "playpp": "Behaalde PP",
+    "combo": "Combo",
+    "score": "Beste score",
+    "plays": "Keren gespeeld",
+    "lastplayed": "Laatst gespeeld",
+    "played": "Gespeeld",
+    "not_played": "Nooit gespeeld",
+    "favorite": "Favoriet",
+    "not_favorite": "Geen favoriet",
+    "stars": "Sterren",
+    "pp": "Max. PP",
+    "length": "Lengte",
+    "bpm": "BPM",
+    "ar": "AR",
+    "od": "OD",
+    "cs": "CS",
+    "hp": "HP",
+    "objects": "Objecten",
+    "circles": "Circles",
+    "sliders": "Sliders",
+    "spinners": "Spinners",
+    "keys": "Toetsen",
+    "farm": "Farmbaarheid",
+    "status": "Status",
+    "title": "Titel",
+    "artist": "Artiest",
+    "mapper": "Mapper",
+    "diff": "Naam van de moeilijkheid",
+    "tag": "Tag",
+    "text": "Elke tekst",
+    "mode": "Spelmodus",
+    "native": "Gemaakt voor deze modus",
+    "not_native": "Niet gemaakt voor deze modus",
+    "converted": "Geconverteerd",
+    "not_converted": "Niet geconverteerd",
+    "ranked": "Ranked",
+    "approved": "Goedgekeurd",
+    "qualified": "Gekwalificeerd",
+    "loved": "Loved",
+    "pending": "In behandeling",
+    "wip": "In de maak",
+    "graveyard": "Kerkhof",
+    "modified": "Gewijzigd",
+    "osu": "osu!",
+    "taiko": "osu!taiko",
+    "catch": "osu!catch",
+    "mania": "osu!mania",
+    "least": "Minstens",
+    "most": "Hoogstens",
+    "between": "Tussen",
+    "exactly": "Precies",
+    "range": "{from} tot {to}",
+    "ago": "{value} dagen geleden",
+    "days": "dagen geleden",
+    "without": "zonder {mod}",
+    "not": "{name} anders dan {values}",
+    "lacks": "{name} zonder “{text}”",
+    "has": "{name} “{text}”",
+    "or": " of ",
+    "one_play": "In één play",
+    "history": "Geschiedenis",
+    "beatmap": "Beatmap",
+    "more": "Meer…",
+    "nothing": "Hier is nog niets",
+    "add": "Een voorwaarde toevoegen",
+    "remove": "Weghalen",
+    "block": "of…",
+    "block_tip": "Nog een blok: één ervan is genoeg",
+    "remove_block": "Dit blok weghalen",
+    "done": "Klaar",
+    "contains": "Bevat…",
+    "several": "Kies er een of meer.",
+    "start": "Klik op de plus om een voorwaarde toe te voegen.",
+    "tip_mod": "{name}. Rechtsklik: zonder",
+    "tip_not": "Rechtsklik: het tegenovergestelde",
+    "tip_turn": "Klik: met of zonder. Rechtsklik: weghalen",
+    "tip_edit": "Klik om te wijzigen, rechtsklik om weg te halen",
+    "no_mod": "Geen mod",
+    "played_with": {
+      "one": "{mods} · {acc} % · 1 misser",
+      "other": "{mods} · {acc} % · {n} missers"
+    }
+  },
+  "lib": {
+    "library": "Bibliotheek",
+    "collections": "Collecties",
+    "installed": "Geïnstalleerd",
+    "linked": "gekoppeld aan osu!lazer",
+    "new_collection": "Nieuwe collectie",
+    "new_tip": "Nieuwe collectie. Rechtsklik voor een die zichzelf vult",
+    "new_smart": "Nieuwe slimme collectie",
+    "new_smart_name": "Slimme collectie",
+    "new_folder": "Nieuwe map",
+    "new_subfolder": "Nieuwe submap",
+    "no_collection": "Klik op de plus om je eerste collectie te maken.",
+    "smart_tip": "Vult zichzelf volgens haar voorwaarden",
+    "edit_rule": "Voorwaarden bewerken",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "clear": "Zoekopdracht wissen",
+    "close": "Details sluiten",
+    "name": "Naam",
+    "rename": "Hernoemen",
+    "rename_tip": "Dubbelklik om te hernoemen",
+    "undo": "Ongedaan maken",
+    "delete": "Verwijderen",
+    "delete_folder": "Map verwijderen",
+    "delete_collection": "Collectie verwijderen",
+    "delete_up": "Verwijderen, inhoud omhoog",
+    "delete_keep": "Verwijderen, submappen houden",
+    "delete_all": "Met submappen verwijderen",
+    "queue_tip": "Sleep beatmaps hierheen om ze in de wachtrij te zetten",
+    "queue_all": "Zet deze lijst achteraan in de wachtrij",
+    "add_queue": "Aan de wachtrij toevoegen",
+    "add_many": {
+      "one": "{n} in de wachtrij",
+      "other": "{n} in de wachtrij"
+    },
+    "show": "Tonen in Song Select",
+    "play": "Nu spelen",
+    "collections_menu": "Collecties…",
+    "remove_folder": "Uit deze map halen",
+    "remove_collection": "Uit de collectie halen",
+    "saved_with": "Opgeslagen met",
+    "use_mods": "Deze mods gebruiken",
+    "in": "In collecties",
+    "nothing": "Selecteer een beatmap om de moeilijkheden te zien.",
+    "not_played": "Niet gespeeld",
+    "by": "{artist} · gemapt door {name}",
+    "mapped": "gemapt door {name}",
+    "drag": "Sleep ze naar een collectie, een map of de wachtrij.",
+    "from_to": "{low} tot {high}",
+    "difficulties": {
+      "one": "{n} moeilijkheid",
+      "other": "{n} moeilijkheden"
+    },
+    "beatmaps": {
+      "one": "{n} beatmap",
+      "other": "{n} beatmaps"
+    },
+    "results": {
+      "one": "{n} resultaat",
+      "other": "{n} resultaten"
+    },
+    "selected_difficulties": {
+      "one": "{n} moeilijkheid geselecteerd",
+      "other": "{n} moeilijkheden geselecteerd"
+    },
+    "selected_beatmaps": {
+      "one": "{n} beatmap geselecteerd",
+      "other": "{n} beatmaps geselecteerd"
+    },
+    "more": {
+      "one": "en nog {n}",
+      "other": "en nog {n}"
+    },
+    "missing": {
+      "one": "{n} moeilijkheid ontbreekt",
+      "other": "{n} moeilijkheden ontbreken"
+    },
+    "missing_more": "Niet in deze bibliotheek. Installeer de beatmap opnieuw om haar terug te krijgen.",
+    "search": "In deze lijst zoeken",
+    "find": "Een moeilijkheid vinden",
+    "sort": "Sorteren",
+    "reverse": "Volgorde omkeren",
+    "by_title": "Titel",
+    "by_artist": "Artiest",
+    "by_difficulty": "Moeilijkheid",
+    "by_length": "Lengte",
+    "by_added": "Toegevoegd op",
+    "by_status": "Status",
+    "deep": "Met submappen",
+    "single": "Slechts één map",
+    "single_tip": "Een moeilijkheid staat in één map: de laatste die je kiest",
+    "none_difficulty": "Geen moeilijkheid past bij deze zoekopdracht.",
+    "empty_folder": "Deze map is leeg. Sleep er moeilijkheden naartoe.",
+    "empty_collection": "Deze collectie is leeg. Sleep er moeilijkheden naartoe uit een lijst.",
+    "empty_library": "Nog geen beatmaps in deze modus. Beatmaps halen vindt er online.",
+    "move_here": "Hierheen verplaatsen",
+    "copy_here": "Naar deze collectie kopiëren · houd Ctrl om te verplaatsen",
+    "move_away": "Naar deze collectie verplaatsen",
+    "add_here": "Hier toevoegen",
+    "download_here": "Downloaden en toevoegen",
+    "no_smart": "Vult zichzelf met haar voorwaarden",
+    "no_already": "Al hier",
+    "no_other": "Mappen blijven in hun collectie",
+    "no_here": "Niet hier",
+    "no_download": "Eerst downloaden",
+    "said_put": {
+      "one": "{n} moeilijkheid toegevoegd aan {name}",
+      "other": "{n} moeilijkheden toegevoegd aan {name}"
+    },
+    "said_moved": {
+      "one": "{n} moeilijkheid verplaatst naar {name}",
+      "other": "{n} moeilijkheden verplaatst naar {name}"
+    },
+    "said_removed": {
+      "one": "{n} moeilijkheid weggehaald. Ctrl+Z maakt het ongedaan",
+      "other": "{n} moeilijkheden weggehaald. Ctrl+Z maakt het ongedaan"
+    },
+    "said_in": "Toegevoegd aan {name}",
+    "said_out": "Weggehaald uit {name}",
+    "said_undone": "Ongedaan gemaakt",
+    "said_folder": "Map verwijderd. De moeilijkheden blijven in de collectie",
+    "said_deleted": "{name} verwijderd. De beatmaps blijven geïnstalleerd. Ctrl+Z maakt het ongedaan",
+    "said_mods": "Mods ingesteld: {mods}",
+    "said_fetch": "Downloaden, daarna toegevoegd aan {name}"
+  },
+  "get": {
+    "tile": "Beatmaps halen",
+    "search": "In de catalogus zoeken",
+    "catalogue": "Catalogus",
+    "auto": "Automatisch",
+    "hinai": "hinai-mirror",
+    "searching": "Zoeken…",
+    "failed": "De catalogi antwoorden niet. Controleer je verbinding en probeer het opnieuw.",
+    "retry": "Opnieuw",
+    "none": "Geen beatmap past bij deze zoekopdracht.",
+    "none_filters": "Geen beatmap past bij deze filters.",
+    "more": "Meer laden",
+    "download": "Downloaden",
+    "download_many": {
+      "one": "{n} downloaden",
+      "other": "{n} downloaden"
+    },
+    "coming": "Downloaden…",
+    "listen": "Luisteren",
+    "stop": "Stop",
+    "no_extract": "Dit voorbeeld kan niet afgespeeld worden.",
+    "similar": "Zoek vergelijkbare · BoBERT",
+    "hide": "Geïnstalleerde verbergen",
+    "filters": "Meer filters",
+    "into": "Downloads zetten in",
+    "no_collection": "Geen collectie",
+    "find_collection": "Een collectie vinden",
+    "no_match": "Niets gevonden.",
+    "modes": "Alle modi",
+    "leaderboard": "Met ranglijst",
+    "any": "Elke status",
+    "ranked": "Ranked",
+    "qualified": "Gekwalificeerd",
+    "loved": "Loved",
+    "pending": "In behandeling",
+    "graveyard": "Kerkhof",
+    "video": "Video",
+    "storyboard": "Storyboard",
+    "converts": "Geconverteerde",
+    "converts_tip": "Toont met een andere modus ook beatmaps gemaakt voor osu!",
+    "torii": "Torii-maps",
+    "ai": "AI-maps",
+    "explicit": "Expliciet",
+    "only_torii": "Alleen Torii kan deze weglaten",
+    "by_ranked": "Ranked op",
+    "by_relevance": "Relevantie",
+    "by_updated": "Bijgewerkt",
+    "by_plays": "Plays",
+    "by_favourites": "Favorieten",
+    "by_rating": "Beoordeling"
+  },
+  "genre": {
+    "any": "Elk genre",
+    "game": "Videogame",
+    "anime": "Anime",
+    "rock": "Rock",
+    "pop": "Pop",
+    "rest": "Overig",
+    "novelty": "Novelty",
+    "hip_hop": "Hiphop",
+    "electronic": "Elektronisch",
+    "metal": "Metal",
+    "classical": "Klassiek",
+    "folk": "Folk",
+    "jazz": "Jazz"
+  },
+  "spoken": {
+    "any": "Elke taal",
+    "english": "Engels",
+    "japanese": "Japans",
+    "chinese": "Chinees",
+    "instrumental": "Instrumentaal",
+    "korean": "Koreaans",
+    "french": "Frans",
+    "german": "Duits",
+    "swedish": "Zweeds",
+    "spanish": "Spaans",
+    "italian": "Italiaans",
+    "russian": "Russisch",
+    "polish": "Pools",
+    "rest": "Overig"
+  },
+  "select": {
+    "stats": "Waarden",
+    "stats_open": "Grafiek en pp tonen  F9",
+    "stats_close": "Grafiek en pp verbergen  F9",
+    "mapped": "gemapt door {name}",
+    "converted": "Geconverteerd",
+    "native": "Origineel",
+    "circle_size": "Circle-grootte",
+    "approach_rate": "Approach-snelheid",
+    "accuracy": "Precisie",
+    "drain": "HP-verlies",
+    "keys": "Toetsen",
+    "no_pp": "Geen pp met deze mods",
+    "one_number": "Deze modus geeft één getal",
+    "best_score": "Beste score",
+    "best_accuracy": "Beste precisie",
+    "best_combo": "Beste combo",
+    "fewest_misses": "Minste missers",
+    "full_combo": "Full combo",
+    "last_score": "Laatste score",
+    "best_pp": "Beste pp",
+    "your_best": "Jouw beste",
+    "no_score": "Nog geen score",
+    "score": "Score",
+    "combo": "Combo",
+    "max_combo": "Max. combo",
+    "sort_misses": "Missers",
+    "date": "Datum",
+    "misses": {
+      "one": "{n} misser",
+      "other": "{n} missers"
+    },
+    "scores": {
+      "one": "{n} score",
+      "other": "{n} scores"
+    },
+    "matches": {
+      "one": "{n} resultaat",
+      "other": "{n} resultaten"
+    },
+    "stars": {
+      "one": "{n} ster",
+      "other": "{n} sterren"
+    },
+    "minutes": {
+      "one": "{n} minuut",
+      "other": "{n} minuten"
+    },
+    "circles": {
+      "one": "{n} circle",
+      "other": "{n} circles"
+    },
+    "sliders": {
+      "one": "{n} slider",
+      "other": "{n} sliders"
+    },
+    "spinners": {
+      "one": "{n} spinner",
+      "other": "{n} spinners"
+    },
+    "hits": {
+      "one": "{n} slag",
+      "other": "{n} slagen"
+    },
+    "rolls": {
+      "one": "{n} tromgeroffel",
+      "other": "{n} tromgeroffels"
+    },
+    "swells": {
+      "one": "{n} swell",
+      "other": "{n} swells"
+    },
+    "fruits": {
+      "one": "{n} vrucht",
+      "other": "{n} vruchten"
+    },
+    "streams": {
+      "one": "{n} juice stream",
+      "other": "{n} juice streams"
+    },
+    "bananas": {
+      "one": "{n} bananenregen",
+      "other": "{n} bananenregens"
+    },
+    "notes": {
+      "one": "{n} noot",
+      "other": "{n} noten"
+    },
+    "holds": {
+      "one": "{n} lange noot",
+      "other": "{n} lange noten"
+    },
+    "day": "{day}-{month}-{year}",
+    "ranking": "Ranglijst",
+    "details": "Details",
+    "current_profile": "Huidig profiel",
+    "all_profiles": "Alle profielen",
+    "same_mods": "Gekozen mods",
+    "same_mods_tip": "Alleen scores met de mods die nu gekozen zijn",
+    "no_scores": "Nog geen records!",
+    "no_best": "Nog geen eigen record",
+    "no_records": "Nog geen records. Speel hem om het eerste te zetten.",
+    "no_match": "Geen score past bij deze filters.",
+    "where_pp": "Waar de pp vandaan komen",
+    "over_time": "Je plays door de tijd",
+    "runs_end": "Waar je pogingen eindigen",
+    "aim": "Aim",
+    "speed": "Snelheid",
+    "reading": "Lezen",
+    "reading_library": "Bibliotheek lezen",
+    "flashlight": "Flashlight",
+    "difficulty": "Moeilijkheid",
+    "mostly_aim": "Vooral een aimmap.",
+    "mostly_aim_mods": "Vooral een aimmap met deze mods.",
+    "mostly_speed": "Vooral een speedmap.",
+    "mostly_speed_mods": "Vooral een speedmap met deze mods.",
+    "mostly_reading": "Vooral een readingmap.",
+    "mostly_reading_mods": "Vooral een readingmap met deze mods.",
+    "mostly_accuracy": "Vooral een precisiemap.",
+    "mostly_accuracy_mods": "Vooral een precisiemap met deze mods.",
+    "mostly_difficulty": "Vooral door de moeilijkheid.",
+    "no_plays": "Nog niets. Je eerste score begint de grafiek.",
+    "no_runs": "Nog niets vastgelegd.",
+    "runs_stopped": {
+      "one": "{n} poging stopte eerder.",
+      "other": "{n} pogingen stopten eerder."
+    },
+    "most_often": "Meestal rond {time}.",
+    "last_one": "laatst {ago}",
+    "best_of": "beste {accuracy}",
+    "source": "Bron",
+    "added": "Toegevoegd",
+    "plays": "Jouw plays",
+    "collections": "Collecties",
+    "simulate": "Score simuleren",
+    "tag_tip": "Deze tag zoeken",
+    "sort": "Sorteren",
+    "group": "Groeperen",
+    "collection": "Collectie",
+    "turn": "{order} · klik om om te keren",
+    "no_group_yet": "Kies eerst een groep",
+    "a_to_z": "A tot Z",
+    "z_to_a": "Z tot A",
+    "newest": "Nieuwste eerst",
+    "oldest": "Oudste eerst",
+    "highest": "Hoogste eerst",
+    "lowest": "Laagste eerst",
+    "shortest": "Kortste eerst",
+    "longest": "Langste eerst",
+    "your_order": "Jouw volgorde",
+    "reversed_order": "Omgekeerde volgorde",
+    "date_added": "Toegevoegd op",
+    "title": "Titel",
+    "artist": "Artiest",
+    "mapper": "Mapper",
+    "max_pp": "Max. pp",
+    "farm": "Farmbaarheid",
+    "length": "Lengte",
+    "last_played": "Laatst gespeeld",
+    "none": "Geen",
+    "status": "Status",
+    "played": "Gespeeld",
+    "unplayed": "Ongespeeld",
+    "unknown": "Onbekend",
+    "favourites": "Favorieten",
+    "manage": "Collecties beheren…",
+    "search": "Zoeken…",
+    "clear_search": "Zoekopdracht wissen",
+    "star_rating": "Sterren",
+    "only_converted": "Toetsmods spelen alleen geconverteerde beatmaps",
+    "advanced": "Geavanceerd",
+    "advanced_tip": "Meer filters: pp, geconverteerde beatmaps",
+    "advanced_active": "Meer filters · er zijn er in gebruik",
+    "pp_groups": "pp-groepen",
+    "pp_calc": "pp berekenen",
+    "pp_calc_tip": "Berekent de ontbrekende pp en sterren voor je mods. Uit telt alleen wat al bekend is.",
+    "show_converted": "Geconverteerde tonen",
+    "show_converted_tip": "osu!-beatmaps geconverteerd voor osu!taiko, osu!catch en osu!mania",
+    "without_pp": "Geen pp",
+    "origin_all": "Alle",
+    "back": "Terug",
+    "mods": "Mods",
+    "random": "Willekeurig",
+    "queue": "Wachtrij",
+    "options": "Opties",
+    "edit": "Bewerken",
+    "mods_tip": "Mods · rechtsklik haalt ze allemaal weg",
+    "random_tip": "Willekeurig · rechtsklik voor de vorige",
+    "collections_tip": "Jouw collecties",
+    "edit_tip": "De interface bewerken",
+    "no_previous": "Geen vorige willekeurige beatmap",
+    "play": "Spelen",
+    "favourite": "Aan favorieten toevoegen",
+    "unfavourite": "Uit favorieten halen",
+    "edit_beatmap": "Beatmap bewerken",
+    "hide": "Deze moeilijkheid verbergen",
+    "keys_replays": "Toetsen en replays",
+    "watch": "De replay bekijken",
+    "open_replay": "Een replaybestand openen…",
+    "import": "Beatmaps importeren (.osz)…",
+    "local_ranked": "Lokaal ranked",
+    "changes_both": "Modeffecten: voor en na",
+    "changes_difference": "Modeffecten: verschil",
+    "changes_colour": "Modeffecten: alleen kleur",
+    "no_beatmap": "Geen beatmap gevonden",
+    "show_all": "Alle beatmaps tonen"
+  },
+  "mods": {
+    "title": "Mods kiezen",
+    "search": "Tab om te zoeken",
+    "customise": "Aanpassen",
+    "customise_tip": "Instellingen van de gekozen mods",
+    "no_settings_tip": "Geen van de gekozen mods heeft instellingen",
+    "presets": "Eigen presets",
+    "reduction": "Makkelijker",
+    "automation": "Automatisch",
+    "increase": "Moeilijker",
+    "challenge": "Uitdaging",
+    "fail": "Faalvoorwaarden",
+    "training": "Training",
+    "conversion": "Conversie",
+    "fun": "Plezier",
+    "from": "van {name}",
+    "from_tip": "Deze mod komt van {name}",
+    "wip": "In de maak",
+    "replaces": "Vervangt {mods}",
+    "with": "Met {name}",
+    "without": "Zonder {name}",
+    "hint": "Wijs een mod aan om te zien wat hij verandert. Klik om hem toe te voegen.",
+    "remove": "{name} weghalen",
+    "show_settings": "Instellingen van {name} tonen",
+    "has_no_settings": "{name} heeft geen instellingen",
+    "close": "Sluiten",
+    "reset": "Herstellen",
+    "reset_mods": "Alle mods weghalen",
+    "done": "Klaar",
+    "stars": "Sterren",
+    "length": "Lengte",
+    "pp_at": "PP bij 98%",
+    "score": "Score",
+    "local_pp": "Lokale PP",
+    "no_local_pp": "Geen lokale PP",
+    "counts": "Telt mee voor je lokale PP",
+    "because": "Door {mods}",
+    "unranked_map": "Deze beatmap is niet ranked",
+    "add_preset": "Preset toevoegen",
+    "pick_first": "Kies eerst mods",
+    "already": "Deze selectie is al een preset",
+    "add_tip": "De gekozen mods en hun instellingen opslaan",
+    "preset_name": "Naam van de preset",
+    "save": "Opslaan",
+    "use": "Gebruiken",
+    "rename": "Hernoemen",
+    "use_current": "Huidige mods gebruiken",
+    "delete": "Verwijderen",
+    "delete_named": "“{name}” verwijderen",
+    "keep": "Houden",
+    "added": "Preset “{name}” toegevoegd",
+    "replaced": "“{name}” heeft nu de gekozen mods",
+    "renamed": "Preset hernoemd naar “{name}”",
+    "deleted": "Preset “{name}” verwijderd",
+    "name_taken": "Een andere preset heeft deze naam al",
+    "seed": "Seed",
+    "reset_mod": "De gebruikelijke instellingen van {name} herstellen",
+    "go_to": "Naar {name}",
+    "new_seed": "Nieuw",
+    "no_mod": "Geen mod past bij deze zoekopdracht",
+    "key_mods": "Toetsmods en Dual Stages spelen alleen geconverteerde beatmaps",
+    "keys": "Speel met {n} toetsen.",
+    "one_key": "Speel met één toets.",
+    "about": {
+      "ez": "Grotere circles, minder HP-verlies, minder precisie nodig, en extra levens!",
+      "ez_taiko": "De beat is langzamer, en er is minder precisie nodig!",
+      "ez_catch": "Grotere vruchten, minder HP-verlies, minder precisie nodig, en extra levens!",
+      "ez_mania": "Minder HP-verlies, minder precisie nodig, en extra levens!",
+      "hd_taiko": "Noten vervagen voordat je ze raakt!",
+      "hd_catch": "Speel met vervagende vruchten.",
+      "hd_mania": "Toetsen vervagen voordat je ze raakt!",
+      "mr_catch": "Vruchten worden horizontaal gespiegeld.",
+      "mr_mania": "Noten worden horizontaal gespiegeld.",
+      "hst": "Dunt lange streams uit.",
+      "nf": "Je kunt niet falen, wat er ook gebeurt.",
+      "ht": "Minder vaart...",
+      "dc": "Whoaaaaa...",
+      "at": "Bekijk een perfecte automatische play van het hele nummer.",
+      "cn": "Bekijk de video zonder afleiding.",
+      "rx": "Klikken hoeft niet. Geef je vingers even rust.",
+      "ap": "De cursor beweegt vanzelf - volg gewoon het ritme.",
+      "so": "Spinners worden vanzelf voltooid.",
+      "hr": "Alles werd net wat moeilijker...",
+      "dt": "Zoooooooooom...",
+      "nc": "Uguuuuuuuu...",
+      "hd": "Speel zonder approach circles en met vervagende circles en sliders.",
+      "tc": "Vertrouw op de approach circles...",
+      "fl": "Beperkt zicht.",
+      "bl": "Speel met jaloezieën voor je scherm.",
+      "nl": "Maakt van sliders circles.",
+      "hfr": "Halveert de approach-snelheid.",
+      "dfk": "Veeg in de richting van de pijl.",
+      "dcy": "Vermijd de nepcircles.",
+      "rsl": "Keert sliders zonder herhaling om.",
+      "sd": "Eén misser en het is voorbij.",
+      "pf": "SS of niets.",
+      "ac": "Je faalt als je precisie te laag wordt!",
+      "mc": "Je faalt als je de missergrens overschrijdt.",
+      "st": "Ben je een slider begonnen, volg hem precies, anders is het een misser.",
+      "tp": "Oefen het bijhouden van de beat.",
+      "al": "Gebruik nooit twee keer dezelfde toets achter elkaar!",
+      "sg": "Je mag maar één toets gebruiken!",
+      "me": "Een metronoom volgt de BPM van de beatmap, met een hogere toon op de eerste tel.",
+      "mu": "Voel je het ritme nog zonder muziek?",
+      "da": "Wijzigt de moeilijkheidswaarden van de beatmap.",
+      "cl": "Nostalgisch?",
+      "cg": "Maakt circles in een vierkant patroon.",
+      "rdv2": "Het verveelt nooit!",
+      "rd": "Het verveelt nooit!",
+      "sa": "Stel de afstand tussen objecten naar wens in.",
+      "sot": "De afstand groeit of krimpt met de tijd.",
+      "mr": "Spiegelt objecten op de gekozen assen.",
+      "hs": "De hitsounds volgen je vingers, niet de noten. Ram er maar op los.",
+      "tr": "Alles draait. ALLES.",
+      "wg": "Ze blijven gewoon niet stilstaan...",
+      "si": "Circles draaien naar binnen. Geen approach circles.",
+      "gr": "Raak ze op het juiste formaat!",
+      "df": "Raak ze op het juiste formaat!",
+      "br": "Het hele speelveld staat op een wiel!",
+      "ad": "Vertrouw nooit de approach circles...",
+      "ns": "Waar is de cursor?",
+      "mg": "Je hoeft de circles niet te achtervolgen. Je cursor is een magneet!",
+      "rp": "De objecten rennen weg!",
+      "fr": "Brand de noten in je geheugen.",
+      "bu": "Laat je niet afleiden door hun geplop!",
+      "sy": "Kleurt objecten volgens het ritme.",
+      "dp": "3D. Bijna.",
+      "bm": "De cursor bloeit op tot... een grotere cursor!",
+      "fi": "Toetsen verschijnen uit het niets!",
+      "sw": "Dons worden kats, kats worden dons",
+      "ds": "Dubbele velden, dubbel plezier!"
+    },
+    "set": {
+      "speed": "Snelheid",
+      "only_fade": "Alleen approach circles laten vervagen",
+      "follow_delay": "Volgvertraging",
+      "light_size": "Grootte van de zaklamp",
+      "combo_size": "Grootte volgt de combo",
+      "metronome": "Tikken van de metronoom",
+      "divisor": "Verdeling van de tel",
+      "square": "Zijde van het vierkant",
+      "break_shift": "Verschuiven na een pauze",
+      "breaks": "Pauzes meenemen",
+      "run": "Circles per reeks",
+      "break_length": "Pauzelengte in circles",
+      "full_map": "Hele map",
+      "skip": "Eerste circles overslaan",
+      "circle_count": "Aantal circles, 0 zonder limiet",
+      "growing": "Steeds langere reeksen",
+      "kicksliders": "Pauzes vullen met sliders",
+      "angles": "Scherpte van de hoeken",
+      "axes": "Gespiegelde assen",
+      "horizontal": "Horizontaal",
+      "vertical": "Verticaal",
+      "both_axes": "Beide",
+      "stream_length": "Kortste stream, 0 voor automatisch",
+      "to_convert": "Om te zetten sliders",
+      "all_sliders": "Alle",
+      "short": "Korte",
+      "long": "Lange",
+      "repeats": "Herhalingen",
+      "replace": "Vervangen door",
+      "streams": "Streams",
+      "head": "Alleen kop",
+      "head_tail": "Kop en staart",
+      "short_limit": "Grens voor korte sliders",
+      "slow_streams": "Lange streams vertragen",
+      "slow_fast": "Snelle delen vertragen",
+      "spacing": "Afstand tussen objecten",
+      "longest_jump": "Verste sprong, 0 zonder limiet",
+      "first_spacing": "Beginafstand",
+      "last_spacing": "Eindafstand",
+      "jump_spacing": "Afstand van sprongen",
+      "stream_spacing": "Afstand van streams",
+      "stacks": "Stapels weghalen",
+      "jump_angles": "Hoekscherpte van sprongen",
+      "stream_angles": "Hoekscherpte van streams",
+      "first_size": "Begingrootte",
+      "max_misses": "Max. missers",
+      "min_accuracy": "Minimale precisie",
+      "current_accuracy": "Huidige precisie gebruiken",
+      "by_parts": "Sliders beoordelen op geraakte delen",
+      "note_lock": "Klassieke notelock",
+      "tail_sample": "Eindgeluid van sliders altijd spelen",
+      "early_fade": "Circles eerder laten vervagen",
+      "samples": "Sampleset",
+      "map_samples": "Zoals de map",
+      "normal": "Normaal",
+      "soft": "Zacht",
+      "drum": "Drum",
+      "note_samples": "Hitsounds van noten houden",
+      "linear": "Linearisatie",
+      "roll": "Draaisnelheid",
+      "direction": "Richting",
+      "clockwise": "Met de klok mee",
+      "counterclockwise": "Tegen de klok in",
+      "tempo": "Temposchaal",
+      "start_muted": "Stil beginnen",
+      "with_metronome": "Metronoom aanzetten",
+      "final_volume": "Eindvolume bij combo",
+      "mute_hits": "Hitsounds dempen",
+      "style": "Stijl",
+      "linear_style": "Lineair",
+      "gravity": "Zwaartekracht",
+      "in_out": "In en uit {n}",
+      "accelerate": "Versnellen {n}",
+      "decelerate": "Vertragen {n}",
+      "strength": "Sterkte",
+      "max_size_combo": "Max. grootte bij combo",
+      "last_size": "Eindgrootte",
+      "depth": "Maximale diepte",
+      "approach": "Approach circles tonen",
+      "interval": "Kortste interval in tellen",
+      "note_spacing": "Kortste nootafstand in tellen",
+      "colour": "Kleur",
+      "greyscale": "Grijstinten",
+      "decoy_number": "Nummer van de nepcircle, -1 voor een kruis",
+      "hidden_combo": "Verborgen bij combo"
+    }
+  },
+  "set": {
+    "title": "Instellingen",
+    "search": "Typ om te zoeken",
+    "back": "Terug",
+    "cancel": "Annuleren",
+    "only_with": "Alleen gebruikt met “{name}”",
+    "reset_part": "Dit deel herstellen",
+    "open_workshop": "In het Interface-atelier openen",
+    "nothing": "Geen instelling past bij “{text}”.",
+    "everywhere": "Overal zoeken",
+    "all_usual": "Alles staat op de standaardwaarde.",
+    "changed": {
+      "one": "{n} gewijzigd",
+      "other": "{n} gewijzigd"
+    },
+    "changed_tip": "Alleen tonen wat afwijkt van de standaard",
+    "reset_all": "Alles herstellen",
+    "reset_sure": "Herstellen",
+    "from_menu": "Sommige instellingen openen alleen vanuit het menu of Song Select.",
+    "group": {
+      "you": "Jij",
+      "game": "Spel",
+      "look": "Beeld en geluid",
+      "system": "Systeem"
+    },
+    "cat": {
+      "general": {
+        "name": "Algemeen"
+      },
+      "library": {
+        "name": "Bibliotheek"
+      },
+      "profiles": {
+        "name": "Scores en pp"
+      },
+      "twitch": {
+        "name": "Twitch"
+      },
+      "input": {
+        "name": "Besturing"
+      },
+      "gameplay": {
+        "name": "Gameplay"
+      },
+      "modes": {
+        "name": "Spelmodi"
+      },
+      "appearance": {
+        "name": "Uiterlijk"
+      },
+      "screens": {
+        "name": "Schermen"
+      },
+      "audio": {
+        "name": "Audio"
+      },
+      "graphics": {
+        "name": "Beeld"
+      },
+      "maintenance": {
+        "name": "Onderhoud"
+      },
+      "debug": {
+        "name": "Debug"
+      }
+    },
+    "part": {
+      "quick": {
+        "name": "Snelle acties"
+      },
+      "language": {
+        "name": "Taal"
+      },
+      "folders": {
+        "name": "Gegevensmappen"
+      },
+      "downloads": {
+        "name": "Downloads"
+      },
+      "switching": {
+        "name": "Automatisch wisselen"
+      },
+      "pp": {
+        "name": "Statistieken en PP"
+      },
+      "recordings": {
+        "name": "Replays"
+      },
+      "danger_data": {
+        "name": "Gevarenzone"
+      },
+      "connection": {
+        "name": "Verbinding"
+      },
+      "requests": {
+        "name": "Verzoeken"
+      },
+      "moderation": {
+        "name": "Moderatie"
+      },
+      "keys": {
+        "name": "Toetsen"
+      },
+      "debounce": {
+        "name": "Toetsdender"
+      },
+      "mouse": {
+        "name": "Muis"
+      },
+      "tablet": {
+        "name": "Tablet"
+      },
+      "background": {
+        "name": "Achtergrond"
+      },
+      "beatmap": {
+        "name": "Beatmap"
+      },
+      "hitsounds": {
+        "name": "Hitsounds"
+      },
+      "cursor": {
+        "name": "Cursor"
+      },
+      "pauses": {
+        "name": "Pauzeren en opnieuw"
+      },
+      "osu": {
+        "name": "osu!"
+      },
+      "taiko": {
+        "name": "osu!taiko"
+      },
+      "mania": {
+        "name": "osu!mania"
+      },
+      "workshops": {
+        "name": "Ateliers"
+      },
+      "skin": {
+        "name": "Skin"
+      },
+      "interface": {
+        "name": "Interface"
+      },
+      "reading": {
+        "name": "Lezen"
+      },
+      "motion": {
+        "name": "Beweging"
+      },
+      "menus": {
+        "name": "Menu’s"
+      },
+      "select": {
+        "name": "Song Select"
+      },
+      "mods": {
+        "name": "Mods kiezen"
+      },
+      "playing": {
+        "name": "HUD tijdens het spel"
+      },
+      "before": {
+        "name": "Voor een play"
+      },
+      "lists": {
+        "name": "Bibliotheek"
+      },
+      "profile_page": {
+        "name": "Profiel"
+      },
+      "during": {
+        "name": "Tijdens een play"
+      },
+      "after": {
+        "name": "Resultaten"
+      },
+      "replays": {
+        "name": "Replays"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "devices": {
+        "name": "Audioapparaten"
+      },
+      "offset": {
+        "name": "Offset"
+      },
+      "display": {
+        "name": "Scherm"
+      },
+      "frame": {
+        "name": "Kader van de interface"
+      },
+      "playfield": {
+        "name": "Speelveld"
+      },
+      "renderer": {
+        "name": "Renderer"
+      },
+      "maxpp": {
+        "name": "Max. PP"
+      },
+      "data": {
+        "name": "Lokale gegevens"
+      },
+      "presets": {
+        "name": "Modpresets"
+      },
+      "miss": {
+        "name": "Geluid bij misser"
+      },
+      "profiler": {
+        "name": "Frameprofiler"
+      },
+      "benchmark": {
+        "name": "Renderertest"
+      },
+      "later": {
+        "name": "Nog te komen"
+      }
+    },
+    "setup": {
+      "go": "De installatiehulp starten"
+    },
+    "diagnostics": {
+      "note": "Een lokaal rapport: renderer, grootte van de bibliotheek, FPS-limiet. Geen bestandsnaam, geen account.",
+      "go": "Diagnose exporteren"
+    },
+    "language": {
+      "name": "Taal",
+      "note": "De oudere schermen blijven voorlopig in het Engels."
+    },
+    "clock": {
+      "name": "24-uursklok"
+    },
+    "auto_updates": {
+      "name": "Automatisch naar updates zoeken",
+      "note": "Downloadt ondertekende updates van GitHub in het hoofdmenu. Jij kiest wanneer je herstart."
+    },
+    "check_updates": {
+      "go": "Naar updates zoeken"
+    },
+    "source": {
+      "note": "Koppel osu!lazer, of houd een eigen bibliotheek.",
+      "go": "De gegevensbron beheren"
+    },
+    "folder": {
+      "go": "De Ritsu-map openen"
+    },
+    "extracted": {
+      "title": "Kies een map met uitgepakte .osu-bestanden",
+      "go": "Uitgepakte beatmaps openen"
+    },
+    "import": {
+      "note": "Je kunt bestanden ook op het venster slepen.",
+      "kind": "Beatmaps, skins en replays",
+      "go": "Bestanden importeren"
+    },
+    "catalogue": {
+      "name": "Beatmapcatalogus",
+      "note": "Auto probeert eerst Torii, dan Hinai.",
+      "auto": "Auto",
+      "torii": "Torii",
+      "hinai": "Hinai"
+    },
+    "video": {
+      "name": "Video meenemen als die er is",
+      "note": "Video’s worden bewaard, maar nog niet afgespeeld."
+    },
+    "explicit": {
+      "name": "Expliciete inhoud tonen in zoekresultaten"
+    },
+    "switching": {
+      "name": "Van profiel wisselen als een map start",
+      "note": "De eerste passende regel geldt. Beide profielen hebben de moeilijkheid nodig."
+    },
+    "request_notices": {
+      "name": "Melden als er een verzoek komt",
+      "note": "Een bericht in de hoek, na je play als je speelt."
+    },
+    "notify": {
+      "name": "Melden als het wisselt"
+    },
+    "rules": {
+      "remove": "Deze regel weghalen",
+      "up": "Omhoog",
+      "gone": "Niet beschikbaar",
+      "none": "Zonder mods",
+      "exact": "Precies deze mods",
+      "add": "Een regel toevoegen",
+      "alone": "Maak een ander profiel om een regel toe te voegen"
+    },
+    "playtime": {
+      "name": "Speeltijd telt",
+      "note": "Zonder pauzes, alleen de gespeelde tijd.",
+      "map": "Hele map",
+      "drain": "Zonder pauzes"
+    },
+    "gray": {
+      "name": "Scores zonder PP grijs maken"
+    },
+    "hit_accuracy": {
+      "name": "Totale trefprecisie tonen"
+    },
+    "import_replays": {
+      "note": "Alleen Ritsu-replays. De replays die je hebt blijven.",
+      "title": "Kies een map met Ritsu-replays",
+      "go": "Replays uit een map importeren"
+    },
+    "top_replays": {
+      "go": "De 50 beste exporteren"
+    },
+    "all_replays": {
+      "note": "In een nieuwe map van dit profiel.",
+      "go": "Alle replays exporteren"
+    },
+    "twitch": {
+      "name": "Verzoeken uit de Twitch-chat lezen",
+      "note": "Anoniem en alleen-lezen."
+    },
+    "channel": {
+      "name": "Kanaal",
+      "hint": "Naam of twitch.tv-link"
+    },
+    "twitch_state": {
+      "channel": "Typ een kanaal om te verbinden.",
+      "wrong": "Deze kanaalnaam is ongeldig.",
+      "waiting": {
+        "one": "{n} verzoek wacht",
+        "other": "{n} verzoeken wachten"
+      }
+    },
+    "requests": {
+      "name": "Nieuwe verzoeken aannemen",
+      "note": "Ze wachten in de wachtrij (Tab)."
+    },
+    "request_limit": {
+      "name": "Verzoeken tegelijk"
+    },
+    "viewer_limit": {
+      "name": "Verzoeken per kijker"
+    },
+    "min_stars": {
+      "name": "Laagste sterren"
+    },
+    "max_stars": {
+      "name": "Hoogste sterren",
+      "none": "Geen limiet"
+    },
+    "blocked": {
+      "name": "Geblokkeerde kijkers",
+      "note": "Hun wachtende verzoeken verdwijnen ook.",
+      "hint": "Namen, met een komma of spatie ertussen"
+    },
+    "keys": {
+      "go": "Instellen",
+      "title": "Toetsen instellen",
+      "hint": "Klik op een toets en druk op de nieuwe. Esc annuleert.",
+      "search": "Een sneltoets of toets zoeken",
+      "press": "Druk op een toets…",
+      "none": "Geen toets past bij “{text}”.",
+      "used": "{key} wordt al gebruikt door “{name}”.",
+      "keep": "Laten zoals het was",
+      "swap": "De twee wisselen",
+      "columns": "Kolommen",
+      "column": "Kolom {n}",
+      "hit": "Slag {n}",
+      "hits": "Slagen",
+      "moves": "Bewegingen",
+      "layout": "Indeling",
+      "global": "Algemeen",
+      "gameplay": "Gameplay",
+      "select": "Song Select",
+      "workshop": "Skinatelier",
+      "general": "Overal",
+      "menu": "Hoofdmenu",
+      "playing": "Tijdens het spelen",
+      "launch": "Voor het spelen",
+      "pause": "Pauzemenu",
+      "replay": "Replay",
+      "left_rim": "Rand links",
+      "left_centre": "Midden links",
+      "right_centre": "Midden rechts",
+      "right_rim": "Rand rechts",
+      "left": "Links",
+      "right": "Rechts",
+      "dash": "Dash",
+      "other_left": "Links, tweede toets",
+      "other_right": "Rechts, tweede toets",
+      "other_dash": "Dash, tweede toets",
+      "reserved": "Deze toets is hier gereserveerd.",
+      "gameplay_command": "Een sneltoets in het spel heeft deze toets al.",
+      "for_back": "Gereserveerd voor Terug of om het venster te sluiten.",
+      "for_speed": "Shift wijzigt hier de snelheid van de replay.",
+      "for_steps": "Shift maakt hier grotere stappen.",
+      "for_hits": "Een slag heeft deze toets al."
+    },
+    "debounce": {
+      "name": "Dubbele aanslagen filteren",
+      "note": "Voor toetsen die dubbel registreren, of een te lage rapid trigger."
+    },
+    "threshold": {
+      "name": "Drempel"
+    },
+    "sensitivity": {
+      "name": "Gevoeligheid"
+    },
+    "confine": {
+      "name": "Cursor in het venster houden",
+      "never": "Nooit",
+      "playing": "In het spel",
+      "always": "Altijd"
+    },
+    "clicks": {
+      "name": "Met de muisknoppen spelen"
+    },
+    "wheel": {
+      "name": "Muiswiel wijzigt het volume niet in het spel",
+      "note": "Alt met het muiswiel werkt nog."
+    },
+    "tablet": {
+      "name": "Het pengebied gebruiken",
+      "note": "Windows Ink, tijdens het spelen."
+    },
+    "tablet_state": {
+      "windows": "Het pengebied heeft Windows Ink nodig.",
+      "pressure": "Pen gevonden · druk {n}%",
+      "contact": "Pen gevonden · geen druk, aanraken klikt",
+      "none": "Nog geen pen. Beweeg hem boven dit venster."
+    },
+    "tablet_width": {
+      "name": "Breedte",
+      "note": "Van het gebied dat Windows aan de pen geeft."
+    },
+    "tablet_height": {
+      "name": "Hoogte"
+    },
+    "tablet_ratio": {
+      "name": "Verhouding vastzetten"
+    },
+    "tablet_x": {
+      "name": "Horizontale positie"
+    },
+    "tablet_y": {
+      "name": "Verticale positie"
+    },
+    "tablet_rotation": {
+      "name": "Rotatie"
+    },
+    "tablet_preset": {
+      "full": "Hele gebied",
+      "game": "Zoals het spel"
+    },
+    "tablet_taps": {
+      "name": "Tikken van de pen in het spel negeren"
+    },
+    "tablet_pressure": {
+      "name": "Druk van de punt voor een klik"
+    },
+    "dim": {
+      "name": "Achtergrond donkerder"
+    },
+    "blur": {
+      "name": "Achtergrond vervagen"
+    },
+    "lighten": {
+      "name": "Lichter tijdens pauzes"
+    },
+    "red": {
+      "name": "Rood kleuren bij weinig leven"
+    },
+    "colours": {
+      "name": "Kleuren van de beatmap"
+    },
+    "normalisation": {
+      "name": "Combokleuren gelijktrekken"
+    },
+    "lighting": {
+      "name": "Oplichten bij een hit"
+    },
+    "map_hitsounds": {
+      "name": "Hitsounds van de beatmap"
+    },
+    "ticks": {
+      "name": "Geluid van slider ticks"
+    },
+    "separation": {
+      "name": "Stereoscheiding"
+    },
+    "first_break": {
+      "name": "Eerste combobreuk altijd laten horen"
+    },
+    "constant": {
+      "name": "Vast volume voor hitsounds"
+    },
+    "cursor_size": {
+      "name": "Cursorgrootte"
+    },
+    "cursor_auto": {
+      "name": "Volgt de circle-grootte"
+    },
+    "hold_pause": {
+      "name": "Toets inhouden om te pauzeren"
+    },
+    "pause_penalty": {
+      "name": "Pauzes verlagen de pp",
+      "note": "Elke pauze neemt 7% van de pp in het pauzemenu en de resultaten. Je profiel verandert niet."
+    },
+    "confirm": {
+      "name": "Bevestigen bij lange pogingen",
+      "note": "Voor opnieuw beginnen of stoppen."
+    },
+    "skip": {
+      "name": "Pauzes overslaan",
+      "note": "De score verandert niet."
+    },
+    "skip_once": {
+      "name": "Met één druk"
+    },
+    "skip_end": {
+      "name": "Direct naar het einde",
+      "note": "Zonder tijd om klaar te zitten."
+    },
+    "snake_in": {
+      "name": "Sliders groeien naar binnen"
+    },
+    "snake_out": {
+      "name": "Sliders krimpen naar buiten"
+    },
+    "animations": {
+      "name": "Hitanimaties"
+    },
+    "trail": {
+      "name": "Cursorspoor"
+    },
+    "ripples": {
+      "name": "Cursorrimpels"
+    },
+    "border": {
+      "name": "Rand van het speelveld"
+    },
+    "taiko_animations": {
+      "name": "Hitanimaties van Taiko"
+    },
+    "taiko_rate": {
+      "name": "De snelheid van de map volgen"
+    },
+    "mania_speed": {
+      "name": "Scrolsnelheid"
+    },
+    "mania_direction": {
+      "name": "Noten gaan",
+      "down": "Omlaag",
+      "up": "Omhoog"
+    },
+    "mania_colours": {
+      "name": "Noten kleuren op timing"
+    },
+    "workshops": {
+      "skin": "Skinatelier",
+      "skin_note": "Circles, cursor, geluiden",
+      "skin_map": "Selecteer eerst een beatmap",
+      "skin_menu": "Alleen vanuit het menu of Song Select",
+      "interface": "Interface-atelier",
+      "interface_note": "Song Select, mods, resultaten"
+    },
+    "skin": {
+      "name": "Huidige skin",
+      "argon": "Argon",
+      "search": "Een skin zoeken",
+      "none": "Geen skin heeft deze naam."
+    },
+    "skin_step": {
+      "back": "Vorige skin",
+      "next": "Volgende skin"
+    },
+    "skin_pinned": {
+      "name": "Alleen door vastgezette skins bladeren"
+    },
+    "skin_import": {
+      "file": ".osk importeren",
+      "folder": "Een map importeren"
+    },
+    "skin_stable": {
+      "note": "Toont ze hier. De bestanden blijven waar ze zijn.",
+      "go": "Mijn osu!stable-skins toevoegen"
+    },
+    "skin_pin": {
+      "go": "Deze skin vastzetten",
+      "export": "Exporteren"
+    },
+    "skin_unpin": {
+      "go": "Deze skin losmaken",
+      "export": "Exporteren"
+    },
+    "skin_name": {
+      "name": "Naam in Ritsu",
+      "hint": "Naam van de skin",
+      "go": "Hernoemen"
+    },
+    "skin_remove": {
+      "name": "Deze skin weghalen",
+      "note": "Alleen uit dit profiel. De bestanden blijven.",
+      "go": "Weghalen",
+      "yes": "De skin weghalen",
+      "question": "“{name}” uit dit profiel halen? De bestanden blijven."
+    },
+    "numbers": {
+      "name": "Nummers op circles tonen"
+    },
+    "interface": {
+      "name": "Interfaceset",
+      "note": "Geldt op elk scherm."
+    },
+    "larger_text": {
+      "name": "Grotere kleine teksten",
+      "note": "Op elk scherm. Titels houden hun grootte."
+    },
+    "clearer_text": {
+      "name": "Lichtere grijze teksten",
+      "note": "Details zijn beter leesbaar op een donkere achtergrond."
+    },
+    "reduce": {
+      "name": "Minder animaties"
+    },
+    "play_parallax": {
+      "name": "Parallax in het spel",
+      "note": "De achtergrond van een play beweegt licht tegen de cursor in."
+    },
+    "parallax": {
+      "name": "Achtergrond volgt de cursor"
+    },
+    "menu_buttons": {
+      "name": "Knoppen van het hoofdmenu",
+      "side": "Naast elkaar",
+      "stacked": "Gestapeld"
+    },
+    "toolbar": {
+      "name": "Bovenbalk vanzelf verbergen"
+    },
+    "exit_hold": {
+      "name": "Esc inhouden om af te sluiten",
+      "ask": "Altijd vragen"
+    },
+    "tips": {
+      "name": "Menutips"
+    },
+    "menu_motion": {
+      "name": "Bewegende achtergrond"
+    },
+    "guides": {
+      "name": "Een gids tonen op elk nieuw scherm",
+      "note": "De ?-knop toont hem altijd weer."
+    },
+    "guide_style": {
+      "name": "Stijl van de gids",
+      "steps": "Stap voor stap",
+      "all": "Alles tegelijk",
+      "try": "Probeer het zelf"
+    },
+    "guides_again": {
+      "name": "Gidsen",
+      "go": "Ze allemaal weer tonen"
+    },
+    "panels": {
+      "name": "Beatmappanelen",
+      "slanted": "Schuin",
+      "classic": "Klassiek"
+    },
+    "stats": {
+      "name": "Waarden van de beatmap",
+      "swap": "Om de beurt",
+      "keep": "Bovenop",
+      "open": "Open"
+    },
+    "changes": {
+      "name": "Modeffecten",
+      "both": "Voor en na",
+      "difference": "Verschil",
+      "colour": "Kleur"
+    },
+    "best": {
+      "name": "Jouw beste",
+      "follow": "Sortering",
+      "accuracy": "Precisie",
+      "pp": "PP",
+      "score": "Score"
+    },
+    "titles": {
+      "name": "Sorteertitels",
+      "colour": "Kleur",
+      "panel": "Paneel",
+      "border": "Rand"
+    },
+    "random": {
+      "name": "Willekeurig kiest",
+      "difficulty": "Een moeilijkheid",
+      "set": "Een beatmap"
+    },
+    "converted": {
+      "name": "Geconverteerde beatmaps tonen"
+    },
+    "expand": {
+      "name": "Elke groep openen"
+    },
+    "select_blur": {
+      "name": "Achtergrond vervagen in Song Select"
+    },
+    "mod_list": {
+      "name": "Modlijst",
+      "detailed": "Uitgebreid",
+      "compact": "Compact",
+      "tiles": "Tegels"
+    },
+    "mod_badges": {
+      "name": "Modbadges",
+      "both": "Pictogram en tekst",
+      "icon": "Pictogram",
+      "text": "Tekst"
+    },
+    "mod_keys": {
+      "name": "Modtoetsen",
+      "classic": "Klassiek",
+      "sequential": "Op volgorde"
+    },
+    "mod_search": {
+      "name": "Zoeken zodra het opent"
+    },
+    "list_rows": {
+      "name": "Beatmaplijst",
+      "comfortable": "Ruim",
+      "compact": "Compact",
+      "cards": "Kaarten"
+    },
+    "list_spread": {
+      "name": "Moeilijkheden van een beatmap",
+      "marks": "Elk een teken",
+      "range": "Sterrenbereik"
+    },
+    "list_grouped": {
+      "name": "Moeilijkheden in een collectie",
+      "single": "Elk een regel",
+      "set": "Onder hun beatmap"
+    },
+    "list_details": {
+      "name": "Beatmapdetails",
+      "side": "Rechts",
+      "under": "Onder de regel"
+    },
+    "list_catalogue": {
+      "name": "Online catalogus",
+      "cards": "Kaarten",
+      "list": "Lijst"
+    },
+    "profile_layout": {
+      "name": "Profielpagina",
+      "page": "Pagina",
+      "progress": "Voortgang",
+      "card": "Kaart",
+      "journal": "Dagboek"
+    },
+    "profile_first": {
+      "name": "Eerste getal",
+      "rank": "Geschatte rang",
+      "pp": "pp"
+    },
+    "profile_showcase": {
+      "name": "Badges naast de naam",
+      "highest": "Hoogste",
+      "closest": "Bijna gehaald",
+      "hidden": "Verborgen"
+    },
+    "profile_grades": {
+      "name": "Cijfers",
+      "badges": "Badges",
+      "bars": "Balken"
+    },
+    "profile_rows": {
+      "name": "Scores van het profiel",
+      "detailed": "Uitgebreid",
+      "compact": "Compact"
+    },
+    "profile_coloured": {
+      "name": "De profielkleur op zijn pagina gebruiken"
+    },
+    "profile_scores": {
+      "name": "De scores tonen",
+      "note": "Sleep de namen op de pagina om de volgorde te wijzigen."
+    },
+    "profile_mastery": {
+      "name": "Modbeheersing tonen"
+    },
+    "profile_history": {
+      "name": "De geschiedenis tonen"
+    },
+    "profile_changes": {
+      "name": "Tonen wat er veranderde"
+    },
+    "profile_goals": {
+      "name": "De nabije doelen tonen"
+    },
+    "profile_ranking": {
+      "name": "De ranglijst tonen"
+    },
+    "mod_effects": {
+      "name": "Tonen wat mods veranderen"
+    },
+    "hud": {
+      "name": "De HUD tonen"
+    },
+    "hud_layout": {
+      "name": "HUD-indeling",
+      "lazer": "Lazer",
+      "centred": "Gecentreerd",
+      "focus": "Focus",
+      "stable": "Stable"
+    },
+    "skin_hud": {
+      "name": "De tellers van de skin gebruiken",
+      "note": "In plaats van de indeling hieronder, met een skin."
+    },
+    "hud_rests": {
+      "name": "De HUD verbergen zolang er noten zijn",
+      "note": "Hij komt terug in pauzes, bij pauzeren, en met Ctrl ingedrukt."
+    },
+    "hud_score": {
+      "name": "Score"
+    },
+    "hud_accuracy": {
+      "name": "Precisie"
+    },
+    "hud_combo": {
+      "name": "Combo"
+    },
+    "hud_health": {
+      "name": "Leven"
+    },
+    "hud_progression": {
+      "name": "Voortgang"
+    },
+    "hud_timing": {
+      "name": "Timingbalk"
+    },
+    "hud_mods": {
+      "name": "Mods"
+    },
+    "hud_pp": {
+      "name": "PP"
+    },
+    "hud_pp_table": {
+      "name": "PP per precisie"
+    },
+    "hud_grade": {
+      "name": "Cijfer"
+    },
+    "hud_ur": {
+      "name": "Unstable rate"
+    },
+    "hud_judgements": {
+      "name": "Beoordelingen"
+    },
+    "hud_stars": {
+      "name": "Sterren tot nu toe"
+    },
+    "hud_bpm": {
+      "name": "BPM"
+    },
+    "hud_clicks": {
+      "name": "Klikken per seconde"
+    },
+    "hud_progress": {
+      "name": "Ronde voortgang boven de skin"
+    },
+    "hud_keys": {
+      "name": "De toetsen altijd tonen"
+    },
+    "before": {
+      "name": "Onder de beatmap",
+      "note": "Wat het startscherm over de beatmap toont.",
+      "score": "Beste score",
+      "graph": "Moeilijkheid",
+      "both": "Beide",
+      "nothing": "Niets"
+    },
+    "quick_edge": {
+      "name": "Snelle instellingen vanaf de rand openen",
+      "note": "Ze wachten tot de aanwijzer de rechterkant van het venster bereikt."
+    },
+    "start_key": {
+      "name": "Op een toets wachten voor de start"
+    },
+    "board": {
+      "name": "Ranglijst in het spel",
+      "note": "Tab toont of verbergt hem tijdens het spelen.",
+      "compact": "Compact",
+      "full": "Volledig",
+      "hidden": "Verborgen"
+    },
+    "pace": {
+      "name": "Afstand tot je beste",
+      "breaks": "In pauzes",
+      "always": "Altijd",
+      "never": "Nooit"
+    },
+    "break_details": {
+      "name": "Details in pauzes"
+    },
+    "pause_details": {
+      "name": "Details in het pauzemenu"
+    },
+    "resume": {
+      "name": "Na een pauze",
+      "cursor": "De cursor terugzetten",
+      "countdown": "Aftellen"
+    },
+    "against": {
+      "name": "Vergelijken met",
+      "best": "Jouw beste",
+      "last": "Laatste poging"
+    },
+    "results_layout": {
+      "name": "Indeling van de resultaten",
+      "note": "Waar alles staat. Elk deel kan nog verplaatst worden.",
+      "modern": "Ritsu",
+      "lazer": "Lazer",
+      "stable": "Stable"
+    },
+    "loading": {
+      "name": "Beatmap tijdens het laden",
+      "cover": "Grote cover",
+      "logo": "Onder het logo",
+      "corner": "Linksonder"
+    },
+    "under": {
+      "name": "Onder de score",
+      "timeline": "Fouten",
+      "timing": "Timing van hits",
+      "nothing": "Niets"
+    },
+    "next_up": {
+      "name": "De volgende beatmap van de wachtrij aanbieden"
+    },
+    "replay_settings": {
+      "name": "De replay-instellingen tonen"
+    },
+    "master": {
+      "name": "Algemeen"
+    },
+    "inactive": {
+      "name": "Algemeen, venster op de achtergrond"
+    },
+    "music": {
+      "name": "Muziek"
+    },
+    "preview": {
+      "name": "Voorbeeld van het nummer"
+    },
+    "effects": {
+      "name": "Effecten"
+    },
+    "hitsound": {
+      "name": "Hitsounds"
+    },
+    "output": {
+      "name": "Uitvoerapparaat",
+      "system": "Systeemstandaard",
+      "gone": "{name} (niet beschikbaar)"
+    },
+    "refresh": {
+      "go": "De apparaten vernieuwen"
+    },
+    "output_state": {
+      "error": "De uitgangen konden niet getoond worden. {error}",
+      "empty": "Geen uitgang gevonden.",
+      "gone": "Ritsu gebruikt de systeemstandaard tot hij terug is."
+    },
+    "buffer": {
+      "name": "Uitvoerbuffer",
+      "note": "Kleiner is sneller. Verhoog hem als het geluid hapert.",
+      "driver": "Standaard van het stuurprogramma",
+      "usual": "{n} (aanbevolen)",
+      "frames": "{n} samples"
+    },
+    "offset": {
+      "name": "Algemene offset"
+    },
+    "fullscreen": {
+      "name": "Volledig scherm"
+    },
+    "minimise": {
+      "name": "Minimaliseren als je het spel verlaat"
+    },
+    "resolution": {
+      "name": "Venstergrootte",
+      "system": "Vrij"
+    },
+    "frame": {
+      "name": "De interface verkleinen",
+      "note": "Het spel houdt het hele venster."
+    },
+    "frame_width": {
+      "name": "Breedte"
+    },
+    "frame_height": {
+      "name": "Hoogte"
+    },
+    "frame_x": {
+      "name": "Horizontale positie"
+    },
+    "frame_y": {
+      "name": "Verticale positie"
+    },
+    "playfield": {
+      "name": "Grootte van het speelveld"
+    },
+    "playfield_x": {
+      "name": "Horizontale positie"
+    },
+    "playfield_y": {
+      "name": "Verticale positie"
+    },
+    "renderer": {
+      "name": "Renderer",
+      "note": "Na een herstart.",
+      "auto": "Automatisch",
+      "dx11": "DirectX 11",
+      "now": "Draait met {name}"
+    },
+    "vsync": {
+      "name": "Verticale synchronisatie",
+      "note": "Na een herstart."
+    },
+    "fps": {
+      "name": "FPS-limiet",
+      "none": "Onbeperkt"
+    },
+    "fps_exact": {
+      "name": "Exacte limiet"
+    },
+    "precise": {
+      "name": "Precieze limiet van 1000 FPS",
+      "note": "Stabieler, maar belast de processor meer."
+    },
+    "performance": {
+      "name": "Prestatiemeter",
+      "off": "Uit",
+      "fps": "FPS",
+      "basic": "Eenvoudig",
+      "advanced": "Geavanceerd"
+    },
+    "precalc": {
+      "name": "Vooraf berekenen",
+      "note": "Max. PP van je bibliotheek, op de achtergrond.",
+      "active": "Huidige mods",
+      "auto": "8 modsets",
+      "full": "Alle 36"
+    },
+    "workers": {
+      "name": "Processorkernen",
+      "auto": "Auto",
+      "used": "{n} in gebruik"
+    },
+    "grid": {
+      "go": "Alles nu berekenen"
+    },
+    "grid_pause": {
+      "note": "Pauzeer het om te wissen wat berekend is.",
+      "go": "Pauzeren"
+    },
+    "grid_resume": {
+      "go": "Hervatten"
+    },
+    "trial_reset": {
+      "name": "Eerste start · 10 miljoen moeilijkheidsgraden",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "Test herstarten",
+      "yes": "Herstarten",
+      "question": "Gesimuleerde catalogus en indexen wissen en opnieuw starten met een nieuw tijdelijk profiel? Je gewone profiel blijft behouden."
+    },
+    "grid_clear": {
+      "name": "Berekeningen wissen",
+      "go": "Wissen",
+      "yes": "Wissen",
+      "question": "Sterren en max. PP wissen? Je maps en scores blijven."
+    },
+    "statistics": {
+      "go": "Speelstatistieken opnieuw opbouwen uit scores"
+    },
+    "ratings": {
+      "go": "Sterren opnieuw berekenen"
+    },
+    "hidden_maps": {
+      "go": "Verborgen moeilijkheden terughalen"
+    },
+    "hidden_skins": {
+      "go": "Verwijderde skins terughalen"
+    },
+    "presets": {
+      "note": "Een JSON-bestand. Namen die je al hebt blijven.",
+      "name": "Presets in een bestand",
+      "import": "Importeren",
+      "export": "Exporteren"
+    },
+    "presets_back": {
+      "go": "Verwijderde presets terughalen"
+    },
+    "offsets": {
+      "name": "ALLE beatmapoffsets herstellen",
+      "note": "Er blijft een kopie in een back-upmap.",
+      "go": "Herstellen",
+      "yes": "Kopie maken en herstellen",
+      "question": "Alle offsets van dit profiel herstellen? Er blijft een kopie."
+    },
+    "profiler_state": {
+      "comparing": "De vergelijking loopt.",
+      "active": "Opname · {time}",
+      "saving": "Het rapport opslaan…",
+      "idle": "Start hier en speel dan. {key} start of stopt er ook een."
+    },
+    "gpu": {
+      "name": "Ook de videokaart uitlezen",
+      "note": "Alleen NVIDIA."
+    },
+    "record": {
+      "note": "Pieken bewaart frames van 8 ms of meer.",
+      "go": "Opnemen",
+      "timed": "30 s",
+      "spikes": "Pieken"
+    },
+    "record_stop": {
+      "go": "Stoppen en opslaan"
+    },
+    "reports": {
+      "go": "De rapporten openen"
+    },
+    "bench_map": {
+      "name": "Op de geselecteerde moeilijkheid"
+    },
+    "bench_replay": {
+      "name": "Met je laatste replay"
+    },
+    "bench_twice": {
+      "name": "Twee keer, in beide volgordes"
+    },
+    "bench": {
+      "note": "Opent vensters op volledig scherm. Esc annuleert.",
+      "go": "De renderers vergelijken"
+    },
+    "bench_cancel": {
+      "go": "De vergelijking annuleren"
+    },
+    "bench_folder": {
+      "go": "De resultaten openen"
+    }
+  },
+  "keys": {
+    "Stats": "Statistieken",
+    "Record": "Prestatieopname",
+    "Settings": "Instellingen openen",
+    "FindSettings": "In instellingen zoeken",
+    "Profile": "Lokaal profiel",
+    "Music": "Huidig nummer",
+    "Notifications": "Meldingen",
+    "Find": "Zoeken of een opdracht uitvoeren",
+    "MainMenu": "Hoofdmenu",
+    "GetBeatmaps": "Beatmaps halen",
+    "Standard": "osu!standard",
+    "Taiko": "osu!taiko",
+    "Catch": "osu!catch",
+    "Mania": "osu!mania",
+    "Guide": "De gids tonen",
+    "ToggleBar": "De bovenbalk tonen of verbergen",
+    "VolumeUp": "Harder",
+    "VolumeDown": "Zachter",
+    "Mute": "Dempen",
+    "PreviousMeter": "Vorige volumemeter",
+    "NextMeter": "Volgende volumemeter",
+    "Primary": "Bevestigen",
+    "PrimaryAlt": "Bevestigen (alternatief)",
+    "Options": "Instellingen",
+    "OptionsAlt": "Instellingen (alternatief)",
+    "Play": "Spelen",
+    "OpenLibrary": "Bibliotheek",
+    "Create": "Maken",
+    "EditBeatmap": "Beatmap-editor",
+    "Continue": "De laatste play voortzetten",
+    "Exit": "Afsluiten",
+    "PreviousTrack": "Vorig nummer",
+    "PauseTrack": "Het nummer pauzeren / hervatten",
+    "NextTrack": "Volgend nummer",
+    "Search": "Zoeken",
+    "Mods": "Mods",
+    "Random": "Willekeurig",
+    "PreviousRandom": "Vorige willekeurige beatmap",
+    "MapOptions": "Opties",
+    "RefreshMaps": "Bibliotheek vernieuwen",
+    "LimitFrames": "FPS-limiet wisselen",
+    "ChatInfo": "Beschikbaarheid in chat",
+    "BeatmapStats": "Waarden van de beatmap",
+    "ModChanges": "Modeffecten",
+    "QueueAdd": "Aan de wachtrij toevoegen",
+    "QueueNext": "De volgende van de wachtrij spelen",
+    "EditInterface": "Dit scherm bewerken",
+    "Start": "Spelen",
+    "Prev": "Vorige moeilijkheid",
+    "Next": "Volgende moeilijkheid",
+    "PrevSet": "Vorige set",
+    "NextSet": "Volgende set",
+    "First": "Eerste",
+    "Last": "Laatste",
+    "PrevPage": "Vorige pagina",
+    "NextPage": "Volgende pagina",
+    "Decrease": "Waarde verlagen",
+    "Increase": "Waarde verhogen",
+    "Pause": "Pauzeren / hervatten",
+    "Retry": "Opnieuw",
+    "Leaderboard": "De ranglijst tonen of verbergen",
+    "Above": "Vorige",
+    "Below": "Volgende",
+    "Choose": "Bevestigen",
+    "Toggle": "Afspelen / pauze",
+    "StepBack": "Vorig frame",
+    "Step": "Volgend frame",
+    "Rewind": "Terugspoelen",
+    "Forward": "Vooruitspoelen",
+    "Faster": "Versnellen",
+    "Slower": "Vertragen",
+    "Restart": "Opnieuw beginnen",
+    "RestartAlt": "Opnieuw beginnen (alternatief)",
+    "Finish": "Naar het einde",
+    "Hud": "HUD aan of uit",
+    "Library": "Andere weergave",
+    "Preview": "Voorbeeld afspelen / pauzeren",
+    "Full": "Volledig voorbeeld",
+    "Compare": "Vergelijken",
+    "Reset": "Herstellen",
+    "Save": "Opslaan",
+    "Undo": "Ongedaan maken",
+    "Redo": "Opnieuw doen",
+    "RedoAlt": "Opnieuw doen (alternatief)",
+    "Group": "Groeperen",
+    "Ungroup": "Groep opheffen",
+    "Left": "Naar links",
+    "Right": "Naar rechts",
+    "Up": "Omhoog",
+    "Down": "Omlaag"
+  },
+  "launch": {
+    "start": "Starten",
+    "mods_tip": "Terug naar de mods van Song Select",
+    "paused": "Laden gepauzeerd",
+    "best": "Te verslaan beste score",
+    "first": "Eerste play op deze moeilijkheid",
+    "record": "Zet het eerste record",
+    "queue": {
+      "one": "Wachtrij · nog {n} hierna",
+      "other": "Wachtrij · nog {n} hierna"
+    },
+    "queue_last": "Wachtrij · de laatste"
+  },
+  "quick": {
+    "visual": "Beeldinstellingen",
+    "audio": "Audio-instellingen",
+    "input": "Besturingsinstellingen",
+    "offset": "Audio-offset (deze beatmap)",
+    "later": "(objecten verschijnen later)",
+    "earlier": "(objecten verschijnen eerder)",
+    "locked": "Vergrendeld tijdens pauzeren. Wijzig het in een pauze van de map of in de eerste 10 seconden.",
+    "previous": "Vorige play",
+    "early": "gemiddeld {n} ms te vroeg",
+    "late": "gemiddeld {n} ms te laat",
+    "calibrate": "Kalibreren met de laatste play",
+    "calibrated": "Gekalibreerd"
+  },
+  "part": {
+    "search": "Zoeken en filters",
+    "list": "Beatmaplijst",
+    "info": "Info over de beatmap",
+    "ranking": "Ranglijst",
+    "mods": "Modsknop",
+    "footer": "Onderbalk",
+    "back": "Terugknop",
+    "top_bar": "Bovenbalk",
+    "play": "Speelknop",
+    "mod_list": "Modlijst",
+    "mod_effects": "Effecten en instellingen",
+    "launch_map": "Beatmap",
+    "launch_goal": "Voor het spelen",
+    "launch_quick": "Snelle instellingen",
+    "result_header": "Titel van de beatmap",
+    "result_player": "Speler",
+    "result_score": "Score",
+    "result_compare": "Vergelijking",
+    "result_performance": "Getallen",
+    "result_judged": "Beoordelingen",
+    "result_accuracy": "Precisiecirkel",
+    "result_place": "Plaats onder je scores",
+    "result_timeline": "Tijdlijn",
+    "profile_head": "Banner",
+    "profile_numbers": "Belangrijkste getallen",
+    "profile_grades": "Cijfers en beheersing",
+    "profile_sections": "Onderdelen",
+    "home_menu": "Logo en knoppen",
+    "home_last": "Laatste play",
+    "home_queue": "Wachtrij",
+    "home_song": "Titel van het nummer",
+    "home_tip": "Tip",
+    "hud": {
+      "score": "Score",
+      "accuracy": "Precisie",
+      "combo": "Combo",
+      "health": "Leven",
+      "progress": "Voortgang",
+      "board": "Ranglijst",
+      "timing": "Timingbalk",
+      "mods": "Mods",
+      "keys": "Toetsen",
+      "pp": "PP",
+      "pp_table": "PP per precisie",
+      "grade": "Cijfer",
+      "unstable_rate": "Unstable rate",
+      "judgements": "Beoordelingen",
+      "stars": "Sterren",
+      "bpm": "BPM",
+      "clicks": "Klikken per seconde",
+      "pace": "Tegen je beste"
+    },
+    "bar": {
+      "music": "Muziek",
+      "clock": "Klok",
+      "profile": "Profiel",
+      "notices": "Waarschuwingen",
+      "order": "Rechterkant van de balk. Sleep om te ordenen"
+    }
+  },
+  "edit": {
+    "screen": {
+      "home": "Hoofdmenu",
+      "select": "Song Select",
+      "mods": "Mods kiezen",
+      "library": "Bibliotheek",
+      "get": "Beatmaps halen",
+      "profile": "Profiel",
+      "launch": "Laden",
+      "play": "Gameplay",
+      "pause": "Pauze en falen",
+      "results": "Resultaten"
+    },
+    "editing": "{name} bewerken",
+    "hint": "Klik op een element, of sleep het",
+    "settings": "Instellingen",
+    "reset_screen": "Scherm herstellen",
+    "done": "Klaar",
+    "screen_settings": "Instellingen van {name}",
+    "scale": "Grootte",
+    "opacity": "Dekking",
+    "hide": "Dit element verbergen",
+    "reset_part": "Dit element herstellen",
+    "customise": "{name} aanpassen",
+    "this_screen": "Dit scherm bewerken",
+    "hud": "De HUD bewerken",
+    "nothing": "Niets te bewerken op dit scherm"
+  },
+  "bench": {
+    "skin": "Skinatelier",
+    "interface": "Interface-atelier",
+    "undo": "Ongedaan maken  Ctrl+Z",
+    "redo": "Opnieuw doen  Ctrl+Y",
+    "saved": "Opgeslagen",
+    "unsaved": "Niet-opgeslagen wijzigingen",
+    "save": "Opslaan",
+    "reset": "Herstellen",
+    "compare": "Vergelijken",
+    "full": "Volledig voorbeeld",
+    "leave": "Je wijzigingen opslaan?",
+    "leave_note": "Ze gaan verloren als je weggaat zonder op te slaan.",
+    "discard": "Weggooien",
+    "cancel": "Annuleren"
+  },
+  "editor": {
+    "title": "Beatmap-editor",
+    "note": "Concepten blijven in dit profiel tot je ze exporteert.",
+    "new": "Nieuw uit een nummer",
+    "new_note": "Kies een nummer op deze computer en begin vanaf nul.",
+    "copy": "De geselecteerde map kopiëren",
+    "copy_note": "{name}. Het origineel blijft zoals het is; eigen geluiden en storyboard worden niet gekopieerd.",
+    "copy_none": "Kies eerst een standard-map in Song Select.",
+    "mapper_note": "Laat deze computer een beatmap maken van een nummer.",
+    "drafts": "Jouw concepten",
+    "no_drafts": "Een moeilijkheid die je opslaat verschijnt hier.",
+    "unreadable": "Niet te lezen",
+    "objects": {
+      "one": "{n} object",
+      "other": "{n} objecten"
+    },
+    "select": "Selecteren",
+    "circle": "Circle",
+    "slider": "Slider",
+    "spinner": "Spinner",
+    "select_note": "Klik op een object om het te wijzigen, sleep om te verplaatsen. Rechtsklik haalt het weg.",
+    "add_note": "Klik in het veld om er nu een toe te voegen. Rechtsklik haalt er een weg.",
+    "snap": "Uitlijnen op tellen",
+    "previous": "Vorige markering",
+    "next": "Volgende markering",
+    "test": "Testplay",
+    "export": ".osz exporteren",
+    "object": "Object",
+    "timing": "Timing",
+    "song": "Beatmap",
+    "no_object": "Klik op een object met het gereedschap Selecteren om het hier te wijzigen.",
+    "time": "Tijd",
+    "end": "Einde",
+    "end_x": "Eind-X",
+    "end_y": "Eind-Y",
+    "spans": "Passages",
+    "path": "Pad, passages, lengte",
+    "combo": "Nieuwe combo",
+    "whistle": "Whistle",
+    "finish": "Finish",
+    "clap": "Clap",
+    "delete": "Het object verwijderen",
+    "tempo": "Tempo hier",
+    "tempo_note": "Geldt tot de volgende rode markering op de tijdlijn.",
+    "bpm": "BPM",
+    "offset": "Offset",
+    "tempo_add": "Hier een tempo toevoegen",
+    "tempo_away": "Dit tempo weghalen",
+    "difficulty": "Moeilijkheid",
+    "about": "Over de beatmap",
+    "stat": {
+      "hp": "HP-verlies",
+      "cs": "Circle-grootte",
+      "od": "Precisie",
+      "ar": "Approach-snelheid",
+      "velocity": "Slidersnelheid",
+      "ticks": "Slider ticks per tel"
+    },
+    "meta": {
+      "title": "Titel",
+      "artist": "Artiest",
+      "creator": "Mapper",
+      "version": "Naam van de moeilijkheid",
+      "source": "Bron",
+      "tags": "Tags",
+      "title_unicode": "Originele titel",
+      "artist_unicode": "Originele artiest"
+    },
+    "leave": "Dit concept sluiten?",
+    "saved": "Concept opgeslagen.",
+    "exported": "{name} is geëxporteerd.",
+    "tested": "Terug van de test."
+  },
+  "mapper": {
+    "note": "Door OliBomby. Alles draait op deze computer, op zijn processor.",
+    "missing": "Nog niet geïnstalleerd",
+    "missing_note": "Heeft Python 3.10 met zijn Windows-launcher en 15 GB vrije ruimte nodig. De installatie downloadt Mapperatorinator, slider en ffmpeg van GitHub, en pakketten van PyPI en PyTorch, in dit profiel.",
+    "install": "Downloaden en installeren",
+    "working": "Bezig…",
+    "made": "Je beatmap is klaar",
+    "import": "Aan dit profiel toevoegen",
+    "song": "Nummer",
+    "no_song": "Nog geen nummer",
+    "beatmap": "Beatmap",
+    "mode": "Modus",
+    "model": "Model",
+    "stars": "Gewenste sterren",
+    "keys": "Toetsen",
+    "hitsounds": "Hitsounds",
+    "timing": "Wisselend tempo",
+    "timing_tip": "Voor nummers waarvan het tempo verandert. Langzamer.",
+    "seed": "Vaste seed",
+    "seed_tip": "Dezelfde seed en instellingen geven dezelfde beatmap.",
+    "seed_value": "Seed",
+    "year": "Stijl van een jaar",
+    "year_tip": "Maps zoals ze dat jaar gemaakt werden.",
+    "year_value": "Jaar",
+    "start": "Starten",
+    "models": "Deze keer de modellen downloaden",
+    "models_tip": "Meerdere GB van Hugging Face. Alleen de eerste keer met een model nodig.",
+    "go": "Offline maken",
+    "go_download": "Downloaden en maken",
+    "wait": "Wacht op het einde, of annuleer eerst.",
+    "cancelling": "Annuleren…",
+    "cancelled": "Geannuleerd",
+    "starting": "Starten…",
+    "installed": "Geïnstalleerd. Sta de download van het model toe voor de eerste beatmap.",
+    "interrupted": "Mapperatorinator is vanzelf gestopt.",
+    "busy": "Wacht tot de huidige import klaar is.",
+    "step": {
+      "copy": "Het nummer kopiëren…",
+      "models": "De modellen laden en maken…",
+      "offline": "Offline maken…",
+      "python": "Python 3.10 zoeken…",
+      "venv": "Python voorbereiden (heeft 3.10 en zijn launcher nodig)…",
+      "source": "Mapperatorinator downloaden…",
+      "ffmpeg": "ffmpeg downloaden…",
+      "ffmpeg_check": "ffmpeg controleren…",
+      "slider": "slider downloaden, door OliBomby…",
+      "pip": "De pakketten voorbereiden…",
+      "torch": "PyTorch installeren…",
+      "slider_install": "slider installeren…",
+      "packages": "De pakketten van PyPI installeren…",
+      "packages_check": "De pakketten controleren…",
+      "check": "Mapperatorinator controleren…"
+    }
+  },
+  "skin": {
+    "reading": "De levensbalk lezen…",
+    "bad_hud": "Deze indeling kan niet gelezen worden.",
+    "circles": "Circles",
+    "sliders": "Sliders",
+    "spinners": "Spinners",
+    "cursor": "Cursor",
+    "sounds": "Geluiden",
+    "elements": "Elementen",
+    "hud": "Gameplay",
+    "changes": {
+      "one": "{n} wijziging",
+      "other": "{n} wijzigingen"
+    },
+    "from_skin": "Van de skin",
+    "colours": "Kleuren",
+    "settings": "Instellingen",
+    "files": "Bestanden",
+    "combos": "Combokleuren",
+    "combo_add": "Een kleur toevoegen",
+    "combo_away": "Deze kleur weghalen",
+    "as_combo": "Combokleur",
+    "judged": "Hitkleuren",
+    "judged_note": "De kleur die een circle krijgt als hij geraakt wordt.",
+    "hue": {
+      "approach": "Approach circle",
+      "miss": "Misser",
+      "track": "Sliderbaan",
+      "border": "Sliderrand",
+      "ball": "Sliderbal",
+      "spinner": "Spinner",
+      "cursor": "Cursor",
+      "pressed": "Bij indrukken",
+      "trail": "Spoor"
+    },
+    "size": {
+      "whole": "Grootte",
+      "approach": "Approach circle",
+      "body": "Breedte van de baan",
+      "border": "Breedte van de rand",
+      "cursor": "Grootte",
+      "pressed": "Grootte bij indrukken",
+      "length": "Lengte van het spoor",
+      "density": "Dichtheid van het spoor",
+      "width": "Breedte van het spoor"
+    },
+    "piece": {
+      "trail": "Spoor",
+      "numbers": "Combonummers",
+      "approach": "Approach circles",
+      "lighting": "Oplichten bij een hit",
+      "follow": "Volgpunten"
+    },
+    "fixed": "Vast",
+    "gradient": "Verloop",
+    "stops": "Klik op de balk om een kleur toe te voegen, sleep om te verplaatsen.",
+    "stops_full": "Sleep een kleur om hem te verplaatsen.",
+    "stop_away": "Weghalen",
+    "type": "Soort",
+    "linear": "Lineair",
+    "radial": "Radiaal",
+    "conic": "Kegel",
+    "along": "Langs de slider",
+    "angle": "Hoek",
+    "rotation": "Rotatie",
+    "still": "Stil",
+    "beat": "Op de beat",
+    "free": "Constant",
+    "per_beat": "Omwentelingen per tel",
+    "per_second": "Omwentelingen per seconde",
+    "overlap": "Ruimte tussen cijfers",
+    "overlap_score": "Ruimte tussen scorecijfers",
+    "overlap_combo": "Ruimte tussen combocijfers",
+    "no_files": "{name} tekent alles zelf: er zijn geen bestanden om te vervangen. Kies een andere skin om afbeeldingen te wijzigen.",
+    "no_library": "De bibliotheek werkt met skins van afbeeldingen. {name} tekent alles zelf.",
+    "no_file": "Niet in de skin",
+    "choose": "Een bestand kiezen",
+    "file": {
+      "hitcircle": "Circle",
+      "hitcircleoverlay": "Over de circle",
+      "approachcircle": "Approach circle",
+      "sliderb": "Sliderbal",
+      "sliderb_nd": "Achtergrond van de bal",
+      "sliderb_spec": "Weerspiegeling van de bal",
+      "sliderfollowcircle": "Rond de bal",
+      "reversearrow": "Omkeerpijl",
+      "spinner_background": "Achtergrond van de spinner",
+      "spinner_bottom": "Spinner, onder",
+      "spinner_glow": "Gloed van de spinner",
+      "spinner_circle": "Cirkel van de spinner",
+      "spinner_middle2": "Middenpunt van de spinner",
+      "spinner_middle": "Spinner, midden",
+      "spinner_top": "Spinner, boven",
+      "spinner_approachcircle": "Approach circle van de spinner",
+      "spinner_metre": "Meter van de spinner",
+      "spinner_rpm": "Snelheid van de spinner",
+      "spinner_spin": "Tekst “Spin!”",
+      "spinner_clear": "Tekst “Clear”",
+      "cursor": "Cursor",
+      "cursormiddle": "Midden van de cursor",
+      "cursortrail": "Cursorspoor",
+      "scorebar_bg": "Achtergrond van de levensbalk",
+      "scorebar_colour": "Vulling van de levensbalk",
+      "scorebar_marker": "Markering van de levensbalk",
+      "scorebar_ki": "Markering, veel leven",
+      "scorebar_kidanger": "Markering, weinig leven",
+      "scorebar_kidanger2": "Markering, bijna mislukt",
+      "hit300": "300",
+      "hit300g": "300, einde van een perfecte combo",
+      "hit300k": "300, einde van een combo",
+      "hit100": "100",
+      "hit100k": "100, einde van een combo",
+      "hit50": "50",
+      "hit0": "Misser",
+      "followpoint": "Volgpunten"
+    },
+    "part": {
+      "circle": "Circles",
+      "approach": "Approach circles",
+      "numbers": "Nummers",
+      "ball": "Sliderbal",
+      "follow": "Rond de bal",
+      "reverse": "Omkeerpijl",
+      "spinner": "Spinner",
+      "cursor": "Cursor",
+      "trail": "Spoor",
+      "scorebar": "Levensbalk",
+      "score": "Scorecijfers",
+      "combo": "Combocijfers",
+      "judgements": "Hitresultaten",
+      "points": "Volgpunten",
+      "sounds": "Geluiden"
+    },
+    "sound": {
+      "normal": "Normaal",
+      "whistle": "Whistle",
+      "finish": "Finish",
+      "clap": "Clap",
+      "tick": "Tik",
+      "slide": "Glijden",
+      "spin": "Spinner",
+      "bonus": "Spinnerbonus",
+      "break": "Combobreuk",
+      "bank_normal": "Normaal",
+      "bank_soft": "Zacht",
+      "bank_drum": "Drum",
+      "hits": "Hitsounds",
+      "others": "Andere geluiden",
+      "none": "Deze skin heeft geen geluid voor {name}.",
+      "empty": "Deze skin heeft geen geluiden.",
+      "own": "Ritsu speelt hier zijn eigen geluid. Kies een bestand om het te vervangen.",
+      "from": "Van {name}"
+    },
+    "scorebar": "Levensbalk",
+    "scorebar_note": "De achtergrond wordt in stukken gesneden die je een voor een kunt verplaatsen.",
+    "scorebar_go": "De stukken verplaatsen",
+    "no_bar": "Deze skin heeft geen achtergrond van de levensbalk om te snijden.",
+    "old_hud": "Onderdelen zijn in deze skin verplaatst met een oudere versie. Dat geldt nog steeds.",
+    "old_hud_away": "Die verplaatsingen vergeten",
+    "art": {
+      "title": "Stukken van de levensbalk",
+      "note": "Klik of sleep ze in het voorbeeld. Shift selecteert er meer.",
+      "done": "Klaar",
+      "groups": "Groepen",
+      "parts": {
+        "one": "{n} stuk",
+        "other": "{n} stukken"
+      },
+      "link": "De voortgang van de map volgt hem",
+      "link_tip": "De cirkel die de voortgang van de map toont beweegt mee met deze groep."
+    },
+    "speed": "Snelheid",
+    "show": "Tonen",
+    "everything": "Alles",
+    "map": "Deze beatmap",
+    "background": "Achtergrond",
+    "dark": "Donker",
+    "beatmap": "Beatmap",
+    "light": "Licht",
+    "play": "Spelen",
+    "pause": "Pauze",
+    "time": "{m}:{s}",
+    "split": "Naast elkaar",
+    "one": "Alleen de skin",
+    "of_skin": "Skin",
+    "yours": "De jouwe",
+    "without": "Zonder je wijzigingen",
+    "search": "Een skin zoeken",
+    "no_skins": "Nog geen andere skin. Voeg er bovenaan een toe via de naam van de skin.",
+    "no_match": "Geen skin met deze naam.",
+    "missing": "Niet in deze skin",
+    "use": "Gebruiken",
+    "use_only": "Gebruik alleen: {name}",
+    "use_all": "Gebruik alles hier van {name}",
+    "retouch": "{name} bijwerken",
+    "retouch_this": "Deze skin bijwerken",
+    "forget": "De wijzigingen vergeten",
+    "classic": "Klassiek formaat",
+    "built_in": "Ingebouwd",
+    "kept": "Heeft opgeslagen wijzigingen",
+    "new": "Opslaan als nieuwe skin",
+    "new_note": "Schrijft een nieuw skinbestand met je wijzigingen. Het origineel blijft zoals het is.",
+    "version": "Een versie bewaren",
+    "version_note": "Je kunt er altijd naar terug via de naam van de skin.",
+    "version_of": "Versie van je wijzigingen",
+    "version_lost": "De levensbalk van deze versie kan niet meer geopend worden.",
+    "versions": "Versies en bronnen",
+    "versions_note": "Klik op een versie om ernaar terug te gaan.",
+    "add_file": "Een skinbestand toevoegen",
+    "add_folder": "Een skinmap toevoegen",
+    "list_note": "Rechtsklik op een skin voor meer.",
+    "layout": "Indelingsbestand",
+    "prefer": "Voorkeur voor de indeling van de skin",
+    "retouches": "Bestand met wijzigingen van de andere client",
+    "none": "Geen",
+    "on": "Aan",
+    "off": "Uit",
+    "import": {
+      "one": "{n} bestand gebruiken",
+      "other": "{n} bestanden gebruiken"
+    },
+    "import_note": "Kies wat elk bestand vervangt. De skin houdt zijn eigen bestanden.",
+    "import_go": "Gebruiken",
+    "skip": "Niet gebruiken",
+    "drop": "Sleep afbeeldingen (PNG) of geluiden (WAV, OGG, MP3) hierheen.",
+    "drop_sounds": "{name} neemt alleen geluiden aan (WAV, OGG, MP3).",
+    "saved": "Je wijzigingen zijn opgeslagen in dit profiel.",
+    "made": "{name} is aan je skins toegevoegd.",
+    "kept_version": "{name} is bewaard.",
+    "bad_name": "Kies een naam die nog vrij is.",
+    "stale": "Deze wijzigingen zijn ook ergens anders opgeslagen. Open het atelier opnieuw voor je opslaat.",
+    "needs_files": "Alleen een skin van afbeeldingen kan als nieuwe worden opgeslagen."
+  },
+  "atelier": {
+    "note": "Dit zijn de instellingen die Bewerken op elk scherm opent. Gameplay staat in het Skinatelier.",
+    "window": "Venster",
+    "snap": "Uitlijnen op tellen",
+    "snap_tip": "Aan randen, middens en andere elementen. Houd Alt om vrij te plaatsen.",
+    "hint": "Sleep een element om het te verplaatsen. Ctrl+klik selecteert er meer",
+    "hint_group": "Ctrl+G groepeert ze",
+    "own": "Jouw set, gebruikt op elk scherm",
+    "built_in": "Ingebouwde set. Je eerste wijziging maakt een kopie",
+    "yours": "De jouwe",
+    "ritsu": "Het uiterlijk van Ritsu 4.0",
+    "lazer": "Lijkt op osu!lazer",
+    "stable": "Lijkt op osu!stable",
+    "sets_note": "Rechtsklik op een set om hem te kopiëren, exporteren, hernoemen of verwijderen.",
+    "new": "Nieuwe set van wat je ziet",
+    "new_note": "Hij begint zoals je het nu ziet.",
+    "import": "Een set importeren",
+    "export": "Exporteren",
+    "duplicate": "Dupliceren",
+    "rename": "Hernoemen",
+    "rename_group": "De groep hernoemen",
+    "delete": "Verwijderen",
+    "delete_title": "“{name}” verwijderen?",
+    "delete_note": "In plaats daarvan geldt de ingebouwde set waar hij van komt.",
+    "failed": "Dit werkte niet",
+    "ok": "OK",
+    "taken": "Deze naam is bezet of kan niet gebruikt worden",
+    "library": "Bibliotheek",
+    "hide_library": "Bibliotheek verbergen",
+    "test": "Testen",
+    "testing": "Test: {name}  ·  F5 of Esc om terug te gaan",
+    "before": "Voor",
+    "comparing": "Zo was het voor je wijzigingen. Vergelijk nog eens om verder te gaan.",
+    "no_map": "Kies eerst een beatmap",
+    "layers": "Lagen",
+    "front_first": "Voorste eerst",
+    "group_name": "Groep {n}",
+    "group_many": {
+      "one": "{n} element groeperen",
+      "other": "{n} elementen groeperen"
+    },
+    "elements": {
+      "one": "{n} element",
+      "other": "{n} elementen"
+    },
+    "front": "Naar voren",
+    "back": "Naar achteren",
+    "group": "Groeperen",
+    "ungroup": "Groep opheffen",
+    "lock": "Vastzetten",
+    "unlock": "Losmaken",
+    "hide": "Verbergen",
+    "show": "Tonen",
+    "choose": "Kies een element in het voorbeeld of in de lijst hierboven.",
+    "pause_note": "Het faalscherm volgt dezelfde instellingen.",
+    "anchor": "Anker",
+    "anchor_tip": "Het punt van het scherm waar het element afstand tot houdt",
+    "origin": "Oorsprong",
+    "origin_tip": "Het punt van het element dat daar wordt vastgehouden",
+    "rotation": "Rotatie",
+    "tint": "Tint",
+    "no_tint": "Geen",
+    "align": "Uitlijnen",
+    "lefts": "Links",
+    "centres": "Centrum",
+    "rights": "Rechts",
+    "tops": "Boven",
+    "middles": "Midden",
+    "bottoms": "Onder"
+  },
+  "play": {
+    "you": "Jij",
+    "pace": "Tegen je beste",
+    "progress": "Huidige voortgang",
+    "grade": "Cijfer",
+    "misses": "Missers",
+    "combo": "Combo",
+    "watching": "Een replay bekijken",
+    "skip": "Overslaan",
+    "skip_key": "Spatie",
+    "skip_again": "Druk nog eens om de pauze over te slaan"
+  },
+  "pause": {
+    "paused": "gepauzeerd",
+    "failed": "mislukt",
+    "continue": "Verdergaan",
+    "again": "Opnieuw",
+    "retry": "Druk nog eens om opnieuw te beginnen",
+    "quit": "Stoppen",
+    "quit_again": "Druk nog eens om te stoppen",
+    "retries": "Pogingen",
+    "progress": "Voortgang",
+    "pauses": "Pauzes",
+    "failed_at": "Mislukt op",
+    "combo": "Beste combo",
+    "furthest": "Verste",
+    "this": "Deze poging",
+    "health": "Je leven is op",
+    "miss": "Sudden Death: één misser",
+    "perfect": "Perfect: de combo brak",
+    "rule": "Een mod beëindigde de play",
+    "earlier": "Eerdere pogingen",
+    "attempt": "Deze poging",
+    "save": "Replay opslaan (F1)",
+    "settings": "Alle instellingen",
+    "resume": "Klik op de oranje cursor om verder te gaan"
+  },
+  "classic": {
+    "open_search": "Typ om te zoeken!",
+    "search": "Zoeken:",
+    "more": "••• MEER",
+    "more_filters": "Meer filters",
+    "clear_filters": "Filters wissen",
+    "show_all": "Alles tonen",
+    "matches": {
+      "one": "{n} resultaat",
+      "other": "{n} resultaten"
+    },
+    "tab_collection": "COLLECTIE",
+    "tab_recent": "RECENT",
+    "tab_artist": "ARTIEST",
+    "tab_difficulty": "MOEILIJKHEID",
+    "tab_none": "GEEN GROEP",
+    "range": "Sleep een grens · Rechtsklik herstelt",
+    "manual": "Handmatig",
+    "most_used": "Vaakst",
+    "pin": "Bovenaan houden",
+    "unpin": "Niet meer bovenaan houden",
+    "mapped_by": "Gemapt door {name}",
+    "length": "Lengte: {time}   BPM: {bpm}   Objecten: {n}",
+    "objects": "Circles: {circles}   Sliders: {sliders}   Spinners: {spinners}",
+    "values": "CS:{cs} AR:{ar} OD:{od} HP:{hp}   Sterren: {stars}★",
+    "loading": "Beatmaps laden…",
+    "none": "Nog geen beatmaps",
+    "no_match": "Geen passende beatmaps",
+    "select_difficulty": "Kies een moeilijkheid",
+    "favourite": "Aan favorieten toevoegen",
+    "unfavourite": "Uit favorieten halen",
+    "no_previous": "Geen vorige willekeurige beatmap",
+    "previous_random": "Vorige willekeurige beatmap",
+    "limit": "FPS-limiet wisselen",
+    "unlimited": "Onbeperkte FPS",
+    "chat": "Chat · offline",
+    "no_chat": "Deze client heeft geen chat",
+    "ranking": "Ranglijst",
+    "queue": "Wachtrij · Tab",
+    "reverse": "Sorteervolgorde omkeren",
+    "import": ".osz importeren…",
+    "open_replay": "Replay openen (.osr / .orr)…",
+    "ranked": "Ranglijst van deze pc",
+    "open_folder": "Map openen",
+    "hit": "Sla met {a} / {b}",
+    "hit_click": "Sla met {a} / {b} of klik",
+    "pause": "Pauze met {pause} · Opnieuw met {retry}",
+    "skin": "Skin  ·  {name}",
+    "skin_file": "Een .osk-archief kiezen",
+    "skin_folder": "Een skinmap kiezen",
+    "skin_none": "Ingebouwde Argon gebruiken",
+    "pick_folder": "Kies een lokale beatmapmap",
+    "pick_skin": "Kies een osu!-skin",
+    "pick_skin_folder": "Kies een uitgepakte osu!-skinmap",
+    "listen": "Luisteren",
+    "mute": "Dempen",
+    "order_drag": "Sleep een regel om hem te verplaatsen. De ster houdt hem bovenaan.",
+    "order_star": "De ster houdt een regel bovenaan.",
+    "move": "Verplaatsen",
+    "profile": "Profiel"
+  },
+  "saved": {
+    "pinned": "Vastgezette zoekopdrachten",
+    "pin": "Deze zoekopdracht en filters vastzetten",
+    "unpin": "Zoekopdracht losmaken",
+    "empty": "Nog geen",
+    "clear": "Geschiedenis wissen",
+    "nothing": "Je zoekopdrachten komen hier",
+    "forget": "Uit de recente zoekopdrachten halen",
+    "recent": "Recente zoekopdrachten",
+    "add": "Zoekopdracht aan favorieten toevoegen",
+    "remove": "Zoekopdracht uit favorieten halen",
+    "complete": "{what} · Ctrl+linker Alt om een filter aan te vullen",
+    "stars_from": "{n}+ sterren",
+    "stars": "{a}–{b} sterren"
+  },
+  "replay": {
+    "playback": "AFSPELEN",
+    "before": "< Frame",
+    "after": "Frame >",
+    "review": "Nakijken",
+    "jump": "m:ss.s / seconden / #object",
+    "go": "Ga",
+    "object": "Object",
+    "miss": "Misser",
+    "mark": "Markeren",
+    "add_mark": "Sessiebladwijzer toevoegen",
+    "remove_mark": "Bladwijzer weghalen",
+    "set_a": "A zetten",
+    "set_b": "B zetten",
+    "clear": "Wissen",
+    "loop": "Lus   {a}s  –  {b}s",
+    "loop_b": "A   {a}s     Zet B minstens 0,1 s later",
+    "loop_none": "Zet A en dan B om een deel te herhalen",
+    "analysis": "ANALYSE   /   laatste 800 ms",
+    "clicks": "Klikken",
+    "path": "Pad",
+    "points": "Punten",
+    "time": "Maptijd   {n}s",
+    "restart_key": "Opnieuw ({key})",
+    "restart": "Opnieuw",
+    "back": {
+      "one": "1 seconde terug",
+      "other": "{n} seconden terug"
+    },
+    "forward": {
+      "one": "1 seconde vooruit",
+      "other": "{n} seconden vooruit"
+    },
+    "toggle": "Afspelen of pauze ({key})",
+    "exit": "Replay verlaten (Esc)",
+    "reset_speed": "Snelheid terug naar 1.00×",
+    "pick": "Een replay bekijken",
+    "save": "Replay exporteren · kies een nieuw .osr- of .orr-bestand"
+  },
+  "details": {
+    "title": "Details van de score",
+    "saving": "Je laatste wijziging wordt opgeslagen. Probeer het opnieuw.",
+    "go": "Naar de beatmap",
+    "export": "Replay exporteren…",
+    "no_replay": "Geen replay opgeslagen voor deze play",
+    "counts": "Telt mee voor je lokale PP",
+    "out": "Telt niet mee voor je lokale PP",
+    "here": "Op deze moeilijkheid · {n}",
+    "line": "{grade}   ·   {acc}%   ·   {combo}×   ·   {n} missers",
+    "rates": "{mods}    ·    snelheid {speed}×    ·    score {score}×",
+    "seed": "Willekeurige seed {n}",
+    "timing": "Gemiddeld {mean} ms   ·   UR {ur}",
+    "parts": "Ticks {ticks} · Slidereinden {ends} · Bonus {bonus}",
+    "mean": "Gemiddelde",
+    "speed": "Snelheid",
+    "factor": "Scorefactor",
+    "old": "Geen details van de beoordelingen voor deze oudere score.",
+    "difficulty": "Moeilijkheid {id}"
+  },
+  "other": {
+    "gameplay": "Gameplay",
+    "hud": "HUD tonen",
+    "keys": "Toetsen tonen",
+    "red": "Rode rand bij weinig leven",
+    "hold": "Inhouden om te pauzeren",
+    "replay": "Replaybediening standaard tonen",
+    "scroll_up": "Omhoog scrollen",
+    "colours": "Timingkleuren",
+    "speed": "Scrolsnelheid",
+    "animations": "Hitanimaties",
+    "rate": "Animaties aan de snelheid aanpassen",
+    "apply": "Toepassen",
+    "change": "Andere modus",
+    "key_mods": "Toetsmods · Alleen geconverteerd",
+    "all_keys": "Alle toetsen",
+    "pick_replays": "Kies een Ritsu-profielmap met replays",
+    "import_json": "Ritsu v2/v3 JSON-replays in dit profiel importeren",
+    "export_skin": "Skin exporteren",
+    "catch_counts": "Vruchten {fruit}    Druppels {drops}    Kleine {tiny} / {all}    Missers {miss}    Bananen {bananas}",
+    "taiko_counts": "Great {great}    OK {ok}    Missers {miss}    Sterk {strong}    Bonus {bonus}",
+    "analysis_tip": "Precisie, combo en missers met de huidige mods gebruiken",
+    "best": "   Beste {n}",
+    "open": "Toetsen en replays",
+    "great": "Great",
+    "strong": "Sterk",
+    "bonus": "Bonus",
+    "fruit": "Vruchten",
+    "droplets": "Druppels",
+    "tiny": "Kleine druppels",
+    "tiny_miss": "Kleine gemist",
+    "bananas": "Bananen",
+    "combo": "MAX. COMBO",
+    "difficulty": "MOEILIJKHEID",
+    "before": "JOUW BESTE",
+    "unsaved": "Replay · Geen nieuwe score opgeslagen",
+    "replay_failed": "Replay · Mislukt",
+    "replay_results": "Resultaat van de replay",
+    "mapped": "{version}   ·   gemapt door {creator}",
+    "total": "TOTALE SCORE",
+    "accuracy": "PRECISIE",
+    "again": "Nog eens bekijken",
+    "collections": "Collecties en wachtrij",
+    "next": "Hierna spelen",
+    "uncheck": "Een collectie uitvinken haalt deze moeilijkheid eruit."
+  },
+  "source": {
+    "title": "Beatmapbibliotheek",
+    "linked": "Gekoppelde bibliotheek",
+    "own": "Beatmaps van Ritsu",
+    "about": "Ritsu kan de nummers en beatmaps van een osu!lazer- of Torii-map gebruiken waar ze staan. Het leest die map alleen. Je scores en replays blijven in Ritsu.",
+    "leave": "Na ontkoppelen zijn de beatmaps van Ritsu terug. Er wordt geen bestand verwijderd.",
+    "reading": "De bibliotheek lezen…",
+    "refresh": "Vernieuwen",
+    "unlink": "Ontkoppelen",
+    "found": "Mappen gevonden op deze pc",
+    "none": "Geen osu!lazer- of Torii-map gevonden.",
+    "in_use": "{path} · Gekoppeld",
+    "choose": "Map kiezen…",
+    "pick": "Selecteer de map met client.realm",
+    "chosen": "Gekozen map",
+    "link": "Deze map koppelen",
+    "import": "Een beatmap in dit Ritsu-profiel importeren",
+    "archive": "Beatmaparchief",
+    "refresh_hint": "Vernieuw of beheer de gekoppelde map in Instellingen ➡ Bibliotheek.",
+    "empty_hint": "Open een map met beatmaps, of koppel een osu!lazer-bibliotheek."
+  },
+  "said": {
+    "calc_limit": "Deze moeilijkheid gaat over de grens van de lokale rekenaar",
+    "need_standard": "Selecteer een osu!standard-moeilijkheid",
+    "wait_import": "Wacht tot de catalogus of import klaar is.",
+    "wait": "Wacht tot de huidige bewerking klaar is.",
+    "import_stopped": "Import onderbroken",
+    "downloaded": "Al gedownload",
+    "cancelled": "Geannuleerd",
+    "archive_big": "Archief te groot",
+    "file_big": "Bestand te groot",
+    "need_osz": "Kies een lokaal .osz-bestand",
+    "in_library": "Al in je bibliotheek",
+    "installed": "Al geïnstalleerd in dit profiel",
+    "other_difficulty": "De replay hoort bij een andere moeilijkheid",
+    "replay_big": "Replay te groot",
+    "bad_collection": "Ongeldige collectie",
+    "smart_search": "Typ een zoekopdracht van 1–1024 tekens",
+    "no_collection": "Onbekende collectie",
+    "smart_only": "Wijzig de zoekopdracht om een slimme collectie bij te werken",
+    "name_80": "Typ een naam van 1–80 tekens",
+    "name_used": "Die naam is al in gebruik",
+    "many_collections": "Te veel collecties",
+    "no_difficulty": "Onbekende moeilijkheid",
+    "collections_unread": "Kan collections.json niet laden: {e}",
+    "library_changed": "Bibliotheek gewijzigd. Probeer het opnieuw.",
+    "collections_changed": "Collecties gewijzigd. Probeer het opnieuw.",
+    "nothing_undo": "Niets ongedaan te maken",
+    "mode_changed": "Modus gewijzigd",
+    "no_scores": "Geen lokale scores",
+    "no_preset": "Preset niet beschikbaar",
+    "queue_place": "Kies een geldige plaats in de wachtrij",
+    "search_stopped": "Het zoeken is gestopt",
+    "extract_stopped": "Het fragment is gestopt",
+    "favourites_unread": "Kan favorites.json niet lezen: {e}",
+    "select": "Selecteer een moeilijkheid",
+    "select_first": "Selecteer eerst een moeilijkheid",
+    "formats": "Gebruik .osr of .orr",
+    "exporting": "Replay wordt geëxporteerd",
+    "no_score": "Onbekende score",
+    "not_installed": "Moeilijkheid niet geïnstalleerd",
+    "score_replay": "Replay van de score ontbreekt",
+    "replay_other": "De replay past niet bij de score",
+    "no_active_replay": "Geen actieve replay",
+    "map_changed": "De beatmap is gewijzigd",
+    "no_play": "Geen actieve play",
+    "imported_other": "In dit profiel geïmporteerd · open Taiko, Catch of Mania om te spelen",
+    "no_maps": "Geen speelbare maps",
+    "refresh": "Vernieuw de bibliotheek",
+    "reopen_replay": "Bibliotheek gewijzigd, open de replay opnieuw",
+    "opened": "Beatmap geopend",
+    "export_stopped": "Export onderbroken",
+    "replay_saved": "Replay opgeslagen · {e}",
+    "file_stopped": "Bestandsimport onderbroken",
+    "drop": "Sleep .osk-, .osu-, .osz-, .osr- of .orr-bestanden",
+    "guides": "Gidsen niet opgeslagen · {e}",
+    "play_unkept": "Kon deze play niet onthouden. {e}",
+    "no_standard": "Geen standard-maps gevonden in deze lazer-map.",
+    "lazer_closed": "Kan de lazer-bibliotheek niet openen. {e}",
+    "lazer_unread": "Geen leesbare beatmaps in de gekoppelde opslag.",
+    "lazer_folder": "Kies een opslagmap met client.realm en files.",
+    "lazer_realm": "client.realm ontbreekt",
+    "lazer_files": "Geen leesbare lazer-beatmaps. Controleer de map files.",
+    "lazer_reader": "De lazer-lezer is gestopt.",
+    "lazer_missing": "Een lazer-bestand ontbreekt. Vernieuw de gekoppelde bibliotheek of controleer de map.",
+    "lazer_run": "Kan de meegeleverde lazer-lezer niet starten. Controleer de submap lazer. {e}",
+    "no_standard_maps": "Geen speelbare standard-maps. {e}",
+    "incompatible": "Replay past niet bij deze versie",
+    "map_reopen": "Map gewijzigd. Open de map opnieuw.",
+    "map_loading": "Map of media gewijzigd tijdens het laden. Probeer het opnieuw.",
+    "map_failed": "De map voorbereiden is mislukt.",
+    "no_replay": "Geen replay beschikbaar",
+    "skin_pref": "Kan de skinvoorkeur niet lezen. {e}",
+    "original": "Originele beelden worden gebruikt. {e}",
+    "settings_reset": "Instellingen hersteld voor deze sessie: {e}",
+    "no_local_score": "Onbekende lokale score",
+    "ratings_cleared": "Lokale sterrencache gewist",
+    "link_first": "Koppel eerst een map",
+    "unlink_first": "Ontkoppel lazer voor je een lokale map opent.",
+    "skins_updated": "Skinbibliotheek bijgewerkt",
+    "skin_export": "Skin exporteren…",
+    "skin_wait": "Selecteer een skin en wacht op lopende overdrachten",
+    "skin_changed": "Skin gewijzigd",
+    "replay_score": "De score van de replay klopt niet",
+    "searches": "Zoekopdrachten niet opgeslagen · {e}",
+    "transfer_stopped": "Overdracht onderbroken",
+    "lazer_skins": "De osu!lazer-skins konden niet getoond worden. {e}",
+    "replay_mods": "Mods van de replay gewijzigd. Open de score opnieuw.",
+    "replay_keys": "Het aantal toetsen van de replay past niet bij de map",
+    "scan_mania": "Mania-scan onderbroken",
+    "lookup": "Zoeken naar de replay onderbroken",
+    "mania_replay": "Moeilijkheid van de Mania-replay niet geïnstalleerd",
+    "loading_stopped": "Laden onderbroken",
+    "preview": "Voorbeeld niet beschikbaar · {e}",
+    "key_escape": "Kies een andere toets. Esc is gereserveerd.",
+    "key_space": "Kies verschillende toetsen. Spatie en Esc zijn gereserveerd.",
+    "busy": "Song Select is bezig",
+    "key_mods": "Toetsmods en Dual Stages hebben een standard-conversie nodig",
+    "gone": "Moeilijkheid niet beschikbaar",
+    "scan": "Mapscan onderbroken",
+    "replay_missing": "Moeilijkheid van de lokale replay niet geïnstalleerd",
+    "map_moved": "Beatmap- of audiobestand ontbreekt of is omgeleid. Vernieuw de lijst.",
+    "map_refresh": "Beatmap gewijzigd. Vernieuw de lijst.",
+    "profile_unread": "Het profiel kon niet gelezen worden.",
+    "profiles_changed": "De profielen zijn gewijzigd. Open de pagina opnieuw.",
+    "move_standard": "Alleen osu!standard-plays kunnen verplaatst worden.",
+    "wait_scores": "Wacht tot de scores gelezen zijn.",
+    "scores_changed": "De scores zijn gewijzigd. Open de pagina opnieuw.",
+    "saving": "Je laatste wijziging wordt opgeslagen. Probeer het opnieuw.",
+    "first_profile": "Het eerste profiel blijft altijd.",
+    "only_profile": "Het enige profiel blijft altijd.",
+    "profile_name": "Kies een unieke profielnaam (1–32 tekens)",
+    "no_profile": "Onbekend profiel",
+    "no_match": "Geen passende bestanden in dit profiel",
+    "no_export": "Geen geldige lokale replays om te exporteren",
+    "speedrun_gone": "Speedrun niet beschikbaar. {e}",
+    "history_gone": "Profielgeschiedenis niet beschikbaar. {e}",
+    "switch_wait": "Wacht op de catalogus voor je van profiel wisselt.",
+    "switch_finish": "Maak de huidige bewerking af voor je van profiel wisselt.",
+    "already": "Profiel al actief",
+    "switched": "Gewisseld naar {e}",
+    "activated": "Profiel geactiveerd",
+    "open_select": "Open Song Select voor je bestanden importeert",
+    "picture": "Profielfoto bijgewerkt",
+    "profile_updated": "Profiel bijgewerkt",
+    "renamed": "Profiel hernoemd",
+    "archive_inactive": "Alleen inactieve extra profielen kunnen gearchiveerd worden",
+    "archive_exists": "Archief bestaat al",
+    "archived": "Profiel bewaard in {e}",
+    "skins_menu": "Ga terug naar het menu voor je skins toevoegt.",
+    "folder_opened": "Map van het huidige profiel geopend",
+    "saved": "{e} opgeslagen",
+    "ratings_later": "De sterren worden in Song Select vernieuwd",
+    "transfer_running": "Er loopt al een replayoverdracht",
+    "transferring": "Lokale replays overzetten…",
+    "preset_exists": "Er bestaat al een preset met die naam",
+    "preset_json": "Kies een .json-bestandsnaam",
+    "presets_changed": "Presets op schijf gewijzigd. Laad dit profiel eerst opnieuw.",
+    "no_known_preset": "Onbekende preset",
+    "picture_big": "Kies een afbeelding van hoogstens 10 MB",
+    "open_library": "Open de bibliotheek met deze moeilijkheid",
+    "return_select": "Ga terug naar de nummerkeuze om deze play te bekijken",
+    "unknown_play": "Onbekende play",
+    "play_no_replay": "Geen replay voor deze play",
+    "replay_file": "Replaybestand ontbreekt",
+    "no_playlist": "Onbekende afspeellijst",
+    "playlist_name": "Zet een moeilijkheid in de wachtrij en typ een geldige naam",
+    "queue_changed": "De wachtrij is gewijzigd",
+    "other_profile": "Kies een ander bestaand lokaal profiel",
+    "speedrun_move": "Speedrunscores kunnen niet overgezet worden",
+    "history_changed": "De geschiedenis is gewijzigd of een replay ontbreekt. Vernieuw het profiel.",
+    "score_exists": "Deze score bestaat al op het doelprofiel",
+    "session_name": "Kies een sessienaam van 1–80 tekens.",
+    "session_exists": "Er bestaat al een sessie met deze naam.",
+    "session_select": "Ga eerst terug naar de nummerkeuze.",
+    "session_unknown": "Onbekende sessie.",
+    "session_open": "Open de nummerkeuze om een sessie op te slaan.",
+    "session_saved": "Sessie opgeslagen",
+    "session_skin": "De skin van de sessie is niet beschikbaar.",
+    "session_loaded": "{e} geladen",
+    "session_changed": "Sessie gewijzigd. Open dit venster opnieuw.",
+    "session_deleted": "Sessie verwijderd",
+    "session_pick": "Selecteer een sessie.",
+    "settings_bad": "Ongeldige instellingen. Gebruik twee verschillende toetsen en geldige waarden.",
+    "play_note": "Kon niet noteren waar deze play stopte. {e}",
+    "speedrun_goal": "Typ hele PP of een rang zoals #10000.",
+    "speedrun_number": "Typ een positief geheel getal tot 4294967295.",
+    "speedrun_done": "KLAAR! Je hebt de run voltooid in {e}!",
+    "speedrun_time": "De speedruntijd kon niet opgeslagen worden. {e}",
+    "not_requested": "Verzoek niet geïnstalleerd",
+    "volume": "Kon het volume niet opslaan · {e}",
+    "library_busy": "Bibliotheek bezig. Probeer het na het laden opnieuw.",
+    "banner_kind": "Kies een PNG of JPEG tot 16 MB.",
+    "banner_unread": "De banner van dit profiel kan niet gelezen worden.",
+    "no_banner": "Er is geen banner.",
+    "pp_again": "De scores zijn gewijzigd. Bereken de pp opnieuw.",
+    "pp_running": "De pp worden al berekend.",
+    "pp_failed": "De pp konden niet berekend worden.",
+    "pp_profile": "Het profiel is gewijzigd. Bereken de pp opnieuw.",
+    "maintenance": "Maak de huidige bewerking af voor het onderhoud",
+    "rebuilding": "Speelstatistieken opnieuw opbouwen…",
+    "rule_gone": "De wisselregel wijst naar een ontbrekend profiel. Pas hem aan in de instellingen.",
+    "rule_map": "Het passende profiel mist deze moeilijkheid. Controleer zijn bibliotheek of wijzig de regel.",
+    "bpm_select": "Selecteer eerst een moeilijkheid.",
+    "bpm_ar": "De approach-snelheid houden kan alleen in osu!standard.",
+    "bpm_none": "Geen timinggegevens voor deze moeilijkheid.",
+    "bpm_enter": "Typ een positieve doel-BPM.",
+    "bpm_range": "Kies een doel tussen 0.50× en 2.00×.",
+    "bpm_limit": "De AR houden zou de grenzen van Difficulty Adjust (0–10) overschrijden.",
+    "bpm_changed": "De map of mods zijn gewijzigd. Open dit venster opnieuw.",
+    "bpm_done": "Afspeelsnelheid bijgewerkt",
+    "skin_name": "Kies een geldige naam (1–100 tekens)",
+    "skin_place": "Kies je osu!-installatie of de map Skins daarvan.",
+    "skin_many": "Te veel items. Kies een kleinere map Skins.",
+    "skin_nothing": "Geen skins gevonden. Kies de map met de losse skins of .osk-archieven.",
+    "skin_choose": "Kies een skinmap of een .osk-archief.",
+    "saved_locally": "Lokaal opgeslagen",
+    "save_failed": "Opslaan mislukt · {e}"
+  },
+  "hub": {
+    "back": "Terug · Esc",
+    "none": "Geen beatmaps gevonden. Koppel osu!lazer of importeer een .osz in Song Select.",
+    "count": "{native} origineel  /  {converted} geconverteerd",
+    "search": "Originele en geconverteerde beatmaps zoeken",
+    "from": "Geconverteerd uit osu!",
+    "press": "Druk op een toets",
+    "pause": "Pauzeer om opnieuw te beginnen of te stoppen",
+    "play": "Spelen · {mods} {rate}×",
+    "open": ".osr / .orr openen",
+    "scores": "Lokale scores · beste eerst",
+    "no_score": "Nog geen lokale score",
+    "watch": "Bekijken",
+    "export": "Exporteren",
+    "no_match": "Niets gevonden",
+    "conversion": "Conversie",
+    "stages": "Dubbele velden",
+    "auto": "Auto",
+    "stars": "{keys}K · {stars} sterren zonder mods",
+    "rebind": "{keys}K · klik op een toets om hem te wijzigen",
+    "reset": "Deze indeling herstellen",
+    "loading": "Moeilijkheid laden…",
+    "failed": "Deze moeilijkheid kan niet starten",
+    "select": "Terug naar Song Select · Esc",
+    "native": "Origineel",
+    "taiko_keys": "Rand · Midden · Midden · Rand",
+    "catch_keys": "Links · Rechts · Dash  /  Tweede toetsen"
+  },
+  "session": {
+    "save": "Een sessie opslaan",
+    "delete": "Een sessie verwijderen",
+    "load": "Een sessie laden",
+    "tempo": "Een doel-BPM instellen",
+    "save_go": "Opslaan",
+    "delete_go": "Verwijderen",
+    "load_go": "Laden",
+    "name": "Naam van de sessie",
+    "about": "Bewaart de modus, mods, skin, HUD, toetsweergave en zoekfilters van dit profiel.",
+    "empty": "Geen sessies opgeslagen op dit profiel.",
+    "sure": "“{name}” voorgoed verwijderen?",
+    "reference": "Referentie {bpm} BPM",
+    "target": "Doel-BPM",
+    "keep": "Oorspronkelijke approach-snelheid houden",
+    "result": "Afspelen {bpm} BPM · {rate}×",
+    "result_ar": "Afspelen {bpm} BPM · {rate}× · effectieve AR {ar}"
+  },
+  "analysis": {
+    "title": "Beatmapanalyse",
+    "rate": "Snelheid",
+    "objects": "{circles} circles   {sliders} sliders   {spinners} spinners",
+    "simulate": "PP simuleren",
+    "compare": "Scores vergelijken",
+    "target": "Doelprecisie %",
+    "estimate": "Lokale schatting met de huidige mods. Een simulatie slaat geen score op.",
+    "plays": "Lokale plays · {n} · nieuwste eerst",
+    "none": "Geen lokale scores op deze moeilijkheid."
+  },
+  "setup": {
+    "welcome": "Welkom bij Ritsu",
+    "beatmaps": "Jouw beatmaps",
+    "look": "Jouw interface",
+    "skins": "Jouw skins",
+    "play": "Klaar om te spelen",
+    "hello": "Een paar keuzes voor het eerste nummer. Je kunt ze later allemaal wijzigen in de instellingen.",
+    "language": "Taal",
+    "skip": "Overslaan",
+    "next": "Verdergaan",
+    "start": "Starten",
+    "keep": "Deze keuzes houden",
+    "link": "Koppelen",
+    "own_folder": "Een map met beatmaps gebruiken…",
+    "other_lazer": "Een andere osu!lazer-map…",
+    "or_download": "Nog geen beatmaps? Beatmaps halen in het hoofdmenu downloadt er een paar, zonder account.",
+    "look_about": "Hetzelfde spel, anders ingedeeld. Je scores, mods en instellingen blijven gelijk.",
+    "ritsu": "Eerst de vergelijking met je beste, dan elke fout.",
+    "lazer": "Alles op één kaart, zoals osu!lazer.",
+    "stable": "De afbeeldingen van je skin, zoals osu!stable.",
+    "look_later": "Elk scherm kan ook gewijzigd worden in het Interface-atelier.",
+    "skins_about": "Ritsu kan de skins van osu!stable tonen. Het onthoudt alleen waar ze staan: er wordt niets gekopieerd en je skin verandert niet.",
+    "skins_choose": "Kies de osu!-map, of de map Skins daarin.",
+    "skins_add": "Deze skins toevoegen",
+    "skins_pick": "Kies de osu!-map of de map Skins daarvan",
+    "keys": "Je raakt circles met {a} en {b}. Andere toetsen kies je in de instellingen, onder Besturing.",
+    "mouse": "Ook met de muisknoppen spelen",
+    "ready": "Twee toetsen om te onthouden",
+    "after": "{find} vindt een beatmap, een scherm of een instelling. {settings} opent de instellingen, waar je deze gids opnieuw kunt starten."
+  },
+  "perf": {
+    "frame": "Frame",
+    "update": "Update",
+    "play": "Spel",
+    "queue": "Invoerwachtrij",
+    "limiter": "FPS-begrenzer",
+    "input": "Invoer tot scherm",
+    "one_percent": "Traagste 1%",
+    "slowest": "langste",
+    "peak": "piek {n}",
+    "rates": "{ticks} ticks/s · {events} invoer/s",
+    "audio": "Audio {buffer} · geluiden {size} MiB",
+    "raw": "Directe invoer",
+    "no_raw": "Geen directe invoer",
+    "close": "{key} wisselt de weergave"
+  },
+  "results": {
+    "total": "Totale score",
+    "record": "Persoonlijk record",
+    "now": "Zojuist",
+    "replay": "Replay",
+    "no_mods": "Geen mods",
+    "played": "Gespeeld door {name}",
+    "geki": "Geki",
+    "katu": "Katu",
+    "accuracy": "Precisie",
+    "mapped": "gemapt door {name}",
+    "like": "Aan favorieten toevoegen",
+    "unlike": "Uit favorieten halen",
+    "of": "van {n}",
+    "performance": "Prestatie",
+    "unstable": "Unstable rate",
+    "ends": "Slidereinden",
+    "miss": "Misser",
+    "missed": "Misser",
+    "slider": "Slider",
+    "pp_failed": "Een mislukte play geeft geen pp",
+    "pp_none": "Geen pp voor deze play",
+    "pp_paused": "−{part}% voor {pauses}",
+    "pauses": {
+      "one": "{n} pauze",
+      "other": "{n} pauzes"
+    },
+    "pp_full": "{n} met een full combo",
+    "pp_perfect": "{n} bij 100%",
+    "failed": "Mislukt op {n}%",
+    "same": "Hetzelfde als eerst",
+    "points": "{n} punten",
+    "against_best": "Tegen je beste, van {ago}",
+    "against_last": "Tegen je laatste poging",
+    "no_last": "Geen eerdere poging",
+    "no_last_note": "Speel hem nog eens om ze te vergelijken",
+    "first": "Eerste record op deze moeilijkheid",
+    "first_note": "Dit is nu de score om te verslaan",
+    "your_best": "Jouw beste",
+    "last_attempt": "Laatste poging",
+    "place": "van {n} op deze moeilijkheid",
+    "gain": "+{n}pp op je profiel",
+    "timing": "Timing van hits",
+    "early": "Vroeg, −{n} ms",
+    "late": "+{n} ms, laat",
+    "no_clicks": "Geen gemeten klikken",
+    "reading": "De replay lezen…",
+    "nothing": "Geen replay om te bekijken",
+    "clean": {
+      "one": "Geen misser, {n} vroege of late hit",
+      "other": "Geen misser, {n} vroege of late hits"
+    },
+    "perfect": "Elke noot was een 300",
+    "hint": "Klik om vanaf daar te kijken",
+    "hint_mistake": "Klik op een fout om hem te bekijken",
+    "not_played": "Niet gespeeld",
+    "always_f": "Een mislukte play is altijd F",
+    "highest": "Het hoogste cijfer",
+    "with_mods": "{grade} met {mods}",
+    "but": "{grade} zonder {misses}",
+    "without": {
+      "one": "de misser",
+      "other": "de {n} missers"
+    },
+    "from": "{n}% tot {grade}",
+    "open": "De analyse openen",
+    "close": "Sluiten",
+    "next": "Volgende beatmap",
+    "next_tip": "Volgende in de wachtrij: {name}",
+    "retry": "Opnieuw",
+    "watch": "Replay bekijken",
+    "analysis": "Analyse",
+    "scores": "Scores",
+    "simulate": "Simuleren",
+    "save": "Replay opslaan",
+    "library": "Collectie",
+    "shows": "Wat de replay toont",
+    "by_cause": {
+      "one": "{n} fout per oorzaak",
+      "other": "{n} fouten per oorzaak"
+    },
+    "no_miss": "Geen misser",
+    "show_all": "Alles tonen",
+    "all": "Alle fouten",
+    "all_hits": "100’s en 50’s",
+    "all_300": "Elke noot was een 300. Hier valt niets na te kijken",
+    "nothing_here": "Hier valt niets na te kijken",
+    "broke": "Brak een combo van {n}x",
+    "kept": "Combo behouden",
+    "nth": "{n} van {all}",
+    "before": "Vorige fout  Links",
+    "after": "Volgende fout  Rechts",
+    "watch_at": "{at} in de replay bekijken",
+    "held": "{n}% vastgehouden",
+    "slider_start": "Begin van de slider",
+    "slider_end": "Einde",
+    "no_click": "Geen klik in dit venster",
+    "on_time": "Op tijd",
+    "too_early": "Vroeg",
+    "too_late": "Laat",
+    "during": "Tijdens de play",
+    "health": "Leven",
+    "lane_timing": "Timing",
+    "lane_early": "vroeg",
+    "lane_late": "laat",
+    "places": "Klikposities",
+    "from_centre": "gemiddeld {n} px van het midden",
+    "outside": {
+      "one": "{n} klik buiten de circle",
+      "other": "{n} klikken buiten de circle"
+    },
+    "breakdown": "Opbouw van de PP",
+    "of_pp": "van {n}pp",
+    "compared": "Vergeleken met een perfecte play, {n}pp.",
+    "with_combo": "Dezelfde precisie met een full combo geeft {n}pp."
+  },
+  "cause": {
+    "outside": "Buiten de circle geklikt",
+    "early": "Te vroeg geklikt",
+    "late": "Te laat geklikt",
+    "none": "Geen klik",
+    "locked": "Geblokkeerd door notelock",
+    "released": "Slider te vroeg losgelaten",
+    "left": "Slider onderweg verlaten",
+    "spinner": "Spinner te weinig gedraaid",
+    "hit_early": "100’s en 50’s, vroeg",
+    "hit_late": "100’s en 50’s, laat",
+    "n_outside": {
+      "one": "buiten de circle",
+      "other": "buiten de circle"
+    },
+    "n_early": {
+      "one": "te vroeg",
+      "other": "te vroeg"
+    },
+    "n_late": {
+      "one": "te laat",
+      "other": "te laat"
+    },
+    "n_none": {
+      "one": "zonder klik",
+      "other": "zonder klik"
+    },
+    "n_locked": {
+      "one": "geblokkeerd door notelock",
+      "other": "geblokkeerd door notelock"
+    },
+    "n_released": {
+      "one": "slider te vroeg losgelaten",
+      "other": "sliders te vroeg losgelaten"
+    },
+    "n_left": {
+      "one": "slider onderweg verlaten",
+      "other": "sliders onderweg verlaten"
+    },
+    "n_spinner": {
+      "one": "spinner gemist",
+      "other": "spinners gemist"
+    },
+    "t_hit_early": "{n} ms te vroeg geraakt",
+    "t_hit_late": "{n} ms te laat geraakt",
+    "t_early": "{n} ms te vroeg geklikt, in de circle",
+    "t_late": "{n} ms te laat geklikt, in de circle",
+    "t_outside_early": "{n} ms te vroeg geklikt, {px} px buiten de circle",
+    "t_outside_late": "{n} ms te laat geklikt, {px} px buiten de circle",
+    "t_none": "Geen klik. De cursor kwam {px} px langs de rand",
+    "t_locked": "Op tijd geklikt, maar de vorige noot wachtte nog",
+    "t_released": "{n} ms voor het einde van de slider losgelaten",
+    "t_left": "De slider {n} ms voor het einde verlaten",
+    "t_spinner": "De spinner is te weinig gedraaid"
+  },
+  "facts": {
+    "together": "{n} van {all} fouten tussen {from} en {to}",
+    "short": "{n} van {all} klikken ernaast waren te kort",
+    "past": "{n} van {all} klikken ernaast gingen voorbij de noot",
+    "combo": "De langste gebroken combo was {n}x, op {at}",
+    "spread": "De unstable rate ging van {a} in het eerste derde naar {b} in het laatste",
+    "even": "De unstable rate bleef gelijk, {a} aan het begin en {b} aan het eind",
+    "centred_early": "De klikken zijn gecentreerd, gemiddeld {n} ms te vroeg",
+    "centred_late": "De klikken zijn gecentreerd, gemiddeld {n} ms te laat",
+    "early": "De klikken zijn gemiddeld {n} ms te vroeg. De offset kan dat verhelpen",
+    "late": "De klikken zijn gemiddeld {n} ms te laat. De offset kan dat verhelpen"
+  },
+  "guide": {
+    "show": "De gids van dit scherm tonen",
+    "off": "Gidsen staan uit. De ?-knop toont ze nog",
+    "again": "Elke gids verschijnt weer",
+    "none": "Hier is geen gids",
+    "done": "Gedaan",
+    "finish": "Klaar",
+    "next": "Volgende",
+    "back": "Terug",
+    "skip": "Overslaan",
+    "close": "De gids sluiten",
+    "skip_step": "Deze stap overslaan",
+    "turn_off": "Gidsen uitzetten",
+    "ok": "Begrepen",
+    "profile": {
+      "name": "Profiel",
+      "chips": {
+        "title": "Jouw profielen",
+        "text": "Elk heeft eigen scores en pp. Klik er een aan om ermee te spelen, of op + om er een te maken."
+      },
+      "numbers": {
+        "title": "Jouw voortgang",
+        "text": "Je getallen en hoe ze bewogen. Kies de periode boven de grafiek.",
+        "go": "Kies een andere periode."
+      },
+      "mastery": {
+        "title": "Modbeheersing",
+        "text": "Badges die je verdient door met mods te spelen."
+      },
+      "more": {
+        "title": "Meer hieronder",
+        "text": "Je scores, wat je pp deed bewegen en de doelen binnen bereik."
+      }
+    },
+    "library": {
+      "name": "Bibliotheek",
+      "where": {
+        "title": "Waar je kijkt",
+        "text": "Alles wat je hebt geïnstalleerd, dan je collecties. Collecties kunnen mappen bevatten.",
+        "go": "Open een van je collecties."
+      },
+      "list": {
+        "title": "Jouw beatmaps",
+        "text": "Sleep er een naar een collectie om hem daar te zetten. Ctrl of Shift selecteert er meer.",
+        "go": "Selecteer een andere beatmap."
+      },
+      "details": {
+        "title": "De geselecteerde beatmap",
+        "text": "De moeilijkheden en je beste score op elk. Speel hem, zet hem in de wachtrij of in een collectie."
+      },
+      "more": {
+        "title": "Meer nodig?",
+        "text": "Beatmaps halen zoekt in de online catalogi. Zonder account."
+      }
+    },
+    "get": {
+      "name": "Beatmaps halen",
+      "search": {
+        "title": "In de catalogus zoeken",
+        "text": "Op titel, artiest of mapper. Sorteren en filters staan er direct naast."
+      },
+      "download": {
+        "title": "Downloaden",
+        "text": "De pijl downloadt een beatmap. Een vinkje betekent dat je hem al hebt."
+      },
+      "into": {
+        "title": "Kies waar hij heen gaat",
+        "text": "Nieuwe downloads kunnen direct in een van je collecties."
+      }
+    },
+    "home": {
+      "name": "Hoofdmenu",
+      "play": {
+        "title": "Spelen",
+        "text": "Het logo opent Song Select, waar je beatmaps staan.",
+        "go": "Klik op het logo."
+      },
+      "library": {
+        "title": "Bibliotheek",
+        "text": "Je geïnstalleerde beatmaps, geordend in collecties."
+      },
+      "create": {
+        "title": "Maken",
+        "text": "De beatmap-editor en twee ateliers voor je skin en je schermen."
+      },
+      "resume": {
+        "title": "Ga verder waar je was",
+        "text": "Verdergaan speelt je laatste moeilijkheid opnieuw, met dezelfde mods."
+      },
+      "find": {
+        "title": "Overal heen",
+        "text": "Schermen, beatmaps, instellingen en opdrachten staan hier allemaal. Typ een paar letters en dan Enter.",
+        "go": "Open het zoeken, kijk rond en sluit het met Esc."
+      },
+      "guide": {
+        "title": "Elk scherm heeft een gids",
+        "text": "Hij opent de eerste keer dat je er komt. Klik hier om hem weer te zien."
+      }
+    },
+    "select": {
+      "name": "Song Select",
+      "list": {
+        "title": "Kies een beatmap",
+        "text": "Klik er een aan om hem te horen en de moeilijkheden te zien. Klik nog eens op de gekozen moeilijkheid om te spelen.",
+        "go": "Kies een andere beatmap."
+      },
+      "filter": {
+        "title": "Maak de lijst korter",
+        "text": "Begin gewoon te typen om te zoeken. De sterrenbalk heeft twee uiteinden: sleep ze om te houden wat je wilt.",
+        "go": "Typ een woord, of sleep een uiteinde van de sterrenbalk."
+      },
+      "info": {
+        "title": "Wat je gaat spelen",
+        "text": "Sterren, lengte, snelheid en de pp bij verschillende precisies. Je mods zijn al meegeteld."
+      },
+      "ranking": {
+        "title": "Jouw scores",
+        "text": "Je plays op deze moeilijkheid. Details toont wat hij vraagt en waar je moeite mee hebt.",
+        "go": "Open het tabblad Details."
+      },
+      "mods": {
+        "title": "Mods",
+        "text": "Maak het makkelijker, moeilijker of gewoon anders. Rechtsklik hier om ze allemaal weg te halen.",
+        "go": "Open de mods."
+      },
+      "play": {
+        "title": "Spelen",
+        "text": "Klik op het logo, of druk op Enter.",
+        "go": "Klaar? Klik op het logo."
+      }
+    },
+    "queue": {
+      "name": "Wachtrij",
+      "add": {
+        "title": "Een beatmap toevoegen",
+        "text": "Degene die in de lijst geselecteerd is. Zet hem achteraan in de wachtrij, of speel hem hierna.",
+        "go": "Voeg deze beatmap toe aan de wachtrij."
+      },
+      "next": {
+        "title": "Hierna",
+        "text": "Sleep een beatmap om de volgorde te wijzigen. Rechtsklik voor de rest."
+      },
+      "start": {
+        "title": "Starten",
+        "text": "Na elke beatmap staat de volgende klaar in Song Select.",
+        "go": "Start de wachtrij."
+      }
+    },
+    "mods": {
+      "name": "Mods kiezen",
+      "columns": {
+        "title": "Eén kolom per soort",
+        "text": "Klik op een mod om hem aan of uit te zetten. Wijs er een aan om te zien wat hij doet. Sommige hebben een letter: druk erop.",
+        "go": "Zet een mod aan."
+      },
+      "presets": {
+        "title": "Presets",
+        "text": "Mods die je vaak samen gebruikt, in één klik."
+      },
+      "effects": {
+        "title": "Wat het verandert",
+        "text": "Sterren, snelheid, pp en score, voor en na je mods."
+      },
+      "customise": {
+        "title": "Je mods afstellen",
+        "text": "Wijzig hun instellingen, zoals de snelheid van Double Time. Rechtsklik op een mod doet hetzelfde."
+      },
+      "done": {
+        "title": "Klaar",
+        "text": "Terug naar Song Select. Je mods blijven aan.",
+        "go": "Tevreden? Ga terug naar Song Select."
+      }
+    },
+    "launch": {
+      "name": "Laden",
+      "look": {
+        "title": "Nog één blik",
+        "text": "De beatmap, je mods en de score om te verslaan. Het spel start vanzelf."
+      },
+      "quick": {
+        "title": "Snelle instellingen",
+        "text": "Achtergrond, volume en offset. Het spel wacht zolang je cursor hier is."
+      },
+      "start": {
+        "title": "Wachten hoeft niet",
+        "text": "Start meteen."
+      },
+      "playing": {
+        "title": "Als je speelt",
+        "text": "Dit werkt tijdens de hele beatmap.",
+        "pause": "Pauzeren",
+        "skip": "Sla de intro over, of een pauze als je twee keer drukt",
+        "retry": "Begin opnieuw",
+        "board": "De ranglijst tonen of verbergen"
+      }
+    },
+    "results": {
+      "name": "Resultaten",
+      "score": {
+        "title": "Jouw score",
+        "text": "Vergeleken met je beste, of met je laatste poging."
+      },
+      "grade": {
+        "title": "Jouw cijfer",
+        "text": "Het wiel toont wat je van het volgende scheidt. Klik erop voor de volledige analyse.",
+        "go": "Klik op het wiel."
+      },
+      "mistakes": {
+        "title": "Waar het misging",
+        "text": "Elk teken is een misser, of een hit die vroeg of laat was. Klik er een aan om hem in de replay te zien."
+      },
+      "after": {
+        "title": "En nu?",
+        "text": "Probeer het opnieuw, of bekijk je play."
+      }
+    },
+    "analysis": {
+      "name": "Analyse",
+      "causes": {
+        "title": "Wat de replay toont",
+        "text": "Je fouten, gegroepeerd op oorzaak."
+      },
+      "each": {
+        "title": "Een voor een",
+        "text": "Kies een fout om te zien waar je cursor was en wanneer je klikte."
+      },
+      "whole": {
+        "title": "De hele play",
+        "text": "Combo, precisie, timing en klikposities, en waar je pp verloor."
+      }
+    },
+    "replay": {
+      "name": "Replay",
+      "timeline": {
+        "title": "Tijdlijn",
+        "text": "Klik ergens om erheen te springen."
+      },
+      "controls": {
+        "title": "Bediening",
+        "text": "Afspelen, pauzeren, of één of tien seconden verspringen."
+      },
+      "closer": {
+        "title": "Kijk van dichterbij",
+        "text": "Wijs hierheen om frame voor frame te gaan, tussen missers te springen, of je klikken en het pad van je cursor te tonen."
+      }
+    },
+    "skin": {
+      "name": "Skinatelier",
+      "yours": {
+        "title": "Jouw skin",
+        "text": "Degene waarmee je begint. De bestanden worden nooit gewijzigd."
+      },
+      "what": {
+        "title": "Wat je wijzigt",
+        "text": "Circles, sliders, cursor, geluiden, gameplay: een voor een.",
+        "go": "Kies een andere categorie."
+      },
+      "change": {
+        "title": "Wijzig het",
+        "text": "Kleuren, formaten en bestanden. Een roze teken toont wat je wijzigde."
+      },
+      "live": {
+        "title": "Zie het live",
+        "text": "Het voorbeeld volgt elke wijziging. Vertraag het met de knoppen erboven."
+      },
+      "compare": {
+        "title": "Vergelijk en sla op",
+        "text": "Bekijk de skin naast jouw versie voor je hem houdt."
+      }
+    },
+    "interface": {
+      "name": "Interface-atelier",
+      "screen": {
+        "title": "Kies een scherm",
+        "text": "Alle schermen die je kunt herschikken."
+      },
+      "move": {
+        "title": "Verplaats dingen",
+        "text": "Klik op een element en sleep het. Ctrl+klik selecteert er meer.",
+        "go": "Sleep een element van het scherm."
+      },
+      "layers": {
+        "title": "Lagen en opties",
+        "text": "Wat vooraan staat, wat verborgen is, en de keuzes van dit scherm."
+      },
+      "window": {
+        "title": "Andere schermvormen",
+        "text": "Controleer of het nog past in 4:3 of 21:9."
+      },
+      "test": {
+        "title": "Test het en sla op",
+        "text": "Gebruik het scherm echt, met je wijzigingen."
+      }
+    },
+    "edit": {
+      "name": "Een scherm bewerken",
+      "move": {
+        "title": "Verplaats het",
+        "text": "Alles met een gestippeld kader kan bewegen. Sleep het, of klik erop en gebruik de pijltjestoetsen.",
+        "go": "Sleep een van de gestippelde kaders."
+      },
+      "look": {
+        "title": "Wijzig het uiterlijk",
+        "text": "Klik op een element voor grootte, dekking en opties. Zonder selectie zijn dit de opties van het hele scherm.",
+        "go": "Klik op een element en wijzig hier de grootte."
+      },
+      "mess": {
+        "title": "Een rommeltje?",
+        "text": "Dit zet het hele scherm terug zoals het was. Elk element kan ook apart hersteld worden."
+      },
+      "further": {
+        "title": "Ga verder",
+        "text": "Het Interface-atelier voegt lagen, groepen en andere schermvormen toe."
+      },
+      "done": {
+        "title": "Klaar",
+        "text": "Alles is al opgeslagen. Elk scherm met een knop Bewerken werkt zoals dit.",
+        "go": "Tevreden? Klik op Klaar."
+      }
+    },
+    "edit_options": {
+      "change": {
+        "title": "De opties van dit scherm",
+        "text": "Wijzig er een, en het scherm erachter volgt."
+      },
+      "mess": {
+        "title": "Een rommeltje?",
+        "text": "Dit zet het scherm terug zoals het was."
+      },
+      "done": {
+        "title": "Klaar",
+        "text": "Alles is al opgeslagen. Op andere schermen kun je ook dingen verplaatsen."
+      }
+    },
+    "settings": {
+      "name": "Instellingen",
+      "search": {
+        "title": "Typ gewoon",
+        "text": "Het zoeken gaat over elke categorie. Je hoeft niet te weten waar een instelling staat.",
+        "go": "Zoek iets, zoals “volume”."
+      },
+      "browse": {
+        "title": "Of blader",
+        "text": "Jij, het spel, beeld en geluid, en het systeem."
+      },
+      "change": {
+        "title": "Wijzig wat je wilt",
+        "text": "Het geldt meteen. Klik op een getal om het te typen."
+      }
+    }
+  }
+}

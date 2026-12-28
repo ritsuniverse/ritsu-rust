@@ -2,6 +2,94 @@
 
 > Auteur : codex · 2026-12-23
 
+## 3.14.4 · 24 décembre 2026
+
+Les sous-sections de référence sont OsuSettingsSubsection, TaikoSettingsSubsection et ManiaSettingsSubsection dans le dépôt C#. Catch dispose de ses propres touches dans Rust. Les claviers Taiko et Catch et les dispositions Mania de 1 à 18 colonnes utilisent les fichiers de touches existants du profil. La lecture ne les réécrit pas.
+
+| Mode | Réglages jouables | Écart connu |
+|---|---|---|
+| Standard | Serpentins, animations, traînée, ondulations, bordure | Vérifier le résultat avec plusieurs skins |
+| Taiko | Touches, animation et compensation de vitesse | Anneau de frappe simplifié, schéma tactile absent |
+| Catch | Déplacements et dash | Vérifier les touches sur les conversions en jeu |
+| Mania | Touches par disposition, vitesse 1–40, défilement ascendant, couleurs selon le rythme | Overlay tactile et disposition mobile absents |
+
+## 3.14.5 · 24 décembre 2026
+
+- **Profils locaux.** En standard, les règles de changement de profil sont facultatives et ordonnées. La première correspondance gagne. La difficulté doit exister chez la cible, avec un cache si elle utilise lazer. Retour manuel, files et speedruns exclus. La précision totale et le grisage des scores exclus ne sont pas généralisés à tous les écrans et modes.
+- **Maintenance.** Import et export JSON des presets standard. Les presets retirés individuellement à partir de cette version peuvent être restaurés. Les suppressions en masse restent désactivées.
+- **Audio.** La séparation stéréo des frappes va de 0 à 100 %, avec 20 % par défaut comme PositionalHitsoundsLevel en C#. Les sons sans localisation restent centrés.
+- **Affichage.** Taille du cadre d’interface indépendante sur chaque axe, 50 à 100 %, ancrages de 0 à 100 %, avec le même calcul de rectangle pour wgpu et Direct3D 11. Configuration désactivée par défaut. À tester sur plusieurs résolutions, DPI et skins.
+- **Jeu.** HUD commun et réglages rapides en pause pour les trois modes supplémentaires. La présentation des jugements et les superpositions des skins doivent encore être comparées au C#. Le tactile et les réglages spécifiques aux pilotes restent ouverts.
+
+## 3.15 · 24 décembre 2026
+
+Twitch anonyme, options du catalogue et maintenance du profil sont accessibles dans Settings. Les commandes et limites sont détaillées dans [le suivi](status.md).
+
+## 3.16 · 24 décembre 2026
+
+[Inventaire et limites](audit-mvp-316.md). Les réglages de saut, confirmation, conversions, temps de jeu, import de fichiers et restauration des difficultés ont quitté les lignes désactivées.
+
+### Lignes encore grisées
+
+Depuis la 4.3 bis, ces lignes ne sont plus affichées une par une : chaque catégorie les nomme dans « Still to come ». Les pages ci-dessous sont celles de l’ancien écran. Menus s’appelle maintenant Screens.
+
+Le catalogue Rust contient 64 lignes désactivées depuis l’écran des mods, 67 après le tri du 25 décembre 2026, 65 depuis la 4.6, contre 96 en 3.16 et 104 en 3.15. Chaque libellé est compté une fois par emplacement. Cet inventaire couvre aussi des choix de plateforme, des fonctions externes et des actions accessibles ailleurs. Il ne correspond pas au nombre de fonctions manquantes.
+
+| Page | Groupe | Lignes |
+|---|---|---|
+| General | Quick actions | Export logs |
+| General | Language | Prefer metadata in original language |
+| General | Updates | Release stream · Automatically check for and download Ritsu updates · Check for updates |
+| Library | Data folders | Change folder location... |
+| Local profiles | Profiles | Suggest syncing plays saved under the same name · Extend SD/PF death timer to 1 minute · Reset SD/PF/SP profile count |
+| Local profiles | Danger zone | Delete profiles without asking. Keeps their scores · Delete profiles without asking WITH their scores · Remove scores for beatmaps that can't be calculated |
+| Input | Mouse | High precision mouse |
+| Input | Devices | Joystick deadzone threshold · Pen sensitivity |
+| Gameplay | General | Score display mode · Star fountains |
+| Gameplay | Beatmap | Beatmap skins · Storyboard / video |
+| Gameplay | HUD | Always show gameplay leaderboard · Always show hold for menu button · Show health display even when you can't fail |
+| Gameplay | Input | Disable Windows key during gameplay |
+| Gameplay | Mods | Increase first object visibility on visual impairment mods |
+| Appearance | Theme | Skin interfaces override the current interface when they exist · Interface style · UI theme · Custom UI hue · UI hue · Separate accent hue · Accent hue |
+| Appearance | Backgrounds | Interface background · Background source · Ritsu background · Seasonal backgrounds |
+| Menus | Cursor & menus | Rotate cursor when dragging · Menu cursor size · Menu cursor style · Parallax during gameplay |
+| Menus | Main menu | Interface voices · g0v0! music theme · Intro sequence |
+| Menus | Song select | Strictly vertical UI (no slant) · Use stable font (Aller) |
+| Audio | Devices | Exclusive audio device access |
+| Audio | Offset | Adjust beatmap offset automatically |
+| Audio | Exclusive audio | Device period |
+| Graphics | Layout | Display |
+| Graphics | Renderer | Input/audio thread rate |
+| Graphics | Video playback | Use hardware acceleration |
+| Graphics | Screenshots | Screenshot format · Show menu cursor in screenshots |
+| Maintenance | General | Run latency certifier |
+| Maintenance | Beatmaps | Restore all recently deleted beatmaps |
+| Maintenance | Danger zone | Delete ALL skins · Delete ALL collections · Delete ALL scores · Delete ALL beatmaps · Delete ALL beatmap videos · Delete ALL mod presets |
+| Debug | Memory | Clear all caches |
+| Debug | Rendering | Show log overlay |
+
+### Étape prévue pour chaque ligne
+
+Tri validé par Nathan le 25 décembre 2026.
+
+| Étape | Lignes | Contenu |
+|---|---|---|
+| 4.3 Song Select et mods | 3 | Menus › Song select, titres en langue d’origine. Les trois lignes des mods sont faites |
+| 4.4 Jeu | 12 | Gameplay, parallaxe en jeu, vidéo accélérée, offset automatique |
+| 4.5 Library et données | 8 | Changement de dossier, restauration des maps, suppressions par type |
+| 4.6 Profils et apparence | 25 | Local profiles, Appearance, curseur du menu, menu principal |
+| Lot système, à part | 13 | Souris haute précision, manette, stylet, audio exclusif, écran, fréquence des entrées, captures, logs, caches, test de latence |
+| À la distribution | 3 | Updates |
+
+### Lignes retirées
+
+Ces 27 réglages du client C# ne seront pas portés.
+
+- **En ligne (12)** : toute la page Online. Ritsu Rust n’a ni compte ni serveur social.
+- **Propres au client C# (8)** : Low-latency audio (Oboe), Use legacy audio mode, Shrink game to safe area, Threading mode, Override frame rate warnings, Force SDL3, GC mode, Bypass front-to-back render pass.
+- **Écran tactile (4)** : Disable taps during gameplay, Show gameplay cursor during touch input, Touch control scheme, Touch overlay.
+- **Sans usage (3)** : Automatically download missing beatmaps, Open interface inspector, Remove every play dated before the year 2000.
+
 ## Mise à jour 3.4.5
 
 Cette mise à jour précise les écarts de l’inventaire initial ci-dessous.
@@ -20,7 +108,7 @@ Cette carte permet de retrouver le comportement C# à porter et de vérifier le 
 
 Les chemins courts partent de `client/osu.Game/Overlays/Settings/Sections/`. Chaque nombre renvoie à la ligne du contrôle ou de sa déclaration dans la référence. Les lignes `osu.Game…` partent de `client/`. Les noms anglais sont ceux des contrôles ou des clés de localisation C#. Dans la colonne Rust, les champs en chasse fixe se trouvent dans [Settings](../crates/contracts/src/lib.rs) sauf mention contraire. Un tiret indique qu'aucun équivalent n'a été identifié dans cette passe. Un champ existant ne garantit ni la même plage, ni le même comportement, ni une validation manuelle.
 
-Le point d'entrée est [settings.rs](../crates/client/src/settings.rs), les entrées en attente sont recensées dans [settings_catalog.rs](../crates/client/src/settings_catalog.rs). Les commandes utilisent `Action` et les réglages du profil sont chargés par [desktop/settings.rs](../crates/desktop/src/settings.rs). L'état réel du rendu et des services se contrôle dans le [suivi du client](status.md).
+Le point d'entrée est [settings.rs](../crates/client/src/settings.rs), chaque réglage est décrit dans [tree.rs](../crates/client/src/settings/tree.rs). Les commandes utilisent `Action` et les réglages du profil sont chargés par [desktop/settings.rs](../crates/desktop/src/settings.rs). L'état réel du rendu et des services se contrôle dans le [suivi du client](status.md).
 
 ## Comportement de la fenêtre C#
 
@@ -100,7 +188,7 @@ Le point d'entrée est [settings.rs](../crates/client/src/settings.rs), les entr
 | Torii/ToriiBriefingSettings.cs | 26 Générer le briefing · 33 Revoir le dernier · 40 Rejouer le dernier recalcul | Même restriction |
 | osu.Game/Overlays/AfToggleSection.cs | Groupe humoristique de boutons générés le 1er avril uniquement | — |
 | Maintenance/GeneralSettings.cs et Maintenance/BeatmapSettings.cs | 22 Certificat de latence · 27 Restaurer les difficultés masquées · 36 Restaurer les maps récemment supprimées | — |
-| Maintenance/PerfectPerformanceSettings.cs | 35 Calcul complet de la grille Max PP, arrêt et reprise · 61 Priorité du processus · 73 Effacement du cache après confirmation | `LocalAction::Ratings` relance les estimations de difficulté, indépendamment du calcul de Max PP. |
+| Maintenance/PerfectPerformanceSettings.cs | 35 Calcul complet de la grille Max PP, arrêt et reprise · 61 Priorité du processus · 73 Effacement du cache après confirmation | Maintenance → Max PP propose les grilles active, 8 et 36, le lancement ponctuel complet, la progression, la pause, la reprise et la suppression confirmée. Rust règle le nombre de threads. La priorité du processus C# reste spécifique au client C#. |
 | Maintenance/ModPresetSettings.cs | 54 Import JSON · 70 Export JSON · 75 Restauration des préréglages supprimés | — |
 | Maintenance/MaintenanceDangerSettings.cs | 39 Toutes les maps · 40 Vidéos · 41 Décalages · 42 Skins · 43 Scores · 47 Collections · 54 Préréglages. Confirmation de masse C# par type. | `LocalAction::Offsets` déplace les décalages du profil dans une sauvegarde locale. Le dossier lié reste en lecture seule. |
 | DebugSettings/GeneralSettings.cs et DebugSettings/BatchImportSettings.cs | 20 Journal · 26 Désactiver la passe front-to-back · 29, 38, 47 et 56 Imports de stable pour maps, skins, collections et scores. Ces deux sous-sections nécessitent une compilation Debug. | — |

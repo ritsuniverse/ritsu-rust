@@ -1,0 +1,131 @@
+use crate::advanced::{Setting, Spec};
+
+pub const ALL: &[Spec] = &[
+    Spec {
+        code: "TC",
+        name: "Traceable",
+        description: "Follow the approach rings and slider outlines.",
+        settings: &[],
+        conflicts: &["HD", "GR", "DF"],
+    },
+    Spec {
+        code: "ST",
+        name: "Strict Tracking",
+        description: "Lose the slider tail as soon as you stop tracking.",
+        settings: &[],
+        conflicts: &["CL", "TP"],
+    },
+    Spec {
+        code: "AL",
+        name: "Alternate",
+        description: "Alternate left and right taps.",
+        settings: &[],
+        conflicts: &["SG", "RX", "AT", "CN"],
+    },
+    Spec {
+        code: "SG",
+        name: "Single Tap",
+        description: "Use only the first key you pressed until the next break.",
+        settings: &[],
+        conflicts: &["AL", "RX", "AT", "CN"],
+    },
+    Spec {
+        code: "GR",
+        name: "Grow",
+        description: "Objects grow to full size on the beat.",
+        settings: &[Setting {
+            key: "start_scale",
+            label: "Starting size",
+            min: 0.,
+            max: 0.99,
+            step: 0.01,
+            default: 0.5,
+        }],
+        conflicts: &["DF", "TC", "SI"],
+    },
+    Spec {
+        code: "DF",
+        name: "Deflate",
+        description: "Objects shrink to normal size on the beat.",
+        settings: &[Setting {
+            key: "start_scale",
+            label: "Starting size",
+            min: 1.,
+            max: 25.,
+            step: 0.1,
+            default: 2.,
+        }],
+        conflicts: &["GR", "TC", "SI"],
+    },
+    Spec {
+        code: "MC",
+        name: "Miss Challenge",
+        description: "Fail when your miss count exceeds the limit.",
+        settings: &[Setting {
+            key: "max_misses",
+            label: "Max misses",
+            min: 1.,
+            max: 100.,
+            step: 1.,
+            default: 10.,
+        }],
+        conflicts: &["NF", "PF", "CN"],
+    },
+    Spec {
+        code: "AC",
+        name: "Accuracy Challenge",
+        description: "Fail below the target, using maximum achievable or current accuracy.",
+        settings: &[
+            Setting {
+                key: "minimum_accuracy",
+                label: "Minimum accuracy (%)",
+                min: 60.,
+                max: 99.9,
+                step: 0.1,
+                default: 90.,
+            },
+            Setting {
+                key: "accuracy_judge_mode",
+                label: "Use current accuracy",
+                min: 0.,
+                max: 1.,
+                step: 1.,
+                default: 0.,
+            },
+        ],
+        conflicts: &["NF", "PF", "EZ", "CN"],
+    },
+];
+
+pub const FLASHLIGHT: Spec = Spec {
+    code: "FL",
+    name: "Flashlight",
+    description: "Limit vision to a circle following the cursor.",
+    settings: &[
+        Setting {
+            key: "follow_delay",
+            label: "Follow delay (ms)",
+            min: 120.,
+            max: 1200.,
+            step: 120.,
+            default: 120.,
+        },
+        Setting {
+            key: "size_multiplier",
+            label: "Size multiplier",
+            min: 0.5,
+            max: 2.,
+            step: 0.1,
+            default: 1.,
+        },
+        Setting {
+            key: "combo_based_size",
+            label: "Shrink with combo",
+            min: 0.,
+            max: 1.,
+            step: 1.,
+            default: 1.,
+        },
+    ],
+    conflicts: &["BL", "BM"],
+};

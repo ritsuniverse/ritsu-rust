@@ -13,6 +13,7 @@ try {
     $stage = Join-Path (Get-RitsuBuildRoot) ('.staging-' + [guid]::NewGuid())
     $package = New-Item -ItemType Directory -Path $stage
     Copy-Item crates/client/assets/menu/LICENCE.txt -Destination (Join-Path $package.FullName "LICENCE-menu.txt") -Force
+    Copy-Item crates/framework/assets/fonts/Nunito-OFL.txt,crates/framework/assets/fonts/NotoSansJP-OFL.txt -Destination $package -Force
     Copy-Item target/release/ritsu-desktop.exe,README.md,docs/rendering.md,Cargo.lock,docs/LICENCE-ppy.txt,vendor/egui-wgpu/LICENSE.APACHE,vendor/egui-wgpu/NOTICE -Destination $package -Force
     Copy-Item target/release/lazer -Destination $package -Recurse -Force
     $archive = "$stage.zip"

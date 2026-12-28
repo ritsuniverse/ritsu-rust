@@ -1,6 +1,6 @@
 //! Flat groups use the same persistent component IDs as the transform map.
 //! Membership belongs to the project, even when a member is absent from the view.
-use super::{Canvas, Edits, Item};
+use super::{Edits, Item};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl Edits {
@@ -89,36 +89,5 @@ impl Edits {
     fn available(&self, i: &Item) -> bool {
         let edit = self.get(&i.id, i.geometry);
         edit.visible && !edit.locked && i.edit.visible && !i.edit.locked
-    }
-}
-
-impl Canvas {
-    /// The inspector can still use select() to work on a single group member.
-    pub fn select_item(&mut self, id: &str, toggle: bool, edits: &Edits, items: &[Item]) {
-        let group = edits.group_id(id);
-        let mut members = Vec::new();
-        for item in items {
-            if (item.id == id || (group.is_some() && edits.group_id(&item.id) == group))
-                && edits.available(item)
-            {
-                members.push(item.id.as_str());
-            }
-        }
-        if !members.contains(&id) {
-            return;
-        }
-        if !toggle {
-            self.selected.clear()
-        }
-        let remove = toggle && members.iter().all(|id| self.is_selected(id));
-        if remove {
-            self.selected.retain(|key| !members.contains(&key.as_str()));
-        } else {
-            for key in members {
-                if !self.is_selected(key) {
-                    self.selected.push(key.to_owned())
-                }
-            }
-        }
     }
 }

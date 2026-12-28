@@ -1,147 +1,121 @@
-use super::{part, setting_label, subpart};
-use egui::{ComboBox, Ui};
-use ritsu_contracts::{AudioOutput, Settings};
+//! Sound outputs. They are listed by a thread, as a driver may be slow.
+use super::Host;
+use ritsu_contracts::AudioOutput;
 use ritsu_framework::output;
-use std::time::{Duration, Instant};
+use ritsu_lang::{fill, tr};
+use std::{
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
+};
 
-#[derive(Default, Clone)]
-struct Devices {
+#[derive(Default)]
+struct Found {
     scanned: Option<Instant>,
     scanning: bool,
     items: Vec<AudioOutput>,
     error: Option<String>,
 }
 
+#[derive(Default)]
+pub(super) struct Devices(Arc<Mutex<Found>>);
+
 impl Devices {
-    fn label(&self, selected: Option<&AudioOutput>) -> String {
-        let Some(selected) = selected else {
-            return "System default".into();
-        };
-        if let Some(item) = self.items.iter().find(|item| item.id == selected.id) {
-            let peers = self.items.iter().filter(|d| d.name == item.name);
-            if peers.clone().count() > 1 {
-                let index = peers.enumerate().find(|(_, d)| d.id == item.id).unwrap().0;
-                return format!("{} ({})", item.name, index + 1);
-            }
-            return item.name.clone();
+    fn found(&self) -> MutexGuard<'_, Found> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Called while the list shows.
+    pub fn poll(&self) {
+        let old = |at: Instant| at.elapsed() >= Duration::from_secs(5);
+        if self.found().scanned.is_none_or(old) {
+            self.scan();
         }
-        if self.scanned.is_some() && self.error.is_none() {
-            format!("{} (unavailable)", selected.name)
+    }
+    pub fn scan(&self) {
+        if std::mem::replace(&mut self.found().scanning, true) {
+            return;
+        }
+        let shared = self.0.clone();
+        std::thread::spawn(move || {
+            let list = output::devices();
+            let mut found = shared.lock().unwrap_or_else(PoisonError::into_inner);
+            *found = Found {
+                scanned: Some(Instant::now()),
+                scanning: false,
+                error: list.as_ref().err().cloned(),
+                items: list.unwrap_or_default(),
+            };
+        });
+    }
+}
+
+impl Found {
+    fn label(&self, item: &AudioOutput) -> String {
+        if !self.items.iter().any(|other| other.id == item.id) {
+            return if self.scanned.is_some() && self.error.is_none() {
+                fill("set.output.gone", &[("name", &item.name)])
+            } else {
+                item.name.clone()
+            };
+        }
+        let mut peers = self.items.iter().filter(|other| other.name == item.name);
+        let at = peers.position(|other| other.id == item.id).unwrap_or(0);
+        if at > 0 || peers.next().is_some() {
+            format!("{} ({})", item.name, at + 1)
         } else {
-            selected.name.clone()
+            item.name.clone()
         }
+    }
+    /// The chosen one stays in the list once it is unplugged.
+    fn all(&self, chosen: Option<&AudioOutput>) -> Vec<AudioOutput> {
+        let mut all = self.items.clone();
+        all.extend(
+            chosen
+                .filter(|chosen| !self.items.iter().any(|item| item.id == chosen.id))
+                .cloned(),
+        );
+        all
     }
 }
 
-fn buffer_label(frames: u32) -> String {
+pub(super) fn names(host: &Host) -> Vec<String> {
+    let found = host.devices.found();
+    let mut all = vec![tr("set.output.system").to_owned()];
+    let items = found.all(host.now.audio_output.as_ref());
+    all.extend(items.iter().map(|item| found.label(item)));
+    all
+}
+pub(super) fn current(host: &Host) -> usize {
+    let Some(chosen) = &host.now.audio_output else {
+        return 0;
+    };
+    let items = host.devices.found().all(Some(chosen));
+    let at = items.iter().position(|item| item.id == chosen.id);
+    at.map_or(0, |at| at + 1)
+}
+pub(super) fn choose(host: &mut Host, row: usize) {
+    let items = host.devices.found().all(host.now.audio_output.as_ref());
+    host.now.audio_output = row.checked_sub(1).and_then(|row| items.get(row).cloned());
+}
+pub(super) fn state(host: &Host) -> String {
+    let found = host.devices.found();
+    let lost = |chosen: &AudioOutput| !found.items.iter().any(|item| item.id == chosen.id);
+    if let Some(error) = &found.error {
+        fill("set.output_state.error", &[("error", error)])
+    } else if found.scanned.is_some() && found.items.is_empty() {
+        tr("set.output_state.empty").into()
+    } else if found.scanned.is_some() && host.now.audio_output.as_ref().is_some_and(lost) {
+        tr("set.output_state.gone").into()
+    } else {
+        output::status(&host.ctx).unwrap_or_default()
+    }
+}
+pub(super) fn buffer(frames: u32) -> String {
     match frames {
-        0 => "Driver default".into(),
-        512 => "512 frames (recommended)".into(),
-        n => format!("{n} frames"),
+        0 => tr("set.buffer.driver").into(),
+        512 => fill("set.buffer.usual", &[("n", &frames)]),
+        frames => fill("set.buffer.frames", &[("n", &frames)]),
     }
-}
-
-pub(super) fn audio(ui: &mut Ui, settings: &mut Settings) {
-    part(ui, "Audio devices", |ui| {
-        subpart(ui, "Playback");
-        let key = ui.id().with("output-list");
-        let devices = ui
-            .data_mut(|d| d.get_temp::<Devices>(key))
-            .unwrap_or_default();
-        setting_label(
-            ui,
-            "Output device",
-            &mut settings.audio_output,
-            Settings::default().audio_output,
-        );
-        ComboBox::from_id_salt("audio-output")
-            .width(ui.available_width())
-            .truncate()
-            .selected_text(devices.label(settings.audio_output.as_ref()))
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut settings.audio_output, None, "System default");
-                for item in &devices.items {
-                    let selected = settings
-                        .audio_output
-                        .as_ref()
-                        .is_some_and(|s| s.id == item.id);
-                    if ui
-                        .selectable_label(selected, devices.label(Some(item)))
-                        .clicked()
-                    {
-                        settings.audio_output = Some(item.clone());
-                    }
-                }
-            });
-        let refresh = ui
-            .add_enabled(
-                !devices.scanning,
-                egui::Button::new(if devices.scanning {
-                    "Scanning…"
-                } else {
-                    "Refresh devices"
-                }),
-            )
-            .clicked();
-        if !devices.scanning
-            && (refresh
-                || devices
-                    .scanned
-                    .is_none_or(|t| t.elapsed() >= Duration::from_secs(5)))
-        {
-            let ctx = ui.ctx().clone();
-            ui.data_mut(|d| {
-                d.insert_temp(
-                    key,
-                    Devices {
-                        scanning: true,
-                        ..devices.clone()
-                    },
-                )
-            });
-            std::thread::spawn(move || {
-                let list = output::devices();
-                let result = Devices {
-                    scanned: Some(Instant::now()),
-                    scanning: false,
-                    error: list.as_ref().err().cloned(),
-                    items: list.unwrap_or_default(),
-                };
-                ctx.data_mut(|d| d.insert_temp(key, result));
-                ctx.request_repaint();
-            });
-        }
-        if let Some(error) = devices.error {
-            ui.small(format!("Could not list outputs. {error}"));
-        } else if devices.scanned.is_some() && devices.items.is_empty() {
-            ui.small("No output devices detected.");
-        } else if let Some(selected) = &settings.audio_output
-            && devices.scanned.is_some()
-            && !devices.items.iter().any(|d| d.id == selected.id)
-        {
-            ui.small("Ritsu will try the system default and keep your preference.");
-        }
-
-        ui.add_space(8.);
-        setting_label(
-            ui,
-            "Output buffer",
-            &mut settings.audio_buffer,
-            Settings::default().audio_buffer,
-        );
-        ComboBox::from_id_salt("audio-buffer")
-            .width(ui.available_width())
-            .selected_text(buffer_label(settings.audio_buffer))
-            .show_ui(ui, |ui| {
-                for frames in output::BUFFER_SIZES {
-                    ui.selectable_value(&mut settings.audio_buffer, frames, buffer_label(frames));
-                }
-            });
-        ui.small("Smaller buffers reduce latency. Increase the buffer if the sound breaks up. The driver may use a different size.");
-        if let Some(status) = output::status(ui.ctx()) {
-            ui.small(status);
-        }
-    });
 }
 
 #[cfg(test)]
@@ -153,13 +127,20 @@ mod tests {
             id: id.into(),
             name: "USB DAC".into(),
         };
-        let list = Devices {
+        let mut host = Host::default();
+        host.now.audio_output = Some(device("c"));
+        *host.devices.found() = Found {
             scanned: Some(Instant::now()),
             items: vec![device("a"), device("b")],
             ..Default::default()
         };
-        assert_eq!(list.label(None), "System default");
-        assert_eq!(list.label(Some(&device("b"))), "USB DAC (2)");
-        assert_eq!(list.label(Some(&device("c"))), "USB DAC (unavailable)");
+        let names = names(&host);
+        assert_eq!(names[1..3], ["USB DAC (1)", "USB DAC (2)"]);
+        assert!(names[3].starts_with("USB DAC (") && names[3] != "USB DAC (3)");
+        assert_eq!(current(&host), 3);
+        choose(&mut host, 2);
+        assert_eq!(host.now.audio_output, Some(device("b")));
+        choose(&mut host, 0);
+        assert_eq!(host.now.audio_output, None);
     }
 }

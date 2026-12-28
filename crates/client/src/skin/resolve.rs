@@ -24,7 +24,7 @@ pub enum Provider {
     Draft,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Manifest {
     pub provider: Provider,
     pub origin: PathBuf,
@@ -69,7 +69,7 @@ impl Asset {
     }
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct SkinReport {
     pub id: Option<String>,
     pub family: String,
@@ -232,11 +232,14 @@ impl Layer {
 }
 
 pub(super) fn decode(data: &[u8]) -> Result<image::RgbaImage, String> {
+    decode_width(data, 4096)
+}
+pub(super) fn decode_width(data: &[u8], width: u32) -> Result<image::RgbaImage, String> {
     let mut reader = image::ImageReader::new(Cursor::new(data))
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(4096);
+    limits.max_image_width = Some(width);
     limits.max_image_height = Some(4096);
     limits.max_alloc = Some(64 * 1024 * 1024);
     reader.limits(limits);
@@ -330,6 +333,9 @@ impl Skin {
         if enabled && let Some([r, g, b]) = map {
             return (Some(Color32::from_rgb(r, g, b)), Provider::Beatmap);
         }
+        if let Some(combos) = self.look.combos.as_ref().filter(|all| !all.is_empty()) {
+            return (Some(combos[index % combos.len()].flat()), Provider::Draft);
+        }
         if self.combos.is_empty() {
             return (None, Provider::Builtin);
         }
@@ -397,17 +403,7 @@ impl Skin {
 
     pub fn resolve(path: Option<&Path>, options: SkinOptions<'_>) -> Result<Self, String> {
         let mut skin = Self {
-            name: path
-                .and_then(|path| {
-                    if path.is_dir() {
-                        path.file_name()
-                    } else {
-                        path.file_stem()
-                    }
-                })
-                .and_then(|s| s.to_str())
-                .unwrap_or("Argon")
-                .into(),
+            name: path.map_or_else(|| "Argon".into(), super::skin_name),
             active: path.is_some(),
             cursor_expand: true,
             cursor_centre: true,
@@ -419,6 +415,7 @@ impl Skin {
             score_prefix: "score".into(),
             combo_prefix: "score".into(),
             animation_fps: 60.,
+            bpm: 120.,
             ..Default::default()
         };
         skin.report.family = if path.is_some() { "Legacy" } else { "Argon" }.into();

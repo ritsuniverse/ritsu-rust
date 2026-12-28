@@ -6,17 +6,19 @@ use crate::{
     theme::{BACKGROUND, CONTROL, PINK, RAISED, SURFACE, TEXT, text},
 };
 use egui::{Align2, Area, Context, CursorIcon, Id, Order, Rect, Sense, Ui, pos2, vec2};
-use ritsu_contracts::{Action, Screen, View};
+use ritsu_contracts::{Action, ReviewCommand, Screen, View};
+use ritsu_framework::ui::spot::{self, Form};
 
 #[derive(Clone, Copy)]
-struct Playback {
-    paused: bool,
-    position: f64,
-    end: f64,
-    rate: f64,
+pub struct Playback {
+    pub paused: bool,
+    pub position: f64,
+    pub end: f64,
+    pub rate: f64,
 }
 
 pub(super) fn show(ctx: &Context, view: &View<'_>, action: &mut Action) {
+    draw_analysis(ctx, view);
     let hidden = ctx.data_mut(|d| {
         let id = Id::new("replay-hidden");
         let pref = id.with("default");
@@ -61,11 +63,12 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
         *open = (*open && held) || pointer.is_some_and(|p| p.x >= threshold && p.y < bar.top());
         *open
     });
-    let f = ctx.animate_bool_with_time(id.with("expand"), open, 0.18);
-    let origin = screen.right_top() + vec2(-365. * f, 116.) * s;
+    let f = ritsu_framework::ui::motion::toggle(ctx, id.with("expand"), open, 0.18);
+    let origin = screen.right_top() + vec2(-365. * f, 142.) * s;
     let gear = Rect::from_min_size(origin - vec2(53., 0.) * s, vec2(48., 48.) * s);
+    spot::mark(ctx, "replay.closer", gear, Form::Upright);
     Area::new(id.with("area"))
-        .order(Order::Foreground)
+        .order(Order::Middle)
         .fixed_pos(gear.min)
         .constrain(false)
         .default_size(vec2(418., 656.) * s)
@@ -89,11 +92,17 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
                 ui.painter(),
                 origin + vec2(13., 21.) * s,
                 Align2::LEFT_CENTER,
-                "PLAYBACK",
+                ritsu_lang::tr("replay.playback"),
                 19. * s,
                 TEXT,
             );
-            for (i, title) in ["< Frame", "Frame >"].into_iter().enumerate() {
+            for (i, title) in [
+                ritsu_lang::tr("replay.before"),
+                ritsu_lang::tr("replay.after"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 let rect = Rect::from_min_size(
                     origin + vec2(17. + 167. * i as f32, 43.) * s,
                     vec2(158., 44.) * s,
@@ -102,14 +111,263 @@ fn drawer(ctx: &Context, view: &View<'_>, action: &mut Action) {
                     *action = Action::ReplayStep(i == 1);
                 }
             }
+            let tab_id = ui.id().with("review-tab");
+            let mut review = ui.data_mut(|d| *d.get_temp_mut_or_default::<bool>(tab_id));
+            for (i, title) in [
+                ritsu_lang::tr("bar.settings"),
+                ritsu_lang::tr("replay.review"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let r = Rect::from_min_size(
+                    origin + vec2(132. + i as f32 * 111., 4.) * s,
+                    vec2(107., 33.) * s,
+                );
+                if crate::controls::tab_at(ui, r, title, review == (i == 1)).clicked() {
+                    review = i == 1;
+                    ui.data_mut(|d| d.insert_temp(tab_id, review));
+                }
+            }
+            if review {
+                review_panel(ui, origin, s, view, action);
+                return;
+            }
             let mut draft = view.settings.clone();
-            crate::launch::replay_options(ui, origin + vec2(0., 103.) * s, s, &mut draft);
+            // The unit of the 4.0 controls, on the scale of this panel.
+            let u = 10. * s;
+            let area = Rect::from_min_size(origin + vec2(10., 98.) * s, vec2(345., 546.) * s);
+            let quick = crate::quick::Quick {
+                settings: &mut draft,
+                offset: None,
+                input: false,
+            };
+            quick.show(ui, Id::new("replay-quick"), area, u);
             if draft != *view.settings {
                 *action = Action::ReplayOptions(draft);
             }
         });
 }
 
+#[derive(Default, Clone, Copy)]
+struct Analysis {
+    clicks: bool,
+    path: bool,
+    frames: bool,
+}
+
+fn draw_analysis(ctx: &Context, view: &View<'_>) {
+    let opts = ctx.data_mut(|d| *d.get_temp_mut_or_default::<Analysis>(Id::new("analysis")));
+    if !opts.clicks && !opts.path && !opts.frames {
+        return;
+    }
+    let field = crate::game_field(ctx.screen_rect(), view.settings);
+    let p = ctx.layer_painter(egui::LayerId::background());
+    let samples = &view.review.samples;
+    let end = samples.partition_point(|f| f.ms <= view.time_ms);
+    let start = samples[..end].partition_point(|f| f.ms < view.time_ms - 800.);
+    let mut previous = None;
+    for sample in &samples[start..end] {
+        let [x, y] = sample.pos;
+        let pos = crate::theme::point(field, x, y);
+        let fade = (1. - (view.time_ms - sample.ms) / 800.) as f32;
+        let colour = TEXT.gamma_multiply(fade);
+        if opts.path
+            && let Some(from) = previous
+        {
+            p.line_segment([from, pos], (1.5, colour));
+        }
+        if opts.frames {
+            p.circle_filled(pos, 2.5, colour);
+        }
+        if opts.clicks && sample.pressed != 0 {
+            p.circle_stroke(pos, 9., (2.5, PINK.gamma_multiply(fade)));
+        }
+        previous = Some(pos);
+    }
+}
+
+fn jump_target(input: &str, starts: &[f64], end: f64) -> Option<f64> {
+    let input = input.trim();
+    if let Some(number) = input.strip_prefix('#') {
+        return starts
+            .get(number.parse::<usize>().ok()?.checked_sub(1)?)
+            .copied();
+    }
+    let seconds = if let Some((minutes, seconds)) = input.split_once(':') {
+        let seconds = seconds.parse::<f64>().ok()?;
+        if !(0.0..60.).contains(&seconds) {
+            return None;
+        }
+        f64::from(minutes.parse::<u32>().ok()?) * 60. + seconds
+    } else {
+        input.parse::<f64>().ok()?
+    };
+    let ms = seconds * 1000.;
+    (0.0..=end).contains(&ms).then_some(ms)
+}
+
+fn review_panel(ui: &mut Ui, origin: egui::Pos2, s: f32, view: &View<'_>, action: &mut Action) {
+    use crate::controls::tab_at;
+    use ReviewCommand::*;
+    let r = |x, y, w| Rect::from_min_size(origin + vec2(x, y) * s, vec2(w, 36.) * s);
+    let review = view.review;
+    let now = view.time_ms.max(0.);
+    let input_id = ui.id().with("jump");
+    let mut input = ui.data_mut(|d| d.get_temp::<String>(input_id).unwrap_or_default());
+    let response = ui.put(
+        r(17., 104., 236.),
+        egui::TextEdit::singleline(&mut input).hint_text(ritsu_lang::tr("replay.jump")),
+    );
+    let target = jump_target(&input, &review.starts, view.replay_duration_ms);
+    if response.changed() {
+        ui.data_mut(|d| d.insert_temp(input_id, input));
+    }
+    if (tab_at(
+        ui,
+        r(260., 104., 82.),
+        ritsu_lang::tr("replay.go"),
+        target.is_some(),
+    )
+    .clicked()
+        || response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+        && let Some(ms) = target
+    {
+        *action = Action::ReplayReview(Jump(ms));
+    }
+    for (i, (name, times)) in [
+        (ritsu_lang::tr("replay.object"), &review.starts),
+        (ritsu_lang::tr("replay.miss"), &review.misses),
+        (ritsu_lang::tr("replay.mark"), &review.bookmarks),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 152. + 44. * i as f32;
+        let left = times.partition_point(|&ms| ms < now);
+        let right = times.partition_point(|&ms| ms <= now);
+        for (x, label, index) in [
+            (17., format!("< {name}"), left.wrapping_sub(1)),
+            (237., format!("{name} >"), right),
+        ] {
+            if tab_at(ui, r(x, y, 105.), &label, false).clicked()
+                && let Some(&ms) = times.get(index)
+            {
+                *action = Action::ReplayReview(Jump(ms));
+            }
+        }
+        text(
+            ui.painter(),
+            r(122., y, 115.).center(),
+            Align2::CENTER_CENTER,
+            format!("{right} / {}", times.len()),
+            14. * s,
+            TEXT,
+        );
+    }
+    let marked = review.bookmarks.iter().any(|&ms| (ms - now).abs() <= 100.);
+    if tab_at(
+        ui,
+        r(17., 287., 325.),
+        if marked {
+            ritsu_lang::tr("replay.remove_mark")
+        } else {
+            ritsu_lang::tr("replay.add_mark")
+        },
+        marked,
+    )
+    .clicked()
+    {
+        *action = Action::ReplayReview(ToggleBookmark);
+    }
+    for (i, (label, cmd, active)) in [
+        (
+            ritsu_lang::tr("replay.set_a"),
+            SetA,
+            review.loop_a.is_some(),
+        ),
+        (
+            ritsu_lang::tr("replay.set_b"),
+            SetB,
+            review.loop_b.is_some(),
+        ),
+        (ritsu_lang::tr("replay.clear"), ClearLoop, false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if tab_at(ui, r(17. + i as f32 * 110., 336., 105.), label, active).clicked() {
+            *action = Action::ReplayReview(cmd);
+        }
+    }
+    let status = match (review.loop_a, review.loop_b) {
+        (Some(a), Some(b)) => ritsu_lang::fill(
+            "replay.loop",
+            &[
+                ("a", &format!("{:.3}", a / 1000.)),
+                ("b", &format!("{:.3}", b / 1000.)),
+            ],
+        ),
+        (Some(a), None) => {
+            ritsu_lang::fill("replay.loop_b", &[("a", &format!("{:.3}", a / 1000.))])
+        }
+        _ => ritsu_lang::tr("replay.loop_none").into(),
+    };
+    text(
+        ui.painter(),
+        r(17., 375., 325.).center(),
+        Align2::CENTER_CENTER,
+        status,
+        15. * s,
+        TEXT,
+    );
+    text(
+        ui.painter(),
+        r(17., 420., 325.).left_center(),
+        Align2::LEFT_CENTER,
+        ritsu_lang::tr("replay.analysis"),
+        16. * s,
+        TEXT,
+    );
+    let id = Id::new("analysis");
+    let mut opts = ui.data_mut(|d| *d.get_temp_mut_or_default::<Analysis>(id));
+    for (i, (name, enabled)) in [
+        (ritsu_lang::tr("replay.clicks"), &mut opts.clicks),
+        (ritsu_lang::tr("replay.path"), &mut opts.path),
+        (ritsu_lang::tr("replay.points"), &mut opts.frames),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if tab_at(ui, r(17. + i as f32 * 110., 461., 105.), name, *enabled).clicked() {
+            *enabled = !*enabled;
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(id, opts));
+    text(
+        ui.painter(),
+        r(17., 511., 325.).center(),
+        Align2::CENTER_CENTER,
+        ritsu_lang::fill("replay.time", &[("n", &format!("{:.3}", now / 1000.))]),
+        16. * s,
+        TEXT,
+    );
+    if tab_at(ui, r(17., 585., 325.), ritsu_lang::tr("prof.export"), false).clicked() {
+        *action = Action::ExportReplay(None);
+    }
+}
+
+#[test]
+fn jumps_accept_chart_time_and_one_based_objects() {
+    let starts = [1200., 3400.];
+    let jump = |value| jump_target(value, &starts, 90000.);
+    assert_eq!(jump("#2"), Some(3400.));
+    assert_eq!(jump("1:20.25"), Some(80250.));
+    assert_eq!(jump("5"), Some(5000.));
+    for invalid in ["#0", "#3", "NaN", "-5", "1:60", "91"] {
+        assert_eq!(jump(invalid), None);
+    }
+}
 fn layout(screen: Rect) -> (Rect, f32, bool) {
     let s = (screen.height() / 760.)
         .clamp(0.9, 1.6)
@@ -124,9 +382,59 @@ fn layout(screen: Rect) -> (Rect, f32, bool) {
 }
 
 impl Playback {
+    pub fn shortcut(
+        self,
+        input: &egui::InputState,
+        settings: &ritsu_contracts::Settings,
+    ) -> Action {
+        use crate::shortcuts::Command::*;
+        use egui::{Key, PointerButton};
+        let pressed = |cmd: crate::shortcuts::Command| cmd.binding(settings).pressed(input);
+        let once = |cmd: crate::shortcuts::Command| cmd.binding(settings).once(input);
+        if input.key_pressed(Key::Escape) {
+            Action::Back
+        } else if pressed(StepBack) || pressed(Step) {
+            Action::ReplayStep(pressed(Step))
+        } else if once(Toggle) || input.pointer.button_clicked(PointerButton::Middle) {
+            if self.paused {
+                Action::Resume
+            } else {
+                Action::Pause
+            }
+        } else if pressed(Rewind) || pressed(Forward) {
+            let step = if pressed(Rewind) { -5000. } else { 5000. };
+            Action::ReplaySeek(self.position + step * self.rate)
+        } else if pressed(Faster) || pressed(Slower) {
+            let step = if pressed(Faster) { 0.1 } else { -0.1 };
+            Action::ReplaySpeed(self.rate + step)
+        } else if once(Restart) || once(RestartAlt) {
+            Action::ReplaySeek(0.)
+        } else if once(Finish) {
+            Action::ReplaySeek(self.end)
+        } else {
+            Action::None
+        }
+    }
+
     fn draw(self, ctx: &Context, action: &mut Action) {
+        self.draw_at(ctx, action, layout(ctx.screen_rect()));
+    }
+
+    /// Keep the catch line and mania receptors clear even in short windows.
+    pub fn draw_scrolling(self, ctx: &Context, action: &mut Action) {
+        let screen = ctx.screen_rect();
+        let s = (screen.width() / 770.)
+            .min(screen.height() / 500.)
+            .clamp(0.01, 1.6);
+        let panel = Rect::from_center_size(
+            screen.center_bottom() - vec2(0., 46. * s),
+            vec2(740., 80.) * s,
+        );
+        self.draw_at(ctx, action, (panel, s, false));
+    }
+
+    fn draw_at(self, ctx: &Context, action: &mut Action, (panel, s, compact): (Rect, f32, bool)) {
         let id = Id::new("replay-playback");
-        let (panel, s, compact) = layout(ctx.screen_rect());
         let pass = ctx.cumulative_pass_nr();
         let (now, active) = ctx.input(|i| {
             let pointer = &i.pointer;
@@ -157,7 +465,7 @@ impl Playback {
             return;
         }
         Area::new(id)
-            .order(Order::Foreground)
+            .order(Order::Middle)
             .fixed_pos(panel.min)
             .default_size(panel.size())
             .fade_in(false)
@@ -169,6 +477,8 @@ impl Playback {
                     .rect_filled(panel, 10. * s, BACKGROUND.gamma_multiply(0.96));
                 let inner = panel.shrink2(vec2(12., 6.) * s);
                 let timeline = inner.with_max_y(inner.top() + 30. * s);
+                spot::mark(ctx, "replay.bar", panel, Form::Upright);
+                spot::mark(ctx, "replay.timeline", timeline, Form::Upright);
                 let track = timeline.shrink2(vec2(55. * s, 0.));
                 let seek = slider(ui, "seek", track, s, self.position / self.end.max(1.));
                 let position = seek.map_or(self.position, |f| f * self.end);
@@ -190,6 +500,7 @@ impl Playback {
                 } else {
                     row.with_max_x(row.left() + 376. * s)
                 };
+                spot::mark(ctx, "replay.controls", controls, Form::Upright);
                 self.buttons(ui, controls, s, action);
                 let rate = if compact {
                     row.translate(vec2(0., 34. * s))
@@ -204,35 +515,61 @@ impl Playback {
         let seek =
             |delta: f64| Action::ReplaySeek((self.position + delta * 1000.).clamp(0., self.end));
         let (label, toggle) = if self.paused {
-            ("Play", Action::Resume)
+            (ritsu_lang::tr("music.play"), Action::Resume)
         } else {
-            ("Pause", Action::Pause)
+            (ritsu_lang::tr("music.pause"), Action::Pause)
         };
         let mut left = row.left();
         for (i, (width, title, hint, command)) in [
             (
                 72.,
-                "Restart",
-                &format!(
-                    "Restart ({})",
-                    crate::shortcuts::Command::Restart.active(ui.ctx()).label()
+                ritsu_lang::tr("replay.restart"),
+                &ritsu_lang::fill(
+                    "replay.restart_key",
+                    &[(
+                        "key",
+                        &crate::shortcuts::Command::Restart.active(ui.ctx()).label(),
+                    )],
                 ) as &str,
                 Action::ReplaySeek(0.),
             ),
-            (48., "-10s", "Back 10 seconds", seek(-10.)),
-            (44., "-1s", "Back 1 second", seek(-1.)),
+            (
+                48.,
+                "-10s",
+                &ritsu_lang::count("replay.back", 10),
+                seek(-10.),
+            ),
+            (44., "-1s", &ritsu_lang::count("replay.back", 1), seek(-1.)),
             (
                 68.,
                 label,
-                &format!(
-                    "Play or pause ({})",
-                    crate::shortcuts::Command::Toggle.active(ui.ctx()).label()
+                &ritsu_lang::fill(
+                    "replay.toggle",
+                    &[(
+                        "key",
+                        &crate::shortcuts::Command::Toggle.active(ui.ctx()).label(),
+                    )],
                 ),
                 toggle,
             ),
-            (44., "+1s", "Forward 1 second", seek(1.)),
-            (48., "+10s", "Forward 10 seconds", seek(10.)),
-            (52., "Exit", "Exit replay (Esc)", Action::Back),
+            (
+                44.,
+                "+1s",
+                &ritsu_lang::count("replay.forward", 1),
+                seek(1.),
+            ),
+            (
+                48.,
+                "+10s",
+                &ritsu_lang::count("replay.forward", 10),
+                seek(10.),
+            ),
+            (
+                52.,
+                ritsu_lang::tr("leave.exit"),
+                ritsu_lang::tr("replay.exit"),
+                Action::Back,
+            ),
         ]
         .into_iter()
         .enumerate()
@@ -270,7 +607,7 @@ impl Playback {
             ui.painter(),
             row.left_center(),
             Align2::LEFT_CENTER,
-            "Speed",
+            ritsu_lang::tr("select.speed"),
             13. * s,
             TEXT,
         );
@@ -285,7 +622,7 @@ impl Playback {
         let response = ui
             .interact(reset, ui.id().with("reset-speed"), Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text("Reset speed to 1.00×");
+            .on_hover_text(ritsu_lang::tr("replay.reset_speed"));
         if response.clicked() {
             rate = 1.;
         }

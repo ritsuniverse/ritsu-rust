@@ -252,3 +252,14 @@ mod tests {
         }
     }
 }
+
+#[test]
+fn fragmented_library_audio() {
+    let Some(file) = std::env::var_os("RITSU_TEST_FRAGMENTED_MP4") else {
+        return;
+    };
+    let samples = decode(Path::new(&file), 60_000_000).unwrap();
+    let seconds = samples.total_duration().unwrap().as_secs_f64();
+    eprintln!("Decoded {seconds:.2} seconds");
+    assert!((186.0..190.0).contains(&seconds));
+}

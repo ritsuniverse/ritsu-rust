@@ -9,10 +9,17 @@ use rosu_map::{
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+use ritsu_contracts::visual_mods::Projection;
 mod active;
+pub mod catch;
+mod flick;
 mod health;
+pub mod mania;
 mod score;
 mod stack;
+pub mod taiko;
+mod transform;
+use profiles::PlayConfig;
 mod visible;
 use rosu_map::section::hit_objects::hit_samples::{
     HitSampleDefaultName, HitSampleInfo, HitSampleInfoName,
@@ -57,7 +64,22 @@ fn samples(items: &[HitSampleInfo]) -> Vec<Sample> {
         })
         .collect()
 }
+mod breaks;
+mod pulse;
+mod review;
+pub use breaks::Breaks;
 pub struct Chart {
+    pub skips: Breaks,
+    pub sound_banks: Vec<(f64, String)>,
+    pub beats: Vec<(f64, f64)>,
+    kiai: Vec<(f64, f64)>,
+    pub config: PlayConfig,
+    legacy_lock: bool,
+    legacy_judgement: bool,
+    always_tail: bool,
+    pub da_multiplier: f64,
+    pub mods: u32,
+    pub preview_ms: f64,
     pub drain: health::Drain,
     pub samples: Vec<Vec<Vec<Sample>>>,
     pub info: MapInfo,
@@ -75,6 +97,10 @@ pub struct Chart {
 }
 
 impl Chart {
+    /// At a time of the song. None without usable timing.
+    pub fn beat(&self, ms: f64) -> Option<ritsu_contracts::home::Beat> {
+        pulse::beat_at(&self.beats, &self.kiai, ms)
+    }
     pub fn windows(&self) -> [f64; 3] {
         [
             (80. - 6. * self.od).floor() - 0.5,
@@ -148,13 +174,28 @@ impl Chart {
         Self::load_with_mods(file, media, 0)
     }
 
-    /// Practice uses the source chart's identity. Only difficulty and geometry change.
+    /// Mods keep the source identity and all timestamps in chart milliseconds.
     pub fn load_with_mods(
         file: &Path,
         media: Option<(PathBuf, Option<PathBuf>)>,
         mods: u32,
     ) -> Result<Self, String> {
-        Self::parse_with_mods(file, &Self::read(file)?, media, mods)
+        Self::load_with_config(file, media, &PlayConfig::standard(mods))
+    }
+
+    pub fn load_with_config(
+        file: &Path,
+        media: Option<(PathBuf, Option<PathBuf>)>,
+        config: &PlayConfig,
+    ) -> Result<Self, String> {
+        Self::parse_with_config(file, &Self::read(file)?, media, config)
+    }
+
+    /// A beatmap that is not a file. It has no music and no background.
+    pub fn from_text(text: &str) -> Result<Self, String> {
+        let media = Some((PathBuf::new(), None));
+        let config = PlayConfig::standard(0);
+        Self::parse_with_config(Path::new(""), text.as_bytes(), media, &config)
     }
 
     #[cfg(test)]
@@ -166,29 +207,49 @@ impl Chart {
         Self::parse_with_mods(file, bytes, media, 0)
     }
 
+    #[cfg(test)]
     fn parse_with_mods(
         file: &Path,
         bytes: &[u8],
         media: Option<(PathBuf, Option<PathBuf>)>,
         mods: u32,
     ) -> Result<Self, String> {
-        const EASY: u32 = 2;
-        const HARD_ROCK: u32 = 16;
-        let (stat_factor, size_factor) = match mods {
-            0 => (1., 1.),
-            EASY => (0.5, 0.5),
-            HARD_ROCK => (1.4, 1.3),
-            _ => return Err("Choose Easy, Hard Rock or no practice mod".into()),
+        Self::parse_with_config(file, bytes, media, &PlayConfig::standard(mods))
+    }
+
+    fn parse_with_config(
+        file: &Path,
+        bytes: &[u8],
+        media: Option<(PathBuf, Option<PathBuf>)>,
+        config: &PlayConfig,
+    ) -> Result<Self, String> {
+        config.validate()?;
+        let mods = config.mods;
+        let (stat_factor, size_factor) = match mods & (mods::EZ | mods::HR) {
+            mods::EZ => (0.5, 0.5),
+            mods::HR => (1.4, 1.3),
+            _ => (1., 1.),
         };
         let id = blake3::hash(bytes).to_hex().to_string();
         let mut map = Beatmap::from_bytes(bytes).map_err(|e| e.to_string())?;
+        let da_multiplier = transform::difficulty(&mut map, config);
         map.circle_size *= size_factor;
         map.approach_rate *= stat_factor;
         map.overall_difficulty *= stat_factor;
         map.hp_drain_rate *= stat_factor;
         // Transform absolute positions once. Slider drawing and judgement share
         // the same sampler, and stacking offsets follow the reflection.
-        let position = |x: f32, y: f32| [x, if mods == HARD_ROCK { 384. - y } else { y }];
+        let reflection = config
+            .active("MR")
+            .then(|| config.value("MR", "Reflection") as u8);
+        let horizontal = matches!(reflection, Some(0 | 2));
+        let vertical = (mods & mods::HR != 0) ^ matches!(reflection, Some(1 | 2));
+        let position = |x: f32, y: f32| {
+            [
+                if horizontal { 512. - x } else { x },
+                if vertical { 384. - y } else { y },
+            ]
+        };
         if map.mode != GameMode::Osu || map.hit_objects.is_empty() || map.hit_objects.len() > 50000
         {
             return Err("Expected a standard difficulty (1–50,000 objects)".into());
@@ -215,12 +276,13 @@ impl Chart {
         let mut sound_masks = vec![];
         let mut combo = 0usize;
         let mut number = 0;
+        let mut combo_start = 0.;
         let mut after_spinner = true;
         let mut checks = vec![];
         let mut gains = vec![];
         let mut duration: f64 = 0.;
         let mut budget = 2_000_000usize;
-        for mut h in map.hit_objects {
+        for h in &mut map.hit_objects {
             let start = h.start_time;
             // LegacyRulesetExtensions.GetPrecisionAdjustedBeatLength rounds the
             // inherited beat length to single precision before division. Without
@@ -238,6 +300,11 @@ impl Chart {
                 slider.velocity = 100. * map.slider_multiplier
                     / (beat * (f64::from(multiplier.clamp(10., 1000.)) / 100.));
             }
+        }
+        let radius = (54.4 - 4.48 * map.circle_size.clamp(0., 10.)) * 1.00041;
+        transform::convert(&mut map, config, radius)?;
+        for mut h in map.hit_objects {
+            let start = h.start_time;
             let end = h.end_time();
             if !(0.0..=14_400_000.).contains(&start) || !(start..=14_400_000.).contains(&end) {
                 return Err("Invalid object time".into());
@@ -253,6 +320,7 @@ impl Chart {
             let is_spinner = matches!(h.kind, HitObjectKind::Spinner(_));
             if !is_spinner && (after_spinner || new_combo) {
                 number = 0;
+                combo_start = start;
                 combo += 1 + skip.max(0) as usize
             }
             number += 1;
@@ -263,6 +331,10 @@ impl Chart {
                 HitObjectKind::Spinner(_) => ([256., 192.], Kind::Spinner),
                 HitObjectKind::Slider(mut s) => {
                     let spans = s.span_count();
+                    let reversed = config.active("RSL") && spans == 1;
+                    if reversed {
+                        s.node_samples.reverse();
+                    }
                     if let Some(head) = s.node_samples.first() {
                         sounds[0] = samples(head)
                     }
@@ -295,7 +367,7 @@ impl Chart {
                         return Err("Invalid slider".into());
                     }
                     let at = |p| {
-                        let v = curve.position_at(p);
+                        let v = curve.position_at(if reversed { 1. - p } else { p });
                         position(v.x + s.pos.x, v.y + s.pos.y)
                     };
                     let n = ((len / 3.).ceil() as usize).clamp(2, 2048);
@@ -350,7 +422,7 @@ impl Chart {
                         }
                     }
                     (
-                        position(s.pos.x, s.pos.y),
+                        at(0.),
                         Kind::Slider {
                             path,
                             repeats: spans as u32,
@@ -361,6 +433,14 @@ impl Chart {
                 _ => return Err("Unsupported object".into()),
             };
             objects.push(Object {
+                index: objects.len(),
+                combo_start: if config.active("FR") && !is_spinner {
+                    combo_start
+                } else {
+                    start
+                },
+                decoy: None,
+                flick: None,
                 pos,
                 start,
                 end,
@@ -369,26 +449,36 @@ impl Chart {
                 // OsuHitObject.UpdateComboInformation increments before the
                 // first non-spinner. Both the map palette and skin use this index.
                 combo_index: combo,
-                map_colour: (!map.custom_combo_colors.is_empty()).then(|| {
-                    let [r, g, b, _] =
-                        map.custom_combo_colors[combo % map.custom_combo_colors.len()].0;
-                    [r, g, b]
-                }),
+                map_colour: if config.active("SY") {
+                    Some(transform::beat_colour(&map.control_points, start))
+                } else {
+                    (!map.custom_combo_colors.is_empty()).then(|| {
+                        let [r, g, b, _] =
+                            map.custom_combo_colors[combo % map.custom_combo_colors.len()].0;
+                        [r, g, b]
+                    })
+                },
             });
             checks.push(points);
             gains.push(ticks);
             sound_masks.push(sounds);
         }
-        let ar = map.approach_rate.clamp(0., 10.) as f64;
-        let radius = (54.4 - 4.48 * map.circle_size.clamp(0., 10.)) * 1.00041;
+        let ar =
+            map.approach_rate.clamp(0., 10.) as f64 * if config.active("HFR") { 0.5 } else { 1. };
+        transform::reposition(&mut objects, &mut checks, &map.control_points, config);
         let preempt = (1200. - (ar - 5.) * if ar > 5. { 150. } else { 120. }).trunc();
-        if map.format_version >= 6 {
+        // C# generates the square pattern after stacking.
+        if map.format_version >= 6 && !(config.transformation_version >= 2 && config.active("CG")) {
             stack::apply(
                 &mut objects,
                 &mut checks,
                 preempt * map.stack_leniency as f64,
                 radius,
             )
+        }
+        transform::decoys(&mut objects, &map.control_points, config);
+        if config.active("DFK") {
+            flick::assign(&mut objects, &map.control_points, radius);
         }
         let info = MapInfo {
             catalogue: Default::default(),
@@ -403,6 +493,10 @@ impl Chart {
             count: objects.len(),
             best: 0,
         };
+        let skips = Breaks::new(
+            map.breaks.iter().map(|b| (b.start_time, b.end_time)),
+            objects.iter().map(|o| (o.start, o.end)),
+        );
         let drain = health::Drain::new(
             &objects,
             gains,
@@ -414,7 +508,34 @@ impl Chart {
                 .collect(),
         );
         Ok(Self {
+            skips,
+            mods,
+            sound_banks: map
+                .control_points
+                .sample_points
+                .iter()
+                .map(|p| (p.time, format!("{:?}", p.sample_bank).to_lowercase()))
+                .collect(),
+            beats: map
+                .control_points
+                .timing_points
+                .iter()
+                .map(|p| (p.time, p.beat_len))
+                .collect(),
+            kiai: pulse::sections(
+                map.control_points
+                    .effect_points
+                    .iter()
+                    .map(|p| (p.time, p.kiai)),
+            ),
+            config: config.clone(),
+            legacy_lock: config.active("CL") && config.value("CL", "classic_note_lock") > 0.,
+            legacy_judgement: config.active("CL")
+                && config.value("CL", "no_slider_head_accuracy") > 0.,
+            always_tail: config.active("CL") && config.value("CL", "always_play_tail_sample") > 0.,
+            da_multiplier,
             drain,
+            preview_ms: map.preview_time as f64,
             audio_file: map.audio_file,
             background_file: map.background_file,
             audio,
@@ -422,7 +543,10 @@ impl Chart {
             id,
             info,
             objects,
-            maximum: score::Maximum::from_checks(&checks),
+            maximum: score::Maximum::for_chart(
+                &checks,
+                config.active("CL") && config.value("CL", "no_slider_head_accuracy") > 0.,
+            ),
             checks,
             radius,
             samples: sound_masks,
@@ -440,20 +564,28 @@ pub struct Frame {
 }
 #[derive(Default)]
 struct State {
+    decoy_hit: bool,
+    flick_rejected_at: Option<f64>,
+    classic_hits: usize,
     head: bool,
     done: bool,
     next: usize,
     held_at_head: u8,
     tail_sound: bool,
+    lost_tail: bool,
     tracking: bool,
     spins: Spins,
     angle: f32,
     rpm: f32,
     bonus: u32,
 }
+#[path = "automation.rs"]
+mod auto_input;
+mod challenge_rules;
 pub type AuditRow = (usize, usize, f64, u32, f64, u64);
 #[derive(Default)]
 pub struct Game {
+    pub sound_presses: Vec<f64>,
     /// (object, nested index, judgement time, value, health, running score)
     pub audit: Option<Vec<AuditRow>>,
     pub health: health::Health,
@@ -472,31 +604,35 @@ pub struct Game {
     pub tracking: bool,
     pub sounds: Vec<(usize, usize)>,
     active: active::Active,
+    flick_history: flick::History,
     started: bool,
     states: Vec<State>,
     visible: visible::Visible,
     score: Score,
+    challenges: challenge_rules::Rules,
+    automation: auto_input::Automation,
+    failure_mods: u32,
     pub trace: Vec<(usize, u32)>,
     pub nested: Vec<(usize, u32, u32)>,
 }
 fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
-pub fn slider_position(o: &Object, time: f64) -> [f32; 2] {
-    let Kind::Slider { path, repeats, .. } = &o.kind else {
-        return o.pos;
-    };
-    let traversal = ((time - o.start) / (o.end - o.start)).clamp(0., 1.) * *repeats as f64;
-    let pct = 1. - (traversal % 2. - 1.).abs();
-    let n = pct * (path.len() - 1) as f64;
-    let a = path[n as usize];
-    let b = path[n.ceil() as usize];
-    [
-        a[0] + (b[0] - a[0]) * n.fract() as f32,
-        a[1] + (b[1] - a[1]) * n.fract() as f32,
-    ]
+pub use ritsu_contracts::visual_mods::slider_position;
+impl Chart {
+    fn field_frame(&self, mut f: Frame) -> Frame {
+        if let Some(roll) = ritsu_contracts::visual_mods::Roll::at(&self.config, f.ms) {
+            f.pos = roll.map(f.pos, true);
+        }
+        f
+    }
+    fn project(&self, o: &Object, f: Frame) -> Projection {
+        Projection::at(&self.config, o, f.ms, self.preempt, f.pos)
+    }
 }
-fn follow(s: &mut State, o: &Object, radius: f32, f: Frame) {
+fn follow(s: &mut State, o: &Object, c: &Chart, f: Frame) {
+    let projection = c.project(o, f);
+    let radius = c.radius * projection.scale;
     let held = if s.held_at_head == 0 {
         f.keys != 0
     } else {
@@ -506,9 +642,18 @@ fn follow(s: &mut State, o: &Object, radius: f32, f: Frame) {
         s.held_at_head = 0
     }
     let reach = if s.tracking { radius * 2.4 } else { radius };
-    s.tracking = held && distance(slider_position(o, f.ms), f.pos) <= reach;
+    s.tracking = held && distance(projection.point(slider_position(o, f.ms)), f.pos) <= reach;
 }
 impl Game {
+    pub fn take_combo_break(&mut self, first: bool) -> bool {
+        self.score.take_break(first)
+    }
+    pub fn clear_sounds(&mut self) {
+        self.sounds.clear();
+        self.sound_presses.clear();
+        self.take_combo_break(false);
+    }
+
     /// Allocate the simulation on the loading thread without consuming frame zero.
     pub fn prepared(c: &Chart) -> Self {
         let mut game = Self::default();
@@ -518,7 +663,17 @@ impl Game {
     fn initialize(&mut self, c: &Chart) {
         self.result_timing.reserve(c.objects.len());
         self.states.resize_with(c.objects.len(), State::default);
-        self.score = Score::new(c.maximum);
+        self.score = Score::new(c.maximum, c.config.multiplier() * c.da_multiplier);
+        self.challenges = challenge_rules::Rules::new(c);
+        self.automation = auto_input::Automation::new(c);
+        // Cinema keeps playing through zero health without changing the score multiplier.
+        self.failure_mods = if c.config.active("CN") {
+            c.mods | mods::NF
+        } else if c.config.active("TP") {
+            c.mods | mods::SD
+        } else {
+            c.mods
+        };
         self.active = active::Active::new(
             c.objects.len(),
             std::env::var_os("RITSU_DISABLE_ACTIVE_OBJECTS").is_none(),
@@ -530,7 +685,10 @@ impl Game {
         if (self.health.failed && !self.allow_failure_playback) || f.ms < self.input.ms {
             return;
         }
-        let changed = f.keys != self.input.keys || f.pos != self.input.pos;
+        if self.states.is_empty() {
+            self.initialize(c);
+        }
+        let changed = self.automation.changed(self.input, f);
         let mut next = self.input.ms.floor() + 1.;
         while next < f.ms {
             self.process(
@@ -550,12 +708,22 @@ impl Game {
         }
     }
     fn process(&mut self, c: &Chart, f: Frame) {
-        if self.states.is_empty() {
-            self.initialize(c);
-        }
         self.started = true;
         self.health.advance(&c.drain, self.input.ms, f.ms);
-        let press = f.keys & !self.input.keys;
+        let raw = self.automation.apply(c, &self.active, &self.states, f);
+        if c.config.active("DFK") {
+            self.flick_history.record(raw);
+        }
+        let (previous_input, f) = self.challenges.filter(c, self.input, raw);
+        let f = c.field_frame(f);
+        let previous_input = c.field_frame(previous_input);
+        let press = f.keys & !previous_input.keys;
+        if press != 0 && c.config.active("HS") {
+            self.sound_presses
+                .extend(std::iter::repeat_n(f.ms, press.count_ones() as usize));
+        }
+        let legacy_lock = c.legacy_lock;
+        let legacy_judgement = c.legacy_judgement;
         // StartTimeOrderedHitPolicy applies to circle and slider heads, never ticks or spinners.
         let target = if press == 0 {
             None
@@ -570,8 +738,26 @@ impl Game {
                 if self.states[i].head || matches!(o.kind, Kind::Spinner) {
                     continue;
                 }
-                if (f.ms - o.start).abs() <= 400. && distance(f.pos, o.pos) <= c.radius {
-                    if !blocking.is_some_and(|t| t < o.start && t > f.ms) {
+                let projection = c.project(o, f);
+                if (f.ms - o.start).abs() <= 400.
+                    && distance(f.pos, projection.point(o.pos)) <= c.radius * projection.scale
+                {
+                    let locked = if legacy_lock {
+                        self.active
+                            .indices(c.objects.len())
+                            .take_while(|&j| j < i)
+                            .any(|j| !self.states[j].done && c.objects[j].end + 3. < o.start)
+                    } else {
+                        blocking.is_some_and(|t| t < o.start && t > f.ms)
+                    };
+                    if !locked {
+                        if let Some(arrow) = o.flick {
+                            if !self.flick_history.accepts(c, f, arrow.direction) {
+                                self.states[i].flick_rejected_at = Some(f.ms);
+                                self.visible.invalidate();
+                                break;
+                            }
+                        }
                         target = Some(i)
                     }
                     break;
@@ -585,9 +771,43 @@ impl Game {
             }
             target
         };
-        let force_before = target.map_or(f64::NEG_INFINITY, |i| c.objects[i].start);
+        if press != 0 && target.is_none() && c.config.active("DCY") {
+            let window = c.windows()[2];
+            for i in self.active.indices(c.objects.len()) {
+                let o = &c.objects[i];
+                if o.start > f.ms + window {
+                    break;
+                }
+                if let Some(pos) = o.decoy {
+                    if !self.states[i].done
+                        && !self.states[i].decoy_hit
+                        && (f.ms - o.start).abs() <= window
+                        && distance(f.pos, pos) <= c.radius
+                    {
+                        self.states[i].decoy_hit = true;
+                        self.visible.invalidate();
+                        self.health.head(&c.drain, 0, false, false);
+                        self.health.check_mods(self.failure_mods, 0, 300);
+                        self.score.decoy_miss(&mut self.stats);
+                        self.health.failed |= self.challenges.failed(&self.stats, c.maximum.points);
+                        let feedback = (pos, 0, f.ms);
+                        self.last = Some(feedback);
+                        self.hits.push(feedback);
+                        break;
+                    }
+                }
+            }
+        }
+        let force_before = target
+            .filter(|_| !legacy_lock)
+            .map_or(f64::NEG_INFINITY, |i| c.objects[i].start);
         let [great, ok, win] = c.windows();
-        self.hits.retain(|h| f.ms - h.2 < 600.);
+        let history = if c.config.active("BU") {
+            ritsu_contracts::visual_mods::bubble_duration(c.preempt)
+        } else {
+            600.
+        };
+        self.hits.retain(|h| f.ms - h.2 < history);
         self.spinner_progress = 0.;
         self.tracking = false;
         let mut slot = 0;
@@ -615,10 +835,19 @@ impl Game {
                 let (required, cap) = spins(c.od, o.end - o.start);
                 let dt = (f.ms - self.input.ms).max(0.) as f32;
                 let mut delta_angle = 0.;
-                if f.keys != 0 && f.ms < o.end && self.input.ms >= o.start {
-                    let angle = |p: [f32; 2]| (p[1] - 192.).atan2(p[0] - 256.);
-                    let d = angle(f.pos) - angle(self.input.pos);
-                    delta_angle = d.sin().atan2(d.cos());
+                let auto = c.mods & mods::SO != 0;
+                if auto || (f.keys != 0 && f.ms < o.end && self.input.ms >= o.start) {
+                    delta_angle = if auto {
+                        // Map time already includes playback rate. Derive the target
+                        // angle from absolute progress to avoid accumulating drift.
+                        let duration = (o.end - o.start).max(f64::EPSILON);
+                        let progress = ((f.ms - o.start) / duration).clamp(0., 1.);
+                        (progress * 1.01 * required as f64 * std::f64::consts::TAU) as f32 - s.angle
+                    } else {
+                        let angle = |p: [f32; 2]| (p[1] - 192.).atan2(p[0] - 256.);
+                        let d = angle(f.pos) - angle(previous_input.pos);
+                        d.sin().atan2(d.cos())
+                    };
                     s.angle += delta_angle;
                     s.spins.advance(delta_angle.to_degrees());
                     let bonus = s.spins.bonus(required, cap);
@@ -675,7 +904,28 @@ impl Game {
             if s.done {
                 slot = self.active.remove(previous, i);
             }
-            if let Some(value) = result {
+            let legacy_slider = legacy_judgement
+                && matches!(o.kind, Kind::Slider { .. })
+                && !c.checks[i].is_empty();
+            if let Some(value) = result.filter(|_| legacy_slider) {
+                self.visible.invalidate();
+                s.classic_hits = usize::from(value > 0);
+                let tick = if value > 0 { 30 } else { 0 };
+                self.score.apply(&mut self.stats, tick, 30);
+                self.health.head(
+                    &c.drain,
+                    if value > 0 { 300 } else { 0 },
+                    o.number == 1,
+                    false,
+                );
+                self.health.check_mods(self.failure_mods, tick, 30);
+                if value > 0 {
+                    self.sounds.push((i, 0));
+                }
+                if let Some(log) = &mut self.audit {
+                    log.push((i, 0, f.ms, tick, self.health.value, self.stats.score));
+                }
+            } else if let Some(value) = result {
                 self.visible.invalidate();
                 self.health.head(
                     &c.drain,
@@ -683,12 +933,14 @@ impl Game {
                     o.number == 1,
                     last && !matches!(o.kind, Kind::Slider { .. }),
                 );
+                self.health.check_mods(self.failure_mods, value, 300);
                 self.trace.push((i, value));
                 self.score.apply(&mut self.stats, value, 300);
+                self.health.failed |= self.challenges.failed(&self.stats, c.maximum.points);
                 if let Some(log) = &mut self.audit {
                     log.push((i, 0, f.ms, value, self.health.value, self.stats.score))
                 }
-                let feedback = (o.pos, value, f.ms);
+                let feedback = (c.project(o, f).point(o.pos), value, f.ms);
                 self.last = Some(feedback);
                 self.hits.push(feedback);
                 if value > 0 {
@@ -704,45 +956,67 @@ impl Game {
             let checks = &c.checks[i];
             // SliderInputManager.PostProcessHeadJudgement checks the whole
             // skipped path before granting any ticks on a late press.
+            let projection = c.project(o, f);
             let catch_up = if result.is_some_and(|v| v > 0)
                 && f.ms > o.start
-                && distance(slider_position(o, f.ms), f.pos) <= c.radius * 2.4
+                && distance(projection.point(slider_position(o, f.ms)), f.pos)
+                    <= c.radius * projection.scale * 2.4
             {
                 Some(
                     checks
                         .iter()
                         .take_while(|(t, _)| *t <= f.ms)
-                        .all(|(_, pos)| distance(*pos, f.pos) <= c.radius * 2.4),
+                        .all(|(_, pos)| {
+                            distance(projection.point(*pos), f.pos)
+                                <= c.radius * projection.scale * 2.4
+                        }),
                 )
             } else {
                 None
             };
-            while let Some(&(time, pos)) = checks.get(s.next) {
-                let tail = s.next + 1 == checks.len();
+            // Strict Tracking judges the tail immediately when tracking is lost,
+            // even if there are intermediate ticks still to play.
+            let mut force_tail = false;
+            if self.challenges.strict
+                && s.tracking
+                && !s.lost_tail
+                && f.ms >= o.start
+                && s.next < checks.len()
+            {
+                follow(s, o, c, f);
+                force_tail = !s.tracking;
+            }
+            while s.next < checks.len() {
+                let index = if force_tail { checks.len() - 1 } else { s.next };
+                let (time, pos) = checks[index];
+                let tail = index + 1 == checks.len();
+                if tail && s.lost_tail {
+                    break;
+                }
                 let open = if tail {
                     (time - 36.).max(o.start)
                 } else {
                     time
                 };
-                if open > f.ms {
+                if !force_tail && open > f.ms {
                     break;
                 }
                 // Probe the start of tail leniency even if a long frame spans a release.
-                if self.input.ms < open && open < f.ms {
+                if !force_tail && self.input.ms < open && open < f.ms {
                     follow(
                         s,
                         o,
-                        c.radius,
+                        c,
                         Frame {
                             ms: open,
-                            ..self.input
+                            ..previous_input
                         },
                     );
                 } else {
-                    follow(s, o, c.radius, f)
+                    follow(s, o, c, f)
                 }
-                if !s.tracking && tail && f.ms < time {
-                    follow(s, o, c.radius, f);
+                if !force_tail && !s.tracking && tail && f.ms < time {
+                    follow(s, o, c, f);
                     if !s.tracking {
                         break;
                     }
@@ -750,17 +1024,57 @@ impl Game {
                 let max = if tail { 150 } else { 30 };
                 let tracked = catch_up.filter(|_| time <= f.ms).unwrap_or(s.tracking);
                 if catch_up == Some(false) {
-                    s.tracking = distance(slider_position(o, f.ms), f.pos) <= c.radius
+                    s.tracking = distance(projection.point(slider_position(o, f.ms)), f.pos)
+                        <= c.radius * projection.scale
                 }
-                let value = if tracked { max } else { 0 };
-                self.score.apply(&mut self.stats, value, max);
+                let value = if tracked && !force_tail { max } else { 0 };
+                if c.config.active("BU") && value > 0 && (!legacy_slider || !tail) {
+                    self.hits.push((projection.point(pos), value, f.ms));
+                }
+                if legacy_slider && value > 0 {
+                    s.classic_hits += 1;
+                }
+                if legacy_slider && tail {
+                    let total = checks.len() + 1;
+                    let grade = if s.classic_hits == total {
+                        300
+                    } else if s.classic_hits == 0 {
+                        0
+                    } else if s.classic_hits * 2 >= total {
+                        100
+                    } else {
+                        50
+                    };
+                    if value == 0 {
+                        self.stats.tail_misses += 1;
+                    } else {
+                        self.stats.tail_hits += 1;
+                    }
+                    self.score.apply(&mut self.stats, grade, 300);
+                    self.trace.push((i, grade));
+                    self.health.check_mods(self.failure_mods, grade, 300);
+                    let feedback = (pos, grade, f.ms);
+                    self.last = Some(feedback);
+                    self.hits.push(feedback);
+                } else {
+                    self.score.apply(&mut self.stats, value, max);
+                }
                 self.health
-                    .tick(&c.drain, c.drain.gains[i][s.next], value != 0);
+                    .tick(&c.drain, c.drain.gains[i][index], value != 0);
+                // Strict tails are LargeTickMiss for Sudden Death.
+                let failure_max = if tail && self.challenges.strict && value == 0 {
+                    30
+                } else {
+                    max
+                };
+                self.health
+                    .check_mods(self.failure_mods, value, failure_max);
+                self.health.failed |= self.challenges.failed(&self.stats, c.maximum.points);
                 self.nested.push((i, max, value));
                 if let Some(log) = &mut self.audit {
                     log.push((
                         i,
-                        s.next + 1,
+                        index + 1,
                         f.ms,
                         value,
                         self.health.value,
@@ -775,10 +1089,15 @@ impl Game {
                     } else {
                         self.sounds.push((i, s.next + 1))
                     }
-                } else {
+                } else if !legacy_slider || !tail {
                     self.hits.push((pos, 0, f.ms))
                 }
-                s.next += 1;
+                if force_tail {
+                    s.lost_tail = true;
+                    force_tail = false;
+                } else {
+                    s.next += 1;
+                }
                 self.visible.invalidate();
                 if self.health.failed && !self.allow_failure_playback {
                     break;
@@ -787,9 +1106,9 @@ impl Game {
             if self.health.failed && !self.allow_failure_playback {
                 break;
             }
-            follow(s, o, c.radius, f);
+            follow(s, o, c, f);
             if f.ms >= o.end {
-                if s.tail_sound {
+                if s.tail_sound || c.always_tail {
                     self.sounds.push((i, checks.len()))
                 }
                 if last
@@ -815,7 +1134,7 @@ impl Game {
             }
         }
         self.active.advance(&self.states);
-        self.input = f;
+        self.input = raw;
     }
 }
 
@@ -837,7 +1156,12 @@ mod practice_tests {
         let ez = turns(2).unwrap();
         let hr = turns(16).unwrap();
         assert!(turns(2 | 16).is_err());
-        assert!(turns(64).is_err());
+        assert!(turns(mods::HT | mods::DT).is_err());
+        let fast = turns(mods::HD | mods::DT | mods::HR).unwrap();
+        assert_eq!(fast.id, hr.id);
+        assert_eq!(fast.objects[4].pos, hr.objects[4].pos);
+        assert_eq!(fast.objects[4].start, hr.objects[4].start);
+        assert_eq!(fast.windows(), hr.windows());
         assert_eq!(nm.id, ez.id);
         assert_eq!(nm.id, hr.id);
         assert!(ez.radius > nm.radius && nm.radius > hr.radius);
@@ -845,6 +1169,45 @@ mod practice_tests {
         assert_eq!((ez.windows()[0], hr.windows()[0]), (64.5, 37.5));
         assert_eq!(ez.objects[4].pos, [256., 96.]);
         assert_eq!(hr.objects[4].pos, [256., 288.]);
+    }
+
+    #[test]
+    fn modded_judgements_and_replays_use_map_time() {
+        let run = |bits, offset| {
+            let chart = turns(bits).unwrap();
+            let first = &chart.objects[0];
+            let mut game = Game::prepared(&chart);
+            game.step(
+                &chart,
+                Frame {
+                    ms: first.start + offset,
+                    pos: first.pos,
+                    keys: 1,
+                },
+            );
+            game
+        };
+        let normal = run(0, 0.);
+        assert!(normal.stats.score > 0);
+        for bits in [
+            mods::NF,
+            mods::HT,
+            mods::DT | mods::HD,
+            mods::NC | mods::HR,
+            mods::PF,
+        ] {
+            let live = run(bits, 0.);
+            let replay = run(bits, 0.);
+            assert_eq!(live.stats, replay.stats);
+            assert!(!live.health.failed);
+            assert_eq!(
+                live.stats.score,
+                (normal.stats.score as f64 * mods::multiplier(bits)).round_ties_even() as u64
+            );
+        }
+        assert!(run(mods::PF, 80.).health.failed);
+        assert!(!run(mods::SD, 80.).health.failed);
+        assert!(run(mods::SD, 250.).health.failed);
     }
 
     #[test]

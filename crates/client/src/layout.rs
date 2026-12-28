@@ -1,6 +1,7 @@
 //! Read-only projection of RitsuInterfaceSet, RitsuInterfaceVersion and SkinLayoutInfo.
 //! Keep original bytes, including other screens, unsupported components and future formats.
 use crate::SkinArchive;
+use ritsu_contracts::run::Element;
 use serde_json::Value;
 use std::fmt::Write;
 use std::io::Read;
@@ -38,10 +39,43 @@ pub enum HudKind {
     Timing,
     Judgments,
     Replay,
+    Board,
+    Mods,
+    Pp,
+    PpTable,
+    UnstableRate,
+    Stars,
+    Bpm,
+    Clicks,
+    Pace,
     Unknown,
 }
 
 impl HudKind {
+    /// What the player shows or hides. The label of a replay has no choice.
+    pub(crate) fn element(self) -> Option<Element> {
+        Some(match self {
+            Self::Health => Element::Health,
+            Self::Score => Element::Score,
+            Self::Accuracy => Element::Accuracy,
+            Self::Progress => Element::Progress,
+            Self::Combo => Element::Combo,
+            Self::Rank => Element::Grade,
+            Self::Keys => Element::Keys,
+            Self::Timing => Element::Timing,
+            Self::Judgments => Element::Judgements,
+            Self::Board => Element::Board,
+            Self::Mods => Element::Mods,
+            Self::Pp => Element::Pp,
+            Self::PpTable => Element::PpTable,
+            Self::UnstableRate => Element::UnstableRate,
+            Self::Stars => Element::Stars,
+            Self::Bpm => Element::Bpm,
+            Self::Clicks => Element::Clicks,
+            Self::Pace => Element::Pace,
+            Self::Replay | Self::Unknown => return None,
+        })
+    }
     pub fn id(self) -> &'static str {
         match self {
             Self::Health => "hud.health",
@@ -54,6 +88,15 @@ impl HudKind {
             Self::Timing => "hud.timing",
             Self::Judgments => "hud.judgments",
             Self::Replay => "hud.replay",
+            Self::Board => "hud.board",
+            Self::Mods => "hud.mods",
+            Self::Pp => "hud.pp",
+            Self::PpTable => "hud.pp_table",
+            Self::UnstableRate => "hud.unstable_rate",
+            Self::Stars => "hud.stars",
+            Self::Bpm => "hud.bpm",
+            Self::Clicks => "hud.clicks",
+            Self::Pace => "hud.pace",
             Self::Unknown => "hud.unknown",
         }
     }

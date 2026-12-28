@@ -1,230 +1,288 @@
-//! Shared local toolbar, based on the Ritsu / ppy toolbar (MIT).
-mod icons;
-use ritsu_contracts::interface::{Placement, Slot};
+//! The bar above most screens, with its music player and notifications.
+//! Based on the Ritsu / ppy toolbar (MIT).
+mod draw;
+pub(crate) use draw::mode as mode_icon;
+mod layout;
+#[cfg(test)]
+mod tests;
+mod time;
+pub use time::zone;
 
-use crate::theme::{BACKGROUND, CONTROL, PINK, SECONDARY, TEXT};
-use egui::{Align2, Area, Color32, Context, FontId, Id, Key, Modifiers, Order, Rect, Sense, vec2};
+use crate::{
+    media,
+    notices::Follow,
+    shortcuts::{Command as Cmd, consume},
+};
+use egui::{Area, Context, Id, Order, Rect, Sense, TextureId, pos2, vec2};
+use ritsu_contracts::{
+    Action, Clock, LocalAction, View,
+    interface::{BarPart, Placement, Slot},
+    profiles::Ruleset,
+};
+use ritsu_framework::ui::{
+    drawing, escape,
+    kit::{Entry, Menu, Select},
+    motion,
+};
+use ritsu_lang::{fill, tr};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Destination {
+    Ranked,
+    Profiles,
+    /// Where a profile is created.
+    NewProfile,
+    Queue,
+    Collections,
+    Catalogue,
+    /// Search and commands.
+    Palette,
     None,
     Home,
     Settings,
     Select,
+    Mode(Ruleset),
     Workshop,
+    InterfaceEditor,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Button {
-    Settings,
-    Home,
-    Standard,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Popup {
     Music,
-    Clock,
-    Notifications,
-    Profile,
+    Notices,
 }
 
-impl Button {
-    fn hint(self) -> (&'static str, &'static str, &'static str) {
-        match self {
-            Self::Home => ("home", "return to the main menu", ""),
-            Self::Settings => ("settings", "change the way Ritsu works", "Ctrl+O"),
-            Self::Standard => ("osu!standard", "play a local beatmap", ""),
-            Self::Music => ("current track", "view the selected beatmap", "F6"),
-            Self::Clock => ("clock", "click to cycle display modes", ""),
-            Self::Notifications => ("notifications", "view local notifications", ""),
-            Self::Profile => ("local profile", "view your offline profile", "Ctrl+P"),
-        }
-    }
-}
-
+/// What the bar shows of the rest of the client. A screen of its own, like
+/// the launch or the workshop, keeps showing the last known values.
 #[derive(Clone, Default)]
-struct Clock {
-    mode: usize,
-    seconds: u64,
-    time: String,
-    runtime: String,
-    elapsed: u64,
-}
-
-fn hms(t: u64) -> String {
-    format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
-}
-
-#[cfg(windows)]
-fn wall_time() -> u64 {
-    let mut time = windows_sys::Win32::Foundation::SYSTEMTIME::default();
-    // SAFETY: GetLocalTime writes a single SYSTEMTIME synchronously.
-    unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
-    u64::from(time.wHour) * 3600 + u64::from(time.wMinute) * 60 + u64::from(time.wSecond)
-}
-
-#[cfg(not(windows))]
-fn wall_time() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
-        % 86400
-}
-
-#[derive(Clone)]
-struct Preferences {
+pub(crate) struct Live {
+    mode: Ruleset,
+    title: String,
+    /// Nothing plays, or it is paused.
+    still: bool,
+    volume: f32,
+    muted: bool,
+    unread: usize,
+    /// Part done of the downloads on their way.
+    running: Option<f32>,
+    profile: String,
+    picture: Option<TextureId>,
+    clock: Clock,
     clock_24h: bool,
     hide: bool,
     placement: Placement,
-    profile: String,
-}
-fn preferences_id() -> egui::Id {
-    egui::Id::new("topbar-preferences")
-}
-pub(super) fn preferences(ctx: &Context, s: &ritsu_contracts::Settings, name: &str) {
-    ctx.data_mut(|d| {
-        d.insert_temp(
-            preferences_id(),
-            Preferences {
-                clock_24h: s.clock_24h,
-                hide: s.hide_toolbar,
-                placement: s.interface.placement(Slot::TopBar),
-                profile: name.to_owned(),
-            },
-        )
-    });
-}
-impl Clock {
-    fn tick(&mut self, ctx: &Context) {
-        let elapsed = ctx.input(|i| i.time) as u64;
-        if elapsed != self.elapsed || self.time.is_empty() {
-            self.seconds = wall_time();
-            self.elapsed = elapsed;
-            self.time = if ctx
-                .data(|d| d.get_temp::<Preferences>(preferences_id()))
-                .is_none_or(|p| p.clock_24h)
-            {
-                hms(self.seconds)
-            } else {
-                let hours = self.seconds / 3600;
-                format!(
-                    "{}:{:02} {}",
-                    (hours + 11) % 12 + 1,
-                    self.seconds / 60 % 60,
-                    if hours < 12 { "AM" } else { "PM" }
-                )
-            };
-            self.runtime = format!("running {}", hms(elapsed));
-        }
-        ctx.request_repaint_after(std::time::Duration::from_secs(1));
-    }
+    /// None before the first frame.
+    order: Option<[BarPart; 4]>,
 }
 
 #[derive(Clone, Default)]
 struct State {
-    clock: Clock,
-    popup: Option<Button>,
+    popup: Option<Popup>,
+    /// A click outside closes it with the next frame, so nothing behind reacts.
+    closing: bool,
+    /// The actions on the profile are open.
+    profiles: bool,
+    /// To open them with the next frame.
+    asked: bool,
     screen: Option<Destination>,
+    live: Live,
+    time: time::Time,
 }
 
+/// A workshop shows screens with a bar of their own, under its own one.
+fn inside() -> bool {
+    PART.get() < 1.
+}
+fn named(name: &str) -> Id {
+    if inside() {
+        Id::new(("scene", name))
+    } else {
+        Id::new(name)
+    }
+}
 fn state_id() -> Id {
-    Id::new("ritsu-topbar-state")
+    named("ritsu-topbar-state")
+}
+/// Whether this is the one of a workshop, over everything the workshop draws.
+fn over_workshop(screen: Option<Destination>) -> bool {
+    matches!(
+        screen,
+        Some(Destination::Workshop | Destination::InterfaceEditor)
+    )
+}
+/// Where the bar and what it opens are drawn.
+pub(crate) fn order(ctx: &Context) -> Order {
+    if over_workshop(state(ctx, |s| s.screen)) {
+        Order::Foreground
+    } else {
+        Order::Middle
+    }
+}
+fn state<T>(ctx: &Context, read: impl FnOnce(&mut State) -> T) -> T {
+    ctx.data_mut(|d| read(d.get_temp_mut_or_default::<State>(state_id())))
 }
 
+/// Puts the bar away while the logo is alone, even under the pointer.
+pub(crate) fn tuck(ctx: &Context, tucked: bool) {
+    ctx.data_mut(|d| d.insert_temp(named("topbar-tucked"), tucked));
+}
+
+/// Something of the bar covers the screen, which must not react.
 pub(crate) fn is_open(ctx: &Context) -> bool {
-    ctx.data(|d| {
-        d.get_temp::<State>(state_id())
-            .is_some_and(|s| s.popup.is_some())
-    })
+    state(ctx, |s| s.popup.is_some() || s.profiles)
+}
+
+/// The actions on the profile, without the pointer.
+pub fn open_profiles(ctx: &Context) {
+    state(ctx, |s| s.asked = true);
+}
+
+/// Opens the music player or the notifications.
+pub(crate) fn open(ctx: &Context, popup: Popup) {
+    state(ctx, |s| s.popup = Some(popup));
+}
+
+/// The player put the bar away.
+pub(crate) fn is_gone(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp(Id::new("topbar-gone"))) == Some(true)
+}
+fn put_away(ctx: &Context, gone: bool) {
+    ctx.data_mut(|d| d.insert_temp(Id::new("topbar-gone"), gone));
+}
+/// What the bar of a workshop leaves for the workshop to start under.
+pub(crate) fn taken(ctx: &Context) -> f32 {
+    if is_gone(ctx) { 0. } else { height(ctx) }
+}
+
+/// Puts the bar away or brings it back. Returns what to say about it.
+pub(crate) fn toggle(ctx: &Context) -> String {
+    let gone = !is_gone(ctx);
+    put_away(ctx, gone);
+    said(ctx, gone)
+}
+fn said(ctx: &Context, gone: bool) -> String {
+    if gone {
+        let key = Cmd::ToggleBar.active(ctx).label();
+        fill("bar.hidden", &[("key", &key)])
+    } else {
+        tr("bar.shown").into()
+    }
+}
+
+/// The music player or the notifications, not the menu of the profile.
+pub(crate) fn shows_panel(ctx: &Context) -> bool {
+    state(ctx, |s| s.popup.is_some())
+}
+
+/// The list behind the bell is open.
+pub(crate) fn shows_notices(ctx: &Context) -> bool {
+    state(ctx, |s| s.popup == Some(Popup::Notices))
+}
+
+thread_local! {
+    /// Of the window, for a screen that is drawn smaller than it is.
+    static PART: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
+}
+/// Draws a screen at this part of its size. The text may then be small.
+pub(crate) fn smaller<T>(part: f32, draw: impl FnOnce() -> T) -> T {
+    let before = PART.replace(part);
+    let value = draw();
+    PART.set(before);
+    value
+}
+
+/// One unit: ten pixels in 1080p, and never too small to read.
+pub(crate) fn unit(screen: Rect) -> f32 {
+    (screen.width() / 192.)
+        .min(screen.height() / 108.)
+        .max(7.4 * PART.get())
+        .min(screen.width() / layout::NARROWEST)
 }
 
 pub(crate) fn height(ctx: &Context) -> f32 {
-    let rect = ctx.screen_rect();
-    38. * (rect.height() / 720.).min(rect.width() / 580.)
+    layout::HEIGHT * unit(ctx.screen_rect())
 }
 
 pub(super) fn selection_height(ctx: &Context, p: Placement) -> f32 {
     if !p.visible {
         return 0.;
     }
-    (height(ctx) * p.scale).min(ctx.screen_rect().width() * 38. / 580.)
+    let widest = ctx.screen_rect().width() * layout::HEIGHT / layout::NARROWEST;
+    (height(ctx) * p.scale).min(widest)
 }
 
 pub(super) fn bar_rect(screen: Rect, h: f32, p: Placement) -> Rect {
     let unit = (screen.width() / 1366.).min(screen.height() / 768.);
     let offset = vec2(p.offset[0], p.offset[1]) * unit;
     let width = (screen.width() - offset.x.abs())
-        .max(580. * h / 38.)
+        .max(layout::NARROWEST * h / layout::HEIGHT)
         .min(screen.width());
     let x = offset.x.clamp(0., (screen.width() - width).max(0.));
     let y = offset.y.clamp(0., (screen.height() - h).max(0.));
     Rect::from_min_size(screen.min + vec2(x, y), vec2(width, h))
 }
 
-fn shortcut(ctx: &Context) -> Option<Button> {
-    if ctx.wants_keyboard_input() {
-        return None;
-    }
-    use crate::shortcuts::{Command as Cmd, consume};
-    [
-        (Cmd::Settings, Button::Settings),
-        (Cmd::Profile, Button::Profile),
-        (Cmd::Music, Button::Music),
-    ]
-    .into_iter()
-    .find_map(|(cmd, item)| consume(ctx, cmd).then_some(item))
-}
-
-pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bool) -> Destination {
-    use Button::*;
-    let mut state = ctx.data_mut(|d| d.get_temp::<State>(state_id()).unwrap_or_default());
-    if !enabled || state.screen != Some(current) {
+fn begin(ctx: &Context, current: Destination, enabled: bool) -> State {
+    let mut state = state(ctx, |s| s.clone());
+    if !enabled || state.screen != Some(current) || std::mem::take(&mut state.closing) {
         state.popup = None;
     }
     state.screen = Some(current);
-    state.clock.tick(ctx);
-    let enabled = enabled && !ctx.memory(|m| m.any_popup_open());
-    let mut pressed = if enabled { shortcut(ctx) } else { None };
-    if enabled
-        && state.popup.is_some()
-        && !ctx.wants_keyboard_input()
-        && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
-    {
-        state.popup = None;
-    }
+    let live = &state.live;
+    state.time.tick(ctx, live.clock_24h);
+    state
+}
+
+/// Draws the bar where it belongs. Returns the place of its bottom edge.
+fn bar(
+    ctx: &Context,
+    state: &mut State,
+    current: Destination,
+    enabled: bool,
+    full: bool,
+    hit: &mut draw::Hit,
+) -> f32 {
     let screen = ctx.screen_rect();
-    let prefs = ctx.data(|d| d.get_temp::<Preferences>(preferences_id()));
     let placement = if current == Destination::Select {
-        prefs.as_ref().map(|p| p.placement).unwrap_or_default()
+        state.live.placement
     } else {
         Placement::default()
     };
     let h = selection_height(ctx, placement);
-    if h == 0. {
-        state.popup = None;
-        ctx.data_mut(|d| d.insert_temp(state_id(), state));
-        return if pressed == Some(Settings) {
-            Destination::Settings
-        } else {
-            Destination::None
-        };
+    if h <= 0. {
+        return screen.top();
     }
-    let s = h / 38.;
     let resting = bar_rect(screen, h, placement);
-    let hidden = enabled
-        && current != Destination::Workshop
-        && prefs.as_ref().is_some_and(|p| p.hide)
-        && state.popup.is_none()
-        && pressed.is_none()
+    let seen = crate::arrange::Seen {
+        slot: Slot::TopBar,
+        rect: resting,
+        shown: true,
+    };
+    crate::arrange::note(ctx, seen);
+    let tucked = current == Destination::Home
+        && ctx.data(|d| d.get_temp::<bool>(named("topbar-tucked")) == Some(true));
+    let away = enabled
+        && !over_workshop(Some(current))
+        && state.live.hide
         && !ctx.input(|i| {
             i.pointer
                 .hover_pos()
                 .is_some_and(|p| p.y < resting.bottom())
         });
-    let slide = ctx.animate_bool_with_time(Id::new("hide-toolbar"), hidden, 0.2);
+    let hidden = is_gone(ctx) || (tucked || away) && state.popup.is_none() && !state.profiles;
+    let slide = motion::toggle(ctx, named("hide-toolbar"), hidden, 0.2);
     let bounds = resting.translate(vec2(0., -slide * (resting.bottom() - screen.top())));
-    let clock_width = [124., 98., 82., 40.][state.clock.mode];
-    let mut anchor = bounds.right();
-    Area::new(Id::new("ritsu-topbar"))
-        .order(Order::Foreground)
+    if bounds.bottom() <= screen.top() {
+        return screen.top();
+    }
+    let id = named("ritsu-topbar");
+    let order = if over_workshop(Some(current)) {
+        Order::Foreground
+    } else {
+        Order::Middle
+    };
+    Area::new(id)
+        .order(order)
         .fixed_pos(bounds.min)
         .constrain(false)
         .default_size(bounds.size())
@@ -232,260 +290,279 @@ pub(crate) fn show(ctx: &Context, current: Destination, title: &str, enabled: bo
         .sense(Sense::hover())
         .show(ctx, |ui| {
             ui.set_min_size(bounds.size());
-            let p = ui.painter();
-            p.rect_filled(bounds, 0, Color32::from_rgba_unmultiplied(25, 25, 32, 78));
-            let mut left = bounds.left();
-            let mut right = bounds.right();
-            for (button, width, from_right) in [
-                (Settings, 52.5, false),
-                (Home, 52.5, false),
-                (Standard, 37.5, false),
-                (Profile, 92., true),
-                (Notifications, 38., true),
-                (Clock, clock_width, true),
-                (Music, 59., true),
-            ] {
-                let w = width * s;
-                let x = if from_right {
-                    right -= w;
-                    right
-                } else {
-                    left += w;
-                    left - w
-                };
-                let rect = Rect::from_min_size(egui::pos2(x, bounds.top()), vec2(w, h));
-                let chip = rect.shrink(5. * s);
-                let id = ui.id().with(button);
-                let response = ui.interact(
-                    rect,
-                    id,
-                    if enabled {
-                        Sense::click()
-                    } else {
-                        Sense::hover()
-                    },
-                );
-                let hovered = enabled && response.hovered();
-                let active = state.popup == Some(button);
-                let highlight =
-                    ctx.animate_bool_with_time(id.with("hover"), hovered || active, 0.16);
-                if button != Clock {
-                    for i in 1..=3 {
-                        p.rect_filled(
-                            chip.expand(i as f32 * s),
-                            (9. + i as f32) * s,
-                            Color32::from_black_alpha(12),
-                        );
-                    }
-                    p.rect_filled(chip, 9. * s, Color32::from_black_alpha(110));
-                }
-                if highlight > 0. {
-                    p.rect_filled(
-                        chip,
-                        9. * s,
-                        Color32::from_white_alpha((56. * highlight) as u8),
-                    );
-                }
-                icons::paint(
-                    p,
-                    chip,
-                    s,
-                    button,
-                    &state.clock,
-                    prefs.as_ref().map_or("Local", |p| p.profile.as_str()),
-                );
-                if response.clicked() && enabled {
-                    pressed = Some(button);
-                }
-                if pressed.or(state.popup) == Some(button) {
-                    anchor = chip.right();
-                }
-                if hovered && state.popup.is_none() {
-                    hint(ctx, chip, button, from_right, s);
-                }
-            }
+            draw::bar(ui, bounds, state, current, enabled, full, hit);
         });
-    let mut result = Destination::None;
-    if let Some(button) = pressed {
-        result = match button {
-            Home => Destination::Home,
-            Settings => Destination::Settings,
-            Standard => Destination::Select,
-            Clock => {
-                state.clock.mode = (state.clock.mode + 1) % 4;
-                Destination::None
-            }
-            _ => Destination::None,
-        };
-        state.popup =
-            if matches!(button, Music | Notifications | Profile) && state.popup != Some(button) {
-                Some(button)
-            } else {
-                None
-            };
-        ctx.request_repaint();
+    ctx.move_to_top(egui::LayerId::new(order, id));
+    if hit.over_music {
+        crate::let_wheel_set_volume(ctx, crate::Wheel::Master);
     }
-    if let Some(item) = state.popup {
-        let width = 300. * s;
-        let popup = Area::new(Id::new("toolbar-panel").with(item))
-            .order(Order::Foreground)
-            .fixed_pos(egui::pos2(anchor - width, bounds.bottom() + 4. * s))
-            .default_width(width)
-            .show(ctx, |ui| {
-                egui::Frame::NONE
-                    .fill(BACKGROUND)
-                    .stroke(egui::Stroke::new(s, CONTROL))
-                    .inner_margin(14. * s)
-                    .corner_radius(8. * s)
-                    .show(ui, |ui| {
-                        ui.set_width(width - 30. * s);
-                        ui.label(
-                            egui::RichText::new(item.hint().0)
-                                .size(18. * s)
-                                .strong()
-                                .color(PINK),
-                        );
-                        let profile_label = format!(
-                            "{}  ·  Offline\nScores and replays are stored on this device.",
-                            prefs.as_ref().map_or("Local", |p| p.profile.as_str())
-                        );
-                        let message = match item {
-                            Music if !title.trim().is_empty() => title,
-                            Music => "No beatmap selected",
-                            Notifications => "No new notifications",
-                            Profile => profile_label.as_str(),
-                            _ => unreachable!(),
-                        };
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(message).size(14. * s).color(TEXT),
-                            )
-                            .wrap(),
-                        );
-                        if item == Music && ui.button("Browse beatmaps").clicked() {
-                            result = Destination::Select;
-                        }
-                    });
-            });
-        if result != Destination::None || (pressed.is_none() && popup.response.clicked_elsewhere())
-        {
+    bounds.bottom()
+}
+
+/// Between the screen and an open panel, so nothing behind reacts, not even to
+/// the pointer passing over it. True when it is clicked.
+fn shield(ctx: &Context) -> bool {
+    let screen = ctx.screen_rect();
+    let id = named("ritsu-topbar-shield");
+    Area::new(id)
+        .order(order(ctx))
+        .fixed_pos(screen.min)
+        .constrain(false)
+        .default_size(screen.size())
+        .fade_in(false)
+        .show(ctx, |ui| {
+            let hit = ui.allocate_rect(screen, Sense::click());
+            hit.clicked() || hit.secondary_clicked()
+        })
+        .inner
+}
+
+impl crate::Client {
+    /// The bar with everything it opens. The screen comes after it, and does
+    /// not react while `is_open`.
+    pub(crate) fn top_bar(
+        &mut self,
+        ctx: &Context,
+        view: &View<'_>,
+        current: Destination,
+        enabled: bool,
+        action: &mut Action,
+    ) -> Destination {
+        let mut state = begin(ctx, current, enabled);
+        let opened = state.popup;
+        let enabled = enabled && !ctx.memory(|m| m.any_popup_open());
+        let list_open = Select::is_open(ctx);
+        let mut hit = draw::Hit::new();
+        if enabled {
+            self.bar_keys(ctx, current, &mut state, &mut hit, view, action);
+        }
+        state.live = self.live(ctx, view, state.popup);
+        let outside = (state.popup.is_some() || state.profiles) && shield(ctx);
+        let bottom = bar(ctx, &mut state, current, enabled, true, &mut hit);
+        if hit.clock {
+            let mut bar = view.settings.bar.clone();
+            bar.clock = bar.clock.next();
+            *action = Action::Bar(bar);
+        }
+        if let Some(popup) = hit.popup {
+            state.popup = (state.popup != Some(popup)).then_some(popup);
+            ctx.request_repaint();
+        }
+        self.profile_menu(ctx, &mut state, &mut hit, action);
+
+        let screen = ctx.screen_rect();
+        let u = unit(screen);
+        let mut go = hit.go.unwrap_or(Destination::None);
+        if go != Destination::None {
             state.popup = None;
         }
-    }
-    ctx.data_mut(|d| d.insert_temp(state_id(), state));
-    result
-}
-
-fn hint(ctx: &Context, chip: Rect, button: Button, right: bool, s: f32) {
-    let p = ctx.layer_painter(egui::LayerId::new(Order::Tooltip, Id::new("toolbar-hint")));
-    let pos = if right {
-        chip.right_bottom()
-    } else {
-        chip.left_bottom()
-    } + vec2(0., 10.) * s;
-    let align = if right {
-        Align2::RIGHT_TOP
-    } else {
-        Align2::LEFT_TOP
-    };
-    use crate::shortcuts::Command as Cmd;
-    let (main, sub, _) = button.hint();
-    let label = match button {
-        Button::Settings => Cmd::Settings.active(ctx).label(),
-        Button::Music => Cmd::Music.active(ctx).label(),
-        Button::Profile => Cmd::Profile.active(ctx).label(),
-        _ => String::new(),
-    };
-    let key = label.as_str();
-    for (point, text, size) in [(pos, main, 18.), (pos + vec2(0., 20.) * s, sub, 13.)] {
-        let mut pt = point;
-        if size == 13. && !key.is_empty() {
-            let width = p
-                .layout_no_wrap(key.to_owned(), FontId::proportional(11. * s), SECONDARY)
-                .size()
-                .x
-                + 8. * s;
-            let x = if right {
-                pt.x - width
-            } else {
-                pt.x + p
-                    .layout_no_wrap(sub.to_owned(), FontId::proportional(size * s), TEXT)
-                    .size()
-                    .x
-                    + 5. * s
-            };
-            let badge = Rect::from_min_size(egui::pos2(x, pt.y + s), vec2(width, 13. * s));
-            p.rect_filled(badge, 2. * s, Color32::from_black_alpha(180));
-            p.text(
-                badge.center(),
-                Align2::CENTER_CENTER,
-                key,
-                FontId::proportional(11. * s),
-                TEXT,
-            );
-            if right {
-                pt.x -= width + 5. * s;
+        let slides = [Popup::Music, Popup::Notices].map(|popup| {
+            let id = named("ritsu-topbar-panel").with(popup == Popup::Music);
+            let target = f32::from(state.popup == Some(popup));
+            motion::animate(ctx, id, target, 0., 0.25, motion::out_expo)
+        });
+        if let Some(popup) = state.popup {
+            let slide = slides[usize::from(popup == Popup::Notices)];
+            let top = (bottom + 0.8 * u).max(screen.top() + u) - (1. - slide) * 2. * u;
+            let corner = pos2(screen.right() - u, top);
+            match popup {
+                Popup::Music => {
+                    let select = current == Destination::Select;
+                    if self.music_panel(ctx, view, corner, u, select, action) {
+                        go = Destination::Select;
+                    }
+                }
+                Popup::Notices => {
+                    if let Some(follow) = self.notices_panel(ctx, corner, u) {
+                        state.popup = None;
+                        self.follow_notice(view, follow, action, &mut go);
+                    }
+                }
+            }
+            state.closing = outside && !list_open;
+            if state.closing {
+                ctx.request_repaint();
+            }
+            if go != Destination::None {
+                state.popup = None;
             }
         }
-        p.text(
-            pt + vec2(1., 1.) * s,
-            align,
-            text,
-            FontId::proportional(size * s),
-            Color32::from_black_alpha(170),
-        );
-        p.text(pt, align, text, FontId::proportional(size * s), TEXT);
+        if opened == Some(Popup::Notices) && (state.popup != opened || state.closing) {
+            self.notices.read();
+        }
+        ctx.data_mut(|d| d.insert_temp(state_id(), state));
+        go
     }
-}
+    fn live(&mut self, ctx: &Context, view: &View<'_>, popup: Option<Popup>) -> Live {
+        let running = self.catalogue.running();
+        let mut done: f32 = running.iter().filter_map(|run| run.done).sum();
+        let mut total = running.len();
+        for part in self.notices.list().iter().filter_map(|n| n.progress) {
+            done += part;
+            total += 1;
+        }
+        Live {
+            mode: self.mode.ruleset,
+            title: view
+                .maps
+                .get(view.selected)
+                .map_or(String::new(), |map| map.title.clone()),
+            still: self.media.still(),
+            volume: view.settings.master,
+            muted: self.media.muted,
+            unread: if popup == Some(Popup::Notices) {
+                0
+            } else {
+                self.notices.unread()
+            },
+            running: (total > 0).then(|| done / total as f32),
+            profile: self.settings.host.local.profile_name().into(),
+            picture: self.player_avatar(ctx),
+            clock: view.settings.bar.clock,
+            clock_24h: view.settings.clock_24h,
+            hide: view.settings.hide_toolbar,
+            placement: view.settings.interface.placement(Slot::TopBar),
+            order: Some(view.settings.interface.bar()),
+        }
+    }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use egui::{Event, RawInput};
+    fn bar_keys(
+        &mut self,
+        ctx: &Context,
+        current: Destination,
+        state: &mut State,
+        hit: &mut draw::Hit,
+        view: &View<'_>,
+        action: &mut Action,
+    ) {
+        if state.popup.is_some() && escape(ctx, state_id()) {
+            state.popup = None;
+        }
+        let modes = [
+            (Cmd::Standard, Ruleset::Osu),
+            (Cmd::Taiko, Ruleset::Taiko),
+            (Cmd::Catch, Ruleset::Catch),
+            (Cmd::Mania, Ruleset::Mania),
+        ];
+        let screens = [
+            (Cmd::Settings, Destination::Settings),
+            (Cmd::MainMenu, Destination::Home),
+            (Cmd::GetBeatmaps, Destination::Catalogue),
+            (Cmd::Profile, Destination::Profiles),
+            (Cmd::Find, Destination::Palette),
+        ];
+        let modes = modes.map(|(cmd, mode)| (cmd, Destination::Mode(mode)));
+        for (cmd, to) in screens.into_iter().chain(modes) {
+            if consume(ctx, cmd) {
+                hit.go = Some(to);
+            }
+        }
+        if consume(ctx, Cmd::Music) {
+            hit.popup = Some(Popup::Music);
+        }
+        if consume(ctx, Cmd::Notifications) {
+            hit.popup = Some(Popup::Notices);
+        }
+        if consume(ctx, Cmd::ToggleBar) {
+            self.notices.say(toggle(ctx));
+        }
+        if current == Destination::Home || state.popup == Some(Popup::Music) {
+            if consume(ctx, Cmd::PreviousTrack) {
+                self.change_song(view, true, action);
+            }
+            if consume(ctx, Cmd::PauseTrack) {
+                self.media.request(media::Transport::Toggle);
+            }
+            if consume(ctx, Cmd::NextTrack) {
+                self.change_song(view, false, action);
+            }
+        }
+    }
 
-    #[test]
-    fn shortcut_context_and_escape_ownership() {
-        let ctx = Context::default();
-        let press = |key, modifiers, enabled| {
-            let raw = RawInput {
-                modifiers,
-                events: [true, false]
-                    .into_iter()
-                    .map(|pressed| Event::Key {
-                        key,
-                        modifiers,
-                        physical_key: None,
-                        pressed,
-                        repeat: false,
-                    })
-                    .collect(),
-                ..Default::default()
-            };
-            let mut action = Destination::None;
-            let mut escaped = false;
-            let _ = ctx.run(raw, |ctx| {
-                action = show(ctx, Destination::Home, "Pulse", enabled);
-                escaped = ctx.input(|i| i.key_pressed(Key::Escape));
-            });
-            (action, escaped)
+    /// Right click on the profile: another one, a new one, or the ranking.
+    fn profile_menu(
+        &mut self,
+        ctx: &Context,
+        state: &mut State,
+        hit: &mut draw::Hit,
+        action: &mut Action,
+    ) {
+        let owner = named("ritsu-topbar-profiles");
+        if hit.switch || std::mem::take(&mut state.asked) {
+            let u = unit(ctx.screen_rect());
+            Menu::open(ctx, owner, hit.profile.right_bottom() + vec2(0., 0.6 * u));
+            state.popup = None;
+            state.profiles = true;
+        }
+        if !state.profiles {
+            return;
+        }
+        let (active, profiles) = self.player_list();
+        let mut entries: Vec<_> = profiles
+            .iter()
+            .map(|(id, name)| {
+                let icon = if id == active {
+                    drawing::CHECK
+                } else {
+                    drawing::USER
+                };
+                Entry::new(name, icon)
+            })
+            .collect();
+        entries.push(Entry::new(tr("bar.new_profile"), drawing::PLUS).apart());
+        entries.push(Entry::new(tr("bar.ranked"), drawing::GLOBE));
+        let ui = egui::Ui::new(ctx.clone(), owner.with("ui"), egui::UiBuilder::new());
+        if let Some(row) = Menu::show(&ui, owner, unit(ctx.screen_rect()), &entries) {
+            match profiles.get(row) {
+                Some((id, _)) if id == active => {}
+                Some((id, _)) => *action = Action::Local(LocalAction::Switch(id.clone())),
+                None if row == profiles.len() => hit.go = Some(Destination::NewProfile),
+                None => hit.go = Some(Destination::Ranked),
+            }
+        }
+        state.profiles = Menu::is_open(ctx);
+    }
+
+    pub(crate) fn follow_notice(
+        &mut self,
+        view: &View<'_>,
+        follow: Follow,
+        action: &mut Action,
+        go: &mut Destination,
+    ) {
+        let row = |set: &str| {
+            let found =
+                |map: &ritsu_contracts::MapInfo| map.catalogue.set_id.as_deref() == Some(set);
+            view.maps.iter().position(found)
         };
-        assert_eq!(press(Key::F6, Modifiers::ALT, true).0, Destination::None);
-        assert!(!is_open(&ctx));
-        assert_eq!(press(Key::O, Modifiers::CTRL, false).0, Destination::None);
-        assert_eq!(
-            press(Key::O, Modifiers::CTRL, true).0,
-            Destination::Settings
-        );
-        press(Key::F6, Modifiers::NONE, true);
-        assert!(is_open(&ctx));
-        assert!(!press(Key::Escape, Modifiers::NONE, true).1);
-        assert!(!is_open(&ctx));
-        assert!(press(Key::Escape, Modifiers::NONE, false).1);
-    }
-
-    #[test]
-    fn clock_does_not_wrap_the_running_time() {
-        assert_eq!(hms(0), "00:00:00");
-        assert_eq!(hms(90061), "25:01:01");
+        match follow {
+            Follow::Retry(sets) => self.download(sets),
+            Follow::RestartUpdate => self.notices.restart_update = true,
+            Follow::Volume => self.restore_volume(),
+            Follow::Queue => self.open_queue(),
+            Follow::Offset(ms) => {
+                let mut settings = view.settings.clone();
+                settings.offset_ms = ms;
+                *action = Action::Settings(settings);
+                let ms = crate::notices::signed(ms);
+                self.notices.say(fill("notice.applied", &[("ms", &ms)]));
+            }
+            Follow::Play(set) => match row(&set) {
+                Some(row) => {
+                    self.reveal_difficulty(row);
+                    *action = Action::PlayRow(row);
+                    *go = Destination::Select;
+                }
+                // It belongs to another mode.
+                None => *go = Destination::Select,
+            },
+            Follow::Show(set) => {
+                if let Some(row) = row(&set) {
+                    self.reveal_difficulty(row);
+                    *action = Action::Select(row);
+                }
+                *go = Destination::Select;
+            }
+        }
     }
 }

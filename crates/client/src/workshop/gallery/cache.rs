@@ -46,7 +46,6 @@ impl Key {
 pub(super) struct Picture {
     pub texture: TextureHandle,
     pub fingerprint: u64,
-    pub files: Arc<[String]>,
     pub layers: Arc<[String]>,
     pub data: Option<Arc<ComponentData>>,
 }
@@ -74,7 +73,6 @@ impl Cache {
             let entry = result.map(|(data, image)| Picture {
                 texture: ctx.load_texture("skin-component", image, egui::TextureOptions::LINEAR),
                 fingerprint: data.fingerprint(),
-                files: data.files().into(),
                 layers: data.layers().into(),
                 data: Some(Arc::new(data)),
             });

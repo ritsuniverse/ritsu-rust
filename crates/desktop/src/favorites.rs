@@ -8,7 +8,7 @@ pub(crate) struct Favorites {
     synced: Option<(PathBuf, u64)>,
 }
 
-fn read(profile: &Path) -> Result<BTreeSet<PathBuf>, String> {
+pub(super) fn read(profile: &Path) -> Result<BTreeSet<PathBuf>, String> {
     match std::fs::read(profile.join("favorites.json")) {
         Ok(bytes) => {
             serde_json::from_slice(&bytes).map_err(|e| format!("Cannot parse favorites.json: {e}"))
@@ -37,18 +37,21 @@ impl Favorites {
     pub(crate) fn toggle(&mut self, lib: &mut Library, i: usize) -> Result<(), String> {
         let file = lib.files.get(i).ok_or("Select a difficulty")?;
         let map = lib.maps.get_mut(i).ok_or("Select a difficulty")?;
-        // Never overwrite unreadable data or discard paths from inactive sources.
-        let mut paths = read(&lib.dir)?;
-        let favorite = !paths.remove(file);
-        if favorite {
-            paths.insert(file.clone());
-        }
-        let bytes = serde_json::to_vec_pretty(&paths).map_err(|e| e.to_string())?;
-        atomic(&lib.dir.join("favorites.json"), &bytes)
-            .map_err(|e| format!("Cannot save favorites.json: {e}"))?;
-        map.favorite = favorite;
+        map.favorite = toggle_path(&lib.dir, file)?;
         Ok(())
     }
+}
+pub(super) fn toggle_path(dir: &Path, file: &Path) -> Result<bool, String> {
+    // Never overwrite unreadable data or discard paths from inactive sources.
+    let mut paths = read(dir)?;
+    let favorite = !paths.remove(file);
+    if favorite {
+        paths.insert(file.to_owned());
+    }
+    let bytes = serde_json::to_vec_pretty(&paths).map_err(|e| e.to_string())?;
+    atomic(&dir.join("favorites.json"), &bytes)
+        .map_err(|e| format!("Cannot save favorites.json: {e}"))?;
+    Ok(favorite)
 }
 
 #[cfg(test)]

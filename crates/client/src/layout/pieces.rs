@@ -94,6 +94,9 @@ impl HudLayout {
 pub(crate) struct PieceSkins(Vec<Option<Skin>>);
 
 impl PieceSkins {
+    pub(crate) fn twin(&self) -> Self {
+        Self(self.0.iter().map(|s| s.as_ref().map(Skin::twin)).collect())
+    }
     pub(crate) fn load(layout: &mut HudLayout) -> Self {
         let mut remaining = 96usize * 1024 * 1024;
         let mut skins = Vec::new();

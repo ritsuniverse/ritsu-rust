@@ -10,7 +10,23 @@ pub(super) fn generate(chart: &Chart, case: &str) -> Vec<Frame> {
                 frames.push(Frame { ms, pos, keys })
             }
         };
-        let head = o.start + if i == 0 && case == "late" { 60. } else { 0. };
+        let mut o = o.clone();
+        let mut head = o.start + if i == 0 && case == "late" { 60. } else { 0. };
+        if case == "human" {
+            // Always the same mistakes: late, early, beside, or nothing.
+            let turn = |step: usize| ((i * step) % 101) as f64 / 50.5 - 1.;
+            head += 14. * (turn(37) + turn(61)) - 4.;
+            match i % 97 {
+                46 => head += 75.,
+                71 => continue,
+                90 => o.pos[0] += 1.4 * chart.radius,
+                _ => {
+                    o.pos[0] += 0.5 * chart.radius * turn(17) as f32;
+                    o.pos[1] += 0.5 * chart.radius * turn(29) as f32;
+                }
+            }
+        }
+        let o = &o;
         if i == 0 && case == "miss" {
             at(o.end + 170., o.pos, 0);
             continue;
@@ -49,17 +65,15 @@ pub fn run() -> Result<(), String> {
     }
     let path = Path::new(&args[2]);
     // The comparator consumes geometry only, including for extensionless lazer files.
-    let chart = Chart::load_with_media(path, Some((PathBuf::new(), None)))?;
-    let frames = match args[3].to_str() {
-        Some(case @ ("clean" | "late" | "miss" | "break")) => generate(&chart, case),
+    let (chart, frames) = match args[3].to_str() {
+        Some(case @ ("clean" | "late" | "miss" | "break")) => {
+            let chart = Chart::load_with_media(path, Some((PathBuf::new(), None)))?;
+            let frames = generate(&chart, case);
+            (chart, frames)
+        }
         _ => {
-            let record: Record =
-                serde_json::from_slice(&std::fs::read(&args[3]).map_err(|e| e.to_string())?)
-                    .map_err(|e| e.to_string())?;
-            if record.version != 2 || record.map != chart.id {
-                return Err("Replay and map do not match".into());
-            }
-            record.frames
+            let (chart, record) = Record::load_chart(path, Path::new(&args[3]))?;
+            (chart, record.frames)
         }
     };
     let mut game = Game::default();

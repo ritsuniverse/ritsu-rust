@@ -1,347 +1,264 @@
-//! Real wgpu readback in an isolated profile. No score or user configuration.
+//! Capture the Skin Workshop: each category, the comparison, the library.
 use super::*;
-use egui::ViewportCommand;
-use ritsu_client::workshop::Category;
+use crate::screen_check::{click, point, send, Check, Shared};
+use egui::Id;
+use std::path::PathBuf;
 
-pub(crate) fn run() -> Result<(), String> {
-    let mut args: Vec<_> = std::env::args_os().skip(2).map(PathBuf::from).collect();
-    let dx12 = args.len() == 4 && args[3] == Path::new("--dx12");
-    if dx12 {
-        args.pop();
-    }
-    let [map, skin, out] = args.as_slice() else {
-        return Err("--self-test-workshop MAP SKIN NEW_OUTPUT_DIR".into());
+const STAGES: [(&str, u64); 47] = [
+    ("skin", 2500),
+    ("circles", 2600),
+    ("circles-colour", 1500),
+    ("circles-gradient", 1500),
+    ("compare", 1600),
+    ("compare-alone", 1200),
+    ("sliders", 2200),
+    ("spinners", 2600),
+    ("cursor", 1800),
+    ("sounds", 1500),
+    ("elements", 1500),
+    ("pieces", 1500),
+    ("light", 1500),
+    ("map", 2500),
+    ("full", 1500),
+    ("hud", 1500),
+    ("hud-part", 1000),
+    ("hud-library", 1200),
+    ("hud-compare", 1200),
+    ("hud-music", 1200),
+    ("library", 3500),
+    ("library-sounds", 1500),
+    ("skins", 1500),
+    ("versions", 1200),
+    ("closed", 600),
+    ("folded", 600),
+    ("leave", 1200),
+    ("argon", 2600),
+    ("argon-library", 1200),
+    ("editor", 1200),
+    ("editor-draft", 1500),
+    ("editor-timing", 1000),
+    ("editor-song", 1000),
+    ("editor-kept", 1000),
+    ("mapper-missing", 1000),
+    ("editor-drafts", 1000),
+    ("ui-open", 1000),
+    ("ui-pause", 1200),
+    ("ui-results", 1500),
+    ("ui-launch", 1200),
+    ("ui-home", 1200),
+    ("ui-select", 1500),
+    ("ui-mods", 1200),
+    ("ui-profile", 1500),
+    ("ui-library", 1200),
+    ("ui-back", 800),
+    ("edit", 1500),
+];
+
+pub(crate) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
+    let mut check = Check::new(root, out)?;
+    check.app.init_profiles();
+    // Two runs, each under a minute.
+    let cut = STAGES.iter().position(|s| s.0 == "argon").unwrap_or(0);
+    let interface = std::env::args()
+        .nth(7)
+        .is_some_and(|what| what == "interface");
+    let stages: &'static [_] = &STAGES;
+    check.run(
+        if interface {
+            &stages[cut..]
+        } else {
+            &stages[..cut]
+        },
+        enter,
+    )
+}
+
+fn enter(stage: &str, app: &mut App, ctx: &Context, audio: &Shared) -> Result<(), String> {
+    let hit = |id: Id| -> Result<(), String> {
+        let found = ctx.read_response(id).ok_or(format!("no {id:?}"))?;
+        click(ctx, found.interact_rect.center(), PointerButton::Primary);
+        Ok(())
     };
-    let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let mut app = App::new(temp.path().to_owned(), None)?;
-    if dx12 {
-        app.settings.renderer = RendererPreference::DirectX12;
-    }
-    let chart = Chart::load_with_media(map, Some((PathBuf::new(), None)))?;
-    let mut workshop = Session::new(
-        temp.path().to_owned(),
-        Some(skin.clone()),
-        chart,
-        None,
-        None,
-        Settings::default(),
-    )?;
-    let (map, skin) = (map.clone(), skin.clone());
-    let out = out.clone();
-    std::fs::create_dir(&out).map_err(|e| e.to_string())?;
-    let (tx, rx) = std::sync::mpsc::channel();
-    let mut stage = 0;
-    let mut warm = 0;
-    let mut waiting = false;
-    let mut reference = None;
-    let started = std::time::Instant::now();
-    let names = [
-        "original",
-        "alternate",
-        "two-times",
-        "sync",
-        "four-three",
-        "ultrawide",
-        "edited",
-        "linked",
-        "full",
-        "hud-selected",
-        "transformed",
-        "regrouped",
-        "hud-group",
-        "argon",
-        "argon-transformed",
-        "library-hud",
-        "circles",
-        "sliders",
-        "spinners",
-        "cursor",
-        "sounds",
-        "elements",
-        "menu",
-        "menu-narrow",
-        "circles-narrow",
-    ];
-    ritsu_framework::run_with_options(settings::options(&app.settings), move |ctx, _| {
-        let close = |r| {
-            let _ = tx.send(r);
-            ctx.send_viewport_cmd(ViewportCommand::Close);
+    if stage == "skin" {
+        // The one with the most to show, or any other.
+        let skins = choices(&app.lib.dir, None);
+        let wanted = std::env::args().nth(7).unwrap_or_else(|| "WhiteCat".into());
+        let found = skins.iter().find(|skin| skin.name.contains(&wanted));
+        let there = PathBuf::from(&wanted);
+        let path = if there.exists() {
+            Some(there)
+        } else {
+            found.or(skins.first()).map(|skin| skin.path.clone())
         };
-        if started.elapsed().as_secs() > 45 || ctx.input(|i| i.key_pressed(Key::Escape)) {
-            return close(Err("Workshop check interrupted".into()));
-        }
-        ctx.request_repaint();
-        if warm == 0 && stage == 0 {
-            let _ = app.draw(ctx);
-            warm += 1;
-            return;
-        }
-        if let Some(image) = ctx.input(|i| {
-            i.events.iter().find_map(|e| {
-                if let Event::Screenshot { image, .. } = e {
-                    Some(image.clone())
-                } else {
-                    None
-                }
-            })
-        }) {
-            let bytes: Vec<_> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
-            let file = out.join(format!("{}.png", names[stage]));
-            if let Err(e) = image::save_buffer(
-                file,
-                &bytes,
-                image.width() as u32,
-                image.height() as u32,
-                image::ColorType::Rgba8,
-            ) {
-                return close(Err(e.to_string()));
+        return app.command(Action::Skin(path), &mut audio.lock().unwrap());
+    }
+    if stage == "circles" {
+        let start = std::time::Instant::now();
+        app.command(Action::Workshop, &mut audio.lock().unwrap())?;
+        println!("The workshop opens in {} ms", start.elapsed().as_millis());
+        let session = app.workshop.as_mut().ok_or("Workshop did not open")?;
+        // Something to compare.
+        session
+            .sources
+            .look
+            .sizes
+            .insert(ritsu_client::look::Size::Circle, 1.2);
+        return Ok(());
+    }
+    if stage == "argon" {
+        app.workshop = None;
+        app.command(Action::Skin(None), &mut audio.lock().unwrap())?;
+        return app.command(Action::Workshop, &mut audio.lock().unwrap());
+    }
+    if stage == "editor" {
+        app.workshop = None;
+        return app.command(Action::BeatmapEditor, &mut audio.lock().unwrap());
+    }
+    if let Some(screen) = stage.strip_prefix("ui-") {
+        match screen {
+            "open" => {
+                app.editor = None;
+                app.ui.open_interface_workshop(&app.settings);
             }
-            if stage == 3
-                && (workshop.heads[0].game.stats != workshop.heads[1].game.stats
-                    || workshop.heads[0].game.input != workshop.heads[1].game.input
-                    || workshop.heads[0].game.health.value != workshop.heads[1].game.health.value)
-            {
-                return close(Err("Synchronized previews diverged".into()));
-            }
-            if stage == 2 {
-                reference = Some(image.clone());
-            }
-            if stage == 3 {
-                let [a, b] = workshop.heads.each_ref().map(|h| h.rect.unwrap());
-                let ratio = ctx.pixels_per_point();
-                let [ox, oy, bx, by, w, h] =
-                    [a.left(), a.top(), b.left(), b.top(), a.width(), a.height()]
-                        .map(|p| (p * ratio).round() as usize);
-                if ox + w > image.width()
-                    || bx + w > image.width()
-                    || oy + h > image.height()
-                    || by + h > image.height()
-                {
-                    return close(Err("Clipped screenshot".into()));
-                }
-                let mut changed = 0usize;
-                let mut max_delta = 0;
-                let mut above_noise = 0;
-                let previous = reference.take().unwrap();
-                if previous.size != image.size {
-                    return close(Err("Window resized during check".into()));
-                }
-                for y in 0..h {
-                    for x in 0..w {
-                        let left = image[(ox + x, oy + y)].to_array();
-                        let right = image[(bx + x, by + y)].to_array();
-                        // The same viewport after resetting the simulation must match exactly.
-                        if previous[(ox + x, oy + y)].to_array() != left {
-                            return close(Err(format!("Rebuilt preview changed at {x},{y}")));
-                        }
-                        if left != right {
-                            changed += 1;
-                        }
-                        let delta = left
-                            .into_iter()
-                            .zip(right)
-                            .map(|(a, b)| a.abs_diff(b))
-                            .max()
-                            .unwrap();
-                        max_delta = max_delta.max(delta);
-                        above_noise += usize::from(delta > 4);
-                    }
-                }
-                eprintln!("Matched playfields {w}x{h}: {changed} differing pixels, {above_noise} above 4, max channel difference {max_delta}, identical same-position rebuild");
-                // Different screen positions can dither and blend differently,
-                // especially where the timing marks stack on top of one another.
-                if above_noise > w * h / 5000 || max_delta > 16 {
-                    return close(Err("Synchronized images differ significantly".into()));
-                }
-            }
-            stage += 1;
-            warm = 0;
-            waiting = false;
-            if stage == names.len() {
-                return close(Ok(()));
-            }
-            match stage {
-                1 => workshop.panel.alternate = true,
-                2 => workshop.panel.pair = true,
-                3 => {
-                    workshop.heads[0] = Head::default();
-                    workshop.panel.time[1] = workshop.panel.time[0];
-                }
-                4 | 5 => {
-                    workshop.panel.pair = false;
-                    workshop.panel.aspect = stage - 3;
-                }
-                6 => {
-                    workshop.panel.category = Category::Elements;
-                    workshop.panel.aspect = 0;
-                    workshop.panel.alternate = false;
-                    if let Some(editor) = &mut workshop.editor {
-                        if editor.groups().len() > 1 && editor.set_offset(1, [-125, 8]).is_ok() {
-                            if let Err(e) = workshop.visuals.apply_bar(editor) {
-                                return close(Err(e));
-                            }
-                            workshop.panel.select_group(1);
-                            workshop.panel.changed();
-                        }
-                    }
-                }
-                7 => {
-                    if let Some(editor) = &workshop.editor {
-                        workshop.sources.progress_group = Some(1);
-                        workshop.visuals.bind_progress(editor, Some(1));
-                    }
-                }
-                8 => workshop.panel.full = true,
-                9 | 10 => {
-                    use ritsu_client::layout::HudKind;
-                    workshop.panel.full = false;
-                    workshop.panel.category = Category::Gameplay;
-                    let items = workshop.heads[0].state.hud_items();
-                    let Some(score) = items.iter().find(|i| i.kind == HudKind::Score) else {
-                        return close(Err("No score to edit".into()));
-                    };
-                    workshop.panel.canvas.select(&score.id, false);
-                    if stage == 10 {
-                        for i in items {
-                            let (dx, dy, degrees) = match i.kind {
-                                HudKind::Score => (-114., 120., -15.),
-                                HudKind::Replay => (-95., -110., 18.),
-                                _ => continue,
-                            };
-                            let mut edit = i.edit;
-                            edit.position[0] += dx;
-                            edit.position[1] += dy;
-                            edit.rotation = degrees;
-                            edit.scale = [1.35, 1.2];
-                            workshop.sources.edits.set(i, edit);
-                        }
-                        if let Err(e) = workshop.visuals.set_hud_edits(&workshop.sources.edits) {
-                            return close(Err(e));
-                        }
-                    }
-                }
-                11 => {
-                    workshop.panel.category = Category::Elements;
-                    if let Some((editor, index)) = workshop.editor.as_mut().and_then(|editor| {
-                        let index = (0..editor.groups().len())
-                            .find(|&i| editor.ungroup_reason(i).is_none())?;
-                        Some((editor, index))
-                    }) {
-                        if let Err(e) = editor.ungroup(index) {
-                            return close(Err(e));
-                        }
-                        match editor.group(&[0, 1]) {
-                            Ok(group) => workshop.panel.select_group(group),
-                            Err(e) => return close(Err(e)),
-                        }
-                    }
-                }
-                12 => {
-                    workshop.panel.category = Category::Gameplay;
-                    let items = workshop.heads[0].state.hud_items();
-                    let ids: Vec<_> = items
-                        .iter()
-                        .filter(|i| {
-                            matches!(
-                                i.kind,
-                                ritsu_client::layout::HudKind::Accuracy
-                                    | ritsu_client::layout::HudKind::Score
-                            )
-                        })
-                        .map(|i| i.id.clone())
-                        .collect();
-                    if !workshop.sources.edits.group(items, &ids) {
-                        return close(Err("Unable to group HUD".into()));
-                    }
-                    workshop.panel.canvas.select_item(
-                        &ids[0],
-                        false,
-                        &workshop.sources.edits,
-                        items,
-                    );
-                    if let Err(e) = workshop.save(&mut app.ui) {
-                        return close(Err(e));
-                    }
-                    match saved_visuals(&workshop.root, workshop.skin.as_deref()) {
-                        Ok(visuals) => workshop.visuals = visuals,
-                        Err(e) => return close(Err(e)),
-                    }
-                }
-                13 => {
-                    workshop.skin = None;
-                    workshop.skin_name = "Built-in Argon".into();
-                    workshop.sources = Sources::default();
-                    workshop.editor = None;
-                    workshop.key = source_key(None);
-                    workshop.panel = Panel::default();
-                    workshop.panel.time = [workshop.timeline.chart.info.duration_ms * 0.35; 2];
-                    workshop.heads = Default::default();
-                    match workshop.build(true) {
-                        Ok(visuals) => workshop.visuals = visuals,
-                        Err(e) => return close(Err(e)),
-                    }
-                }
-                14 => {
-                    let items = workshop.heads[0].state.hud_items();
-                    let Some(score) = items
-                        .iter()
-                        .find(|i| i.kind == ritsu_client::layout::HudKind::Score)
-                    else {
-                        return close(Err("Argon HUD missing".into()));
-                    };
-                    let mut e = score.edit;
-                    e.position[0] += 160.;
-                    e.position[1] += 135.;
-                    e.rotation = 20.;
-                    e.scale = [1.3, 1.3];
-                    workshop.sources.edits.set(score, e);
-                    workshop.panel.canvas.select(&score.id, false);
-                    if let Err(e) = workshop.visuals.set_hud_edits(&workshop.sources.edits) {
-                        return close(Err(e));
-                    }
-                }
-                15 => {
-                    let chart = match Chart::load_with_media(&map, Some((PathBuf::new(), None))) {
-                        Ok(c) => c,
-                        Err(e) => return close(Err(e)),
-                    };
-                    workshop = match Session::new(
-                        temp.path().to_owned(),
-                        Some(skin.clone()),
-                        chart,
-                        None,
-                        None,
-                        Settings::default(),
-                    ) {
-                        Ok(s) => s,
-                        Err(e) => return close(Err(e)),
-                    };
-                    workshop.panel.library = true;
-                }
-                16 | 24 => workshop.panel.category = Category::Circles,
-                17 => workshop.panel.category = Category::Sliders,
-                18 => workshop.panel.category = Category::Spinners,
-                19 => workshop.panel.category = Category::Cursor,
-                20 => workshop.panel.category = Category::Sounds,
-                21 => workshop.panel.category = Category::Elements,
-                22 => app.ui.home(),
-                23 => ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(800., 600.))),
-                _ => {}
+            "back" => hit(Id::new("atelier-foot").with("back"))?,
+            other => {
+                let key = match other {
+                    "pause" => "edit.screen.pause",
+                    "results" => "edit.screen.results",
+                    "launch" => "edit.screen.launch",
+                    "home" => "edit.screen.home",
+                    "select" => "edit.screen.select",
+                    "mods" => "edit.screen.mods",
+                    "profile" => "edit.screen.profile",
+                    "library" => "edit.screen.library",
+                    _ => return Err(format!("no screen {other}")),
+                };
+                let name = ritsu_lang::tr(key);
+                hit(Id::new(("bench-category", name)))?;
             }
         }
-        if matches!(stage, 22 | 23) {
-            let _ = app.draw(ctx);
-        } else if let Err(e) = workshop.update(ctx, &mut app.ui, &mut app.sounds_dirty) {
-            return close(Err(e));
+        return Ok(());
+    }
+    if stage == "edit" {
+        app.ui.edit_screen(&app.settings, None);
+        return Ok(());
+    }
+    if let Some(editor) = &mut app.editor {
+        match stage {
+            "editor-draft" => {
+                editor.fork(&app.lib, app.selected)?;
+                let sheet = editor.sheet().ok_or("No draft")?;
+                let slider = |n: &ritsu_client::editor::Note| n.kind & 2 != 0;
+                let index = sheet.doc.notes.iter().position(slider).unwrap_or(0);
+                sheet.cursor = sheet.doc.notes[index].time - 250;
+                sheet.selected = Some(index);
+            }
+            "editor-kept" => hit(Id::new("editor-foot").with(0usize))?,
+            "editor-timing" => hit(Id::new("editor-tab").with(1usize))?,
+            "editor-song" => hit(Id::new("editor-tab").with(2usize))?,
+            "mapper-missing" => editor.open_mapper(),
+            _ => {
+                *editor = crate::editor::Editor::open(&app.lib.dir);
+            }
         }
-        warm += 1;
-        if warm >= if stage >= 15 { 30 } else { 4 }
-            && !waiting
-            && !workshop.panel.loading_pictures()
-        {
-            ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
-            waiting = true;
+        return Ok(());
+    }
+    let heard = app.ui.transport();
+    let session = app.workshop.as_mut().ok_or("The workshop was closed")?;
+    if stage == "full" {
+        // The beatmap was played for a moment: it is where the music is.
+        let (at, _, paused) = heard.ok_or("The music is not played")?;
+        let apart = session.panel.time - at * 1000.;
+        println!("Beatmap and music: {apart:.0} ms apart, paused {paused}");
+        if apart.abs() > 100. {
+            return Err(format!("The beatmap is {apart:.0} ms from the music"));
         }
-    })?;
-    rx.try_recv().map_err(|_| "Missing workshop result")?
+    }
+    let panel = &mut session.panel;
+    let foot = |i: usize| hit(Id::new("skin-foot").with(i));
+    match stage {
+        "circles-colour" => hit(Id::new("skin-combos").with(1usize))?,
+        "circles-gradient" => {
+            let combo = ritsu_client::workshop::first_colour();
+            hit(combo)?;
+        }
+        "compare" => foot(1)?,
+        "compare-alone" => hit(Id::new("skin-compare-way").with(1usize)).or_else(|_| {
+            panel.compare_alone();
+            Ok::<_, String>(())
+        })?,
+        "sliders" => {
+            panel.original = false;
+            panel.category = Category::Sliders;
+        }
+        "spinners" => panel.category = Category::Spinners,
+        "cursor" => {
+            panel.category = Category::Cursor;
+            let area = ctx.screen_rect();
+            point(ctx, area.right_top() + egui::vec2(-0.1, 0.18) * area.size());
+        }
+        "sounds" => panel.category = Category::Sounds,
+        "elements" => panel.category = Category::Elements,
+        "pieces" => panel.art_mode = true,
+        "light" => {
+            panel.art_mode = false;
+            panel.category = Category::Circles;
+            panel.backdrop = Backdrop::Light;
+        }
+        "map" => {
+            panel.backdrop = Backdrop::Map;
+            panel.show = Show::Map;
+        }
+        "full" => foot(4)?,
+        "hud" => {
+            panel.full = false;
+            panel.category = Category::Gameplay;
+        }
+        "hud-part" => {
+            let slot = ritsu_contracts::interface::Slot::Hud(
+                app.settings.play.layout(session.skin.is_some()),
+                ritsu_contracts::run::Element::Combo,
+            );
+            hit(Id::new(("atelier-part", slot)))?;
+        }
+        "hud-library" => panel.library = true,
+        "hud-compare" => {
+            panel.library = false;
+            panel.original = true;
+        }
+        "hud-music" => {
+            panel.original = false;
+            ritsu_client::Client::show_music(ctx);
+        }
+        "library" => {
+            // Beside the music player, which only closes it.
+            let aside = ctx.screen_rect().left_center() + egui::vec2(4., 0.);
+            click(ctx, aside, PointerButton::Primary);
+            panel.category = Category::Circles;
+            panel.show = Show::One;
+            panel.backdrop = Backdrop::Dark;
+            panel.library = true;
+        }
+        "library-sounds" => panel.category = Category::Sounds,
+        "skins" => {
+            panel.library = false;
+            panel.category = Category::Circles;
+            hit(Id::new("bench-picker"))?;
+        }
+        "versions" => panel.open_versions(),
+        // The list first, then the colour, then the workshop.
+        "closed" | "folded" | "leave" => {
+            let event = |pressed| Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Default::default(),
+            };
+            send(app, ctx, audio, vec![event(true), event(false)]);
+        }
+        "argon-library" => panel.library = true,
+        _ => {}
+    }
+    Ok(())
 }

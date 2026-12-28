@@ -7,7 +7,7 @@ use eframe::egui_wgpu::{
 
 use super::{Frame, Layer, METRICS, TextureId};
 
-static DRAWN_BATCHES: AtomicU64 = AtomicU64::new(0);
+pub(crate) static DRAWN_BATCHES: AtomicU64 = AtomicU64::new(0);
 
 pub(super) fn drawn_batches() -> u64 {
     DRAWN_BATCHES.load(Ordering::Relaxed)
@@ -161,7 +161,7 @@ pub(super) fn take_frame() -> Frame {
     POOL.with_borrow_mut(|pool| pool.pop().unwrap_or_default())
 }
 
-pub(super) fn recycle(mut frame: Frame) {
+pub(crate) fn recycle(mut frame: Frame) {
     // Don't retain exceptional meshes or unbounded numbers of small callbacks.
     if frame.vertices.capacity() == 0
         || frame.vertices.capacity() > 16384
@@ -307,6 +307,14 @@ pub(super) fn install(state: &RenderState) {
 
 pub(super) fn submit(painter: &egui::Painter, frame: Frame, layer: Layer) {
     if frame.indices.is_empty() || frame.vertices.is_empty() || frame.batches.is_empty() {
+        return;
+    }
+    #[cfg(all(windows, target_env = "msvc"))]
+    if super::active_backend() == "Dx11" {
+        painter.add(egui::PaintCallback {
+            rect: painter.ctx().screen_rect(),
+            callback: std::sync::Arc::new(crate::dx11::Mesh(frame, layer)),
+        });
         return;
     }
     painter.add(Callback::new_paint_callback(

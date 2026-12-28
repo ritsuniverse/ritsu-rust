@@ -1,5 +1,16 @@
 use super::*;
 
+#[test]
+fn fps_limit_accepts_custom_and_two_thousand() {
+    for fps in [0, 30, 165, 1000, 2000, 2001] {
+        let s = Settings {
+            fps,
+            ..Default::default()
+        };
+        assert_eq!(settings::validate(&s).is_ok(), fps <= 2000);
+    }
+}
+
 fn map() -> (tempfile::TempDir, App) {
     let dir = tempfile::tempdir().unwrap();
     let app = App::new(dir.path().to_owned(), None).unwrap();
@@ -67,6 +78,155 @@ fn settings_capture_shortcuts_and_preserve_pending_launch_and_pause() {
         assert!(app.screen == Screen::Paused && !app.loader.pending() && app.resuming.is_none());
     }
     assert!(!app.ui.settings_open());
+}
+
+#[test]
+fn settings_above_pause_and_failure_block_clicks_and_restore_the_underlay() {
+    for failed in [false, true] {
+        let (_dir, mut app) = map();
+        let ctx = Context::default();
+        let mut audio = Audio::default();
+        app.chart = Some(Chart::load(&app.lib.files[0]).unwrap().into());
+        app.game = Game::prepared(app.chart.as_ref().unwrap());
+        app.screen = Screen::Paused;
+        app.game.health.failed = failed;
+        let mut frame = |app: &mut App, time: f64, events: Vec<Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280., 768.),
+                )),
+                focused: true,
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let output = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
+            assert!(
+                app.screen == Screen::Paused && !app.loader.pending() && app.resuming.is_none()
+            );
+            texts(&ctx, output)
+        };
+        frame(&mut app, 0., vec![]);
+        app.ui.open_settings(&app.settings);
+        assert!(app.ui.select_settings_category("input"));
+        frame(&mut app, 0.3, vec![]);
+        let labels = frame(&mut app, 1., vec![]);
+        let find = |labels: &[(String, egui::Pos2)], name: &str| {
+            let found = labels.iter().find(|(text, _)| text == name);
+            found.unwrap_or_else(|| panic!("{name} in {labels:?}")).1
+        };
+        find(&labels, "Quit");
+        let first = find(&labels, if failed { "Retry" } else { "Continue" });
+        // What is above the buttons of the pause.
+        let over = || {
+            let layer = ctx.layer_id_at(egui::pos2(60., 310.)).unwrap();
+            layer.id == egui::Id::new("settings-overlay")
+        };
+        assert!(over());
+        // First button overlaps the settings rail/content. Outside the drawer
+        // the same click may dismiss settings but must not trigger gameplay.
+        for (i, x) in [-160., 160.].into_iter().enumerate() {
+            let pos = first + egui::vec2(x, 0.);
+            for pressed in [true, false] {
+                frame(
+                    &mut app,
+                    1.1 + i as f64 * 0.2 + if pressed { 0. } else { 0.05 },
+                    vec![
+                        Event::PointerMoved(pos),
+                        Event::PointerButton {
+                            pos,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ],
+                );
+            }
+            assert_eq!(app.ui.settings_open(), i == 0);
+        }
+        let restored = frame(&mut app, 1.9, vec![]);
+        find(&restored, "Quit");
+        assert!(!over());
+    }
+}
+
+#[test]
+fn setup_from_general_returns_to_appearance_and_preserves_selection() {
+    let (_dir, mut app) = map();
+    let selected = app.selected;
+    let ctx = Context::default();
+    let mut audio = Audio::default();
+    app.ui.open_settings(&app.settings);
+    assert!(app.ui.select_settings_category("general"));
+    let mut time = 0.;
+    let mut frame = |app: &mut App, events: Vec<Event>| {
+        time += 0.35;
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280., 800.),
+            )),
+            focused: true,
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let output = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
+        assert!(app.ui.settings_open() && app.screen == Screen::Select);
+        assert_eq!(app.selected, selected);
+        texts(&ctx, output)
+    };
+    let mut click = |app: &mut App, label: &str| {
+        for _ in 0..3 {
+            frame(app, vec![]);
+        }
+        let labels = frame(app, vec![]);
+        let pos = labels
+            .iter()
+            .find(|(text, _)| text == label)
+            .unwrap_or_else(|| panic!("Missing {label} from {labels:?}"))
+            .1;
+        for pressed in [true, false] {
+            frame(
+                app,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+    };
+    click(&mut app, "Run the setup wizard");
+    click(&mut app, "Continue");
+    click(&mut app, "Continue");
+    click(&mut app, "Continue");
+    // Only opt into the actual stable install on a developer machine.
+    // The test profile is disposable and never changes the active skin.
+    if std::env::var_os("RITSU_TEST_DETECTED_SKINS").is_some() {
+        click(&mut app, "Add these skins");
+        let choices = workshop::choices(&app.lib.dir, None);
+        assert!(!choices.is_empty());
+        eprintln!(
+            "Detected {} Stable skins in the temporary profile",
+            choices.len()
+        );
+    }
+    click(&mut app, "Continue");
+    click(&mut app, "Keep these choices");
+    frame(&mut app, vec![]);
+    let labels = frame(&mut app, vec![]);
+    assert!(
+        labels.iter().any(|(s, _)| s == "Skin Workshop"),
+        "{labels:?}"
+    );
+    assert!(app.skin_source.is_none());
+    assert!(app.link.root.is_none());
 }
 
 #[test]
@@ -708,7 +868,8 @@ fn settings_persist_and_invalid_edits_preserve_previous_values() {
 #[test]
 fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     let (_dir, mut app) = map();
-    let chart = Chart::load(&app.lib.files[0]).unwrap();
+    let mut chart = Chart::load(&app.lib.files[0]).unwrap();
+    chart.info.catalogue.online_offset_ms = -20;
     app.settings.offset_ms = 55;
     app.settings.sensitivity = 2.;
     app.settings.mouse_buttons = false;
@@ -717,7 +878,7 @@ fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     let events = [4, 1]
         .into_iter()
         .map(|mask| ritsu_framework::GameplayInput {
-            ms: 2055.,
+            ms: 2035.,
             pos: [(pos[0] + 256.) / 2., (pos[1] + 192.) / 2.],
             kind: ritsu_framework::GameplayInputKind::Button {
                 mask,
@@ -733,7 +894,10 @@ fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     let f = app.frames.last().unwrap();
     assert_eq!((f.ms, f.pos, f.keys), (2000., pos, 1));
     assert_eq!(app.game.stats.n300, 1);
-    assert_eq!(live::time(&app.settings, 12., 3000.), 0.);
+    assert_eq!(
+        live::time(&app.settings, 12., app.chart.as_ref().unwrap(), 1.),
+        0.
+    );
 }
 
 #[test]
@@ -792,4 +956,282 @@ fn final_note_has_no_unearned_combo_health_bonus() {
         );
     }
     assert!((game.health.value - 0.95234).abs() < 0.00001);
+}
+
+#[test]
+fn palette_opens_simulation_via_keyboard_and_returns_to_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::new(dir.path().to_owned(), None).unwrap();
+    let mut audio = Audio::default();
+    let ctx = Context::default();
+    let mut frame =
+        |app: &mut App, key: Option<egui::Key>, modifiers: egui::Modifiers, text: &str| {
+            let mut raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(720., 540.),
+                )),
+                modifiers,
+                ..Default::default()
+            };
+            if let Some(key) = key {
+                for pressed in [true, false] {
+                    raw.events.push(egui::Event::Key {
+                        key,
+                        physical_key: Some(key),
+                        pressed,
+                        repeat: false,
+                        modifiers,
+                    });
+                }
+            }
+            if !text.is_empty() {
+                raw.events.push(egui::Event::Text(text.into()));
+            }
+            let _ = ctx.run(raw, |ctx| app.frame(ctx, &mut audio));
+        };
+    frame(
+        &mut app,
+        Some(egui::Key::P),
+        egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        "",
+    );
+    frame(&mut app, None, egui::Modifiers::NONE, "/simulate");
+    frame(&mut app, Some(egui::Key::Enter), egui::Modifiers::NONE, "");
+    assert!(app.analysis.is_some());
+    frame(&mut app, Some(egui::Key::Escape), egui::Modifiers::NONE, "");
+    assert!(app.analysis.is_none());
+    assert!(app.screen == Screen::Select);
+}
+
+#[test]
+fn session_survives_restart_without_applying_to_another_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("local-001");
+    let mut app = App::new(path.clone(), None).unwrap();
+    app.config.toggle("HD");
+    app.session_command("save", "Restart").unwrap();
+    drop(app);
+    let mut second = App::new(dir.path().join("local-002"), None).unwrap();
+    assert!(second.session_command("load", "Restart").is_err());
+    let mut first = App::new(path, None).unwrap();
+    first.session_command("load", "Restart").unwrap();
+    assert!(first.config.active("HD"));
+}
+
+/// Every text of a frame, with its middle.
+fn texts(ctx: &Context, output: egui::FullOutput) -> Vec<(String, egui::Pos2)> {
+    let old = output.shapes.into_iter().filter_map(|s| match s.shape {
+        egui::Shape::Text(t) => Some((t.galley.text().to_owned(), t.pos + t.galley.size() * 0.5)),
+        _ => None,
+    });
+    let new = ritsu_framework::ui::painted(ctx).into_iter();
+    old.chain(new.map(|t| (t.text, t.rect.center()))).collect()
+}
+
+/// Appearance as the player sees it, driven with the mouse.
+struct Appearance {
+    app: App,
+    ctx: Context,
+    audio: Audio,
+    time: f64,
+}
+
+impl Appearance {
+    fn open(root: PathBuf) -> Self {
+        let mut app = App::new(root, None).unwrap();
+        let ctx = Context::default();
+        app.ui
+            .open_setting(&ctx, &app.settings, "appearance", "skin");
+        Self {
+            app,
+            ctx,
+            audio: Audio::default(),
+            time: 0.,
+        }
+    }
+
+    /// Draws one frame. Returns its labels, with the middle of each.
+    fn frame(&mut self, events: Vec<Event>) -> Vec<(String, egui::Pos2)> {
+        self.time += 0.35;
+        let size = egui::vec2(1600., 900.);
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            focused: true,
+            time: Some(self.time),
+            events,
+            ..Default::default()
+        };
+        let (app, audio) = (&mut self.app, &mut self.audio);
+        let output = self.ctx.run(raw, |ctx| app.frame(ctx, audio));
+        texts(&self.ctx, output)
+    }
+
+    fn labels(&mut self) -> Vec<(String, egui::Pos2)> {
+        for _ in 0..3 {
+            self.frame(vec![]);
+        }
+        self.frame(vec![])
+    }
+
+    fn click(&mut self, label: &str) {
+        let labels = self.labels();
+        let pos = labels
+            .iter()
+            .rfind(|(text, _)| text == label)
+            .unwrap_or_else(|| panic!("Missing {label} from {labels:?}"))
+            .1;
+        self.click_at(pos);
+    }
+
+    /// Opens the list of skins.
+    fn list(&mut self) {
+        self.labels();
+        let list = self.ctx.read_response(egui::Id::new(("set", "skin")));
+        self.click_at(list.unwrap().rect.center());
+    }
+
+    fn click_at(&mut self, pos: egui::Pos2) {
+        for pressed in [true, false] {
+            self.frame(vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]);
+        }
+    }
+
+    fn says(&mut self, part: &str) -> bool {
+        self.labels().iter().any(|(text, _)| text.contains(part))
+    }
+}
+
+fn skin_folder(path: &std::path::Path) {
+    std::fs::create_dir_all(path).unwrap();
+    std::fs::write(path.join("skin.ini"), b"[General]\nName: Example\n").unwrap();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([50, 230, 120, 255]))
+        .save(path.join("cursor.png"))
+        .unwrap();
+}
+
+#[test]
+fn another_skin_can_be_chosen_when_the_current_one_is_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let root = dir.path().join("local-001");
+    drop(App::new(root.clone(), None).unwrap());
+    let next = files.path().join("Second");
+    skin_folder(&next);
+    workshop::select_skin(&root, Some(&next)).unwrap();
+    workshop::select_skin(&root, Some(&files.path().join("gone.osk"))).unwrap();
+    let mut page = Appearance::open(root.clone());
+    // The player learns which one is missing.
+    let error = page.app.error.clone().unwrap();
+    let folder = files.path().file_name().unwrap().to_string_lossy();
+    assert_eq!(
+        error,
+        format!("gone.osk is no longer in {folder}. Using Argon until you choose another skin.")
+    );
+    page.list();
+    page.click("Second");
+    page.frame(vec![]);
+    assert_eq!(page.app.skin_source.as_ref(), Some(&next));
+    assert_eq!(page.app.error, None);
+    assert_eq!(App::new(root, None).unwrap().skin_source, Some(next));
+}
+
+#[test]
+fn a_skin_that_cannot_be_used_says_why_and_keeps_the_current_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let root = dir.path().join("local-001");
+    drop(App::new(root.clone(), None).unwrap());
+    let (good, broken) = (files.path().join("Good"), files.path().join("Broken.osk"));
+    skin_folder(&good);
+    std::fs::write(&broken, b"not an archive").unwrap();
+    workshop::select_skin(&root, Some(&broken)).unwrap();
+    workshop::select_skin(&root, Some(&good)).unwrap();
+    let mut page = Appearance::open(root);
+    page.list();
+    page.click("Broken");
+    assert!(
+        page.says("Broken.osk was not loaded."),
+        "{:?}",
+        page.labels()
+    );
+    assert!(page.app.ui.settings_open());
+    assert_eq!(page.app.skin_source, Some(good));
+}
+
+#[test]
+fn a_skin_of_the_linked_lazer_folder_is_chosen_like_any_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("local-001");
+    drop(App::new(root.clone(), None).unwrap());
+    let source = dir.path().join("source");
+    skin_folder(&source);
+    // The way osu!lazer keeps it: each file under its hash.
+    let store = dir.path().join("files");
+    let mut files = std::collections::BTreeMap::new();
+    for (name, c) in [("skin.ini", "a"), ("cursor.png", "b")] {
+        let hash = c.repeat(64);
+        let to = lazer::hashed(&store, &hash).unwrap();
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(source.join(name), to).unwrap();
+        files.insert(name, hash);
+    }
+    let id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    let row = serde_json::json!({"id": id, "name": "WhiteCat", "files": files});
+    lazer::skins::keep(&root, &store, row.to_string().as_bytes()).unwrap();
+    let mut page = Appearance::open(root.clone());
+    page.app.stable_skins = None;
+    page.list();
+    // Another copy may carry the same name.
+    assert!(page.says("osu!lazer"));
+    page.click("WhiteCat · osu!lazer");
+    page.frame(vec![]);
+    let chosen = page.app.skin_source.clone().unwrap();
+    assert_eq!(ritsu_client::skin_name(&chosen), "WhiteCat");
+    drop(page);
+    assert_eq!(
+        App::new(root.clone(), None).unwrap().skin_source,
+        Some(chosen)
+    );
+    std::fs::remove_dir_all(&store).unwrap();
+    let app = App::new(root, None).unwrap();
+    assert_eq!(
+        app.error.as_deref(),
+        Some(
+            "WhiteCat was not loaded. Its files are no longer in osu!lazer. \
+             Using Argon until you choose another skin."
+        )
+    );
+}
+
+#[test]
+fn the_skins_of_osu_stable_are_offered_until_they_are_listed() {
+    const OFFER: &str = "Add my osu!stable skins";
+    let dir = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let stable = files.path().join("Skins");
+    skin_folder(&stable.join("First"));
+    skin_folder(&stable.join("Second"));
+    let mut page = Appearance::open(dir.path().join("local-001"));
+    page.app.stable_skins = None;
+    page.app.skins_ready = false;
+    assert!(!page.says(OFFER));
+    page.app.stable_skins = Some(stable.clone());
+    page.app.skins_ready = false;
+    page.click(OFFER);
+    assert!(!page.says(OFFER));
+    // Nothing changes before the player chooses one.
+    assert_eq!(page.app.skin_source, None);
+    page.list();
+    page.click("Second");
+    page.frame(vec![]);
+    assert_eq!(page.app.skin_source, Some(stable.join("Second")));
 }

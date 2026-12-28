@@ -43,6 +43,7 @@ struct Plan {
     selected: Option<(PathBuf, Option<PathBuf>)>,
     skin: Option<PathBuf>,
     repeat: bool,
+    dx11: bool,
     gpu: bool,
 }
 fn err(e: impl std::fmt::Display) -> String {
@@ -85,7 +86,11 @@ fn execute(plan: Plan, state: &State) -> ResultOf<PathBuf> {
     fs::create_dir_all(&plan.root).map_err(err)?;
     fs::create_dir(&dir).map_err(err)?;
     let mut runs = Vec::<Value>::new();
-    let order = if plan.repeat {
+    let order = if plan.dx11 && plan.repeat {
+        &["vulkan", "dx12", "dx11", "dx11", "dx12", "vulkan"][..]
+    } else if plan.dx11 {
+        &["vulkan", "dx12", "dx11"][..]
+    } else if plan.repeat {
         &["vulkan", "dx12", "dx12", "vulkan"][..]
     } else {
         &["vulkan", "dx12"][..]
@@ -179,24 +184,26 @@ pub fn cli() -> ResultOf<()> {
         root,
         selected: None,
         repeat: false,
+        dx11: false,
         gpu: false,
         skin: None,
     };
     while let Some(flag) = args.next() {
         match flag.to_str() {
-            Some("--repeat") => plan.repeat = true,
+            Some("--dx11") =>plan.dx11=true,
+ Some("--repeat") => plan.repeat = true,
             Some("--nvidia") => plan.gpu = true,
             Some("--skin") => plan.skin = Some(args.next().ok_or("Missing skin")?.into()),
             Some("--map") => plan.selected = Some((args.next().ok_or("Missing map")?.into(), None)),
             Some("--replay") => {
                 plan.selected = Some((
                     args.next().ok_or("Missing .osu file")?.into(),
-                    Some(args.next().ok_or("Missing v2 replay")?.into()),
+                    Some(args.next().ok_or("Missing v2/v3 replay")?.into()),
                 ))
             }
             _ => {
                 return Err(
-                    "Expected --repeat, --nvidia, --skin PATH, --map MAP or --replay MAP RECORD"
+                    "Expected --dx11, --repeat, --nvidia, --skin PATH, --map MAP or --replay MAP RECORD"
                         .into(),
                 )
             }
@@ -235,7 +242,7 @@ impl App {
                         status.comparison_message = "Select a map first".into();
                         return;
                     };
-                    if let Some(store) = &self.lib.linked {
+                    if let Some(store) = self.lib.linked_for(self.selected) {
                         match store.resolve(&map) {
                             Ok(path) => map = path,
                             Err(e) => {
@@ -258,13 +265,15 @@ impl App {
                 let plan = Plan {
                     root,
                     selected: selection,
+                    dx11: cfg!(all(windows, target_env = "msvc")),
                     skin,
                     repeat,
                     gpu,
                 };
                 let state = Arc::new(State::default());
                 self.comparison.state = state.clone();
-                self.comparison.count = if repeat { 4 } else { 2 };
+                self.comparison.count =
+                    (if plan.dx11 { 3 } else { 2 }) * (if repeat { 2 } else { 1 });
                 match thread::Builder::new()
                     .name("renderer-comparison".into())
                     .spawn(move || execute(plan, &state))

@@ -1,0 +1,4506 @@
+{
+  "updates": {
+    "checking": "アップデートを確認中…",
+    "current": "Ritsuは最新です。",
+    "error": "アップデートを確認できませんでした。",
+    "home": "アップデートの準備ができました。メインメニューに戻るとインストールできます。",
+    "ready": "Ritsu {version} の準備完了",
+    "restart": "再起動してインストール",
+    "later": "あとで",
+    "failed": "インストールに失敗しました。Ritsuを再起動してもう一度お試しください。"
+  },
+  "language": {
+    "name": "日本語",
+    "plural": "none"
+  },
+  "menu": {
+    "settings": "設定",
+    "play": "プレイ",
+    "library": "ライブラリ",
+    "create": "作成",
+    "exit": "終了",
+    "back": "戻る",
+    "editor": "譜面エディター",
+    "skin_workshop": "スキン工房",
+    "interface_workshop": "インターフェース工房",
+    "mapperatorinator": "mapperatorinator"
+  },
+  "continue": {
+    "title": "続ける",
+    "again": "もう一度プレイ",
+    "failed": "失敗",
+    "failed_at": "{percent}%で失敗",
+    "left": "未完走",
+    "play": "プレイ",
+    "show": "Song Selectで表示",
+    "add": "キューに追加",
+    "missing": "この譜面はもうライブラリにありません"
+  },
+  "ago": {
+    "now": "たった今",
+    "minutes": {
+      "other": "{n}分前"
+    },
+    "hours": {
+      "other": "{n}時間前"
+    },
+    "yesterday": "昨日",
+    "days": {
+      "other": "{n}日前"
+    }
+  },
+  "skills": {
+    "none": "スキルカード",
+    "balanced": "オールラウンダー",
+    "rung": {
+      "newcomer": "新人",
+      "beginner": "初心者",
+      "regular": "常連",
+      "skilled": "熟練",
+      "expert": "エキスパート",
+      "elite": "エリート",
+      "master": "マスター",
+      "legend": "レジェンド"
+    },
+    "reading": "ベストプレイを読み込み中: {n} / {all}",
+    "from": {
+      "other": "ベストプレイ{n}件から"
+    },
+    "missing": {
+      "other": "{n}件を読み込めませんでした"
+    },
+    "wait": "プレイを読み込むにつれてレベルが表示されます。",
+    "empty": "ppの対象になるプレイの譜面が見つかりませんでした。",
+    "mean": "平均 {pp} pp",
+    "best": "ベスト: {title}",
+    "open": "このプレイを開く",
+    "total": "総合",
+    "rank": "推定順位",
+    "stars": "普段の星数",
+    "work_on": "一番弱いスキル: {skill}。",
+    "estimate": "0から100のレベル。このPC上でRitsuが推定しています。"
+  },
+  "country": {
+    "AD": "アンドラ",
+    "AE": "アラブ首長国連邦",
+    "AF": "アフガニスタン",
+    "AL": "アルバニア",
+    "AM": "アルメニア",
+    "AO": "アンゴラ",
+    "AR": "アルゼンチン",
+    "AT": "オーストリア",
+    "AU": "オーストラリア",
+    "AZ": "アゼルバイジャン",
+    "BA": "ボスニア・ヘルツェゴビナ",
+    "BB": "バルバドス",
+    "BD": "バングラデシュ",
+    "BE": "ベルギー",
+    "BF": "ブルキナファソ",
+    "BG": "ブルガリア",
+    "BH": "バーレーン",
+    "BJ": "ベナン",
+    "BO": "ボリビア",
+    "BR": "ブラジル",
+    "BS": "バハマ",
+    "BW": "ボツワナ",
+    "BY": "ベラルーシ",
+    "CA": "カナダ",
+    "CD": "コンゴ民主共和国(キンシャサ)",
+    "CG": "コンゴ共和国(ブラザビル)",
+    "CH": "スイス",
+    "CI": "コートジボワール",
+    "CL": "チリ",
+    "CM": "カメルーン",
+    "CN": "中国",
+    "CO": "コロンビア",
+    "CR": "コスタリカ",
+    "CU": "キューバ",
+    "CY": "キプロス",
+    "CZ": "チェコ",
+    "DE": "ドイツ",
+    "DK": "デンマーク",
+    "DO": "ドミニカ共和国",
+    "DZ": "アルジェリア",
+    "EC": "エクアドル",
+    "EE": "エストニア",
+    "EG": "エジプト",
+    "ES": "スペイン",
+    "ET": "エチオピア",
+    "FI": "フィンランド",
+    "FO": "フェロー諸島",
+    "FR": "フランス",
+    "GA": "ガボン",
+    "GB": "イギリス",
+    "GE": "ジョージア",
+    "GH": "ガーナ",
+    "GL": "グリーンランド",
+    "GM": "ガンビア",
+    "GN": "ギニア",
+    "GR": "ギリシャ",
+    "GT": "グアテマラ",
+    "GY": "ガイアナ",
+    "HK": "香港",
+    "HN": "ホンジュラス",
+    "HR": "クロアチア",
+    "HT": "ハイチ",
+    "HU": "ハンガリー",
+    "ID": "インドネシア",
+    "IE": "アイルランド",
+    "IL": "イスラエル",
+    "IN": "インド",
+    "IQ": "イラク",
+    "IR": "イラン",
+    "IS": "アイスランド",
+    "IT": "イタリア",
+    "JM": "ジャマイカ",
+    "JO": "ヨルダン",
+    "JP": "日本",
+    "KE": "ケニア",
+    "KG": "キルギス",
+    "KH": "カンボジア",
+    "KR": "韓国",
+    "KW": "クウェート",
+    "KZ": "カザフスタン",
+    "LA": "ラオス",
+    "LB": "レバノン",
+    "LI": "リヒテンシュタイン",
+    "LK": "スリランカ",
+    "LR": "リベリア",
+    "LT": "リトアニア",
+    "LU": "ルクセンブルク",
+    "LV": "ラトビア",
+    "LY": "リビア",
+    "MA": "モロッコ",
+    "MC": "モナコ",
+    "MD": "モルドバ",
+    "ME": "モンテネグロ",
+    "MG": "マダガスカル",
+    "MK": "北マケドニア",
+    "ML": "マリ",
+    "MM": "ミャンマー (ビルマ)",
+    "MN": "モンゴル",
+    "MT": "マルタ",
+    "MU": "モーリシャス",
+    "MV": "モルディブ",
+    "MX": "メキシコ",
+    "MY": "マレーシア",
+    "MZ": "モザンビーク",
+    "NA": "ナミビア",
+    "NE": "ニジェール",
+    "NG": "ナイジェリア",
+    "NI": "ニカラグア",
+    "NL": "オランダ",
+    "NO": "ノルウェー",
+    "NP": "ネパール",
+    "NZ": "ニュージーランド",
+    "OM": "オマーン",
+    "PA": "パナマ",
+    "PE": "ペルー",
+    "PH": "フィリピン",
+    "PK": "パキスタン",
+    "PL": "ポーランド",
+    "PR": "プエルトリコ",
+    "PS": "パレスチナ",
+    "PT": "ポルトガル",
+    "PY": "パラグアイ",
+    "QA": "カタール",
+    "RO": "ルーマニア",
+    "RS": "セルビア",
+    "RU": "ロシア",
+    "RW": "ルワンダ",
+    "SA": "サウジアラビア",
+    "SD": "スーダン",
+    "SE": "スウェーデン",
+    "SG": "シンガポール",
+    "SI": "スロベニア",
+    "SK": "スロバキア",
+    "SL": "シエラレオネ",
+    "SM": "サンマリノ",
+    "SN": "セネガル",
+    "SO": "ソマリア",
+    "SR": "スリナム",
+    "SV": "エルサルバドル",
+    "SY": "シリア",
+    "TD": "チャド",
+    "TG": "トーゴ",
+    "TH": "タイ",
+    "TN": "チュニジア",
+    "TR": "トルコ",
+    "TT": "トリニダード・トバゴ",
+    "TW": "台湾",
+    "TZ": "タンザニア",
+    "UA": "ウクライナ",
+    "UG": "ウガンダ",
+    "US": "アメリカ合衆国",
+    "UY": "ウルグアイ",
+    "UZ": "ウズベキスタン",
+    "VA": "バチカン市国",
+    "VE": "ベネズエラ",
+    "VN": "ベトナム",
+    "XK": "コソボ",
+    "YE": "イエメン",
+    "ZA": "南アフリカ",
+    "ZM": "ザンビア",
+    "ZW": "ジンバブエ"
+  },
+  "prof": {
+    "wait": "ライブラリを読み込み中です。終わるとすぐ表示されます。",
+    "everyone": "すべてのプロフィール",
+    "alone": "2つ目のプロフィールがあると、両方のベストプレイと比較がここに表示されます。",
+    "title": "プロフィール",
+    "settings": "プロフィール設定",
+    "new": "新規プロフィール",
+    "scores": "スコア",
+    "mastery": "Mod熟練度",
+    "history": "履歴",
+    "changes": "変化",
+    "achievements": "実績",
+    "did": {
+      "latest": "最近の達成",
+      "none": "最初の達成がここに表示されます。",
+      "all": "達成したこと",
+      "total": "{all}段階中{n}",
+      "complete": "すべて達成",
+      "left": "残り{n}",
+      "plays": "プレイ",
+      "hours": "プレイ時間",
+      "beatmaps": "クリアした譜面",
+      "pp": "合計pp",
+      "best_pp": "ベストプレイ",
+      "passed": "クリアした最難譜面",
+      "clean": "最難のフルコンボ",
+      "full_combos": "フルコンボした譜面",
+      "great": "S以上の譜面",
+      "perfect": "パーフェクトの譜面",
+      "combo": "最長コンボ",
+      "streak": "連続日数",
+      "badges": "熟練度バッジ"
+    },
+    "goals": "一番近い目標",
+    "ranking": "ランキング",
+    "progress": "進捗",
+    "journal": "日誌",
+    "week": "7日間",
+    "month": "30日間",
+    "quarter": "90日間",
+    "year": "1年間",
+    "all": "全期間",
+    "in": "{period}で",
+    "last": "直近{period}",
+    "since_start": "開始から",
+    "before": "その前の{period}と比較",
+    "no_change": "{within}変化なし",
+    "points": "{n} pt",
+    "performance": "パフォーマンス",
+    "rank": "推定世界順位",
+    "rank_tip": "osu!プロフィールのサンプルによるオフライン推定です。公式の順位ではありません。",
+    "local_rank": "ローカル順位",
+    "local_tip": "このPCのプロフィールの中で。",
+    "of_profiles": {
+      "other": "{n}プロフィール中"
+    },
+    "accuracy": "精度",
+    "plays": "プレイ",
+    "time": "プレイ時間",
+    "counts_ranked": "ランク譜面のみ対象、",
+    "counts_all": "すべての譜面が対象、",
+    "counts_assist": "RelaxとAutopilotを含む。",
+    "counts_no_assist": "RelaxとAutopilotを除く。",
+    "counts_change": "右クリックで変更。",
+    "pp_history": "pp履歴",
+    "no_curve": "pp履歴はppのあるスコアがいくつかたまると表示されます。",
+    "reading": "スコアを読み込み中…",
+    "miss": "ミス",
+    "stats": {
+      "ranked": "ランクスコア",
+      "hit": "ヒット精度",
+      "total_accuracy": "全体の精度",
+      "plays": "プレイ回数",
+      "time": "総プレイ時間",
+      "score": "合計スコア",
+      "hits": "合計ヒット数",
+      "per_play": "1プレイあたりのヒット数",
+      "combo": "最大コンボ"
+    },
+    "grades": "グレード",
+    "grades_note": "譜面ごとの最高グレード",
+    "grade_tip": {
+      "other": "最高グレードが{grade}の譜面{n}件"
+    },
+    "with_hidden": "Hidden含む",
+    "left": "残り{n}",
+    "today": "今日",
+    "yesterday": "昨日",
+    "ago_today": "今日",
+    "weeks_ago": {
+      "other": "{n}週間前"
+    },
+    "months_ago": {
+      "other": "{n}か月前"
+    },
+    "from_to": "{from}～{to}",
+    "plays_n": {
+      "other": "{n}プレイ"
+    },
+    "best": "ベストパフォーマンス",
+    "recent": "最近のプレイ",
+    "no_pp_yet": "ppのあるスコアはまだありません。",
+    "no_plays": "このプロフィールにはまだプレイがありません。",
+    "more": "もっと見る",
+    "counts": "{percent}%で加算、{pp}pp",
+    "no_pp": "ppなし",
+    "misses": {
+      "other": "ミス{n}"
+    },
+    "full_combo": "フルコンボ",
+    "failed": "失敗",
+    "by": "{artist}",
+    "combo": "{n}xコンボ",
+    "failed_open": "失敗したプレイにはリザルトがありません。譜面はこちらです。",
+    "not_here": "この譜面はライブラリにありません。",
+    "show": "Song Selectで表示",
+    "open_play": "リザルトを見る",
+    "watch": "リプレイを見る",
+    "export": "リプレイを書き出す",
+    "count_play": "このプレイを対象にする",
+    "skip_play": "このプレイを対象外にする",
+    "count_map": "この難易度を対象にする",
+    "skip_map": "この難易度を対象外にする",
+    "count_set": "セット全体を対象にする",
+    "skip_set": "セット全体を対象外にする",
+    "move": "別のプロフィールへ移動…",
+    "move_to": "移動先",
+    "why": {
+      "play": "このプレイは対象外に設定されています",
+      "map": "この難易度は対象外に設定されています",
+      "set": "このセットは対象外に設定されています",
+      "practice": "練習プレイではppは得られません",
+      "assist": "RelaxとAutopilotはここでは対象外です",
+      "modified": "この譜面はこのPCで変更されています",
+      "unknown": "この譜面の状態は不明です",
+      "unranked": "この譜面はランク対象ではありません",
+      "mods": "これらのModはランク対象外です",
+      "unavailable": "ppを計算できませんでした",
+      "unclear": "対象にできません"
+    },
+    "new_best": "新しいベストパフォーマンス",
+    "new_top": "新しいパフォーマンス {n}位",
+    "reached": "{pp}ppに到達",
+    "reached_with": "{map}で",
+    "hardest": "これまでで最難のS",
+    "tier": "{mods} レベル{n}",
+    "tier_of": "レベル{n} / {most}",
+    "tier_plays": "A以上のプレイ{n}回",
+    "until_next": {
+      "other": "次のレベルまであと{n}プレイ"
+    },
+    "last_tier": "最高レベルに到達",
+    "graded": {
+      "other": "A以上のプレイ{n}回"
+    },
+    "nomod": "Modなし",
+    "mastery_more": "Modや組み合わせごとのA以上のプレイ数。{steps}プレイでレベルアップ。",
+    "all_badges": "種類別にすべて表示",
+    "max": "最大",
+    "group": {
+      "difficulty": "難易度",
+      "combinations": "組み合わせ",
+      "safety": "セーフティ",
+      "variants": "バリエーション",
+      "ritsu": "Ritsu Mod"
+    },
+    "play_history": "プレイ履歴",
+    "by_month": "月",
+    "by_week": "週",
+    "most_played": "よくプレイする譜面",
+    "no_history": "プレイ履歴は最初のプレイの後に表示されます。",
+    "no_changes": "この期間に新しいことはありません。上位プレイ、より難しい譜面でのS、熟練度レベルがここに表示されます。",
+    "no_goals": "目標は最初のプレイの後に表示されます。",
+    "goal_misses": {
+      "other": "ベストプレイのミス{n}"
+    },
+    "goal_plays": {
+      "other": "A以上のプレイをあと{n}回"
+    },
+    "goal_rank": "推定世界ランキングで約#{rank}",
+    "goal_left": "残り{n}pp",
+    "no_days": "プレイした日がすべてここに表示されます。その日のベストプレイと変化も見られます。",
+    "back_today": "今日に戻る",
+    "earlier": "以前の日を表示",
+    "no_plays_day": "プレイなし",
+    "days_n": {
+      "other": "{n}日"
+    },
+    "in_a_year": "1年間のプレイ日数",
+    "in_a_row": "連続",
+    "fewer": "少ない",
+    "more_plays": "多い",
+    "no_gain": "pp獲得なし",
+    "only_failed": "失敗したプレイのみ。",
+    "on_this_pc": "このPC",
+    "top_plays": "ベストプレイ",
+    "top_maps": "譜面",
+    "versus": "比較",
+    "held_by": "先頭: {name}",
+    "profiles_n": {
+      "other": "{n}プロフィール"
+    },
+    "beatmaps_n": {
+      "other": "共通の譜面{n}件"
+    },
+    "shared": "{all} · {won}勝 {lost}敗",
+    "no_shared": "共通の譜面はまだありません。",
+    "no_rival": "比較するにはスコアのある別のプロフィールが必要です。",
+    "no_board": "このモードのローカルスコアはまだありません。",
+    "skipped": {
+      "other": "{n}件のプロフィールを読み込めませんでした。"
+    },
+    "play_as": "{name}としてプレイ",
+    "play_as_it": "このプロフィールでプレイ",
+    "chip_active": "使用中のプロフィール",
+    "chip_more": "ドラッグで並べ替え、右クリックでその他",
+    "chips_more": "他のプロフィール",
+    "created": "作成日",
+    "last_played": "最後のプレイ",
+    "never": "なし",
+    "name": "プロフィール名",
+    "rename": "名前を変更",
+    "save": "保存",
+    "close": "閉じる",
+    "name_taken": "この名前は別のプロフィールで使われています。",
+    "flag": "国旗",
+    "flag_tip": "国旗を変更",
+    "no_flag": "国旗なし",
+    "banner": "バナー",
+    "banner_change": "バナーを変更",
+    "banner_frame": "位置を調整",
+    "banner_remove": "バナーを外す",
+    "picture_tip": "画像を変更",
+    "picture_change": "画像を変更",
+    "picture_remove": "画像を外す",
+    "frame": "ドラッグで移動、スクロールで拡大",
+    "kind": {
+      "normal": "通常",
+      "normal_more": "独自のスコアとpp。",
+      "ruled": "Modルール付き",
+      "ruled_more": "選んだModを許可、禁止、または自動選択します。",
+      "sudden": "SDプロフィール",
+      "sudden_more": "ミス1回でプレイもプロフィールも終わります。",
+      "perfect": "PFプロフィール",
+      "perfect_more": "SS以外はプロフィールが終わります。",
+      "speedrun": "スピードラン",
+      "speedrun_more": "ppまたは順位の目標をタイムアタック。"
+    },
+    "sudden_strip": "失敗すると、スコアごとアーカイブへ送られます。",
+    "perfect_strip": "SS以外だと、スコアごとアーカイブへ送られます。",
+    "rule": {
+      "free": "すべてのModを許可",
+      "only": "次のみ許可",
+      "block": "禁止",
+      "select": "切り替え時に選択",
+      "only_short": "次のみ許可",
+      "block_short": "禁止",
+      "select_short": "選択"
+    },
+    "set": {
+      "identity": "アイデンティティ",
+      "colour": "ページの色",
+      "colour_on": "このページに色を付けます",
+      "colour_off": "色を選ぶとこのページに付きます",
+      "colour_fixed": "SDとPFのプロフィールは固有の色です",
+      "counts": "ローカルppの対象",
+      "assist": "RelaxとAutopilot",
+      "mods": "ランク対象外のMod",
+      "every": "ランクに関わらずすべての譜面",
+      "modified": "このPCで変更した譜面",
+      "again": "ppを再計算",
+      "again_more": "保存したリプレイから現在の計算式で",
+      "again_go": "計算",
+      "rules": "Modルール",
+      "this": "このプロフィール",
+      "no_rule": "Modを1つ以上選んでください。それまではすべて許可されます。",
+      "more": "切り替えとリプレイ",
+      "auto": "自動切り替え",
+      "auto_more": "Modに合わせてプロフィールを切り替えます",
+      "open": "開く",
+      "export": "上位50件のリプレイを書き出す",
+      "export_more": "このプロフィールの新しいフォルダーへ",
+      "export_go": "書き出す",
+      "danger": "危険ゾーン",
+      "archive": "このプロフィールをアーカイブ…",
+      "archive_more": "何も削除されません。フォルダーはこのPCに残ります",
+      "archive_go": "アーカイブ…",
+      "only_one": "最初のプロフィールは常に残ります"
+    },
+    "ask": {
+      "flag": "プロフィールの国旗",
+      "flag_more": "選ぶか、国名または2文字の国コードを入力してください。",
+      "code": "JP",
+      "search": "国を検索",
+      "no_country": "この名前の国はありません",
+      "speedrun": "新規スピードランプロフィール",
+      "speedrun_more": "{mode}でゼロから始まります。使用中はメニューでも時計が進み、目標で止まります。ppの数値か、#10000のような順位を入力してください。",
+      "goal_hint": "pp、または#10000のような順位",
+      "goal_rank": "推定順位 #{rank}",
+      "start": "ランを開始",
+      "archive": "「{name}」をアーカイブしますか？",
+      "archive_more": "スコアとリプレイごとこのページから消えます。何も削除されず、フォルダーはRitsuのプロフィール内に残ります。",
+      "archive_go": "プロフィールをアーカイブ"
+    },
+    "not_allowed": "このプロフィールでは{mods}は使えません。",
+    "buried": "{name}は終わりました。スコアと一緒にアーカイブにあります。",
+    "over": "このプレイでプロフィールは終わり、スコアごとアーカイブへ移ります。",
+    "run_started": "{mode}のスピードランを開始しました",
+    "estimating": "ppを再計算中…",
+    "estimated": {
+      "other": "{n}件のスコアを再計算しました。"
+    },
+    "estimate_kept": {
+      "other": "{n}件はそのままです。"
+    },
+    "days": {
+      "1": "月曜日",
+      "2": "火曜日",
+      "3": "水曜日",
+      "4": "木曜日",
+      "5": "金曜日",
+      "6": "土曜日",
+      "7": "日曜日"
+    },
+    "months": {
+      "1": "1月",
+      "2": "2月",
+      "3": "3月",
+      "4": "4月",
+      "5": "5月",
+      "6": "6月",
+      "7": "7月",
+      "8": "8月",
+      "9": "9月",
+      "10": "10月",
+      "11": "11月",
+      "12": "12月"
+    },
+    "short": {
+      "1": "1月",
+      "2": "2月",
+      "3": "3月",
+      "4": "4月",
+      "5": "5月",
+      "6": "6月",
+      "7": "7月",
+      "8": "8月",
+      "9": "9月",
+      "10": "10月",
+      "11": "11月",
+      "12": "12月"
+    }
+  },
+  "queue": {
+    "title": "プレイキュー",
+    "beatmaps": {
+      "other": "譜面{n}件"
+    },
+    "next": "次: {title}",
+    "play_next": "次をプレイ",
+    "show": "キューを表示",
+    "clear": "キューを空にする",
+    "selected": "選択中",
+    "nothing_selected": "難易度が選ばれていません。",
+    "add": "キューに追加",
+    "queued": "キュー内 · #{n} · 外す",
+    "after": "次にプレイ",
+    "use_mods": "現在のModを使う",
+    "off": "オフ",
+    "no_channel": "チャンネルなし",
+    "reads_tip": "Twitchチャットのリクエストを受付中: クリックで停止",
+    "ignores_tip": "クリックでTwitchチャットのリクエストを受け付けます",
+    "requests": "Twitchリクエスト",
+    "connected": "接続済み",
+    "connecting": "接続中",
+    "retrying": "再試行中",
+    "open": "受付中",
+    "closed": "締切",
+    "open_tip": "キューは受付中: クリックで締め切り、チャットのリンクを無視します",
+    "closed_tip": "キューは締切中: クリックでチャットのリンクを受け付けます",
+    "twitch_tip": "Twitchリクエストの設定",
+    "no_requests": "リクエストはまだありません。",
+    "by": "{name}さんのリクエスト",
+    "accept": "追加",
+    "accept_tip": "プレイキューに追加",
+    "find": "探す",
+    "find_tip": "持っていない譜面です: 譜面を入手で検索",
+    "looking": "検索中…",
+    "copy": "リンクをコピー",
+    "copied": "リンクをコピーしました",
+    "dismiss": "却下",
+    "up_next": "次へ",
+    "shuffle": "シャッフル",
+    "empty_it": "空にする",
+    "start": "キューを開始",
+    "stop": "キューを停止",
+    "playing": "プレイ中",
+    "now": "今すぐプレイ",
+    "remove": "外す",
+    "show_map": "Song Selectで選択",
+    "first": "次",
+    "missing": "このライブラリにありません",
+    "unknown": "不明な譜面",
+    "nothing": "空",
+    "build": "次のセッションを組み立てよう",
+    "build_select": "選択中の難易度を追加するか、難易度を右クリックして「キューに追加」を選んでください。",
+    "build_home": "Song Selectまたはライブラリから難易度を追加できます。",
+    "key_add": "選択中を追加",
+    "key_after": "次にプレイ",
+    "close": "閉じる",
+    "saved": "保存したキュー",
+    "save": "このキューを保存",
+    "save_name": "このキューの名前",
+    "save_it": "保存",
+    "save_over": "置き換え",
+    "load_after": "キューに追加",
+    "load_over": "キューを置き換え",
+    "delete": "削除",
+    "said_added": "{name}をキューに追加しました",
+    "said_after": "{name}を次にプレイします",
+    "said_there": "{name}はすでにキューにあります",
+    "said_first": "{name}はすでに次です",
+    "said_many": {
+      "other": "譜面{n}件をキューに追加しました"
+    },
+    "said_missing": {
+      "other": "このキューの譜面{n}件がこのライブラリにありません"
+    },
+    "said_saved": "キューを{name}として保存しました",
+    "said_deleted": "{name}を削除しました",
+    "done": "プレイキュー終了",
+    "none_playable": "このモードでプレイできる譜面がありません",
+    "choose_first": "先に難易度を選んでください"
+  },
+  "empty": {
+    "title": "譜面がまだありません",
+    "get": "譜面を入手",
+    "link": "osu!lazerをリンク"
+  },
+  "leave": {
+    "title": "Ritsuを終了しますか？",
+    "downloads": {
+      "other": "{n}件のダウンロードが中止されます"
+    },
+    "more": {
+      "other": "ほか{n}件"
+    },
+    "stay": "とどまる",
+    "exit": "終了"
+  },
+  "bar": {
+    "settings": "設定",
+    "home": "メインメニュー",
+    "library": "ライブラリ",
+    "get": "譜面を入手",
+    "search": "検索またはコマンド実行",
+    "music": "再生中",
+    "volume_hint": "スクロールで音量を変更",
+    "clock": "クリックで時計を変更",
+    "notices": "通知",
+    "profile": "プロフィール",
+    "switch": "右クリックで切り替え",
+    "running": "起動から{time}",
+    "hidden": "上部バーを隠しました。{key}で戻せます",
+    "shown": "上部バーを表示しました",
+    "new_profile": "新規プロフィール",
+    "ranked": "ランク"
+  },
+  "command": {
+    "map": "選択中の難易度の数値とpp",
+    "map_find": "インストール済みの難易度を探す",
+    "strains": "時間ごとの難易度",
+    "simulate": "ppをシミュレート",
+    "simulate_map": "別の難易度でppをシミュレート",
+    "favorite": "お気に入りに追加または解除",
+    "recent": "最新のスコアを開く",
+    "top": "このプロフィールのベストスコア",
+    "history": "スコア履歴",
+    "scores": "この難易度のスコア",
+    "pinned": "マークしたスコア",
+    "mapper_top": "マッパー別のベストスコア",
+    "mostplayed": "よくプレイする譜面",
+    "recommend": "自分の実力に近い未プレイのインストール済み譜面",
+    "nochoke": "フルコンボならスコアがどうなるか",
+    "whatif": "新しいスコア後の合計pp",
+    "reach": "目標の合計に必要なスコア",
+    "profile": "使用中プロフィールの統計",
+    "skillcard": "エイム、スピード、精度、リーディングのレベル",
+    "only_osu": "osu!のみ！",
+    "compare_score": "この難易度でスコアを比較",
+    "compare_profile": "ローカルプロフィールを比較",
+    "compare_top": "別のプロフィールとベストスコアを比較",
+    "scores_manage": "ローカルppのルールとスコア管理",
+    "import_replay": "このプロフィールにリプレイを取り込む",
+    "watch_replay": "リプレイファイルを見る",
+    "speedrun": "スピードランを作成、または目標を確認",
+    "hide": "この難易度をSong Selectで隠す",
+    "restore_maps": "隠した難易度をすべて再表示",
+    "queue_add": "選択中の難易度をキューに追加",
+    "queue_next": "キューの次を選択",
+    "queue_remove": "キューから外す",
+    "queue_up": "キュー内で上へ",
+    "queue_down": "キュー内で下へ",
+    "mods": "Modプリセットを読み込む",
+    "mods_save": "このModと速度を保存",
+    "mods_load": "このモードのプリセットを読み込む",
+    "mods_delete": "このモードのプリセットを削除",
+    "mods_import": "このモードのプリセットを取り込む",
+    "mods_export": "このモードのプリセットを書き出す",
+    "rate": "速度を設定",
+    "bpm": "目標BPMを設定",
+    "session_save": "Mod、スキン、HUD、検索を保存",
+    "session_load": "セッションを読み込む",
+    "session_delete": "セッションを削除",
+    "profiler_start": "フレームを30秒間記録",
+    "profiler_continuous": "停止するまでフレームを記録",
+    "profiler_spikes": "遅いフレームだけ記録",
+    "profiler_stop": "フレームの記録を停止",
+    "hint_map": "<曲名またはアーティスト>",
+    "hint_mapper": "<マッパー>",
+    "hint_score": "<スコアのpp>",
+    "hint_total": "<プロフィールのpp>",
+    "hint_name": "<名前>",
+    "hint_simulate": "<精度> [ミス] [コンボ]",
+    "only_select": "Song Selectでのみ",
+    "no_map": "譜面がまだありません",
+    "queue_empty": "キューは空です",
+    "no_score": "ローカルスコアはまだありません",
+    "no_score_here": "この難易度のスコアはありません",
+    "no_other_profile": "2つ目のプロフィールが必要です",
+    "no_session": "保存したセッションはありません",
+    "no_capture": "記録していません",
+    "type_bpm": "目標BPMを入力",
+    "bpm_is": "この譜面は{bpm} BPMです",
+    "bpm_positive": "BPMは正の数です",
+    "out_of_reach": "範囲外です",
+    "bpm_between": "この譜面では{low}～{high} BPM",
+    "set_bpm": "{bpm} BPMに設定",
+    "original_speed": "元の速度",
+    "other_tempo": "曲の別の部分を選んでください",
+    "tempo_changes": "この譜面はテンポが変わります",
+    "type_rate": "速度を入力",
+    "set_rate": "{rate}に設定",
+    "type_score": "スコアのppを入力",
+    "type_total": "プロフィールの合計を入力",
+    "has_pp": "{name}は{pp}です",
+    "pp_positive": "PPは正の数です",
+    "with_pp": "この難易度で{pp}のスコアを出すと",
+    "already_better": "この難易度のスコアはすでにそれ以上です",
+    "already_reached": "達成済み",
+    "to_reach": "この難易度で{pp}に届くには",
+    "near": "未プレイ、★ {stars}前後",
+    "type_name": "名前を入力",
+    "for_session": "このセッション用",
+    "for_preset": "このプリセット用",
+    "save_as": "「{name}」を保存",
+    "replaces": "同じ名前のセッションを置き換えます",
+    "loaded": "{name}を読み込みました",
+    "use_mods": "このModを使う",
+    "place": "{at} / {of}",
+    "missing": "譜面がありません",
+    "plays": {
+      "other": "{n}プレイ"
+    },
+    "scores_count": {
+      "other": "スコア{n}件"
+    }
+  },
+  "find": {
+    "hint": "画面、譜面、設定を検索。/ でコマンド",
+    "hint_paused": "設定を検索",
+    "recent": "最近",
+    "places": "移動",
+    "maps": "譜面",
+    "settings": "設定",
+    "commands": "コマンド",
+    "search": "検索",
+    "all_commands": "すべてのコマンド",
+    "more": {
+      "other": "設定内の{n}件をすべて表示"
+    },
+    "search_select": "Song Selectで「{text}」を検索",
+    "search_online": "譜面を入手で「{text}」を検索",
+    "nothing_yet": "まだ何もありません",
+    "nothing_for": "「{text}」に一致するものはありません",
+    "nothing_paused": "見つかりません。プレイ中は設定だけ開けます。",
+    "no_command": "「{text}」に一致するコマンドはありません。",
+    "again": "もう一度Enterで削除",
+    "peak": "{name}、最大{value}",
+    "on": "オン",
+    "off": "オフ",
+    "empty": "空",
+    "new": {
+      "other": "新着{n}件"
+    },
+    "difficulties": {
+      "other": "難易度{n}件"
+    },
+    "requests": "リクエスト",
+    "from_twitch": "Twitchチャットから",
+    "collection": "コレクション",
+    "music": "ミュージックプレーヤー",
+    "editor": "譜面エディター",
+    "mastery": "Mod熟練度",
+    "history": "プロフィール履歴",
+    "ranking": "ローカルプロフィールのランキング",
+    "play": "{title}をプレイ",
+    "random": "ランダムな譜面",
+    "remove_mods": "Modをすべて外す",
+    "play_as": "{name}としてプレイ",
+    "local_profile": "ローカルプロフィール",
+    "play_music": "音楽を再生",
+    "pause_music": "音楽を一時停止",
+    "next_song": "次の曲",
+    "show_bar": "上部バーを表示",
+    "hide_bar": "上部バーを隠す",
+    "exit": "Ritsuを終了"
+  },
+  "music": {
+    "nothing": "譜面が選ばれていません",
+    "show": "Song Selectで表示",
+    "shuffle": "シャッフル",
+    "previous": "前へ",
+    "play": "再生",
+    "pause": "一時停止",
+    "next": "次へ",
+    "playlist": "プレイリスト",
+    "mute": "ミュート",
+    "unmute": "ミュート解除",
+    "search": "検索",
+    "all": "すべての譜面",
+    "no_match": "一致する譜面がありません",
+    "empty": "このモードで再生できるものがありません"
+  },
+  "volume": {
+    "master": "全体",
+    "music": "音楽",
+    "effects": "効果音",
+    "hitsounds": "ヒット音"
+  },
+  "notice": {
+    "into": "{name}に追加しました",
+    "early": "{n} ms早く叩いています",
+    "late": "{n} ms遅く叩いています",
+    "plays": "直近{n}プレイ",
+    "apply": "オフセットを{ms} msに設定",
+    "applied": "音声オフセットを{ms} msに設定しました",
+    "silence": "音量が小さすぎて聞こえません！",
+    "restore": "音量を戻す",
+    "asks": "{name}さんが{title}をリクエスト",
+    "requests": {
+      "other": "チャットからのリクエスト{n}件"
+    },
+    "queue": "キューで見る",
+    "title": "通知",
+    "todo": "対応が必要",
+    "running": "進行中",
+    "done": "完了",
+    "clear": "消去",
+    "none": "新しい通知はありません",
+    "downloaded": "{title}をダウンロードしました",
+    "downloads": {
+      "other": "譜面{n}件をダウンロードしました"
+    },
+    "importing": "{title}を取り込み中…",
+    "imported": "{title}を取り込みました",
+    "imports": {
+      "other": "譜面{n}件を取り込みました"
+    },
+    "failed": "{title}をダウンロードできませんでした",
+    "failures": {
+      "other": "譜面{n}件をダウンロードできませんでした"
+    },
+    "unreachable": "サーバーに接続できません",
+    "retry": "再試行",
+    "play": "プレイ",
+    "show": "Song Selectで表示",
+    "dismiss": "閉じる",
+    "cancel": "キャンセル",
+    "waiting": "待機中",
+    "now": "今",
+    "minutes": {
+      "other": "{n}分"
+    },
+    "hours": {
+      "other": "{n}時間"
+    }
+  },
+  "tip": {
+    "title": "ワンポイント",
+    "settings": "*{key}*でほとんどの画面から設定を開けます。",
+    "music": "*{key}*でミュージックプレーヤーを開けます。",
+    "continue": "*{key}*で最後のプレイを同じModでもう一度。",
+    "random": "*{key}*でSong Selectの譜面をランダムに選べます。",
+    "previous_random": "*{key}*でランダム前の譜面に戻れます。",
+    "pause": "*{key}*でリプレイを一時停止。進行バーをドラッグすると移動できます。",
+    "stats": "*{key}*でRitsuの動作の滑らかさを確認できます。",
+    "search": "*{key}*で譜面、画面、コマンドを何でも探せます。",
+    "volume": "メインメニューでスクロールすると音量が変わります。",
+    "last_play": "最後のプレイを右クリックすると他の操作が出ます。",
+    "presets": "よく一緒に使うModはプリセットに保存しましょう。",
+    "drop": "譜面、スキン、リプレイはウィンドウにドロップすると取り込めます。",
+    "shortcuts": "ほとんどのショートカットは設定で変更できます。",
+    "scaling": "小さい文字が読みにくいときは、設定で大きく明るくできます。",
+    "stacked": "メインメニューのボタンは縦に並べられます。設定で「メニュー」を探してください。"
+  },
+  "rule": {
+    "mod": "Mod",
+    "acc": "精度",
+    "misses": "ミス",
+    "grade": "グレード",
+    "playpp": "獲得PP",
+    "combo": "コンボ",
+    "score": "ベストスコア",
+    "plays": "プレイ回数",
+    "lastplayed": "最後のプレイ",
+    "played": "プレイ済み",
+    "not_played": "未プレイ",
+    "favorite": "お気に入り",
+    "not_favorite": "お気に入り以外",
+    "stars": "星",
+    "pp": "最大PP",
+    "length": "長さ",
+    "bpm": "BPM",
+    "ar": "AR",
+    "od": "OD",
+    "cs": "CS",
+    "hp": "HP",
+    "objects": "オブジェクト",
+    "circles": "サークル",
+    "sliders": "スライダー",
+    "spinners": "スピナー",
+    "keys": "キー数",
+    "farm": "稼ぎやすさ",
+    "status": "状態",
+    "title": "曲名",
+    "artist": "アーティスト",
+    "mapper": "マッパー",
+    "diff": "難易度名",
+    "tag": "タグ",
+    "text": "すべての文字",
+    "mode": "ゲームモード",
+    "native": "このモード用",
+    "not_native": "このモード用以外",
+    "converted": "コンバート",
+    "not_converted": "コンバート以外",
+    "ranked": "Ranked",
+    "approved": "Approved",
+    "qualified": "Qualified",
+    "loved": "Loved",
+    "pending": "Pending",
+    "wip": "作業中",
+    "graveyard": "Graveyard",
+    "modified": "変更あり",
+    "osu": "osu!",
+    "taiko": "osu!taiko",
+    "catch": "osu!catch",
+    "mania": "osu!mania",
+    "least": "以上",
+    "most": "以下",
+    "between": "範囲",
+    "exactly": "ちょうど",
+    "range": "{from}～{to}",
+    "ago": "{value}日前",
+    "days": "日前",
+    "without": "{mod}なし",
+    "not": "{name}が{values}以外",
+    "lacks": "{name}に「{text}」を含まない",
+    "has": "{name}「{text}」",
+    "or": " または ",
+    "one_play": "1回のプレイで",
+    "history": "履歴",
+    "beatmap": "譜面",
+    "more": "その他…",
+    "nothing": "まだ何もありません",
+    "add": "条件を追加",
+    "remove": "外す",
+    "block": "または…",
+    "block_tip": "別のブロック: どれか1つで十分です",
+    "remove_block": "このブロックを外す",
+    "done": "完了",
+    "contains": "含む文字…",
+    "several": "1つ以上選んでください。",
+    "start": "プラスをクリックして条件を追加。",
+    "tip_mod": "{name}。右クリック: 除外",
+    "tip_not": "右クリック: 反対にする",
+    "tip_turn": "クリック: あり・なし。右クリック: 外す",
+    "tip_edit": "クリックで変更、右クリックで外す",
+    "no_mod": "Modなし",
+    "played_with": {
+      "other": "{mods} · {acc} % · ミス{n}"
+    }
+  },
+  "lib": {
+    "library": "ライブラリ",
+    "collections": "コレクション",
+    "installed": "インストール済み",
+    "linked": "osu!lazerとリンク中",
+    "new_collection": "新規コレクション",
+    "new_tip": "新規コレクション。右クリックで自動コレクション",
+    "new_smart": "新規スマートコレクション",
+    "new_smart_name": "スマートコレクション",
+    "new_folder": "新規フォルダー",
+    "new_subfolder": "新規サブフォルダー",
+    "no_collection": "プラスをクリックして最初のコレクションを作成。",
+    "smart_tip": "条件に合わせて自動で追加されます",
+    "edit_rule": "条件を編集",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "clear": "検索を消去",
+    "close": "詳細を閉じる",
+    "name": "名前",
+    "rename": "名前を変更",
+    "rename_tip": "ダブルクリックで名前を変更",
+    "undo": "元に戻す",
+    "delete": "削除",
+    "delete_folder": "フォルダーを削除",
+    "delete_collection": "コレクションを削除",
+    "delete_up": "削除して中身を上へ",
+    "delete_keep": "削除してサブフォルダーは残す",
+    "delete_all": "サブフォルダーごと削除",
+    "queue_tip": "ここに譜面をドロップしてキューに追加",
+    "queue_all": "このリストをキューの最後に追加します",
+    "add_queue": "キューに追加",
+    "add_many": {
+      "other": "{n}件をキューに追加"
+    },
+    "show": "Song Selectで表示",
+    "play": "今すぐプレイ",
+    "collections_menu": "コレクション…",
+    "remove_folder": "このフォルダーから外す",
+    "remove_collection": "コレクションから外す",
+    "saved_with": "保存されたMod",
+    "use_mods": "このModを使う",
+    "in": "入っているコレクション",
+    "nothing": "譜面を選ぶと難易度が表示されます。",
+    "not_played": "未プレイ",
+    "by": "{artist} · 譜面 {name}",
+    "mapped": "譜面 {name}",
+    "drag": "コレクション、フォルダー、キューへドラッグできます。",
+    "from_to": "{low}～{high}",
+    "difficulties": {
+      "other": "難易度{n}件"
+    },
+    "beatmaps": {
+      "other": "譜面{n}件"
+    },
+    "results": {
+      "other": "結果{n}件"
+    },
+    "selected_difficulties": {
+      "other": "難易度{n}件を選択中"
+    },
+    "selected_beatmaps": {
+      "other": "譜面{n}件を選択中"
+    },
+    "more": {
+      "other": "ほか{n}件"
+    },
+    "missing": {
+      "other": "見つからない難易度{n}件"
+    },
+    "missing_more": "このライブラリにありません。もう一度インストールすると戻ります。",
+    "search": "このリスト内を検索",
+    "find": "難易度を探す",
+    "sort": "並べ替え",
+    "reverse": "逆順にする",
+    "by_title": "曲名",
+    "by_artist": "アーティスト",
+    "by_difficulty": "難易度",
+    "by_length": "長さ",
+    "by_added": "追加日",
+    "by_status": "状態",
+    "deep": "サブフォルダーを含む",
+    "single": "フォルダーは1つだけ",
+    "single_tip": "難易度が入るフォルダーは1つ、最後に選んだものです",
+    "none_difficulty": "検索に一致する難易度はありません。",
+    "empty_folder": "このフォルダーは空です。難易度をドラッグしてください。",
+    "empty_collection": "このコレクションは空です。どのリストからでも難易度をドラッグできます。",
+    "empty_library": "このモードの譜面はまだありません。「譜面を入手」でオンラインから探せます。",
+    "move_here": "ここへ移動",
+    "copy_here": "このコレクションにコピー · Ctrlを押しながらで移動",
+    "move_away": "このコレクションへ移動",
+    "add_here": "ここに追加",
+    "download_here": "ダウンロードして追加",
+    "no_smart": "条件に合わせて自動で追加されます",
+    "no_already": "すでにあります",
+    "no_other": "フォルダーは別のコレクションへ移せません",
+    "no_here": "ここには置けません",
+    "no_download": "先にダウンロードしてください",
+    "said_put": {
+      "other": "難易度{n}件を{name}に追加しました"
+    },
+    "said_moved": {
+      "other": "難易度{n}件を{name}へ移動しました"
+    },
+    "said_removed": {
+      "other": "難易度{n}件を外しました。Ctrl+Zで元に戻せます"
+    },
+    "said_in": "{name}に追加しました",
+    "said_out": "{name}から外しました",
+    "said_undone": "元に戻しました",
+    "said_folder": "フォルダーを削除しました。難易度はコレクションに残ります",
+    "said_deleted": "{name}を削除しました。譜面は残っています。Ctrl+Zで元に戻せます",
+    "said_mods": "Modを設定しました: {mods}",
+    "said_fetch": "ダウンロード後、{name}に追加します"
+  },
+  "get": {
+    "tile": "譜面を入手",
+    "search": "カタログを検索",
+    "catalogue": "カタログ",
+    "auto": "自動",
+    "hinai": "hinaiミラー",
+    "searching": "検索中…",
+    "failed": "カタログが応答しません。接続を確認してもう一度お試しください。",
+    "retry": "再試行",
+    "none": "検索に一致する譜面はありません。",
+    "none_filters": "フィルターに一致する譜面はありません。",
+    "more": "もっと読み込む",
+    "download": "ダウンロード",
+    "download_many": {
+      "other": "{n}件をダウンロード"
+    },
+    "coming": "ダウンロード中",
+    "listen": "試聴",
+    "stop": "停止",
+    "no_extract": "この試聴は再生できません。",
+    "similar": "似た譜面を検索 · BoBERT",
+    "hide": "インストール済みを隠す",
+    "filters": "その他のフィルター",
+    "into": "ダウンロードの追加先",
+    "no_collection": "コレクションなし",
+    "find_collection": "コレクションを探す",
+    "no_match": "見つかりません。",
+    "modes": "すべてのモード",
+    "leaderboard": "ランキングあり",
+    "any": "すべての状態",
+    "ranked": "Ranked",
+    "qualified": "Qualified",
+    "loved": "Loved",
+    "pending": "Pending",
+    "graveyard": "Graveyard",
+    "video": "動画",
+    "storyboard": "ストーリーボード",
+    "converts": "コンバート",
+    "converts_tip": "別のモードでosu!用の譜面も表示します",
+    "torii": "Torii譜面",
+    "ai": "AI譜面",
+    "explicit": "過激な内容",
+    "only_torii": "除外できるのはToriiだけです",
+    "by_ranked": "ランク日",
+    "by_relevance": "関連度",
+    "by_updated": "更新日",
+    "by_plays": "プレイ",
+    "by_favourites": "お気に入り数",
+    "by_rating": "評価"
+  },
+  "genre": {
+    "any": "すべてのジャンル",
+    "game": "ゲーム",
+    "anime": "アニメ",
+    "rock": "ロック",
+    "pop": "ポップ",
+    "rest": "その他",
+    "novelty": "ネタ",
+    "hip_hop": "ヒップホップ",
+    "electronic": "エレクトロニック",
+    "metal": "メタル",
+    "classical": "クラシック",
+    "folk": "フォーク",
+    "jazz": "ジャズ"
+  },
+  "spoken": {
+    "any": "すべての言語",
+    "english": "英語",
+    "japanese": "日本語",
+    "chinese": "中国語",
+    "instrumental": "インスト",
+    "korean": "韓国語",
+    "french": "フランス語",
+    "german": "ドイツ語",
+    "swedish": "スウェーデン語",
+    "spanish": "スペイン語",
+    "italian": "イタリア語",
+    "russian": "ロシア語",
+    "polish": "ポーランド語",
+    "rest": "その他"
+  },
+  "select": {
+    "stats": "数値",
+    "stats_open": "グラフとppを表示  F9",
+    "stats_close": "グラフとppを隠す  F9",
+    "mapped": "譜面 {name}",
+    "converted": "コンバート",
+    "native": "ネイティブ",
+    "circle_size": "サークルサイズ",
+    "approach_rate": "アプローチ速度",
+    "accuracy": "精度",
+    "drain": "HP減少",
+    "keys": "キー数",
+    "no_pp": "このModではppなし",
+    "one_number": "このモードの数値は1つだけです",
+    "best_score": "ベストスコア",
+    "best_accuracy": "最高精度",
+    "best_combo": "最大コンボ",
+    "fewest_misses": "最少ミス",
+    "full_combo": "フルコンボ",
+    "last_score": "最新スコア",
+    "best_pp": "最高pp",
+    "your_best": "自己ベスト",
+    "no_score": "スコアはまだありません",
+    "score": "スコア",
+    "combo": "コンボ",
+    "max_combo": "最大コンボ",
+    "sort_misses": "ミス",
+    "date": "日付",
+    "misses": {
+      "other": "ミス{n}"
+    },
+    "scores": {
+      "other": "スコア{n}件"
+    },
+    "matches": {
+      "other": "{n}件一致"
+    },
+    "stars": {
+      "other": "{n}つ星"
+    },
+    "minutes": {
+      "other": "{n}分"
+    },
+    "circles": {
+      "other": "サークル{n}"
+    },
+    "sliders": {
+      "other": "スライダー{n}"
+    },
+    "spinners": {
+      "other": "スピナー{n}"
+    },
+    "hits": {
+      "other": "ヒット{n}"
+    },
+    "rolls": {
+      "other": "連打{n}"
+    },
+    "swells": {
+      "other": "スウェル{n}"
+    },
+    "fruits": {
+      "other": "フルーツ{n}"
+    },
+    "streams": {
+      "other": "ジュースストリーム{n}"
+    },
+    "bananas": {
+      "other": "バナナシャワー{n}"
+    },
+    "notes": {
+      "other": "ノーツ{n}"
+    },
+    "holds": {
+      "other": "ロングノーツ{n}"
+    },
+    "day": "{year}/{month}/{day}",
+    "ranking": "ランキング",
+    "details": "詳細",
+    "current_profile": "現在のプロフィール",
+    "all_profiles": "すべてのプロフィール",
+    "same_mods": "選択中のMod",
+    "same_mods_tip": "今選んでいるModのスコアのみ",
+    "no_scores": "記録はまだありません！",
+    "no_best": "自己記録はまだありません",
+    "no_records": "記録はまだありません。プレイして最初の記録を作りましょう。",
+    "no_match": "フィルターに一致するスコアはありません。",
+    "where_pp": "ppの内訳",
+    "over_time": "プレイの推移",
+    "runs_end": "失敗した位置",
+    "aim": "エイム",
+    "speed": "スピード",
+    "reading": "リーディング",
+    "reading_library": "ライブラリを読み込み中",
+    "flashlight": "Flashlight",
+    "difficulty": "難易度",
+    "mostly_aim": "主にエイム譜面です。",
+    "mostly_aim_mods": "このModでは主にエイム譜面です。",
+    "mostly_speed": "主にスピード譜面です。",
+    "mostly_speed_mods": "このModでは主にスピード譜面です。",
+    "mostly_reading": "主にリーディング譜面です。",
+    "mostly_reading_mods": "このModでは主にリーディング譜面です。",
+    "mostly_accuracy": "主に精度譜面です。",
+    "mostly_accuracy_mods": "このModでは主に精度譜面です。",
+    "mostly_difficulty": "主に難易度によるものです。",
+    "no_plays": "まだ何もありません。最初のスコアからグラフが始まります。",
+    "no_runs": "まだ何も記録されていません。",
+    "runs_stopped": {
+      "other": "途中で終わった挑戦{n}回。"
+    },
+    "most_often": "多いのは{time}付近。",
+    "last_one": "最後 {ago}",
+    "best_of": "最高 {accuracy}",
+    "source": "ソース",
+    "added": "追加日",
+    "plays": "プレイ",
+    "collections": "コレクション",
+    "simulate": "スコアをシミュレート",
+    "tag_tip": "このタグを検索",
+    "sort": "並べ替え",
+    "group": "グループ",
+    "collection": "コレクション",
+    "turn": "{order} · クリックで逆順",
+    "no_group_yet": "先にグループを選んでください",
+    "a_to_z": "AからZ",
+    "z_to_a": "ZからA",
+    "newest": "新しい順",
+    "oldest": "古い順",
+    "highest": "高い順",
+    "lowest": "低い順",
+    "shortest": "短い順",
+    "longest": "長い順",
+    "your_order": "自分の順番",
+    "reversed_order": "順番を反転",
+    "date_added": "追加日",
+    "title": "曲名",
+    "artist": "アーティスト",
+    "mapper": "マッパー",
+    "max_pp": "最大pp",
+    "farm": "稼ぎやすさ",
+    "length": "長さ",
+    "last_played": "最後のプレイ",
+    "none": "なし",
+    "status": "状態",
+    "played": "プレイ済み",
+    "unplayed": "未プレイ",
+    "unknown": "不明",
+    "favourites": "お気に入り数",
+    "manage": "コレクションを管理…",
+    "search": "検索…",
+    "clear_search": "検索を消去",
+    "star_rating": "星",
+    "only_converted": "キーModで遊べるのはコンバート譜面だけです",
+    "advanced": "詳細設定",
+    "advanced_tip": "その他のフィルター: pp、コンバート譜面",
+    "advanced_active": "その他のフィルター · 使用中のものがあります",
+    "pp_groups": "ppグループ",
+    "pp_calc": "ppを計算",
+    "pp_calc_tip": "足りないppと星を現在のModで計算します。オフでは計算済みのものだけを使います。",
+    "show_converted": "コンバートを表示",
+    "show_converted_tip": "osu!taiko、osu!catch、osu!mania用にコンバートしたosu!譜面",
+    "without_pp": "ppなし",
+    "origin_all": "すべて",
+    "back": "戻る",
+    "mods": "Mod",
+    "random": "ランダム",
+    "queue": "キュー",
+    "options": "オプション",
+    "edit": "編集",
+    "mods_tip": "Mod · 右クリックですべて外す",
+    "random_tip": "ランダム · 右クリックで前の譜面",
+    "collections_tip": "コレクション",
+    "edit_tip": "インターフェースを編集",
+    "no_previous": "前のランダム譜面はありません",
+    "play": "プレイ",
+    "favourite": "お気に入りに追加",
+    "unfavourite": "お気に入りから外す",
+    "edit_beatmap": "譜面を編集",
+    "hide": "この難易度を隠す",
+    "keys_replays": "キーとリプレイ",
+    "watch": "リプレイを見る",
+    "open_replay": "リプレイファイルを開く…",
+    "import": "譜面を取り込む (.osz)…",
+    "local_ranked": "ローカルランク対象",
+    "changes_both": "Modの影響: 前後",
+    "changes_difference": "Modの影響: 差",
+    "changes_colour": "Modの影響: 色のみ",
+    "no_beatmap": "一致する譜面がありません",
+    "show_all": "すべての譜面を表示"
+  },
+  "mods": {
+    "title": "Mod選択",
+    "search": "Tabで検索",
+    "customise": "カスタマイズ",
+    "customise_tip": "選んだModの設定",
+    "no_settings_tip": "選んだModに設定はありません",
+    "presets": "自分のプリセット",
+    "reduction": "難易度を下げる",
+    "automation": "自動",
+    "increase": "難易度を上げる",
+    "challenge": "チャレンジ",
+    "fail": "失敗条件",
+    "training": "練習",
+    "conversion": "変換",
+    "fun": "お楽しみ",
+    "from": "{name}から",
+    "from_tip": "このModは{name}のものです",
+    "wip": "作業中",
+    "replaces": "{mods}と入れ替わります",
+    "with": "{name}あり",
+    "without": "{name}なし",
+    "hint": "Modにカーソルを合わせると変化が見られます。クリックで追加。",
+    "remove": "{name}を外す",
+    "show_settings": "{name}の設定を表示",
+    "has_no_settings": "{name}に設定はありません",
+    "close": "閉じる",
+    "reset": "リセット",
+    "reset_mods": "Modをすべて外す",
+    "done": "完了",
+    "stars": "星",
+    "length": "長さ",
+    "pp_at": "98%でのPP",
+    "score": "スコア",
+    "local_pp": "ローカルPP",
+    "no_local_pp": "ローカルPPなし",
+    "counts": "ローカルPPの対象です",
+    "because": "{mods}のため",
+    "unranked_map": "この譜面はランク対象ではありません",
+    "add_preset": "プリセットを追加",
+    "pick_first": "先にModを選んでください",
+    "already": "この組み合わせはすでにプリセットです",
+    "add_tip": "選んだModと設定を保存",
+    "preset_name": "プリセット名",
+    "save": "保存",
+    "use": "使う",
+    "rename": "名前を変更",
+    "use_current": "現在のModを使う",
+    "delete": "削除",
+    "delete_named": "「{name}」を削除",
+    "keep": "残す",
+    "added": "プリセット「{name}」を追加しました",
+    "replaced": "「{name}」を選んだModに更新しました",
+    "renamed": "プリセット名を「{name}」に変更しました",
+    "deleted": "プリセット「{name}」を削除しました",
+    "name_taken": "この名前は別のプリセットで使われています",
+    "seed": "シード",
+    "reset_mod": "{name}を通常の設定に戻す",
+    "go_to": "{name}へ",
+    "new_seed": "新規",
+    "no_mod": "検索に一致するModはありません",
+    "key_mods": "キーModとDual Stagesで遊べるのはコンバート譜面だけです",
+    "keys": "{n}キーでプレイ。",
+    "one_key": "1キーでプレイ。",
+    "about": {
+      "ez": "大きいサークル、HP減少が緩やか、精度も甘め、さらに残機つき！",
+      "ez_taiko": "テンポが遅くなり、精度も甘めに！",
+      "ez_catch": "大きいフルーツ、HP減少が緩やか、精度も甘め、さらに残機つき！",
+      "ez_mania": "HP減少が緩やか、精度も甘め、さらに残機つき！",
+      "hd_taiko": "叩く前にノーツが消えます！",
+      "hd_catch": "消えていくフルーツでプレイ。",
+      "hd_mania": "叩く前にキーが消えます！",
+      "mr_catch": "フルーツが左右反転します。",
+      "mr_mania": "ノーツが左右反転します。",
+      "hst": "長いストリームを間引きます。",
+      "nf": "何があっても失敗しません。",
+      "ht": "のんびりと…",
+      "dc": "うわぁぁぁぁ…",
+      "at": "曲を通して完璧な自動プレイを鑑賞。",
+      "cn": "余計なものなしで動画を鑑賞。",
+      "rx": "クリック不要。指を休ませましょう。",
+      "ap": "カーソルは自動で動きます。リズムに乗るだけ。",
+      "so": "スピナーは自動でクリアされます。",
+      "hr": "すべてが少し難しくなりました…",
+      "dt": "びゅーーーーん…",
+      "nc": "うぐぅぅぅぅ…",
+      "hd": "アプローチサークルなし、サークルとスライダーは消えていきます。",
+      "tc": "アプローチサークルを信じて…",
+      "fl": "視界が制限されます。",
+      "bl": "画面にブラインドを下ろしてプレイ。",
+      "nl": "スライダーをサークルに変えます。",
+      "hfr": "アプローチ速度を半分にします。",
+      "dfk": "矢印の方向へ払ってください。",
+      "dcy": "偽のサークルを避けてください。",
+      "rsl": "折り返しのないスライダーを逆向きにします。",
+      "sd": "1回ミスしたら終わり。",
+      "pf": "SSか、それ以外か。",
+      "ac": "精度が下がりすぎると失敗！",
+      "mc": "ミスの上限を超えると失敗。",
+      "st": "スライダーに入ったら正確に追ってください。外れるとミスです。",
+      "tp": "曲のビートに乗り続ける練習。",
+      "al": "同じキーを2回続けて使わないこと！",
+      "sg": "使えるキーは1つだけ！",
+      "me": "メトロノームが譜面のBPMに合わせて鳴り、1拍目は高い音になります。",
+      "mu": "音楽なしでリズムを感じられる？",
+      "da": "譜面の難易度の値を変更します。",
+      "cl": "懐かしい？",
+      "cg": "サークルを正方形に並べます。",
+      "rdv2": "何度やっても飽きない！",
+      "rd": "何度やっても飽きない！",
+      "sa": "オブジェクトの間隔を好みに調整。",
+      "sot": "時間とともに間隔が広がる、または縮みます。",
+      "mr": "選んだ軸でオブジェクトを反転します。",
+      "hs": "ヒット音はノーツではなく指に合わせて鳴ります。好きなだけ連打を。",
+      "tr": "すべてが回る。すべてが。",
+      "wg": "じっとしていられない…",
+      "si": "サークルが回りながら登場。アプローチサークルなし。",
+      "gr": "ちょうどいい大きさで叩いて！",
+      "df": "ちょうどいい大きさで叩いて！",
+      "br": "フィールド全体が車輪の上！",
+      "ad": "アプローチサークルを信じるな…",
+      "ns": "カーソルはどこ？",
+      "mg": "サークルを追う必要なし。カーソルは磁石！",
+      "rp": "オブジェクトが逃げていく！",
+      "fr": "ノーツを記憶に焼き付けて。",
+      "bu": "弾けるノーツに気を取られないで！",
+      "sy": "リズムに合わせてオブジェクトに色を付けます。",
+      "dp": "3D。ほぼ。",
+      "bm": "カーソルが咲き誇って…もっと大きなカーソルに！",
+      "fi": "キーがどこからともなく現れる！",
+      "sw": "ドンがカツに、カツがドンに",
+      "ds": "ステージ2倍、楽しさも2倍！"
+    },
+    "set": {
+      "speed": "スピード",
+      "only_fade": "アプローチサークルだけ消す",
+      "follow_delay": "追従の遅れ",
+      "light_size": "ライトの大きさ",
+      "combo_size": "コンボでサイズを変える",
+      "metronome": "メトロノームの刻み",
+      "divisor": "拍の分割",
+      "square": "正方形の一辺",
+      "break_shift": "休憩後にずらす",
+      "breaks": "休憩を含む",
+      "run": "1区間のサークル数",
+      "break_length": "休憩の長さ (サークル数)",
+      "full_map": "譜面全体",
+      "skip": "最初のサークルを飛ばす",
+      "circle_count": "サークル数、0で無制限",
+      "growing": "区間をだんだん長く",
+      "kicksliders": "休憩をスライダーで埋める",
+      "angles": "角度の鋭さ",
+      "axes": "反転する軸",
+      "horizontal": "水平",
+      "vertical": "垂直",
+      "both_axes": "両方",
+      "stream_length": "最短ストリーム、0で自動",
+      "to_convert": "変換するスライダー",
+      "all_sliders": "すべて",
+      "short": "短い",
+      "long": "長い",
+      "repeats": "折り返し",
+      "replace": "置き換え先",
+      "streams": "ストリーム",
+      "head": "始点のみ",
+      "head_tail": "始点と終点",
+      "short_limit": "短いスライダーの上限",
+      "slow_streams": "長いストリームを遅く",
+      "slow_fast": "速い区間を遅く",
+      "spacing": "オブジェクトの間隔",
+      "longest_jump": "最長ジャンプ、0で無制限",
+      "first_spacing": "開始時の間隔",
+      "last_spacing": "終了時の間隔",
+      "jump_spacing": "ジャンプの間隔",
+      "stream_spacing": "ストリームの間隔",
+      "stacks": "重なりを解消",
+      "jump_angles": "ジャンプの角度の鋭さ",
+      "stream_angles": "ストリームの角度の鋭さ",
+      "first_size": "開始時のサイズ",
+      "max_misses": "最大ミス数",
+      "min_accuracy": "最低精度",
+      "current_accuracy": "現在の精度を使う",
+      "by_parts": "スライダーを当てた部分で判定",
+      "note_lock": "クラシックなノートロック",
+      "tail_sample": "スライダー終点の音を常に鳴らす",
+      "early_fade": "サークルを早めに消す",
+      "samples": "サンプルセット",
+      "map_samples": "譜面に合わせる",
+      "normal": "通常",
+      "soft": "ソフト",
+      "drum": "ドラム",
+      "note_samples": "ノーツのヒット音を残す",
+      "linear": "線形化",
+      "roll": "回転速度",
+      "direction": "方向",
+      "clockwise": "時計回り",
+      "counterclockwise": "反時計回り",
+      "tempo": "テンポの倍率",
+      "start_muted": "無音で開始",
+      "with_metronome": "メトロノームを使う",
+      "final_volume": "最終音量になるコンボ",
+      "mute_hits": "ヒット音をミュート",
+      "style": "スタイル",
+      "linear_style": "線形",
+      "gravity": "重力",
+      "in_out": "イン・アウト {n}",
+      "accelerate": "加速 {n}",
+      "decelerate": "減速 {n}",
+      "strength": "強さ",
+      "max_size_combo": "最大サイズになるコンボ",
+      "last_size": "最終サイズ",
+      "depth": "最大の奥行き",
+      "approach": "アプローチサークルを表示",
+      "interval": "最小間隔 (拍)",
+      "note_spacing": "ノーツの最小間隔 (拍)",
+      "colour": "色",
+      "greyscale": "グレースケール",
+      "decoy_number": "偽サークルの番号、-1で十字",
+      "hidden_combo": "隠れるコンボ"
+    }
+  },
+  "set": {
+    "title": "設定",
+    "search": "入力して検索",
+    "back": "戻る",
+    "cancel": "キャンセル",
+    "only_with": "「{name}」と一緒のときだけ使われます",
+    "reset_part": "この項目をリセット",
+    "open_workshop": "インターフェース工房で開く",
+    "nothing": "「{text}」に一致する設定はありません。",
+    "everywhere": "全体から検索",
+    "all_usual": "すべて既定値です。",
+    "changed": {
+      "other": "変更{n}件"
+    },
+    "changed_tip": "既定値と違うものだけ表示",
+    "reset_all": "すべてリセット",
+    "reset_sure": "リセット",
+    "from_menu": "一部の設定はメニューかSong Selectからのみ開けます。",
+    "group": {
+      "you": "あなた",
+      "game": "ゲーム",
+      "look": "映像と音",
+      "system": "システム"
+    },
+    "cat": {
+      "general": {
+        "name": "一般"
+      },
+      "library": {
+        "name": "ライブラリ"
+      },
+      "profiles": {
+        "name": "スコアとpp"
+      },
+      "twitch": {
+        "name": "Twitch"
+      },
+      "input": {
+        "name": "操作"
+      },
+      "gameplay": {
+        "name": "ゲームプレイ"
+      },
+      "modes": {
+        "name": "ゲームモード"
+      },
+      "appearance": {
+        "name": "外観"
+      },
+      "screens": {
+        "name": "画面"
+      },
+      "audio": {
+        "name": "オーディオ"
+      },
+      "graphics": {
+        "name": "グラフィック"
+      },
+      "maintenance": {
+        "name": "メンテナンス"
+      },
+      "debug": {
+        "name": "デバッグ"
+      }
+    },
+    "part": {
+      "quick": {
+        "name": "クイック操作"
+      },
+      "language": {
+        "name": "言語"
+      },
+      "folders": {
+        "name": "データフォルダー"
+      },
+      "downloads": {
+        "name": "ダウンロード"
+      },
+      "switching": {
+        "name": "自動切り替え"
+      },
+      "pp": {
+        "name": "統計とPP"
+      },
+      "recordings": {
+        "name": "リプレイ"
+      },
+      "danger_data": {
+        "name": "危険ゾーン"
+      },
+      "connection": {
+        "name": "接続"
+      },
+      "requests": {
+        "name": "リクエスト"
+      },
+      "moderation": {
+        "name": "モデレーション"
+      },
+      "keys": {
+        "name": "キー"
+      },
+      "debounce": {
+        "name": "キーのチャタリング"
+      },
+      "mouse": {
+        "name": "マウス"
+      },
+      "tablet": {
+        "name": "タブレット"
+      },
+      "background": {
+        "name": "背景"
+      },
+      "beatmap": {
+        "name": "譜面"
+      },
+      "hitsounds": {
+        "name": "ヒット音"
+      },
+      "cursor": {
+        "name": "カーソル"
+      },
+      "pauses": {
+        "name": "一時停止と休憩"
+      },
+      "osu": {
+        "name": "osu!"
+      },
+      "taiko": {
+        "name": "osu!taiko"
+      },
+      "mania": {
+        "name": "osu!mania"
+      },
+      "workshops": {
+        "name": "工房"
+      },
+      "skin": {
+        "name": "スキン"
+      },
+      "interface": {
+        "name": "インターフェース"
+      },
+      "reading": {
+        "name": "リーディング"
+      },
+      "motion": {
+        "name": "動き"
+      },
+      "menus": {
+        "name": "メニュー"
+      },
+      "select": {
+        "name": "Song Select"
+      },
+      "mods": {
+        "name": "Mod選択"
+      },
+      "playing": {
+        "name": "ゲーム中のHUD"
+      },
+      "before": {
+        "name": "プレイ前"
+      },
+      "lists": {
+        "name": "ライブラリ"
+      },
+      "profile_page": {
+        "name": "プロフィール"
+      },
+      "during": {
+        "name": "プレイ中"
+      },
+      "after": {
+        "name": "リザルト"
+      },
+      "replays": {
+        "name": "リプレイ"
+      },
+      "volume": {
+        "name": "音量"
+      },
+      "devices": {
+        "name": "オーディオ機器"
+      },
+      "offset": {
+        "name": "オフセット"
+      },
+      "display": {
+        "name": "ディスプレイ"
+      },
+      "frame": {
+        "name": "インターフェースの枠"
+      },
+      "playfield": {
+        "name": "プレイフィールド"
+      },
+      "renderer": {
+        "name": "レンダラー"
+      },
+      "maxpp": {
+        "name": "最大PP"
+      },
+      "data": {
+        "name": "ローカルデータ"
+      },
+      "presets": {
+        "name": "Modプリセット"
+      },
+      "miss": {
+        "name": "ミス音"
+      },
+      "profiler": {
+        "name": "フレームプロファイラー"
+      },
+      "benchmark": {
+        "name": "レンダラーテスト"
+      },
+      "later": {
+        "name": "今後追加予定"
+      }
+    },
+    "setup": {
+      "go": "初期設定ガイドを始める"
+    },
+    "diagnostics": {
+      "note": "ローカルのレポート: レンダラー、ライブラリの規模、FPS制限。ファイル名やアカウントは含みません。",
+      "go": "診断を書き出す"
+    },
+    "language": {
+      "name": "言語",
+      "note": "古い画面は今のところ英語のままです。"
+    },
+    "clock": {
+      "name": "24時間表示"
+    },
+    "auto_updates": {
+      "name": "アップデートを自動で確認",
+      "note": "メインメニューで署名済みのアップデートをGitHubからダウンロードします。再起動のタイミングは選べます。"
+    },
+    "check_updates": {
+      "go": "アップデートを確認"
+    },
+    "source": {
+      "note": "osu!lazerをリンクするか、独自のライブラリを使います。",
+      "go": "データソースを管理"
+    },
+    "folder": {
+      "go": "Ritsuフォルダーを開く"
+    },
+    "extracted": {
+      "title": "展開した.osuファイルのあるフォルダーを選択",
+      "go": "展開した譜面を開く"
+    },
+    "import": {
+      "note": "ウィンドウにファイルをドロップしても取り込めます。",
+      "kind": "譜面、スキン、リプレイ",
+      "go": "ファイルを取り込む"
+    },
+    "catalogue": {
+      "name": "譜面カタログ",
+      "note": "自動はまずTorii、次にHinaiを試します。",
+      "auto": "自動",
+      "torii": "Torii",
+      "hinai": "Hinai"
+    },
+    "video": {
+      "name": "動画があれば含める",
+      "note": "動画は保存されますが、まだ再生されません。"
+    },
+    "explicit": {
+      "name": "検索結果に過激な内容を表示"
+    },
+    "switching": {
+      "name": "譜面の開始時にプロフィールを切り替える",
+      "note": "最初に合ったルールが使われます。両方のプロフィールにその難易度が必要です。"
+    },
+    "request_notices": {
+      "name": "リクエストが来たら知らせる",
+      "note": "隅に通知します。プレイ中なら終わってから表示します。"
+    },
+    "notify": {
+      "name": "切り替わったら知らせる"
+    },
+    "rules": {
+      "remove": "このルールを外す",
+      "up": "上へ",
+      "gone": "利用不可",
+      "none": "Modなし",
+      "exact": "このModとちょうど一致",
+      "add": "ルールを追加",
+      "alone": "ルールの追加には別のプロフィールが必要です"
+    },
+    "playtime": {
+      "name": "プレイ時間の数え方",
+      "note": "休憩を除き、プレイした時間だけ。",
+      "map": "譜面全体",
+      "drain": "休憩なし"
+    },
+    "gray": {
+      "name": "PPのないスコアを灰色に"
+    },
+    "hit_accuracy": {
+      "name": "総合ヒット精度を表示"
+    },
+    "import_replays": {
+      "note": "Ritsuのリプレイのみ。今あるものは残ります。",
+      "title": "Ritsuのリプレイがあるフォルダーを選択",
+      "go": "フォルダーからリプレイを取り込む"
+    },
+    "top_replays": {
+      "go": "上位50件を書き出す"
+    },
+    "all_replays": {
+      "note": "このプロフィールの新しいフォルダーへ。",
+      "go": "すべてのリプレイを書き出す"
+    },
+    "twitch": {
+      "name": "Twitchチャットのリクエストを読む",
+      "note": "匿名、読み取り専用。"
+    },
+    "channel": {
+      "name": "チャンネル",
+      "hint": "名前またはtwitch.tvのリンク"
+    },
+    "twitch_state": {
+      "channel": "接続するにはチャンネルを入力してください。",
+      "wrong": "このチャンネル名は使えません。",
+      "waiting": {
+        "other": "リクエスト{n}件が待機中"
+      }
+    },
+    "requests": {
+      "name": "新しいリクエストを受け付ける",
+      "note": "プレイキュー (Tab) で待機します。"
+    },
+    "request_limit": {
+      "name": "同時リクエスト数"
+    },
+    "viewer_limit": {
+      "name": "視聴者ごとのリクエスト数"
+    },
+    "min_stars": {
+      "name": "最小の星数"
+    },
+    "max_stars": {
+      "name": "最大の星数",
+      "none": "制限なし"
+    },
+    "blocked": {
+      "name": "ブロックした視聴者",
+      "note": "待機中のリクエストも消えます。",
+      "hint": "名前をカンマかスペースで区切って入力"
+    },
+    "keys": {
+      "go": "設定する",
+      "title": "キー設定",
+      "hint": "キーをクリックして新しいキーを押してください。Escで取り消し。",
+      "search": "ショートカットやキーを検索",
+      "press": "キーを押してください…",
+      "none": "「{text}」に一致するキーはありません。",
+      "used": "{key}はすでに「{name}」で使われています。",
+      "keep": "そのままにする",
+      "swap": "2つを入れ替える",
+      "columns": "列",
+      "column": "列{n}",
+      "hit": "ヒット{n}",
+      "hits": "ヒット",
+      "moves": "移動",
+      "layout": "配置",
+      "global": "全般",
+      "gameplay": "ゲームプレイ",
+      "select": "Song Select",
+      "workshop": "スキン工房",
+      "general": "どこでも",
+      "menu": "メインメニュー",
+      "playing": "プレイ中",
+      "launch": "プレイ前",
+      "pause": "ポーズメニュー",
+      "replay": "リプレイ",
+      "left_rim": "左フチ",
+      "left_centre": "左面",
+      "right_centre": "右面",
+      "right_rim": "右フチ",
+      "left": "左",
+      "right": "右",
+      "dash": "ダッシュ",
+      "other_left": "左、2つ目のキー",
+      "other_right": "右、2つ目のキー",
+      "other_dash": "ダッシュ、2つ目のキー",
+      "reserved": "このキーはここでは予約済みです。",
+      "gameplay_command": "ゲーム中のショートカットがこのキーを使っています。",
+      "for_back": "「戻る」やウィンドウを閉じるために予約されています。",
+      "for_speed": "Shiftはここではリプレイの速度を変えます。",
+      "for_steps": "Shiftはここでは移動幅を大きくします。",
+      "for_hits": "ヒットがこのキーを使っています。"
+    },
+    "debounce": {
+      "name": "二重入力を防ぐ",
+      "note": "二重に反応するキーや、低すぎるラピッドトリガー向け。"
+    },
+    "threshold": {
+      "name": "しきい値"
+    },
+    "sensitivity": {
+      "name": "感度"
+    },
+    "confine": {
+      "name": "カーソルをウィンドウ内に留める",
+      "never": "しない",
+      "playing": "ゲーム中",
+      "always": "常に"
+    },
+    "clicks": {
+      "name": "マウスボタンでプレイ"
+    },
+    "wheel": {
+      "name": "ゲーム中はホイールで音量を変えない",
+      "note": "Alt+ホイールは引き続き使えます。"
+    },
+    "tablet": {
+      "name": "ペン領域を使う",
+      "note": "Windows Ink、プレイ中。"
+    },
+    "tablet_state": {
+      "windows": "ペン領域にはWindows Inkが必要です。",
+      "pressure": "ペンを検出 · 筆圧{n}%",
+      "contact": "ペンを検出 · 筆圧なし、触れるとクリック",
+      "none": "ペンがまだありません。このウィンドウの上で動かしてください。"
+    },
+    "tablet_width": {
+      "name": "幅",
+      "note": "Windowsがペンに割り当てた領域。"
+    },
+    "tablet_height": {
+      "name": "高さ"
+    },
+    "tablet_ratio": {
+      "name": "比率を固定"
+    },
+    "tablet_x": {
+      "name": "水平位置"
+    },
+    "tablet_y": {
+      "name": "垂直位置"
+    },
+    "tablet_rotation": {
+      "name": "回転"
+    },
+    "tablet_preset": {
+      "full": "全体",
+      "game": "ゲームに合わせる"
+    },
+    "tablet_taps": {
+      "name": "ゲーム中はペンのタップを無視"
+    },
+    "tablet_pressure": {
+      "name": "クリックに必要な筆圧"
+    },
+    "dim": {
+      "name": "背景の暗さ"
+    },
+    "blur": {
+      "name": "背景のぼかし"
+    },
+    "lighten": {
+      "name": "休憩中は明るく"
+    },
+    "red": {
+      "name": "体力が少ないと赤くする"
+    },
+    "colours": {
+      "name": "譜面の色"
+    },
+    "normalisation": {
+      "name": "コンボカラーの明るさをそろえる"
+    },
+    "lighting": {
+      "name": "ヒットの光"
+    },
+    "map_hitsounds": {
+      "name": "譜面のヒット音"
+    },
+    "ticks": {
+      "name": "スライダーティックの音"
+    },
+    "separation": {
+      "name": "ステレオの広がり"
+    },
+    "first_break": {
+      "name": "最初のコンボ切れの音を常に鳴らす"
+    },
+    "constant": {
+      "name": "ヒット音の音量を一定に"
+    },
+    "cursor_size": {
+      "name": "カーソルサイズ"
+    },
+    "cursor_auto": {
+      "name": "サークルサイズに合わせる"
+    },
+    "hold_pause": {
+      "name": "長押しで一時停止"
+    },
+    "pause_penalty": {
+      "name": "一時停止でppを減らす",
+      "note": "一時停止1回ごとに、ポーズメニューとリザルトのppが7%減ります。プロフィールは変わりません。"
+    },
+    "confirm": {
+      "name": "長い挑戦では確認する",
+      "note": "リトライや終了の前に。"
+    },
+    "skip": {
+      "name": "休憩をスキップ",
+      "note": "スコアは変わりません。"
+    },
+    "skip_once": {
+      "name": "1回押すだけで"
+    },
+    "skip_end": {
+      "name": "最後まで一気に",
+      "note": "準備の時間はありません。"
+    },
+    "snake_in": {
+      "name": "スライダーが伸びて現れる"
+    },
+    "snake_out": {
+      "name": "スライダーが縮んで消える"
+    },
+    "animations": {
+      "name": "ヒットアニメーション"
+    },
+    "trail": {
+      "name": "カーソルの軌跡"
+    },
+    "ripples": {
+      "name": "カーソルの波紋"
+    },
+    "border": {
+      "name": "フィールドの枠"
+    },
+    "taiko_animations": {
+      "name": "太鼓のヒットアニメーション"
+    },
+    "taiko_rate": {
+      "name": "譜面の速度に合わせる"
+    },
+    "mania_speed": {
+      "name": "スクロール速度"
+    },
+    "mania_direction": {
+      "name": "ノーツの方向",
+      "down": "下",
+      "up": "上"
+    },
+    "mania_colours": {
+      "name": "リズムでノーツに色を付ける"
+    },
+    "workshops": {
+      "skin": "スキン工房",
+      "skin_note": "サークル、カーソル、音",
+      "skin_map": "先に譜面を選んでください",
+      "skin_menu": "メニューかSong Selectからのみ",
+      "interface": "インターフェース工房",
+      "interface_note": "Song Select、Mod、リザルト"
+    },
+    "skin": {
+      "name": "現在のスキン",
+      "argon": "Argon",
+      "search": "スキンを検索",
+      "none": "この名前のスキンはありません。"
+    },
+    "skin_step": {
+      "back": "前のスキン",
+      "next": "次のスキン"
+    },
+    "skin_pinned": {
+      "name": "ピン留めしたスキンだけ切り替える"
+    },
+    "skin_import": {
+      "file": ".oskファイルを取り込む",
+      "folder": "フォルダーを取り込む"
+    },
+    "skin_stable": {
+      "note": "ここに表示します。ファイルは元の場所のままです。",
+      "go": "osu!stableのスキンを追加"
+    },
+    "skin_pin": {
+      "go": "このスキンをピン留め",
+      "export": "書き出す"
+    },
+    "skin_unpin": {
+      "go": "ピン留めを外す",
+      "export": "書き出す"
+    },
+    "skin_name": {
+      "name": "Ritsuでの名前",
+      "hint": "スキン名",
+      "go": "名前を変更"
+    },
+    "skin_remove": {
+      "name": "このスキンを外す",
+      "note": "このプロフィールからのみ。ファイルは残ります。",
+      "go": "外す",
+      "yes": "スキンを外す",
+      "question": "「{name}」をこのプロフィールから外しますか？ファイルは残ります。"
+    },
+    "numbers": {
+      "name": "サークルの番号を表示"
+    },
+    "interface": {
+      "name": "インターフェースセット",
+      "note": "すべての画面に使われます。"
+    },
+    "larger_text": {
+      "name": "小さい文字を大きく",
+      "note": "すべての画面で。見出しの大きさはそのままです。"
+    },
+    "clearer_text": {
+      "name": "灰色の文字を明るく",
+      "note": "暗い背景でも細部が読みやすくなります。"
+    },
+    "reduce": {
+      "name": "アニメーションを減らす"
+    },
+    "play_parallax": {
+      "name": "ゲーム中のパララックス",
+      "note": "プレイ中の背景がカーソルと逆に少し動きます。"
+    },
+    "parallax": {
+      "name": "背景がカーソルに追従"
+    },
+    "menu_buttons": {
+      "name": "メインメニューのボタン",
+      "side": "横並び",
+      "stacked": "縦並び"
+    },
+    "toolbar": {
+      "name": "上部バーを自動で隠す"
+    },
+    "exit_hold": {
+      "name": "Esc長押しで終了",
+      "ask": "毎回確認する"
+    },
+    "tips": {
+      "name": "メニューのヒント"
+    },
+    "menu_motion": {
+      "name": "動く背景"
+    },
+    "guides": {
+      "name": "新しい画面ごとにガイドを表示",
+      "note": "?ボタンでいつでも表示できます。"
+    },
+    "guide_style": {
+      "name": "ガイドの形式",
+      "steps": "1つずつ",
+      "all": "まとめて",
+      "try": "やってみる"
+    },
+    "guides_again": {
+      "name": "ガイド",
+      "go": "すべてもう一度表示"
+    },
+    "panels": {
+      "name": "譜面パネル",
+      "slanted": "斜め",
+      "classic": "クラシック"
+    },
+    "stats": {
+      "name": "譜面の数値",
+      "swap": "交互に表示",
+      "keep": "手前に表示",
+      "open": "開いて表示"
+    },
+    "changes": {
+      "name": "Modの影響",
+      "both": "前後",
+      "difference": "差",
+      "colour": "色"
+    },
+    "best": {
+      "name": "自己ベスト",
+      "follow": "並べ替え順",
+      "accuracy": "精度",
+      "pp": "PP",
+      "score": "スコア"
+    },
+    "titles": {
+      "name": "並べ替えの見出し",
+      "colour": "色",
+      "panel": "パネル",
+      "border": "端"
+    },
+    "random": {
+      "name": "ランダムの対象",
+      "difficulty": "難易度",
+      "set": "譜面"
+    },
+    "converted": {
+      "name": "コンバート譜面を表示"
+    },
+    "expand": {
+      "name": "すべてのグループを開く"
+    },
+    "select_blur": {
+      "name": "Song Selectの背景をぼかす"
+    },
+    "mod_list": {
+      "name": "Mod一覧",
+      "detailed": "詳細",
+      "compact": "コンパクト",
+      "tiles": "タイル"
+    },
+    "mod_badges": {
+      "name": "Modバッジ",
+      "both": "アイコンと文字",
+      "icon": "アイコン",
+      "text": "文字"
+    },
+    "mod_keys": {
+      "name": "Modキー",
+      "classic": "クラシック",
+      "sequential": "順番通り"
+    },
+    "mod_search": {
+      "name": "開いたらすぐ検索"
+    },
+    "list_rows": {
+      "name": "譜面リスト",
+      "comfortable": "ゆったり",
+      "compact": "コンパクト",
+      "cards": "カード"
+    },
+    "list_spread": {
+      "name": "譜面の難易度",
+      "marks": "1つずつ印で",
+      "range": "星の範囲"
+    },
+    "list_grouped": {
+      "name": "コレクション内の難易度",
+      "single": "1行ずつ",
+      "set": "譜面の下にまとめる"
+    },
+    "list_details": {
+      "name": "譜面の詳細",
+      "side": "右側",
+      "under": "行の下"
+    },
+    "list_catalogue": {
+      "name": "オンラインカタログ",
+      "cards": "カード",
+      "list": "リスト"
+    },
+    "profile_layout": {
+      "name": "プロフィールページ",
+      "page": "ページ",
+      "progress": "進捗",
+      "card": "カード",
+      "journal": "日誌"
+    },
+    "profile_first": {
+      "name": "最初の数値",
+      "rank": "推定順位",
+      "pp": "pp"
+    },
+    "profile_showcase": {
+      "name": "名前の横のバッジ",
+      "highest": "最高レベル",
+      "closest": "もうすぐ達成",
+      "hidden": "非表示"
+    },
+    "profile_grades": {
+      "name": "グレード",
+      "badges": "バッジ",
+      "bars": "バー"
+    },
+    "profile_rows": {
+      "name": "プロフィールのスコア",
+      "detailed": "詳細",
+      "compact": "コンパクト"
+    },
+    "profile_coloured": {
+      "name": "ページにプロフィールの色を使う"
+    },
+    "profile_scores": {
+      "name": "スコアを表示",
+      "note": "ページ上の名前をドラッグすると順番が変わります。"
+    },
+    "profile_mastery": {
+      "name": "Mod熟練度を表示"
+    },
+    "profile_history": {
+      "name": "履歴を表示"
+    },
+    "profile_changes": {
+      "name": "変化を表示"
+    },
+    "profile_goals": {
+      "name": "近い目標を表示"
+    },
+    "profile_ranking": {
+      "name": "ランキングを表示"
+    },
+    "mod_effects": {
+      "name": "Modによる変化を表示"
+    },
+    "hud": {
+      "name": "HUDを表示"
+    },
+    "hud_layout": {
+      "name": "HUDの配置",
+      "lazer": "Lazer",
+      "centred": "中央",
+      "focus": "フォーカス",
+      "stable": "Stable"
+    },
+    "skin_hud": {
+      "name": "スキンのカウンターを使う",
+      "note": "スキンがあるとき、下の配置の代わりに使います。"
+    },
+    "hud_rests": {
+      "name": "ノーツがある間はHUDを隠す",
+      "note": "休憩中、一時停止中、Ctrlを押している間は表示されます。"
+    },
+    "hud_score": {
+      "name": "スコア"
+    },
+    "hud_accuracy": {
+      "name": "精度"
+    },
+    "hud_combo": {
+      "name": "コンボ"
+    },
+    "hud_health": {
+      "name": "体力"
+    },
+    "hud_progression": {
+      "name": "進捗"
+    },
+    "hud_timing": {
+      "name": "タイミングバー"
+    },
+    "hud_mods": {
+      "name": "Mod"
+    },
+    "hud_pp": {
+      "name": "PP"
+    },
+    "hud_pp_table": {
+      "name": "精度別PP"
+    },
+    "hud_grade": {
+      "name": "グレード"
+    },
+    "hud_ur": {
+      "name": "Unstable rate"
+    },
+    "hud_judgements": {
+      "name": "判定"
+    },
+    "hud_stars": {
+      "name": "ここまでの星"
+    },
+    "hud_bpm": {
+      "name": "BPM"
+    },
+    "hud_clicks": {
+      "name": "1秒あたりのクリック"
+    },
+    "hud_progress": {
+      "name": "スキンの上に円形の進行"
+    },
+    "hud_keys": {
+      "name": "キーを常に表示"
+    },
+    "before": {
+      "name": "譜面の下",
+      "note": "開始画面に表示する譜面の情報。",
+      "score": "ベストスコア",
+      "graph": "難易度",
+      "both": "両方",
+      "nothing": "なし"
+    },
+    "quick_edge": {
+      "name": "端からクイック設定を開く",
+      "note": "ポインターがウィンドウの右端に来るまで待ちます。"
+    },
+    "start_key": {
+      "name": "開始前にキー入力を待つ"
+    },
+    "board": {
+      "name": "ゲーム中のランキング",
+      "note": "プレイ中はTabで表示を切り替えます。",
+      "compact": "コンパクト",
+      "full": "フル",
+      "hidden": "非表示"
+    },
+    "pace": {
+      "name": "自己ベストとの差",
+      "breaks": "休憩中",
+      "always": "常に",
+      "never": "しない"
+    },
+    "break_details": {
+      "name": "休憩中の詳細"
+    },
+    "pause_details": {
+      "name": "ポーズメニューの詳細"
+    },
+    "resume": {
+      "name": "一時停止の後",
+      "cursor": "カーソルを元の位置に戻す",
+      "countdown": "カウントダウン"
+    },
+    "against": {
+      "name": "比較対象",
+      "best": "自己ベスト",
+      "last": "前回の挑戦"
+    },
+    "results_layout": {
+      "name": "リザルトの配置",
+      "note": "配置の基本形です。各部分は後から動かせます。",
+      "modern": "Ritsu",
+      "lazer": "Lazer",
+      "stable": "Stable"
+    },
+    "loading": {
+      "name": "読み込み中の譜面",
+      "cover": "大きなカバー",
+      "logo": "ロゴの下",
+      "corner": "左下"
+    },
+    "under": {
+      "name": "スコアの下",
+      "timeline": "ミスの一覧",
+      "timing": "タイミング",
+      "nothing": "なし"
+    },
+    "next_up": {
+      "name": "キューの次の譜面を提案"
+    },
+    "replay_settings": {
+      "name": "リプレイの設定を表示"
+    },
+    "master": {
+      "name": "全体"
+    },
+    "inactive": {
+      "name": "全体、ウィンドウが背面のとき"
+    },
+    "music": {
+      "name": "音楽"
+    },
+    "preview": {
+      "name": "曲のプレビュー"
+    },
+    "effects": {
+      "name": "効果音"
+    },
+    "hitsound": {
+      "name": "ヒット音"
+    },
+    "output": {
+      "name": "出力機器",
+      "system": "システム既定",
+      "gone": "{name} (利用不可)"
+    },
+    "refresh": {
+      "go": "機器を更新"
+    },
+    "output_state": {
+      "error": "出力機器の一覧を取得できませんでした。{error}",
+      "empty": "出力機器が見つかりません。",
+      "gone": "戻るまでシステム既定を使います。"
+    },
+    "buffer": {
+      "name": "出力バッファー",
+      "note": "小さいほど遅延が減ります。音が途切れる場合は大きくしてください。",
+      "driver": "ドライバー既定",
+      "usual": "{n} (推奨)",
+      "frames": "{n}サンプル"
+    },
+    "offset": {
+      "name": "全体のオフセット"
+    },
+    "fullscreen": {
+      "name": "全画面"
+    },
+    "minimise": {
+      "name": "ゲームから離れたら最小化"
+    },
+    "resolution": {
+      "name": "ウィンドウサイズ",
+      "system": "自由"
+    },
+    "frame": {
+      "name": "インターフェースを縮小",
+      "note": "ゲームはウィンドウ全体を使います。"
+    },
+    "frame_width": {
+      "name": "幅"
+    },
+    "frame_height": {
+      "name": "高さ"
+    },
+    "frame_x": {
+      "name": "水平位置"
+    },
+    "frame_y": {
+      "name": "垂直位置"
+    },
+    "playfield": {
+      "name": "プレイフィールドのサイズ"
+    },
+    "playfield_x": {
+      "name": "水平位置"
+    },
+    "playfield_y": {
+      "name": "垂直位置"
+    },
+    "renderer": {
+      "name": "レンダラー",
+      "note": "再起動後に反映。",
+      "auto": "自動",
+      "dx11": "DirectX 11",
+      "now": "{name}で動作中"
+    },
+    "vsync": {
+      "name": "垂直同期",
+      "note": "再起動後に反映。"
+    },
+    "fps": {
+      "name": "FPS制限",
+      "none": "無制限"
+    },
+    "fps_exact": {
+      "name": "正確な制限"
+    },
+    "precise": {
+      "name": "正確な1000 FPS制限",
+      "note": "安定しますが、CPUの負荷が増えます。"
+    },
+    "performance": {
+      "name": "パフォーマンス表示",
+      "off": "オフ",
+      "fps": "FPS",
+      "basic": "基本",
+      "advanced": "詳細設定"
+    },
+    "precalc": {
+      "name": "事前に計算",
+      "note": "ライブラリの最大PPを裏で計算します。",
+      "active": "現在のMod",
+      "auto": "8種類のMod構成",
+      "full": "36種類すべて"
+    },
+    "workers": {
+      "name": "CPUコア",
+      "auto": "自動",
+      "used": "{n}使用中"
+    },
+    "grid": {
+      "go": "今すぐすべて計算"
+    },
+    "grid_pause": {
+      "note": "計算結果を消すには一時停止してください。",
+      "go": "一時停止"
+    },
+    "grid_resume": {
+      "go": "再開"
+    },
+    "trial_reset": {
+      "name": "初回起動 · 1,000万難易度",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "テストを再起動",
+      "yes": "再起動",
+      "question": "模擬カタログとインデックスを削除して、新しい一時プロファイルでテストを再起動しますか？ 通常のプロファイルは変更されません。"
+    },
+    "grid_clear": {
+      "name": "計算結果を消去",
+      "go": "消去",
+      "yes": "消去",
+      "question": "星と最大PPを消去しますか？譜面とスコアは残ります。"
+    },
+    "statistics": {
+      "go": "スコアからプレイ統計を再構築"
+    },
+    "ratings": {
+      "go": "星を再計算"
+    },
+    "hidden_maps": {
+      "go": "隠した難易度を戻す"
+    },
+    "hidden_skins": {
+      "go": "外したスキンを戻す"
+    },
+    "presets": {
+      "note": "JSONファイル。同じ名前のものは残ります。",
+      "name": "ファイルのプリセット",
+      "import": "取り込む",
+      "export": "書き出す"
+    },
+    "presets_back": {
+      "go": "削除したプリセットを戻す"
+    },
+    "offsets": {
+      "name": "すべての譜面オフセットをリセット",
+      "note": "コピーがバックアップフォルダーに残ります。",
+      "go": "リセット",
+      "yes": "バックアップしてリセット",
+      "question": "このプロフィールのオフセットをすべてリセットしますか？コピーは残ります。"
+    },
+    "profiler_state": {
+      "comparing": "比較を実行中です。",
+      "active": "記録中 · {time}",
+      "saving": "レポートを保存中…",
+      "idle": "ここで始めてからプレイしてください。{key}でも開始と停止ができます。"
+    },
+    "gpu": {
+      "name": "グラフィックカードも読み取る",
+      "note": "NVIDIAのみ。"
+    },
+    "record": {
+      "note": "スパイクは8 ms以上のフレームを残します。",
+      "go": "記録",
+      "timed": "30秒",
+      "spikes": "スパイク"
+    },
+    "record_stop": {
+      "go": "停止して保存"
+    },
+    "reports": {
+      "go": "レポートを開く"
+    },
+    "bench_map": {
+      "name": "選択中の難易度で"
+    },
+    "bench_replay": {
+      "name": "最後のリプレイで"
+    },
+    "bench_twice": {
+      "name": "両方の順番で2回"
+    },
+    "bench": {
+      "note": "全画面ウィンドウが開きます。Escで中止。",
+      "go": "レンダラーを比較"
+    },
+    "bench_cancel": {
+      "go": "比較を中止"
+    },
+    "bench_folder": {
+      "go": "結果を開く"
+    }
+  },
+  "keys": {
+    "Stats": "統計",
+    "Record": "パフォーマンス記録",
+    "Settings": "設定を開く",
+    "FindSettings": "設定内を検索",
+    "Profile": "ローカルプロフィール",
+    "Music": "現在の曲",
+    "Notifications": "通知",
+    "Find": "検索またはコマンド実行",
+    "MainMenu": "メインメニュー",
+    "GetBeatmaps": "譜面を入手",
+    "Standard": "osu!standard",
+    "Taiko": "osu!taiko",
+    "Catch": "osu!catch",
+    "Mania": "osu!mania",
+    "Guide": "ガイドを表示",
+    "ToggleBar": "上部バーの表示切り替え",
+    "VolumeUp": "音量を上げる",
+    "VolumeDown": "音量を下げる",
+    "Mute": "ミュート",
+    "PreviousMeter": "前の音量メーター",
+    "NextMeter": "次の音量メーター",
+    "Primary": "決定",
+    "PrimaryAlt": "決定 (予備)",
+    "Options": "設定",
+    "OptionsAlt": "設定 (予備)",
+    "Play": "プレイ",
+    "OpenLibrary": "ライブラリ",
+    "Create": "作成",
+    "EditBeatmap": "譜面エディター",
+    "Continue": "最後のプレイを続ける",
+    "Exit": "終了",
+    "PreviousTrack": "前の曲",
+    "PauseTrack": "曲の一時停止・再開",
+    "NextTrack": "次の曲",
+    "Search": "検索",
+    "Mods": "Mod",
+    "Random": "ランダム",
+    "PreviousRandom": "前のランダム譜面",
+    "MapOptions": "オプション",
+    "RefreshMaps": "ライブラリを更新",
+    "LimitFrames": "FPS制限を切り替え",
+    "ChatInfo": "チャットでの対応状況",
+    "BeatmapStats": "譜面の数値",
+    "ModChanges": "Modの影響",
+    "QueueAdd": "キューに追加",
+    "QueueNext": "キューの次をプレイ",
+    "EditInterface": "この画面を編集",
+    "Start": "プレイ",
+    "Prev": "前の難易度",
+    "Next": "次の難易度",
+    "PrevSet": "前のセット",
+    "NextSet": "次のセット",
+    "First": "最初",
+    "Last": "最後",
+    "PrevPage": "前のページ",
+    "NextPage": "次のページ",
+    "Decrease": "値を下げる",
+    "Increase": "値を上げる",
+    "Pause": "一時停止・再開",
+    "Retry": "リトライ",
+    "Leaderboard": "ランキングの表示切り替え",
+    "Above": "前へ",
+    "Below": "次へ",
+    "Choose": "決定",
+    "Toggle": "再生・一時停止",
+    "StepBack": "前のフレーム",
+    "Step": "次のフレーム",
+    "Rewind": "巻き戻し",
+    "Forward": "早送り",
+    "Faster": "速くする",
+    "Slower": "遅くする",
+    "Restart": "最初から",
+    "RestartAlt": "最初から (予備)",
+    "Finish": "最後へ移動",
+    "Hud": "HUDの表示切り替え",
+    "Library": "表示を切り替え",
+    "Preview": "プレビューの再生・一時停止",
+    "Full": "全画面プレビュー",
+    "Compare": "比較",
+    "Reset": "リセット",
+    "Save": "保存",
+    "Undo": "元に戻す",
+    "Redo": "やり直す",
+    "RedoAlt": "やり直す (予備)",
+    "Group": "グループ化",
+    "Ungroup": "グループ解除",
+    "Left": "左へ",
+    "Right": "右へ",
+    "Up": "上へ",
+    "Down": "下へ"
+  },
+  "launch": {
+    "start": "スタート",
+    "mods_tip": "Song SelectのModに戻す",
+    "paused": "読み込みを一時停止中",
+    "best": "目標のベストスコア",
+    "first": "この難易度は初プレイ",
+    "record": "最初の記録を作ろう",
+    "queue": {
+      "other": "プレイキュー · 残り{n}件"
+    },
+    "queue_last": "プレイキュー · 最後の1件"
+  },
+  "quick": {
+    "visual": "表示設定",
+    "audio": "音声設定",
+    "input": "操作設定",
+    "offset": "音声オフセット (この譜面)",
+    "later": "(オブジェクトが遅く出ます)",
+    "earlier": "(オブジェクトが早く出ます)",
+    "locked": "一時停止中は変更できません。譜面の休憩中か最初の10秒に変更してください。",
+    "previous": "前回のプレイ",
+    "early": "平均{n} ms早い",
+    "late": "平均{n} ms遅い",
+    "calibrate": "前回のプレイで調整",
+    "calibrated": "調整済み"
+  },
+  "part": {
+    "search": "検索とフィルター",
+    "list": "譜面リスト",
+    "info": "譜面の情報",
+    "ranking": "ランキング",
+    "mods": "Modボタン",
+    "footer": "下部バー",
+    "back": "戻るボタン",
+    "top_bar": "上部バー",
+    "play": "プレイボタン",
+    "mod_list": "Mod一覧",
+    "mod_effects": "影響と設定",
+    "launch_map": "譜面",
+    "launch_goal": "プレイ前",
+    "launch_quick": "クイック設定",
+    "result_header": "譜面のタイトル",
+    "result_player": "プレイヤー",
+    "result_score": "スコア",
+    "result_compare": "比較",
+    "result_performance": "数値",
+    "result_judged": "判定",
+    "result_accuracy": "精度リング",
+    "result_place": "自分のスコア内の順位",
+    "result_timeline": "タイムライン",
+    "profile_head": "バナー",
+    "profile_numbers": "主な数値",
+    "profile_grades": "グレードと熟練度",
+    "profile_sections": "セクション",
+    "home_menu": "ロゴとボタン",
+    "home_last": "最後のプレイ",
+    "home_queue": "プレイキュー",
+    "home_song": "曲名",
+    "home_tip": "ヒント",
+    "hud": {
+      "score": "スコア",
+      "accuracy": "精度",
+      "combo": "コンボ",
+      "health": "体力",
+      "progress": "進捗",
+      "board": "ランキング",
+      "timing": "タイミングバー",
+      "mods": "Mod",
+      "keys": "キー数",
+      "pp": "PP",
+      "pp_table": "精度別PP",
+      "grade": "グレード",
+      "unstable_rate": "Unstable rate",
+      "judgements": "判定",
+      "stars": "星",
+      "bpm": "BPM",
+      "clicks": "1秒あたりのクリック",
+      "pace": "自己ベストとの比較"
+    },
+    "bar": {
+      "music": "音楽",
+      "clock": "時計",
+      "profile": "プロフィール",
+      "notices": "アラート",
+      "order": "バーの右側。ドラッグで並べ替え"
+    }
+  },
+  "edit": {
+    "screen": {
+      "home": "メインメニュー",
+      "select": "Song Select",
+      "mods": "Mod選択",
+      "library": "ライブラリ",
+      "get": "譜面を入手",
+      "profile": "プロフィール",
+      "launch": "読み込み",
+      "play": "ゲームプレイ",
+      "pause": "一時停止と失敗",
+      "results": "リザルト"
+    },
+    "editing": "{name}を編集",
+    "hint": "要素をクリック、またはドラッグ",
+    "settings": "設定",
+    "reset_screen": "画面をリセット",
+    "done": "完了",
+    "screen_settings": "{name}の設定",
+    "scale": "サイズ",
+    "opacity": "不透明度",
+    "hide": "この要素を隠す",
+    "reset_part": "この要素をリセット",
+    "customise": "{name}をカスタマイズ",
+    "this_screen": "この画面を編集",
+    "hud": "HUDを編集",
+    "nothing": "この画面に編集できるものはありません"
+  },
+  "bench": {
+    "skin": "スキン工房",
+    "interface": "インターフェース工房",
+    "undo": "元に戻す  Ctrl+Z",
+    "redo": "やり直す  Ctrl+Y",
+    "saved": "保存済み",
+    "unsaved": "未保存の変更",
+    "save": "保存",
+    "reset": "リセット",
+    "compare": "比較",
+    "full": "全画面プレビュー",
+    "leave": "変更を保存しますか？",
+    "leave_note": "保存せずに出ると失われます。",
+    "discard": "破棄",
+    "cancel": "キャンセル"
+  },
+  "editor": {
+    "title": "譜面エディター",
+    "note": "下書きは書き出すまでこのプロフィールに残ります。",
+    "new": "曲から新規作成",
+    "new_note": "このPCの曲を選んでゼロから作ります。",
+    "copy": "選択中の譜面をコピー",
+    "copy_note": "{name}。元の譜面は変わりません。独自の音とストーリーボードはコピーされません。",
+    "copy_none": "先にSong Selectでstandard譜面を選んでください。",
+    "mapper_note": "このPCに曲から譜面を作らせます。",
+    "drafts": "下書き",
+    "no_drafts": "保存した難易度がここに表示されます。",
+    "unreadable": "読み込めません",
+    "objects": {
+      "other": "オブジェクト{n}個"
+    },
+    "select": "選択",
+    "circle": "サークル",
+    "slider": "スライダー",
+    "spinner": "スピナー",
+    "select_note": "クリックで編集、ドラッグで移動。右クリックで削除。",
+    "add_note": "フィールドをクリックすると今の位置に追加。右クリックで削除。",
+    "snap": "拍にスナップ",
+    "previous": "前の目印",
+    "next": "次の目印",
+    "test": "テストプレイ",
+    "export": ".oszを書き出す",
+    "object": "オブジェクト",
+    "timing": "タイミング",
+    "song": "譜面",
+    "no_object": "選択ツールでオブジェクトをクリックすると、ここで変更できます。",
+    "time": "時間",
+    "end": "終了",
+    "end_x": "終点X",
+    "end_y": "終点Y",
+    "spans": "往復数",
+    "path": "軌道、往復数、長さ",
+    "combo": "新しいコンボ",
+    "whistle": "Whistle",
+    "finish": "Finish",
+    "clap": "Clap",
+    "delete": "オブジェクトを削除",
+    "tempo": "ここのテンポ",
+    "tempo_note": "タイムラインの次の赤い目印まで有効です。",
+    "bpm": "BPM",
+    "offset": "オフセット",
+    "tempo_add": "ここにテンポを追加",
+    "tempo_away": "このテンポを外す",
+    "difficulty": "難易度",
+    "about": "譜面について",
+    "stat": {
+      "hp": "HP減少",
+      "cs": "サークルサイズ",
+      "od": "精度",
+      "ar": "アプローチ速度",
+      "velocity": "スライダー速度",
+      "ticks": "1拍のスライダーティック"
+    },
+    "meta": {
+      "title": "曲名",
+      "artist": "アーティスト",
+      "creator": "マッパー",
+      "version": "難易度名",
+      "source": "ソース",
+      "tags": "タグ",
+      "title_unicode": "元の曲名",
+      "artist_unicode": "元のアーティスト"
+    },
+    "leave": "この下書きを閉じますか？",
+    "saved": "下書きを保存しました。",
+    "exported": "{name}を書き出しました。",
+    "tested": "テストから戻りました。"
+  },
+  "mapper": {
+    "note": "作者: OliBomby。すべてこのPCのCPUで動きます。",
+    "missing": "未インストール",
+    "missing_note": "Python 3.10 (Windows用ランチャー付き) と15 GBの空きが必要です。Mapperatorinator、slider、ffmpegをGitHubから、パッケージをPyPIとPyTorchからこのプロフィールにダウンロードします。",
+    "install": "ダウンロードしてインストール",
+    "working": "処理中…",
+    "made": "譜面ができました",
+    "import": "このプロフィールに追加",
+    "song": "曲",
+    "no_song": "曲がまだありません",
+    "beatmap": "譜面",
+    "mode": "モード",
+    "model": "モデル",
+    "stars": "目標の星数",
+    "keys": "キー数",
+    "hitsounds": "ヒット音",
+    "timing": "テンポ変化あり",
+    "timing_tip": "テンポが変わる曲向け。時間がかかります。",
+    "seed": "シードを固定",
+    "seed_tip": "同じシードと設定なら同じ譜面になります。",
+    "seed_value": "シード",
+    "year": "年代のスタイル",
+    "year_tip": "その年に作られていたような譜面にします。",
+    "year_value": "年",
+    "start": "開始",
+    "models": "今回はモデルをダウンロードする",
+    "models_tip": "Hugging Faceから数GB。モデルごとに初回だけ必要です。",
+    "go": "オフラインで作成",
+    "go_download": "ダウンロードして作成",
+    "wait": "終わるまで待つか、先に中止してください。",
+    "cancelling": "中止中…",
+    "cancelled": "中止しました",
+    "starting": "開始中…",
+    "installed": "インストールしました。最初の譜面のためにモデルのダウンロードを許可してください。",
+    "interrupted": "Mapperatorinatorが勝手に停止しました。",
+    "busy": "現在の取り込みが終わるまでお待ちください。",
+    "step": {
+      "copy": "曲をコピー中…",
+      "models": "モデルを読み込んで作成中…",
+      "offline": "オフラインで作成中…",
+      "python": "Python 3.10を検索中…",
+      "venv": "Pythonを準備中 (3.10とランチャーが必要)…",
+      "source": "Mapperatorinatorをダウンロード中…",
+      "ffmpeg": "ffmpegをダウンロード中…",
+      "ffmpeg_check": "ffmpegを確認中…",
+      "slider": "sliderをダウンロード中 (作者: OliBomby)…",
+      "pip": "パッケージを準備中…",
+      "torch": "PyTorchをインストール中…",
+      "slider_install": "sliderをインストール中…",
+      "packages": "PyPIのパッケージをインストール中…",
+      "packages_check": "パッケージを確認中…",
+      "check": "Mapperatorinatorを確認中…"
+    }
+  },
+  "skin": {
+    "reading": "体力バーを読み込み中…",
+    "bad_hud": "この配置は読み込めません。",
+    "circles": "サークル",
+    "sliders": "スライダー",
+    "spinners": "スピナー",
+    "cursor": "カーソル",
+    "sounds": "音",
+    "elements": "要素",
+    "hud": "ゲームプレイ",
+    "changes": {
+      "other": "変更{n}件"
+    },
+    "from_skin": "スキンから",
+    "colours": "色",
+    "settings": "設定",
+    "files": "ファイル",
+    "combos": "コンボカラー",
+    "combo_add": "色を追加",
+    "combo_away": "この色を外す",
+    "as_combo": "コンボカラー",
+    "judged": "ヒットの色",
+    "judged_note": "叩いたときにサークルが変わる色です。",
+    "hue": {
+      "approach": "アプローチサークル",
+      "miss": "ミス",
+      "track": "スライダーの帯",
+      "border": "スライダーの縁",
+      "ball": "スライダーボール",
+      "spinner": "スピナー",
+      "cursor": "カーソル",
+      "pressed": "押したとき",
+      "trail": "軌跡"
+    },
+    "size": {
+      "whole": "サイズ",
+      "approach": "アプローチサークル",
+      "body": "帯の幅",
+      "border": "縁の幅",
+      "cursor": "サイズ",
+      "pressed": "押したときのサイズ",
+      "length": "軌跡の長さ",
+      "density": "軌跡の密度",
+      "width": "軌跡の幅"
+    },
+    "piece": {
+      "trail": "軌跡",
+      "numbers": "コンボ番号",
+      "approach": "アプローチサークル",
+      "lighting": "ヒットの光",
+      "follow": "フォローポイント"
+    },
+    "fixed": "固定",
+    "gradient": "グラデーション",
+    "stops": "バーをクリックで色を追加、ドラッグで移動。",
+    "stops_full": "色をドラッグして移動。",
+    "stop_away": "外す",
+    "type": "種類",
+    "linear": "線形",
+    "radial": "放射状",
+    "conic": "円すい状",
+    "along": "スライダーに沿う",
+    "angle": "角度",
+    "rotation": "回転",
+    "still": "静止",
+    "beat": "ビートに合わせる",
+    "free": "一定",
+    "per_beat": "1拍あたりの回転",
+    "per_second": "1秒あたりの回転",
+    "overlap": "数字の間隔",
+    "overlap_score": "スコアの数字の間隔",
+    "overlap_combo": "コンボの数字の間隔",
+    "no_files": "{name}はすべて自分で描画するため、置き換えるファイルがありません。画像を変えるには別のスキンを選んでください。",
+    "no_library": "ライブラリは画像のスキンで使えます。{name}はすべて自分で描画します。",
+    "no_file": "スキンにありません",
+    "choose": "ファイルを選ぶ",
+    "file": {
+      "hitcircle": "サークル",
+      "hitcircleoverlay": "サークルの上",
+      "approachcircle": "アプローチサークル",
+      "sliderb": "スライダーボール",
+      "sliderb_nd": "ボールの背景",
+      "sliderb_spec": "ボールの反射",
+      "sliderfollowcircle": "ボールの周り",
+      "reversearrow": "折り返し矢印",
+      "spinner_background": "スピナーの背景",
+      "spinner_bottom": "スピナー、下",
+      "spinner_glow": "スピナーの光",
+      "spinner_circle": "スピナーの円",
+      "spinner_middle2": "スピナーの中心点",
+      "spinner_middle": "スピナー、中央",
+      "spinner_top": "スピナー、上",
+      "spinner_approachcircle": "スピナーのアプローチサークル",
+      "spinner_metre": "スピナーのメーター",
+      "spinner_rpm": "スピナーの速度",
+      "spinner_spin": "「Spin!」の文字",
+      "spinner_clear": "「Clear」の文字",
+      "cursor": "カーソル",
+      "cursormiddle": "カーソルの中心",
+      "cursortrail": "カーソルの軌跡",
+      "scorebar_bg": "体力バーの背景",
+      "scorebar_colour": "体力バーの中身",
+      "scorebar_marker": "体力バーの目印",
+      "scorebar_ki": "目印、体力が多い",
+      "scorebar_kidanger": "目印、体力が少ない",
+      "scorebar_kidanger2": "目印、失敗寸前",
+      "hit300": "300",
+      "hit300g": "300、完璧なコンボの終わり",
+      "hit300k": "300、コンボの終わり",
+      "hit100": "100",
+      "hit100k": "100、コンボの終わり",
+      "hit50": "50",
+      "hit0": "ミス",
+      "followpoint": "フォローポイント"
+    },
+    "part": {
+      "circle": "サークル",
+      "approach": "アプローチサークル",
+      "numbers": "番号",
+      "ball": "スライダーボール",
+      "follow": "ボールの周り",
+      "reverse": "折り返し矢印",
+      "spinner": "スピナー",
+      "cursor": "カーソル",
+      "trail": "軌跡",
+      "scorebar": "体力バー",
+      "score": "スコアの数字",
+      "combo": "コンボの数字",
+      "judgements": "判定",
+      "points": "フォローポイント",
+      "sounds": "音"
+    },
+    "sound": {
+      "normal": "通常",
+      "whistle": "Whistle",
+      "finish": "Finish",
+      "clap": "Clap",
+      "tick": "ティック",
+      "slide": "スライド",
+      "spin": "スピナー",
+      "bonus": "スピナーボーナス",
+      "break": "コンボ切れ",
+      "bank_normal": "通常",
+      "bank_soft": "ソフト",
+      "bank_drum": "ドラム",
+      "hits": "ヒット音",
+      "others": "その他の音",
+      "none": "このスキンに{name}の音はありません。",
+      "empty": "このスキンに音はありません。",
+      "own": "ここではRitsuの音が鳴ります。ファイルを選ぶと置き換えられます。",
+      "from": "{name}から"
+    },
+    "scorebar": "体力バー",
+    "scorebar_note": "背景を分割し、1つずつ動かせるようにします。",
+    "scorebar_go": "パーツを動かす",
+    "no_bar": "このスキンに分割できる体力バーの背景はありません。",
+    "old_hud": "このスキンのゲーム内要素は以前のバージョンで動かされています。今も有効です。",
+    "old_hud_away": "その移動を忘れる",
+    "art": {
+      "title": "体力バーのパーツ",
+      "note": "プレビューでクリックまたはドラッグ。Shiftで複数選択。",
+      "done": "完了",
+      "groups": "グループ",
+      "parts": {
+        "other": "パーツ{n}個"
+      },
+      "link": "譜面の進行が追従する",
+      "link_tip": "譜面の進行を示す円がこのグループと一緒に動きます。"
+    },
+    "speed": "スピード",
+    "show": "表示",
+    "everything": "すべて",
+    "map": "この譜面",
+    "background": "背景",
+    "dark": "暗い",
+    "beatmap": "譜面",
+    "light": "明るい",
+    "play": "再生",
+    "pause": "一時停止",
+    "time": "{m}:{s}",
+    "split": "横並び",
+    "one": "スキンのみ",
+    "of_skin": "スキン",
+    "yours": "自分の",
+    "without": "変更なしの状態",
+    "search": "スキンを検索",
+    "no_skins": "ほかのスキンはまだありません。上のスキン名から追加してください。",
+    "no_match": "この名前のスキンはありません。",
+    "missing": "このスキンにありません",
+    "use": "使う",
+    "use_only": "次だけ使う: {name}",
+    "use_all": "ここをすべて{name}のものにする",
+    "retouch": "{name}を調整",
+    "retouch_this": "このスキンを調整",
+    "forget": "変更を忘れる",
+    "classic": "クラシック形式",
+    "built_in": "内蔵",
+    "kept": "保存した変更あり",
+    "new": "新しいスキンとして保存",
+    "new_note": "変更を含む新しいスキンファイルを書き出します。元のスキンはそのままです。",
+    "version": "バージョンを残す",
+    "version_note": "スキン名からいつでも戻れます。",
+    "version_of": "変更のバージョン",
+    "version_lost": "このバージョンの体力バーはもう開けません。",
+    "versions": "バージョンとソース",
+    "versions_note": "バージョンをクリックすると戻れます。",
+    "add_file": "スキンファイルを追加",
+    "add_folder": "スキンフォルダーを追加",
+    "list_note": "スキンを右クリックするとその他の操作。",
+    "layout": "配置ファイル",
+    "prefer": "スキンの配置を優先",
+    "retouches": "別クライアントの調整ファイル",
+    "none": "なし",
+    "on": "オン",
+    "off": "オフ",
+    "import": {
+      "other": "ファイル{n}個を使う"
+    },
+    "import_note": "各ファイルが何を置き換えるか選んでください。スキンのファイルは残ります。",
+    "import_go": "使う",
+    "skip": "使わない",
+    "drop": "画像 (PNG) や音 (WAV、OGG、MP3) をここにドロップ。",
+    "drop_sounds": "{name}は音 (WAV、OGG、MP3) のみ使えます。",
+    "saved": "変更をこのプロフィールに保存しました。",
+    "made": "{name}をスキンに追加しました。",
+    "kept_version": "{name}を残しました。",
+    "bad_name": "まだ使われていない名前を選んでください。",
+    "stale": "この変更は別の場所でも保存されています。保存前に工房を開き直してください。",
+    "needs_files": "新しいスキンとして保存できるのは画像のスキンだけです。"
+  },
+  "atelier": {
+    "note": "各画面の「編集」で開く設定です。ゲームプレイはスキン工房にあります。",
+    "window": "ウィンドウ",
+    "snap": "拍にスナップ",
+    "snap_tip": "端、中央、他の要素に吸着します。Altを押すと自由に置けます。",
+    "hint": "要素をドラッグして移動。Ctrl+クリックで複数選択",
+    "hint_group": "Ctrl+Gでグループ化",
+    "own": "すべての画面で使われる自分のセット",
+    "built_in": "内蔵セット。最初の変更でコピーが作られます",
+    "yours": "自分の",
+    "ritsu": "Ritsu 4.0の見た目",
+    "lazer": "osu!lazer風",
+    "stable": "osu!stable風",
+    "sets_note": "セットを右クリックすると複製、書き出し、名前変更、削除ができます。",
+    "new": "今の見た目から新規セット",
+    "new_note": "今見えている状態から始まります。",
+    "import": "セットを取り込む",
+    "export": "書き出す",
+    "duplicate": "複製",
+    "rename": "名前を変更",
+    "rename_group": "グループ名を変更",
+    "delete": "削除",
+    "delete_title": "「{name}」を削除しますか？",
+    "delete_note": "代わりに元になった内蔵セットが使われます。",
+    "failed": "うまくいきませんでした",
+    "ok": "OK",
+    "taken": "この名前は使用中か、使えません",
+    "library": "ライブラリ",
+    "hide_library": "ライブラリを隠す",
+    "test": "テスト",
+    "testing": "テスト: {name}  ·  F5またはEscで戻る",
+    "before": "変更前",
+    "comparing": "変更する前の状態です。もう一度比較を押すと続けられます。",
+    "no_map": "先に譜面を選んでください",
+    "layers": "レイヤー",
+    "front_first": "手前が先頭",
+    "group_name": "グループ{n}",
+    "group_many": {
+      "other": "要素{n}個をグループ化"
+    },
+    "elements": {
+      "other": "要素{n}個"
+    },
+    "front": "前面へ",
+    "back": "背面へ",
+    "group": "グループ化",
+    "ungroup": "グループ解除",
+    "lock": "位置を固定",
+    "unlock": "固定を解除",
+    "hide": "隠す",
+    "show": "表示",
+    "choose": "プレビューか上のリストで要素を選んでください。",
+    "pause_note": "失敗画面も同じ設定に従います。",
+    "anchor": "アンカー",
+    "anchor_tip": "要素が距離を保つ画面上の点",
+    "origin": "原点",
+    "origin_tip": "そこに固定される要素側の点",
+    "rotation": "回転",
+    "tint": "色合い",
+    "no_tint": "なし",
+    "align": "そろえる",
+    "lefts": "左",
+    "centres": "中央",
+    "rights": "右",
+    "tops": "上",
+    "middles": "中間",
+    "bottoms": "下"
+  },
+  "play": {
+    "you": "あなた",
+    "pace": "自己ベストとの比較",
+    "progress": "現在の進行",
+    "grade": "グレード",
+    "misses": "ミス",
+    "combo": "コンボ",
+    "watching": "リプレイを再生中",
+    "skip": "スキップ",
+    "skip_key": "スペース",
+    "skip_again": "もう一度押すと休憩をスキップ"
+  },
+  "pause": {
+    "paused": "一時停止",
+    "failed": "失敗",
+    "continue": "続ける",
+    "again": "リトライ",
+    "retry": "もう一度押すとリトライ",
+    "quit": "やめる",
+    "quit_again": "もう一度押すと終了",
+    "retries": "リトライ",
+    "progress": "進捗",
+    "pauses": "一時停止",
+    "failed_at": "失敗した位置",
+    "combo": "最大コンボ",
+    "furthest": "最も進んだ位置",
+    "this": "今回の挑戦",
+    "health": "体力がなくなりました",
+    "miss": "Sudden Death: ミス1回",
+    "perfect": "Perfect: コンボが切れました",
+    "rule": "Modによってプレイが終わりました",
+    "earlier": "これまでの挑戦",
+    "attempt": "今回の挑戦",
+    "save": "リプレイを保存 (F1)",
+    "settings": "すべての設定",
+    "resume": "オレンジのカーソルをクリックして再開"
+  },
+  "classic": {
+    "open_search": "入力して検索！",
+    "search": "検索:",
+    "more": "••• その他",
+    "more_filters": "その他のフィルター",
+    "clear_filters": "フィルターを消去",
+    "show_all": "すべて表示",
+    "matches": {
+      "other": "{n}件一致"
+    },
+    "tab_collection": "コレクション",
+    "tab_recent": "最近",
+    "tab_artist": "アーティスト",
+    "tab_difficulty": "難易度",
+    "tab_none": "グループなし",
+    "range": "端をドラッグ · 右クリックでリセット",
+    "manual": "手動",
+    "most_used": "よく使う順",
+    "pin": "上に固定",
+    "unpin": "固定を外す",
+    "mapped_by": "譜面 {name}",
+    "length": "長さ: {time}   BPM: {bpm}   オブジェクト: {n}",
+    "objects": "サークル: {circles}   スライダー: {sliders}   スピナー: {spinners}",
+    "values": "CS:{cs} AR:{ar} OD:{od} HP:{hp}   星: {stars}★",
+    "loading": "譜面を読み込み中…",
+    "none": "譜面がまだありません",
+    "no_match": "一致する譜面がありません",
+    "select_difficulty": "難易度を選んでください",
+    "favourite": "お気に入りに追加",
+    "unfavourite": "お気に入りから外す",
+    "no_previous": "前のランダム譜面はありません",
+    "previous_random": "前のランダム譜面",
+    "limit": "FPS制限を切り替え",
+    "unlimited": "FPS無制限",
+    "chat": "チャット · オフライン",
+    "no_chat": "このクライアントにチャットはありません",
+    "ranking": "ランキング",
+    "queue": "プレイキュー · Tab",
+    "reverse": "並び順を逆にする",
+    "import": ".oszを取り込む…",
+    "open_replay": "リプレイを開く (.osr / .orr)…",
+    "ranked": "このPCのランキング",
+    "open_folder": "フォルダーを開く",
+    "hit": "{a} / {b} で叩く",
+    "hit_click": "{a} / {b} またはクリックで叩く",
+    "pause": "{pause}で一時停止 · {retry}でリトライ",
+    "skin": "スキン  ·  {name}",
+    "skin_file": ".oskアーカイブを選択",
+    "skin_folder": "スキンフォルダーを選択",
+    "skin_none": "内蔵のArgonを使う",
+    "pick_folder": "ローカルの譜面フォルダーを選択",
+    "pick_skin": "osu!スキンを選択",
+    "pick_skin_folder": "展開したosu!スキンフォルダーを選択",
+    "listen": "試聴",
+    "mute": "ミュート",
+    "order_drag": "行をドラッグして移動。星を付けると上に固定されます。",
+    "order_star": "星を付けた行は上に固定されます。",
+    "move": "移動",
+    "profile": "プロフィール"
+  },
+  "saved": {
+    "pinned": "ピン留めした検索",
+    "pin": "この検索とフィルターをピン留め",
+    "unpin": "検索のピン留めを外す",
+    "empty": "まだありません",
+    "clear": "履歴を消去",
+    "nothing": "検索がここに表示されます",
+    "forget": "最近の検索から外す",
+    "recent": "最近の検索",
+    "add": "検索をお気に入りに追加",
+    "remove": "検索をお気に入りから外す",
+    "complete": "{what} · Ctrl+左Altでフィルターを補完",
+    "stars_from": "★{n}以上",
+    "stars": "★{a}～{b}"
+  },
+  "replay": {
+    "playback": "再生",
+    "before": "< フレーム",
+    "after": "フレーム >",
+    "review": "レビュー",
+    "jump": "分:秒.s / 秒 / #オブジェクト",
+    "go": "移動",
+    "object": "オブジェクト",
+    "miss": "ミス",
+    "mark": "マーク",
+    "add_mark": "セッションのしおりを追加",
+    "remove_mark": "しおりを外す",
+    "set_a": "Aを設定",
+    "set_b": "Bを設定",
+    "clear": "消去",
+    "loop": "ループ   {a}秒  –  {b}秒",
+    "loop_b": "A   {a}秒     Bは0.1秒以上あとに設定",
+    "loop_none": "AとBを設定すると区間を繰り返します",
+    "analysis": "分析   /   直近800 ms",
+    "clicks": "クリック",
+    "path": "軌道",
+    "points": "点",
+    "time": "譜面時間   {n}秒",
+    "restart_key": "最初から ({key})",
+    "restart": "最初から",
+    "back": {
+      "other": "{n}秒戻る"
+    },
+    "forward": {
+      "other": "{n}秒進む"
+    },
+    "toggle": "再生・一時停止 ({key})",
+    "exit": "リプレイを終了 (Esc)",
+    "reset_speed": "速度を1.00×に戻す",
+    "pick": "リプレイを見る",
+    "save": "リプレイを書き出す · 新しい.osrまたは.orrファイルを選択"
+  },
+  "details": {
+    "title": "スコアの詳細",
+    "saving": "直前の変更を保存中です。もう一度お試しください。",
+    "go": "譜面へ移動",
+    "export": "リプレイを書き出す…",
+    "no_replay": "このプレイのリプレイは保存されていません",
+    "counts": "ローカルPPの対象です",
+    "out": "ローカルPPの対象外です",
+    "here": "この難易度 · {n}",
+    "line": "{grade}   ·   {acc}%   ·   {combo}×   ·   ミス{n}",
+    "rates": "{mods}    ·    速度 {speed}×    ·    スコア {score}×",
+    "seed": "ランダムシード {n}",
+    "timing": "平均 {mean} ms   ·   UR {ur}",
+    "parts": "ティック {ticks} · スライダー終点 {ends} · ボーナス {bonus}",
+    "mean": "平均",
+    "speed": "スピード",
+    "factor": "スコア倍率",
+    "old": "この古いスコアには判定の詳細がありません。",
+    "difficulty": "難易度 {id}"
+  },
+  "other": {
+    "gameplay": "ゲームプレイ",
+    "hud": "HUDを表示",
+    "keys": "キーを表示",
+    "red": "体力が少ないと縁を赤くする",
+    "hold": "長押しで一時停止",
+    "replay": "リプレイの操作を既定で表示",
+    "scroll_up": "上へスクロール",
+    "colours": "リズムの色",
+    "speed": "スクロール速度",
+    "animations": "ヒットアニメーション",
+    "rate": "アニメーションを速度に合わせる",
+    "apply": "適用",
+    "change": "モードを変更",
+    "key_mods": "キーMod · コンバートのみ",
+    "all_keys": "すべてのキー数",
+    "pick_replays": "リプレイのあるRitsuプロフィールフォルダーを選択",
+    "import_json": "Ritsu v2/v3のJSONリプレイをこのプロフィールに取り込む",
+    "export_skin": "スキンを書き出す",
+    "catch_counts": "フルーツ {fruit}    ドロップ {drops}    小 {tiny} / {all}    ミス {miss}    バナナ {bananas}",
+    "taiko_counts": "Great {great}    OK {ok}    ミス {miss}    大音符 {strong}    ボーナス {bonus}",
+    "analysis_tip": "精度、コンボ、ミスを現在のModで使う",
+    "best": "   ベスト{n}",
+    "open": "キーとリプレイ",
+    "great": "Great",
+    "strong": "大音符",
+    "bonus": "ボーナス",
+    "fruit": "フルーツ",
+    "droplets": "ドロップ",
+    "tiny": "小ドロップ",
+    "tiny_miss": "小ドロップのミス",
+    "bananas": "バナナ",
+    "combo": "最大コンボ",
+    "difficulty": "難易度",
+    "before": "自己ベスト",
+    "unsaved": "リプレイ · 新しいスコアは保存されません",
+    "replay_failed": "リプレイ · 失敗",
+    "replay_results": "リプレイのリザルト",
+    "mapped": "{version}   ·   譜面 {creator}",
+    "total": "合計スコア",
+    "accuracy": "精度",
+    "again": "もう一度見る",
+    "collections": "コレクションとキュー",
+    "next": "次にプレイ",
+    "uncheck": "チェックを外すと、この難易度がそのコレクションから外れます。"
+  },
+  "source": {
+    "title": "譜面ライブラリ",
+    "linked": "リンクしたライブラリ",
+    "own": "Ritsuの譜面",
+    "about": "Ritsuはosu!lazerやToriiのフォルダーにある曲と譜面をその場所のまま使えます。フォルダーは読み取るだけで、スコアとリプレイはRitsuに残ります。",
+    "leave": "リンクを解除するとRitsuの譜面に戻ります。ファイルは削除されません。",
+    "reading": "ライブラリを読み込み中…",
+    "refresh": "更新",
+    "unlink": "リンクを解除",
+    "found": "このPCで見つかったフォルダー",
+    "none": "osu!lazerやToriiのフォルダーは見つかりませんでした。",
+    "in_use": "{path} · リンク済み",
+    "choose": "フォルダーを選択…",
+    "pick": "client.realmのあるフォルダーを選択",
+    "chosen": "選択したフォルダー",
+    "link": "このフォルダーをリンク",
+    "import": "このRitsuプロフィールに譜面を取り込む",
+    "archive": "譜面アーカイブ",
+    "refresh_hint": "リンクしたフォルダーの更新と管理は 設定 ➡ ライブラリ で行えます。",
+    "empty_hint": "譜面のフォルダーを開くか、osu!lazerのライブラリをリンクしてください。"
+  },
+  "said": {
+    "calc_limit": "この難易度はローカル計算の上限を超えています",
+    "need_standard": "osu!standardの難易度を選んでください",
+    "wait_import": "カタログか取り込みが終わるまでお待ちください。",
+    "wait": "現在の処理が終わるまでお待ちください。",
+    "import_stopped": "取り込みが中断されました",
+    "downloaded": "ダウンロード済みです",
+    "cancelled": "中止しました",
+    "archive_big": "アーカイブが大きすぎます",
+    "file_big": "ファイルが大きすぎます",
+    "need_osz": "ローカルの.oszファイルを選んでください",
+    "in_library": "すでにライブラリにあります",
+    "installed": "すでにこのプロフィールにインストール済みです",
+    "other_difficulty": "このリプレイは別の難易度のものです",
+    "replay_big": "リプレイが大きすぎます",
+    "bad_collection": "無効なコレクションです",
+    "smart_search": "検索は1～1024文字で入力してください",
+    "no_collection": "不明なコレクション",
+    "smart_only": "検索を変更するとスマートコレクションが更新されます",
+    "name_80": "名前は1～80文字で入力してください",
+    "name_used": "その名前はすでに使われています",
+    "many_collections": "コレクションが多すぎます",
+    "no_difficulty": "不明な難易度",
+    "collections_unread": "collections.jsonを読み込めません: {e}",
+    "library_changed": "ライブラリが変わりました。もう一度お試しください。",
+    "collections_changed": "コレクションが変わりました。もう一度お試しください。",
+    "nothing_undo": "元に戻すものはありません",
+    "mode_changed": "モードを変更しました",
+    "no_scores": "ローカルスコアがありません",
+    "no_preset": "プリセットを利用できません",
+    "queue_place": "キュー内の有効な位置を選んでください",
+    "search_stopped": "検索が停止しました",
+    "extract_stopped": "試聴が停止しました",
+    "favourites_unread": "favorites.jsonを読み込めません: {e}",
+    "select": "難易度を選んでください",
+    "select_first": "先に難易度を選んでください",
+    "formats": ".osrまたは.orrを使ってください",
+    "exporting": "リプレイを書き出し中です",
+    "no_score": "不明なスコア",
+    "not_installed": "難易度がインストールされていません",
+    "score_replay": "スコアのリプレイがありません",
+    "replay_other": "リプレイがスコアと一致しません",
+    "no_active_replay": "再生中のリプレイはありません",
+    "map_changed": "譜面が変わりました",
+    "no_play": "進行中のプレイはありません",
+    "imported_other": "このプロフィールに取り込みました · Taiko、Catch、Maniaを開いてプレイ",
+    "no_maps": "プレイできる譜面がありません",
+    "refresh": "ライブラリを更新してください",
+    "reopen_replay": "ライブラリが変わりました。リプレイを開き直してください",
+    "opened": "譜面を開きました",
+    "export_stopped": "書き出しが中断されました",
+    "replay_saved": "リプレイを保存しました · {e}",
+    "file_stopped": "ファイルの取り込みが中断されました",
+    "drop": ".osk、.osu、.osz、.osr、.orrファイルをドロップしてください",
+    "guides": "ガイドを保存できませんでした · {e}",
+    "play_unkept": "このプレイを記録できませんでした。{e}",
+    "no_standard": "このlazerフォルダーにstandard譜面はありません。",
+    "lazer_closed": "lazerライブラリを開けません。{e}",
+    "lazer_unread": "リンクした保存先に読み込める譜面がありません。",
+    "lazer_folder": "client.realmとfilesのある保存フォルダーを選んでください。",
+    "lazer_realm": "client.realmがありません",
+    "lazer_files": "読み込めるlazer譜面がありません。filesフォルダーを確認してください。",
+    "lazer_reader": "lazerの読み取りが停止しました。",
+    "lazer_missing": "lazerのファイルがありません。リンクしたライブラリを更新するか、フォルダーを確認してください。",
+    "lazer_run": "付属のlazer読み取りツールを起動できません。lazerサブフォルダーを確認してください。{e}",
+    "no_standard_maps": "プレイできるstandard譜面がありません。{e}",
+    "incompatible": "互換性のないリプレイです",
+    "map_reopen": "譜面が変わりました。フォルダーを開き直してください。",
+    "map_loading": "読み込み中に譜面かメディアが変わりました。もう一度お試しください。",
+    "map_failed": "譜面の準備に失敗しました。",
+    "no_replay": "利用できるリプレイがありません",
+    "skin_pref": "スキンの設定を読み込めません。{e}",
+    "original": "元の画像を使っています。{e}",
+    "settings_reset": "このセッションの設定をリセットしました: {e}",
+    "no_local_score": "不明なローカルスコア",
+    "ratings_cleared": "ローカルの星のキャッシュを消去しました",
+    "link_first": "先にフォルダーをリンクしてください",
+    "unlink_first": "ローカルフォルダーを開く前にlazerのリンクを解除してください。",
+    "skins_updated": "スキンライブラリを更新しました",
+    "skin_export": "スキンを書き出し中…",
+    "skin_wait": "スキンを選び、処理が終わるまでお待ちください",
+    "skin_changed": "スキンを変更しました",
+    "replay_score": "リプレイのスコアが一致しません",
+    "searches": "検索を保存できませんでした · {e}",
+    "transfer_stopped": "転送が中断されました",
+    "lazer_skins": "osu!lazerのスキン一覧を取得できませんでした。{e}",
+    "replay_mods": "リプレイのModが変わりました。スコアを開き直してください。",
+    "replay_keys": "リプレイのキー数が譜面と合いません",
+    "scan_mania": "Maniaのスキャンが中断されました",
+    "lookup": "リプレイの検索が中断されました",
+    "mania_replay": "Maniaリプレイの難易度がインストールされていません",
+    "loading_stopped": "読み込みが中断されました",
+    "preview": "プレビューを利用できません · {e}",
+    "key_escape": "別のキーを選んでください。Escは予約済みです。",
+    "key_space": "別々のキーを選んでください。スペースとEscは予約済みです。",
+    "busy": "Song Selectは処理中です",
+    "key_mods": "キーModとDual Stagesにはstandardからのコンバートが必要です",
+    "gone": "難易度を利用できません",
+    "scan": "譜面のスキャンが中断されました",
+    "replay_missing": "ローカルリプレイの難易度がインストールされていません",
+    "map_moved": "譜面か音声ファイルがないか、移動されています。リストを更新してください。",
+    "map_refresh": "譜面が変わりました。リストを更新してください。",
+    "profile_unread": "プロフィールを読み込めませんでした。",
+    "profiles_changed": "プロフィールが変わりました。ページを開き直してください。",
+    "move_standard": "移動できるのはosu!standardのプレイだけです。",
+    "wait_scores": "スコアの読み込みが終わるまでお待ちください。",
+    "scores_changed": "スコアが変わりました。ページを開き直してください。",
+    "saving": "直前の変更を保存中です。もう一度お試しください。",
+    "first_profile": "最初のプロフィールは常に残ります。",
+    "only_profile": "唯一のプロフィールは常に残ります。",
+    "profile_name": "重複しないプロフィール名を入力してください (1～32文字)",
+    "no_profile": "不明なプロフィール",
+    "no_match": "このプロフィールに一致するファイルはありません",
+    "no_export": "書き出せる有効なローカルリプレイがありません",
+    "speedrun_gone": "スピードランを利用できません。{e}",
+    "history_gone": "プロフィール履歴を利用できません。{e}",
+    "switch_wait": "カタログが終わってからプロフィールを切り替えてください。",
+    "switch_finish": "現在の処理を終えてからプロフィールを切り替えてください。",
+    "already": "すでに使用中のプロフィールです",
+    "switched": "{e}に切り替えました",
+    "activated": "プロフィールを有効にしました",
+    "open_select": "Song Selectを開いてからファイルを取り込んでください",
+    "picture": "プロフィール画像を更新しました",
+    "profile_updated": "プロフィールを更新しました",
+    "renamed": "プロフィール名を変更しました",
+    "archive_inactive": "アーカイブできるのは使用中でない追加プロフィールだけです",
+    "archive_exists": "アーカイブがすでに存在します",
+    "archived": "プロフィールを{e}に保存しました",
+    "skins_menu": "メニューに戻ってからスキンを追加してください。",
+    "folder_opened": "現在のプロフィールのフォルダーを開きました",
+    "saved": "{e}を保存しました",
+    "ratings_later": "星はSong Selectで更新されます",
+    "transfer_running": "リプレイの転送がすでに進行中です",
+    "transferring": "ローカルリプレイを転送中…",
+    "preset_exists": "同じ名前のプリセットがすでにあります",
+    "preset_json": ".jsonのファイル名を選んでください",
+    "presets_changed": "ディスク上のプリセットが変わりました。先にこのプロフィールを読み込み直してください。",
+    "no_known_preset": "不明なプリセット",
+    "picture_big": "10 MB以下の画像を選んでください",
+    "open_library": "この難易度のあるライブラリを開いてください",
+    "return_select": "このプレイを見るには選曲に戻ってください",
+    "unknown_play": "不明なプレイ",
+    "play_no_replay": "このプレイのリプレイはありません",
+    "replay_file": "リプレイファイルがありません",
+    "no_playlist": "不明なプレイリスト",
+    "playlist_name": "難易度をキューに入れ、有効な名前を入力してください",
+    "queue_changed": "キューが変わりました",
+    "other_profile": "別の既存のローカルプロフィールを選んでください",
+    "speedrun_move": "スピードランのスコアは転送できません",
+    "history_changed": "履歴が変わったかリプレイがありません。プロフィールを更新してください。",
+    "score_exists": "このスコアは移動先のプロフィールにすでにあります",
+    "session_name": "セッション名は1～80文字で入力してください。",
+    "session_exists": "同じ名前のセッションがすでにあります。",
+    "session_select": "先に選曲へ戻ってください。",
+    "session_unknown": "不明なセッションです。",
+    "session_open": "セッションを保存するには選曲を開いてください。",
+    "session_saved": "セッションを保存しました",
+    "session_skin": "セッションのスキンを利用できません。",
+    "session_loaded": "{e}を読み込みました",
+    "session_changed": "セッションが変わりました。このウィンドウを開き直してください。",
+    "session_deleted": "セッションを削除しました",
+    "session_pick": "セッションを選んでください。",
+    "settings_bad": "無効な設定です。異なる2つのキーと有効な値を使ってください。",
+    "play_note": "このプレイの終了位置を記録できませんでした。{e}",
+    "speedrun_goal": "PPの整数か、#10000のような順位を入力してください。",
+    "speedrun_number": "4294967295以下の正の整数を入力してください。",
+    "speedrun_done": "完了！ランのタイムは{e}です！",
+    "speedrun_time": "スピードランのタイムを保存できませんでした。{e}",
+    "not_requested": "リクエストの譜面がインストールされていません",
+    "volume": "音量を保存できませんでした · {e}",
+    "library_busy": "ライブラリが処理中です。読み込み後にお試しください。",
+    "banner_kind": "16 MB以下のPNGかJPEGを選んでください。",
+    "banner_unread": "このプロフィールのバナーを読み込めません。",
+    "no_banner": "バナーがありません。",
+    "pp_again": "スコアが変わりました。ppを再計算してください。",
+    "pp_running": "ppはすでに計算中です。",
+    "pp_failed": "ppを計算できませんでした。",
+    "pp_profile": "プロフィールが変わりました。ppを再計算してください。",
+    "maintenance": "メンテナンスの前に現在の処理を終えてください",
+    "rebuilding": "プレイ統計を再構築中…",
+    "rule_gone": "切り替えルールのプロフィールがありません。設定で直してください。",
+    "rule_map": "該当するプロフィールにこの難易度がありません。ライブラリを確認するかルールを変更してください。",
+    "bpm_select": "先に難易度を選んでください。",
+    "bpm_ar": "アプローチ速度の維持はosu!standardでのみ使えます。",
+    "bpm_none": "この難易度にはタイミングのデータがありません。",
+    "bpm_enter": "正の目標BPMを入力してください。",
+    "bpm_range": "0.50×から2.00×の間で選んでください。",
+    "bpm_limit": "ARを維持するとDifficulty Adjustの範囲 (0～10) を超えます。",
+    "bpm_changed": "譜面かModが変わりました。このウィンドウを開き直してください。",
+    "bpm_done": "再生速度を更新しました",
+    "skin_name": "有効な名前を入力してください (1～100文字)",
+    "skin_place": "osu!のインストール先か、そのSkinsフォルダーを選んでください。",
+    "skin_many": "項目が多すぎます。もっと小さいSkinsフォルダーを選んでください。",
+    "skin_nothing": "スキンが見つかりません。個々のスキンか.oskのあるフォルダーを選んでください。",
+    "skin_choose": "スキンフォルダーか.oskアーカイブを選んでください。",
+    "saved_locally": "ローカルに保存しました",
+    "save_failed": "保存に失敗しました · {e}"
+  },
+  "hub": {
+    "back": "戻る · Esc",
+    "none": "譜面が見つかりません。osu!lazerをリンクするか、Song Selectで.oszを取り込んでください。",
+    "count": "ネイティブ {native}  /  コンバート {converted}",
+    "search": "ネイティブとコンバートの譜面を検索",
+    "from": "osu!からのコンバート",
+    "press": "キーを押してください",
+    "pause": "一時停止するとリトライや終了ができます",
+    "play": "プレイ · {mods} {rate}×",
+    "open": ".osr / .orrを開く",
+    "scores": "ローカルスコア · 良い順",
+    "no_score": "ローカルスコアはまだありません",
+    "watch": "見る",
+    "export": "書き出す",
+    "no_match": "一致なし",
+    "conversion": "変換",
+    "stages": "2ステージ",
+    "auto": "自動",
+    "stars": "{keys}K · Modなしで{stars}つ星",
+    "rebind": "{keys}K · キーをクリックして変更",
+    "reset": "この配置をリセット",
+    "loading": "難易度を読み込み中…",
+    "failed": "この難易度は開始できません",
+    "select": "Song Selectに戻る · Esc",
+    "native": "ネイティブ",
+    "taiko_keys": "フチ · 面 · 面 · フチ",
+    "catch_keys": "左 · 右 · ダッシュ  /  予備のキー"
+  },
+  "session": {
+    "save": "セッションを保存",
+    "delete": "セッションを削除",
+    "load": "セッションを読み込む",
+    "tempo": "目標BPMを設定",
+    "save_go": "保存",
+    "delete_go": "削除",
+    "load_go": "読み込む",
+    "name": "セッション名",
+    "about": "モード、Mod、スキン、HUD、キー表示、このプロフィールの検索フィルターを保存します。",
+    "empty": "このプロフィールに保存したセッションはありません。",
+    "sure": "「{name}」を完全に削除しますか？",
+    "reference": "基準 {bpm} BPM",
+    "target": "目標BPM",
+    "keep": "元のアプローチ速度を保つ",
+    "result": "再生 {bpm} BPM · {rate}×",
+    "result_ar": "再生 {bpm} BPM · {rate}× · 実効AR {ar}"
+  },
+  "analysis": {
+    "title": "譜面の分析",
+    "rate": "速度",
+    "objects": "サークル {circles}   スライダー {sliders}   スピナー {spinners}",
+    "simulate": "PPをシミュレート",
+    "compare": "スコアを比較",
+    "target": "目標精度 %",
+    "estimate": "現在のModでのローカル推定です。シミュレーションはスコアを保存しません。",
+    "plays": "ローカルプレイ · {n} · 新しい順",
+    "none": "この難易度のローカルスコアはありません。"
+  },
+  "setup": {
+    "welcome": "Ritsuへようこそ",
+    "beatmaps": "譜面",
+    "look": "インターフェース",
+    "skins": "スキン",
+    "play": "準備完了",
+    "hello": "最初の曲の前にいくつか選びましょう。あとからすべて設定で変えられます。",
+    "language": "言語",
+    "skip": "スキップ",
+    "next": "続ける",
+    "start": "始める",
+    "keep": "この内容で決定",
+    "link": "リンク",
+    "own_folder": "譜面のフォルダーを使う…",
+    "other_lazer": "別のosu!lazerフォルダー…",
+    "or_download": "譜面がまだない場合は、メインメニューの「譜面を入手」でアカウントなしにダウンロードできます。",
+    "look_about": "同じゲームを別の配置で。スコア、Mod、設定は変わりません。",
+    "ritsu": "まず自己ベストとの比較、次にミスを1つずつ。",
+    "lazer": "osu!lazerのように、すべてを1枚のカードに。",
+    "stable": "osu!stableのように、スキンの画像で。",
+    "look_later": "各画面はインターフェース工房でも変更できます。",
+    "skins_about": "Ritsuはosu!stableのスキンを表示できます。場所を覚えるだけで、コピーもスキンの変更もしません。",
+    "skins_choose": "osu!フォルダーか、その中のSkinsフォルダーを選んでください。",
+    "skins_add": "このスキンを追加",
+    "skins_pick": "osu!フォルダーかそのSkinsフォルダーを選択",
+    "keys": "サークルは{a}と{b}で叩きます。ほかのキーは設定の「操作」で選べます。",
+    "mouse": "マウスボタンでもプレイ",
+    "ready": "覚えておきたい2つのキー",
+    "after": "{find}で譜面、画面、設定を探せます。{settings}で設定が開き、このガイドをもう一度始められます。"
+  },
+  "perf": {
+    "frame": "フレーム",
+    "update": "更新",
+    "play": "ゲーム",
+    "queue": "入力キュー",
+    "limiter": "FPS制限",
+    "input": "入力から表示",
+    "one_percent": "遅い1%",
+    "slowest": "最長",
+    "peak": "ピーク {n}",
+    "rates": "{ticks} ticks/s · {events} 入力/s",
+    "audio": "音声 {buffer} · 音 {size} MiB",
+    "raw": "Raw入力",
+    "no_raw": "Raw入力なし",
+    "close": "{key}で表示を切り替え"
+  },
+  "results": {
+    "total": "合計スコア",
+    "record": "自己ベスト更新",
+    "now": "たった今",
+    "replay": "リプレイ",
+    "no_mods": "Modなし",
+    "played": "プレイヤー: {name}",
+    "geki": "激",
+    "katu": "喝",
+    "accuracy": "精度",
+    "mapped": "譜面 {name}",
+    "like": "お気に入りに追加",
+    "unlike": "お気に入りから外す",
+    "of": "/ {n}",
+    "performance": "パフォーマンス",
+    "unstable": "Unstable rate",
+    "ends": "スライダー終点",
+    "miss": "ミス",
+    "missed": "ミス",
+    "slider": "スライダー",
+    "pp_failed": "失敗したプレイではppは得られません",
+    "pp_none": "このプレイのppはありません",
+    "pp_paused": "{pauses}で−{part}%",
+    "pauses": {
+      "other": "一時停止{n}回"
+    },
+    "pp_full": "フルコンボなら{n}",
+    "pp_perfect": "100%なら{n}",
+    "failed": "{n}%で失敗",
+    "same": "前と同じ",
+    "points": "{n}ポイント",
+    "against_best": "自己ベストとの比較 ({ago})",
+    "against_last": "前回の挑戦との比較",
+    "no_last": "前回の挑戦はありません",
+    "no_last_note": "もう一度プレイすると比較できます",
+    "first": "この難易度の最初の記録",
+    "first_note": "これが次に超えるべきスコアです",
+    "your_best": "自己ベスト",
+    "last_attempt": "前回の挑戦",
+    "place": "この難易度の{n}件中",
+    "gain": "プロフィールに+{n}pp",
+    "timing": "タイミング",
+    "early": "早い、−{n} ms",
+    "late": "+{n} ms、遅い",
+    "no_clicks": "計測したクリックなし",
+    "reading": "リプレイを読み込み中…",
+    "nothing": "見られるリプレイがありません",
+    "clean": {
+      "other": "ミスなし、早いか遅いヒット{n}回"
+    },
+    "perfect": "すべてのノーツが300",
+    "hint": "クリックしてここから再生",
+    "hint_mistake": "ミスをクリックして確認",
+    "not_played": "未プレイ",
+    "always_f": "失敗したプレイは常にFです",
+    "highest": "最高グレード",
+    "with_mods": "{mods}付きで{grade}",
+    "but": "{misses}がなければ{grade}",
+    "without": {
+      "other": "{n}回のミス"
+    },
+    "from": "{grade}まで{n}%",
+    "open": "分析を開く",
+    "close": "閉じる",
+    "next": "次の譜面",
+    "next_tip": "キューの次: {name}",
+    "retry": "リトライ",
+    "watch": "リプレイを見る",
+    "analysis": "分析",
+    "scores": "スコア",
+    "simulate": "シミュレート",
+    "save": "リプレイを保存",
+    "library": "コレクション",
+    "shows": "リプレイで分かること",
+    "by_cause": {
+      "other": "原因別のミス{n}件"
+    },
+    "no_miss": "ミスなし",
+    "show_all": "すべて表示",
+    "all": "すべてのミス",
+    "all_hits": "100と50",
+    "all_300": "すべてのノーツが300です。見直すところはありません",
+    "nothing_here": "見直すところはありません",
+    "broke": "{n}xのコンボが切れました",
+    "kept": "コンボ継続",
+    "nth": "{n} / {all}",
+    "before": "前のミス  ←",
+    "after": "次のミス  →",
+    "watch_at": "リプレイで{at}を見る",
+    "held": "{n}%保持",
+    "slider_start": "スライダーの始点",
+    "slider_end": "終了",
+    "no_click": "この範囲にクリックなし",
+    "on_time": "ぴったり",
+    "too_early": "早い",
+    "too_late": "遅い",
+    "during": "プレイ中",
+    "health": "体力",
+    "lane_timing": "タイミング",
+    "lane_early": "早い",
+    "lane_late": "遅い",
+    "places": "クリック位置",
+    "from_centre": "中心から平均{n} px",
+    "outside": {
+      "other": "サークル外のクリック{n}回"
+    },
+    "breakdown": "PPの内訳",
+    "of_pp": "{n}pp中",
+    "compared": "完璧なプレイ{n}ppとの比較。",
+    "with_combo": "同じ精度でフルコンボなら{n}pp。"
+  },
+  "cause": {
+    "outside": "サークルの外をクリック",
+    "early": "クリックが早すぎ",
+    "late": "クリックが遅すぎ",
+    "none": "クリックなし",
+    "locked": "ノートロックで無効",
+    "released": "スライダーを早く離した",
+    "left": "スライダーから途中で外れた",
+    "spinner": "スピナーの回転不足",
+    "hit_early": "100と50、早い",
+    "hit_late": "100と50、遅い",
+    "n_outside": {
+      "other": "サークル外"
+    },
+    "n_early": {
+      "other": "早すぎ"
+    },
+    "n_late": {
+      "other": "遅すぎ"
+    },
+    "n_none": {
+      "other": "クリックなし"
+    },
+    "n_locked": {
+      "other": "ノートロック"
+    },
+    "n_released": {
+      "other": "スライダーを早く離した"
+    },
+    "n_left": {
+      "other": "スライダーから外れた"
+    },
+    "n_spinner": {
+      "other": "スピナー失敗"
+    },
+    "t_hit_early": "{n} ms早くヒット",
+    "t_hit_late": "{n} ms遅くヒット",
+    "t_early": "{n} ms早くクリック、サークル内",
+    "t_late": "{n} ms遅くクリック、サークル内",
+    "t_outside_early": "{n} ms早くクリック、サークルから{px} px外",
+    "t_outside_late": "{n} ms遅くクリック、サークルから{px} px外",
+    "t_none": "クリックなし。カーソルは縁から{px} pxを通過",
+    "t_locked": "タイミングは合っていましたが、前のノーツが残っていました",
+    "t_released": "スライダー終点の{n} ms前に離しました",
+    "t_left": "終点の{n} ms前にスライダーから外れました",
+    "t_spinner": "スピナーの回転が足りませんでした"
+  },
+  "facts": {
+    "together": "ミス{all}件中{n}件が{from}～{to}の間",
+    "short": "外したクリック{all}回中{n}回はノーツの手前",
+    "past": "外したクリック{all}回中{n}回はノーツを通り過ぎ",
+    "combo": "切れた最長コンボは{n}x、位置は{at}",
+    "spread": "Unstable rateは最初の3分の1の{a}から最後の{b}へ変化",
+    "even": "Unstable rateは安定、最初{a}、最後{b}",
+    "centred_early": "クリックは中心寄り、平均{n} ms早め",
+    "centred_late": "クリックは中心寄り、平均{n} ms遅め",
+    "early": "クリックは平均{n} ms早めです。オフセットで直せるかもしれません",
+    "late": "クリックは平均{n} ms遅めです。オフセットで直せるかもしれません"
+  },
+  "guide": {
+    "show": "この画面のガイドを表示",
+    "off": "ガイドはオフです。?ボタンで今も表示できます",
+    "again": "すべてのガイドがもう一度表示されます",
+    "none": "ここにガイドはありません",
+    "done": "できました",
+    "finish": "完了",
+    "next": "次へ",
+    "back": "戻る",
+    "skip": "スキップ",
+    "close": "ガイドを閉じる",
+    "skip_step": "この手順を飛ばす",
+    "turn_off": "ガイドをオフにする",
+    "ok": "分かった",
+    "profile": {
+      "name": "プロフィール",
+      "chips": {
+        "title": "あなたのプロフィール",
+        "text": "それぞれにスコアとppがあります。クリックすると切り替え、+で新規作成。"
+      },
+      "numbers": {
+        "title": "あなたの進捗",
+        "text": "数値とその動き。期間はグラフの上で選べます。",
+        "go": "別の期間を選んでみましょう。"
+      },
+      "mastery": {
+        "title": "Mod熟練度",
+        "text": "Modを使ってプレイすると手に入るバッジ。"
+      },
+      "more": {
+        "title": "下に続きがあります",
+        "text": "スコア、ppの動き、手の届く目標。"
+      }
+    },
+    "library": {
+      "name": "ライブラリ",
+      "where": {
+        "title": "見る場所",
+        "text": "インストールしたものすべて、その下にコレクション。コレクションにはフォルダーを作れます。",
+        "go": "コレクションを1つ開いてみましょう。"
+      },
+      "list": {
+        "title": "譜面",
+        "text": "譜面をコレクションへドラッグすると入ります。CtrlかShiftで複数選択。",
+        "go": "別の譜面を選んでみましょう。"
+      },
+      "details": {
+        "title": "選択中の譜面",
+        "text": "難易度とそれぞれのベストスコア。プレイ、キュー、コレクションへの追加ができます。"
+      },
+      "more": {
+        "title": "もっと欲しい？",
+        "text": "「譜面を入手」でオンラインカタログを検索。アカウントは不要です。"
+      }
+    },
+    "get": {
+      "name": "譜面を入手",
+      "search": {
+        "title": "カタログを検索",
+        "text": "曲名、アーティスト、マッパーで。並べ替えとフィルターはすぐ隣です。"
+      },
+      "download": {
+        "title": "ダウンロード",
+        "text": "矢印でダウンロード。チェックが付いていればもう持っています。"
+      },
+      "into": {
+        "title": "入れる場所を選ぶ",
+        "text": "新しいダウンロードをそのままコレクションに入れられます。"
+      }
+    },
+    "home": {
+      "name": "メインメニュー",
+      "play": {
+        "title": "プレイ",
+        "text": "ロゴでSong Selectが開きます。譜面はそこにあります。",
+        "go": "ロゴをクリック。"
+      },
+      "library": {
+        "title": "ライブラリ",
+        "text": "インストールした譜面をコレクションで整理。"
+      },
+      "create": {
+        "title": "作成",
+        "text": "譜面エディターと、スキンと画面のための2つの工房。"
+      },
+      "resume": {
+        "title": "続きから始める",
+        "text": "「続ける」で最後の難易度を同じModでもう一度プレイします。"
+      },
+      "find": {
+        "title": "どこへでも",
+        "text": "画面、譜面、設定、コマンドがすべてここに。数文字入力してEnter。",
+        "go": "検索を開いて見てみましょう。Escで閉じます。"
+      },
+      "guide": {
+        "title": "どの画面にもガイドがあります",
+        "text": "初めて来たときに開きます。もう一度見るにはここをクリック。"
+      }
+    },
+    "select": {
+      "name": "Song Select",
+      "list": {
+        "title": "譜面を選ぶ",
+        "text": "クリックすると曲が流れ、難易度が見えます。選んだ難易度をもう一度クリックするとプレイ。",
+        "go": "別の譜面を選んでみましょう。"
+      },
+      "filter": {
+        "title": "リストを絞る",
+        "text": "入力を始めるだけで検索できます。星のバーは両端をドラッグして範囲を決めます。",
+        "go": "文字を入力するか、星のバーの端をドラッグしてみましょう。"
+      },
+      "info": {
+        "title": "これからプレイする譜面",
+        "text": "星、長さ、速度、精度別のpp。Modも反映済みです。"
+      },
+      "ranking": {
+        "title": "あなたのスコア",
+        "text": "この難易度でのプレイ。「詳細」では求められる力と苦手な点が分かります。",
+        "go": "「詳細」タブを開いてみましょう。"
+      },
+      "mods": {
+        "title": "Mod",
+        "text": "簡単に、難しく、または違う遊び方に。ここを右クリックするとすべて外れます。",
+        "go": "Modを開いてみましょう。"
+      },
+      "play": {
+        "title": "プレイ",
+        "text": "ロゴをクリックするか、Enterを押します。",
+        "go": "準備はいい？ロゴをクリック。"
+      }
+    },
+    "queue": {
+      "name": "プレイキュー",
+      "add": {
+        "title": "譜面を追加",
+        "text": "リストで選択中の譜面です。キューの最後に追加するか、次にプレイします。",
+        "go": "この譜面をキューに追加してみましょう。"
+      },
+      "next": {
+        "title": "次へ",
+        "text": "ドラッグで順番を変更。その他は右クリック。"
+      },
+      "start": {
+        "title": "開始",
+        "text": "1譜面終わるごとに、次がSong Selectに用意されます。",
+        "go": "キューを始めてみましょう。"
+      }
+    },
+    "mods": {
+      "name": "Mod選択",
+      "columns": {
+        "title": "種類ごとに1列",
+        "text": "クリックでオン・オフ。カーソルを合わせると効果が見えます。文字の付いたModはそのキーでも選べます。",
+        "go": "Modを1つオンにしてみましょう。"
+      },
+      "presets": {
+        "title": "プリセット",
+        "text": "よく一緒に使うModをワンクリックで。"
+      },
+      "effects": {
+        "title": "何が変わるか",
+        "text": "Modの前後での星、速度、pp、スコア。"
+      },
+      "customise": {
+        "title": "Modを調整",
+        "text": "Double Timeの速度などの設定を変更。Modの右クリックでも開けます。"
+      },
+      "done": {
+        "title": "完了",
+        "text": "Song Selectに戻ります。Modはオンのままです。",
+        "go": "よければSong Selectに戻りましょう。"
+      }
+    },
+    "launch": {
+      "name": "読み込み",
+      "look": {
+        "title": "最後に確認",
+        "text": "譜面、Mod、目標のスコア。ゲームは自動で始まります。"
+      },
+      "quick": {
+        "title": "クイック設定",
+        "text": "背景、音量、オフセット。カーソルがここにある間は待ちます。"
+      },
+      "start": {
+        "title": "待たなくても大丈夫",
+        "text": "すぐに始めましょう。"
+      },
+      "playing": {
+        "title": "プレイ中は",
+        "text": "譜面の間ずっと使えます。",
+        "pause": "一時停止",
+        "skip": "イントロをスキップ。休憩は2回押すとスキップ",
+        "retry": "最初からやり直す",
+        "board": "ランキングの表示切り替え"
+      }
+    },
+    "results": {
+      "name": "リザルト",
+      "score": {
+        "title": "あなたのスコア",
+        "text": "自己ベスト、または前回の挑戦との比較。"
+      },
+      "grade": {
+        "title": "あなたのグレード",
+        "text": "リングは次のグレードまでの距離を示します。クリックで詳しい分析へ。",
+        "go": "リングをクリックしてみましょう。"
+      },
+      "mistakes": {
+        "title": "どこで崩れたか",
+        "text": "印はミス、または早い・遅いヒットです。クリックするとリプレイで確認できます。"
+      },
+      "after": {
+        "title": "次は？",
+        "text": "もう一度挑戦するか、プレイを見返しましょう。"
+      }
+    },
+    "analysis": {
+      "name": "分析",
+      "causes": {
+        "title": "リプレイで分かること",
+        "text": "ミスを原因ごとにまとめました。"
+      },
+      "each": {
+        "title": "1つずつ",
+        "text": "ミスを選ぶと、カーソルの位置とクリックのタイミングが分かります。"
+      },
+      "whole": {
+        "title": "プレイ全体",
+        "text": "コンボ、精度、タイミング、クリック位置、そしてppを失った場所。"
+      }
+    },
+    "replay": {
+      "name": "リプレイ",
+      "timeline": {
+        "title": "タイムライン",
+        "text": "好きな場所をクリックして移動しましょう。"
+      },
+      "controls": {
+        "title": "操作",
+        "text": "再生、一時停止、1秒または10秒の移動。"
+      },
+      "closer": {
+        "title": "じっくり見る",
+        "text": "ここにカーソルを合わせると、コマ送り、ミス間の移動、クリックやカーソルの軌道の表示ができます。"
+      }
+    },
+    "skin": {
+      "name": "スキン工房",
+      "yours": {
+        "title": "あなたのスキン",
+        "text": "元になるスキンです。ファイルが変更されることはありません。"
+      },
+      "what": {
+        "title": "何を変えるか",
+        "text": "サークル、スライダー、カーソル、音、ゲームプレイを1つずつ。",
+        "go": "別の項目を選んでみましょう。"
+      },
+      "change": {
+        "title": "変更する",
+        "text": "色、サイズ、ファイル。ピンクの印は変更した場所です。"
+      },
+      "live": {
+        "title": "その場で確認",
+        "text": "プレビューに変更がすぐ反映されます。上のボタンでゆっくりにできます。"
+      },
+      "compare": {
+        "title": "比べてから保存",
+        "text": "残す前に、元のスキンと自分の版を並べて見ましょう。"
+      }
+    },
+    "interface": {
+      "name": "インターフェース工房",
+      "screen": {
+        "title": "画面を選ぶ",
+        "text": "配置を変えられるすべての画面です。"
+      },
+      "move": {
+        "title": "動かす",
+        "text": "要素をクリックしてドラッグ。Ctrl+クリックで複数選択。",
+        "go": "画面の要素をドラッグしてみましょう。"
+      },
+      "layers": {
+        "title": "レイヤーとオプション",
+        "text": "前面にあるもの、隠れているもの、この画面の選択肢。"
+      },
+      "window": {
+        "title": "ほかの画面比率",
+        "text": "4:3や21:9でも収まるか確認しましょう。"
+      },
+      "test": {
+        "title": "テストしてから保存",
+        "text": "変更した画面を実際に使ってみましょう。"
+      }
+    },
+    "edit": {
+      "name": "画面を編集",
+      "move": {
+        "title": "動かす",
+        "text": "点線の枠があるものは動かせます。ドラッグするか、クリックして矢印キーで。",
+        "go": "点線の枠を1つドラッグしてみましょう。"
+      },
+      "look": {
+        "title": "見た目を変える",
+        "text": "要素をクリックするとサイズ、不透明度、オプション。何も選ばなければ画面全体のオプションです。",
+        "go": "要素をクリックして、ここでサイズを変えてみましょう。"
+      },
+      "mess": {
+        "title": "ごちゃごちゃになった？",
+        "text": "画面全体を元に戻します。要素ごとのリセットもできます。"
+      },
+      "further": {
+        "title": "もっと細かく",
+        "text": "インターフェース工房では、レイヤー、グループ、ほかの画面比率も使えます。"
+      },
+      "done": {
+        "title": "完了",
+        "text": "すべて保存済みです。「編集」ボタンのある画面はどれも同じように使えます。",
+        "go": "よければ「完了」をクリック。"
+      }
+    },
+    "edit_options": {
+      "change": {
+        "title": "この画面のオプション",
+        "text": "1つ変えると、後ろの画面に反映されます。"
+      },
+      "mess": {
+        "title": "ごちゃごちゃになった？",
+        "text": "画面を元に戻します。"
+      },
+      "done": {
+        "title": "完了",
+        "text": "すべて保存済みです。ほかの画面では要素も動かせます。"
+      }
+    },
+    "settings": {
+      "name": "設定",
+      "search": {
+        "title": "入力するだけ",
+        "text": "すべてのカテゴリーから検索します。設定の場所を知らなくても大丈夫です。",
+        "go": "「音量」などを探してみましょう。"
+      },
+      "browse": {
+        "title": "カテゴリーから探す",
+        "text": "あなた、ゲーム、映像と音、システム。"
+      },
+      "change": {
+        "title": "好きに変える",
+        "text": "すぐに反映されます。数値はクリックすると入力できます。"
+      }
+    }
+  }
+}

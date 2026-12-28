@@ -1,608 +1,915 @@
-//! PlayerLoader, BeatmapMetadataDisplay and PlayerSettings (ppy, MIT).
+//! The screen between the choice of a beatmap and the play.
+//! PlayerLoader and BeatmapMetadataDisplay (ppy, MIT).
 use crate::{
+    Client,
+    arrange::{self, Stage},
     carousel,
-    controls::{self, Icon},
-    menu::Menu,
-    scene::LibraryHeading,
-    theme::*,
-    topbar::{self, Destination},
+    chips::Chips,
+    footer::{self, Tile},
+    map_panel::{pill, pill_width},
+    quick::{Offset, Quick},
+    shortcuts::Command as Cmd,
+    song_select::modern::{
+        draw::{ARTIST, SOFT, leaning, line, slanted, white},
+        graph::Graph,
+        stats,
+    },
+    theme::backdrop,
 };
-use egui::{
-    Align2, Color32, Context, CursorIcon, FontId, Key, Painter, Pos2, Rect, Sense, Stroke,
-    StrokeKind, Ui, vec2,
+use egui::{Align2, Color32, Context, Id, Key, Painter, Rect, Ui, pos2, vec2};
+use ritsu_contracts::{
+    MapInfo, Settings,
+    interface::Slot,
+    profiles::PlayConfig,
+    run::{Before, Clicks, Loading},
 };
-use ritsu_contracts::{MapInfo, Settings};
+use ritsu_framework::ui::spot::{self, Form};
+use ritsu_framework::ui::{
+    Grid, Label, Panel, Picture, Region,
+    colors::*,
+    drawing, kit,
+    motion::{self, out_quint},
+};
+use ritsu_lang::{count, tr};
 
-const GOLD: Color32 = Color32::from_rgb(255, 205, 32);
-const WHITE: Color32 = Color32::WHITE;
+#[cfg(test)]
+mod tests;
+
+/// Text and lengths of the design, in units of the grid.
+const REM: f32 = 0.914;
+/// Without a move of the pointer, what it lies on no longer holds the start.
+const IDLE: f32 = 1.5;
+
+pub struct Launch<'a> {
+    pub map: &'a MapInfo,
+    pub cover: Option<&'a std::path::Path>,
+    pub revision: u64,
+    pub config: &'a PlayConfig,
+    /// Seconds since the screen opened.
+    pub elapsed: f32,
+    /// Nothing is open over it.
+    pub enabled: bool,
+    pub replay: bool,
+    pub clicks: Option<&'a Clicks>,
+    /// Limit of the offset, on each side.
+    pub most: i32,
+    /// Of the queue, after this one.
+    pub left: Option<usize>,
+    /// Until it starts by itself, from 0 to 1.
+    pub progress: Option<f32>,
+}
 
 #[derive(Default)]
 pub struct Response {
     pub back: bool,
+    pub start: bool,
+    pub mods: bool,
+    /// Something is being set or read: the play waits.
     pub paused: bool,
     pub settings: bool,
-    pub home: bool,
     pub visual_hover: bool,
 }
 
-fn adjusting_slider(ctx: &Context) -> bool {
-    use crate::shortcuts::Command::*;
-    let [a, b] = [Decrease, Increase].map(|cmd| cmd.active(ctx));
-    ctx.input(|i| a.held(i) || b.held(i))
+/// Height of each part of the column in the middle.
+struct Column {
+    cover: egui::Vec2,
+    /// The one it was measured with.
+    unit: f32,
+    loading: Loading,
+    meta: Vec<(String, String)>,
+    /// Which pieces of `meta` go on each line.
+    lines: Vec<std::ops::Range<usize>>,
+    mods: Vec<String>,
+    plain: Option<ritsu_contracts::Difficulty>,
+    now: Option<ritsu_contracts::Difficulty>,
+    /// From 0 to 1 when the start is held.
+    hold: f32,
 }
-fn reveal(seconds: f32) -> f32 {
-    1. - (1. - (seconds / 0.5).clamp(0., 1.)).powi(5)
+impl Column {
+    /// Without the mods.
+    fn height(&self) -> f32 {
+        let lines = 2.6 * self.lines.len() as f32;
+        match self.loading {
+            Loading::Cover => self.cover.y / self.unit + 5.4 + 12.2 + lines,
+            Loading::Logo => 44. + 2.4 * self.meta.len() as f32,
+            Loading::Corner => 14.6 + lines,
+        }
+    }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn show(
-    ctx: &Context,
-    map: &MapInfo,
-    settings: &mut Settings,
-    offset_ms: &mut i32,
-    elapsed: f32,
-    enabled: bool,
-    heading: &LibraryHeading,
-    menu: &mut Menu,
-    replay: bool,
-) -> Response {
-    let popup = topbar::is_open(ctx);
-    let nav = topbar::show(ctx, Destination::Select, &map.title, enabled);
-    let active = enabled && !popup && !topbar::is_open(ctx) && nav == Destination::None;
-    let mut result = Response {
-        back: nav == Destination::Select || (active && ctx.input(|i| i.key_pressed(Key::Escape))),
-        settings: nav == Destination::Settings,
-        home: nav == Destination::Home,
-        ..Default::default()
-    };
-    egui::CentralPanel::default()
-        .frame(egui::Frame::NONE)
-        .show(ctx, |ui| {
-            let screen = ui.max_rect();
-            let s = (screen.height() / 1080.).min(screen.width() / 1050.);
-            let sides = reveal(elapsed - 0.75);
-            let origin = screen.right_top()
-                + vec2(
-                    (-392. + (1. - sides) * 64.) * s,
-                    topbar::height(ctx) + 33. * s,
-                );
-            let panel = |y, h| Rect::from_min_size(origin + vec2(0., y * s), vec2(359., h) * s);
-            let boxes = [panel(0., 367.), panel(395., 230.), panel(652., 102.)];
-            let back = Rect::from_min_size(
-                screen.left_bottom() + vec2(21., -80.) * s,
-                vec2(329., 65.) * s,
-            );
-            use crate::shortcuts::Command::*;
-            let [a, b] = [Decrease, Increase].map(|cmd| cmd.active(ctx));
-            let (pointer, focused, held, moved) = ctx.input(|i| {
-                (
-                    i.pointer.hover_pos(),
-                    i.focused,
-                    i.pointer.any_down(),
-                    i.pointer.delta() != egui::Vec2::ZERO
-                        || i.pointer.any_released()
-                        || i.raw_scroll_delta.y != 0.
-                        || a.pressed(i)
-                        || b.pressed(i),
-                )
-            });
-            let over = |r: Rect| pointer.is_some_and(|p| r.contains(p));
-            let hovered = sides > 0. && boxes.into_iter().any(over);
-            let idle_id = ui.id().with("launch-activity");
-            let idle = ctx.data_mut(|d| {
-                let last = d.get_temp_mut_or_insert_with(idle_id, || 0f32);
-                if *last > elapsed || moved || held {
-                    *last = elapsed;
-                }
-                elapsed - *last >= 1.5
-            });
-            result.visual_hover = active && hovered && over(boxes[0]);
-            result.paused = !active
-                || (!replay && !focused)
-                || held
-                || adjusting_slider(ctx)
-                || (!idle
-                    && (hovered
-                        || over(back)
-                        || pointer.is_some_and(|p| p.y < screen.top() + topbar::height(ctx))));
-            if !active {
-                ui.disable();
-            }
-            let preview = ctx.animate_bool_with_time(
-                ui.id().with("launch-preview"),
-                result.visual_hover,
-                0.2,
-            );
-            let blur = 0.3 + (settings.blur - 0.3) * preview;
-            let dim = 0.28 + (settings.dim - 0.28) * preview;
-            backdrop(ui.painter(), screen);
-            heading.draw_loading_cover(ui.painter(), screen, blur, 0);
-            ui.painter()
-                .rect_filled(screen, 0, Color32::from_black_alpha((dim * 255.) as u8));
-
-            let center = egui::pos2(
-                screen.center().x.min(origin.x - 330. * s),
-                screen.center().y,
-            );
-            ui.scope(|ui| {
-                ui.set_opacity(reveal(elapsed - 0.5));
-                metadata(ui, map, heading, menu, center, s, result.paused);
-                // Local v2 records are standard, unmodded plays only.
-                if replay {
-                    shadow(
-                        ui.painter(),
-                        center + vec2(0., 187.) * s,
-                        Align2::CENTER_CENTER,
-                        "Local replay  ·  osu!standard  ·  NM",
-                        20. * s,
-                        GOLD,
-                    );
-                }
-            });
-            if sides > 0. {
-                ui.scope(|ui| {
-                    ui.set_opacity(sides);
-                    for (bounds, title) in boxes.into_iter().zip([
-                        "VISUAL SETTINGS",
-                        "AUDIO SETTINGS",
-                        "INPUT SETTINGS",
-                    ]) {
-                        ui.painter().rect_filled(
-                            bounds,
-                            6. * s,
-                            Color32::from_black_alpha(if over(bounds) { 105 } else { 32 }),
-                        );
-                        shadow(
-                            ui.painter(),
-                            bounds.min + vec2(13., 21.) * s,
-                            Align2::LEFT_CENTER,
-                            title,
-                            19. * s,
-                            WHITE,
-                        );
-                    }
-                    Panel { ui, origin, s }.draw(settings, offset_ms);
-                });
-            }
-            let footer = Rect::from_min_max(screen.left_bottom() - vec2(0., 65. * s), screen.max);
-            ui.painter()
-                .rect_filled(footer, 0, Color32::from_black_alpha(78));
-            let click = ui
-                .interact(back, ui.id().with("launch-back"), Sense::click())
-                .on_hover_cursor(CursorIcon::PointingHand);
-            let pink = if click.hovered() {
-                PINK
-            } else {
-                Color32::from_rgb(221, 49, 166)
-            };
-            controls::plate(ui.painter(), back, pink, pink);
-            controls::icon_scaled(
-                ui.painter(),
-                back.center() - vec2(47. * s, 0.),
-                Icon::Back,
-                WHITE,
-                1.3 * s,
-            );
-            shadow(
-                ui.painter(),
-                back.center() + vec2(11. * s, 0.),
-                Align2::CENTER_CENTER,
-                "Back",
-                18. * s,
-                WHITE,
-            );
-            result.back |= click.clicked();
+impl Client {
+    pub fn launch(
+        &mut self,
+        ctx: &Context,
+        page: &Launch<'_>,
+        settings: &mut Settings,
+        offset: &mut i32,
+    ) -> Response {
+        self.heading.update_cover(ctx, page.cover, page.revision);
+        self.settings.launching = true;
+        let mut lent = None;
+        if self.settings.arranging() {
+            arrange::watch(ctx);
+            lent = Some(self.settings.now().clone());
+        }
+        let own = &mut *settings;
+        let settings = lent.as_mut().unwrap_or(own);
+        let mut answer = Response::default();
+        crate::page(ctx, |ui| {
+            answer = self.launch_screen(ui, page, settings, offset);
         });
-    result
-}
-
-fn shadow(p: &Painter, pos: Pos2, align: Align2, label: &str, size: f32, color: Color32) {
-    text(
-        p,
-        pos + vec2(0., size * 0.075),
-        align,
-        label,
-        size,
-        Color32::from_black_alpha(68),
-    );
-    text(p, pos, align, label, size, color);
-}
-
-fn metadata(
-    ui: &mut Ui,
-    map: &MapInfo,
-    heading: &LibraryHeading,
-    menu: &mut Menu,
-    center: Pos2,
-    s: f32,
-    paused: bool,
-) {
-    let pt = |x, y| center + vec2(x, y) * s;
-    menu.select_logo(
-        ui,
-        Rect::from_center_size(pt(0., -171.), vec2(102., 102.) * s),
-        false,
-    );
-    let p = ui.painter();
-    let line = |label: &str, x, y, size: f32, max: f32, align: Align2| {
-        let width = p
-            .layout_no_wrap(label.to_owned(), FontId::proportional(size * s), WHITE)
-            .size()
-            .x;
-        let font = size * s * (max * s / width.max(1.)).clamp(0.62, 1.);
-        let pos = pt(x, y);
-        let bounds = align.anchor_size(pos, vec2(max * s, 2. * size * s));
-        shadow(&p.with_clip_rect(bounds), pos, align, label, font, WHITE);
-    };
-    line(&map.title, 0., -73., 40., 640., Align2::CENTER_CENTER);
-    line(&map.artist, 0., -32., 29., 640., Align2::CENTER_CENTER);
-    let banner = Rect::from_center_size(pt(0., 36.), vec2(400., 79.) * s);
-    let radius = (15. * s) as u8;
-    p.rect_filled(banner, radius, RAISED);
-    heading.draw_loading_cover(p, banner, 0., radius);
-    let pause = ui
-        .ctx()
-        .animate_bool_with_time(ui.id().with("launch-paused"), paused, 0.12);
-    if pause > 0. {
-        let mut overlay = p.clone();
-        overlay.multiply_opacity(pause);
-        overlay.rect_filled(
-            banner,
-            radius,
-            Color32::from_rgba_unmultiplied(205, 32, 132, 134),
-        );
-        shadow(
-            &overlay,
-            banner.center(),
-            Align2::CENTER_CENTER,
-            "Loading paused...",
-            20. * s,
-            WHITE,
-        );
-    }
-    line(&map.version, 0., 109., 28., 640., Align2::CENTER_CENTER);
-    if let Some(d) = &map.difficulty {
-        let pill = Rect::from_center_size(pt(0., 144.), vec2(78., 25.) * s);
-        p.rect_filled(pill, 13. * s, carousel::star_color(d.stars));
-        text(
-            p,
-            pill.center(),
-            Align2::CENTER_CENTER,
-            format!("★ {:.2}", d.stars),
-            16. * s,
-            if d.stars >= 5.8 { WHITE } else { BACKGROUND },
-        );
-    }
-    for (label, val, y) in [
-        ("Source", &map.source, 223.),
-        ("Mapper", &map.creator, 244.),
-    ] {
-        shadow(
-            p,
-            pt(-24., y),
-            Align2::RIGHT_CENTER,
-            label,
-            17. * s,
-            Color32::from_white_alpha(155),
-        );
-        line(
-            if val.is_empty() { "-" } else { val },
-            -10.,
-            y,
-            17.,
-            315.,
-            Align2::LEFT_CENTER,
-        );
-    }
-}
-
-pub(super) fn replay_options(ui: &mut Ui, origin: Pos2, s: f32, settings: &mut Settings) {
-    for (y, title) in [(21., "VISUAL SETTINGS"), (416., "AUDIO SETTINGS")] {
-        shadow(
-            ui.painter(),
-            origin + vec2(13., y) * s,
-            Align2::LEFT_CENTER,
-            title,
-            19. * s,
-            WHITE,
-        );
-    }
-    Panel { ui, origin, s }.visual_audio(settings);
-}
-
-struct Panel<'a> {
-    ui: &'a mut Ui,
-    origin: Pos2,
-    s: f32,
-}
-impl Panel<'_> {
-    fn draw(&self, c: &mut Settings, offset: &mut i32) {
-        self.visual_audio(c);
-        let d = Settings::default();
-        self.inputs(c, offset, &d);
+        arrange::restack(ctx, &settings.interface);
+        if self.settings.arranging() {
+            self.settings.arranged(arrange::parts(ctx));
+        } else if page.enabled
+            && !crate::kit::Select::is_open(ctx)
+            && !ctx.wants_keyboard_input()
+            && crate::shortcuts::consume(ctx, Cmd::EditInterface)
+        {
+            self.edit_screen(settings, None);
+        }
+        // Only the news about the volume can be answered from here.
+        self.notices.update(ctx.input(|i| i.time), false, false);
+        let unit = crate::topbar::unit(ctx.screen_rect());
+        if let Some(crate::notices::Follow::Volume) = self.toasts(ctx, unit, false) {
+            self.restore_volume();
+        }
+        answer.paused |= self.notices.over() || self.guide.holds_launch(settings);
+        answer
     }
 
-    fn visual_audio(&self, c: &mut Settings) {
-        let d = Settings::default();
-        self.slider(58., "Background dim", &mut c.dim, d.dim, false);
-        self.slider(126., "Background blur", &mut c.blur, d.blur, false);
-        self.toggle(194., "Storyboard / video", None, false);
-        self.toggle(235., "Beatmap skins", None, false);
-        self.toggle(
-            277.,
-            "Beatmap colours",
-            Some(&mut c.beatmap_colours),
-            d.beatmap_colours,
-        );
-        self.slider(
-            318.,
-            "Combo colour normalisation",
-            &mut c.combo_normalisation,
-            d.combo_normalisation,
-            false,
-        );
-        self.toggle(
-            453.,
-            "Beatmap hitsounds",
-            Some(&mut c.beatmap_hitsounds),
-            d.beatmap_hitsounds,
-        );
-        self.slider(
-            494.,
-            "Hitsound volume",
-            &mut c.hitsound_volume,
-            d.hitsound_volume,
-            false,
-        );
-    }
+    pub(crate) fn launch_screen(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        settings: &mut Settings,
+        offset: &mut i32,
+    ) -> Response {
+        let ctx = &ui.ctx().clone();
+        let screen = ui.max_rect();
+        let u = Grid::new(screen).unit;
+        let id = Id::new("launch");
+        let mut answer = Response::default();
+        if !page.enabled {
+            ui.disable();
+        }
 
-    fn inputs(&self, c: &mut Settings, offset: &mut i32, d: &Settings) {
-        let mut local = (*offset + 300) as f32 / 600.;
-        self.slider(562., "Audio offset (this beatmap)", &mut local, 0.5, true);
-        *offset = (local * 600.).round() as i32 - 300;
-        let mut disabled = !c.mouse_buttons;
-        self.toggle(
-            720.,
-            "Disable clicks during\ngameplay",
-            Some(&mut disabled),
-            !d.mouse_buttons,
-        );
-        c.mouse_buttons = !disabled;
-    }
+        let visual = id.with("visual");
+        let seen = ctx.data(|d| d.get_temp::<bool>(visual)).unwrap_or(false);
+        let real = motion::toggle(ctx, id.with("real"), seen, 0.3);
+        let mix = |a: f32, b: f32| a + (b - a) * real;
+        backdrop(ui.painter(), screen);
+        // Stable shows its background as it is, a little darker.
+        let corner = settings.loading() == Loading::Corner;
+        let blur = mix(if corner { 0. } else { 0.6 }, settings.blur);
+        self.heading
+            .draw_loading_cover(ui.painter(), screen, blur, 0);
+        let dark = (mix(if corner { 0.15 } else { 0.62 }, settings.dim) * 255.) as u8;
+        let veil = Color32::from_rgba_unmultiplied(11, 10, 18, dark);
+        ui.painter().rect_filled(screen, 0, veil);
 
-    fn pos(&self, x: f32, y: f32) -> Pos2 {
-        self.origin + vec2(x, y) * self.s
-    }
+        // What the pointer lies on holds the start, unless it is left there.
+        let still = id.with("still");
+        let moved = ctx.input(|i| {
+            i.pointer.delta() != egui::Vec2::ZERO
+                || i.pointer.any_down()
+                || i.pointer.any_released()
+                || i.raw_scroll_delta.y != 0.
+        });
+        let idle = ctx.data_mut(|d| {
+            let last = d.get_temp_mut_or_insert_with(still, || 0f32);
+            if *last > page.elapsed || moved {
+                *last = page.elapsed;
+            }
+            page.elapsed - *last >= IDLE
+        });
 
-    fn reset(&self, label: &str, y: f32) -> bool {
-        let center = self.pos(26., y);
-        let rect = Rect::from_center_size(center, vec2(23., 26.) * self.s);
-        let r = self
-            .ui
-            .interact(rect, self.ui.id().with(("reset", label)), Sense::click())
-            .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text("Restore default");
-        self.ui.painter().circle_filled(center, 9. * self.s, RAISED);
-        controls::icon_scaled(
-            self.ui.painter(),
-            center,
-            Icon::Undo,
-            if r.hovered() {
-                WHITE
-            } else {
-                Color32::from_rgb(183, 153, 252)
-            },
-            0.58 * self.s,
-        );
-        r.clicked()
-    }
-
-    fn toggle(&self, y: f32, label: &str, value: Option<&mut bool>, default: bool) {
-        let rect = Rect::from_min_max(self.pos(39., y - 20.), self.pos(324., y + 20.));
-        let p = self.ui.painter();
-        let body = Rect::from_center_size(self.pos(286., y), vec2(49., 19.) * self.s);
-        let mut ink = GOLD;
-        let mut color = WHITE;
-        let sense = if value.is_some() {
-            Sense::click()
-        } else {
-            Sense::hover()
+        let sides = out_quint(((page.elapsed - 0.3) / 0.5).clamp(0., 1.));
+        let sides = if motion::reduced(ctx) { 1. } else { sides };
+        let edge = settings.play.quick_edge;
+        let (panel, tucked, open) = quick_place(ui, screen, u, edge, 1. - sides);
+        let sets = settings.interface.clone();
+        let stage = Stage {
+            ctx,
+            screen,
+            sets: &sets,
         };
-        let r = self.ui.interact(rect, self.ui.id().with(label), sense);
-        if let Some(v) = value {
-            let r = r.on_hover_cursor(CursorIcon::PointingHand);
-            if r.clicked() {
-                *v = !*v;
-            }
-            if *v != default && self.reset(label, y) {
-                *v = default;
-            }
-            if r.hovered() || r.has_focus() {
-                ink = WHITE;
-            }
-            let fill = self.ui.ctx().animate_bool_with_time(r.id, *v, 0.12);
-            p.rect_filled(body, 10. * self.s, ink.gamma_multiply(fill));
+        // Tucked at the edge, it stays there.
+        let stand = if edge {
+            None
         } else {
-            ink = GOLD.gamma_multiply(0.55);
-            color = Color32::from_white_alpha(180);
-            r.on_hover_text("Unavailable in this build");
-        }
-        p.rect_stroke(
-            body,
-            10. * self.s,
-            Stroke::new(3. * self.s, ink),
-            StrokeKind::Inside,
-        );
-        shadow(
-            p,
-            self.pos(40., y),
-            Align2::LEFT_CENTER,
-            label,
-            17. * self.s,
-            color,
-        );
-    }
-
-    fn slider(&self, y: f32, label: &str, value: &mut f32, default: f32, offset: bool) {
-        let p = self.ui.painter();
-        let rect = Rect::from_min_max(self.pos(40., y + 10.), self.pos(317., y + 42.));
-        let r = self
-            .ui
-            .interact(rect, self.ui.id().with(label), Sense::click_and_drag())
-            .on_hover_cursor(CursorIcon::ResizeHorizontal);
-        let steps = if offset { 600. } else { 100. };
-        let track = rect.shrink2(vec2(33. * self.s, 0.));
-        if let Some(pos) = r.interact_pointer_pos() {
-            let v = ((pos.x - track.left()) / track.width()).clamp(0., 1.);
-            *value = (v * steps).round() / steps;
-            r.request_focus();
-        }
-        if r.has_focus() {
-            use crate::shortcuts::Command::*;
-            let step =
-                Increase.pressed(self.ui.ctx()) as i32 - Decrease.pressed(self.ui.ctx()) as i32;
-            *value = (*value + step as f32 / steps).clamp(0., 1.);
-        }
-        if (*value - default).abs() > 0.0001 && self.reset(label, y) {
-            *value = default;
-        }
-        let active = r.hovered() || r.dragged() || r.has_focus();
-        let ink = if active { WHITE } else { GOLD };
-        shadow(
-            p,
-            self.pos(40., y),
-            Align2::LEFT_CENTER,
-            label,
-            17. * self.s,
-            WHITE,
-        );
-        if active {
-            let tip = if offset {
-                format!("{:+} ms", (*value * 600.).round() as i32 - 300)
-            } else {
-                format!("{:.0}%", *value * 100.)
+            stage.stand(Slot::LaunchQuick, panel, u)
+        };
+        let hidden = !edge && stand.is_none();
+        let (panel, inner) = stand.map_or((panel, u), |s| (s.rect, s.u));
+        let over = !hidden && (open || ui.rect_contains_pointer(panel));
+        if tucked < 1. && !hidden {
+            if edge {
+                let face = panel.with_min_x(panel.left() - 1.6 * u);
+                Panel::new(BACKGROUND).paint(ui.painter(), Region::new(face));
+            }
+            let mut side = ui.new_child(egui::UiBuilder::new().max_rect(panel));
+            side.multiply_opacity(sides);
+            let quick = Quick {
+                offset: (!page.replay).then_some(Offset {
+                    value: offset,
+                    clicks: page.clicks,
+                    most: page.most,
+                    locked: false,
+                }),
+                input: !page.replay,
+                settings,
             };
-            let bg = Rect::from_center_size(self.pos(310., y), vec2(78., 23.) * self.s);
-            p.rect_filled(bg, 5. * self.s, RAISED);
-            text(
-                p,
-                bg.center(),
-                Align2::CENTER_CENTER,
-                tip,
-                14. * self.s,
-                WHITE,
+            let set = arrange::part(&mut side, &sets, Slot::LaunchQuick, |ui| {
+                quick.show(ui, id.with("quick"), panel, inner)
+            });
+            answer.visual_hover = set.visual;
+            answer.paused |= set.busy;
+        }
+        if tucked < 1. && !hidden {
+            spot::mark(ctx, "launch.quick", panel, Form::Upright);
+        }
+        if tucked > 0. {
+            let strip = Rect::from_min_max(
+                pos2(screen.right() - 6. * u, screen.top()),
+                pos2(screen.right(), screen.bottom() - footer::HEIGHT * u),
+            );
+            if tucked >= 1. {
+                spot::mark(ctx, "launch.quick", strip, Form::Upright);
+            }
+            let p = &mut ui.painter().clone();
+            p.multiply_opacity(tucked);
+            Panel::new(RAISED).paint(p, Region::new(strip));
+            drawing::GEAR.paint(p, strip.center(), 2.6 * u, TEXT, 0.);
+        }
+        ctx.data_mut(|d| d.insert_temp(visual, answer.visual_hover));
+        let focused = page.replay || ctx.input(|i| i.focused);
+        answer.paused |= !page.enabled || !focused || (over && !idle);
+        if page.enabled && !over && crate::wheel_now(ctx).is_none() {
+            crate::let_wheel_set_volume(ctx, crate::Wheel::Volume);
+        }
+
+        let side: f32 = if edge { 6. } else { 40. };
+        let room = screen
+            .shrink2(vec2(side.min(screen.width() / u * 0.3) * u, 0.))
+            .with_max_y(screen.bottom() - 9. * u);
+        let come = out_quint((page.elapsed / 0.65).clamp(0., 1.));
+        let come = if motion::reduced(ctx) { 1. } else { come };
+        let hold = motion::toggle(ctx, id.with("held"), answer.paused, 0.3);
+        self.middle(ui, page, settings, room, u * (0.8 + 0.2 * come), come, hold);
+
+        footer::bar(ui, screen, u);
+        if let Some(progress) = page.progress {
+            let y = screen.bottom() - footer::HEIGHT * u;
+            let line = Rect::from_min_max(pos2(screen.left(), y - 0.5 * u), {
+                pos2(screen.right(), y)
+            });
+            let p = ui.painter();
+            p.rect_filled(line, 0, white(12));
+            let done = line.with_max_x(line.left() + line.width() * progress);
+            p.rect_filled(done, 0, PINK);
+        }
+        self.launch_footer(ui, page, settings, screen, u, &mut answer);
+        answer
+    }
+
+    fn launch_footer(
+        &self,
+        ui: &Ui,
+        page: &Launch<'_>,
+        settings: &Settings,
+        screen: Rect,
+        u: f32,
+        answer: &mut Response,
+    ) {
+        let ctx = ui.ctx();
+        let id = Id::new("launch");
+        answer.back = footer::back(ui, id.with("back"), footer::back_place(screen, u), u);
+        let start = Tile {
+            key: Key::Enter.name(),
+            strong: settings.play.start_key,
+            ..Tile::new(id.with("start"), tr("launch.start"), drawing::PLAY, PINK)
+        };
+        let place = footer::place(screen, u, 0, 2);
+        spot::mark(ctx, "launch.start", slanted(place), Form::Leaning);
+        answer.start = start.show(ui, place, u).0;
+        if !page.replay {
+            let key = Cmd::Mods.active(ctx).label();
+            let green = Color32::from_rgb(178, 255, 102);
+            let mods = Tile {
+                key: &key,
+                hint: tr("launch.mods_tip"),
+                badge: page.config.codes().len(),
+                ..Tile::new(id.with("mods"), tr("select.mods"), drawing::MODS, green)
+            };
+            answer.mods = mods.show(ui, footer::place(screen, u, 1, 2), u).0;
+        }
+        if !page.enabled {
+            return;
+        }
+        answer.back |= ritsu_framework::ui::escape(ctx, id);
+        answer.settings = Cmd::Settings.pressed(ctx);
+        answer.mods |= !page.replay && Cmd::Mods.pressed(ctx);
+        if ctx.memory(|m| m.focused()).is_none() {
+            answer.start |= ctx.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Space));
+        }
+    }
+
+    /// The beatmap, then what there is to beat.
+    #[allow(clippy::too_many_arguments)]
+    fn middle(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        settings: &Settings,
+        room: Rect,
+        unit: f32,
+        opacity: f32,
+        hold: f32,
+    ) {
+        let ctx = &ui.ctx().clone();
+        let r = REM * unit;
+        let map = page.map;
+        let (song, look) = (self.about.song.clone(), settings.play);
+        let rate = page.config.rate();
+        let insight = song.insight.as_deref();
+        let now = insight.map(|i| i.now).or(map.difficulty);
+        let plain = insight.map(|i| i.plain);
+        let mut meta = vec![];
+        let source = insight.map_or(map.source.as_str(), |i| &i.source);
+        for (name, value) in [
+            (tr("select.source"), source),
+            (tr("select.mapper"), &map.creator),
+        ] {
+            if !value.is_empty() {
+                meta.push((name.to_owned(), value.to_owned()));
+            }
+        }
+        let length = stats::time(map.duration_ms / rate);
+        meta.push((tr("select.length").to_owned(), length));
+        if let Some(bpm) = now.map(|d| d.bpm).filter(|bpm| *bpm > 0.) {
+            meta.push(("BPM".into(), format!("{bpm:.0}")));
+        }
+        let mut column = Column {
+            loading: settings.loading(),
+            lines: vec![],
+            plain,
+            now,
+            hold,
+            unit: r,
+            cover: vec2(64. * r, 24. * r).min(vec2(room.width() - 5. * r, 24. * r)),
+            meta,
+            mods: page.config.codes().into_iter().map(Into::into).collect(),
+        };
+        let corner = column.loading == Loading::Corner;
+        let wide = if corner {
+            (62. * r).min(room.width() - 9. * r)
+        } else {
+            room.width()
+        };
+        column.lines = meta_lines(ctx, &column.meta, r, wide);
+        let own = song.scores.iter().filter(|s| s.own);
+        let best = own.max_by_key(|s| s.points);
+        let goal = matches!(look.before, Before::Score | Before::Both) && !page.replay;
+        let graph = matches!(look.before, Before::Graph | Before::Both);
+        let graph = insight.filter(|_| graph);
+        let block = if goal || graph.is_some() {
+            2.4 + if graph.is_some() { 11.4 } else { 7.4 }
+        } else {
+            0.
+        };
+        let mods = if column.mods.is_empty() { 0. } else { 4. };
+        let queue = if page.left.is_some() { 4. } else { 0. };
+        let height = column.height() + mods + block + queue;
+        // On a low window everything shrinks together.
+        let scale = (room.height() / (height * r)).min(1.);
+        if scale < 0.999 {
+            return self.middle(
+                ui,
+                page,
+                settings,
+                room,
+                unit * scale * 0.999,
+                opacity,
+                hold,
             );
         }
-        let knob = track.left_center() + vec2(*value * track.width(), 0.);
-        let rail = rect.shrink2(vec2(4. * self.s, 0.));
-        p.line_segment(
-            [rail.left_center(), rail.right_center()],
-            Stroke::new(6. * self.s, BACKGROUND),
+
+        let screen = ui.max_rect();
+        let sets = &settings.interface;
+        let stage = Stage { ctx, screen, sets };
+        let top = if corner {
+            room.bottom() - (height + 2.) * r
+        } else {
+            room.center().y - height * r * 0.5
+        };
+        let place = |top: f32, high: f32, wide: f32| {
+            let left = if corner {
+                screen.left() + 4. * r
+            } else {
+                room.center().x - wide * 0.5
+            };
+            Rect::from_min_size(pos2(left, top), vec2(wide, high * r))
+        };
+        let under = if block > 0. { block } else { 0. } + queue;
+        let whole = place(top, height - under, room.width().min(72. * r));
+        let goals = place(top + (height - under) * r, under.max(1.), 62. * r);
+        let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(room));
+        ui.multiply_opacity(opacity);
+        if let Some(stand) = stage.stand(Slot::LaunchMap, whole, r) {
+            let room = Rect::from_center_size(stand.rect.center(), room.size() * stand.u / r);
+            let (top, r) = (stand.rect.top(), stand.u);
+            stand.show(&mut ui, |ui| match column.loading {
+                Loading::Cover => self.launch_map(ui, page, &column, room, top, r),
+                Loading::Logo => self.launch_logo(ui, page, &column, room, top, r),
+                Loading::Corner => self.launch_corner(ui, page, &column, stand.rect, r),
+            });
+        }
+        if under <= 0. {
+            return;
+        }
+        let Some(stand) = stage.stand(Slot::LaunchGoal, goals, r) else {
+            return;
+        };
+        let (r, mut y) = (stand.u, stand.rect.top());
+        // Where a line of this width starts.
+        let start = |width: f32| {
+            if corner {
+                stand.rect.left()
+            } else {
+                stand.rect.center().x - width * 0.5
+            }
+        };
+        stand.show(&mut ui, |ui| {
+            let p = ui.painter();
+
+            if block > 0. {
+                y += 2.4 * r;
+                let high = (block - 2.4) * r;
+                let goal = goal.then(|| Goal::new(ctx, r, best.map(|s| s.points)));
+                let wide = graph.map_or(0., |_| 46. * r);
+                let gap = if goal.is_some() && graph.is_some() {
+                    2.4 * r
+                } else {
+                    0.
+                };
+                let all = goal.as_ref().map_or(0., |g| g.width) + gap + wide;
+                let mut left = start(all);
+                if let Some(goal) = goal {
+                    let area = Rect::from_min_size(pos2(left, y), vec2(goal.width, high));
+                    goal.paint(p, area, r);
+                    left += goal.width + gap;
+                }
+                if let Some(insight) = graph {
+                    let area = Rect::from_min_size(pos2(left, y), vec2(wide, high));
+                    card(p, area, r);
+                    Graph {
+                        insight,
+                        seconds: map.duration_ms / 1000. / rate,
+                        position: None,
+                        compared: true,
+                    }
+                    .paint(p, area.shrink2(vec2(3., 1.2) * r), r);
+                }
+                y += high;
+            }
+            if let Some(left) = page.left {
+                let text = if left == 0 {
+                    tr("launch.queue_last").to_owned()
+                } else {
+                    count("launch.queue", left)
+                };
+                let shade = vec2(0., 0.12 * r);
+                let label = Label::new(1.6 * r, GOLD).shadow(shade, Color32::from_black_alpha(110));
+                let width = label.measure(ctx, &text).x;
+                let y = y + 2.8 * r;
+                let start = start(width + 2.6 * r);
+                drawing::QUEUE.paint(p, pos2(start + 0.9 * r, y), 1.8 * r, GOLD, 0.);
+                label.at(p, pos2(start + 2.6 * r, y), Align2::LEFT_CENTER, &text);
+            }
+        });
+    }
+
+    fn launch_map(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        column: &Column,
+        room: Rect,
+        top: f32,
+        r: f32,
+    ) {
+        let ctx = &ui.ctx().clone();
+        let map = page.map;
+        let x = room.center().x;
+        let size = column.cover * r / column.unit;
+        let mut y = top;
+        let cover = Rect::from_min_size(pos2(x - size.x * 0.5, y), size);
+        let all = cover.with_max_y(cover.bottom() + 17.6 * r);
+        spot::mark(ctx, "launch.map", all, Form::Upright);
+        self.launch_cover(ui, cover, r, column.hold);
+        y = cover.bottom();
+        let side = 13. * r;
+        let logo = Rect::from_center_size(pos2(x, y - 1.5 * r), egui::Vec2::splat(side));
+        self.menu.select_logo(ui, logo, false);
+        y += 5.4 * r;
+
+        let p = ui.painter();
+        let shade = |label: Label| label.shadow(vec2(0., 0.12 * r), Color32::from_black_alpha(110));
+        let cell = |y: f32, height: f32| {
+            Region::new(Rect::from_center_size(
+                pos2(x, y + height * r * 0.5),
+                vec2(room.width(), height * r),
+            ))
+        };
+        let title = shade(Label::new(4. * r, TEXT).bold());
+        title.paint(p, cell(y, 4.8), Align2::CENTER_CENTER, &map.title);
+        y += 4.8 * r;
+        let artist = shade(Label::new(2.4 * r, ARTIST).bold());
+        artist.paint(p, cell(y, 3.4), Align2::CENTER_CENTER, &map.artist);
+        y += 4. * r;
+        let stars = Stars::new(ctx, column, r);
+        let words = Label::new(2. * r, TEXT).bold();
+        let gap = if stars.width > 0. { 1.1 * r } else { 0. };
+        let width = words.measure(ctx, &map.version).x;
+        let width = width.min(room.width() - stars.width - gap);
+        let from = pos2(x - (stars.width + gap + width) * 0.5, y + 1.6 * r);
+        stars.paint(p, from, r);
+        let from = from + vec2(stars.width + gap, 0.);
+        line(p, from, from.x + width + 1., shade(words), &map.version);
+        y += 3.4 * r;
+        for line in &column.lines {
+            let pieces = &column.meta[line.clone()];
+            let left = x - line_width(ctx, pieces, r) * 0.5;
+            meta_line(p, left, y + 1. * r, r, pieces);
+            y += 2.6 * r;
+        }
+        if !column.mods.is_empty() {
+            let chips = Chips::new(ctx, 1.15 * r, &column.mods, room.width(), 12);
+            let left = x - chips.width(ctx) * 0.5;
+            chips.paint(p, left, y + 2.2 * r);
+        }
+    }
+
+    /// As osu!lazer: the logo first, then a narrow strip of the cover.
+    fn launch_logo(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        column: &Column,
+        room: Rect,
+        top: f32,
+        r: f32,
+    ) {
+        let ctx = &ui.ctx().clone();
+        let map = page.map;
+        let x = room.center().x;
+        let y = |y: f32| top + y * r;
+        let side = egui::Vec2::splat(16. * r);
+        let logo = Rect::from_center_size(pos2(x, y(8.)), side);
+        self.menu.select_logo(ui, logo, false);
+        let strip = vec2(42. * r, 8.4 * r).min(vec2(room.width(), 8.4 * r));
+        let cover = Rect::from_center_size(pos2(x, y(31.2)), strip);
+        let all = Rect::from_center_size(cover.center(), vec2(56., 32.) * r);
+        spot::mark(ctx, "launch.map", all, Form::Upright);
+        self.launch_strip(ui, cover, r, column.hold);
+
+        let p = ui.painter();
+        let shade = |label: Label| label.shadow(vec2(0., 0.12 * r), Color32::from_black_alpha(110));
+        let text = |at: f32, label: Label, text: &str| {
+            let cell = Rect::from_center_size(pos2(x, y(at)), vec2(room.width(), 4.8 * r));
+            shade(label).paint(p, Region::new(cell), Align2::CENTER_CENTER, text);
+        };
+        text(19.6, Label::new(4. * r, TEXT).bold(), &map.title);
+        text(24.4, Label::new(2.4 * r, ARTIST).bold(), &map.artist);
+        text(38.4, Label::new(2. * r, TEXT).bold(), &map.version);
+        let stars = Stars::new(ctx, column, r);
+        stars.paint(p, pos2(x - 0.5 * stars.width, y(41.6)), r);
+        // Names on the left of the middle, values on the right.
+        let name = shade(Label::new(META * r, SOFT));
+        for (i, (key, value)) in column.meta.iter().enumerate() {
+            let at = y(45. + 2.4 * i as f32);
+            name.at(p, pos2(x - 0.8 * r, at), Align2::RIGHT_CENTER, key);
+            let right = room.right();
+            line(
+                p,
+                pos2(x + 0.8 * r, at),
+                right,
+                name.ink(TEXT).bold(),
+                value,
+            );
+        }
+        if !column.mods.is_empty() {
+            let chips = Chips::new(ctx, 1.15 * r, &column.mods, room.width(), 12);
+            let left = x - chips.width(ctx) * 0.5;
+            chips.paint(p, left, y(column.height() + 1.4));
+        }
+    }
+
+    /// As osu!stable: the background in full, the beatmap in a corner.
+    fn launch_corner(
+        &mut self,
+        ui: &mut Ui,
+        page: &Launch<'_>,
+        column: &Column,
+        area: Rect,
+        r: f32,
+    ) {
+        let ctx = &ui.ctx().clone();
+        let map = page.map;
+        let at = |x: f32, y: f32| area.min + vec2(x, y) * r;
+        let stars = Stars::new(ctx, column, r);
+        let title = Label::new(4. * r, TEXT).bold();
+        let artist = Label::new(2.4 * r, ARTIST).bold();
+        let words = Label::new(2. * r, TEXT).bold();
+        let gap = if stars.width > 0. { 1.1 * r } else { 0. };
+        let most = area.width() - 5. * r;
+        // The plate follows the longest line.
+        let mut width = [
+            title.measure(ctx, &map.title).x,
+            artist.measure(ctx, &map.artist).x,
+            stars.width + gap + words.measure(ctx, &map.version).x,
+        ]
+        .into_iter()
+        .fold(0., f32::max)
+            + 13.4 * r;
+        for line in &column.lines {
+            width = width.max(line_width(ctx, &column.meta[line.clone()], r));
+        }
+        let width = width.min(most);
+        let plate = Rect::from_min_max(
+            pos2(ui.max_rect().left().min(area.left()) - 20. * r, area.top()),
+            pos2(area.left() + width + 3. * r, area.bottom()),
         );
-        p.line_segment([rail.left_center(), knob], Stroke::new(6. * self.s, GOLD));
-        p.rect_filled(
-            Rect::from_center_size(knob, vec2(66., 19.) * self.s),
-            10. * self.s,
-            ink,
+        Panel::new(Color32::from_rgba_unmultiplied(25, 24, 34, 230))
+            .rounded(1.4 * r)
+            .slanted()
+            .paint(ui.painter(), Region::new(leaning(plate)));
+        let all = Rect::from_min_max(area.min, plate.max);
+        spot::mark(ctx, "launch.map", all, Form::Upright);
+        let logo = Rect::from_min_size(at(0., 2.), egui::Vec2::splat(11. * r));
+        self.menu.select_logo(ui, logo, false);
+
+        let p = ui.painter();
+        let right = area.left() + width + 1.;
+        line(p, at(13.4, 4.4), right, title, &map.title);
+        line(p, at(13.4, 8.4), right, artist, &map.artist);
+        let from = at(13.4, 11.8);
+        stars.paint(p, from, r);
+        let from = from + vec2(stars.width + gap, 0.);
+        line(p, from, right, words, &map.version);
+        let mut y = 15.;
+        for line in &column.lines {
+            meta_line(p, area.left(), at(0., y).y, r, &column.meta[line.clone()]);
+            y += 2.6;
+        }
+        if !column.mods.is_empty() {
+            let chips = Chips::new(ctx, 1.15 * r, &column.mods, width, 12);
+            chips.paint(p, area.left(), at(0., y + 0.8).y);
+        }
+        if column.hold > 0. {
+            let label = Label::new(1.7 * r, TEXT).bold();
+            let text = tr("launch.paused");
+            let size = vec2(label.measure(ctx, text).x + 3.2 * r, 3.2 * r);
+            let from = pos2(right - size.x, plate.top() - 1.6 * r);
+            let cell = Rect::from_min_size(from, size);
+            let mut p = p.clone();
+            p.multiply_opacity(column.hold);
+            Panel::new(Color32::from_rgb(168, 48, 92))
+                .rounded(0.8 * r)
+                .paint(&p, Region::new(cell));
+            label.at(&p, cell.center(), Align2::CENTER_CENTER, text);
+        }
+    }
+
+    /// Upright, and with a line of text only.
+    fn launch_strip(&self, ui: &Ui, area: Rect, r: f32, hold: f32) {
+        let p = ui.painter();
+        self.art(1.4 * r, r).paint(p, Region::new(area));
+        if hold > 0. {
+            let mut p = p.clone();
+            p.multiply_opacity(hold * breath(ui));
+            Panel::new(PAUSED)
+                .rounded(1.4 * r)
+                .paint(&p, Region::new(area));
+            let label = Label::new(2.2 * r, TEXT).bold();
+            let text = tr("launch.paused");
+            label.at(&p, area.center(), Align2::CENTER_CENTER, text);
+        }
+    }
+
+    fn art(&self, corner: f32, r: f32) -> Panel {
+        let art = Panel::new(SURFACE).rounded(corner).shadow(
+            vec2(0., 1.6 * r),
+            4. * r,
+            Color32::from_black_alpha(150),
+        );
+        let Some((_, texture)) = self.heading.cover(0.) else {
+            return art;
+        };
+        let white = ritsu_framework::ui::Gradient::horizontal(Color32::WHITE, Color32::WHITE);
+        art.picture(Picture {
+            texture: texture.id(),
+            size: texture.size_vec2(),
+            tint: white,
+        })
+    }
+
+    fn launch_cover(&self, ui: &Ui, cover: Rect, r: f32, hold: f32) {
+        let p = ui.painter();
+        let art = self.art(1.6 * r, r).slanted();
+        art.paint(p, Region::new(slanted(cover)));
+        if hold > 0. {
+            let mut p = p.clone();
+            p.multiply_opacity(hold * breath(ui));
+            Panel::new(PAUSED)
+                .rounded(1.6 * r)
+                .slanted()
+                .paint(&p, Region::new(slanted(cover)));
+            let at = cover.center() - vec2(0., 3. * r);
+            let label = Label::new(2.4 * r, TEXT).bold();
+            label.at(&p, at, Align2::CENTER_CENTER, tr("launch.paused"));
+        }
+    }
+}
+
+/// Where the quick settings are, how much of them waits at the edge, and
+/// whether the pointer opens them.
+fn quick_place(ui: &Ui, screen: Rect, u: f32, edge: bool, away: f32) -> (Rect, f32, bool) {
+    let (width, inset) = if edge { (32.6, 1.6) } else { (34.4, 2.3) };
+    let area = Rect::from_min_max(
+        pos2(
+            screen.right() - (width + inset) * u,
+            screen.top() + inset * u,
+        ),
+        pos2(
+            screen.right() - inset * u,
+            screen.bottom() - (footer::HEIGHT + 2.4) * u,
+        ),
+    );
+    if !edge {
+        return (area.translate(vec2(4. * u * away, 0.)), 0., false);
+    }
+    let id = Id::new("launch-edge");
+    let ctx = ui.ctx();
+    let was = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    let strip = screen.with_min_x(screen.right() - if was { width + 3.2 } else { 6. } * u);
+    let strip = strip.with_max_y(screen.bottom() - footer::HEIGHT * u);
+    let held = was && (ctx.input(|i| i.pointer.any_down()) || kit::Select::is_open(ctx));
+    let open = held || ui.rect_contains_pointer(strip);
+    ctx.data_mut(|d| d.insert_temp(id, open));
+    let tucked = 1. - motion::toggle(ctx, id.with("open"), open, 0.3);
+    let place = area.translate(vec2((width + 1.6) * u * tucked, 0.));
+    (place, tucked, open)
+}
+
+const PAUSED: Color32 = Color32::from_rgba_premultiplied(116, 33, 63, 176);
+/// Its opacity goes up and down while the play waits.
+fn breath(ui: &Ui) -> f32 {
+    if motion::reduced(ui.ctx()) {
+        return 1.;
+    }
+    let t = ui.input(|i| i.time) / 1.3 * std::f64::consts::PI;
+    1. - 0.4 * (0.5 - 0.5 * t.cos()) as f32
+}
+
+fn card(p: &Painter, area: Rect, r: f32) {
+    let fill = Color32::from_rgba_unmultiplied(25, 24, 34, 230);
+    Panel::new(fill).rounded(r).paint(p, Region::new(area));
+}
+
+struct Goal {
+    name: &'static str,
+    value: String,
+    width: f32,
+}
+impl Goal {
+    fn new(ctx: &Context, r: f32, best: Option<u64>) -> Self {
+        let (name, value) = match best {
+            Some(points) => (tr("launch.best"), stats::thousands(points)),
+            None => (tr("launch.first"), tr("launch.record").to_owned()),
+        };
+        let a = Label::new(1.5 * r, SECONDARY).measure(ctx, name).x;
+        let b = Label::new(2.4 * r, TEXT).bold().measure(ctx, &value).x;
+        Self {
+            name,
+            width: a.max(b) + 6. * r,
+            value,
+        }
+    }
+    fn paint(&self, p: &Painter, area: Rect, r: f32) {
+        card(p, area, r);
+        let at = area.center();
+        let small = Label::new(1.5 * r, SECONDARY);
+        small.at(p, at - vec2(0., 1.5 * r), Align2::CENTER_CENTER, self.name);
+        let big = Label::new(2.4 * r, TEXT).bold().tabular();
+        big.at(
+            p,
+            at + vec2(0., 1.1 * r),
+            Align2::CENTER_CENTER,
+            &self.value,
         );
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use egui::{Event, Modifiers, PointerButton, RawInput, pos2};
-
-    #[test]
-    fn loader_pauses_during_edits_resumes_after_idle_and_resets_values() {
-        exercise_loader(false);
-        exercise_loader(true);
+/// Stars without the mods, then with them.
+struct Stars {
+    stars: Vec<f64>,
+    between: f32,
+    width: f32,
+}
+impl Stars {
+    const SIZE: f32 = 1.45;
+    fn text(stars: f64) -> String {
+        format!("★ {stars:.2}")
     }
-
-    fn exercise_loader(replay: bool) {
-        let ctx = Context::default();
-        let mut menu = Menu::default();
-        let heading = LibraryHeading::default();
-        let map = MapInfo {
-            title: "Test".into(),
-            artist: "Artist".into(),
-            version: "Normal".into(),
-            creator: "Mapper".into(),
-            catalogue: Default::default(),
-            source: String::new(),
-            difficulty: None,
-            favorite: false,
-            duration_ms: 0.,
-            count: 0,
-            best: 0,
+    fn arrow(r: f32) -> Label {
+        Label::new(1.8 * r, SECONDARY)
+    }
+    fn new(ctx: &Context, column: &Column, r: f32) -> Self {
+        let (plain, now) = (column.plain, column.now);
+        let changed = plain
+            .zip(now)
+            .filter(|(a, b)| Self::text(a.stars) != Self::text(b.stars));
+        let stars: Vec<f64> = match changed {
+            Some((a, b)) => vec![a.stars, b.stars],
+            None => now.map(|d| d.stars).into_iter().collect(),
         };
-        let mut settings = Settings::default();
-        let mut offset = 0;
-        let mut frame = |elapsed: f32, pos: Pos2, button: Option<bool>| {
-            let mut events = vec![Event::PointerMoved(pos)];
-            if let Some(pressed) = button {
-                events.push(Event::PointerButton {
-                    pos,
-                    button: PointerButton::Primary,
-                    pressed,
-                    modifiers: Modifiers::NONE,
-                });
+        let between = Self::arrow(r).measure(ctx, "→").x + 1.6 * r;
+        let pills = stars.iter();
+        let pills: f32 = pills
+            .map(|s| pill_width(ctx, r, &Self::text(*s), Self::SIZE))
+            .sum();
+        Self {
+            width: pills + between * (stars.len().max(1) - 1) as f32,
+            between,
+            stars,
+        }
+    }
+    fn paint(&self, p: &Painter, from: egui::Pos2, r: f32) {
+        let (mut left, y) = (from.x, from.y);
+        for (i, &stars) in self.stars.iter().enumerate() {
+            if i > 0 {
+                let at = pos2(left + self.between * 0.5, y);
+                Self::arrow(r).at(p, at, Align2::CENTER_CENTER, "→");
+                left += self.between;
             }
-            let mut result = Response::default();
-            let _ = ctx.run(
-                RawInput {
-                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1920., 1080.))),
-                    time: Some(elapsed as f64),
-                    focused: elapsed >= 1.3,
-                    events,
-                    ..Default::default()
-                },
-                |ctx| {
-                    result = show(
-                        ctx,
-                        &map,
-                        &mut settings,
-                        &mut offset,
-                        elapsed,
-                        true,
-                        &heading,
-                        &mut menu,
-                        replay,
-                    );
-                },
-            );
-            (result, settings.beatmap_colours, offset)
-        };
-        let colours = pos2(1814., 367.);
-        let center = pos2(960., 540.);
-        assert_eq!(frame(1.2, center, None).0.paused, !replay);
-        assert!(!frame(1.3, center, None).0.paused);
-        let hover = frame(1.4, colours, None).0;
-        assert!(hover.paused && hover.visual_hover);
-        frame(1.5, colours, Some(true));
-        let (_, changed, _) = frame(1.6, colours, Some(false));
-        assert_ne!(changed, Settings::default().beatmap_colours);
-        let reset = pos2(1554., 367.);
-        frame(1.7, reset, None);
-        frame(1.8, reset, Some(true));
-        assert_eq!(
-            frame(1.9, reset, Some(false)).1,
-            Settings::default().beatmap_colours
-        );
-        assert!(frame(3.2, reset, None).0.paused);
-        assert!(!frame(3.5, reset, None).0.paused);
+            let ink = crate::presentation::lazer::star_ink(stars);
+            let fill = carousel::star_color(stars);
+            let text = Self::text(stars);
+            left = pill(p, pos2(left, y), r, &text, Self::SIZE, fill, ink);
+        }
+    }
+}
 
-        let slider = pos2(1706., 678.);
-        frame(3.6, slider, None);
-        frame(3.7, slider, Some(true));
-        let left = pos2(1200., 678.);
-        let (drag, _, offset) = frame(3.8, left, None);
-        assert!(drag.paused);
-        assert_eq!(offset, -300);
-        assert!(frame(5.5, left, None).0.paused);
-        assert!(!frame(5.6, left, Some(false)).0.paused);
-        let back = pos2(184., 1030.);
-        frame(5.7, back, Some(true));
-        assert!(frame(5.8, back, Some(false)).0.back);
+const META: f32 = 1.6;
+const APART: f32 = 2.4;
+
+fn meta_width(ctx: &Context, (name, value): &(String, String), r: f32) -> f32 {
+    let label = Label::new(META * r, SOFT);
+    label.measure(ctx, name).x + 0.8 * r + label.bold().measure(ctx, value).x
+}
+
+/// Which pieces go on each line.
+fn meta_lines(
+    ctx: &Context,
+    meta: &[(String, String)],
+    r: f32,
+    room: f32,
+) -> Vec<std::ops::Range<usize>> {
+    let mut lines: Vec<std::ops::Range<usize>> = vec![];
+    let mut used = 0.;
+    for (i, piece) in meta.iter().enumerate() {
+        let width = meta_width(ctx, piece, r);
+        match lines.last_mut() {
+            Some(line) if used + APART * r + width <= room => {
+                line.end = i + 1;
+                used += APART * r + width;
+            }
+            _ => {
+                lines.push(i..i + 1);
+                used = width;
+            }
+        }
+    }
+    lines
+}
+
+fn line_width(ctx: &Context, pieces: &[(String, String)], r: f32) -> f32 {
+    let all: f32 = pieces.iter().map(|m| meta_width(ctx, m, r)).sum();
+    all + APART * r * pieces.len().saturating_sub(1) as f32
+}
+
+fn meta_line(p: &Painter, mut left: f32, y: f32, r: f32, pieces: &[(String, String)]) {
+    let ctx = p.ctx();
+    let label = Label::new(META * r, SOFT).shadow(vec2(0., 0.1 * r), Color32::from_black_alpha(90));
+    for piece in pieces {
+        let (name, value) = piece;
+        let end = label
+            .at(p, pos2(left, y), Align2::LEFT_CENTER, name)
+            .right();
+        let at = pos2(end + 0.8 * r, y);
+        label.ink(TEXT).bold().at(p, at, Align2::LEFT_CENTER, value);
+        left += meta_width(ctx, piece, r) + APART * r;
     }
 }

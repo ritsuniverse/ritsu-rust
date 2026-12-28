@@ -13,14 +13,27 @@ pub(super) struct Number {
 }
 impl Number {
     pub(super) fn measure(frame: &Frame<'_>, kind: HudKind, scale: f32) -> Self {
-        let skin = frame.skin;
         let (slot, value) = match kind {
             Score => (NumberSlot::Score, &frame.text.legacy_score.value),
             Accuracy => (NumberSlot::Accuracy, &frame.text.accuracy.value),
             Combo => (NumberSlot::Combo, &frame.text.combo.value),
             _ => unreachable!(),
         };
-        let (prefix, overlap) = if kind == Combo {
+        Self::prepare(frame, slot, value, scale)
+    }
+
+    // Reserve the initial counter footprint even when the displayed values shrink.
+    // Separate cache slots avoid evicting the live labels on every frame.
+    pub(super) fn reference(frame: &Frame<'_>, s: f32) -> [Vec2; 2] {
+        [
+            Self::prepare(frame, NumberSlot::InitialScore, "0", 0.96 * s).size(),
+            Self::prepare(frame, NumberSlot::FullAccuracy, "100.00%", 0.576 * s).size(),
+        ]
+    }
+
+    fn prepare(frame: &Frame<'_>, slot: NumberSlot, value: &str, scale: f32) -> Self {
+        let skin = frame.skin;
+        let (prefix, overlap) = if matches!(slot, NumberSlot::Combo) {
             (&skin.combo_prefix, skin.combo_overlap)
         } else {
             (&skin.score_prefix, skin.score_overlap)
@@ -28,7 +41,7 @@ impl Number {
         let digits = match skin.cached_number(slot, value, prefix, overlap) {
             Some(sprites) => Digits::Sprites(sprites),
             None => Digits::Text(frame.painter.layout_no_wrap(
-                value.clone(),
+                value.to_owned(),
                 egui::FontId::monospace(31. * scale),
                 WHITE,
             )),
@@ -59,7 +72,14 @@ impl Number {
 
 // Measure independently of paint order. The progress circle depends on both
 // counters even when the scorebar hides it or a numeric sprite is unavailable.
-pub(super) fn bounds(screen: Rect, s: f32, score: Vec2, accuracy: Vec2, combo: Vec2) -> [Rect; 4] {
+pub(super) fn bounds(
+    screen: Rect,
+    s: f32,
+    score: Vec2,
+    accuracy: Vec2,
+    combo: Vec2,
+    [initial, full]: [Vec2; 2],
+) -> [Rect; 4] {
     let score = Align2::RIGHT_TOP.anchor_size(screen.right_top() - vec2(10. * 0.96 * s, 0.), score);
     let accuracy = Align2::RIGHT_TOP.anchor_size(
         Pos2::new(
@@ -72,8 +92,8 @@ pub(super) fn bounds(screen: Rect, s: f32, score: Vec2, accuracy: Vec2, combo: V
         Align2::LEFT_BOTTOM.anchor_size(screen.left_bottom() + vec2(10., -10.) * 1.28 * s, combo);
     let progress = Rect::from_center_size(
         Pos2::new(
-            screen.right() - accuracy.width() - (18. + 16.5) * s,
-            accuracy.center().y,
+            screen.right() - full.x - (18. + 16.5) * s,
+            screen.top() + initial.y + 9. * 0.576 * s + full.y * 0.5,
         ),
         Vec2::splat(33. * s),
     );

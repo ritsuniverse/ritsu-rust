@@ -2,20 +2,24 @@ use egui::{Color32, ColorImage, Context, Pos2, Rect, TextureHandle, TextureOptio
 use ritsu_framework::render::Painter;
 mod archive;
 mod components;
+pub(crate) use components::write_settings;
 pub use components::{Component, ComponentData, ComponentEdits};
+pub mod look;
 mod resolve;
 pub mod select;
-pub use archive::SkinArchive;
 pub(crate) use archive::safe_name;
+pub use archive::{LinkedSkin, SkinArchive, skin_name};
 pub use resolve::{Provider, SkinOptions, SkinReport};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
-use std::io::{Cursor, Read};
+use std::io::{BufRead, BufReader, Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 const MAX_FILES: usize = 4096;
 const MAX_ARCHIVE: u64 = 512 * 1024 * 1024;
+/// The list of files of one linked skin.
+const MAX_LINK: u64 = 4 * 1024 * 1024;
 const MAX_ASSET: u64 = 16 * 1024 * 1024;
 const MAX_TOTAL: usize = 96 * 1024 * 1024;
 const MAX_DECODED: usize = 96 * 1024 * 1024;
@@ -104,6 +108,9 @@ pub(super) struct Skin {
     report: SkinReport,
     selection: Option<Box<select::Cache>>,
     hide_numbers: bool,
+    pub(crate) look: look::Look,
+    /// Of the song, for the colours that turn with it.
+    pub(crate) bpm: f64,
     pending: std::collections::VecDeque<String>,
     decoded_bytes: usize,
 }
@@ -131,6 +138,7 @@ pub(crate) fn sprite_image(image: &image::RgbaImage) -> ColorImage {
     }
 }
 
+#[derive(Clone)]
 struct Sprite {
     logical_size: Vec2,
     image: Option<ColorImage>,
@@ -157,6 +165,58 @@ impl UploadBudget {
 }
 
 impl Skin {
+    /// Without the images of Song Select, which only the one in use needs.
+    pub(crate) fn twin(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            combos: self.combos.clone(),
+            slider_border: self.slider_border,
+            slider_track: self.slider_track,
+            slider_ball_tint: self.slider_ball_tint,
+            slider_ball_colour: self.slider_ball_colour,
+            cursor_expand: self.cursor_expand,
+            cursor_centre: self.cursor_centre,
+            cursor_rotate: self.cursor_rotate,
+            cursor_trail_rotate: self.cursor_trail_rotate,
+            overlay_above_number: self.overlay_above_number,
+            number_prefix: self.number_prefix.clone(),
+            number_overlap: self.number_overlap,
+            score_prefix: self.score_prefix.clone(),
+            score_overlap: self.score_overlap,
+            combo_prefix: self.combo_prefix.clone(),
+            combo_overlap: self.combo_overlap,
+            animation_fps: self.animation_fps,
+            component_fps: self.component_fps.clone(),
+            font_fallback: self.font_fallback.clone(),
+            sprites: self.sprites.clone(),
+            variants: self.variants.clone(),
+            animation_counts: self.animation_counts.clone(),
+            sounds: self.sounds.clone(),
+            active: self.active,
+            report: self.report.clone(),
+            hide_numbers: self.hide_numbers,
+            look: self.look.clone(),
+            bpm: self.bpm,
+            pending: self.pending.clone(),
+            decoded_bytes: self.decoded_bytes,
+            numbers: Default::default(),
+            selection: None,
+        }
+    }
+    /// Whether it was read from this skin, whose files are still the same.
+    pub(crate) fn is_of(&self, source: Option<&std::path::Path>) -> bool {
+        let Some(source) = source else {
+            return !self.active;
+        };
+        let read = self.report.manifests.iter();
+        let mut read = read.filter(|m| m.provider == Provider::Legacy && m.origin == source);
+        self.active
+            && read.next().is_some_and(|known| {
+                SkinArchive::inventory(source, true)
+                    .is_ok_and(|now| now.manifest().0 == known.revision)
+            })
+    }
+
     fn parse_ini(&mut self, text: &str) {
         let mut colors = BTreeMap::new();
         let mut section = String::new();
@@ -318,6 +378,70 @@ impl Skin {
         self.draw_rotated(painter, name, center, scale, tint, 0.0, true)
     }
 
+    /// With a gradient in place of the colour, when there is one.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_painted(
+        &self,
+        painter: &Painter,
+        name: &str,
+        center: Pos2,
+        scale: f32,
+        tint: Color32,
+        rotate: f32,
+        centered: bool,
+        paint: Option<(&look::Gradient, f32)>,
+    ) -> bool {
+        let Some((gradient, turn)) = paint else {
+            return self.draw_rotated(painter, name, center, scale, tint, rotate, centered);
+        };
+        let Some(sprite) = self.sprites.get(name) else {
+            return false;
+        };
+        let Some(texture) = &sprite.texture else {
+            return false;
+        };
+        let size = sprite.logical_size * scale;
+        let rect = if centered {
+            Rect::from_center_size(center, size)
+        } else {
+            Rect::from_min_size(center, size)
+        };
+        let opacity = f32::from(tint.a()) / 255.;
+        painter.graded_sprite(
+            texture.id(),
+            rect,
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+            rotate,
+            center,
+            20,
+            |at| gradient.color(at, turn).gamma_multiply(opacity),
+        );
+        true
+    }
+
+    /// The gradient of a colour, and how far it turned.
+    pub(crate) fn gradient(&self, hue: look::Hue, ms: f64) -> Option<(&look::Gradient, f32)> {
+        self.turned(self.look.paint(hue)?, ms)
+    }
+    pub(crate) fn turned<'a>(
+        &self,
+        paint: &'a look::Paint,
+        ms: f64,
+    ) -> Option<(&'a look::Gradient, f32)> {
+        let gradient = paint.gradient()?;
+        Some((gradient, gradient.turn(ms, self.bpm)))
+    }
+    /// The one of a combo colour, unless the beatmap has its own.
+    pub(crate) fn combo_gradient(
+        &self,
+        of_the_map: bool,
+        index: usize,
+        ms: f64,
+    ) -> Option<(&look::Gradient, f32)> {
+        let combos = self.look.combos.as_ref().filter(|_| !of_the_map)?;
+        self.turned(combos.get(index % combos.len().max(1))?, ms)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn draw_rotated(
         &self,
@@ -360,7 +484,7 @@ impl Skin {
         scale: f32,
         opacity: f32,
     ) -> bool {
-        if self.hide_numbers {
+        if self.hide_numbers || !self.look.shows(look::Piece::Numbers) {
             return true;
         }
         let Some(digits) = self.cached_number(
@@ -385,7 +509,13 @@ impl Skin {
         if !matches!(slot, NumberSlot::Circle(_))
             && *crate::disabled_cache() == crate::DisabledCache::Hud
         {
-            let fixed = matches!(slot, NumberSlot::Score | NumberSlot::Accuracy);
+            let fixed = matches!(
+                slot,
+                NumberSlot::Score
+                    | NumberSlot::Accuracy
+                    | NumberSlot::InitialScore
+                    | NumberSlot::FullAccuracy
+            );
             return self
                 .prepare_number(value, prefix, overlap, fixed)
                 .map(Arc::new);
@@ -396,7 +526,9 @@ impl Skin {
             NumberSlot::Score => 0,
             NumberSlot::Accuracy => 1,
             NumberSlot::Combo => 2,
-            NumberSlot::Circle(n) => 3 + n % 32,
+            NumberSlot::InitialScore => 3,
+            NumberSlot::FullAccuracy => 4,
+            NumberSlot::Circle(n) => 5 + n % 32,
         };
         let mut entries = self.numbers.lock().unwrap();
         if entries.len() <= index {
@@ -410,7 +542,13 @@ impl Skin {
         {
             return hit.prepared.clone();
         }
-        let fixed = matches!(slot, NumberSlot::Score | NumberSlot::Accuracy);
+        let fixed = matches!(
+            slot,
+            NumberSlot::Score
+                | NumberSlot::Accuracy
+                | NumberSlot::InitialScore
+                | NumberSlot::FullAccuracy
+        );
         let prepared = self
             .prepare_number(value, prefix, overlap, fixed)
             .map(Arc::new);
@@ -516,6 +654,8 @@ impl Skin {
 }
 
 pub(crate) enum NumberSlot {
+    InitialScore,
+    FullAccuracy,
     Score,
     Accuracy,
     Combo,
@@ -682,7 +822,7 @@ mod tests {
         for n in 0..100 {
             skin.cached_number(NumberSlot::Circle(n), &n.to_string(), "score", 0.);
         }
-        assert_eq!(skin.numbers.lock().unwrap().len(), 35);
+        assert_eq!(skin.numbers.lock().unwrap().len(), 37);
         assert!(Arc::ptr_eq(&uploaded, &score(&skin)));
         let combo = skin
             .cached_number(NumberSlot::Combo, "11", "score", 2.)
@@ -794,6 +934,82 @@ mod tests {
         assert!(skin.has("scorebar-marker"));
         assert_eq!(fs::read(&path).unwrap(), original);
         fs::remove_file(path).unwrap();
+    }
+
+    /// Files under their hash, as osu!lazer keeps them.
+    fn stored(dir: &Path, files: &[(&str, char, Vec<u8>)]) -> (PathBuf, LinkedSkin) {
+        let store = dir.join("files");
+        let mut skin = LinkedSkin {
+            name: "- WhiteCat (1.0) 『CK』".into(),
+            store: store.clone(),
+            files: BTreeMap::new(),
+        };
+        for (name, c, data) in files {
+            let hash = c.to_string().repeat(64);
+            let folder = store.join(&hash[..1]).join(&hash[..2]);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join(&hash), data).unwrap();
+            skin.files.insert((*name).into(), hash);
+        }
+        let path = dir.join("0f8fad5b.lazerskin");
+        fs::write(&path, skin.to_bytes().unwrap()).unwrap();
+        (path, skin)
+    }
+
+    #[test]
+    fn a_skin_kept_by_lazer_loads_from_its_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, _) = stored(
+            dir.path(),
+            &[
+                ("skin.ini", 'a', fixture_ini().to_vec()),
+                ("cursor@2x.png", 'b', png(128, 128)),
+                ("Digits-1.png", 'c', png(30, 40)),
+                ("normal-hitnormal.wav", 'd', b"RIFF".to_vec()),
+            ],
+        );
+        assert_eq!(skin_name(&path), "- WhiteCat (1.0) 『CK』");
+        let skin = Skin::load(&path).unwrap();
+        assert!(skin.active);
+        assert_eq!(skin.name, "Local fixture");
+        assert_eq!(skin.sprite_size("cursor"), Some(vec2(64., 64.)));
+        assert!(skin.has("digits-1"));
+        // The original names come back in a copy.
+        let copy = dir.path().join("copy.osk");
+        crate::fragments::export_source(&path, &copy).unwrap();
+        let mut archive = SkinArchive::open(&copy).unwrap();
+        assert!(archive.files().any(|name| name == "Digits-1.png"));
+        assert_eq!(archive.read("skin.ini", 1024).unwrap(), fixture_ini());
+    }
+
+    #[test]
+    fn a_skin_that_left_lazer_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, skin) = stored(
+            dir.path(),
+            &[
+                ("skin.ini", 'a', fixture_ini().to_vec()),
+                ("cursor.png", 'b', png(8, 8)),
+            ],
+        );
+        // One file less: still playable, but no copy that would miss it.
+        fs::remove_file(skin.store.join("b").join("bb").join("b".repeat(64))).unwrap();
+        assert!(Skin::load(&path).unwrap().active);
+        assert!(SkinArchive::open(&path).is_err());
+        fs::remove_dir_all(&skin.store).unwrap();
+        let error = Skin::load(&path).err().unwrap();
+        assert_eq!(error, "Its files are no longer in osu!lazer.");
+    }
+
+    #[test]
+    fn a_linked_skin_never_leaves_the_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut skin) = stored(dir.path(), &[("skin.ini", 'a', fixture_ini().to_vec())]);
+        fs::write(dir.path().join("secret.png"), png(8, 8)).unwrap();
+        skin.files
+            .insert("cursor.png".into(), "../../secret.png".into());
+        fs::write(&path, skin.to_bytes().unwrap()).unwrap();
+        assert!(!Skin::load(&path).unwrap().has("cursor"));
     }
 
     #[test]

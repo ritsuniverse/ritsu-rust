@@ -37,6 +37,7 @@ fn whitecat_original_artwork_and_fill() {
 
 fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
     assert_eq!(skin.sprite_size("scorebar-bg"), Some(vec2(1365., 80.)));
+    check_progress_anchor(&skin);
     let file = dir.join("layout.json");
     std::fs::write(&file,r#"{"FormatVersion":2,"Layers":[{"Elements":[
         {"Info":{"type":"osu.Game.Skinning.LegacyHealthDisplay, osu.Game","position":{"x":5,"y":7}}},
@@ -92,12 +93,14 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
                     &mut HudText::default(),
                     layout,
                     &pieces,
+                    None,
                     Some(&mut items),
                 );
             });
             let frames = std::mem::take(&mut *recorder.0.lock().unwrap());
             if layout.is_some_and(|l| l.nodes.is_empty()) {
-                assert!(items.is_empty());
+                // It inherits no counter: only what Ritsu adds is left.
+                assert!(!items.iter().any(|i| defaults(above).contains(&i.kind)));
                 assert!(frames.is_empty());
                 continue;
             }
@@ -125,10 +128,10 @@ fn check_artwork(mut skin: Skin, dir: &std::path::Path) {
             }
             if layout.is_none() {
                 assert_eq!(hp.id, "hud.health");
-                assert_eq!(
-                    items.iter().map(|i| i.kind).collect::<Vec<_>>(),
-                    defaults(true, above)
-                );
+                // Then what Ritsu adds to every skin.
+                let kinds: Vec<_> = items.iter().map(|i| i.kind).collect();
+                let usual = defaults(above);
+                assert_eq!(&kinds[..usual.len()], usual);
             }
             let mut layers = Vec::new();
             let mut fill_drawn = false;
@@ -186,10 +189,8 @@ fn argon_capture_is_opt_in_and_restores_hidden_components() {
     state.reset();
     draw(&game, &mut state);
     let items = state.hud_items().to_vec();
-    assert_eq!(
-        items.iter().map(|item| item.kind).collect::<Vec<_>>(),
-        ARGON
-    );
+    let shows = |kind: &HudKind| items.iter().any(|item| item.kind == *kind);
+    assert!(defaults(false).iter().all(shows));
     let timing = &items[0];
     assert!(!timing.contains(screen.center()));
     assert!(timing.contains(screen.left_center() + vec2(8., 0.)));
@@ -254,15 +255,18 @@ fn detached_argon_counters_keep_their_local_clip() {
                 animation: &animation,
                 text: &text,
                 opacity: 1.,
+                layout: Hud::Lazer,
+                extras: None,
+                editing: false,
             };
-            let part = frame.inherited(kind, base, hud.scale, Drawing::Argon);
+            let part = frame.inherited(kind, base, hud.scale, Drawing::Ritsu);
             let edit = Edit {
                 position: [0.; 2],
                 rotation: 20.,
                 scale: [1.3, 1.3],
                 ..part.geometry.initial
             };
-            part.paint(&frame, edit, Some(&mut items));
+            part.paint(&frame, edit, [255; 3], Some(&mut items));
         });
         let item = &items[0];
         // Argon plates and glyphs are egui meshes at the end of the pass.
@@ -326,9 +330,11 @@ fn imported_and_native_transforms_match_submitted_vertices() {
                 &mut HudText::default(),
                 Some(layout),
                 &PieceSkins::default(),
+                None,
                 Some(&mut items),
             );
         });
+        items.retain(|item| item.kind == Health);
         assert_eq!(items.len(), 1);
         let item = items.pop().unwrap();
         let frames = std::mem::take(&mut *recorder.0.lock().unwrap());
@@ -437,11 +443,12 @@ fn labels_reuse_unchanged_values_and_follow_each_preview() {
     let mut view = snapshot(&settings, &stats, &[], 1200.);
     view.duration_ms = 61000.;
     a.update(&view, 100, true, true);
-    assert_eq!(a.score.value, "00000125");
+    assert_eq!(a.score.value, "125");
     assert_eq!(a.legacy_score.value, "100");
     assert_eq!(a.combo.value, "2x");
     assert_eq!(a.accuracy.value, "100.00%");
-    assert_eq!(a.total.value, "1:01");
+    assert_eq!(a.left.value, "−0:59");
+    assert_eq!(a.percent.value, "1%");
     view.time_ms = 1999.;
     let previous = a.elapsed.value.as_ptr();
     a.update(&view, 101, true, true);
@@ -456,5 +463,53 @@ fn labels_reuse_unchanged_values_and_follow_each_preview() {
     a.update(&next, 110, true, true);
     assert_eq!(a.judgments[3].value, "1");
     assert_eq!(a.accuracy.value, "66.67%");
-    assert_eq!(a.total.value, "2:00");
+    assert_eq!(a.left.value, "−1:58");
+}
+
+fn check_progress_anchor(skin: &Skin) {
+    let ctx = Context::default();
+    let settings = Settings::default();
+    let mut text = HudText::default();
+    for size in [vec2(1280., 720.), vec2(1920., 1080.), vec2(3440., 1440.)] {
+        let screen = Rect::from_min_size(Pos2::new(79., 53.), size);
+        let mut reference = None;
+        for earned in [10000, 9801, 501, 0, 10000] {
+            let stats = Stats {
+                earned,
+                possible: 10000,
+                ..Default::default()
+            };
+            let view = snapshot(&settings, &stats, &[], 600.);
+            let mut items = Vec::new();
+            let _ = ctx.run(Default::default(), |ctx| {
+                let p = Painter::new(
+                    ctx.layer_painter(egui::LayerId::background())
+                        .with_clip_rect(screen),
+                );
+                hud(
+                    &p,
+                    skin,
+                    screen,
+                    field(screen),
+                    &view,
+                    &LegacyAnimation::default(),
+                    &mut text,
+                    None,
+                    &PieceSkins::default(),
+                    None,
+                    Some(&mut items),
+                );
+            });
+            let center = items
+                .iter()
+                .find(|i| i.kind == Progress)
+                .unwrap()
+                .hit_center();
+            let expected = *reference.get_or_insert(center);
+            assert!(
+                center.distance(expected) < 0.001,
+                "{earned} at {size:?}: {center:?} vs {expected:?}"
+            );
+        }
+    }
 }

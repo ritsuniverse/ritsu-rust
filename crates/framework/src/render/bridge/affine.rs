@@ -13,6 +13,8 @@ use std::sync::{
 };
 
 pub(super) struct Transform {
+    /// Every premultiplied channel is multiplied by it.
+    pub(super) color: [f32; 4],
     origin: Pos2,
     x: Vec2,
     y: Vec2,
@@ -35,6 +37,7 @@ impl Transform {
         let viewport = parent.as_ref().map_or(parent_clip, |p| p.viewport);
         let output = parent.as_ref().map_or(layer.layer_id(), |p| p.output);
         let transform = Self {
+            color: [1.; 4],
             origin,
             x,
             y,
@@ -87,6 +90,11 @@ impl Transform {
     pub(super) fn apply(&self, frame: &mut Frame, clip: Rect) {
         clip_frame(frame, clip);
         for vertex in &mut frame.vertices {
+            if self.color != [1.; 4] {
+                for (channel, part) in vertex.color.iter_mut().zip(self.color) {
+                    *channel = (f32::from(*channel) * part).round() as u8;
+                }
+            }
             let [u, v] = vertex.pos;
             vertex.pos = (self.origin + self.x * u + self.y * v).into();
         }

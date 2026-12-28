@@ -8,6 +8,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf, replay: bool) -> Result<(), Strin
     let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
     let mut app = App::new(temp.path().to_owned(), None)?;
     app.lib = lazer::load(temp.path().to_owned(), &root)?;
+    lazer::skins::refresh(temp.path(), &root)?;
     app.link.root = Some(root.clone());
     app.link.revision += 1;
     if replay {
@@ -48,7 +49,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf, replay: bool) -> Result<(), Strin
     }
     if let Some(skin) = std::env::args_os().nth(4).filter(|s| s != "-") {
         app.command(
-            Action::Skin(Some(skin.into())),
+            Action::Skin(Some(lazer::skins::asked(temp.path(), skin.into()))),
             &mut super::Audio::default(),
         )?;
     }
@@ -91,7 +92,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf, replay: bool) -> Result<(), Strin
     // No OS raw-input capture on this audio instance.
     let mut mock = egui::InputState::default();
     let mut audio = super::Audio::default();
-    audio.set_volumes(0., 0.);
+    audio.set_mutes([true; 4]);
     ritsu_framework::run_with_options(settings::options(&app.settings), move |ctx, _| {
         let close = |result| {
             let _ = tx.send(result);

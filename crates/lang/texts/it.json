@@ -1,0 +1,4598 @@
+{
+  "updates": {
+    "checking": "Ricerca di aggiornamenti…",
+    "current": "Ritsu è aggiornato.",
+    "error": "Impossibile cercare aggiornamenti.",
+    "home": "Aggiornamento pronto. Torna al menu principale per installarlo.",
+    "ready": "Ritsu {version} è pronto",
+    "restart": "Riavvia e installa",
+    "later": "Più tardi",
+    "failed": "Installazione non riuscita. Riavvia Ritsu per riprovare."
+  },
+  "language": {
+    "name": "Italiano",
+    "plural": "one"
+  },
+  "menu": {
+    "settings": "impostazioni",
+    "play": "gioca",
+    "library": "libreria",
+    "create": "crea",
+    "exit": "esci",
+    "back": "indietro",
+    "editor": "editor di beatmap",
+    "skin_workshop": "lab skin",
+    "interface_workshop": "lab interfaccia",
+    "mapperatorinator": "mapperatorinator"
+  },
+  "continue": {
+    "title": "Continua",
+    "again": "Gioca di nuovo",
+    "failed": "Fallita",
+    "failed_at": "Fallita al {percent}%",
+    "left": "Non finita",
+    "play": "Gioca",
+    "show": "Mostra in Song Select",
+    "add": "Aggiungi alla coda",
+    "missing": "Questa beatmap non è più nella libreria"
+  },
+  "ago": {
+    "now": "proprio ora",
+    "minutes": {
+      "one": "{n} min fa",
+      "other": "{n} min fa"
+    },
+    "hours": {
+      "one": "{n} h fa",
+      "other": "{n} h fa"
+    },
+    "yesterday": "ieri",
+    "days": {
+      "one": "{n} giorno fa",
+      "other": "{n} giorni fa"
+    }
+  },
+  "skills": {
+    "none": "La tua carta delle abilità",
+    "balanced": "Completo",
+    "rung": {
+      "newcomer": "Novellino",
+      "beginner": "Principiante",
+      "regular": "Abituale",
+      "skilled": "Abile",
+      "expert": "Esperto",
+      "elite": "Élite",
+      "master": "Maestro",
+      "legend": "Leggenda"
+    },
+    "reading": "Lettura delle tue migliori partite: {n} di {all}",
+    "from": {
+      "one": "Dalla tua migliore partita",
+      "other": "Dalle tue {n} migliori partite"
+    },
+    "missing": {
+      "one": "{n} non è stata letta",
+      "other": "{n} non sono state lette"
+    },
+    "wait": "I livelli compaiono mentre le tue partite vengono lette.",
+    "empty": "Nessuna partita che conti per i pp è stata trovata con la sua beatmap.",
+    "mean": "{pp} pp in media",
+    "best": "Migliore: {title}",
+    "open": "Apri questa partita",
+    "total": "Totale",
+    "rank": "Posizione stimata",
+    "stars": "Stelle abituali",
+    "work_on": "Abilità più bassa: {skill}.",
+    "estimate": "Livelli da 0 a 100, stimati da Ritsu su questo computer."
+  },
+  "country": {
+    "AD": "Andorra",
+    "AE": "Emirati Arabi Uniti",
+    "AF": "Afghanistan",
+    "AL": "Albania",
+    "AM": "Armenia",
+    "AO": "Angola",
+    "AR": "Argentina",
+    "AT": "Austria",
+    "AU": "Australia",
+    "AZ": "Azerbaigian",
+    "BA": "Bosnia ed Erzegovina",
+    "BB": "Barbados",
+    "BD": "Bangladesh",
+    "BE": "Belgio",
+    "BF": "Burkina Faso",
+    "BG": "Bulgaria",
+    "BH": "Bahrein",
+    "BJ": "Benin",
+    "BO": "Bolivia",
+    "BR": "Brasile",
+    "BS": "Bahamas",
+    "BW": "Botswana",
+    "BY": "Bielorussia",
+    "CA": "Canada",
+    "CD": "Congo - Kinshasa",
+    "CG": "Congo-Brazzaville",
+    "CH": "Svizzera",
+    "CI": "Costa d’Avorio",
+    "CL": "Cile",
+    "CM": "Camerun",
+    "CN": "Cina",
+    "CO": "Colombia",
+    "CR": "Costa Rica",
+    "CU": "Cuba",
+    "CY": "Cipro",
+    "CZ": "Cechia",
+    "DE": "Germania",
+    "DK": "Danimarca",
+    "DO": "Repubblica Dominicana",
+    "DZ": "Algeria",
+    "EC": "Ecuador",
+    "EE": "Estonia",
+    "EG": "Egitto",
+    "ES": "Spagna",
+    "ET": "Etiopia",
+    "FI": "Finlandia",
+    "FO": "Isole Fær Øer",
+    "FR": "Francia",
+    "GA": "Gabon",
+    "GB": "Regno Unito",
+    "GE": "Georgia",
+    "GH": "Ghana",
+    "GL": "Groenlandia",
+    "GM": "Gambia",
+    "GN": "Guinea",
+    "GR": "Grecia",
+    "GT": "Guatemala",
+    "GY": "Guyana",
+    "HK": "Hong Kong",
+    "HN": "Honduras",
+    "HR": "Croazia",
+    "HT": "Haiti",
+    "HU": "Ungheria",
+    "ID": "Indonesia",
+    "IE": "Irlanda",
+    "IL": "Israele",
+    "IN": "India",
+    "IQ": "Iraq",
+    "IR": "Iran",
+    "IS": "Islanda",
+    "IT": "Italia",
+    "JM": "Giamaica",
+    "JO": "Giordania",
+    "JP": "Giappone",
+    "KE": "Kenya",
+    "KG": "Kirghizistan",
+    "KH": "Cambogia",
+    "KR": "Corea del Sud",
+    "KW": "Kuwait",
+    "KZ": "Kazakistan",
+    "LA": "Laos",
+    "LB": "Libano",
+    "LI": "Liechtenstein",
+    "LK": "Sri Lanka",
+    "LR": "Liberia",
+    "LT": "Lituania",
+    "LU": "Lussemburgo",
+    "LV": "Lettonia",
+    "LY": "Libia",
+    "MA": "Marocco",
+    "MC": "Monaco",
+    "MD": "Moldavia",
+    "ME": "Montenegro",
+    "MG": "Madagascar",
+    "MK": "Macedonia del Nord",
+    "ML": "Mali",
+    "MM": "Myanmar (Birmania)",
+    "MN": "Mongolia",
+    "MT": "Malta",
+    "MU": "Mauritius",
+    "MV": "Maldive",
+    "MX": "Messico",
+    "MY": "Malaysia",
+    "MZ": "Mozambico",
+    "NA": "Namibia",
+    "NE": "Niger",
+    "NG": "Nigeria",
+    "NI": "Nicaragua",
+    "NL": "Paesi Bassi",
+    "NO": "Norvegia",
+    "NP": "Nepal",
+    "NZ": "Nuova Zelanda",
+    "OM": "Oman",
+    "PA": "Panama",
+    "PE": "Perù",
+    "PH": "Filippine",
+    "PK": "Pakistan",
+    "PL": "Polonia",
+    "PR": "Portorico",
+    "PS": "Palestina",
+    "PT": "Portogallo",
+    "PY": "Paraguay",
+    "QA": "Qatar",
+    "RO": "Romania",
+    "RS": "Serbia",
+    "RU": "Russia",
+    "RW": "Ruanda",
+    "SA": "Arabia Saudita",
+    "SD": "Sudan",
+    "SE": "Svezia",
+    "SG": "Singapore",
+    "SI": "Slovenia",
+    "SK": "Slovacchia",
+    "SL": "Sierra Leone",
+    "SM": "San Marino",
+    "SN": "Senegal",
+    "SO": "Somalia",
+    "SR": "Suriname",
+    "SV": "El Salvador",
+    "SY": "Siria",
+    "TD": "Ciad",
+    "TG": "Togo",
+    "TH": "Thailandia",
+    "TN": "Tunisia",
+    "TR": "Turchia",
+    "TT": "Trinidad e Tobago",
+    "TW": "Taiwan",
+    "TZ": "Tanzania",
+    "UA": "Ucraina",
+    "UG": "Uganda",
+    "US": "Stati Uniti",
+    "UY": "Uruguay",
+    "UZ": "Uzbekistan",
+    "VA": "Città del Vaticano",
+    "VE": "Venezuela",
+    "VN": "Vietnam",
+    "XK": "Kosovo",
+    "YE": "Yemen",
+    "ZA": "Sudafrica",
+    "ZM": "Zambia",
+    "ZW": "Zimbabwe"
+  },
+  "prof": {
+    "wait": "La tua libreria viene letta. Questo arriva subito dopo.",
+    "everyone": "Tutti i profili",
+    "alone": "Con un secondo profilo, qui vedi le migliori partite di entrambi e un confronto.",
+    "title": "Profilo",
+    "settings": "Impostazioni del profilo",
+    "new": "Nuovo profilo",
+    "scores": "Punteggi",
+    "mastery": "Padronanza dei mod",
+    "history": "Cronologia",
+    "changes": "Cosa è cambiato",
+    "achievements": "Traguardi",
+    "did": {
+      "latest": "Ultimi passi",
+      "none": "I tuoi primi passi saranno qui.",
+      "all": "Cosa hai fatto",
+      "total": "{n} di {all} passi",
+      "complete": "tutto fatto",
+      "left": "ne mancano {n}",
+      "plays": "Partite",
+      "hours": "Tempo di gioco",
+      "beatmaps": "Beatmap superate",
+      "pp": "pp totali",
+      "best_pp": "Migliore partita",
+      "passed": "Beatmap più difficile superata",
+      "clean": "Full combo più difficile",
+      "full_combos": "Beatmap in full combo",
+      "great": "Beatmap con S o meglio",
+      "perfect": "Beatmap perfette",
+      "combo": "Combo più lunga",
+      "streak": "Giorni di fila",
+      "badges": "Medaglie di padronanza"
+    },
+    "goals": "Obiettivi più vicini",
+    "ranking": "Classifica",
+    "progress": "Progressi",
+    "journal": "Diario",
+    "week": "7 giorni",
+    "month": "30 giorni",
+    "quarter": "90 giorni",
+    "year": "1 anno",
+    "all": "Tutto",
+    "in": "in {period}",
+    "last": "ultimi {period}",
+    "since_start": "dall’inizio",
+    "before": "rispetto ai {period} prima",
+    "no_change": "Nessun cambiamento {within}",
+    "points": "{n} pt",
+    "performance": "Prestazioni",
+    "rank": "Posizione mondiale stimata",
+    "rank_tip": "Stima offline da un campione di profili osu!, non è una posizione ufficiale.",
+    "local_rank": "Posizione locale",
+    "local_tip": "Tra i profili di questo PC.",
+    "of_profiles": {
+      "one": "su {n} profilo",
+      "other": "su {n} profili"
+    },
+    "accuracy": "Precisione",
+    "plays": "Partite",
+    "time": "Tempo di gioco",
+    "counts_ranked": "Contano solo le beatmap classificate,",
+    "counts_all": "Contano tutte le beatmap,",
+    "counts_assist": "con Relax e Autopilot.",
+    "counts_no_assist": "senza Relax né Autopilot.",
+    "counts_change": "Clic destro per cambiarlo.",
+    "pp_history": "Andamento dei pp",
+    "no_curve": "L’andamento dei pp compare dopo un paio di punteggi con pp.",
+    "reading": "Lettura dei punteggi…",
+    "miss": "Errore",
+    "stats": {
+      "ranked": "Punteggio classificato",
+      "hit": "Precisione dei colpi",
+      "total_accuracy": "Precisione totale",
+      "plays": "Numero di partite",
+      "time": "Tempo di gioco totale",
+      "score": "Punteggio totale",
+      "hits": "Colpi totali",
+      "per_play": "Colpi per partita",
+      "combo": "Combo massima"
+    },
+    "grades": "Voti",
+    "grades_note": "Miglior voto su ogni beatmap",
+    "grade_tip": {
+      "one": "{n} beatmap con {grade} come miglior voto",
+      "other": "{n} beatmap con {grade} come miglior voto"
+    },
+    "with_hidden": "e Hidden",
+    "left": "ne mancano {n}",
+    "today": "Oggi",
+    "yesterday": "Ieri",
+    "ago_today": "oggi",
+    "weeks_ago": {
+      "one": "{n} settimana fa",
+      "other": "{n} settimane fa"
+    },
+    "months_ago": {
+      "one": "{n} mese fa",
+      "other": "{n} mesi fa"
+    },
+    "from_to": "dal {from} al {to}",
+    "plays_n": {
+      "one": "{n} partita",
+      "other": "{n} partite"
+    },
+    "best": "Migliore prestazione",
+    "recent": "Partite recenti",
+    "no_pp_yet": "Ancora nessun punteggio con pp.",
+    "no_plays": "Ancora nessuna partita su questo profilo.",
+    "more": "Mostra altro",
+    "counts": "conta al {percent}%, {pp}pp",
+    "no_pp": "nessun pp",
+    "misses": {
+      "one": "{n} errore",
+      "other": "{n} errori"
+    },
+    "full_combo": "Full combo",
+    "failed": "Fallita",
+    "by": "di {artist}",
+    "combo": "combo {n}x",
+    "failed_open": "Le partite fallite non hanno risultati. Ecco la beatmap.",
+    "not_here": "Questa beatmap non è nella libreria.",
+    "show": "Mostra in Song Select",
+    "open_play": "Vedi i risultati",
+    "watch": "Guarda il replay",
+    "export": "Esporta il replay",
+    "count_play": "Conta questa partita",
+    "skip_play": "Non contare questa partita",
+    "count_map": "Conta questa difficoltà",
+    "skip_map": "Non contare questa difficoltà",
+    "count_set": "Conta tutto il set",
+    "skip_set": "Non contare tutto il set",
+    "move": "Sposta in un altro profilo…",
+    "move_to": "Sposta in",
+    "why": {
+      "play": "Hai scelto di non contare questa partita",
+      "map": "Hai scelto di non contare questa difficoltà",
+      "set": "Hai scelto di non contare questo set",
+      "practice": "Le partite di pratica non danno pp",
+      "assist": "Relax e Autopilot qui non contano",
+      "modified": "Questa beatmap è stata modificata su questo PC",
+      "unknown": "Lo stato di questa beatmap non è noto",
+      "unranked": "Questa beatmap non è classificata",
+      "mods": "Questi mod non sono classificati",
+      "unavailable": "Impossibile calcolare i suoi pp",
+      "unclear": "Non può contare"
+    },
+    "new_best": "Nuova migliore prestazione",
+    "new_top": "Nuova prestazione n. {n}",
+    "reached": "{pp}pp raggiunti",
+    "reached_with": "con {map}",
+    "hardest": "La S più difficile finora",
+    "tier": "{mods} livello {n}",
+    "tier_of": "livello {n} di {most}",
+    "tier_plays": "{n} partite con A o meglio",
+    "until_next": {
+      "one": "Ancora {n} partita per il prossimo livello",
+      "other": "Ancora {n} partite per il prossimo livello"
+    },
+    "last_tier": "Hai raggiunto l’ultimo livello",
+    "graded": {
+      "one": "{n} partita con A o meglio",
+      "other": "{n} partite con A o meglio"
+    },
+    "nomod": "Senza mod",
+    "mastery_more": "Partite con A o meglio, per ogni mod o combinazione. Livelli a {steps} partite.",
+    "all_badges": "Mostra tutto, per tipo",
+    "max": "max",
+    "group": {
+      "difficulty": "Difficoltà",
+      "combinations": "Combinazioni",
+      "safety": "Sicurezza",
+      "variants": "Varianti",
+      "ritsu": "Mod di Ritsu"
+    },
+    "play_history": "Cronologia delle partite",
+    "by_month": "Mesi",
+    "by_week": "Settimane",
+    "most_played": "Beatmap più giocate",
+    "no_history": "La cronologia compare dopo le tue prime partite.",
+    "no_changes": "Niente di nuovo in questo periodo. Qui compaiono le migliori partite, le S su beatmap più difficili e i livelli di padronanza.",
+    "no_goals": "Gli obiettivi compaiono dopo le tue prime partite.",
+    "goal_misses": {
+      "one": "{n} errore nella tua migliore partita",
+      "other": "{n} errori nella tua migliore partita"
+    },
+    "goal_plays": {
+      "one": "Ancora {n} partita con A o meglio",
+      "other": "Ancora {n} partite con A o meglio"
+    },
+    "goal_rank": "Circa n. {rank} nella classifica mondiale stimata",
+    "goal_left": "mancano {n}pp",
+    "no_days": "Qui compare ogni giorno in cui giochi, con le migliori partite e cosa è cambiato.",
+    "back_today": "Torna a oggi",
+    "earlier": "Mostra i giorni precedenti",
+    "no_plays_day": "Nessuna partita",
+    "days_n": {
+      "one": "{n} giorno",
+      "other": "{n} giorni"
+    },
+    "in_a_year": "giocati in un anno",
+    "in_a_row": "di fila",
+    "fewer": "Meno",
+    "more_plays": "più partite",
+    "no_gain": "Nessun pp guadagnato",
+    "only_failed": "Solo partite fallite.",
+    "on_this_pc": "Su questo PC",
+    "top_plays": "Migliori partite",
+    "top_maps": "Beatmap",
+    "versus": "Confronta",
+    "held_by": "Primo: {name}",
+    "profiles_n": {
+      "one": "{n} profilo",
+      "other": "{n} profili"
+    },
+    "beatmaps_n": {
+      "one": "{n} beatmap in comune",
+      "other": "{n} beatmap in comune"
+    },
+    "shared": "{all} · {won} vinte, {lost} perse",
+    "no_shared": "Ancora nessuna beatmap in comune.",
+    "no_rival": "Per confrontare serve un altro profilo con punteggi.",
+    "no_board": "Ancora nessun punteggio locale in questa modalità.",
+    "skipped": {
+      "one": "{n} profilo non è stato letto.",
+      "other": "{n} profili non sono stati letti."
+    },
+    "play_as": "Gioca come {name}",
+    "play_as_it": "Gioca con questo profilo",
+    "chip_active": "Il profilo in uso",
+    "chip_more": "Trascina per riordinare, clic destro per altro",
+    "chips_more": "Gli altri profili",
+    "created": "Creato",
+    "last_played": "Ultima partita",
+    "never": "mai",
+    "name": "Nome del profilo",
+    "rename": "Rinomina",
+    "save": "Salva",
+    "close": "Chiudi",
+    "name_taken": "Un altro profilo ha già questo nome.",
+    "flag": "Bandiera",
+    "flag_tip": "Cambia bandiera",
+    "no_flag": "Nessuna bandiera",
+    "banner": "Banner",
+    "banner_change": "Cambia banner",
+    "banner_frame": "Riposiziona",
+    "banner_remove": "Togli banner",
+    "picture_tip": "Cambia immagine",
+    "picture_change": "Cambia immagine",
+    "picture_remove": "Togli immagine",
+    "frame": "Trascina per spostare, rotella per ingrandire",
+    "kind": {
+      "normal": "Normale",
+      "normal_more": "I suoi punteggi e i suoi pp.",
+      "ruled": "Con regole sui mod",
+      "ruled_more": "Permette, blocca o seleziona i mod che scegli.",
+      "sudden": "Profilo SD",
+      "sudden_more": "Un errore chiude la partita e il profilo.",
+      "perfect": "Profilo PF",
+      "perfect_more": "Tutto ciò che non è SS chiude il profilo.",
+      "speedrun": "Speedrun",
+      "speedrun_more": "Un obiettivo di pp o di posizione, contro il tempo."
+    },
+    "sudden_strip": "Una partita fallita lo manda in archivio, con i suoi punteggi.",
+    "perfect_strip": "Tutto ciò che non è SS lo manda in archivio, con i suoi punteggi.",
+    "rule": {
+      "free": "Permette tutti i mod",
+      "only": "Permette solo",
+      "block": "Blocca",
+      "select": "Seleziona quando passi a lui",
+      "only_short": "Permette solo",
+      "block_short": "Blocca",
+      "select_short": "Seleziona"
+    },
+    "set": {
+      "identity": "Identità",
+      "colour": "Colore della pagina",
+      "colour_on": "Colora questa pagina",
+      "colour_off": "Scegline uno per colorare questa pagina",
+      "colour_fixed": "I profili SD e PF hanno il loro",
+      "counts": "Cosa conta per i pp locali",
+      "assist": "Relax e Autopilot",
+      "mods": "Mod segnati come non classificati",
+      "every": "Tutte le beatmap, classificate o no",
+      "modified": "Beatmap modificate su questo PC",
+      "again": "Ricalcola i pp",
+      "again_more": "Con la formula attuale, dai replay salvati",
+      "again_go": "Calcola",
+      "rules": "Regole sui mod",
+      "this": "Questo profilo",
+      "no_rule": "Scegli almeno un mod. Fino ad allora sono permessi tutti.",
+      "more": "Cambio e replay",
+      "auto": "Cambio automatico",
+      "auto_more": "Cambia profilo in base ai tuoi mod",
+      "open": "Apri",
+      "export": "Esporta i 50 migliori replay",
+      "export_more": "In una nuova cartella di questo profilo",
+      "export_go": "Esporta",
+      "danger": "Zona pericolosa",
+      "archive": "Archivia questo profilo…",
+      "archive_more": "Nulla viene cancellato: la cartella resta su questo PC",
+      "archive_go": "Archivia…",
+      "only_one": "Il primo profilo resta sempre"
+    },
+    "ask": {
+      "flag": "Bandiera del profilo",
+      "flag_more": "Scegline una, o scrivi il nome o le due lettere di un paese.",
+      "code": "IT",
+      "search": "Cerca un paese",
+      "no_country": "Nessun paese con questo nome",
+      "speedrun": "Nuovo profilo speedrun",
+      "speedrun_more": "Parte da zero in {mode}. Il tempo scorre mentre usi questo profilo, menu compresi, e si ferma all’obiettivo. Scrivi un numero di pp, o una posizione come #10000.",
+      "goal_hint": "pp, o una posizione come #10000",
+      "goal_rank": "Posizione stimata n. {rank}",
+      "start": "Inizia la corsa",
+      "archive": "Archiviare “{name}”?",
+      "archive_more": "Lascia questa pagina con i suoi punteggi e replay. Non si cancella nulla, e la sua cartella resta tra i profili di Ritsu.",
+      "archive_go": "Archivia profilo"
+    },
+    "not_allowed": "Questo profilo non permette {mods}.",
+    "buried": "{name} è finito. È in archivio, con i suoi punteggi.",
+    "over": "Questa partita chiude il profilo, che va in archivio con i suoi punteggi.",
+    "run_started": "Speedrun di {mode} iniziata",
+    "estimating": "Ricalcolo dei pp…",
+    "estimated": {
+      "one": "{n} punteggio ricalcolato.",
+      "other": "{n} punteggi ricalcolati."
+    },
+    "estimate_kept": {
+      "one": "{n} è rimasto com’era.",
+      "other": "{n} sono rimasti com’erano."
+    },
+    "days": {
+      "1": "lunedì",
+      "2": "martedì",
+      "3": "mercoledì",
+      "4": "giovedì",
+      "5": "venerdì",
+      "6": "sabato",
+      "7": "domenica"
+    },
+    "months": {
+      "1": "gennaio",
+      "2": "febbraio",
+      "3": "marzo",
+      "4": "aprile",
+      "5": "maggio",
+      "6": "giugno",
+      "7": "luglio",
+      "8": "agosto",
+      "9": "settembre",
+      "10": "ottobre",
+      "11": "novembre",
+      "12": "dicembre"
+    },
+    "short": {
+      "1": "gen",
+      "2": "feb",
+      "3": "mar",
+      "4": "apr",
+      "5": "maggio",
+      "6": "giu",
+      "7": "lug",
+      "8": "ago",
+      "9": "set",
+      "10": "ott",
+      "11": "nov",
+      "12": "dic"
+    }
+  },
+  "queue": {
+    "title": "Coda di gioco",
+    "beatmaps": {
+      "one": "{n} beatmap",
+      "other": "{n} beatmap"
+    },
+    "next": "Prossima: {title}",
+    "play_next": "Gioca la prossima",
+    "show": "Mostra la coda",
+    "clear": "Svuota la coda",
+    "selected": "Selezionata",
+    "nothing_selected": "Nessuna difficoltà selezionata.",
+    "add": "Aggiungi alla coda",
+    "queued": "In coda · n. {n} · Togli",
+    "after": "Gioca dopo",
+    "use_mods": "Usa i mod attuali",
+    "off": "No",
+    "no_channel": "Nessun canale",
+    "reads_tip": "Le richieste dalla tua chat Twitch vengono lette: clic per fermare",
+    "ignores_tip": "Clic per ricevere richieste dalla tua chat Twitch",
+    "requests": "Richieste Twitch",
+    "connected": "Connesso",
+    "connecting": "Connessione",
+    "retrying": "Nuovo tentativo",
+    "open": "Aperta",
+    "closed": "Chiusa",
+    "open_tip": "La coda è aperta: clic per chiuderla e ignorare i link della chat",
+    "closed_tip": "La coda è chiusa: clic per aprirla ai link della chat",
+    "twitch_tip": "Impostazioni delle richieste Twitch",
+    "no_requests": "Ancora nessuna richiesta.",
+    "by": "richiesta da {name}",
+    "accept": "Aggiungi",
+    "accept_tip": "Aggiungi alla coda di gioco",
+    "find": "Trova",
+    "find_tip": "Non ce l’hai: cercala in Ottieni beatmap",
+    "looking": "Ricerca…",
+    "copy": "Copia link",
+    "copied": "Link copiato",
+    "dismiss": "Scarta",
+    "up_next": "In arrivo",
+    "shuffle": "Mescola",
+    "empty_it": "Svuota",
+    "start": "Avvia la coda",
+    "stop": "Ferma la coda",
+    "playing": "In gioco",
+    "now": "Gioca ora",
+    "remove": "Togli",
+    "show_map": "Seleziona in Song Select",
+    "first": "Prossima",
+    "missing": "Non è in questa libreria",
+    "unknown": "Beatmap sconosciuta",
+    "nothing": "Vuota",
+    "build": "Prepara la tua prossima sessione",
+    "build_select": "Aggiungi la difficoltà selezionata, o fai clic destro su una e scegli Aggiungi alla coda.",
+    "build_home": "Aggiungi difficoltà da Song Select o dalla libreria.",
+    "key_add": "aggiunge la selezione",
+    "key_after": "la gioca dopo",
+    "close": "Chiudi",
+    "saved": "Code salvate",
+    "save": "Salva questa coda",
+    "save_name": "Nome di questa coda",
+    "save_it": "Salva",
+    "save_over": "Sostituisci",
+    "load_after": "Aggiungi alla coda",
+    "load_over": "Sostituisci la coda",
+    "delete": "Elimina",
+    "said_added": "{name} aggiunta alla coda",
+    "said_after": "{name} si gioca dopo",
+    "said_there": "{name} è già in coda",
+    "said_first": "{name} è già la prossima",
+    "said_many": {
+      "one": "{n} beatmap aggiunta alla coda",
+      "other": "{n} beatmap aggiunte alla coda"
+    },
+    "said_missing": {
+      "one": "{n} beatmap di questa coda non è in questa libreria",
+      "other": "{n} beatmap di questa coda non sono in questa libreria"
+    },
+    "said_saved": "Coda salvata come {name}",
+    "said_deleted": "{name} eliminata",
+    "done": "Coda di gioco finita",
+    "none_playable": "Nessuna di queste beatmap si può giocare in questa modalità",
+    "choose_first": "Scegli prima una difficoltà"
+  },
+  "empty": {
+    "title": "Ancora nessuna beatmap",
+    "get": "Ottieni beatmap",
+    "link": "Collega osu!lazer"
+  },
+  "leave": {
+    "title": "Uscire da Ritsu?",
+    "downloads": {
+      "one": "Questo download si fermerà",
+      "other": "Questi {n} download si fermeranno"
+    },
+    "more": {
+      "one": "e {n} altro",
+      "other": "e altri {n}"
+    },
+    "stay": "Resta",
+    "exit": "Esci"
+  },
+  "bar": {
+    "settings": "Impostazioni",
+    "home": "Menu principale",
+    "library": "Libreria",
+    "get": "Ottieni beatmap",
+    "search": "Cerca o esegui un comando",
+    "music": "In riproduzione",
+    "volume_hint": "Rotella per cambiare il volume",
+    "clock": "Clic per cambiare l’orologio",
+    "notices": "Notifiche",
+    "profile": "Profilo",
+    "switch": "Clic destro per cambiare",
+    "running": "aperto da {time}",
+    "hidden": "Barra superiore nascosta. {key} la riporta",
+    "shown": "Barra superiore visibile",
+    "new_profile": "Nuovo profilo",
+    "ranked": "Classificata"
+  },
+  "command": {
+    "map": "Attributi e pp della difficoltà selezionata",
+    "map_find": "Trova una difficoltà installata",
+    "strains": "Difficoltà nel tempo",
+    "simulate": "Simula i pp",
+    "simulate_map": "Simula i pp su un’altra difficoltà",
+    "favorite": "Aggiungi ai preferiti, o togli",
+    "recent": "Apri l’ultimo punteggio",
+    "top": "Migliori punteggi di questo profilo",
+    "history": "Cronologia dei punteggi",
+    "scores": "Punteggi su questa difficoltà",
+    "pinned": "Punteggi segnati",
+    "mapper_top": "Migliori punteggi per mapper",
+    "mostplayed": "Beatmap più giocate",
+    "recommend": "Beatmap installate del tuo livello, mai giocate",
+    "nochoke": "Cosa darebbero i tuoi punteggi con un full combo",
+    "whatif": "Totale del profilo dopo un nuovo punteggio",
+    "reach": "Punteggio necessario per raggiungere un totale",
+    "profile": "Statistiche del profilo attivo",
+    "skillcard": "Il tuo livello in mira, velocità, precisione e lettura",
+    "only_osu": "Solo in osu!",
+    "compare_score": "Confronta i punteggi su questa difficoltà",
+    "compare_profile": "Confronta i profili locali",
+    "compare_top": "Confronta i migliori punteggi con un altro profilo",
+    "scores_manage": "Regole dei pp locali e gestione dei punteggi",
+    "import_replay": "Importa replay in questo profilo",
+    "watch_replay": "Guarda un file di replay",
+    "speedrun": "Crea una speedrun o controlla l’obiettivo",
+    "hide": "Nascondi questa difficoltà in Song Select",
+    "restore_maps": "Mostra di nuovo tutte le difficoltà nascoste",
+    "queue_add": "Aggiungi la difficoltà selezionata alla coda",
+    "queue_next": "Seleziona la prossima della coda",
+    "queue_remove": "Togli dalla coda",
+    "queue_up": "Sposta su nella coda",
+    "queue_down": "Sposta giù nella coda",
+    "mods": "Carica un preset di mod",
+    "mods_save": "Salva questi mod e questa velocità",
+    "mods_load": "Carica un preset di questa modalità",
+    "mods_delete": "Elimina un preset di questa modalità",
+    "mods_import": "Importa preset di questa modalità",
+    "mods_export": "Esporta i preset di questa modalità",
+    "rate": "Imposta la velocità",
+    "bpm": "Imposta un BPM obiettivo",
+    "session_save": "Conserva mod, skin, HUD e ricerca",
+    "session_load": "Carica una sessione",
+    "session_delete": "Elimina una sessione",
+    "profiler_start": "Cattura i fotogrammi per 30 secondi",
+    "profiler_continuous": "Registra i fotogrammi fino allo stop",
+    "profiler_spikes": "Registra solo i fotogrammi lenti",
+    "profiler_stop": "Ferma la registrazione",
+    "hint_map": "<titolo o artista>",
+    "hint_mapper": "<mapper>",
+    "hint_score": "<pp del punteggio>",
+    "hint_total": "<pp del profilo>",
+    "hint_name": "<nome>",
+    "hint_simulate": "<precisione> [errori] [combo]",
+    "only_select": "Solo in Song Select",
+    "no_map": "Ancora nessuna beatmap",
+    "queue_empty": "La coda è vuota",
+    "no_score": "Ancora nessun punteggio locale",
+    "no_score_here": "Nessun punteggio su questa difficoltà",
+    "no_other_profile": "Serve un secondo profilo",
+    "no_session": "Nessuna sessione salvata",
+    "no_capture": "Nessuna registrazione in corso",
+    "type_bpm": "Scrivi un BPM obiettivo",
+    "bpm_is": "Questa beatmap è a {bpm} BPM",
+    "bpm_positive": "Un BPM è un numero positivo",
+    "out_of_reach": "Fuori portata",
+    "bpm_between": "Tra {low} e {high} BPM su questa beatmap",
+    "set_bpm": "Imposta {bpm} BPM",
+    "original_speed": "La velocità originale",
+    "other_tempo": "Scegli un’altra parte della canzone",
+    "tempo_changes": "Il tempo cambia in questa beatmap",
+    "type_rate": "Scrivi una velocità",
+    "set_rate": "Imposta {rate}",
+    "type_score": "Scrivi i pp di un punteggio",
+    "type_total": "Scrivi un totale di profilo",
+    "has_pp": "{name} ha {pp}",
+    "pp_positive": "I PP sono un numero positivo",
+    "with_pp": "Con un punteggio da {pp} su questa difficoltà",
+    "already_better": "Il tuo punteggio su questa difficoltà è già migliore",
+    "already_reached": "Già raggiunto",
+    "to_reach": "Su questa difficoltà, per arrivare a {pp}",
+    "near": "Mai giocate, intorno a ★ {stars}",
+    "type_name": "Scrivi un nome",
+    "for_session": "Per questa sessione",
+    "for_preset": "Per questo preset",
+    "save_as": "Salva “{name}”",
+    "replaces": "Sostituisce la sessione con questo nome",
+    "loaded": "{name} caricata",
+    "use_mods": "Usa questi mod",
+    "place": "{at} di {of}",
+    "missing": "Beatmap mancante",
+    "plays": {
+      "one": "{n} partita",
+      "other": "{n} partite"
+    },
+    "scores_count": {
+      "one": "{n} punteggio",
+      "other": "{n} punteggi"
+    }
+  },
+  "find": {
+    "hint": "Cerca una schermata, una beatmap, un’impostazione, o scrivi / per i comandi",
+    "hint_paused": "Cerca un’impostazione",
+    "recent": "Recenti",
+    "places": "Vai a",
+    "maps": "Beatmap",
+    "settings": "Impostazioni",
+    "commands": "Comandi",
+    "search": "Cerca",
+    "all_commands": "Tutti i comandi",
+    "more": {
+      "one": "{n} impostazione in Impostazioni",
+      "other": "Tutte le {n} in Impostazioni"
+    },
+    "search_select": "Cerca “{text}” in Song Select",
+    "search_online": "Cerca “{text}” in Ottieni beatmap",
+    "nothing_yet": "Ancora niente qui",
+    "nothing_for": "Niente corrisponde a “{text}”",
+    "nothing_paused": "Niente corrisponde. Durante una partita si aprono solo le impostazioni.",
+    "no_command": "Nessun comando corrisponde a “{text}”.",
+    "again": "Premi ancora Invio per eliminarla",
+    "peak": "{name}, massimo {value}",
+    "on": "Sì",
+    "off": "No",
+    "empty": "Vuota",
+    "new": {
+      "one": "{n} nuova",
+      "other": "{n} nuove"
+    },
+    "difficulties": {
+      "one": "{n} difficoltà",
+      "other": "{n} difficoltà"
+    },
+    "requests": "Richieste",
+    "from_twitch": "Dalla tua chat Twitch",
+    "collection": "Collezione",
+    "music": "Lettore musicale",
+    "editor": "Editor di beatmap",
+    "mastery": "Padronanza dei mod",
+    "history": "Cronologia del profilo",
+    "ranking": "Classifica dei profili locali",
+    "play": "Gioca {title}",
+    "random": "Beatmap a caso",
+    "remove_mods": "Togli tutti i mod",
+    "play_as": "Gioca come {name}",
+    "local_profile": "Profilo locale",
+    "play_music": "Riproduci la musica",
+    "pause_music": "Metti in pausa la musica",
+    "next_song": "Canzone successiva",
+    "show_bar": "Mostra la barra superiore",
+    "hide_bar": "Nascondi la barra superiore",
+    "exit": "Esci da Ritsu"
+  },
+  "music": {
+    "nothing": "Nessuna beatmap selezionata",
+    "show": "Mostra in Song Select",
+    "shuffle": "Mescola",
+    "previous": "Precedente",
+    "play": "Riproduci",
+    "pause": "Pausa",
+    "next": "Successiva",
+    "playlist": "Playlist",
+    "mute": "Muto",
+    "unmute": "Riattiva l’audio",
+    "search": "Cerca",
+    "all": "Tutte le beatmap",
+    "no_match": "Nessuna beatmap corrisponde",
+    "empty": "Niente da riprodurre in questa modalità"
+  },
+  "volume": {
+    "master": "GENERALE",
+    "music": "MUSICA",
+    "effects": "EFFETTI",
+    "hitsounds": "COLPI"
+  },
+  "notice": {
+    "into": "Aggiunta a {name}",
+    "early": "Colpisci {n} ms in anticipo",
+    "late": "Colpisci {n} ms in ritardo",
+    "plays": "Nelle tue ultime {n} partite",
+    "apply": "Imposta l’offset a {ms} ms",
+    "applied": "Offset audio impostato a {ms} ms",
+    "silence": "Il volume è troppo basso per sentire qualcosa!",
+    "restore": "Ripristina il volume",
+    "asks": "{name} chiede {title}",
+    "requests": {
+      "one": "{n} richiesta dalla chat",
+      "other": "{n} richieste dalla chat"
+    },
+    "queue": "Vedi nella coda",
+    "title": "Notifiche",
+    "todo": "Serve la tua risposta",
+    "running": "In corso",
+    "done": "Finito",
+    "clear": "Svuota",
+    "none": "Niente di nuovo",
+    "downloaded": "{title} scaricata",
+    "downloads": {
+      "one": "{n} beatmap scaricata",
+      "other": "{n} beatmap scaricate"
+    },
+    "importing": "Importazione di {title}…",
+    "imported": "{title} importata",
+    "imports": {
+      "one": "{n} beatmap importata",
+      "other": "{n} beatmap importate"
+    },
+    "failed": "Impossibile scaricare {title}",
+    "failures": {
+      "one": "Impossibile scaricare {n} beatmap",
+      "other": "Impossibile scaricare {n} beatmap"
+    },
+    "unreachable": "Il server non è raggiungibile",
+    "retry": "Riprova",
+    "play": "Gioca",
+    "show": "Mostra in Song Select",
+    "dismiss": "Scarta",
+    "cancel": "Annulla",
+    "waiting": "In attesa",
+    "now": "Ora",
+    "minutes": {
+      "one": "{n} min",
+      "other": "{n} min"
+    },
+    "hours": {
+      "one": "{n} h",
+      "other": "{n} h"
+    }
+  },
+  "tip": {
+    "title": "Un consiglio per te",
+    "settings": "*{key}* apre le impostazioni da quasi tutte le schermate.",
+    "music": "*{key}* apre il lettore musicale.",
+    "continue": "*{key}* riavvia la tua ultima partita, con gli stessi mod.",
+    "random": "*{key}* sceglie una beatmap a caso in Song Select.",
+    "previous_random": "*{key}* torna alla beatmap che avevi prima di una a caso.",
+    "pause": "*{key}* mette in pausa un replay. Trascina la barra per spostarti.",
+    "stats": "*{key}* mostra quanto è fluido Ritsu.",
+    "search": "*{key}* trova qualsiasi beatmap, schermata o comando.",
+    "volume": "Usa la rotella sul menu principale per cambiare il volume.",
+    "last_play": "Fai clic destro sull’ultima partita per altre azioni.",
+    "presets": "Salva come preset i mod che usi spesso insieme.",
+    "drop": "Trascina beatmap, skin o replay nella finestra per importarli.",
+    "shortcuts": "Quasi tutte le scorciatoie si possono cambiare nelle impostazioni.",
+    "scaling": "Testi piccoli difficili da leggere? Le impostazioni possono ingrandirli e schiarirli.",
+    "stacked": "I pulsanti del menu principale si possono anche impilare. Cerca Menu nelle impostazioni."
+  },
+  "rule": {
+    "mod": "Mod",
+    "acc": "Precisione",
+    "misses": "Errori",
+    "grade": "Voto",
+    "playpp": "PP ottenuti",
+    "combo": "Combo",
+    "score": "Miglior score",
+    "plays": "Volte giocata",
+    "lastplayed": "Ultima partita",
+    "played": "Giocata",
+    "not_played": "Mai giocata",
+    "favorite": "Preferita",
+    "not_favorite": "Non preferita",
+    "stars": "Stelle",
+    "pp": "PP max",
+    "length": "Durata",
+    "bpm": "BPM",
+    "ar": "AR",
+    "od": "OD",
+    "cs": "CS",
+    "hp": "HP",
+    "objects": "Oggetti",
+    "circles": "Cerchi",
+    "sliders": "Slider",
+    "spinners": "Spinner",
+    "keys": "Tasti",
+    "farm": "Farmabilità",
+    "status": "Stato",
+    "title": "Titolo",
+    "artist": "Artista",
+    "mapper": "Mapper",
+    "diff": "Nome della difficoltà",
+    "tag": "Tag",
+    "text": "Qualsiasi testo",
+    "mode": "Modalità di gioco",
+    "native": "Fatta per questa modalità",
+    "not_native": "Non fatta per questa modalità",
+    "converted": "Convertita",
+    "not_converted": "Non convertita",
+    "ranked": "Classificata",
+    "approved": "Approvata",
+    "qualified": "Qualificata",
+    "loved": "Loved",
+    "pending": "In attesa",
+    "wip": "In lavorazione",
+    "graveyard": "Cimitero",
+    "modified": "Modificata",
+    "osu": "osu!",
+    "taiko": "osu!taiko",
+    "catch": "osu!catch",
+    "mania": "osu!mania",
+    "least": "Almeno",
+    "most": "Al massimo",
+    "between": "Tra",
+    "exactly": "Esattamente",
+    "range": "da {from} a {to}",
+    "ago": "{value} giorni fa",
+    "days": "giorni fa",
+    "without": "senza {mod}",
+    "not": "{name} diverso da {values}",
+    "lacks": "{name} senza “{text}”",
+    "has": "{name} “{text}”",
+    "or": " o ",
+    "one_play": "In una sola partita",
+    "history": "Cronologia",
+    "beatmap": "Beatmap",
+    "more": "Altro…",
+    "nothing": "Ancora niente qui",
+    "add": "Aggiungi una condizione",
+    "remove": "Togli",
+    "block": "o…",
+    "block_tip": "Un altro blocco: ne basta uno",
+    "remove_block": "Togli questo blocco",
+    "done": "Fatto",
+    "contains": "Contiene…",
+    "several": "Scegline uno o più.",
+    "start": "Clic sul più per aggiungere una condizione.",
+    "tip_mod": "{name}. Clic destro: senza",
+    "tip_not": "Clic destro: il contrario",
+    "tip_turn": "Clic: con o senza. Clic destro: togli",
+    "tip_edit": "Clic per cambiarla, clic destro per toglierla",
+    "no_mod": "Nessun mod",
+    "played_with": {
+      "one": "{mods} · {acc} % · 1 errore",
+      "other": "{mods} · {acc} % · {n} errori"
+    }
+  },
+  "lib": {
+    "library": "Libreria",
+    "collections": "Collezioni",
+    "installed": "Installate",
+    "linked": "collegata a osu!lazer",
+    "new_collection": "Nuova collezione",
+    "new_tip": "Nuova collezione. Clic destro per una che si riempie da sola",
+    "new_smart": "Nuova collezione intelligente",
+    "new_smart_name": "Collezione intelligente",
+    "new_folder": "Nuova cartella",
+    "new_subfolder": "Nuova sottocartella",
+    "no_collection": "Clic sul più per creare la tua prima collezione.",
+    "smart_tip": "Si riempie da sola in base alle condizioni",
+    "edit_rule": "Modifica le condizioni",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "clear": "Cancella la ricerca",
+    "close": "Chiudi i dettagli",
+    "name": "Nome",
+    "rename": "Rinomina",
+    "rename_tip": "Doppio clic per rinominare",
+    "undo": "Annulla",
+    "delete": "Elimina",
+    "delete_folder": "Elimina cartella",
+    "delete_collection": "Elimina collezione",
+    "delete_up": "Elimina, sposta su il contenuto",
+    "delete_keep": "Elimina, conserva le sottocartelle",
+    "delete_all": "Elimina con le sottocartelle",
+    "queue_tip": "Trascina qui le beatmap per aggiungerle alla coda",
+    "queue_all": "Aggiunge questa lista in fondo alla coda",
+    "add_queue": "Aggiungi alla coda",
+    "add_many": {
+      "one": "Aggiungi {n} alla coda",
+      "other": "Aggiungi {n} alla coda"
+    },
+    "show": "Mostra in Song Select",
+    "play": "Gioca ora",
+    "collections_menu": "Collezioni…",
+    "remove_folder": "Togli da questa cartella",
+    "remove_collection": "Togli dalla collezione",
+    "saved_with": "Salvata con",
+    "use_mods": "Usa questi mod",
+    "in": "Nelle collezioni",
+    "nothing": "Seleziona una beatmap per vedere le sue difficoltà.",
+    "not_played": "Mai giocata",
+    "by": "{artist} · mappata da {name}",
+    "mapped": "mappata da {name}",
+    "drag": "Trascinale su una collezione, una cartella o la coda.",
+    "from_to": "da {low} a {high}",
+    "difficulties": {
+      "one": "{n} difficoltà",
+      "other": "{n} difficoltà"
+    },
+    "beatmaps": {
+      "one": "{n} beatmap",
+      "other": "{n} beatmap"
+    },
+    "results": {
+      "one": "{n} risultato",
+      "other": "{n} risultati"
+    },
+    "selected_difficulties": {
+      "one": "{n} difficoltà selezionata",
+      "other": "{n} difficoltà selezionate"
+    },
+    "selected_beatmaps": {
+      "one": "{n} beatmap selezionata",
+      "other": "{n} beatmap selezionate"
+    },
+    "more": {
+      "one": "e {n} altro",
+      "other": "e altri {n}"
+    },
+    "missing": {
+      "one": "{n} difficoltà non disponibile",
+      "other": "{n} difficoltà non disponibili"
+    },
+    "missing_more": "Non è in questa libreria. Reinstalla la beatmap per riaverla.",
+    "search": "Cerca in questa lista",
+    "find": "Trova una difficoltà",
+    "sort": "Ordina",
+    "reverse": "Inverti l’ordine",
+    "by_title": "Titolo",
+    "by_artist": "Artista",
+    "by_difficulty": "Difficoltà",
+    "by_length": "Durata",
+    "by_added": "Data di aggiunta",
+    "by_status": "Stato",
+    "deep": "Includi le sottocartelle",
+    "single": "Una sola cartella",
+    "single_tip": "Una difficoltà sta in una sola cartella: l’ultima che scegli",
+    "none_difficulty": "Nessuna difficoltà corrisponde a questa ricerca.",
+    "empty_folder": "Questa cartella è vuota. Trascinaci delle difficoltà.",
+    "empty_collection": "Questa collezione è vuota. Trascinaci delle difficoltà da qualsiasi lista.",
+    "empty_library": "Ancora nessuna beatmap in questa modalità. Ottieni beatmap ne trova online.",
+    "move_here": "Sposta qui",
+    "copy_here": "Copia in questa collezione · tieni Ctrl per spostare",
+    "move_away": "Sposta in questa collezione",
+    "add_here": "Aggiungi qui",
+    "download_here": "Scarica e aggiungi",
+    "no_smart": "Si riempie da sola con le sue condizioni",
+    "no_already": "Già qui",
+    "no_other": "Le cartelle restano nella loro collezione",
+    "no_here": "Non qui",
+    "no_download": "Prima scaricala",
+    "said_put": {
+      "one": "{n} difficoltà aggiunta a {name}",
+      "other": "{n} difficoltà aggiunte a {name}"
+    },
+    "said_moved": {
+      "one": "{n} difficoltà spostata in {name}",
+      "other": "{n} difficoltà spostate in {name}"
+    },
+    "said_removed": {
+      "one": "{n} difficoltà tolta. Ctrl+Z per annullare",
+      "other": "{n} difficoltà tolte. Ctrl+Z per annullare"
+    },
+    "said_in": "Aggiunta a {name}",
+    "said_out": "Tolta da {name}",
+    "said_undone": "Annullato",
+    "said_folder": "Cartella eliminata. Le sue difficoltà restano nella collezione",
+    "said_deleted": "{name} eliminata. Le beatmap restano installate. Ctrl+Z per annullare",
+    "said_mods": "Mod impostati: {mods}",
+    "said_fetch": "Download, poi aggiunta a {name}"
+  },
+  "get": {
+    "tile": "Ottieni beatmap",
+    "search": "Cerca nel catalogo",
+    "catalogue": "Catalogo",
+    "auto": "Automatico",
+    "hinai": "mirror hinai",
+    "searching": "Ricerca…",
+    "failed": "I cataloghi non rispondono. Controlla la connessione, poi riprova.",
+    "retry": "Riprova",
+    "none": "Nessuna beatmap corrisponde a questa ricerca.",
+    "none_filters": "Nessuna beatmap corrisponde a questi filtri.",
+    "more": "Carica altre",
+    "download": "Scarica",
+    "download_many": {
+      "one": "Scarica {n}",
+      "other": "Scarica {n}"
+    },
+    "coming": "Download",
+    "listen": "Ascolta",
+    "stop": "Ferma",
+    "no_extract": "Questa anteprima non si può riprodurre.",
+    "similar": "Cerca simili · BoBERT",
+    "hide": "Nascondi installate",
+    "filters": "Altri filtri",
+    "into": "Metti i download in",
+    "no_collection": "Nessuna collezione",
+    "find_collection": "Trova una collezione",
+    "no_match": "Niente corrisponde.",
+    "modes": "Tutte le modalità",
+    "leaderboard": "Con classifica",
+    "any": "Qualsiasi stato",
+    "ranked": "Classificata",
+    "qualified": "Qualificata",
+    "loved": "Loved",
+    "pending": "In attesa",
+    "graveyard": "Cimitero",
+    "video": "Video",
+    "storyboard": "Storyboard",
+    "converts": "Convertite",
+    "converts_tip": "Con un’altra modalità, mostra anche le beatmap fatte per osu!",
+    "torii": "Mappe Torii",
+    "ai": "Mappe IA",
+    "explicit": "Esplicite",
+    "only_torii": "Solo Torii può escluderle",
+    "by_ranked": "Classificazione",
+    "by_relevance": "Rilevanza",
+    "by_updated": "Aggiornamento",
+    "by_plays": "Partite",
+    "by_favourites": "Preferiti",
+    "by_rating": "Valutazione"
+  },
+  "genre": {
+    "any": "Qualsiasi genere",
+    "game": "Videogioco",
+    "anime": "Anime",
+    "rock": "Rock",
+    "pop": "Pop",
+    "rest": "Altro",
+    "novelty": "Novità",
+    "hip_hop": "Hip hop",
+    "electronic": "Elettronica",
+    "metal": "Metal",
+    "classical": "Classica",
+    "folk": "Folk",
+    "jazz": "Jazz"
+  },
+  "spoken": {
+    "any": "Qualsiasi lingua",
+    "english": "Inglese",
+    "japanese": "Giapponese",
+    "chinese": "Cinese",
+    "instrumental": "Strumentale",
+    "korean": "Coreano",
+    "french": "Francese",
+    "german": "Tedesco",
+    "swedish": "Svedese",
+    "spanish": "Spagnolo",
+    "italian": "Italiano",
+    "russian": "Russo",
+    "polish": "Polacco",
+    "rest": "Altro"
+  },
+  "select": {
+    "stats": "Dati",
+    "stats_open": "Mostra il grafico e i pp  F9",
+    "stats_close": "Nascondi il grafico e i pp  F9",
+    "mapped": "mappata da {name}",
+    "converted": "Convertita",
+    "native": "Nativa",
+    "circle_size": "Dimensione dei cerchi",
+    "approach_rate": "Velocità di avvicinamento",
+    "accuracy": "Precisione",
+    "drain": "Perdita di HP",
+    "keys": "Tasti",
+    "no_pp": "Nessun pp con questi mod",
+    "one_number": "Questa modalità dà un solo numero",
+    "best_score": "Miglior score",
+    "best_accuracy": "Miglior precisione",
+    "best_combo": "Miglior combo",
+    "fewest_misses": "Meno errori",
+    "full_combo": "Full combo",
+    "last_score": "Ultimo punteggio",
+    "best_pp": "Migliori pp",
+    "your_best": "Il tuo migliore",
+    "no_score": "Ancora nessun punteggio",
+    "score": "Punteggio",
+    "combo": "Combo",
+    "max_combo": "Combo max",
+    "sort_misses": "Errori",
+    "date": "Data",
+    "misses": {
+      "one": "{n} errore",
+      "other": "{n} errori"
+    },
+    "scores": {
+      "one": "{n} punteggio",
+      "other": "{n} punteggi"
+    },
+    "matches": {
+      "one": "{n} risultato",
+      "other": "{n} risultati"
+    },
+    "stars": {
+      "one": "{n} stella",
+      "other": "{n} stelle"
+    },
+    "minutes": {
+      "one": "{n} minuto",
+      "other": "{n} minuti"
+    },
+    "circles": {
+      "one": "{n} cerchio",
+      "other": "{n} cerchi"
+    },
+    "sliders": {
+      "one": "{n} slider",
+      "other": "{n} slider"
+    },
+    "spinners": {
+      "one": "{n} spinner",
+      "other": "{n} spinner"
+    },
+    "hits": {
+      "one": "{n} colpo",
+      "other": "{n} colpi"
+    },
+    "rolls": {
+      "one": "{n} rullo",
+      "other": "{n} rulli"
+    },
+    "swells": {
+      "one": "{n} swell",
+      "other": "{n} swell"
+    },
+    "fruits": {
+      "one": "{n} frutto",
+      "other": "{n} frutti"
+    },
+    "streams": {
+      "one": "{n} juice stream",
+      "other": "{n} juice stream"
+    },
+    "bananas": {
+      "one": "{n} pioggia di banane",
+      "other": "{n} piogge di banane"
+    },
+    "notes": {
+      "one": "{n} nota",
+      "other": "{n} note"
+    },
+    "holds": {
+      "one": "{n} nota lunga",
+      "other": "{n} note lunghe"
+    },
+    "day": "{day}/{month}/{year}",
+    "ranking": "Classifica",
+    "details": "Dettagli",
+    "current_profile": "Profilo attuale",
+    "all_profiles": "Tutti i profili",
+    "same_mods": "Mod scelti",
+    "same_mods_tip": "Solo i punteggi con i mod scelti ora",
+    "no_scores": "Nessun record!",
+    "no_best": "Nessun record personale",
+    "no_records": "Ancora nessun record. Giocala per stabilire il primo.",
+    "no_match": "Nessun punteggio corrisponde a questi filtri.",
+    "where_pp": "Da dove vengono i pp",
+    "over_time": "Le tue partite nel tempo",
+    "runs_end": "Dove finiscono i tuoi tentativi",
+    "aim": "Mira",
+    "speed": "Velocità",
+    "reading": "Lettura",
+    "reading_library": "Lettura della libreria",
+    "flashlight": "Flashlight",
+    "difficulty": "Difficoltà",
+    "mostly_aim": "Soprattutto una mappa di mira.",
+    "mostly_aim_mods": "Soprattutto una mappa di mira con questi mod.",
+    "mostly_speed": "Soprattutto una mappa di velocità.",
+    "mostly_speed_mods": "Soprattutto una mappa di velocità con questi mod.",
+    "mostly_reading": "Soprattutto una mappa di lettura.",
+    "mostly_reading_mods": "Soprattutto una mappa di lettura con questi mod.",
+    "mostly_accuracy": "Soprattutto una mappa di precisione.",
+    "mostly_accuracy_mods": "Soprattutto una mappa di precisione con questi mod.",
+    "mostly_difficulty": "Soprattutto dalla difficoltà.",
+    "no_plays": "Ancora niente. Il tuo primo punteggio avvia il grafico.",
+    "no_runs": "Ancora niente di registrato.",
+    "runs_stopped": {
+      "one": "{n} tentativo finito prima.",
+      "other": "{n} tentativi finiti prima."
+    },
+    "most_often": "Più spesso intorno a {time}.",
+    "last_one": "ultima {ago}",
+    "best_of": "migliore {accuracy}",
+    "source": "Fonte",
+    "added": "Aggiunta",
+    "plays": "Le tue partite",
+    "collections": "Collezioni",
+    "simulate": "Simula un punteggio",
+    "tag_tip": "Cerca questo tag",
+    "sort": "Ordina",
+    "group": "Raggruppa",
+    "collection": "Collezione",
+    "turn": "{order} · clic per invertire",
+    "no_group_yet": "Scegli prima un gruppo",
+    "a_to_z": "Dalla A alla Z",
+    "z_to_a": "Dalla Z alla A",
+    "newest": "Prima le più recenti",
+    "oldest": "Prima le più vecchie",
+    "highest": "Prima le più alte",
+    "lowest": "Prima le più basse",
+    "shortest": "Prima le più corte",
+    "longest": "Prima le più lunghe",
+    "your_order": "Il tuo ordine",
+    "reversed_order": "Ordine invertito",
+    "date_added": "Data di aggiunta",
+    "title": "Titolo",
+    "artist": "Artista",
+    "mapper": "Mapper",
+    "max_pp": "PP max",
+    "farm": "Farmabilità",
+    "length": "Durata",
+    "last_played": "Ultima partita",
+    "none": "Nessuno",
+    "status": "Stato",
+    "played": "Giocate",
+    "unplayed": "Mai giocate",
+    "unknown": "Sconosciuto",
+    "favourites": "Preferiti",
+    "manage": "Gestisci le collezioni…",
+    "search": "Cerca…",
+    "clear_search": "Cancella la ricerca",
+    "star_rating": "Stelle",
+    "only_converted": "I mod dei tasti giocano solo beatmap convertite",
+    "advanced": "Avanzati",
+    "advanced_tip": "Altri filtri: pp, beatmap convertite",
+    "advanced_active": "Altri filtri · alcuni sono in uso",
+    "pp_groups": "Gruppi di pp",
+    "pp_calc": "Calcola i pp",
+    "pp_calc_tip": "Calcola i pp e le stelle mancanti per i tuoi mod. Se spento, conta solo ciò che è già noto.",
+    "show_converted": "Mostra le convertite",
+    "show_converted_tip": "beatmap di osu! convertite per osu!taiko, osu!catch e osu!mania",
+    "without_pp": "Nessun pp",
+    "origin_all": "Tutte",
+    "back": "Indietro",
+    "mods": "Mod",
+    "random": "A caso",
+    "queue": "Coda",
+    "options": "Opzioni",
+    "edit": "Modifica",
+    "mods_tip": "Mod · clic destro per toglierli tutti",
+    "random_tip": "A caso · clic destro per la precedente",
+    "collections_tip": "Le tue collezioni",
+    "edit_tip": "Modifica l’interfaccia",
+    "no_previous": "Nessuna beatmap a caso precedente",
+    "play": "Gioca",
+    "favourite": "Aggiungi ai preferiti",
+    "unfavourite": "Togli dai preferiti",
+    "edit_beatmap": "Modifica la beatmap",
+    "hide": "Nascondi questa difficoltà",
+    "keys_replays": "Tasti e replay",
+    "watch": "Guarda il replay",
+    "open_replay": "Apri un file di replay…",
+    "import": "Importa beatmap (.osz)…",
+    "local_ranked": "Classificata in locale",
+    "changes_both": "Effetti dei mod: prima e dopo",
+    "changes_difference": "Effetti dei mod: differenza",
+    "changes_colour": "Effetti dei mod: solo colore",
+    "no_beatmap": "Nessuna beatmap corrisponde",
+    "show_all": "Mostra tutte le beatmap"
+  },
+  "mods": {
+    "title": "Selezione dei mod",
+    "search": "Tab per cercare",
+    "customise": "Personalizza",
+    "customise_tip": "Impostazioni dei mod scelti",
+    "no_settings_tip": "Nessuno dei mod scelti ha impostazioni",
+    "presets": "Preset personali",
+    "reduction": "Riduzione della difficoltà",
+    "automation": "Automazione",
+    "increase": "Aumento della difficoltà",
+    "challenge": "Sfida",
+    "fail": "Condizioni di fallimento",
+    "training": "Allenamento",
+    "conversion": "Conversione",
+    "fun": "Divertimento",
+    "from": "da {name}",
+    "from_tip": "Questo mod viene da {name}",
+    "wip": "In lavorazione",
+    "replaces": "Sostituisce {mods}",
+    "with": "Con {name}",
+    "without": "Senza {name}",
+    "hint": "Passa su un mod per vedere cosa cambia. Clic per aggiungerlo.",
+    "remove": "Togli {name}",
+    "show_settings": "Mostra le impostazioni di {name}",
+    "has_no_settings": "{name} non ha impostazioni",
+    "close": "Chiudi",
+    "reset": "Ripristina",
+    "reset_mods": "Togli tutti i mod",
+    "done": "Fatto",
+    "stars": "Stelle",
+    "length": "Durata",
+    "pp_at": "PP al 98%",
+    "score": "Punteggio",
+    "local_pp": "PP locali",
+    "no_local_pp": "Nessun PP locale",
+    "counts": "Conta per i tuoi PP locali",
+    "because": "A causa di {mods}",
+    "unranked_map": "Questa beatmap non è classificata",
+    "add_preset": "Aggiungi preset",
+    "pick_first": "Prima scegli dei mod",
+    "already": "Questa selezione è già un preset",
+    "add_tip": "Salva i mod scelti e le loro impostazioni",
+    "preset_name": "Nome del preset",
+    "save": "Salva",
+    "use": "Usa",
+    "rename": "Rinomina",
+    "use_current": "Usa i mod attuali",
+    "delete": "Elimina",
+    "delete_named": "Elimina “{name}”",
+    "keep": "Conservalo",
+    "added": "Preset “{name}” aggiunto",
+    "replaced": "“{name}” ora ha i mod scelti",
+    "renamed": "Preset rinominato in “{name}”",
+    "deleted": "Preset “{name}” eliminato",
+    "name_taken": "Un altro preset ha già questo nome",
+    "seed": "Seme",
+    "reset_mod": "Ripristina le impostazioni abituali di {name}",
+    "go_to": "Vai a {name}",
+    "new_seed": "Nuovo",
+    "no_mod": "Nessun mod corrisponde a questa ricerca",
+    "key_mods": "I mod dei tasti e Dual Stages giocano solo beatmap convertite",
+    "keys": "Gioca con {n} tasti.",
+    "one_key": "Gioca con un tasto.",
+    "about": {
+      "ez": "Cerchi più grandi, meno perdita di HP, meno precisione richiesta, e vite extra!",
+      "ez_taiko": "Il ritmo è più lento, e serve meno precisione!",
+      "ez_catch": "Frutti più grandi, meno perdita di HP, meno precisione richiesta, e vite extra!",
+      "ez_mania": "Meno perdita di HP, meno precisione richiesta, e vite extra!",
+      "hd_taiko": "Le note svaniscono prima che tu le colpisca!",
+      "hd_catch": "Gioca con frutti che svaniscono.",
+      "hd_mania": "I tasti svaniscono prima che tu li colpisca!",
+      "mr_catch": "I frutti sono capovolti in orizzontale.",
+      "mr_mania": "Le note sono capovolte in orizzontale.",
+      "hst": "Sfoltisce gli stream lunghi.",
+      "nf": "Non puoi fallire, qualunque cosa accada.",
+      "ht": "Meno sprint...",
+      "dc": "Uooooooh...",
+      "at": "Guarda una partita automatica perfetta per tutta la canzone.",
+      "cn": "Guarda il video senza distrazioni.",
+      "rx": "Non serve cliccare. Dai una pausa alle tue dita.",
+      "ap": "Il cursore si muove da solo - tu segui il ritmo.",
+      "so": "Gli spinner si completano da soli.",
+      "hr": "Tutto è appena diventato un po’ più difficile...",
+      "dt": "Zuuuuuuuuum...",
+      "nc": "Uguuuuuuuu...",
+      "hd": "Gioca senza cerchi di avvicinamento e con cerchi e slider che svaniscono.",
+      "tc": "Affidati ai cerchi di avvicinamento...",
+      "fl": "Area visibile ridotta.",
+      "bl": "Gioca con le tapparelle sullo schermo.",
+      "nl": "Trasforma gli slider in cerchi.",
+      "hfr": "Dimezza la velocità di avvicinamento.",
+      "dfk": "Scatta nella direzione della freccia.",
+      "dcy": "Evita i cerchi finti.",
+      "rsl": "Inverte gli slider senza ripetizioni.",
+      "sd": "Un errore e hai finito.",
+      "pf": "SS o niente.",
+      "ac": "Fallisci se la precisione scende troppo!",
+      "mc": "Fallisci se superi il limite di errori.",
+      "st": "Una volta iniziato uno slider, seguilo con precisione o sarà un errore.",
+      "tp": "Allenati a tenere il ritmo della canzone.",
+      "al": "Non usare lo stesso tasto due volte di fila!",
+      "sg": "Puoi usare un solo tasto!",
+      "me": "Un metronomo segue i BPM della beatmap, con un accento più acuto sul primo tempo.",
+      "mu": "Senti ancora il ritmo senza musica?",
+      "da": "Cambia le impostazioni di difficoltà della beatmap.",
+      "cl": "Ti senti nostalgico?",
+      "cg": "Genera cerchi disposti a quadrato.",
+      "rdv2": "Non annoia mai!",
+      "rd": "Non annoia mai!",
+      "sa": "Regola la distanza tra gli oggetti a piacere.",
+      "sot": "La distanza cresce o si riduce col tempo.",
+      "mr": "Capovolgi gli oggetti sugli assi scelti.",
+      "hs": "I suoni seguono le tue dita, non le note. Pesta pure.",
+      "tr": "Tutto ruota. TUTTO.",
+      "wg": "Non stanno proprio fermi...",
+      "si": "I cerchi arrivano girando. Senza cerchi di avvicinamento.",
+      "gr": "Colpiscili quando hanno la dimensione giusta!",
+      "df": "Colpiscili quando hanno la dimensione giusta!",
+      "br": "Tutto il campo è su una ruota!",
+      "ad": "Non fidarti mai dei cerchi di avvicinamento...",
+      "ns": "Dov’è il cursore?",
+      "mg": "Non serve inseguire i cerchi. Il tuo cursore è una calamita!",
+      "rp": "Gli oggetti scappano!",
+      "fr": "Imprimi le note nella memoria.",
+      "bu": "Non farti distrarre dai loro scoppi!",
+      "sy": "Colora gli oggetti in base al ritmo.",
+      "dp": "3D. Quasi.",
+      "bm": "Il cursore sboccia in... un cursore più grande!",
+      "fi": "I tasti spuntano dal nulla!",
+      "sw": "I don diventano kat, i kat diventano don",
+      "ds": "Il doppio dei campi, il doppio del divertimento!"
+    },
+    "set": {
+      "speed": "Velocità",
+      "only_fade": "Svaniscono solo i cerchi di avvicinamento",
+      "follow_delay": "Ritardo di inseguimento",
+      "light_size": "Dimensione della torcia",
+      "combo_size": "Cambia dimensione con la combo",
+      "metronome": "Tic del metronomo",
+      "divisor": "Divisore del tempo",
+      "square": "Lato del quadrato",
+      "break_shift": "Sposta dopo una pausa",
+      "breaks": "Includi le pause",
+      "run": "Cerchi per serie",
+      "break_length": "Durata della pausa in cerchi",
+      "full_map": "Mappa intera",
+      "skip": "Salta i primi cerchi",
+      "circle_count": "Numero di cerchi, 0 senza limite",
+      "growing": "Serie sempre più lunghe",
+      "kicksliders": "Riempi le pause con slider",
+      "angles": "Nettezza degli angoli",
+      "axes": "Assi capovolti",
+      "horizontal": "Orizzontale",
+      "vertical": "Verticale",
+      "both_axes": "Entrambi",
+      "stream_length": "Stream più corto, 0 per automatico",
+      "to_convert": "Slider da convertire",
+      "all_sliders": "Tutti",
+      "short": "Corti",
+      "long": "Lunghi",
+      "repeats": "Ripetizioni",
+      "replace": "Sostituisci con",
+      "streams": "Stream",
+      "head": "Solo la testa",
+      "head_tail": "Testa e coda",
+      "short_limit": "Limite per slider corti",
+      "slow_streams": "Rallenta gli stream lunghi",
+      "slow_fast": "Rallenta le parti veloci",
+      "spacing": "Distanza tra gli oggetti",
+      "longest_jump": "Salto più lungo, 0 senza limite",
+      "first_spacing": "Distanza iniziale",
+      "last_spacing": "Distanza finale",
+      "jump_spacing": "Distanza dei salti",
+      "stream_spacing": "Distanza degli stream",
+      "stacks": "Togli le pile",
+      "jump_angles": "Nettezza degli angoli dei salti",
+      "stream_angles": "Nettezza degli angoli degli stream",
+      "first_size": "Dimensione iniziale",
+      "max_misses": "Errori massimi",
+      "min_accuracy": "Precisione minima",
+      "current_accuracy": "Usa la precisione attuale",
+      "by_parts": "Giudica gli slider per parti colpite",
+      "note_lock": "Notelock classico",
+      "tail_sample": "Riproduci sempre il suono finale degli slider",
+      "early_fade": "Fai svanire prima i cerchi",
+      "samples": "Set di suoni",
+      "map_samples": "Come la mappa",
+      "normal": "Normale",
+      "soft": "Morbido",
+      "drum": "Batteria",
+      "note_samples": "Conserva i suoni delle note",
+      "linear": "Linearizzazione",
+      "roll": "Velocità di rotazione",
+      "direction": "Direzione",
+      "clockwise": "Orario",
+      "counterclockwise": "Antiorario",
+      "tempo": "Scala del tempo",
+      "start_muted": "Inizia in silenzio",
+      "with_metronome": "Attiva il metronomo",
+      "final_volume": "Volume finale alla combo",
+      "mute_hits": "Silenzia i suoni dei colpi",
+      "style": "Stile",
+      "linear_style": "Lineare",
+      "gravity": "Gravità",
+      "in_out": "Entrata e uscita {n}",
+      "accelerate": "Accelera {n}",
+      "decelerate": "Decelera {n}",
+      "strength": "Forza",
+      "max_size_combo": "Dimensione massima alla combo",
+      "last_size": "Dimensione finale",
+      "depth": "Profondità massima",
+      "approach": "Mostra i cerchi di avvicinamento",
+      "interval": "Intervallo minimo in tempi",
+      "note_spacing": "Distanza minima tra le note in tempi",
+      "colour": "Colore",
+      "greyscale": "Scala di grigi",
+      "decoy_number": "Numero dell’esca, -1 per una croce",
+      "hidden_combo": "Nascosto alla combo"
+    }
+  },
+  "set": {
+    "title": "Impostazioni",
+    "search": "Scrivi per cercare",
+    "back": "Indietro",
+    "cancel": "Annulla",
+    "only_with": "Usato solo con “{name}”",
+    "reset_part": "Ripristina questa parte",
+    "open_workshop": "Apri nel Lab interfaccia",
+    "nothing": "Nessuna impostazione corrisponde a “{text}”.",
+    "everywhere": "Cerca in tutta l’app",
+    "all_usual": "Tutto è ai valori predefiniti.",
+    "changed": {
+      "one": "{n} cambiata",
+      "other": "{n} cambiate"
+    },
+    "changed_tip": "Mostra solo ciò che è diverso dai predefiniti",
+    "reset_all": "Ripristinale tutte",
+    "reset_sure": "Ripristina",
+    "from_menu": "Alcune impostazioni si aprono solo dal menu o da Song Select.",
+    "group": {
+      "you": "Tu",
+      "game": "Gioco",
+      "look": "Aspetto e suono",
+      "system": "Sistema"
+    },
+    "cat": {
+      "general": {
+        "name": "Generale"
+      },
+      "library": {
+        "name": "Libreria"
+      },
+      "profiles": {
+        "name": "Punteggi e pp"
+      },
+      "twitch": {
+        "name": "Twitch"
+      },
+      "input": {
+        "name": "Comandi"
+      },
+      "gameplay": {
+        "name": "Partita"
+      },
+      "modes": {
+        "name": "Modalità di gioco"
+      },
+      "appearance": {
+        "name": "Aspetto"
+      },
+      "screens": {
+        "name": "Schermate"
+      },
+      "audio": {
+        "name": "Audio"
+      },
+      "graphics": {
+        "name": "Grafica"
+      },
+      "maintenance": {
+        "name": "Manutenzione"
+      },
+      "debug": {
+        "name": "Debug"
+      }
+    },
+    "part": {
+      "quick": {
+        "name": "Azioni rapide"
+      },
+      "language": {
+        "name": "Lingua"
+      },
+      "folders": {
+        "name": "Cartelle dei dati"
+      },
+      "downloads": {
+        "name": "Download"
+      },
+      "switching": {
+        "name": "Cambio automatico"
+      },
+      "pp": {
+        "name": "Statistiche e PP"
+      },
+      "recordings": {
+        "name": "Replay"
+      },
+      "danger_data": {
+        "name": "Zona pericolosa"
+      },
+      "connection": {
+        "name": "Connessione"
+      },
+      "requests": {
+        "name": "Richieste"
+      },
+      "moderation": {
+        "name": "Moderazione"
+      },
+      "keys": {
+        "name": "Tasti"
+      },
+      "debounce": {
+        "name": "Rimbalzo dei tasti"
+      },
+      "mouse": {
+        "name": "Mouse"
+      },
+      "tablet": {
+        "name": "Tavoletta"
+      },
+      "background": {
+        "name": "Sfondo"
+      },
+      "beatmap": {
+        "name": "Beatmap"
+      },
+      "hitsounds": {
+        "name": "Suoni dei colpi"
+      },
+      "cursor": {
+        "name": "Cursore"
+      },
+      "pauses": {
+        "name": "Pausa e ritentativo"
+      },
+      "osu": {
+        "name": "osu!"
+      },
+      "taiko": {
+        "name": "osu!taiko"
+      },
+      "mania": {
+        "name": "osu!mania"
+      },
+      "workshops": {
+        "name": "Laboratori"
+      },
+      "skin": {
+        "name": "Skin"
+      },
+      "interface": {
+        "name": "Interfaccia"
+      },
+      "reading": {
+        "name": "Lettura"
+      },
+      "motion": {
+        "name": "Movimento"
+      },
+      "menus": {
+        "name": "Menu"
+      },
+      "select": {
+        "name": "Song Select"
+      },
+      "mods": {
+        "name": "Selezione dei mod"
+      },
+      "playing": {
+        "name": "HUD di gioco"
+      },
+      "before": {
+        "name": "Prima di una partita"
+      },
+      "lists": {
+        "name": "Libreria e collezioni"
+      },
+      "profile_page": {
+        "name": "Profilo"
+      },
+      "during": {
+        "name": "Durante una partita"
+      },
+      "after": {
+        "name": "Risultati"
+      },
+      "replays": {
+        "name": "Replay"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "devices": {
+        "name": "Dispositivi audio"
+      },
+      "offset": {
+        "name": "Offset"
+      },
+      "display": {
+        "name": "Schermo"
+      },
+      "frame": {
+        "name": "Cornice dell’interfaccia"
+      },
+      "playfield": {
+        "name": "Campo di gioco"
+      },
+      "renderer": {
+        "name": "Motore grafico"
+      },
+      "maxpp": {
+        "name": "PP max"
+      },
+      "data": {
+        "name": "Dati locali"
+      },
+      "presets": {
+        "name": "Preset di mod"
+      },
+      "miss": {
+        "name": "Suono d’errore"
+      },
+      "profiler": {
+        "name": "Analisi dei fotogrammi"
+      },
+      "benchmark": {
+        "name": "Test dei motori grafici"
+      },
+      "later": {
+        "name": "In arrivo"
+      }
+    },
+    "setup": {
+      "go": "Avvia la configurazione guidata"
+    },
+    "diagnostics": {
+      "note": "Un rapporto locale: motore grafico, dimensione della libreria, limite FPS. Nessun nome di file, nessun account.",
+      "go": "Esporta la diagnostica"
+    },
+    "language": {
+      "name": "Lingua",
+      "note": "Le schermate più vecchie restano in inglese per ora."
+    },
+    "clock": {
+      "name": "Orologio a 24 ore"
+    },
+    "auto_updates": {
+      "name": "Cerca aggiornamenti automaticamente",
+      "note": "Scarica aggiornamenti firmati da GitHub nel menu principale. Scegli tu quando riavviare."
+    },
+    "check_updates": {
+      "go": "Cerca aggiornamenti"
+    },
+    "source": {
+      "note": "Collega osu!lazer, o tieni una libreria tua.",
+      "go": "Gestisci l’origine dei dati"
+    },
+    "folder": {
+      "go": "Apri la cartella di Ritsu"
+    },
+    "extracted": {
+      "title": "Scegli una cartella con file .osu estratti",
+      "go": "Apri beatmap estratte"
+    },
+    "import": {
+      "note": "Puoi anche trascinare i file nella finestra.",
+      "kind": "Beatmap, skin e replay",
+      "go": "Importa file"
+    },
+    "catalogue": {
+      "name": "Catalogo delle beatmap",
+      "note": "Auto prova prima Torii, poi Hinai.",
+      "auto": "Auto",
+      "torii": "Torii",
+      "hinai": "Hinai"
+    },
+    "video": {
+      "name": "Includi il video se disponibile",
+      "note": "I video vengono conservati, ma non ancora riprodotti."
+    },
+    "explicit": {
+      "name": "Mostra contenuti espliciti nei risultati"
+    },
+    "switching": {
+      "name": "Cambia profilo all’inizio di una mappa",
+      "note": "Vale la prima regola che corrisponde. Entrambi i profili devono avere la difficoltà."
+    },
+    "request_notices": {
+      "name": "Avvisa quando arriva una richiesta",
+      "note": "Un avviso nell’angolo, dopo la partita se stai giocando."
+    },
+    "notify": {
+      "name": "Avvisami quando cambia"
+    },
+    "rules": {
+      "remove": "Togli questa regola",
+      "up": "Sposta su",
+      "gone": "Non disponibile",
+      "none": "Senza mod",
+      "exact": "Esattamente questi mod",
+      "add": "Aggiungi una regola",
+      "alone": "Crea un altro profilo per aggiungere una regola"
+    },
+    "playtime": {
+      "name": "Cosa conta come tempo di gioco",
+      "note": "Senza le pause, solo il tempo giocato.",
+      "map": "Mappa intera",
+      "drain": "Senza le pause"
+    },
+    "gray": {
+      "name": "Punteggi senza PP in grigio"
+    },
+    "hit_accuracy": {
+      "name": "Mostra la precisione totale dei colpi"
+    },
+    "import_replays": {
+      "note": "Solo replay di Ritsu. Quelli che hai restano.",
+      "title": "Scegli una cartella di replay di Ritsu",
+      "go": "Importa replay da una cartella"
+    },
+    "top_replays": {
+      "go": "Esporta i 50 migliori"
+    },
+    "all_replays": {
+      "note": "In una nuova cartella di questo profilo.",
+      "go": "Esporta tutti i replay"
+    },
+    "twitch": {
+      "name": "Leggi le richieste dalla chat Twitch",
+      "note": "Anonimo e in sola lettura."
+    },
+    "channel": {
+      "name": "Canale",
+      "hint": "Nome o link twitch.tv"
+    },
+    "twitch_state": {
+      "channel": "Scrivi un canale per connetterti.",
+      "wrong": "Questo nome di canale non è valido.",
+      "waiting": {
+        "one": "{n} richiesta in attesa",
+        "other": "{n} richieste in attesa"
+      }
+    },
+    "requests": {
+      "name": "Accetta nuove richieste",
+      "note": "Aspettano nella coda di gioco (Tab)."
+    },
+    "request_limit": {
+      "name": "Richieste insieme"
+    },
+    "viewer_limit": {
+      "name": "Richieste per spettatore"
+    },
+    "min_stars": {
+      "name": "Stelle minime"
+    },
+    "max_stars": {
+      "name": "Stelle massime",
+      "none": "Nessun limite"
+    },
+    "blocked": {
+      "name": "Spettatori bloccati",
+      "note": "Spariscono anche le loro richieste in attesa.",
+      "hint": "Nomi, separati da una virgola o uno spazio"
+    },
+    "keys": {
+      "go": "Configura",
+      "title": "Configurazione dei tasti",
+      "hint": "Clic su un tasto, poi premi quello nuovo. Esc annulla.",
+      "search": "Cerca una scorciatoia o un tasto",
+      "press": "Premi un tasto…",
+      "none": "Nessun tasto corrisponde a “{text}”.",
+      "used": "{key} è già usato da “{name}”.",
+      "keep": "Lascialo com’era",
+      "swap": "Scambia i due",
+      "columns": "Colonne",
+      "column": "Colonna {n}",
+      "hit": "Colpo {n}",
+      "hits": "Colpi",
+      "moves": "Movimenti",
+      "layout": "Disposizione",
+      "global": "Globale",
+      "gameplay": "Partita",
+      "select": "Song Select",
+      "workshop": "Lab skin",
+      "general": "Ovunque",
+      "menu": "Menu principale",
+      "playing": "Durante la partita",
+      "launch": "Prima di giocare",
+      "pause": "Menu di pausa",
+      "replay": "Replay",
+      "left_rim": "Bordo sinistro",
+      "left_centre": "Centro sinistro",
+      "right_centre": "Centro destro",
+      "right_rim": "Bordo destro",
+      "left": "Sinistra",
+      "right": "Destra",
+      "dash": "Dash",
+      "other_left": "Sinistra, secondo tasto",
+      "other_right": "Destra, secondo tasto",
+      "other_dash": "Dash, secondo tasto",
+      "reserved": "Questo tasto è riservato qui.",
+      "gameplay_command": "Una scorciatoia di gioco ha già questo tasto.",
+      "for_back": "Riservato a Indietro o per chiudere la finestra.",
+      "for_speed": "Maiusc qui cambia la velocità del replay.",
+      "for_steps": "Maiusc qui fa passi più grandi.",
+      "for_hits": "Un colpo ha già questo tasto."
+    },
+    "debounce": {
+      "name": "Filtra le doppie pressioni",
+      "note": "Per tasti che registrano due volte, o un rapid trigger troppo basso."
+    },
+    "threshold": {
+      "name": "Soglia"
+    },
+    "sensitivity": {
+      "name": "Sensibilità"
+    },
+    "confine": {
+      "name": "Tieni il cursore nella finestra",
+      "never": "Mai",
+      "playing": "In partita",
+      "always": "Sempre"
+    },
+    "clicks": {
+      "name": "Gioca con i pulsanti del mouse"
+    },
+    "wheel": {
+      "name": "La rotella non cambia il volume in partita",
+      "note": "Alt e la rotella funzionano ancora."
+    },
+    "tablet": {
+      "name": "Usa l’area della penna",
+      "note": "Windows Ink, durante la partita."
+    },
+    "tablet_state": {
+      "windows": "L’area della penna richiede Windows Ink.",
+      "pressure": "Penna rilevata · pressione {n}%",
+      "contact": "Penna rilevata · senza pressione, il contatto fa clic",
+      "none": "Ancora nessuna penna. Muovila sopra questa finestra."
+    },
+    "tablet_width": {
+      "name": "Larghezza",
+      "note": "Dell’area che Windows dà alla penna."
+    },
+    "tablet_height": {
+      "name": "Altezza"
+    },
+    "tablet_ratio": {
+      "name": "Blocca le proporzioni"
+    },
+    "tablet_x": {
+      "name": "Posizione orizzontale"
+    },
+    "tablet_y": {
+      "name": "Posizione verticale"
+    },
+    "tablet_rotation": {
+      "name": "Rotazione"
+    },
+    "tablet_preset": {
+      "full": "Tutta l’area",
+      "game": "Come il gioco"
+    },
+    "tablet_taps": {
+      "name": "Ignora i tocchi della penna in partita"
+    },
+    "tablet_pressure": {
+      "name": "Pressione della punta per un clic"
+    },
+    "dim": {
+      "name": "Scurisci lo sfondo"
+    },
+    "blur": {
+      "name": "Sfoca lo sfondo"
+    },
+    "lighten": {
+      "name": "Schiarisci durante le pause"
+    },
+    "red": {
+      "name": "Diventa rosso con poca salute"
+    },
+    "colours": {
+      "name": "Colori della beatmap"
+    },
+    "normalisation": {
+      "name": "Uniforma i colori delle combo"
+    },
+    "lighting": {
+      "name": "Lampo al colpo"
+    },
+    "map_hitsounds": {
+      "name": "Suoni dei colpi della beatmap"
+    },
+    "ticks": {
+      "name": "Suoni dei tic degli slider"
+    },
+    "separation": {
+      "name": "Separazione stereo"
+    },
+    "first_break": {
+      "name": "Riproduci sempre la prima rottura di combo"
+    },
+    "constant": {
+      "name": "Volume dei colpi costante"
+    },
+    "cursor_size": {
+      "name": "Dimensione del cursore"
+    },
+    "cursor_auto": {
+      "name": "Segue la dimensione dei cerchi"
+    },
+    "hold_pause": {
+      "name": "Tieni premuto per la pausa"
+    },
+    "pause_penalty": {
+      "name": "Le pause abbassano i pp",
+      "note": "Ogni pausa toglie il 7% dei pp mostrati nel menu di pausa e nei risultati. Il tuo profilo non cambia."
+    },
+    "confirm": {
+      "name": "Conferma sui tentativi lunghi",
+      "note": "Prima di riprovare o uscire."
+    },
+    "skip": {
+      "name": "Salta le pause",
+      "note": "Il punteggio non cambia."
+    },
+    "skip_once": {
+      "name": "Con una sola pressione"
+    },
+    "skip_end": {
+      "name": "Dritto alla fine",
+      "note": "Senza tempo per prepararsi."
+    },
+    "snake_in": {
+      "name": "Slider che crescono"
+    },
+    "snake_out": {
+      "name": "Slider che si accorciano"
+    },
+    "animations": {
+      "name": "Animazioni dei colpi"
+    },
+    "trail": {
+      "name": "Scia del cursore"
+    },
+    "ripples": {
+      "name": "Onde del cursore"
+    },
+    "border": {
+      "name": "Bordo del campo di gioco"
+    },
+    "taiko_animations": {
+      "name": "Animazioni dei colpi Taiko"
+    },
+    "taiko_rate": {
+      "name": "Segui la velocità della mappa"
+    },
+    "mania_speed": {
+      "name": "Velocità di scorrimento"
+    },
+    "mania_direction": {
+      "name": "Le note vanno",
+      "down": "Giù",
+      "up": "Su"
+    },
+    "mania_colours": {
+      "name": "Colora le note in base al ritmo"
+    },
+    "workshops": {
+      "skin": "Lab skin",
+      "skin_note": "Cerchi, cursore, suoni",
+      "skin_map": "Prima seleziona una beatmap",
+      "skin_menu": "Solo dal menu o da Song Select",
+      "interface": "Lab interfaccia",
+      "interface_note": "Song Select, mod, risultati"
+    },
+    "skin": {
+      "name": "Skin attuale",
+      "argon": "Argon",
+      "search": "Cerca una skin",
+      "none": "Nessuna skin ha questo nome."
+    },
+    "skin_step": {
+      "back": "Skin precedente",
+      "next": "Skin successiva"
+    },
+    "skin_pinned": {
+      "name": "Scorri solo le skin fissate"
+    },
+    "skin_import": {
+      "file": "Importa un file .osk",
+      "folder": "Importa una cartella"
+    },
+    "skin_stable": {
+      "note": "Le elenca qui. I file restano dove sono.",
+      "go": "Aggiungi le mie skin di osu!stable"
+    },
+    "skin_pin": {
+      "go": "Fissa questa skin",
+      "export": "Esporta"
+    },
+    "skin_unpin": {
+      "go": "Non fissare più questa skin",
+      "export": "Esporta"
+    },
+    "skin_name": {
+      "name": "Nome in Ritsu",
+      "hint": "Nome della skin",
+      "go": "Rinomina"
+    },
+    "skin_remove": {
+      "name": "Togli questa skin",
+      "note": "Solo da questo profilo. I file restano.",
+      "go": "Togli",
+      "yes": "Togli la skin",
+      "question": "Togliere “{name}” da questo profilo? I file restano."
+    },
+    "numbers": {
+      "name": "Mostra i numeri dei cerchi"
+    },
+    "interface": {
+      "name": "Set di interfaccia",
+      "note": "Usato in ogni schermata."
+    },
+    "larger_text": {
+      "name": "Testi piccoli più grandi",
+      "note": "In ogni schermata. I titoli non cambiano."
+    },
+    "clearer_text": {
+      "name": "Testi grigi più chiari",
+      "note": "I dettagli si leggono meglio su sfondo scuro."
+    },
+    "reduce": {
+      "name": "Riduci le animazioni"
+    },
+    "play_parallax": {
+      "name": "Parallasse in partita",
+      "note": "Lo sfondo di una partita si muove un po’ in senso opposto al cursore."
+    },
+    "parallax": {
+      "name": "Lo sfondo segue il cursore"
+    },
+    "menu_buttons": {
+      "name": "Pulsanti del menu principale",
+      "side": "Affiancati",
+      "stacked": "Impilati"
+    },
+    "toolbar": {
+      "name": "Nascondi da sola la barra superiore"
+    },
+    "exit_hold": {
+      "name": "Tieni Esc per uscire",
+      "ask": "Chiedi sempre"
+    },
+    "tips": {
+      "name": "Consigli del menu"
+    },
+    "menu_motion": {
+      "name": "Sfondo animato"
+    },
+    "guides": {
+      "name": "Mostra una guida su ogni nuova schermata",
+      "note": "Il pulsante ? la mostra di nuovo in ogni momento."
+    },
+    "guide_style": {
+      "name": "Stile della guida",
+      "steps": "Passo dopo passo",
+      "all": "Tutto insieme",
+      "try": "Prova tu"
+    },
+    "guides_again": {
+      "name": "Guide",
+      "go": "Mostrale di nuovo tutte"
+    },
+    "panels": {
+      "name": "Pannelli delle beatmap",
+      "slanted": "Inclinati",
+      "classic": "Classici"
+    },
+    "stats": {
+      "name": "Dati della beatmap",
+      "swap": "Si alternano",
+      "keep": "Sopra",
+      "open": "Aperti"
+    },
+    "changes": {
+      "name": "Effetti dei mod",
+      "both": "Prima e dopo",
+      "difference": "Differenza",
+      "colour": "Colore"
+    },
+    "best": {
+      "name": "Il tuo migliore",
+      "follow": "Come l’ordine",
+      "accuracy": "Precisione",
+      "pp": "PP",
+      "score": "Punteggio"
+    },
+    "titles": {
+      "name": "Titoli dell’ordine",
+      "colour": "Colore",
+      "panel": "Pannello",
+      "border": "Bordo"
+    },
+    "random": {
+      "name": "Il caso sceglie",
+      "difficulty": "Una difficoltà",
+      "set": "Una beatmap"
+    },
+    "converted": {
+      "name": "Mostra le beatmap convertite"
+    },
+    "expand": {
+      "name": "Apri tutti i gruppi"
+    },
+    "select_blur": {
+      "name": "Sfocatura in Song Select"
+    },
+    "mod_list": {
+      "name": "Lista dei mod",
+      "detailed": "Dettagliata",
+      "compact": "Compatta",
+      "tiles": "Riquadri"
+    },
+    "mod_badges": {
+      "name": "Simboli dei mod",
+      "both": "Icona e testo",
+      "icon": "Icona",
+      "text": "Testo"
+    },
+    "mod_keys": {
+      "name": "Tasti dei mod",
+      "classic": "Classici",
+      "sequential": "In ordine"
+    },
+    "mod_search": {
+      "name": "Cerca appena si apre"
+    },
+    "list_rows": {
+      "name": "Lista delle beatmap",
+      "comfortable": "Comoda",
+      "compact": "Compatta",
+      "cards": "Schede"
+    },
+    "list_spread": {
+      "name": "Difficoltà di una beatmap",
+      "marks": "Un segno ciascuna",
+      "range": "Intervallo di stelle"
+    },
+    "list_grouped": {
+      "name": "Difficoltà di una collezione",
+      "single": "Una riga ciascuna",
+      "set": "Sotto la loro beatmap"
+    },
+    "list_details": {
+      "name": "Dettagli della beatmap",
+      "side": "A destra",
+      "under": "Sotto la riga"
+    },
+    "list_catalogue": {
+      "name": "Catalogo online",
+      "cards": "Schede",
+      "list": "Lista"
+    },
+    "profile_layout": {
+      "name": "Pagina del profilo",
+      "page": "Pagina",
+      "progress": "Progressi",
+      "card": "Scheda",
+      "journal": "Diario"
+    },
+    "profile_first": {
+      "name": "Primo numero",
+      "rank": "Posizione stimata",
+      "pp": "pp"
+    },
+    "profile_showcase": {
+      "name": "Medaglie accanto al nome",
+      "highest": "Più alte",
+      "closest": "Quasi raggiunte",
+      "hidden": "Nascoste"
+    },
+    "profile_grades": {
+      "name": "Voti",
+      "badges": "Medaglie",
+      "bars": "Barre"
+    },
+    "profile_rows": {
+      "name": "Punteggi del profilo",
+      "detailed": "Dettagliati",
+      "compact": "Compatti"
+    },
+    "profile_coloured": {
+      "name": "Usa il colore del profilo sulla sua pagina"
+    },
+    "profile_scores": {
+      "name": "Mostra i punteggi",
+      "note": "Trascina i nomi sulla pagina per cambiarne l’ordine."
+    },
+    "profile_mastery": {
+      "name": "Mostra la padronanza dei mod"
+    },
+    "profile_history": {
+      "name": "Mostra la cronologia"
+    },
+    "profile_changes": {
+      "name": "Mostra cosa è cambiato"
+    },
+    "profile_goals": {
+      "name": "Mostra gli obiettivi vicini"
+    },
+    "profile_ranking": {
+      "name": "Mostra la classifica"
+    },
+    "mod_effects": {
+      "name": "Mostra gli effetti dei mod"
+    },
+    "hud": {
+      "name": "Mostra l’HUD"
+    },
+    "hud_layout": {
+      "name": "Disposizione dell’HUD",
+      "lazer": "Lazer",
+      "centred": "Centrata",
+      "focus": "Focus",
+      "stable": "Stable"
+    },
+    "skin_hud": {
+      "name": "Usa i contatori della skin",
+      "note": "Al posto della disposizione qui sotto, con una skin."
+    },
+    "hud_rests": {
+      "name": "Nascondi l’HUD finché ci sono note",
+      "note": "Torna nelle pause, in pausa e tenendo Ctrl."
+    },
+    "hud_score": {
+      "name": "Punteggio"
+    },
+    "hud_accuracy": {
+      "name": "Precisione"
+    },
+    "hud_combo": {
+      "name": "Combo"
+    },
+    "hud_health": {
+      "name": "Salute"
+    },
+    "hud_progression": {
+      "name": "Progressi"
+    },
+    "hud_timing": {
+      "name": "Barra del tempismo"
+    },
+    "hud_mods": {
+      "name": "Mod"
+    },
+    "hud_pp": {
+      "name": "PP"
+    },
+    "hud_pp_table": {
+      "name": "PP per precisione"
+    },
+    "hud_grade": {
+      "name": "Voto"
+    },
+    "hud_ur": {
+      "name": "Unstable rate"
+    },
+    "hud_judgements": {
+      "name": "Giudizi"
+    },
+    "hud_stars": {
+      "name": "Stelle finora"
+    },
+    "hud_bpm": {
+      "name": "BPM"
+    },
+    "hud_clicks": {
+      "name": "Clic al secondo"
+    },
+    "hud_progress": {
+      "name": "Progresso circolare sopra la skin"
+    },
+    "hud_keys": {
+      "name": "Mostra sempre i tasti"
+    },
+    "before": {
+      "name": "Sotto la beatmap",
+      "note": "Cosa mostra la schermata di avvio della beatmap.",
+      "score": "Miglior score",
+      "graph": "Difficoltà",
+      "both": "Entrambi",
+      "nothing": "Niente"
+    },
+    "quick_edge": {
+      "name": "Apri le impostazioni rapide dal bordo",
+      "note": "Aspettano che il puntatore raggiunga il lato destro della finestra."
+    },
+    "start_key": {
+      "name": "Aspetta un tasto prima di iniziare"
+    },
+    "board": {
+      "name": "Classifica in partita",
+      "note": "Tab la mostra o la nasconde mentre giochi.",
+      "compact": "Compatta",
+      "full": "Completa",
+      "hidden": "Nascosta"
+    },
+    "pace": {
+      "name": "Distanza dal tuo migliore",
+      "breaks": "Nelle pause",
+      "always": "Sempre",
+      "never": "Mai"
+    },
+    "break_details": {
+      "name": "Dettagli nelle pause"
+    },
+    "pause_details": {
+      "name": "Dettagli nel menu di pausa"
+    },
+    "resume": {
+      "name": "Dopo una pausa",
+      "cursor": "Riposiziona il cursore",
+      "countdown": "Conto alla rovescia"
+    },
+    "against": {
+      "name": "Confronta con",
+      "best": "Il tuo migliore",
+      "last": "Ultimo tentativo"
+    },
+    "results_layout": {
+      "name": "Disposizione dei risultati",
+      "note": "Dove sta tutto. Ogni parte si può comunque spostare.",
+      "modern": "Ritsu",
+      "lazer": "Lazer",
+      "stable": "Stable"
+    },
+    "loading": {
+      "name": "Beatmap durante il caricamento",
+      "cover": "Copertina grande",
+      "logo": "Sotto il logo",
+      "corner": "In basso a sinistra"
+    },
+    "under": {
+      "name": "Sotto il punteggio",
+      "timeline": "Errori",
+      "timing": "Tempismo",
+      "nothing": "Niente"
+    },
+    "next_up": {
+      "name": "Proponi la prossima beatmap della coda"
+    },
+    "replay_settings": {
+      "name": "Mostra le impostazioni del replay"
+    },
+    "master": {
+      "name": "Generale"
+    },
+    "inactive": {
+      "name": "Generale, finestra in secondo piano"
+    },
+    "music": {
+      "name": "Musica"
+    },
+    "preview": {
+      "name": "Anteprima della canzone"
+    },
+    "effects": {
+      "name": "Effetti"
+    },
+    "hitsound": {
+      "name": "Suoni dei colpi"
+    },
+    "output": {
+      "name": "Dispositivo di uscita",
+      "system": "Predefinito di sistema",
+      "gone": "{name} (non disponibile)"
+    },
+    "refresh": {
+      "go": "Aggiorna i dispositivi"
+    },
+    "output_state": {
+      "error": "Impossibile elencare le uscite. {error}",
+      "empty": "Nessuna uscita trovata.",
+      "gone": "Ritsu usa quella di sistema finché non torna."
+    },
+    "buffer": {
+      "name": "Buffer di uscita",
+      "note": "Più piccolo è più veloce. Aumentalo se il suono salta.",
+      "driver": "Predefinito del driver",
+      "usual": "{n} (consigliato)",
+      "frames": "{n} campioni"
+    },
+    "offset": {
+      "name": "Offset universale"
+    },
+    "fullscreen": {
+      "name": "Schermo intero"
+    },
+    "minimise": {
+      "name": "Riduci a icona quando lasci il gioco"
+    },
+    "resolution": {
+      "name": "Dimensione della finestra",
+      "system": "Libera"
+    },
+    "frame": {
+      "name": "Rimpicciolisci l’interfaccia",
+      "note": "Il gioco conserva tutta la finestra."
+    },
+    "frame_width": {
+      "name": "Larghezza"
+    },
+    "frame_height": {
+      "name": "Altezza"
+    },
+    "frame_x": {
+      "name": "Posizione orizzontale"
+    },
+    "frame_y": {
+      "name": "Posizione verticale"
+    },
+    "playfield": {
+      "name": "Dimensione del campo di gioco"
+    },
+    "playfield_x": {
+      "name": "Posizione orizzontale"
+    },
+    "playfield_y": {
+      "name": "Posizione verticale"
+    },
+    "renderer": {
+      "name": "Motore grafico",
+      "note": "Dopo un riavvio.",
+      "auto": "Automatico",
+      "dx11": "DirectX 11",
+      "now": "In uso con {name}"
+    },
+    "vsync": {
+      "name": "Sincronizzazione verticale",
+      "note": "Dopo un riavvio."
+    },
+    "fps": {
+      "name": "Limite FPS",
+      "none": "Illimitato"
+    },
+    "fps_exact": {
+      "name": "Limite esatto"
+    },
+    "precise": {
+      "name": "Limitatore preciso a 1000 FPS",
+      "note": "Più stabile, ma usa di più il processore."
+    },
+    "performance": {
+      "name": "Contatore delle prestazioni",
+      "off": "No",
+      "fps": "FPS",
+      "basic": "Base",
+      "advanced": "Avanzati"
+    },
+    "precalc": {
+      "name": "Calcola in anticipo",
+      "note": "I PP max della tua libreria, in secondo piano.",
+      "active": "Mod attuali",
+      "auto": "8 gruppi di mod",
+      "full": "Tutti i 36"
+    },
+    "workers": {
+      "name": "Core del processore",
+      "auto": "Auto",
+      "used": "{n} in uso"
+    },
+    "grid": {
+      "go": "Calcolali tutti ora"
+    },
+    "grid_pause": {
+      "note": "Mettilo in pausa per cancellare ciò che è stato calcolato.",
+      "go": "Pausa"
+    },
+    "grid_resume": {
+      "go": "Riprendi"
+    },
+    "trial_reset": {
+      "name": "Primo avvio · 10 milioni di difficoltà",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "Riavvia test",
+      "yes": "Riavvia",
+      "question": "Eliminare il catalogo simulato e gli indici e riavviare il test con un nuovo profilo temporaneo? Il profilo abituale rimarrà intatto."
+    },
+    "grid_clear": {
+      "name": "Cancella i calcoli",
+      "go": "Cancella",
+      "yes": "Cancella",
+      "question": "Cancellare stelle e PP max? Mappe e punteggi restano."
+    },
+    "statistics": {
+      "go": "Ricostruisci le statistiche dai punteggi"
+    },
+    "ratings": {
+      "go": "Ricalcola le stelle"
+    },
+    "hidden_maps": {
+      "go": "Ripristina le difficoltà nascoste"
+    },
+    "hidden_skins": {
+      "go": "Ripristina le skin tolte"
+    },
+    "presets": {
+      "note": "Un file JSON. I nomi che hai già restano.",
+      "name": "Preset in un file",
+      "import": "Importa",
+      "export": "Esporta"
+    },
+    "presets_back": {
+      "go": "Ripristina i preset eliminati"
+    },
+    "offsets": {
+      "name": "Azzera TUTTI gli offset delle beatmap",
+      "note": "Una copia resta in una cartella di backup.",
+      "go": "Azzera",
+      "yes": "Salva una copia e azzera",
+      "question": "Azzerare tutti gli offset di questo profilo? Una copia resta."
+    },
+    "profiler_state": {
+      "comparing": "Il confronto è in corso.",
+      "active": "Registrazione · {time}",
+      "saving": "Salvataggio del rapporto…",
+      "idle": "Inizia qui, poi gioca. Anche {key} avvia o ferma una registrazione."
+    },
+    "gpu": {
+      "name": "Leggi anche la scheda grafica",
+      "note": "Solo NVIDIA."
+    },
+    "record": {
+      "note": "Picchi conserva i fotogrammi da 8 ms in su.",
+      "go": "Registra",
+      "timed": "30 s",
+      "spikes": "Picchi"
+    },
+    "record_stop": {
+      "go": "Ferma e salva"
+    },
+    "reports": {
+      "go": "Apri i rapporti"
+    },
+    "bench_map": {
+      "name": "Sulla difficoltà selezionata"
+    },
+    "bench_replay": {
+      "name": "Con il tuo ultimo replay"
+    },
+    "bench_twice": {
+      "name": "Due volte, in entrambi gli ordini"
+    },
+    "bench": {
+      "note": "Apre finestre a schermo intero. Esc annulla.",
+      "go": "Confronta i motori grafici"
+    },
+    "bench_cancel": {
+      "go": "Annulla il confronto"
+    },
+    "bench_folder": {
+      "go": "Apri i risultati"
+    }
+  },
+  "keys": {
+    "Stats": "Statistiche",
+    "Record": "Cattura delle prestazioni",
+    "Settings": "Apri le impostazioni",
+    "FindSettings": "Cerca nelle impostazioni",
+    "Profile": "Profilo locale",
+    "Music": "Canzone attuale",
+    "Notifications": "Notifiche",
+    "Find": "Cerca o esegui un comando",
+    "MainMenu": "Menu principale",
+    "GetBeatmaps": "Ottieni beatmap",
+    "Standard": "osu!standard",
+    "Taiko": "osu!taiko",
+    "Catch": "osu!catch",
+    "Mania": "osu!mania",
+    "Guide": "Mostra la guida",
+    "ToggleBar": "Mostra o nascondi la barra superiore",
+    "VolumeUp": "Alza il volume",
+    "VolumeDown": "Abbassa il volume",
+    "Mute": "Muto",
+    "PreviousMeter": "Volume precedente",
+    "NextMeter": "Volume successivo",
+    "Primary": "Conferma",
+    "PrimaryAlt": "Conferma (alternativa)",
+    "Options": "Impostazioni",
+    "OptionsAlt": "Impostazioni (alternativa)",
+    "Play": "Gioca",
+    "OpenLibrary": "Libreria",
+    "Create": "Crea",
+    "EditBeatmap": "Editor di beatmap",
+    "Continue": "Continua l’ultima partita",
+    "Exit": "Esci",
+    "PreviousTrack": "Canzone precedente",
+    "PauseTrack": "Pausa / riprendi la canzone",
+    "NextTrack": "Canzone successiva",
+    "Search": "Cerca",
+    "Mods": "Mod",
+    "Random": "A caso",
+    "PreviousRandom": "Beatmap a caso precedente",
+    "MapOptions": "Opzioni",
+    "RefreshMaps": "Aggiorna la libreria",
+    "LimitFrames": "Cambia il limite FPS",
+    "ChatInfo": "Disponibilità della chat",
+    "BeatmapStats": "Dati della beatmap",
+    "ModChanges": "Effetti dei mod",
+    "QueueAdd": "Aggiungi alla coda",
+    "QueueNext": "Gioca la prossima della coda",
+    "EditInterface": "Modifica questa schermata",
+    "Start": "Gioca",
+    "Prev": "Difficoltà precedente",
+    "Next": "Difficoltà successiva",
+    "PrevSet": "Set precedente",
+    "NextSet": "Set successivo",
+    "First": "Primo",
+    "Last": "Ultimo",
+    "PrevPage": "Pagina precedente",
+    "NextPage": "Pagina successiva",
+    "Decrease": "Diminuisci il valore",
+    "Increase": "Aumenta il valore",
+    "Pause": "Pausa / riprendi",
+    "Retry": "Riprova",
+    "Leaderboard": "Mostra o nascondi la classifica",
+    "Above": "Precedente",
+    "Below": "Successiva",
+    "Choose": "Conferma",
+    "Toggle": "Riproduci / pausa",
+    "StepBack": "Fotogramma precedente",
+    "Step": "Fotogramma successivo",
+    "Rewind": "Indietro nel replay",
+    "Forward": "Avanti nel replay",
+    "Faster": "Accelera",
+    "Slower": "Rallenta",
+    "Restart": "Ricomincia",
+    "RestartAlt": "Ricomincia (alternativa)",
+    "Finish": "Vai alla fine",
+    "Hud": "Mostra o nascondi l’HUD",
+    "Library": "Cambia vista",
+    "Preview": "Riproduci / pausa anteprima",
+    "Full": "Anteprima completa",
+    "Compare": "Confronta",
+    "Reset": "Ripristina",
+    "Save": "Salva",
+    "Undo": "Annulla",
+    "Redo": "Ripeti",
+    "RedoAlt": "Ripeti (alternativa)",
+    "Group": "Raggruppa",
+    "Ungroup": "Separa",
+    "Left": "Sposta a sinistra",
+    "Right": "Sposta a destra",
+    "Up": "Sposta su",
+    "Down": "Sposta giù"
+  },
+  "launch": {
+    "start": "Inizia",
+    "mods_tip": "Torna ai mod di Song Select",
+    "paused": "Caricamento in pausa",
+    "best": "Miglior punteggio da battere",
+    "first": "Prima partita su questa difficoltà",
+    "record": "Stabilisci il primo record",
+    "queue": {
+      "one": "Coda di gioco · ancora {n} dopo questa",
+      "other": "Coda di gioco · ancora {n} dopo questa"
+    },
+    "queue_last": "Coda di gioco · l’ultima"
+  },
+  "quick": {
+    "visual": "Impostazioni visive",
+    "audio": "Impostazioni audio",
+    "input": "Impostazioni dei comandi",
+    "offset": "Offset audio (questa beatmap)",
+    "later": "(gli oggetti compaiono dopo)",
+    "earlier": "(gli oggetti compaiono prima)",
+    "locked": "Bloccato in pausa. Cambialo in un intervallo o nei primi 10 secondi.",
+    "previous": "Partita precedente",
+    "early": "{n} ms in anticipo in media",
+    "late": "{n} ms in ritardo in media",
+    "calibrate": "Calibra con l’ultima partita",
+    "calibrated": "Calibrato"
+  },
+  "part": {
+    "search": "Ricerca e filtri",
+    "list": "Lista delle beatmap",
+    "info": "Dati della beatmap",
+    "ranking": "Classifica",
+    "mods": "Pulsante dei mod",
+    "footer": "Barra inferiore",
+    "back": "Pulsante indietro",
+    "top_bar": "Barra superiore",
+    "play": "Pulsante gioca",
+    "mod_list": "Lista dei mod",
+    "mod_effects": "Effetti e impostazioni",
+    "launch_map": "Beatmap",
+    "launch_goal": "Prima di giocare",
+    "launch_quick": "Impostazioni rapide",
+    "result_header": "Titolo della beatmap",
+    "result_player": "Giocatore",
+    "result_score": "Punteggio",
+    "result_compare": "Confronto",
+    "result_performance": "Numeri",
+    "result_judged": "Giudizi",
+    "result_accuracy": "Cerchio della precisione",
+    "result_place": "Posto tra i tuoi punteggi",
+    "result_timeline": "Linea del tempo",
+    "profile_head": "Banner",
+    "profile_numbers": "Numeri principali",
+    "profile_grades": "Voti e padronanza",
+    "profile_sections": "Sezioni",
+    "home_menu": "Logo e pulsanti",
+    "home_last": "Ultima partita",
+    "home_queue": "Coda di gioco",
+    "home_song": "Titolo della canzone",
+    "home_tip": "Consiglio",
+    "hud": {
+      "score": "Punteggio",
+      "accuracy": "Precisione",
+      "combo": "Combo",
+      "health": "Salute",
+      "progress": "Progressi",
+      "board": "Classifica",
+      "timing": "Barra del tempismo",
+      "mods": "Mod",
+      "keys": "Tasti",
+      "pp": "PP",
+      "pp_table": "PP per precisione",
+      "grade": "Voto",
+      "unstable_rate": "Unstable rate",
+      "judgements": "Giudizi",
+      "stars": "Stelle",
+      "bpm": "BPM",
+      "clicks": "Clic al secondo",
+      "pace": "Contro il tuo migliore"
+    },
+    "bar": {
+      "music": "Musica",
+      "clock": "Orologio",
+      "profile": "Profilo",
+      "notices": "Avvisi",
+      "order": "Lato destro della barra. Trascina per riordinare"
+    }
+  },
+  "edit": {
+    "screen": {
+      "home": "Menu principale",
+      "select": "Song Select",
+      "mods": "Selezione dei mod",
+      "library": "Libreria",
+      "get": "Ottieni beatmap",
+      "profile": "Profilo",
+      "launch": "Caricamento",
+      "play": "Partita",
+      "pause": "Pausa e fallimento",
+      "results": "Risultati"
+    },
+    "editing": "Modifica di {name}",
+    "hint": "Clic su un elemento, o trascinalo",
+    "settings": "Impostazioni",
+    "reset_screen": "Ripristina la schermata",
+    "done": "Fatto",
+    "screen_settings": "Impostazioni di {name}",
+    "scale": "Dimensione",
+    "opacity": "Opacità",
+    "hide": "Nascondi questo elemento",
+    "reset_part": "Ripristina questo elemento",
+    "customise": "Personalizza {name}",
+    "this_screen": "Modifica questa schermata",
+    "hud": "Modifica l’HUD",
+    "nothing": "Niente da modificare in questa schermata"
+  },
+  "bench": {
+    "skin": "Lab skin",
+    "interface": "Lab interfaccia",
+    "undo": "Annulla  Ctrl+Z",
+    "redo": "Ripeti  Ctrl+Y",
+    "saved": "Salvato",
+    "unsaved": "Modifiche non salvate",
+    "save": "Salva",
+    "reset": "Ripristina",
+    "compare": "Confronta",
+    "full": "Anteprima completa",
+    "leave": "Salvare le modifiche?",
+    "leave_note": "Vanno perse se esci senza salvare.",
+    "discard": "Scarta",
+    "cancel": "Annulla"
+  },
+  "editor": {
+    "title": "Editor di beatmap",
+    "note": "Le bozze restano in questo profilo finché non le esporti.",
+    "new": "Nuova da una canzone",
+    "new_note": "Scegli una canzone su questo computer e parti da zero.",
+    "copy": "Copia la mappa selezionata",
+    "copy_note": "{name}. L’originale resta com’è; i suoi suoni e lo storyboard non vengono copiati.",
+    "copy_none": "Prima scegli una mappa standard in Song Select.",
+    "mapper_note": "Lascia che questo computer crei una beatmap da una canzone.",
+    "drafts": "Le tue bozze",
+    "no_drafts": "Qui compare ogni difficoltà che salvi.",
+    "unreadable": "Impossibile da leggere",
+    "objects": {
+      "one": "{n} oggetto",
+      "other": "{n} oggetti"
+    },
+    "select": "Seleziona",
+    "circle": "Cerchio",
+    "slider": "Slider",
+    "spinner": "Spinner",
+    "select_note": "Clic su un oggetto per cambiarlo, trascina per spostarlo. Clic destro per toglierlo.",
+    "add_note": "Clic nel campo per aggiungerne uno in questo momento. Clic destro per toglierne uno.",
+    "snap": "Aggancio",
+    "previous": "Segno precedente",
+    "next": "Segno successivo",
+    "test": "Partita di prova",
+    "export": "Esporta .osz",
+    "object": "Oggetto",
+    "timing": "Tempismo",
+    "song": "Beatmap",
+    "no_object": "Clic su un oggetto con lo strumento Seleziona per cambiarlo qui.",
+    "time": "Tempo",
+    "end": "Fine",
+    "end_x": "X finale",
+    "end_y": "Y finale",
+    "spans": "Passaggi",
+    "path": "Percorso, passaggi, lunghezza",
+    "combo": "Nuova combo",
+    "whistle": "Whistle",
+    "finish": "Finish",
+    "clap": "Clap",
+    "delete": "Elimina l’oggetto",
+    "tempo": "Tempo qui",
+    "tempo_note": "Vale fino al prossimo segno rosso della linea del tempo.",
+    "bpm": "BPM",
+    "offset": "Offset",
+    "tempo_add": "Aggiungi un tempo qui",
+    "tempo_away": "Togli questo tempo",
+    "difficulty": "Difficoltà",
+    "about": "Sulla beatmap",
+    "stat": {
+      "hp": "Perdita di HP",
+      "cs": "Dimensione dei cerchi",
+      "od": "Precisione",
+      "ar": "Velocità di avvicinamento",
+      "velocity": "Velocità degli slider",
+      "ticks": "Tic degli slider per tempo"
+    },
+    "meta": {
+      "title": "Titolo",
+      "artist": "Artista",
+      "creator": "Mapper",
+      "version": "Nome della difficoltà",
+      "source": "Fonte",
+      "tags": "Tag",
+      "title_unicode": "Titolo originale",
+      "artist_unicode": "Artista originale"
+    },
+    "leave": "Chiudere questa bozza?",
+    "saved": "Bozza salvata.",
+    "exported": "{name} è stata esportata.",
+    "tested": "Di ritorno dalla prova."
+  },
+  "mapper": {
+    "note": "Di OliBomby. Tutto gira su questo computer, sul suo processore.",
+    "missing": "Non ancora installato",
+    "missing_note": "Servono Python 3.10 con il suo launcher per Windows e 15 GB liberi. L’installazione scarica Mapperatorinator, slider e ffmpeg da GitHub, e pacchetti da PyPI e PyTorch, in questo profilo.",
+    "install": "Scarica e installa",
+    "working": "In corso…",
+    "made": "La tua beatmap è pronta",
+    "import": "Aggiungila a questo profilo",
+    "song": "Canzone",
+    "no_song": "Ancora nessuna canzone",
+    "beatmap": "Beatmap",
+    "mode": "Modalità",
+    "model": "Modello",
+    "stars": "Stelle desiderate",
+    "keys": "Tasti",
+    "hitsounds": "Suoni dei colpi",
+    "timing": "Tempo variabile",
+    "timing_tip": "Per canzoni il cui tempo cambia. Più lento.",
+    "seed": "Seme fisso",
+    "seed_tip": "Lo stesso seme e le stesse impostazioni danno la stessa beatmap.",
+    "seed_value": "Seme",
+    "year": "Stile di un anno",
+    "year_tip": "Mappe come si facevano quell’anno.",
+    "year_value": "Anno",
+    "start": "Inizia",
+    "models": "Scarica i modelli questa volta",
+    "models_tip": "Diversi GB da Hugging Face. Serve solo la prima volta con un modello.",
+    "go": "Genera offline",
+    "go_download": "Scarica e genera",
+    "wait": "Aspetta la fine, o prima annulla.",
+    "cancelling": "Annullamento…",
+    "cancelled": "Annullato",
+    "starting": "Avvio…",
+    "installed": "Installato. Permetti il download del modello per la prima beatmap.",
+    "interrupted": "Mapperatorinator si è fermato da solo.",
+    "busy": "Aspetta la fine dell’importazione in corso.",
+    "step": {
+      "copy": "Copia della canzone…",
+      "models": "Caricamento dei modelli e generazione…",
+      "offline": "Generazione offline…",
+      "python": "Ricerca di Python 3.10…",
+      "venv": "Preparazione di Python (servono 3.10 e il suo launcher)…",
+      "source": "Download di Mapperatorinator…",
+      "ffmpeg": "Download di ffmpeg…",
+      "ffmpeg_check": "Controllo di ffmpeg…",
+      "slider": "Download di slider, di OliBomby…",
+      "pip": "Preparazione dei pacchetti…",
+      "torch": "Installazione di PyTorch…",
+      "slider_install": "Installazione di slider…",
+      "packages": "Installazione dei pacchetti da PyPI…",
+      "packages_check": "Controllo dei pacchetti…",
+      "check": "Controllo di Mapperatorinator…"
+    }
+  },
+  "skin": {
+    "reading": "Lettura della barra della salute…",
+    "bad_hud": "Questa disposizione di gioco non si può leggere.",
+    "circles": "Cerchi",
+    "sliders": "Slider",
+    "spinners": "Spinner",
+    "cursor": "Cursore",
+    "sounds": "Suoni",
+    "elements": "Elementi",
+    "hud": "Partita",
+    "changes": {
+      "one": "{n} modifica",
+      "other": "{n} modifiche"
+    },
+    "from_skin": "Dalla skin",
+    "colours": "Colori",
+    "settings": "Impostazioni",
+    "files": "File",
+    "combos": "Colori delle combo",
+    "combo_add": "Aggiungi un colore",
+    "combo_away": "Togli questo colore",
+    "as_combo": "Colore della combo",
+    "judged": "Colori dei colpi",
+    "judged_note": "Il colore che prende un cerchio quando viene colpito.",
+    "hue": {
+      "approach": "Cerchio di avvicinamento",
+      "miss": "Errore",
+      "track": "Corpo dello slider",
+      "border": "Bordo dello slider",
+      "ball": "Palla dello slider",
+      "spinner": "Spinner",
+      "cursor": "Cursore",
+      "pressed": "Mentre premi",
+      "trail": "Scia"
+    },
+    "size": {
+      "whole": "Dimensione",
+      "approach": "Cerchio di avvicinamento",
+      "body": "Larghezza del corpo",
+      "border": "Larghezza del bordo",
+      "cursor": "Dimensione",
+      "pressed": "Dimensione mentre premi",
+      "length": "Lunghezza della scia",
+      "density": "Densità della scia",
+      "width": "Larghezza della scia"
+    },
+    "piece": {
+      "trail": "Scia",
+      "numbers": "Numeri delle combo",
+      "approach": "Cerchi di avvicinamento",
+      "lighting": "Lampo al colpo",
+      "follow": "Punti da seguire"
+    },
+    "fixed": "Fisso",
+    "gradient": "Sfumatura",
+    "stops": "Clic sulla barra per aggiungere un colore, trascina per spostarlo.",
+    "stops_full": "Trascina un colore per spostarlo.",
+    "stop_away": "Togli",
+    "type": "Tipo",
+    "linear": "Lineare",
+    "radial": "Radiale",
+    "conic": "Conica",
+    "along": "Lungo lo slider",
+    "angle": "Angolo",
+    "rotation": "Rotazione",
+    "still": "Fermo",
+    "beat": "A ritmo",
+    "free": "Costante",
+    "per_beat": "Giri per tempo",
+    "per_second": "Giri al secondo",
+    "overlap": "Spazio tra le cifre",
+    "overlap_score": "Spazio tra le cifre del punteggio",
+    "overlap_combo": "Spazio tra le cifre della combo",
+    "no_files": "{name} disegna tutto da sé: non ha file da sostituire. Scegli un’altra skin per cambiarne le immagini.",
+    "no_library": "La libreria funziona con skin fatte di immagini. {name} disegna tutto da sé.",
+    "no_file": "Non nella skin",
+    "choose": "Scegli un file",
+    "file": {
+      "hitcircle": "Cerchio",
+      "hitcircleoverlay": "Sopra il cerchio",
+      "approachcircle": "Cerchio di avvicinamento",
+      "sliderb": "Palla dello slider",
+      "sliderb_nd": "Sfondo della palla",
+      "sliderb_spec": "Riflesso della palla",
+      "sliderfollowcircle": "Intorno alla palla",
+      "reversearrow": "Freccia di ritorno",
+      "spinner_background": "Sfondo dello spinner",
+      "spinner_bottom": "Spinner, in basso",
+      "spinner_glow": "Bagliore dello spinner",
+      "spinner_circle": "Cerchio dello spinner",
+      "spinner_middle2": "Punto centrale dello spinner",
+      "spinner_middle": "Spinner, al centro",
+      "spinner_top": "Spinner, in alto",
+      "spinner_approachcircle": "Cerchio di avvicinamento dello spinner",
+      "spinner_metre": "Indicatore dello spinner",
+      "spinner_rpm": "Velocità dello spinner",
+      "spinner_spin": "Testo “Spin!”",
+      "spinner_clear": "Testo “Clear”",
+      "cursor": "Cursore",
+      "cursormiddle": "Centro del cursore",
+      "cursortrail": "Scia del cursore",
+      "scorebar_bg": "Sfondo della barra della salute",
+      "scorebar_colour": "Riempimento della barra della salute",
+      "scorebar_marker": "Segno della barra della salute",
+      "scorebar_ki": "Segno, buona salute",
+      "scorebar_kidanger": "Segno, poca salute",
+      "scorebar_kidanger2": "Segno, quasi fallita",
+      "hit300": "300",
+      "hit300g": "300, fine di una combo perfetta",
+      "hit300k": "300, fine di una combo",
+      "hit100": "100",
+      "hit100k": "100, fine di una combo",
+      "hit50": "50",
+      "hit0": "Errore",
+      "followpoint": "Punti da seguire"
+    },
+    "part": {
+      "circle": "Cerchi",
+      "approach": "Cerchi di avvicinamento",
+      "numbers": "Numeri",
+      "ball": "Palla dello slider",
+      "follow": "Intorno alla palla",
+      "reverse": "Freccia di ritorno",
+      "spinner": "Spinner",
+      "cursor": "Cursore",
+      "trail": "Scia",
+      "scorebar": "Barra della salute",
+      "score": "Cifre del punteggio",
+      "combo": "Cifre della combo",
+      "judgements": "Esiti dei colpi",
+      "points": "Punti da seguire",
+      "sounds": "Suoni"
+    },
+    "sound": {
+      "normal": "Normale",
+      "whistle": "Whistle",
+      "finish": "Finish",
+      "clap": "Clap",
+      "tick": "Tic",
+      "slide": "Scivolata",
+      "spin": "Spinner",
+      "bonus": "Bonus dello spinner",
+      "break": "Rottura della combo",
+      "bank_normal": "Normale",
+      "bank_soft": "Morbido",
+      "bank_drum": "Batteria",
+      "hits": "Suoni dei colpi",
+      "others": "Altri suoni",
+      "none": "Questa skin non ha un suono per {name}.",
+      "empty": "Questa skin non ha suoni.",
+      "own": "Qui Ritsu usa il suo suono. Scegli un file per sostituirlo.",
+      "from": "Da {name}"
+    },
+    "scorebar": "Barra della salute",
+    "scorebar_note": "Il suo sfondo viene tagliato in pezzi che puoi spostare uno a uno.",
+    "scorebar_go": "Sposta i suoi pezzi",
+    "no_bar": "Questa skin non ha uno sfondo della barra della salute da tagliare.",
+    "old_hud": "Gli elementi di gioco sono stati spostati in questa skin con una versione precedente. Questi spostamenti valgono ancora.",
+    "old_hud_away": "Dimentica questi spostamenti",
+    "art": {
+      "title": "Pezzi della barra della salute",
+      "note": "Clic o trascinali nell’anteprima. Maiusc ne seleziona più d’uno.",
+      "done": "Fatto",
+      "groups": "Gruppi",
+      "parts": {
+        "one": "{n} pezzo",
+        "other": "{n} pezzi"
+      },
+      "link": "Il progresso della mappa la segue",
+      "link_tip": "Il cerchio che mostra il progresso della mappa si sposta con questo gruppo."
+    },
+    "speed": "Velocità",
+    "show": "Mostra",
+    "everything": "Tutto",
+    "map": "Questa beatmap",
+    "background": "Sfondo",
+    "dark": "Scuro",
+    "beatmap": "Beatmap",
+    "light": "Chiaro",
+    "play": "Gioca",
+    "pause": "Pausa",
+    "time": "{m}:{s}",
+    "split": "Affiancati",
+    "one": "Solo la skin",
+    "of_skin": "Skin",
+    "yours": "La tua",
+    "without": "Senza le tue modifiche",
+    "search": "Cerca una skin",
+    "no_skins": "Ancora nessun’altra skin. Aggiungine una dal nome della skin, in alto.",
+    "no_match": "Nessuna skin con questo nome.",
+    "missing": "Non in questa skin",
+    "use": "Usalo",
+    "use_only": "Usa solo: {name}",
+    "use_all": "Usa tutto da {name} qui",
+    "retouch": "Ritocca {name}",
+    "retouch_this": "Ritocca questa skin",
+    "forget": "Dimentica le sue modifiche",
+    "classic": "Formato classico",
+    "built_in": "Integrata",
+    "kept": "Ha modifiche salvate",
+    "new": "Salva come nuova skin",
+    "new_note": "Scrive un nuovo file di skin con le tue modifiche. L’originale resta com’è.",
+    "version": "Conserva una versione",
+    "version_note": "Puoi tornarci quando vuoi dal nome della skin.",
+    "version_of": "Versione delle tue modifiche",
+    "version_lost": "La barra della salute di questa versione non si può più aprire.",
+    "versions": "Versioni e fonti",
+    "versions_note": "Clic su una versione per tornarci.",
+    "add_file": "Aggiungi un file di skin",
+    "add_folder": "Aggiungi una cartella di skin",
+    "list_note": "Clic destro su una skin per altro.",
+    "layout": "File di disposizione",
+    "prefer": "Preferisci la disposizione della skin",
+    "retouches": "File di ritocchi dell’altro client",
+    "none": "Nessuno",
+    "on": "Sì",
+    "off": "No",
+    "import": {
+      "one": "Usa {n} file",
+      "other": "Usa {n} file"
+    },
+    "import_note": "Scegli cosa sostituisce ogni file. La skin conserva i suoi.",
+    "import_go": "Usali",
+    "skip": "Non usare",
+    "drop": "Trascina qui immagini (PNG) o suoni (WAV, OGG, MP3).",
+    "drop_sounds": "{name} accetta solo suoni (WAV, OGG, MP3).",
+    "saved": "Le tue modifiche sono salvate in questo profilo.",
+    "made": "{name} è stata aggiunta alle tue skin.",
+    "kept_version": "{name} è stata conservata.",
+    "bad_name": "Scegli un nome non ancora usato.",
+    "stale": "Queste modifiche sono state salvate anche altrove. Riapri il laboratorio prima di salvare.",
+    "needs_files": "Solo una skin fatta di immagini si può salvare come nuova."
+  },
+  "atelier": {
+    "note": "Sono le impostazioni che Modifica apre su ogni schermata. La partita è nel Lab skin.",
+    "window": "Finestra",
+    "snap": "Aggancio",
+    "snap_tip": "Ai bordi, ai centri e agli altri elementi. Tieni Alt per posizionare liberamente.",
+    "hint": "Trascina un elemento per spostarlo. Ctrl+clic ne seleziona più d’uno",
+    "hint_group": "Ctrl+G li raggruppa",
+    "own": "Il tuo set, usato in ogni schermata",
+    "built_in": "Set integrato. La tua prima modifica ne crea una copia",
+    "yours": "I tuoi",
+    "ritsu": "L’aspetto di Ritsu 4.0",
+    "lazer": "Simile a osu!lazer",
+    "stable": "Simile a osu!stable",
+    "sets_note": "Clic destro su un set per duplicarlo, esportarlo, rinominarlo o eliminarlo.",
+    "new": "Nuovo set da ciò che è mostrato",
+    "new_note": "Parte da ciò che vedi ora.",
+    "import": "Importa un set",
+    "export": "Esporta",
+    "duplicate": "Duplica",
+    "rename": "Rinomina",
+    "rename_group": "Rinomina il gruppo",
+    "delete": "Elimina",
+    "delete_title": "Eliminare “{name}”?",
+    "delete_note": "Al suo posto si usa il set integrato da cui viene.",
+    "failed": "Non ha funzionato",
+    "ok": "OK",
+    "taken": "Questo nome è già preso o non si può usare",
+    "library": "Libreria",
+    "hide_library": "Nascondi la libreria",
+    "test": "Prova",
+    "testing": "In prova: {name}  ·  F5 o Esc per tornare",
+    "before": "Prima",
+    "comparing": "Ecco com’era prima delle tue modifiche. Confronta di nuovo per continuare.",
+    "no_map": "Prima scegli una beatmap",
+    "layers": "Livelli",
+    "front_first": "Prima quelli davanti",
+    "group_name": "Gruppo {n}",
+    "group_many": {
+      "one": "Raggruppa {n} elemento",
+      "other": "Raggruppa {n} elementi"
+    },
+    "elements": {
+      "one": "{n} elemento",
+      "other": "{n} elementi"
+    },
+    "front": "Porta davanti",
+    "back": "Porta dietro",
+    "group": "Raggruppa",
+    "ungroup": "Separa",
+    "lock": "Blocca sul posto",
+    "unlock": "Sblocca",
+    "hide": "Nascondi",
+    "show": "Mostra",
+    "choose": "Scegli un elemento nell’anteprima o nella lista sopra.",
+    "pause_note": "La schermata di fallimento segue le stesse impostazioni.",
+    "anchor": "Ancora",
+    "anchor_tip": "Il punto dello schermo da cui l’elemento tiene la distanza",
+    "origin": "Origine",
+    "origin_tip": "Il punto dell’elemento che viene tenuto lì",
+    "rotation": "Rotazione",
+    "tint": "Tinta",
+    "no_tint": "Nessuna",
+    "align": "Allinea",
+    "lefts": "Sinistra",
+    "centres": "Centro",
+    "rights": "Destra",
+    "tops": "In alto",
+    "middles": "In mezzo",
+    "bottoms": "In basso"
+  },
+  "play": {
+    "you": "Tu",
+    "pace": "Contro il tuo migliore",
+    "progress": "Progresso attuale",
+    "grade": "Voto",
+    "misses": "Errori",
+    "combo": "Combo",
+    "watching": "Visione di un replay",
+    "skip": "Salta",
+    "skip_key": "Spazio",
+    "skip_again": "Premi ancora per saltare la pausa"
+  },
+  "pause": {
+    "paused": "in pausa",
+    "failed": "fallita",
+    "continue": "Continua",
+    "again": "Riprova",
+    "retry": "Premi ancora per riprovare",
+    "quit": "Esci",
+    "quit_again": "Premi ancora per uscire",
+    "retries": "Tentativi",
+    "progress": "Progressi",
+    "pauses": "Pause",
+    "failed_at": "Fallita a",
+    "combo": "Miglior combo",
+    "furthest": "Più lontano",
+    "this": "Questo tentativo",
+    "health": "La tua salute è finita",
+    "miss": "Sudden Death: un errore",
+    "perfect": "Perfect: la combo si è rotta",
+    "rule": "Un mod ha chiuso la partita",
+    "earlier": "Tentativi precedenti",
+    "attempt": "Questo tentativo",
+    "save": "Salva il replay (F1)",
+    "settings": "Tutte le impostazioni",
+    "resume": "Clic sul cursore arancione per riprendere"
+  },
+  "classic": {
+    "open_search": "Scrivi per cercare!",
+    "search": "Cerca:",
+    "more": "••• ALTRO",
+    "more_filters": "Altri filtri",
+    "clear_filters": "Togli i filtri",
+    "show_all": "Mostra tutto",
+    "matches": {
+      "one": "{n} risultato",
+      "other": "{n} risultati"
+    },
+    "tab_collection": "COLLEZIONE",
+    "tab_recent": "RECENTI",
+    "tab_artist": "ARTISTA",
+    "tab_difficulty": "DIFFICOLTÀ",
+    "tab_none": "NESSUN GRUPPO",
+    "range": "Trascina un limite · Clic destro per ripristinare",
+    "manual": "Manuale",
+    "most_used": "Più usati",
+    "pin": "Tieni in cima",
+    "unpin": "Non tenere più in cima",
+    "mapped_by": "Mappata da {name}",
+    "length": "Durata: {time}   BPM: {bpm}   Oggetti: {n}",
+    "objects": "Cerchi: {circles}   Slider: {sliders}   Spinner: {spinners}",
+    "values": "CS:{cs} AR:{ar} OD:{od} HP:{hp}   Stelle: {stars}★",
+    "loading": "Caricamento delle beatmap…",
+    "none": "Ancora nessuna beatmap",
+    "no_match": "Nessuna beatmap corrisponde",
+    "select_difficulty": "Seleziona una difficoltà",
+    "favourite": "Aggiungi ai preferiti",
+    "unfavourite": "Togli dai preferiti",
+    "no_previous": "Nessuna beatmap a caso precedente",
+    "previous_random": "Beatmap a caso precedente",
+    "limit": "Cambia il limite FPS",
+    "unlimited": "FPS illimitati",
+    "chat": "Chat · offline",
+    "no_chat": "Non c’è chat in questo client",
+    "ranking": "Classifica",
+    "queue": "Coda di gioco · Tab",
+    "reverse": "Inverti l’ordine",
+    "import": "Importa .osz…",
+    "open_replay": "Apri replay (.osr / .orr)…",
+    "ranked": "Classifica di questo PC",
+    "open_folder": "Apri cartella",
+    "hit": "Colpisci con {a} / {b}",
+    "hit_click": "Colpisci con {a} / {b} o clic",
+    "pause": "Pausa con {pause} · Riprova con {retry}",
+    "skin": "Skin  ·  {name}",
+    "skin_file": "Scegli un archivio .osk",
+    "skin_folder": "Scegli una cartella di skin",
+    "skin_none": "Usa Argon, integrata",
+    "pick_folder": "Scegli una cartella locale di beatmap",
+    "pick_skin": "Scegli una skin di osu!",
+    "pick_skin_folder": "Scegli una cartella di skin osu! estratta",
+    "listen": "Ascolta",
+    "mute": "Muto",
+    "order_drag": "Trascina una riga per spostarla. La stella la tiene in cima.",
+    "order_star": "La stella tiene una riga in cima.",
+    "move": "Sposta",
+    "profile": "Profilo"
+  },
+  "saved": {
+    "pinned": "Ricerche fissate",
+    "pin": "Fissa questa ricerca e i suoi filtri",
+    "unpin": "Non fissare più la ricerca",
+    "empty": "Ancora nessuna",
+    "clear": "Cancella la cronologia",
+    "nothing": "Le tue ricerche saranno qui",
+    "forget": "Togli dalle ricerche recenti",
+    "recent": "Ricerche recenti",
+    "add": "Aggiungi la ricerca ai preferiti",
+    "remove": "Togli la ricerca dai preferiti",
+    "complete": "{what} · Ctrl+Alt sinistro per completare un filtro",
+    "stars_from": "{n}+ stelle",
+    "stars": "{a}–{b} stelle"
+  },
+  "replay": {
+    "playback": "RIPRODUZIONE",
+    "before": "< Fotogramma",
+    "after": "Fotogramma >",
+    "review": "Rivedi",
+    "jump": "m:ss.s / secondi / #oggetto",
+    "go": "Vai",
+    "object": "Oggetto",
+    "miss": "Errore",
+    "mark": "Segna",
+    "add_mark": "Aggiungi un segnalibro di sessione",
+    "remove_mark": "Togli il segnalibro",
+    "set_a": "Imposta A",
+    "set_b": "Imposta B",
+    "clear": "Cancella",
+    "loop": "Ciclo   {a}s  –  {b}s",
+    "loop_b": "A   {a}s     Imposta B almeno 0,1 s dopo",
+    "loop_none": "Imposta A e poi B per ripetere una parte",
+    "analysis": "ANALISI   /   ultimi 800 ms",
+    "clicks": "Clic",
+    "path": "Percorso",
+    "points": "Punti",
+    "time": "Tempo della mappa   {n}s",
+    "restart_key": "Ricomincia ({key})",
+    "restart": "Ricomincia",
+    "back": {
+      "one": "Indietro di 1 secondo",
+      "other": "Indietro di {n} secondi"
+    },
+    "forward": {
+      "one": "Avanti di 1 secondo",
+      "other": "Avanti di {n} secondi"
+    },
+    "toggle": "Riproduci o pausa ({key})",
+    "exit": "Esci dal replay (Esc)",
+    "reset_speed": "Riporta la velocità a 1.00×",
+    "pick": "Guarda un replay",
+    "save": "Esporta il replay · scegli un nuovo file .osr o .orr"
+  },
+  "details": {
+    "title": "Dettagli del punteggio",
+    "saving": "L’ultima modifica viene salvata. Riprova.",
+    "go": "Vai alla beatmap",
+    "export": "Esporta il replay…",
+    "no_replay": "Nessun replay salvato per questa partita",
+    "counts": "Conta per i tuoi PP locali",
+    "out": "Non conta per i tuoi PP locali",
+    "here": "Su questa difficoltà · {n}",
+    "line": "{grade}   ·   {acc}%   ·   {combo}×   ·   {n} errori",
+    "rates": "{mods}    ·    velocità {speed}×    ·    punteggio {score}×",
+    "seed": "Seme casuale {n}",
+    "timing": "Media {mean} ms   ·   UR {ur}",
+    "parts": "Tic {ticks} · Fine slider {ends} · Bonus {bonus}",
+    "mean": "Media",
+    "speed": "Velocità",
+    "factor": "Fattore di punteggio",
+    "old": "Dettagli dei giudizi non disponibili per questo vecchio punteggio.",
+    "difficulty": "Difficoltà {id}"
+  },
+  "other": {
+    "gameplay": "Partita",
+    "hud": "Mostra l’HUD",
+    "keys": "Mostra i tasti",
+    "red": "Bordo rosso con poca salute",
+    "hold": "Tieni premuto per la pausa",
+    "replay": "Mostra i comandi del replay per impostazione predefinita",
+    "scroll_up": "Scorri verso l’alto",
+    "colours": "Colori del ritmo",
+    "speed": "Velocità di scorrimento",
+    "animations": "Animazioni dei colpi",
+    "rate": "Adatta le animazioni alla velocità",
+    "apply": "Applica",
+    "change": "Cambia modalità",
+    "key_mods": "Mod dei tasti · Solo convertite",
+    "all_keys": "Tutti i tasti",
+    "pick_replays": "Scegli una cartella di profilo Ritsu con replay",
+    "import_json": "Importa replay JSON di Ritsu v2/v3 in questo profilo",
+    "export_skin": "Esporta la skin",
+    "catch_counts": "Frutti {fruit}    Gocce {drops}    Piccole {tiny} / {all}    Errori {miss}    Banane {bananas}",
+    "taiko_counts": "Great {great}    OK {ok}    Errori {miss}    Forti {strong}    Bonus {bonus}",
+    "analysis_tip": "Usa precisione, combo ed errori con i mod attuali",
+    "best": "   Migliore {n}",
+    "open": "Tasti e replay",
+    "great": "Great",
+    "strong": "Forti",
+    "bonus": "Bonus",
+    "fruit": "Frutti",
+    "droplets": "Gocce",
+    "tiny": "Gocce piccole",
+    "tiny_miss": "Piccole mancate",
+    "bananas": "Banane",
+    "combo": "COMBO MAX",
+    "difficulty": "DIFFICOLTÀ",
+    "before": "IL TUO MIGLIORE",
+    "unsaved": "Replay · Nessun nuovo punteggio salvato",
+    "replay_failed": "Replay · Fallita",
+    "replay_results": "Risultati del replay",
+    "mapped": "{version}   ·   mappata da {creator}",
+    "total": "PUNTEGGIO TOTALE",
+    "accuracy": "PRECISIONE",
+    "again": "Guarda di nuovo",
+    "collections": "Collezioni e coda",
+    "next": "Gioca dopo",
+    "uncheck": "Togliere la spunta a una collezione ne toglie questa difficoltà."
+  },
+  "source": {
+    "title": "Libreria delle beatmap",
+    "linked": "Libreria collegata",
+    "own": "Beatmap di Ritsu",
+    "about": "Ritsu può usare le canzoni e le beatmap di una cartella osu!lazer o Torii dove si trovano. Legge soltanto quella cartella. I tuoi punteggi e replay restano in Ritsu.",
+    "leave": "Scollegando tornano le beatmap di Ritsu. Nessun file viene cancellato.",
+    "reading": "Lettura della libreria…",
+    "refresh": "Aggiorna",
+    "unlink": "Scollega",
+    "found": "Cartelle trovate su questo PC",
+    "none": "Nessuna cartella osu!lazer o Torii trovata.",
+    "in_use": "{path} · Collegata",
+    "choose": "Scegli cartella…",
+    "pick": "Seleziona la cartella che contiene client.realm",
+    "chosen": "Cartella selezionata",
+    "link": "Collega questa cartella",
+    "import": "Importa una beatmap in questo profilo Ritsu",
+    "archive": "Archivio di beatmap",
+    "refresh_hint": "Aggiorna o gestisci la cartella collegata in Impostazioni ➡ Libreria.",
+    "empty_hint": "Apri una cartella di beatmap, o collega una libreria osu!lazer."
+  },
+  "said": {
+    "calc_limit": "La difficoltà supera il limite del calcolatore locale",
+    "need_standard": "Seleziona una difficoltà osu!standard",
+    "wait_import": "Aspetta la fine dell’operazione di catalogo o importazione.",
+    "wait": "Aspetta la fine dell’operazione in corso.",
+    "import_stopped": "Importazione interrotta",
+    "downloaded": "Già scaricata",
+    "cancelled": "Annullato",
+    "archive_big": "Archivio troppo grande",
+    "file_big": "File troppo grande",
+    "need_osz": "Scegli un file .osz locale",
+    "in_library": "Già nella tua libreria",
+    "installed": "Già installata in questo profilo",
+    "other_difficulty": "Il replay è di un’altra difficoltà",
+    "replay_big": "Replay troppo grande",
+    "bad_collection": "Collezione non valida",
+    "smart_search": "Scrivi una ricerca da 1 a 1024 caratteri",
+    "no_collection": "Collezione sconosciuta",
+    "smart_only": "Cambia la ricerca per aggiornare una collezione intelligente",
+    "name_80": "Scrivi un nome da 1 a 80 caratteri",
+    "name_used": "Quel nome è già in uso",
+    "many_collections": "Troppe collezioni",
+    "no_difficulty": "Difficoltà sconosciuta",
+    "collections_unread": "Impossibile caricare collections.json: {e}",
+    "library_changed": "La libreria è cambiata. Riprova.",
+    "collections_changed": "Le collezioni sono cambiate. Riprova.",
+    "nothing_undo": "Niente da annullare",
+    "mode_changed": "Modalità cambiata",
+    "no_scores": "Nessun punteggio locale",
+    "no_preset": "Preset non disponibile",
+    "queue_place": "Scegli una posizione valida nella coda",
+    "search_stopped": "La ricerca si è fermata",
+    "extract_stopped": "L’estratto si è fermato",
+    "favourites_unread": "Impossibile leggere favorites.json: {e}",
+    "select": "Seleziona una difficoltà",
+    "select_first": "Prima seleziona una difficoltà",
+    "formats": "Usa .osr o .orr",
+    "exporting": "Esportazione del replay in corso",
+    "no_score": "Punteggio sconosciuto",
+    "not_installed": "Difficoltà non installata",
+    "score_replay": "Replay del punteggio mancante",
+    "replay_other": "Il replay non corrisponde al punteggio",
+    "no_active_replay": "Nessun replay attivo",
+    "map_changed": "La beatmap è cambiata",
+    "no_play": "Nessuna partita attiva",
+    "imported_other": "Importata in questo profilo · apri Taiko, Catch o Mania per giocare",
+    "no_maps": "Nessuna mappa giocabile",
+    "refresh": "Aggiorna la libreria",
+    "reopen_replay": "La libreria è cambiata, riapri il replay",
+    "opened": "Beatmap aperta",
+    "export_stopped": "Esportazione interrotta",
+    "replay_saved": "Replay salvato · {e}",
+    "file_stopped": "Importazione del file interrotta",
+    "drop": "Trascina file .osk, .osu, .osz, .osr o .orr",
+    "guides": "Guide non salvate · {e}",
+    "play_unkept": "Impossibile ricordare questa partita. {e}",
+    "no_standard": "Nessuna mappa standard trovata in questa cartella lazer.",
+    "lazer_closed": "Impossibile aprire la libreria lazer. {e}",
+    "lazer_unread": "Nessuna beatmap leggibile nell’archivio collegato.",
+    "lazer_folder": "Scegli una cartella di archiviazione con client.realm e files.",
+    "lazer_realm": "client.realm mancante",
+    "lazer_files": "Nessuna beatmap lazer leggibile. Controlla la cartella files.",
+    "lazer_reader": "Il lettore di lazer si è fermato.",
+    "lazer_missing": "File di lazer mancante. Aggiorna la libreria collegata o controlla la cartella.",
+    "lazer_run": "Impossibile avviare il lettore di lazer incluso. Controlla la sottocartella lazer. {e}",
+    "no_standard_maps": "Nessuna mappa standard giocabile. {e}",
+    "incompatible": "Replay incompatibile",
+    "map_reopen": "La mappa è cambiata. Riapri la sua cartella.",
+    "map_loading": "La mappa o i suoi file sono cambiati durante il caricamento. Riprova.",
+    "map_failed": "Preparazione della mappa non riuscita.",
+    "no_replay": "Nessun replay disponibile",
+    "skin_pref": "Impossibile leggere la skin scelta. {e}",
+    "original": "Uso della grafica originale. {e}",
+    "settings_reset": "Impostazioni ripristinate per questa sessione: {e}",
+    "no_local_score": "Punteggio locale sconosciuto",
+    "ratings_cleared": "Cache locale delle stelle svuotata",
+    "link_first": "Prima collega una cartella",
+    "unlink_first": "Scollega lazer prima di aprire una cartella locale.",
+    "skins_updated": "Libreria delle skin aggiornata",
+    "skin_export": "Esportazione della skin…",
+    "skin_wait": "Seleziona una skin e aspetta la fine dei trasferimenti",
+    "skin_changed": "Skin cambiata",
+    "replay_score": "Il punteggio del replay non corrisponde",
+    "searches": "Ricerche non salvate · {e}",
+    "transfer_stopped": "Trasferimento interrotto",
+    "lazer_skins": "Le skin di osu!lazer non sono state elencate. {e}",
+    "replay_mods": "I mod del replay sono cambiati. Riapri il punteggio.",
+    "replay_keys": "Il numero di tasti del replay non corrisponde alla mappa",
+    "scan_mania": "Scansione Mania interrotta",
+    "lookup": "Ricerca del replay interrotta",
+    "mania_replay": "Difficoltà del replay Mania non installata",
+    "loading_stopped": "Caricamento interrotto",
+    "preview": "Anteprima non disponibile · {e}",
+    "key_escape": "Scegli un tasto diverso. Esc è riservato.",
+    "key_space": "Scegli tasti diversi. Spazio ed Esc sono riservati.",
+    "busy": "Song Select è occupato",
+    "key_mods": "I mod dei tasti e Dual Stages richiedono una conversione standard",
+    "gone": "Difficoltà non disponibile",
+    "scan": "Scansione delle mappe interrotta",
+    "replay_missing": "Difficoltà del replay locale non installata",
+    "map_moved": "File della beatmap o audio mancante o spostato. Aggiorna la lista.",
+    "map_refresh": "La beatmap è cambiata. Aggiorna la lista.",
+    "profile_unread": "Impossibile leggere il profilo.",
+    "profiles_changed": "I profili sono cambiati. Riapri la pagina.",
+    "move_standard": "Si possono spostare solo le partite osu!standard.",
+    "wait_scores": "Aspetta che i punteggi siano letti.",
+    "scores_changed": "I punteggi sono cambiati. Riapri la pagina.",
+    "saving": "L’ultima modifica viene salvata. Riprova.",
+    "first_profile": "Il primo profilo resta sempre.",
+    "only_profile": "L’unico profilo resta sempre.",
+    "profile_name": "Scegli un nome di profilo unico (1–32 caratteri)",
+    "no_profile": "Profilo sconosciuto",
+    "no_match": "Nessun file corrispondente in questo profilo",
+    "no_export": "Nessun replay locale valido da esportare",
+    "speedrun_gone": "Speedrun non disponibile. {e}",
+    "history_gone": "Cronologia del profilo non disponibile. {e}",
+    "switch_wait": "Aspetta il catalogo prima di cambiare profilo.",
+    "switch_finish": "Finisci l’operazione in corso prima di cambiare profilo.",
+    "already": "Profilo già attivo",
+    "switched": "Passato a {e}",
+    "activated": "Profilo attivato",
+    "open_select": "Apri Song Select prima di importare file",
+    "picture": "Immagine del profilo aggiornata",
+    "profile_updated": "Profilo aggiornato",
+    "renamed": "Profilo rinominato",
+    "archive_inactive": "Si possono archiviare solo profili aggiuntivi non attivi",
+    "archive_exists": "L’archivio esiste già",
+    "archived": "Profilo conservato in {e}",
+    "skins_menu": "Torna al menu prima di aggiungere skin.",
+    "folder_opened": "Cartella del profilo attuale aperta",
+    "saved": "Salvato {e}",
+    "ratings_later": "Le stelle si aggiorneranno in Song Select",
+    "transfer_running": "Trasferimento di replay già in corso",
+    "transferring": "Trasferimento dei replay locali…",
+    "preset_exists": "Esiste già un preset con quel nome",
+    "preset_json": "Scegli un nome di file .json",
+    "presets_changed": "I preset sono cambiati sul disco. Prima ricarica questo profilo.",
+    "no_known_preset": "Preset sconosciuto",
+    "picture_big": "Scegli un’immagine di 10 MB o meno",
+    "open_library": "Apri la libreria che contiene questa difficoltà",
+    "return_select": "Torna alla selezione delle canzoni per guardare questa partita",
+    "unknown_play": "Partita sconosciuta",
+    "play_no_replay": "Nessun replay per questa partita",
+    "replay_file": "File del replay mancante",
+    "no_playlist": "Playlist sconosciuta",
+    "playlist_name": "Metti in coda una difficoltà e scrivi un nome valido",
+    "queue_changed": "La coda è cambiata",
+    "other_profile": "Scegli un altro profilo locale esistente",
+    "speedrun_move": "I punteggi delle speedrun non si possono trasferire",
+    "history_changed": "La cronologia è cambiata o manca un replay. Aggiorna il profilo.",
+    "score_exists": "Questo punteggio esiste già nel profilo di destinazione",
+    "session_name": "Scegli un nome di sessione da 1 a 80 caratteri.",
+    "session_exists": "Esiste già una sessione con questo nome.",
+    "session_select": "Prima torna alla selezione delle canzoni.",
+    "session_unknown": "Sessione sconosciuta.",
+    "session_open": "Apri la selezione delle canzoni per salvare una sessione.",
+    "session_saved": "Sessione salvata",
+    "session_skin": "La skin della sessione non è disponibile.",
+    "session_loaded": "Caricato {e}",
+    "session_changed": "La sessione è cambiata. Riapri questa finestra.",
+    "session_deleted": "Sessione eliminata",
+    "session_pick": "Seleziona una sessione.",
+    "settings_bad": "Impostazioni non valide. Usa due tasti diversi e valori validi.",
+    "play_note": "Impossibile annotare dove si è fermata questa partita. {e}",
+    "speedrun_goal": "Scrivi PP interi o una posizione come #10000.",
+    "speedrun_number": "Scrivi un numero intero positivo fino a 4294967295.",
+    "speedrun_done": "FATTO! Hai completato la corsa in {e}!",
+    "speedrun_time": "Impossibile salvare il tempo della speedrun. {e}",
+    "not_requested": "Richiesta non installata",
+    "volume": "Impossibile salvare il volume · {e}",
+    "library_busy": "Libreria occupata. Riprova dopo il caricamento.",
+    "banner_kind": "Scegli un PNG o JPEG fino a 16 MB.",
+    "banner_unread": "Il banner di questo profilo non si può leggere.",
+    "no_banner": "Non c’è nessun banner.",
+    "pp_again": "I punteggi sono cambiati. Ricalcola i pp.",
+    "pp_running": "I pp sono già in calcolo.",
+    "pp_failed": "Impossibile calcolare i pp.",
+    "pp_profile": "Il profilo è cambiato. Ricalcola i pp.",
+    "maintenance": "Finisci l’operazione in corso prima della manutenzione",
+    "rebuilding": "Ricostruzione delle statistiche di gioco…",
+    "rule_gone": "La regola punta a un profilo non disponibile. Correggila nelle impostazioni.",
+    "rule_map": "Al profilo corrispondente manca questa difficoltà. Controlla la sua libreria o modifica la regola.",
+    "bpm_select": "Prima seleziona una difficoltà.",
+    "bpm_ar": "Conservare la velocità di avvicinamento è possibile solo in osu!standard.",
+    "bpm_none": "Nessun dato di tempo disponibile per questa difficoltà.",
+    "bpm_enter": "Scrivi un BPM obiettivo positivo.",
+    "bpm_range": "Scegli un obiettivo tra 0.50× e 2.00×.",
+    "bpm_limit": "Conservare l’AR supererebbe i limiti di Difficulty Adjust (0–10).",
+    "bpm_changed": "La mappa o i mod sono cambiati. Riapri questa finestra.",
+    "bpm_done": "Velocità di riproduzione aggiornata",
+    "skin_name": "Scegli un nome valido (1–100 caratteri)",
+    "skin_place": "Scegli la tua installazione di osu! o la sua cartella Skins.",
+    "skin_many": "Troppi elementi. Scegli una cartella Skins più piccola.",
+    "skin_nothing": "Nessuna skin trovata. Scegli la cartella che contiene le singole skin o gli archivi .osk.",
+    "skin_choose": "Scegli una cartella di skin o un archivio .osk.",
+    "saved_locally": "Salvato in locale",
+    "save_failed": "Salvataggio non riuscito · {e}"
+  },
+  "hub": {
+    "back": "Indietro · Esc",
+    "none": "Nessuna beatmap trovata. Collega osu!lazer o importa un .osz in Song Select.",
+    "count": "{native} native  /  {converted} convertite",
+    "search": "Cerca beatmap native e convertite",
+    "from": "Convertita da osu!",
+    "press": "Premi un tasto",
+    "pause": "Metti in pausa per riprovare o uscire",
+    "play": "Gioca · {mods} {rate}×",
+    "open": "Apri .osr / .orr",
+    "scores": "Punteggi locali · prima il migliore",
+    "no_score": "Ancora nessun punteggio locale",
+    "watch": "Guarda",
+    "export": "Esporta",
+    "no_match": "Niente corrisponde",
+    "conversion": "Conversione",
+    "stages": "Campi doppi",
+    "auto": "Auto",
+    "stars": "{keys}K · {stars} stelle senza mod",
+    "rebind": "{keys}K · clic su un tasto per cambiarlo",
+    "reset": "Ripristina questa disposizione",
+    "loading": "Caricamento della difficoltà…",
+    "failed": "Questa difficoltà non può iniziare",
+    "select": "Torna a Song Select · Esc",
+    "native": "Nativa",
+    "taiko_keys": "Bordo · Centro · Centro · Bordo",
+    "catch_keys": "Sinistra · Destra · Dash  /  Tasti alternativi"
+  },
+  "session": {
+    "save": "Salva una sessione",
+    "delete": "Elimina una sessione",
+    "load": "Carica una sessione",
+    "tempo": "Imposta un BPM obiettivo",
+    "save_go": "Salva",
+    "delete_go": "Elimina",
+    "load_go": "Carica",
+    "name": "Nome della sessione",
+    "about": "Conserva modalità, mod, skin, HUD, tasti a schermo e filtri di ricerca di questo profilo.",
+    "empty": "Nessuna sessione salvata in questo profilo.",
+    "sure": "Eliminare “{name}” per sempre?",
+    "reference": "Riferimento {bpm} BPM",
+    "target": "BPM obiettivo",
+    "keep": "Conserva la velocità di avvicinamento originale",
+    "result": "Riproduzione {bpm} BPM · {rate}×",
+    "result_ar": "Riproduzione {bpm} BPM · {rate}× · AR effettivo {ar}"
+  },
+  "analysis": {
+    "title": "Analisi della beatmap",
+    "rate": "Velocità",
+    "objects": "{circles} cerchi   {sliders} slider   {spinners} spinner",
+    "simulate": "Simula i PP",
+    "compare": "Confronta i punteggi",
+    "target": "Precisione obiettivo %",
+    "estimate": "Stima locale con i mod attuali. Una simulazione non salva nessun punteggio.",
+    "plays": "Partite locali · {n} · prima le più recenti",
+    "none": "Nessun punteggio locale su questa difficoltà."
+  },
+  "setup": {
+    "welcome": "Ti diamo il benvenuto in Ritsu",
+    "beatmaps": "Le tue beatmap",
+    "look": "La tua interfaccia",
+    "skins": "Le tue skin",
+    "play": "Tutto pronto per giocare",
+    "hello": "Qualche scelta prima della prima canzone. Potrai cambiarle tutte più tardi nelle impostazioni.",
+    "language": "Lingua",
+    "skip": "Salta",
+    "next": "Continua",
+    "start": "Inizia",
+    "keep": "Conserva queste scelte",
+    "link": "Collega",
+    "own_folder": "Usa una cartella di beatmap…",
+    "other_lazer": "Un’altra cartella osu!lazer…",
+    "or_download": "Ancora nessuna beatmap? Ottieni beatmap, nel menu principale, ne scarica alcune senza account.",
+    "look_about": "Lo stesso gioco con un’altra disposizione. Punteggi, mod e impostazioni non cambiano.",
+    "ritsu": "Prima il confronto con il tuo migliore, poi ogni errore.",
+    "lazer": "Tutto su una sola scheda, come osu!lazer.",
+    "stable": "Le immagini della tua skin, come osu!stable.",
+    "look_later": "Ogni schermata si può anche cambiare nel Lab interfaccia.",
+    "skins_about": "Ritsu può elencare le skin di osu!stable. Ricorda solo dove sono: non copia nulla e la tua skin non cambia.",
+    "skins_choose": "Scegli la cartella osu!, o la cartella Skins al suo interno.",
+    "skins_add": "Aggiungi queste skin",
+    "skins_pick": "Scegli la cartella osu! o la sua cartella Skins",
+    "keys": "Colpisci i cerchi con {a} e {b}. Puoi scegliere altri tasti nelle impostazioni, in Comandi.",
+    "mouse": "Gioca anche con i pulsanti del mouse",
+    "ready": "Due tasti da ricordare",
+    "after": "{find} trova una beatmap, una schermata o un’impostazione. {settings} apre le impostazioni, dove puoi riavviare questa guida."
+  },
+  "perf": {
+    "frame": "Fotogramma",
+    "update": "Aggiornamento",
+    "play": "Gioco",
+    "queue": "Coda dei comandi",
+    "limiter": "Limitatore FPS",
+    "input": "Input a schermo",
+    "one_percent": "1% più lento",
+    "slowest": "più lungo",
+    "peak": "picco {n}",
+    "rates": "{ticks} tick/s · {events} comandi/s",
+    "audio": "Audio {buffer} · suoni {size} MiB",
+    "raw": "Input diretto",
+    "no_raw": "Nessun input diretto",
+    "close": "{key} cambia la vista"
+  },
+  "results": {
+    "total": "Punteggio totale",
+    "record": "Record personale",
+    "now": "Proprio ora",
+    "replay": "Replay",
+    "no_mods": "Nessun mod",
+    "played": "Giocata da {name}",
+    "geki": "Geki",
+    "katu": "Katu",
+    "accuracy": "Precisione",
+    "mapped": "mappata da {name}",
+    "like": "Aggiungi ai preferiti",
+    "unlike": "Togli dai preferiti",
+    "of": "di {n}",
+    "performance": "Prestazioni",
+    "unstable": "Unstable rate",
+    "ends": "Fine degli slider",
+    "miss": "Errore",
+    "missed": "Errore",
+    "slider": "Slider",
+    "pp_failed": "Una partita fallita non dà pp",
+    "pp_none": "Nessun pp per questa partita",
+    "pp_paused": "−{part}% per {pauses}",
+    "pauses": {
+      "one": "{n} pausa",
+      "other": "{n} pause"
+    },
+    "pp_full": "{n} con un full combo",
+    "pp_perfect": "{n} al 100%",
+    "failed": "Fallita al {n}%",
+    "same": "Come prima",
+    "points": "{n} punti",
+    "against_best": "Contro il tuo migliore, di {ago}",
+    "against_last": "Contro il tuo ultimo tentativo",
+    "no_last": "Nessun tentativo precedente",
+    "no_last_note": "Giocala di nuovo per confrontarli",
+    "first": "Primo record su questa difficoltà",
+    "first_note": "Ora è questo il punteggio da battere",
+    "your_best": "Il tuo migliore",
+    "last_attempt": "Ultimo tentativo",
+    "place": "di {n} su questa difficoltà",
+    "gain": "+{n}pp sul tuo profilo",
+    "timing": "Tempismo",
+    "early": "Presto, −{n} ms",
+    "late": "+{n} ms, in ritardo",
+    "no_clicks": "Nessun clic misurato",
+    "reading": "Lettura del replay…",
+    "nothing": "Nessun replay da guardare",
+    "clean": {
+      "one": "Nessun errore, {n} colpo in anticipo o in ritardo",
+      "other": "Nessun errore, {n} colpi in anticipo o in ritardo"
+    },
+    "perfect": "Ogni nota è stata un 300",
+    "hint": "Clic per guardare da lì",
+    "hint_mistake": "Clic su un errore per guardarlo",
+    "not_played": "Non giocata",
+    "always_f": "Una partita fallita è sempre F",
+    "highest": "Il voto più alto",
+    "with_mods": "{grade} con {mods}",
+    "but": "{grade} senza {misses}",
+    "without": {
+      "one": "l’errore",
+      "other": "i {n} errori"
+    },
+    "from": "{n}% da {grade}",
+    "open": "Apri l’analisi",
+    "close": "Chiudi",
+    "next": "Beatmap successiva",
+    "next_tip": "Prossima in coda: {name}",
+    "retry": "Riprova",
+    "watch": "Guarda il replay",
+    "analysis": "Analisi",
+    "scores": "Punteggi",
+    "simulate": "Simula",
+    "save": "Salva il replay",
+    "library": "Collezione",
+    "shows": "Cosa mostra il replay",
+    "by_cause": {
+      "one": "{n} errore per causa",
+      "other": "{n} errori per causa"
+    },
+    "no_miss": "Nessun errore",
+    "show_all": "Mostra tutto",
+    "all": "Tutti gli errori",
+    "all_hits": "100 e 50",
+    "all_300": "Ogni nota è stata un 300. Niente da rivedere qui",
+    "nothing_here": "Niente da rivedere qui",
+    "broke": "Ha rotto una combo di {n}x",
+    "kept": "Combo mantenuta",
+    "nth": "{n} di {all}",
+    "before": "Errore precedente  Sinistra",
+    "after": "Errore successivo  Destra",
+    "watch_at": "Guarda {at} nel replay",
+    "held": "{n}% tenuto",
+    "slider_start": "Inizio dello slider",
+    "slider_end": "Fine",
+    "no_click": "Nessun clic in questa finestra",
+    "on_time": "In tempo",
+    "too_early": "In anticipo",
+    "too_late": "In ritardo",
+    "during": "Durante la partita",
+    "health": "Salute",
+    "lane_timing": "Tempismo",
+    "lane_early": "in anticipo",
+    "lane_late": "in ritardo",
+    "places": "Posizione dei clic",
+    "from_centre": "a {n} px dal centro in media",
+    "outside": {
+      "one": "{n} clic fuori dal cerchio",
+      "other": "{n} clic fuori dal cerchio"
+    },
+    "breakdown": "Composizione dei PP",
+    "of_pp": "di {n}pp",
+    "compared": "Rispetto a una partita perfetta, {n}pp.",
+    "with_combo": "La stessa precisione con un full combo dà {n}pp."
+  },
+  "cause": {
+    "outside": "Clic fuori dal cerchio",
+    "early": "Clic troppo presto",
+    "late": "Clic troppo tardi",
+    "none": "Nessun clic",
+    "locked": "Bloccata dal notelock",
+    "released": "Slider rilasciato troppo presto",
+    "left": "Slider lasciato a metà strada",
+    "spinner": "Spinner girato troppo poco",
+    "hit_early": "100 e 50, in anticipo",
+    "hit_late": "100 e 50, in ritardo",
+    "n_outside": {
+      "one": "fuori dal cerchio",
+      "other": "fuori dal cerchio"
+    },
+    "n_early": {
+      "one": "troppo presto",
+      "other": "troppo presto"
+    },
+    "n_late": {
+      "one": "troppo tardi",
+      "other": "troppo tardi"
+    },
+    "n_none": {
+      "one": "senza clic",
+      "other": "senza clic"
+    },
+    "n_locked": {
+      "one": "bloccata dal notelock",
+      "other": "bloccate dal notelock"
+    },
+    "n_released": {
+      "one": "slider rilasciato presto",
+      "other": "slider rilasciati presto"
+    },
+    "n_left": {
+      "one": "slider lasciato a metà",
+      "other": "slider lasciati a metà"
+    },
+    "n_spinner": {
+      "one": "spinner mancato",
+      "other": "spinner mancati"
+    },
+    "t_hit_early": "Colpita {n} ms in anticipo",
+    "t_hit_late": "Colpita {n} ms in ritardo",
+    "t_early": "Clic {n} ms in anticipo, dentro il cerchio",
+    "t_late": "Clic {n} ms in ritardo, dentro il cerchio",
+    "t_outside_early": "Clic {n} ms in anticipo, {px} px fuori dal cerchio",
+    "t_outside_late": "Clic {n} ms in ritardo, {px} px fuori dal cerchio",
+    "t_none": "Nessun clic. Il cursore è passato a {px} px dal bordo",
+    "t_locked": "Clic in tempo, ma la nota prima era ancora in attesa",
+    "t_released": "Rilasciato {n} ms prima della fine dello slider",
+    "t_left": "Slider lasciato {n} ms prima della fine",
+    "t_spinner": "Lo spinner non è stato girato abbastanza"
+  },
+  "facts": {
+    "together": "{n} errori su {all} tra {from} e {to}",
+    "short": "{n} clic fuori su {all} sono arrivati corti",
+    "past": "{n} clic fuori su {all} hanno superato la nota",
+    "combo": "La combo più lunga rotta è stata {n}x, a {at}",
+    "spread": "L’unstable rate è passato da {a} nel primo terzo a {b} nell’ultimo",
+    "even": "L’unstable rate è rimasto stabile, {a} all’inizio e {b} alla fine",
+    "centred_early": "I clic sono centrati, {n} ms in anticipo in media",
+    "centred_late": "I clic sono centrati, {n} ms in ritardo in media",
+    "early": "I clic sono {n} ms in anticipo in media. L’offset può correggerlo",
+    "late": "I clic sono {n} ms in ritardo in media. L’offset può correggerlo"
+  },
+  "guide": {
+    "show": "Mostra la guida di questa schermata",
+    "off": "Le guide sono spente. Il pulsante ? le mostra ancora",
+    "again": "Tutte le guide compariranno di nuovo",
+    "none": "Nessuna guida qui",
+    "done": "Fatto",
+    "finish": "Fine",
+    "next": "Successiva",
+    "back": "Indietro",
+    "skip": "Salta",
+    "close": "Chiudi la guida",
+    "skip_step": "Salta questo passo",
+    "turn_off": "Spegni le guide",
+    "ok": "Capito",
+    "profile": {
+      "name": "Profilo",
+      "chips": {
+        "title": "I tuoi profili",
+        "text": "Ognuno ha i suoi punteggi e i suoi pp. Clic su uno per giocarci, o su + per crearne un altro."
+      },
+      "numbers": {
+        "title": "I tuoi progressi",
+        "text": "I tuoi numeri e come si sono mossi. Scegli il periodo sopra la curva.",
+        "go": "Scegli un altro periodo."
+      },
+      "mastery": {
+        "title": "Padronanza dei mod",
+        "text": "Medaglie che ottieni giocando con i mod."
+      },
+      "more": {
+        "title": "Altro sotto",
+        "text": "I tuoi punteggi, cosa ha mosso i tuoi pp e gli obiettivi a portata."
+      }
+    },
+    "library": {
+      "name": "Libreria",
+      "where": {
+        "title": "Dove guardare",
+        "text": "Tutto ciò che hai installato, poi le tue collezioni. Le collezioni possono contenere cartelle.",
+        "go": "Apri una delle tue collezioni."
+      },
+      "list": {
+        "title": "Le tue beatmap",
+        "text": "Trascinane una su una collezione per metterla lì. Ctrl o Maiusc ne seleziona più d’una.",
+        "go": "Seleziona un’altra beatmap."
+      },
+      "details": {
+        "title": "La beatmap selezionata",
+        "text": "Le sue difficoltà e il tuo miglior punteggio su ognuna. Giocala, mettila in coda o in una collezione."
+      },
+      "more": {
+        "title": "Te ne servono altre?",
+        "text": "Ottieni beatmap cerca nei cataloghi online. Non serve un account."
+      }
+    },
+    "get": {
+      "name": "Ottieni beatmap",
+      "search": {
+        "title": "Cerca nel catalogo",
+        "text": "Per titolo, artista o mapper. L’ordine e i filtri sono lì accanto."
+      },
+      "download": {
+        "title": "Scarica",
+        "text": "La freccia scarica una beatmap. Una spunta indica che ce l’hai già."
+      },
+      "into": {
+        "title": "Scegli dove va",
+        "text": "I nuovi download possono finire direttamente in una tua collezione."
+      }
+    },
+    "home": {
+      "name": "Menu principale",
+      "play": {
+        "title": "Gioca",
+        "text": "Il logo apre Song Select, dove sono le tue beatmap.",
+        "go": "Clic sul logo."
+      },
+      "library": {
+        "title": "Libreria",
+        "text": "Le tue beatmap installate, ordinate in collezioni."
+      },
+      "create": {
+        "title": "Crea",
+        "text": "L’editor di beatmap e due laboratori per la skin e le schermate."
+      },
+      "resume": {
+        "title": "Riprendi da dove eri",
+        "text": "Continua rigioca la tua ultima difficoltà, con gli stessi mod."
+      },
+      "find": {
+        "title": "Vai ovunque",
+        "text": "Schermate, beatmap, impostazioni e comandi sono tutti qui. Scrivi qualche lettera, poi Invio.",
+        "go": "Apri la ricerca, dai un’occhiata, poi chiudila con Esc."
+      },
+      "guide": {
+        "title": "Ogni schermata ha una guida",
+        "text": "Si apre la prima volta che ci arrivi. Clic qui per rivederla."
+      }
+    },
+    "select": {
+      "name": "Song Select",
+      "list": {
+        "title": "Scegli una beatmap",
+        "text": "Clic su una per ascoltarla e vedere le sue difficoltà. Un altro clic sulla difficoltà selezionata per giocarla.",
+        "go": "Scegli un’altra beatmap."
+      },
+      "filter": {
+        "title": "Restringi la lista",
+        "text": "Inizia a scrivere per cercare. La barra delle stelle ha due estremi: trascinali per tenere le difficoltà che vuoi.",
+        "go": "Scrivi una parola, o trascina un estremo della barra delle stelle."
+      },
+      "info": {
+        "title": "Cosa stai per giocare",
+        "text": "Stelle, durata, velocità e i pp che darebbe a varie precisioni. I tuoi mod sono già contati."
+      },
+      "ranking": {
+        "title": "I tuoi punteggi",
+        "text": "Le tue partite su questa difficoltà. Dettagli mostra cosa richiede e dove fai fatica.",
+        "go": "Apri la scheda Dettagli."
+      },
+      "mods": {
+        "title": "Mod",
+        "text": "Rendila più facile, più difficile o solo diversa. Clic destro qui per toglierli tutti.",
+        "go": "Apri i mod."
+      },
+      "play": {
+        "title": "Gioca",
+        "text": "Clic sul logo, o premi Invio.",
+        "go": "Tutto pronto? Clic sul logo."
+      }
+    },
+    "queue": {
+      "name": "Coda di gioco",
+      "add": {
+        "title": "Aggiungi una beatmap",
+        "text": "Quella selezionata nella lista. Mettila in fondo alla coda, o giocala dopo.",
+        "go": "Aggiungi questa beatmap alla coda."
+      },
+      "next": {
+        "title": "In arrivo",
+        "text": "Trascina una beatmap per cambiare l’ordine. Clic destro per il resto."
+      },
+      "start": {
+        "title": "Inizia",
+        "text": "Dopo ogni beatmap, la prossima è pronta in Song Select.",
+        "go": "Avvia la coda."
+      }
+    },
+    "mods": {
+      "name": "Selezione dei mod",
+      "columns": {
+        "title": "Una colonna per tipo",
+        "text": "Clic su un mod per attivarlo o toglierlo. Passaci sopra per vedere cosa cambierebbe. Alcuni hanno una lettera: premila.",
+        "go": "Attiva un mod."
+      },
+      "presets": {
+        "title": "Preset",
+        "text": "I mod che usi spesso insieme, in un clic."
+      },
+      "effects": {
+        "title": "Cosa cambia",
+        "text": "Stelle, velocità, pp e punteggio, prima e dopo i tuoi mod."
+      },
+      "customise": {
+        "title": "Regola i tuoi mod",
+        "text": "Cambia le loro impostazioni, come la velocità di Double Time. Il clic destro su un mod fa lo stesso."
+      },
+      "done": {
+        "title": "Fatto",
+        "text": "Si torna a Song Select. I tuoi mod restano attivi.",
+        "go": "Va bene così? Torna a Song Select."
+      }
+    },
+    "launch": {
+      "name": "Caricamento",
+      "look": {
+        "title": "Un’ultima occhiata",
+        "text": "La beatmap, i tuoi mod e il punteggio da battere. La partita inizia da sola."
+      },
+      "quick": {
+        "title": "Impostazioni rapide",
+        "text": "Sfondo, volume e offset. La partita aspetta finché il cursore è qui."
+      },
+      "start": {
+        "title": "Non serve aspettare",
+        "text": "Inizia subito."
+      },
+      "playing": {
+        "title": "Quando giochi",
+        "text": "Valgono per tutta la beatmap.",
+        "pause": "Pausa",
+        "skip": "Salta l’intro, o una pausa se lo premi due volte",
+        "retry": "Ricomincia da capo",
+        "board": "Mostra o nascondi la classifica"
+      }
+    },
+    "results": {
+      "name": "Risultati",
+      "score": {
+        "title": "Il tuo punteggio",
+        "text": "Confrontato con il tuo migliore, o con l’ultimo tentativo."
+      },
+      "grade": {
+        "title": "Il tuo voto",
+        "text": "La ruota mostra cosa ti separa dal prossimo. Clic per l’analisi completa.",
+        "go": "Clic sulla ruota."
+      },
+      "mistakes": {
+        "title": "Dove è andata storta",
+        "text": "Ogni segno è un errore, o un colpo in anticipo o in ritardo. Clic su uno per guardarlo nel replay."
+      },
+      "after": {
+        "title": "E adesso?",
+        "text": "Riprova, o guarda la tua partita."
+      }
+    },
+    "analysis": {
+      "name": "Analisi",
+      "causes": {
+        "title": "Cosa mostra il replay",
+        "text": "I tuoi errori, raggruppati per causa."
+      },
+      "each": {
+        "title": "Uno alla volta",
+        "text": "Scegli un errore per vedere dov’era il cursore e quando hai fatto clic."
+      },
+      "whole": {
+        "title": "Tutta la partita",
+        "text": "Combo, precisione, tempismo e posizione dei clic, e dove hai perso pp."
+      }
+    },
+    "replay": {
+      "name": "Replay",
+      "timeline": {
+        "title": "Linea del tempo",
+        "text": "Clic in un punto qualsiasi per andarci."
+      },
+      "controls": {
+        "title": "Comandi",
+        "text": "Riproduci, metti in pausa, o spostati di uno o dieci secondi."
+      },
+      "closer": {
+        "title": "Guarda da vicino",
+        "text": "Passa qui per andare fotogramma per fotogramma, saltare tra gli errori, o mostrare i clic e il percorso del cursore."
+      }
+    },
+    "skin": {
+      "name": "Lab skin",
+      "yours": {
+        "title": "La tua skin",
+        "text": "Quella da cui parti. I suoi file non vengono mai modificati."
+      },
+      "what": {
+        "title": "Cosa cambiare",
+        "text": "Cerchi, slider, cursore, suoni, partita: uno alla volta.",
+        "go": "Scegli un’altra categoria."
+      },
+      "change": {
+        "title": "Cambialo",
+        "text": "Colori, dimensioni e file. Un segno rosa mostra cosa hai cambiato."
+      },
+      "live": {
+        "title": "Guardalo dal vivo",
+        "text": "L’anteprima segue ogni modifica. Rallentala con i pulsanti sopra."
+      },
+      "compare": {
+        "title": "Confronta, poi salva",
+        "text": "Guarda la skin accanto alla tua versione prima di tenerla."
+      }
+    },
+    "interface": {
+      "name": "Lab interfaccia",
+      "screen": {
+        "title": "Scegli una schermata",
+        "text": "Tutte le schermate che puoi riorganizzare."
+      },
+      "move": {
+        "title": "Sposta le cose",
+        "text": "Clic su un elemento, poi trascinalo. Ctrl+clic ne seleziona più d’uno.",
+        "go": "Trascina un elemento della schermata."
+      },
+      "layers": {
+        "title": "Livelli e opzioni",
+        "text": "Cosa sta davanti, cosa è nascosto e le scelte che offre questa schermata."
+      },
+      "window": {
+        "title": "Altre forme di schermo",
+        "text": "Controlla che stia ancora in 4:3 o 21:9."
+      },
+      "test": {
+        "title": "Provalo, poi salva",
+        "text": "Usa la schermata per davvero, con le tue modifiche."
+      }
+    },
+    "edit": {
+      "name": "Modifica una schermata",
+      "move": {
+        "title": "Spostalo",
+        "text": "Tutto ciò che ha una cornice punteggiata si può spostare. Trascinalo, o fai clic e usa le frecce.",
+        "go": "Trascina una delle cornici punteggiate."
+      },
+      "look": {
+        "title": "Cambia l’aspetto",
+        "text": "Clic su un elemento per dimensione, opacità e opzioni. Senza selezione, sono le opzioni di tutta la schermata.",
+        "go": "Clic su un elemento, poi cambiane qui la dimensione."
+      },
+      "mess": {
+        "title": "Un pasticcio?",
+        "text": "Questo riporta tutta la schermata com’era. Anche ogni elemento ha il suo ripristino."
+      },
+      "further": {
+        "title": "Vai oltre",
+        "text": "Il Lab interfaccia aggiunge livelli, gruppi e altre forme di schermo."
+      },
+      "done": {
+        "title": "Fatto",
+        "text": "È già tutto salvato. Ogni schermata con un pulsante Modifica funziona come questa.",
+        "go": "Va bene così? Clic su Fine."
+      }
+    },
+    "edit_options": {
+      "change": {
+        "title": "Le opzioni di questa schermata",
+        "text": "Cambiane una, e la schermata dietro la segue."
+      },
+      "mess": {
+        "title": "Un pasticcio?",
+        "text": "Questo riporta la schermata com’era."
+      },
+      "done": {
+        "title": "Fatto",
+        "text": "È già tutto salvato. In altre schermate puoi anche spostare le cose."
+      }
+    },
+    "settings": {
+      "name": "Impostazioni",
+      "search": {
+        "title": "Basta scrivere",
+        "text": "La ricerca copre ogni categoria. Non serve sapere dov’è un’impostazione.",
+        "go": "Cerca qualcosa, come “volume”."
+      },
+      "browse": {
+        "title": "Oppure sfoglia",
+        "text": "Tu, il gioco, il suo aspetto e suono, e il sistema."
+      },
+      "change": {
+        "title": "Cambia ciò che vuoi",
+        "text": "Vale subito. Clic su un numero per scriverlo."
+      }
+    }
+  }
+}
