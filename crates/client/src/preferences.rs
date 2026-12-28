@@ -60,6 +60,7 @@ impl crate::Client {
             local.texture =
                 Some(ctx.load_texture("profile-picture", pic, egui::TextureOptions::LINEAR));
         }
+        crate::faces::keep(ctx, &local.active, local.texture.clone());
         local.texture.as_ref().map(egui::TextureHandle::id)
     }
     pub fn player_list(&self) -> (&str, &[(String, String)]) {

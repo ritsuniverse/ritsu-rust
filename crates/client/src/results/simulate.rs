@@ -1,13 +1,12 @@
-//! The results of a play that is made up: the screen is the same, and what
-//! goes under the numbers changes them.
-use super::modern::{FACE, Other, Pane, Play, State, body, scores};
+//! The results of a play that is made up: the same screen, whose numbers can
+//! be typed over.
+use super::modern::{Other, Pane, Play, State, body, scores};
 use crate::{
     Client,
     footer::{self, Tile},
-    song_select::modern::draw::SOFT,
     theme::backdrop,
 };
-use egui::{Align2, Color32, Id, Rect, Ui, pos2, vec2};
+use egui::{Align, Color32, Id, Rect, Ui, vec2};
 use ritsu_contracts::{
     Action, View, mods,
     profiles::badge,
@@ -15,27 +14,22 @@ use ritsu_contracts::{
     simulation::{Change, Part, Simulation},
 };
 use ritsu_framework::ui::{
-    Grid, Label, Panel, Region,
+    Grid, Panel,
     colors::*,
     drawing,
-    kit::{Button, Kind, Slider},
+    kit::{Entry, Menu, Typed, tip},
+    press,
 };
 use ritsu_lang::tr;
 use std::sync::Arc;
 
-const MODS: [(u32, &str); 6] = [
-    (mods::EZ, "EZ"),
-    (mods::HD, "HD"),
-    (mods::HR, "HR"),
-    (mods::DT, "DT"),
-    (mods::HT, "HT"),
-    (mods::FL, "FL"),
-];
+const MODS: [u32; 6] = [mods::EZ, mods::HD, mods::HR, mods::DT, mods::HT, mods::FL];
 
 impl<'a> Play<'a> {
     fn simulated(view: &'a View<'a>, client: &Client, sim: &'a Simulation) -> Self {
         let run = Run {
             player: client.player_name().into(),
+            profile: client.player_list().0.into(),
             song: client.known_song().clone(),
             ..Default::default()
         };
@@ -60,13 +54,14 @@ impl<'a> Play<'a> {
             review: None,
             report: None,
             accuracy,
-            timing: None,
+            timing: sim.timing.clone().filter(|_| !sim.changed),
             pp: sim.pp,
             mods,
             fresh: true,
             against,
             now: now.map_or(0, |d| d.as_secs()),
             sim: Some(sim),
+            asked: Default::default(),
         }
     }
 }
@@ -95,12 +90,15 @@ impl Client {
             self.heading.draw_cover(ui, screen, 0.);
             let veil = Color32::from_rgba_unmultiplied(11, 10, 18, 105);
             ui.painter().rect_filled(screen, 0., veil);
-            // The one of a skin has no place for the values.
             match view.settings.results() {
                 Results::Lazer => {
                     super::lazer::show(ui, screen, u, &play, &mut state, &mut action);
                 }
-                _ => body(ui, screen, u, &play, &mut state, &mut action),
+                Results::Modern => body(ui, screen, u, &play, &mut state, &mut action),
+                Results::Stable => {
+                    let skin = &mut self.game.skin;
+                    super::stable::show(ui, screen, skin, &play, &mut state, &mut action);
+                }
             }
             if state.pane == Pane::Scores {
                 let pane = screen.with_max_y(screen.bottom() - 9. * u);
@@ -108,6 +106,7 @@ impl Client {
             } else {
                 state.pane = Pane::None;
             }
+            state.change = state.change.or(play.asked.take());
             self.simulation_footer(ui, screen, u, &mut state);
         });
         crate::arrive(ctx, u8::MAX);
@@ -149,90 +148,91 @@ impl Client {
     }
 }
 
-/// The values, where the timeline of a real play is.
-pub(super) fn controls(ui: &Ui, band: Rect, u: f32, sim: &Simulation, state: &mut State) {
-    let area = band.shrink2(vec2(4.4, 1.8) * u);
-    Panel::new(FACE).paint(ui.painter(), Region::new(band));
-    let usual = |part| match &sim.from {
-        Some((stats, _)) => {
-            let real = Simulation {
-                stats: stats.clone(),
-                ..Default::default()
-            };
-            real.get(part)
-        }
-        None => match part {
-            Part::Accuracy => 100.,
-            Part::Combo => sim.limits.combo.into(),
-            _ => 0.,
-        },
+/// What a number of the screen would be without any change.
+fn usual(sim: &Simulation, part: Part) -> f64 {
+    let mut real = Simulation {
+        limits: sim.limits,
+        ..Default::default()
     };
-    let mut parts = vec![
-        (Part::Accuracy, tr("results.accuracy")),
-        (Part::Combo, tr("select.max_combo")),
-        (Part::N100, "100"),
-        (Part::N50, "50"),
-        (Part::Misses, tr("results.miss")),
-    ];
-    if sim.limits.ticks > 0 {
-        parts.push((Part::Ticks, tr("simulate.ticks")));
+    match &sim.from {
+        Some((stats, _)) => real.stats = stats.clone(),
+        None => real.perfect(),
     }
-    if sim.limits.ends > 0 {
-        parts.push((Part::Ends, tr("simulate.ends")));
-    }
-    let gap = 1. * u;
-    // The mods keep the last line. The rest takes the fewest columns that fit.
-    let room = area.height() - 5. * u;
-    let most = ((area.width() + gap) / (38. * u)).floor().clamp(1., 4.) as usize;
-    let rows = |across: usize| parts.len().div_ceil(across) as f32;
-    let across = (2..most)
-        .find(|&across| rows(across) * (5.4 * u + gap) <= room)
-        .unwrap_or(most);
-    let rows = rows(across);
-    let high = (room / rows - gap).clamp(2.6 * u, 5.4 * u);
-    // In between, the name and the line would touch.
-    let high = if high < 5. * u {
-        high.min(3.8 * u)
-    } else {
-        high
+    real.get(part)
+}
+
+/// Lets the player type another value over a number of the results. `text` is
+/// where it is painted, `size` its height in units.
+pub(super) fn value(
+    ui: &Ui,
+    play: &Play<'_>,
+    part: Part,
+    (text, align): (Rect, Align),
+    size: f32,
+    u: f32,
+) {
+    let Some(sim) = play.sim else { return };
+    let (decimals, suffix) = match part {
+        Part::Accuracy => (2, "%"),
+        Part::Combo => (0, "x"),
+        _ => (0, ""),
     };
-    let wide = (area.width() + gap) / across as f32 - gap;
-    for (i, (part, name)) in parts.into_iter().enumerate() {
-        let place = vec2((i % across) as f32, (i / across) as f32);
-        let cell = Rect::from_min_size(
-            area.min + place * vec2(wide + gap, high + gap),
-            vec2(wide, high),
-        );
-        let slider = if part == Part::Accuracy {
-            Slider::new(name, 0., 100., 0.01).decimals(2).suffix("%")
-        } else {
-            Slider::new(name, 0., sim.most(part).max(1.), 1.)
-        };
-        let mut value = sim.get(part);
-        let id = Id::new("simulate").with(part);
-        if slider.usual(usual(part)).show(ui, id, cell, u, &mut value) {
-            state.change = Some(Change::Set(part, value));
-        }
+    // The screen says how many slider ends were hit, not missed.
+    let ends = f64::from(sim.limits.ends);
+    let turn = |value: f64| match part {
+        Part::Ends => ends - value,
+        _ => value,
+    };
+    let field = Typed {
+        value: turn(sim.get(part)),
+        usual: turn(usual(sim, part)),
+        max: sim.most(part),
+        decimals,
+        suffix,
+        size,
+        align,
+        tip: tr("simulate.edit"),
+    };
+    let id = Id::new("simulate").with(part);
+    if let Some(value) = field.show(ui, id, text, u) {
+        play.asked.set(Some(Change::Set(part, turn(value))));
     }
-    let y = area.top() + rows * (high + gap) + 1.9 * u;
-    let label = Label::new(1.6 * u, SOFT);
-    let left = Align2::LEFT_CENTER;
-    let end = label
-        .at(
-            ui.painter(),
-            pos2(area.left(), y),
-            left,
-            tr("simulate.mods"),
-        )
-        .right();
-    for (i, (bit, name)) in MODS.into_iter().enumerate() {
-        let on = mods::selected(sim.config.mods, bit);
-        let kind = if on { Kind::Primary } else { Kind::Normal };
-        let from = pos2(end + (1.4 + i as f32 * 6.8) * u, y - 1.7 * u);
-        let cell = Rect::from_min_size(from, vec2(6., 3.4) * u);
-        let id = Id::new("simulate-mod").with(bit);
-        if Button::new(name, kind).show(ui, id, cell, u).clicked {
-            state.change = Some(Change::Mod(bit));
-        }
+}
+
+/// The mods of the results open the list of those that can be changed.
+pub(super) fn choose_mods(ui: &Ui, play: &Play<'_>, area: Rect, u: f32) {
+    let Some(sim) = play.sim else { return };
+    let id = Id::new("simulate-mods");
+    let shape = Panel::new(Color32::TRANSPARENT).rounded(0.5 * u);
+    let area = area.expand2(vec2(0.6, 0.4) * u);
+    let hit = press(ui, id, &shape, area);
+    let p = ui.painter();
+    p.rect_filled(area, 0.5 * u, TEXT.gamma_multiply(0.12 * hit.hover));
+    let line = Rect::from_min_max(area.left_bottom() - vec2(0., 0.15 * u), area.right_bottom());
+    p.rect_filled(line, 0., LILAC.gamma_multiply(0.45 + 0.55 * hit.hover));
+    hit.ring(p, shape, area, u);
+    tip(ui, &hit, u, tr("simulate.edit_mods"));
+    let at = area.left_bottom() + vec2(0., 0.6 * u);
+    if hit.clicked {
+        Menu::open(ui.ctx(), id, at);
+    }
+    if hit.response.secondary_clicked() {
+        play.asked.set(Some(Change::NoMods));
+    }
+    let names = MODS.map(|bit| {
+        let known = mods::ALL.iter().find(|m| m.0 == bit);
+        known.map_or(String::new(), |m| format!("{}  {}", m.1, m.2))
+    });
+    let entries: Vec<_> = MODS
+        .iter()
+        .zip(&names)
+        .map(|(&bit, name)| {
+            Entry::new(name, drawing::DOTS).checked(mods::selected(sim.config.mods, bit))
+        })
+        .collect();
+    if let Some(row) = Menu::show(ui, id, u, &entries) {
+        play.asked.set(Some(Change::Mod(MODS[row])));
+        // There may be others to choose.
+        Menu::open(ui.ctx(), id, at);
     }
 }

@@ -390,6 +390,9 @@ impl Client {
     pub fn set_profile_face(&mut self, ctx: &Context, id: String, face: egui::ColorImage) {
         let name = format!("face-{id}");
         let texture = ctx.load_texture(name, face, egui::TextureOptions::LINEAR);
+        if self.settings.host.local.active != id {
+            crate::faces::keep(ctx, &id, Some(texture.clone()));
+        }
         self.page.faces.insert(id, texture);
     }
     pub fn set_profile_banner(

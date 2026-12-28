@@ -3611,7 +3611,6 @@
     "bottoms": "Dół"
   },
   "play": {
-    "you": "Ty",
     "pace": "Wobec najlepszego",
     "progress": "Obecny postęp",
     "grade": "Ocena",
@@ -4101,14 +4100,13 @@
   },
   "simulate": {
     "title": "Symulacja",
-    "hint": "Zmień wartości poniżej, by zobaczyć, co dają",
+    "hint": "Kliknij liczbę, aby ją zmienić",
     "against": "W porównaniu z wynikiem wyjściowym",
     "reset": "Od nowa",
     "perfect": "Idealny wynik",
     "score": "Szacowany wynik",
-    "ticks": "Pominięte ticki",
-    "ends": "Pominięte końce sliderów",
-    "mods": "Mody"
+    "edit": "Kliknij, aby zmienić, prawym przywrócisz",
+    "edit_mods": "Kliknij, aby wybrać mody, prawym je usuniesz"
   },
   "setup": {
     "welcome": "Witaj w Ritsu",

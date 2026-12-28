@@ -2,6 +2,7 @@
 //! the rest. Drawn under the cursor.
 //! BreakOverlay and GameplayLeaderboard (ppy, MIT).
 use super::{Painter, WHITE, alpha};
+use crate::song_select::modern::draw::line;
 use crate::{
     map_panel::grade_pill,
     song_select::modern::{
@@ -111,6 +112,7 @@ pub(crate) struct Extras {
 
 struct Row<'a> {
     name: &'a str,
+    profile: &'a str,
     points: u64,
     accuracy: f64,
     combo: u32,
@@ -127,6 +129,7 @@ fn ranked<'a>(run: &'a Run, view: &GameplaySnapshot<'_>) -> Vec<Row<'a>> {
         .into_iter()
         .map(|(i, s)| Row {
             name: &s.player,
+            profile: &s.profile,
             points: s.points,
             accuracy: s.accuracy,
             combo: s.combo,
@@ -137,7 +140,8 @@ fn ranked<'a>(run: &'a Run, view: &GameplaySnapshot<'_>) -> Vec<Row<'a>> {
     rows.insert(
         mine,
         Row {
-            name: tr("play.you"),
+            name: &run.player,
+            profile: &run.profile,
             points: view.stats.score,
             accuracy: view.stats.accuracy().into(),
             combo: view.stats.combo,
@@ -224,6 +228,9 @@ impl Extras {
         if left < field.center().x && field.left() - left < 10. * u && open < 1. {
             return;
         }
+        // Closed, my row still says my score when the notes leave room.
+        let side = field.left() - left >= 20. * u || left > field.center().x;
+        let more = if side { 9. } else { 0. };
         let pitch = (4.62 + 0.2 * open) * u;
         for (rank, row) in rows.iter().enumerate().take(ROWS) {
             let own = row.index.is_none();
@@ -231,7 +238,7 @@ impl Extras {
             let y = rank as f32;
             let y = motion::animate(ctx, place, y, y, 0.35, motion::out_quint);
             let width = if own {
-                9.5 + 22.1 * open
+                9.5 + more + (22.1 - more) * open
             } else {
                 8.4 + 21.3 * open
             };
@@ -253,26 +260,28 @@ impl Extras {
                 pos2(area.left() + 4.6 * u, area.top()),
                 vec2(if own { 4.6 } else { 3.8 + 0.8 * open }, 4.55) * u,
             );
-            Panel::new(if own { PINK } else { hue(row.name) })
-                .rounded(0.8 * u)
-                .paint(p, Region::new(badge));
-            let letter = row.name.chars().next().unwrap_or('?').to_uppercase();
-            let label = Label::new(2.1 * u, ink).weight(800);
-            let letter = letter.to_string();
-            label.at(p, badge.center(), Align2::CENTER_CENTER, &letter);
+            crate::faces::paint(p, badge, 0.8 * u, row.profile, row.name);
             if open < 0.4 {
+                if own && side {
+                    let mut p = egui::Painter::clone(p);
+                    p.multiply_opacity(1. - open / 0.4);
+                    let at = pos2(badge.right() + 1. * u, area.center().y);
+                    let label = Label::new(1.6 * u, ink).bold().tabular();
+                    label.at(&p, at, Align2::LEFT_CENTER, &thousands(row.points));
+                }
                 continue;
             }
             let mut p = egui::Painter::clone(p);
             p.multiply_opacity((open - 0.4) / 0.6);
             let p = p.with_clip_rect(area.intersect(p.clip_rect()));
             let x = badge.right() + 1.2 * u;
-            let name = Rect::from_min_max(
-                pos2(x, area.top() + 0.2 * u),
-                pos2(area.right() - 0.6 * u, area.top() + 2.5 * u),
-            );
+            let limit = area.right() - 0.6 * u;
+            let y = area.top() + 1.4 * u;
             let label = Label::new(1.6 * u, ink).bold();
-            label.paint(&p, Region::new(name), Align2::LEFT_CENTER, row.name);
+            let points = thousands(row.points);
+            // Who plays is known: the score takes the place of the name.
+            let first = if own { points.as_str() } else { row.name };
+            line(&p, pos2(x, y), limit, label.tabular(), first);
             let soft = if own {
                 INK
             } else {
@@ -281,12 +290,13 @@ impl Extras {
             let label = Label::new(1.35 * u, soft).weight(700).tabular();
             let y = area.top() + 3.3 * u;
             let mut x = x;
-            for text in [
-                thousands(row.points),
+            let rest = [
+                points.clone(),
                 percent(row.accuracy),
                 format!("{}x", row.combo),
-            ] {
-                x = label.at(&p, pos2(x, y), Align2::LEFT_CENTER, &text).right() + 1.1 * u;
+            ];
+            for text in &rest[usize::from(own)..] {
+                x = label.at(&p, pos2(x, y), Align2::LEFT_CENTER, text).right() + 1.1 * u;
             }
         }
     }
@@ -588,8 +598,12 @@ mod tests {
         let mut settings = Settings::default();
         let playing = texts(&settings, Live::default(), 200, 9500., 0.);
         assert!(playing.contains(&"#4".into()) && !playing.contains(&"High".into()));
+        // Only my score is there, without a name.
+        assert!(playing.contains(&"200".into()));
+        assert!(!playing.contains(&"900".into()) && !playing.contains(&"You".into()));
         let rest = texts(&settings, Live::default(), 200, 5000., 1.);
         assert!(rest.contains(&"High".into()) && rest.contains(&"900".into()));
+        assert!(!rest.contains(&"You".into()));
         settings.play.board = Board::Full;
         let full = texts(&settings, Live::default(), 200, 9500., 0.);
         assert!(full.contains(&"High".into()) && full.contains(&"900".into()));

@@ -152,7 +152,7 @@ fn drain(bytes: &[u8]) -> Option<f64> {
 }
 
 /// A picture of any size, in a small square.
-fn face(path: &Path) -> Option<ColorImage> {
+pub(super) fn face(path: &Path) -> Option<ColorImage> {
     let mut bytes = Vec::new();
     let file = std::fs::File::open(path).ok()?;
     file.take(10 * 1024 * 1024).read_to_end(&mut bytes).ok()?;

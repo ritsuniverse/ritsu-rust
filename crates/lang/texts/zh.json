@@ -3459,7 +3459,6 @@
     "bottoms": "底部"
   },
   "play": {
-    "you": "你",
     "pace": "与最佳对比",
     "progress": "当前进度",
     "grade": "评级",
@@ -3943,14 +3942,13 @@
   },
   "simulate": {
     "title": "模拟",
-    "hint": "修改下方数值即可查看结果",
+    "hint": "点击数字即可修改",
     "against": "与起始成绩对比",
     "reset": "重新开始",
     "perfect": "完美成绩",
     "score": "预计分数",
-    "ticks": "漏掉的滑条点",
-    "ends": "漏掉的滑条尾",
-    "mods": "Mod"
+    "edit": "点击修改，右键还原",
+    "edit_mods": "点击选择 Mod，右键清除"
   },
   "setup": {
     "welcome": "欢迎来到 Ritsu",

@@ -3,10 +3,11 @@
 //! Copyright (c) ppy Pty Ltd <contact@ppy.sh>. MIT licence.
 use super::{
     modern::{
-        FACE, JUDGED, Pane, Play, State, arranged, avatar, cells, comparison, counted, heart,
-        judgements, record, standing, under,
+        COUNTED, FACE, JUDGED, Pane, Play, State, arranged, avatar, cells, comparison, counted,
+        heart, judgements, record, standing, under,
     },
     ring,
+    simulate::{self, choose_mods},
 };
 use crate::{
     arrange::Stage,
@@ -17,7 +18,7 @@ use crate::{
         stats::{percent, thousands},
     },
 };
-use egui::{Align2, Color32, Id, Painter, Pos2, Rect, Ui, pos2, vec2};
+use egui::{Align, Align2, Color32, Id, Painter, Pos2, Rect, Ui, pos2, vec2};
 use ritsu_contracts::{Action, interface::Slot, run::Under, song_select::Score};
 use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{Label, Panel, Region, colors::*, kit, motion, press};
@@ -69,7 +70,7 @@ pub(super) fn show(
             pos2(card.right() - 3.4 * u, card.top() + to * u),
         )
     };
-    let under_it = play.sim.is_some() || play.view.settings.play.under != Under::Nothing;
+    let under_it = play.view.settings.play.under != Under::Nothing;
     let middle = if under_it { x } else { band.right() };
     let compare = Rect::from_min_max(
         band.min + vec2(3., 3.6) * u,
@@ -104,8 +105,8 @@ pub(super) fn show(
                 }
             }
             Slot::ResultScore => total(ui, area, u, play),
-            Slot::ResultPerformance => numbers(ui.painter(), area, u, play),
-            Slot::ResultJudged => counts(ui.painter(), area, u, play),
+            Slot::ResultPerformance => numbers(ui, area, u, play),
+            Slot::ResultJudged => counts(ui, area, u, play),
             Slot::ResultPlayer => player(ui, area, u, play),
             Slot::ResultCompare => {
                 let first = area.left_top() + vec2(0., 1.6 * u);
@@ -183,10 +184,16 @@ fn total(ui: &Ui, area: Rect, u: f32, play: &Play<'_>) {
     label.at(p, at(4.8), center, &thousands(counted(ui.ctx(), play)));
 }
 
-fn numbers(p: &Painter, area: Rect, u: f32, play: &Play<'_>) {
-    // The slider ends wait in the analysis: there is no room for a fourth one.
+fn numbers(ui: &Ui, area: Rect, u: f32, play: &Play<'_>) {
+    let p = ui.painter();
+    // There is no room for a fourth one: the slider ends wait in the analysis.
+    // A simulation has no clicks, but its slider ends can be changed.
+    let mut all = cells(play);
+    if play.sim.is_some() && all.len() > 3 {
+        all.remove(2);
+    }
     let step = area.width() / 3.;
-    for (i, cell) in cells(play).iter().take(3).enumerate() {
+    for (i, cell) in all.iter().take(3).enumerate() {
         let x = area.left() + (i as f32 + 0.5) * step;
         let at = |y: f32| pos2(x, area.top() + y * u);
         let room = step - 0.8 * u;
@@ -208,14 +215,18 @@ fn numbers(p: &Painter, area: Rect, u: f32, play: &Play<'_>) {
         let mut left = x - 0.5 * width;
         for (label, text, before, width) in widths {
             let from = pos2(left + before, at(3.4).y);
-            label.at(p, from, Align2::LEFT_CENTER, text);
+            let area = label.at(p, from, Align2::LEFT_CENTER, text);
+            if let Some(part) = cell.part.filter(|_| text == cell.main) {
+                simulate::value(ui, play, part, (area, Align::Min), 2.5, u);
+            }
             left += before + width;
         }
         centered(p, at(5.9), room, 1.3 * u, small, &cell.note);
     }
 }
 
-fn counts(p: &Painter, area: Rect, u: f32, play: &Play<'_>) {
+fn counts(ui: &Ui, area: Rect, u: f32, play: &Play<'_>) {
+    let p = ui.painter();
     let step = (area.width() + 1.6 * u) / 4.;
     for (i, (name, n, gap)) in judgements(play).into_iter().enumerate() {
         let left = area.left() + i as f32 * step;
@@ -226,7 +237,9 @@ fn counts(p: &Painter, area: Rect, u: f32, play: &Play<'_>) {
         let small = Label::new(1.4 * u, JUDGED[i]);
         small.at(p, at(1.9), center, name);
         let value = Label::new(2.3 * u, TEXT).bold().tabular();
-        let end = value.at(p, at(4.4), center, &thousands(n.into())).right();
+        let text = value.at(p, at(4.4), center, &thousands(n.into()));
+        simulate::value(ui, play, COUNTED[i], (text, Align::Center), 2.3, u);
+        let end = text.right();
         if let Some((text, ink)) = gap {
             let more = Label::new(1.4 * u, ink).bold().tabular();
             let from = pos2(end + 0.6 * u, at(4.7).y);
@@ -248,10 +261,14 @@ fn player(ui: &Ui, area: Rect, u: f32, play: &Play<'_>) {
     if play.mods.is_empty() {
         let none = Label::new(1.4 * u, SOFT);
         let from = pos2(area.right(), y);
-        none.at(p, from, Align2::RIGHT_CENTER, tr("results.no_mods"));
+        let area = none.at(p, from, Align2::RIGHT_CENTER, tr("results.no_mods"));
+        choose_mods(ui, play, area, u);
     } else {
         let chips = Chips::new(ui.ctx(), u, &play.mods, area.right() - middle, 6);
-        chips.paint(p, area.right() - chips.width(ui.ctx()), y);
+        let left = area.right() - chips.width(ui.ctx());
+        chips.paint(p, left, y);
+        let area = Rect::from_min_max(pos2(left, y - 1.3 * u), pos2(area.right(), y + 1.3 * u));
+        choose_mods(ui, play, area, u);
     }
 }
 

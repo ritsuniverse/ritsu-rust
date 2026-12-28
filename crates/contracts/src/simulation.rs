@@ -1,6 +1,9 @@
 //! A play that is made up, or a real one that is changed, to see what it
 //! would give. Nothing of it is saved.
-use crate::{profiles::PlayConfig, Stats};
+use crate::{
+    profiles::{PlayConfig, Timing},
+    Stats,
+};
 
 /// What the difficulty has.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -19,6 +22,8 @@ pub enum Part {
     /// In percent. The other values follow.
     Accuracy,
     Combo,
+    /// What it loses or takes comes from the hits at 100, then at 50.
+    N300,
     N100,
     N50,
     Misses,
@@ -35,6 +40,7 @@ pub enum Change {
     Set(Part, f64),
     /// A mod, on or off.
     Mod(u32),
+    NoMods,
     /// Back to the play it started from.
     Reset,
     Perfect,
@@ -53,6 +59,8 @@ pub struct Simulation {
     pub full: Option<f64>,
     /// The real play it starts from, and its pp.
     pub from: Option<(Stats, Option<f64>)>,
+    /// Of the clicks of that play.
+    pub timing: Option<Timing>,
     /// The score is worked out, not played.
     pub changed: bool,
 }
@@ -67,6 +75,7 @@ impl Default for Simulation {
             pp: None,
             full: None,
             from: None,
+            timing: None,
             changed: false,
         }
     }
@@ -102,6 +111,7 @@ impl Simulation {
         match part {
             Part::Accuracy => return f64::from(s.accuracy()),
             Part::Combo => s.max_combo,
+            Part::N300 => s.n300,
             Part::N100 => s.n100,
             Part::N50 => s.n50,
             Part::Misses => s.misses,
@@ -123,6 +133,7 @@ impl Simulation {
                 return 100. * (1. - lost as f64 / whole);
             }
             Part::Combo => of.combo.saturating_sub(s.misses + s.tick_misses),
+            Part::N300 => of.objects.saturating_sub(s.misses),
             Part::N100 => of.objects.saturating_sub(s.misses + s.n50),
             Part::N50 => of.objects.saturating_sub(s.misses + s.n100),
             Part::Misses => of.objects,
@@ -145,6 +156,11 @@ impl Simulation {
         match part {
             Part::Accuracy => {}
             Part::Combo => s.max_combo = value,
+            Part::N300 => {
+                let rest = self.limits.objects - s.misses.min(self.limits.objects) - value;
+                s.n50 = s.n50.min(rest);
+                s.n100 = rest - s.n50;
+            }
             Part::N100 => s.n100 = value,
             Part::N50 => s.n50 = value,
             Part::Misses => s.misses = value,
@@ -227,6 +243,11 @@ impl Simulation {
         self.config = PlayConfig::standard(crate::mods::toggle(self.config.mods, choice));
         self.settle();
     }
+
+    pub fn no_mods(&mut self) {
+        self.config = PlayConfig::standard(0);
+        self.settle();
+    }
 }
 
 #[cfg(test)]
@@ -253,6 +274,20 @@ mod tests {
         assert_eq!(all.stats.score, 1_000_000);
         assert_eq!(all.stats.accuracy(), 100.);
         assert_eq!(all.stats.max_combo, 800);
+    }
+
+    #[test]
+    fn fewer_300_are_hits_at_100() {
+        let mut all = sheet();
+        all.set(Part::N50, 4.);
+        all.set(Part::N300, 480.);
+        let s = &all.stats;
+        assert_eq!((s.n300, s.n100, s.n50), (480, 16, 4));
+        all.set(Part::N300, 498.);
+        let s = &all.stats;
+        assert_eq!((s.n300, s.n100, s.n50), (498, 0, 2));
+        all.set(Part::N300, 9_999.);
+        assert_eq!(all.stats.accuracy(), 100.);
     }
 
     #[test]

@@ -338,7 +338,21 @@ fn skills(best: &PerformanceAttributes) -> Vec<(Skill, f64)> {
         .collect()
 }
 
-fn from_book(book: &Book, player: &Arc<str>, own: bool, all: &mut Scores) {
+type Faces = Vec<(String, egui::ColorImage)>;
+
+/// Name and identifier of a profile.
+type Who = [Arc<str>; 2];
+
+fn read_faces(root: &Path) -> Faces {
+    let all = preferences::profiles(root).into_iter();
+    all.filter_map(|(id, _)| {
+        let face = crate::page::face(&root.join(&id).join("profile-picture.png"))?;
+        Some((id, face))
+    })
+    .collect()
+}
+
+fn from_book(book: &Book, [player, profile]: &Who, own: bool, all: &mut Scores) {
     for (index, p) in book.plays.iter().enumerate() {
         if p.score == 0 || p.map.is_empty() || !(0.0..=100.0).contains(&p.accuracy) {
             continue;
@@ -353,6 +367,7 @@ fn from_book(book: &Book, player: &Arc<str>, own: bool, all: &mut Scores) {
         }
         all.maps.entry(p.map.clone()).or_default().push(Score {
             player: player.clone(),
+            profile: profile.clone(),
             own,
             points: p.score,
             accuracy: p.accuracy,
@@ -369,7 +384,7 @@ fn from_book(book: &Book, player: &Arc<str>, own: bool, all: &mut Scores) {
     }
 }
 
-fn from_files(dir: &Path, mode: Ruleset, player: &Arc<str>, own: bool, all: &mut Scores) {
+fn from_files(dir: &Path, mode: Ruleset, [player, profile]: &Who, own: bool, all: &mut Scores) {
     let Ok(history) = profiles::native::History::load(dir, mode, Default::default()) else {
         return;
     };
@@ -379,6 +394,7 @@ fn from_files(dir: &Path, mode: Ruleset, player: &Arc<str>, own: bool, all: &mut
         }
         all.maps.entry(p.map.clone()).or_default().push(Score {
             player: player.clone(),
+            profile: profile.clone(),
             own,
             points: p.score,
             accuracy: p.accuracy,
@@ -404,8 +420,8 @@ fn read_scores(
     mode: Ruleset,
 ) -> Scores {
     let mut all = Scores::default();
-    let mut add = |dir: Option<&Path>, name: String, own: bool| {
-        let name: Arc<str> = name.into();
+    let mut add = |dir: Option<&Path>, name: String, id: &str, own: bool| {
+        let name: Who = [name.into(), id.into()];
         if mode != Ruleset::Osu {
             if let Some(dir) = dir {
                 from_files(dir, mode, &name, own, &mut all);
@@ -416,7 +432,12 @@ fn read_scores(
             from_book(&book, &name, false, &mut all);
         }
     };
-    add(root.as_ref().map(|r| r.join(&id)).as_deref(), name, true);
+    add(
+        root.as_ref().map(|r| r.join(&id)).as_deref(),
+        name,
+        &id,
+        true,
+    );
     for (other, name) in root
         .as_deref()
         .map(preferences::profiles)
@@ -424,7 +445,7 @@ fn read_scores(
     {
         let dir = root.as_ref().unwrap().join(&other);
         if other != id && preferences::check_directory(&dir).is_ok() {
-            add(Some(&dir), name, false);
+            add(Some(&dir), name, &other, false);
         }
     }
     all
@@ -484,7 +505,7 @@ pub(super) struct Songs {
     scores: Arc<Scores>,
     /// Profile, mode, plays, last one, and plays outside osu!standard.
     read: Option<(String, Ruleset, usize, u64, u64)>,
-    reading: Option<JoinHandle<Scores>>,
+    reading: Option<JoinHandle<(Scores, Faces)>>,
     generation: u64,
     graded: Option<(u64, u64, Ruleset)>,
     shown: Option<(u64, u64, usize, String, bool, u64)>,
@@ -651,7 +672,11 @@ impl App {
     fn tick_scores(&mut self, ctx: &egui::Context) {
         if self.songs.reading.as_ref().is_some_and(|j| j.is_finished()) {
             let job = self.songs.reading.take().unwrap();
-            self.songs.scores = Arc::new(job.join().unwrap_or_default());
+            let (scores, faces) = job.join().unwrap_or_default();
+            self.songs.scores = Arc::new(scores);
+            for (id, face) in faces {
+                self.ui.set_profile_face(ctx, id, face);
+            }
             self.songs.generation += 1;
         }
         let mode = self.modes.mode.unwrap_or(Ruleset::Osu);
@@ -681,9 +706,10 @@ impl App {
         let job = std::thread::Builder::new()
             .name("song-scores".into())
             .spawn(move || {
+                let faces = root.as_deref().map(read_faces).unwrap_or_default();
                 let scores = read_scores(root, id, name, book, mode);
                 ctx.request_repaint();
-                scores
+                (scores, faces)
             });
         if let Ok(job) = job {
             self.songs.reading = Some(job);

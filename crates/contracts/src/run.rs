@@ -437,6 +437,8 @@ impl Clicks {
 #[derive(Clone, Debug, Default)]
 pub struct Run {
     pub player: Arc<str>,
+    /// Its identifier.
+    pub profile: Arc<str>,
     /// Curve and scores as they were before it.
     pub song: Song,
     /// Oldest first.

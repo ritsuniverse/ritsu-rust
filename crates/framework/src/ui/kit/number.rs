@@ -4,10 +4,12 @@ use super::super::{
     colors::*,
     cue::{self, Cue},
     keyboard,
-    press::{escape, hold_keys, take_keys},
+    press::{escape, hold_keys, press, take_keys},
 };
 use super::text_cursor;
-use egui::{Align, Align2, EventFilter, Id, Key, Modifiers, PointerButton, Pos2, Rect, Sense, Ui};
+use egui::{
+    Align, Align2, Color32, EventFilter, Id, Key, Modifiers, PointerButton, Pos2, Rect, Sense, Ui,
+};
 use egui::{pos2, vec2};
 
 /// Longest number that can be typed.
@@ -269,12 +271,14 @@ impl Number<'_> {
         let width = (self.cell.width() + 1.4 * u)
             .max(measure(&typing.entry.text) + suffix + 1.8 * u)
             .max(6. * u);
-        let size = vec2(width, self.cell.height().clamp(2.6 * u, 3.4 * u));
+        // A big number needs a higher field.
+        let most = 3.4_f32.max(1.35 * self.size) * u;
+        let size = vec2(width, self.cell.height().clamp(2.6 * u, most));
         let cell = self.cell.expand2(vec2(0.7 * u, 0.));
         let mut rect = self.align().align_size_within_rect(size, cell);
         if self.align == Align::Min {
             rect = Rect::from_min_size(pos2(cell.left(), rect.top()), size);
-        } else {
+        } else if self.align == Align::Max {
             rect = Rect::from_min_size(pos2(cell.right() - size.x, rect.top()), size);
         }
 
@@ -364,10 +368,10 @@ impl Number<'_> {
 
         let right = rect.right() - 0.7 * u - suffix;
         let text_width = measure(&typing.entry.text);
-        let start = if self.align == Align::Min {
-            rect.left() + 0.7 * u
-        } else {
-            right - text_width
+        let start = match self.align {
+            Align::Min => rect.left() + 0.7 * u,
+            Align::Center => rect.center().x - 0.5 * (text_width + suffix),
+            Align::Max => right - text_width,
         };
         let edges: Vec<f32> = (0..=typing.entry.text.len())
             .map(|i| start + measure(&typing.entry.text[..i]))
@@ -457,6 +461,74 @@ impl Number<'_> {
         } else {
             None
         }
+    }
+}
+
+/// A number that is already painted somewhere, that a click opens to type
+/// another one. A right click asks for the usual value.
+#[derive(Clone, Copy, Debug)]
+#[must_use]
+pub struct Typed<'a> {
+    pub value: f64,
+    pub usual: f64,
+    pub max: f64,
+    pub decimals: usize,
+    pub suffix: &'a str,
+    /// Of the painted text, in units.
+    pub size: f32,
+    pub align: Align,
+    pub tip: &'a str,
+}
+
+impl Typed<'_> {
+    /// `text`: where the number is. Returns the new value.
+    pub fn show(&self, ui: &Ui, id: Id, text: Rect, u: f32) -> Option<f64> {
+        let number = Number {
+            id,
+            owner: id,
+            cell: text,
+            align: self.align,
+            u,
+            size: self.size,
+            format: Format {
+                min: 0.,
+                max: self.max,
+                decimals: self.decimals,
+                suffix: self.suffix,
+                clock: false,
+            },
+            shown: "",
+            value: self.value,
+            room: 0.,
+            shadow: false,
+        };
+        if is_typed(ui, id) {
+            return number.field(ui).filter(|new| *new != self.value);
+        }
+        let shape = Panel::new(Color32::TRANSPARENT).rounded(0.5 * u);
+        let area = text.expand2(vec2(0.6, 0.1) * u);
+        let hit = press(ui, id, &shape, area);
+        let p = ui.painter();
+        let face = TEXT.gamma_multiply(0.12 * hit.hover);
+        p.rect_filled(area, 0.5 * u, face);
+        // Says without the pointer that it can be changed.
+        let line = Rect::from_min_max(
+            pos2(text.left(), text.bottom() - 0.15 * u),
+            text.right_bottom(),
+        );
+        let ink = LILAC.gamma_multiply(0.45 + 0.55 * hit.hover);
+        p.rect_filled(line, 0., ink);
+        hit.ring(p, shape, area, u);
+        if hit.response.hovered() {
+            text_cursor(ui);
+        }
+        super::tip(ui, &hit, u, self.tip);
+        if hit.clicked {
+            number.begin(ui, hit.focused);
+            ui.ctx().request_repaint();
+        }
+        let back = hit.response.secondary_clicked() && self.usual != self.value;
+        back.then_some(self.usual)
     }
 }
 

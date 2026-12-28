@@ -46,6 +46,7 @@ mod background;
 mod bench;
 mod catalogue;
 pub use background::PreparedBackground;
+mod faces;
 mod footer;
 pub mod fragments;
 mod gameplay;

@@ -312,7 +312,13 @@ fn entry(ui: &Ui, row: Rect, u: f32, of: &Entry<'_>) -> (bool, bool) {
     let text = format!("{}x", score.combo);
     value(cell, tr("select.combo"), &text, ink(ScoreSort::Combo, TEXT));
 
-    let left = place.right() + 7.4 * u;
+    let mut left = place.right() + 7.4 * u;
+    // A narrow list keeps its room for the name.
+    if row.width() > 50. * u {
+        let face = Rect::from_center_size(pos2(left + 1.9 * u, y), vec2(3.8, 3.8) * u);
+        crate::faces::paint(p, face, 0.7 * u, &score.profile, &score.player);
+        left = face.right() + 1.1 * u;
+    }
     let mut mods = score.mods.clone();
     if let Some(rate) = score.rate {
         mods.push(format!("{rate:.2}×"));

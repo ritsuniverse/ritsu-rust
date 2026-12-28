@@ -128,7 +128,9 @@ pub(super) fn show(
     let length = play.length();
     let Some(review) = play.review.clone() else {
         let label = Label::new(1.5 * u, SOFT);
-        let text = if play.view.can_replay {
+        let text = if play.sim.is_some() {
+            tr("simulate.hint")
+        } else if play.view.can_replay {
             tr("results.reading")
         } else {
             tr("results.nothing")
@@ -137,7 +139,17 @@ pub(super) fn show(
         if let Some(insight) = &play.run.song.insight {
             let area = graph_place(band, left, right, u);
             let seconds = length / 1000. / play.view.config.rate();
-            progress_graph(p, area, u, insight, seconds, 0., true);
+            if play.sim.is_some() {
+                Graph {
+                    insight,
+                    seconds,
+                    position: None,
+                    compared: false,
+                }
+                .paint(p, area, u);
+            } else {
+                progress_graph(p, area, u, insight, seconds, 0., true);
+            }
         }
         return;
     };

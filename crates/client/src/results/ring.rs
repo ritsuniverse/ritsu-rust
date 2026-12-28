@@ -1,8 +1,12 @@
 //! The accuracy on a circle, with the ten grades: three degrees for one per
 //! cent. The last three only differ by their mods, so they follow the circle.
-use super::modern::{LOW, Play, change};
+use super::{
+    modern::{LOW, Play, change},
+    simulate,
+};
 use crate::song_select::modern::draw::SOFT;
-use egui::{Align2, Color32, Id, Mesh, Painter, Pos2, Rect, Shape, Ui, Vec2, pos2, vec2};
+use egui::{Align, Align2, Color32, Id, Mesh, Painter, Pos2, Rect, Shape, Ui, Vec2, pos2, vec2};
+use ritsu_contracts::simulation::Part;
 use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{Gradient, Label, Panel, Region, colors::*, kit, motion, press, turned};
 use ritsu_lang::{fill, tr};
@@ -149,13 +153,15 @@ pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, com
     let area = Rect::from_center_size(c, Vec2::splat(2. * (RADIUS + 1.) * u));
     spot::mark(ctx, "results.grade", area, Form::Round);
     let disc = Panel::new(BACKGROUND).rounded(area.width() * 0.5);
-    let hit = press(ui, id, &disc, area);
+    // A simulation has no analysis: its accuracy is typed there.
+    let hit = play.sim.is_none().then(|| press(ui, id, &disc, area));
+    let hover = hit.as_ref().map_or(0., |hit| hit.hover);
     let mut p = ui.painter().clone();
     p.multiply_opacity(come);
     let p = &p;
     let (inside, outside) = ((RADIUS - WIDTH) * u, RADIUS * u);
     let face = Color32::from_rgba_premultiplied(25, 23, 33, 236);
-    p.circle_filled(c, inside, face.lerp_to_gamma(CONTROL, 0.35 * hit.hover));
+    p.circle_filled(c, inside, face.lerp_to_gamma(CONTROL, 0.35 * hover));
 
     // A value that is changed by hand is there at once.
     let turn = match play.sim {
@@ -223,12 +229,9 @@ pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, com
     );
     let label = Label::new(4.4 * u, TEXT).bold().tabular();
     let center = Align2::CENTER_CENTER;
-    label.at(
-        p,
-        c + vec2(0., 1.8 * u),
-        center,
-        &super::modern::shown(play),
-    );
+    let at = c + vec2(0., 1.8 * u);
+    let text = label.at(p, at, center, &super::modern::shown(play));
+    simulate::value(ui, play, Part::Accuracy, (text, Align::Center), 4.4, u);
     if let Some(gap) = play.accuracy_gap() {
         let (text, ink) = change(gap, format!("{:.2}%", gap.abs()), false);
         let label = Label::new((1.9 * u).max(1.5 * whole), ink).bold().tabular();
@@ -237,6 +240,7 @@ pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, com
     if size == 1. {
         wanted(ui, c, u, play);
     }
+    let Some(hit) = hit else { return false };
     if hit.focused {
         band(p, c, outside + 0.4 * u, outside + 0.7 * u, 0., 360., LILAC);
     }

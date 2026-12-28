@@ -190,6 +190,8 @@ pub struct Insight {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Score {
     pub player: Arc<str>,
+    /// Its identifier, that keeps its picture.
+    pub profile: Arc<str>,
     /// From the profile in use.
     pub own: bool,
     pub points: u64,

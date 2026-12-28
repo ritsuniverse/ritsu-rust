@@ -264,6 +264,7 @@ impl App {
         track.reviewed = None;
         track.run = Run {
             player: self.ui.player_name().into(),
+            profile: self.ui.player_list().0.into(),
             song: self.ui.known_song().clone(),
             breaks: chart.drain.breaks().to_vec(),
             past: track.past.get(&chart.id).cloned().unwrap_or_default(),

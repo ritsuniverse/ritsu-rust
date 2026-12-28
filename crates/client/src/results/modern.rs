@@ -1,13 +1,17 @@
 //! Results of a play of osu!. V2ResultsPanel, V2ResultsFooter and
 //! ScoreProgressionGraph, adapted from osu! / Ritsu.
 //! Copyright (c) ppy Pty Ltd <contact@ppy.sh>. MIT licence.
-use super::{analysis, ring, timeline};
+use super::{
+    analysis, ring,
+    simulate::{self, choose_mods},
+    timeline,
+};
 use crate::{
     Client,
     arrange::{Stage, Stand},
     chips::Chips,
     footer::{self, Tile},
-    gameplay::extras::{UP, hue, signed},
+    gameplay::extras::{UP, signed},
     map_panel::pill,
     shortcuts::Command as Cmd,
     song_select::modern::{
@@ -17,25 +21,25 @@ use crate::{
     },
     theme::backdrop,
 };
-use egui::{Align2, Color32, Id, Painter, Pos2, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align, Align2, Color32, Id, Painter, Pos2, Rect, Sense, Ui, pos2, vec2};
 use ritsu_contracts::{
     Action, MapInfo, ResultReport, View,
     interface::Slot,
     profiles::{Timing, badge},
     run::{Kind, Results, Review, Run, Under},
-    simulation::{Change, Simulation},
+    simulation::{Change, Part, Simulation},
     song_select::{Score, ScoreSort},
 };
 use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
-    Gradient, Grid, Label, Panel, Region,
+    Grid, Label, Panel, Region,
     colors::*,
     drawing,
     kit::{self, Button, Choice, Scroll},
     motion, press,
 };
 use ritsu_lang::{count, fill, tr};
-use std::sync::Arc;
+use std::{cell::Cell, sync::Arc};
 
 pub(super) const LOW: Color32 = Color32::from_rgb(255, 125, 140);
 /// 300, 100, 50 and miss.
@@ -130,6 +134,8 @@ pub(super) struct Play<'a> {
     pub now: u64,
     /// It was not played.
     pub sim: Option<&'a Simulation>,
+    /// What the player typed over a number.
+    pub asked: Cell<Option<Change>>,
 }
 
 impl<'a> Play<'a> {
@@ -158,9 +164,11 @@ impl<'a> Play<'a> {
         };
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
         Self {
-            pp: report
-                .and_then(|r| r.pp)
-                .map(|pp| pp * view.settings.play.kept(run.pauses)),
+            pp: match report {
+                Some(report) => report.pp.map(|pp| pp * view.settings.play.kept(run.pauses)),
+                None if fresh || failed => None,
+                None => client.watched_pp(view),
+            },
             timing: Timing::from_hits(view.timing, view.config.rate()),
             grade: badge(accuracy, view.stats.misses, failed, &mods),
             review: client.review.clone(),
@@ -173,6 +181,7 @@ impl<'a> Play<'a> {
             fresh,
             against,
             sim: None,
+            asked: Cell::default(),
         }
     }
     /// The score of a play that did not happen is worked out.
@@ -235,6 +244,7 @@ impl<'a> Play<'a> {
             here,
             Score {
                 player: self.run.player.clone(),
+                profile: self.run.profile.clone(),
                 own: true,
                 points: stats.score,
                 accuracy: self.accuracy,
@@ -261,6 +271,22 @@ pub(super) fn change(gap: f64, text: String, less: bool) -> (String, Color32) {
 }
 
 impl Client {
+    /// Of a play that is looked at again: the ones of the profile, or worked
+    /// out from its replay.
+    fn watched_pp(&self, view: &View<'_>) -> Option<f64> {
+        let s = view.stats;
+        let known = self.settings.host.local.book.plays.iter().rev().find(|p| {
+            p.score == s.score
+                && p.combo == s.max_combo
+                && p.misses == s.misses
+                && p.stats.as_ref().is_none_or(|own| own.n100 == s.n100)
+        });
+        known.and_then(|p| p.pp).or_else(|| {
+            let shares = &self.review.as_ref()?.shares;
+            (!shares.is_empty()).then(|| shares.iter().map(|s| s.got).sum())
+        })
+    }
+
     pub(crate) fn results_screen(
         &mut self,
         ctx: &egui::Context,
@@ -550,7 +576,6 @@ pub(super) fn arranged(
             continue;
         };
         let shown = match slot {
-            Slot::ResultTimeline if play.sim.is_some() => true,
             Slot::ResultTimeline => play.view.settings.play.under != Under::Nothing,
             Slot::ResultPlace => play.report.is_some(),
             _ => true,
@@ -573,10 +598,8 @@ pub(super) fn under(
     state: &mut State,
     action: &mut Action,
 ) {
-    if let Some(sim) = play.sim {
-        return super::simulate::controls(ui, band, u, sim, state);
-    }
-    if play.view.settings.play.under == Under::Timing {
+    // Nothing was clicked in a simulation.
+    if play.view.settings.play.under == Under::Timing && play.sim.is_none() {
         let area = band.shrink2(vec2(4.4, 2.4) * u);
         let label = Label::new(1.6 * u, LILAC);
         let top = area.left_top() + vec2(0., 0.8 * u);
@@ -648,15 +671,7 @@ fn header(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>, action: &mut Action) {
 }
 
 pub(super) fn avatar(p: &Painter, badge: Rect, u: f32, play: &Play<'_>) {
-    let color = hue(&play.run.player);
-    Panel::new(color)
-        .gradient(Gradient::vertical(color.lerp_to_gamma(TEXT, 0.2), color))
-        .rounded(0.7 * u)
-        .paint(p, Region::new(badge));
-    let first = play.run.player.chars().next().unwrap_or('?');
-    let first = first.to_uppercase().to_string();
-    let letter = Label::new(1.7 * u, TEXT).weight(800);
-    letter.at(p, badge.center(), Align2::CENTER_CENTER, &first);
+    crate::faces::paint(p, badge, 0.7 * u, &play.run.profile, &play.run.player);
 }
 
 fn player(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
@@ -676,15 +691,15 @@ fn player(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     );
     if play.mods.is_empty() {
         let none = Label::new(1.4 * u, SOFT);
-        none.at(
-            p,
-            at(78.4, 12.2),
-            Align2::LEFT_CENTER,
-            tr("results.no_mods"),
-        );
+        let text = tr("results.no_mods");
+        let area = none.at(p, at(78.4, 12.2), Align2::LEFT_CENTER, text);
+        choose_mods(ui, play, area, u);
     } else {
         let chips = Chips::new(ui.ctx(), 0.9 * u, &play.mods, 16. * u, 4);
         chips.paint(p, at(78.4, 0.).x, at(0., 13.1).y);
+        let size = vec2(chips.width(ui.ctx()), 2.4 * u);
+        let area = Rect::from_min_size(at(78.4, 11.9), size);
+        choose_mods(ui, play, area, u);
     }
 }
 
@@ -724,29 +739,35 @@ fn total(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
 
 /// Every value of the play.
 fn numbers(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
-    let p = ui.painter();
     for (i, cell) in cells(play).iter().enumerate() {
         let at = origin + vec2(column(i), 42.1) * u;
-        cell.paint(p, at, at.x + 18.8 * u, u);
+        cell.paint(ui, play, at, at.x + 18.8 * u, u);
     }
 }
 
 /// One value, what changed and what it means.
-pub(super) struct Cell {
+pub(super) struct Value {
     pub name: &'static str,
     pub main: String,
     pub unit: &'static str,
     pub gap: Option<(String, Color32)>,
     pub note: String,
+    /// A simulation can change it.
+    pub part: Option<Part>,
 }
-impl Cell {
-    pub fn paint(&self, p: &Painter, at: Pos2, right: f32, u: f32) {
+impl Value {
+    pub fn paint(&self, ui: &Ui, play: &Play<'_>, at: Pos2, right: f32, u: f32) {
+        let p = ui.painter();
         let small = Label::new(1.45 * u, SOFT);
         let value = Label::new(2.9 * u, TEXT).bold().tabular();
         let more = Label::new(1.45 * u, TEXT).bold().tabular();
         let y = |y: f32| at.y + y * u;
         line(p, at, right, small, self.name);
         let mut end = line(p, pos2(at.x, y(2.6)), right, value, &self.main);
+        if let Some(part) = self.part {
+            let text = Rect::from_min_max(pos2(at.x, y(0.9)), pos2(end, y(4.3)));
+            simulate::value(ui, play, part, (text, Align::Min), 2.9, u);
+        }
         if !self.unit.is_empty() {
             let from = pos2(end + 0.3 * u, y(3.));
             end = line(p, from, right, more.ink(SOFT), self.unit);
@@ -761,15 +782,16 @@ impl Cell {
 }
 
 /// Combo, pp, unstable rate and slider ends.
-pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
+pub(super) fn cells(play: &Play<'_>) -> Vec<Value> {
     let mut all = Vec::with_capacity(4);
-    let mut cell = |name, main: &str, unit, gap, note: &str| {
-        all.push(Cell {
+    let mut cell = |name, main: &str, unit, gap, note: &str, part| {
+        all.push(Value {
             name,
             main: main.into(),
             unit,
             gap,
             note: note.into(),
+            part,
         });
     };
     let stats = play.view.stats;
@@ -786,7 +808,14 @@ pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
         String::new()
     };
     let text = format!("{}x", thousands(stats.max_combo.into()));
-    cell(tr("select.max_combo"), &text, "", combo, &note);
+    cell(
+        tr("select.max_combo"),
+        &text,
+        "",
+        combo,
+        &note,
+        Some(Part::Combo),
+    );
 
     let main = play.pp.map_or("—".into(), |pp| format!("{pp:.0}"));
     let gap = against.and_then(|b| Some(play.pp?.round() - b.pp?.round()));
@@ -816,7 +845,7 @@ pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
         _ => String::new(),
     };
     let unit = if play.pp.is_some() { "pp" } else { "" };
-    cell(tr("results.performance"), &main, unit, gap, &note);
+    cell(tr("results.performance"), &main, unit, gap, &note, None);
 
     let (main, note) = play
         .timing
@@ -830,16 +859,14 @@ pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
             };
             (format!("{:.1}", t.ur), fill(key, &[("n", &ms)]))
         });
-    // Nothing was clicked.
-    if play.sim.is_none() {
-        cell(tr("results.unstable"), &main, "", None, &note);
-    }
+    cell(tr("results.unstable"), &main, "", None, &note, None);
     // Results without nested judgements say nothing about sliders.
     if stats.possible > 0 {
         let ends = stats.tail_hits + stats.tail_misses;
         let note = fill("results.of", &[("n", &ends)]);
         let main = stats.tail_hits.to_string();
-        cell(tr("results.ends"), &main, "", None, &note);
+        let part = (ends > 0).then_some(Part::Ends);
+        cell(tr("results.ends"), &main, "", None, &note, part);
     }
     all
 }
@@ -857,13 +884,17 @@ fn counts(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
         let bar = Rect::from_min_size(at(x, 55.7), vec2(17.8, 0.3) * u);
         p.rect_filled(bar, 0., JUDGED[i]);
         small.at(p, at(x, 57.4), left, name);
-        let end = value.at(p, at(x, 59.8), left, &thousands(n.into())).right();
+        let text = value.at(p, at(x, 59.8), left, &thousands(n.into()));
+        simulate::value(ui, play, COUNTED[i], (text, Align::Min), 2.9, u);
+        let end = text.right();
         if let Some((text, ink)) = gap {
             let from = pos2(end + 0.8 * u, at(0., 60.3).y);
             more.ink(ink).at(p, from, left, &text);
         }
     }
 }
+/// The same four, to change them.
+pub(super) const COUNTED: [Part; 4] = [Part::N300, Part::N100, Part::N50, Part::Misses];
 /// Its name, how many, and what changed since the other play.
 type Judged = (&'static str, u32, Option<(String, Color32)>);
 /// 300, 100, 50 and misses, with what changed.

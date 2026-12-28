@@ -4,10 +4,14 @@
 //!
 //! Lengths are pixels of a window 768 high, whose foot is above the footer.
 use super::modern::{
-    LOW, Pane, Play, State, arranged, avatar, cells, comparison, counted, heart, judged,
+    COUNTED, LOW, Pane, Play, State, arranged, avatar, cells, comparison, counted, heart, judged,
     judgements, record, standing,
 };
-use super::{ring, timeline};
+use super::{
+    ring,
+    simulate::{self, choose_mods},
+    timeline,
+};
 use crate::{
     arrange::Stage,
     chips::Chips,
@@ -19,10 +23,10 @@ use crate::{
     song_select::modern::draw::{SOFT, line, white},
 };
 use egui::{
-    Align2, Color32, CursorIcon, Id, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui,
-    pos2, vec2,
+    Align, Align2, Color32, CursorIcon, Id, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind,
+    Ui, pos2, vec2,
 };
-use ritsu_contracts::{Action, interface::Slot, run::Under};
+use ritsu_contracts::{Action, interface::Slot, run::Under, simulation::Part as Changed};
 use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{Grid, Label, Panel, Region, colors::*, kit, motion, press};
 use ritsu_lang::{fill, tr};
@@ -213,7 +217,7 @@ pub(super) fn show(
                     record(ui.painter(), pos2(end + 12. * k, from.y), u);
                 }
             }
-            Slot::ResultJudged => hits(ui.painter(), area, k, play, &art, skin),
+            Slot::ResultJudged => hits(ui, area, k, play, &art, skin),
             Slot::ResultAccuracy => {
                 if letter(ui, area, k, play, art.grade.as_ref()) {
                     state.pane = Pane::Analysis;
@@ -223,6 +227,14 @@ pub(super) fn show(
                 let chips = Chips::new(ui.ctx(), 1.2 * u, &play.mods, area.width(), 8);
                 let left = area.center().x - 0.5 * chips.width(ui.ctx());
                 chips.paint(ui.painter(), left, area.center().y);
+                let mut own =
+                    area.shrink2(vec2(area.width() * 0.5 - 0.5 * chips.width(ui.ctx()), 0.));
+                if play.sim.is_some() && play.mods.is_empty() {
+                    let none = Label::new(1.6 * u, SOFT);
+                    let text = tr("results.no_mods");
+                    own = none.at(ui.painter(), area.center(), Align2::CENTER_CENTER, text);
+                }
+                choose_mods(ui, play, own, u);
             }
             Slot::ResultPlace => {
                 standing(ui, (area.center(), Align2::CENTER_CENTER), u, play);
@@ -234,7 +246,7 @@ pub(super) fn show(
                 for (i, cell) in all[1..].iter().enumerate() {
                     let left = area.left() + i as f32 * step;
                     let from = pos2(left, area.top() + 9. * k);
-                    cell.paint(ui.painter(), from, left + step - 6. * k, u);
+                    cell.paint(ui, play, from, left + step - 6. * k, u);
                 }
             }
             Slot::ResultCompare => {
@@ -282,7 +294,14 @@ fn header(ui: &Ui, area: Rect, k: f32, play: &Play<'_>, action: &mut Action) {
 }
 
 /// How many of each judgement, then the combo and the accuracy.
-fn hits(p: &Painter, area: Rect, k: f32, play: &Play<'_>, art: &Art, skin: &Skin) {
+fn hits(ui: &Ui, area: Rect, k: f32, play: &Play<'_>, art: &Art, skin: &Skin) {
+    let p = ui.painter();
+    let u = TEXT_UNIT * k;
+    let typed = |part, from: Pos2, end: f32| {
+        let half = 20. * k;
+        let text = Rect::from_min_max(from - vec2(0., half), pos2(end, from.y + half));
+        simulate::value(ui, play, part, (text, Align::Min), 4.6, u);
+    };
     let from = area.min - vec2(8., 208.) * k;
     let at = |x: f32, y: f32| from + vec2(x, y) * k;
     let named = art.panel.is_some();
@@ -305,7 +324,9 @@ fn hits(p: &Painter, area: Rect, k: f32, play: &Play<'_>, art: &Art, skin: &Skin
         let (x, row) = if i == 3 { (384., 2) } else { (64., i) };
         let grade = [300, 100, 50, 0][i];
         sign(i, name, judged(grade), at(x, ROWS[row]));
-        let end = digits(p, skin, &format!("{n}x"), at(x + 64., ROWS[row]), k, 42.);
+        let from = at(x + 64., ROWS[row]);
+        let end = digits(p, skin, &format!("{n}x"), from, k, 42.);
+        typed(COUNTED[i], from, end);
         if let Some((text, ink)) = gap {
             let more = Label::new(16. * k, ink).bold().tabular();
             let from = pos2(end + 8. * k, at(0., ROWS[row]).y);
@@ -345,7 +366,9 @@ fn hits(p: &Painter, area: Rect, k: f32, play: &Play<'_>, art: &Art, skin: &Skin
             0 => format!("{}x", stats.max_combo),
             _ => format!("{:.2}%", play.accuracy),
         };
-        digits(p, skin, &text, at(x + 16., LAST), k, 42.);
+        let from = at(x + 16., LAST);
+        let end = digits(p, skin, &text, from, k, 42.);
+        typed([Changed::Combo, Changed::Accuracy][i], from, end);
     }
 }
 
@@ -353,12 +376,13 @@ fn hits(p: &Painter, area: Rect, k: f32, play: &Play<'_>, art: &Art, skin: &Skin
 fn letter(ui: &Ui, area: Rect, k: f32, play: &Play<'_>, file: Option<&Image>) -> bool {
     let id = Id::new("results-ring");
     let shape = Panel::new(Color32::TRANSPARENT).rounded(12. * k);
-    let hit = press(ui, id, &shape, area);
+    let hit = play.sim.is_none().then(|| press(ui, id, &shape, area));
+    let hover = hit.as_ref().map_or(0., |hit| hit.hover);
     spot::mark(ui.ctx(), "results.grade", area, Form::Upright);
     let p = ui.painter();
     if let Some(file) = file {
         // A skin may fill the whole height with it: then it is not cut.
-        let size = file.size * k * (1. + 0.02 * hit.hover);
+        let size = file.size * k * (1. + 0.02 * hover);
         image(p, file, Rect::from_center_size(area.center(), size));
     } else {
         let size = match play.grade.len() {
@@ -366,11 +390,12 @@ fn letter(ui: &Ui, area: Rect, k: f32, play: &Play<'_>, file: Option<&Image>) ->
             2 => 200.,
             _ => 140.,
         };
-        let ink = ring::color(play.grade).lerp_to_gamma(Color32::WHITE, 0.3 + 0.15 * hit.hover);
+        let ink = ring::color(play.grade).lerp_to_gamma(Color32::WHITE, 0.3 + 0.15 * hover);
         let label = Label::new(size * k, ink).weight(800);
         let label = label.shadow(vec2(0., 6. * k), Color32::from_black_alpha(130));
         label.at(p, area.center(), Align2::CENTER_CENTER, play.grade);
     }
+    let Some(hit) = hit else { return false };
     hit.ring(p, shape, area, TEXT_UNIT * k);
     let tip = format!("{}  A", tr("results.open"));
     kit::tip(ui, &hit, TEXT_UNIT * k, &tip);
@@ -387,7 +412,7 @@ fn graph(ui: &Ui, area: Rect, k: f32, play: &Play<'_>, file: Option<&Image>, act
         plate(p, frame, k);
     }
     let inner = frame.shrink(10. * k);
-    if play.view.settings.play.under == Under::Timing {
+    if play.view.settings.play.under == Under::Timing && play.sim.is_none() {
         timeline::bars(p, inner, TEXT_UNIT * k, play);
         return;
     }
@@ -398,7 +423,17 @@ fn graph(ui: &Ui, area: Rect, k: f32, play: &Play<'_>, file: Option<&Image>, act
         } else {
             tr("results.nothing")
         };
-        label.at(p, inner.center(), Align2::CENTER_CENTER, text);
+        let text = if play.sim.is_some() {
+            tr("simulate.hint")
+        } else {
+            text
+        };
+        let lines = label.lines(ui.ctx(), text, inner.width());
+        let first = -0.5 * (lines.len() as f32 - 1.);
+        for (i, line) in lines.iter().enumerate() {
+            let from = inner.center() + vec2(0., (first + i as f32) * 18. * k);
+            label.at(p, from, Align2::CENTER_CENTER, line);
+        }
         return;
     };
     let length = play.length();

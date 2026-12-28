@@ -20,6 +20,7 @@ pub use choice::Choice;
 pub use field::Field;
 pub use list::{List, Listed, Picked};
 pub use menu::{Entry, Menu};
+pub use number::Typed;
 pub use scroll::Scroll;
 pub use select::Select;
 pub use slider::{Range, Slider};

@@ -3535,7 +3535,6 @@
     "bottoms": "Unten"
   },
   "play": {
-    "you": "Du",
     "pace": "Gegen dein Bestes",
     "progress": "Aktueller Fortschritt",
     "grade": "Note",
@@ -4022,14 +4021,13 @@
   },
   "simulate": {
     "title": "Simulation",
-    "hint": "Ändere die Werte unten und sieh, was sie ergeben",
+    "hint": "Klicke auf eine Zahl, um sie zu ändern",
     "against": "Verglichen mit dem Ausgangsscore",
     "reset": "Von vorn",
     "perfect": "Perfektes Spiel",
     "score": "Geschätzter Score",
-    "ticks": "Verfehlte Ticks",
-    "ends": "Verfehlte Slider-Enden",
-    "mods": "Mods"
+    "edit": "Klick zum Ändern, Rechtsklick zum Zurücksetzen",
+    "edit_mods": "Klick wählt die Mods, Rechtsklick entfernt sie"
   },
   "setup": {
     "welcome": "Willkommen bei Ritsu",

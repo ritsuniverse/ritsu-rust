@@ -697,10 +697,71 @@ fn a_simulation_is_the_same_screen_with_values_to_change() {
 }
 
 #[test]
+fn the_numbers_of_a_simulation_are_typed_over() {
+    for results in [Results::Modern, Results::Lazer, Results::Stable] {
+        for (part, typed, value) in [
+            (Part::Accuracy, "97.5", 97.5),
+            (Part::Combo, "612", 612.),
+            (Part::N300, "700", 700.),
+            (Part::N100, "12", 12.),
+            (Part::N50, "3", 3.),
+            (Part::Misses, "7", 7.),
+            // 80 hits of 90 are 10 misses.
+            (Part::Ends, "80", 10.),
+        ] {
+            let mut p = simulated(false);
+            p.settings.set_results(results);
+            let id = Id::new("simulate").with(part);
+            p.click(id);
+            p.frame(vec![Event::Text(typed.into())]);
+            p.press(Key::Enter);
+            let asked = Some(Change::Set(part, value));
+            assert_eq!(p.change, asked, "{results:?} {part:?}");
+        }
+        // A right click goes back to the play it started from.
+        let mut p = simulated(true);
+        p.settings.set_results(results);
+        p.settle();
+        let id = Id::new("simulate").with(Part::Misses);
+        let at = p.ctx.read_response(id).unwrap().rect.center();
+        p.frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            p.frame(vec![Event::PointerButton {
+                pos: at,
+                button: PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        assert_eq!(p.change, Some(Change::Set(Part::Misses, 4.)));
+    }
+}
+
+#[test]
+fn a_replay_says_its_pp() {
+    let mut p = Player::new();
+    p.replay = true;
+    p.settle();
+    // The four shares of its review.
+    assert!(
+        p.says("240") && !p.says("No pp for this play"),
+        "{:?}",
+        p.all()
+    );
+}
+
+#[test]
 fn a_simulation_says_what_was_asked() {
     let mut p = simulated(true);
-    p.click(Id::new("simulate-mod").with(ritsu_contracts::mods::HD));
+    // The list of the mods opens under them. Hidden is the second one.
+    p.click(Id::new("simulate-mods"));
+    p.settle();
+    p.press(Key::ArrowDown);
+    p.press(Key::ArrowDown);
+    p.press(Key::Enter);
     assert_eq!(p.change, Some(Change::Mod(ritsu_contracts::mods::HD)));
+    p.press(Key::Escape);
+    p.settle();
     let foot = Id::new("simulate-foot");
     p.click(foot.with("simulate.perfect"));
     assert_eq!(p.change, Some(Change::Perfect));

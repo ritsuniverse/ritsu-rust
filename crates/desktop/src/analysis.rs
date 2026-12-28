@@ -1,7 +1,7 @@
 //! The calculator: what a play would give, from its numbers and its mods.
 use super::{difficulty, App, Context, Layer, Screen};
 use ritsu_contracts::{
-    profiles::PlayConfig,
+    profiles::{PlayConfig, Timing},
     simulation::{Change, Limits, Simulation},
     Difficulty, Stats,
 };
@@ -117,7 +117,9 @@ impl Panel {
     }
 
     /// Starts from a real play of the difficulty.
-    fn start_from(&mut self, stats: Stats, pp: Option<f64>) {
+    fn start_from(&mut self, stats: Stats, pp: Option<f64>, timing: Option<Timing>) {
+        let pp = pp.or_else(|| self.rated.pp(&stats));
+        self.sim.timing = timing;
         self.sim.from = Some((stats, pp));
         self.sim.reset();
         self.work_out();
@@ -147,6 +149,7 @@ impl Panel {
         match change {
             Change::Set(part, value) => self.sim.set(part, value),
             Change::Mod(bit) => self.sim.toggle(bit),
+            Change::NoMods => self.sim.no_mods(),
             Change::Reset => self.sim.reset(),
             Change::Perfect => self.sim.perfect(),
             Change::Close | Change::From(_) => return,
@@ -203,7 +206,9 @@ impl App {
             panel.listed = listed;
             if shown {
                 let pp = self.ui.result_pp();
-                panel.start_from(self.game.stats.clone(), pp);
+                let rate = panel.sim.config.rate();
+                let timing = Timing::from_hits(&self.game.result_timing, rate);
+                panel.start_from(self.game.stats.clone(), pp, timing);
             }
             panel
         });
@@ -221,7 +226,7 @@ impl App {
         }
         let mut panel = Panel::load(self, play.replay_config()?)?;
         let stats = stats_of(&play, panel.sim.limits);
-        panel.start_from(stats, play.pp);
+        panel.start_from(stats, play.pp, play.timing.clone());
         self.analysis = Some(panel);
         Ok(())
     }

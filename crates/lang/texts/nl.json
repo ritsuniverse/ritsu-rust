@@ -3535,7 +3535,6 @@
     "bottoms": "Onder"
   },
   "play": {
-    "you": "Jij",
     "pace": "Tegen je beste",
     "progress": "Huidige voortgang",
     "grade": "Cijfer",
@@ -4022,14 +4021,13 @@
   },
   "simulate": {
     "title": "Simulatie",
-    "hint": "Verander de waarden hieronder en zie wat ze opleveren",
+    "hint": "Klik op een getal om het te veranderen",
     "against": "Vergeleken met de beginscore",
     "reset": "Opnieuw",
     "perfect": "Perfecte score",
     "score": "Geschatte score",
-    "ticks": "Gemiste ticks",
-    "ends": "Gemiste slidereinden",
-    "mods": "Mods"
+    "edit": "Klik om te wijzigen, rechtsklik om terug te zetten",
+    "edit_mods": "Klik om mods te kiezen, rechtsklik om ze weg te halen"
   },
   "setup": {
     "welcome": "Welkom bij Ritsu",
