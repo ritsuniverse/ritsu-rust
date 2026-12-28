@@ -426,7 +426,7 @@ fn manage(host: &Host) -> bool {
 fn local(host: &mut Host, action: LocalAction) {
     host.ask(Action::Local(action));
 }
-fn folder(title: Key) -> Option<std::path::PathBuf> {
+pub(crate) fn folder(title: Key) -> Option<std::path::PathBuf> {
     rfd::FileDialog::new().set_title(tr(title)).pick_folder()
 }
 
@@ -495,6 +495,7 @@ pub(super) static ALL: &[Category] = &[
                     local(h, LocalAction::ImportFiles(paths));
                 }
             }]).ready(|h| h.can_manage),
+            buttons!("clients", ["go" => |h| h.clients = true]).ready(|h| h.can_manage),
         ]),
         part!("downloads", &[
             pick!("catalogue", catalogue_source, [

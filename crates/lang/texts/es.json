@@ -1966,6 +1966,11 @@
       "title": "Elige una carpeta con archivos .osu extraídos",
       "go": "Abrir beatmaps extraídos"
     },
+    "clients": {
+      "note": "Trae los ajustes o las colecciones de un cliente de este equipo.",
+      "words": "importar ajustes configuración colecciones osu lazer stable",
+      "go": "Importar de otro cliente"
+    },
     "import": {
       "note": "También puedes soltar archivos en la ventana.",
       "kind": "Beatmaps, skins y repeticiones",
@@ -3755,6 +3760,25 @@
     "collections": "Colecciones y cola",
     "next": "Jugar después",
     "uncheck": "Desmarcar una colección quita esta dificultad de ella."
+  },
+  "client": {
+    "title": "Importar de otro cliente",
+    "about": "Ritsu importa los ajustes o las colecciones de un cliente de este equipo. Solo lee sus datos. No importa la cuenta, el idioma, el área de la tableta ni la sensibilidad del ratón.",
+    "settings": "Ajustes",
+    "collections": "Colecciones",
+    "folder": "Elegir carpeta…",
+    "pick": "Elige la carpeta del otro cliente",
+    "undo": "Deshacer importación",
+    "reading": "Leyendo datos…",
+    "none": "No se encontró ningún cliente en este equipo.",
+    "same": "Tus ajustes ya coinciden.",
+    "taken": {"one": "{n} ajuste importado", "other": "{n} ajustes importados"},
+    "no_collections": "No hay colecciones nuevas que importar.",
+    "made": {"one": "{n} colección creada", "other": "{n} colecciones creadas"},
+    "maps": {"one": "{n} dificultad", "other": "{n} dificultades"},
+    "missing": {"one": "Falta {n} dificultad", "other": "Faltan {n} dificultades"},
+    "empty": "No se encontró ningún cliente en esta carpeta.",
+    "undone": "Se ha deshecho la importación."
   },
   "source": {
     "title": "Biblioteca de beatmaps",

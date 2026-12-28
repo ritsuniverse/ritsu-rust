@@ -163,6 +163,7 @@ pub struct Client {
     mods: mods::Screen,
     preset_status: Option<String>,
     data_source: library::DataSourceDialog,
+    clients: library::ClientDialog,
     media: media::Media,
     notices: notices::Notices,
     watch: cues::Watch,
@@ -743,6 +744,12 @@ impl Client {
     pub fn manage_sources(&mut self) {
         self.data_source.open();
     }
+    pub fn set_clients(&mut self, state: ritsu_contracts::clients::State) {
+        self.clients.state = state;
+    }
+    pub fn import_clients(&mut self) {
+        self.settings.host.clients = true;
+    }
     pub fn settings_open(&self) -> bool {
         self.settings.is_open()
     }
@@ -835,6 +842,9 @@ impl Client {
         }
         if self.settings.interface_open() {
             return self.interface_workshop(ctx, view);
+        }
+        if self.settings.host.clients && !self.settings_open() {
+            self.open_settings(view.settings);
         }
         if self.settings_open() {
             let arranging = self.settings.arranging();
@@ -935,10 +945,14 @@ impl Client {
         if let Some(action) = self.settings.show_setup(ctx, view) {
             return action;
         }
-        if self.data_source.open {
+        let import = std::mem::take(&mut self.settings.host.clients);
+        if import || self.clients.open || self.data_source.open {
             underlay(ctx, || {
                 self.settings.show(ctx, view.settings, view.error);
             });
+            if import || self.clients.open {
+                return self.clients.show(ctx, view);
+            }
             let mut action = Action::None;
             self.data_source.show(ctx, view, &mut action);
             return action;

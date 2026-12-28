@@ -1966,6 +1966,11 @@
       "title": "Wähle einen Ordner mit entpackten .osu-Dateien",
       "go": "Entpackte Beatmaps öffnen"
     },
+    "clients": {
+      "note": "Übernimm Einstellungen oder Sammlungen von diesem Computer.",
+      "words": "Import Einstellungen Sammlungen osu lazer stable",
+      "go": "Aus einem anderen Client importieren"
+    },
     "import": {
       "note": "Du kannst Dateien auch ins Fenster ziehen.",
       "kind": "Beatmaps, Skins und Replays",
@@ -3755,6 +3760,25 @@
     "collections": "Sammlungen & Warteschlange",
     "next": "Als Nächstes",
     "uncheck": "Ein entferntes Häkchen nimmt diese Schwierigkeit aus der Sammlung."
+  },
+  "client": {
+    "title": "Aus einem anderen Client importieren",
+    "about": "Ritsu übernimmt Einstellungen oder Sammlungen eines Clients auf diesem Computer und liest dessen Daten nur aus. Konto, Sprache, Tabletbereich und Mausempfindlichkeit bleiben unverändert.",
+    "settings": "Einstellungen",
+    "collections": "Sammlungen",
+    "folder": "Ordner wählen…",
+    "pick": "Wähle den Ordner des anderen Clients",
+    "undo": "Import rückgängig machen",
+    "reading": "Daten werden gelesen…",
+    "none": "Auf diesem Computer wurde kein Client gefunden.",
+    "same": "Deine Einstellungen stimmen bereits überein.",
+    "taken": {"one": "{n} Einstellung übernommen", "other": "{n} Einstellungen übernommen"},
+    "no_collections": "Keine neuen Sammlungen zum Importieren.",
+    "made": {"one": "{n} Sammlung erstellt", "other": "{n} Sammlungen erstellt"},
+    "maps": {"one": "{n} Schwierigkeit", "other": "{n} Schwierigkeiten"},
+    "missing": {"one": "{n} Schwierigkeit fehlt", "other": "{n} Schwierigkeiten fehlen"},
+    "empty": "In diesem Ordner wurde kein Client gefunden.",
+    "undone": "Import rückgängig gemacht."
   },
   "source": {
     "title": "Beatmap-Bibliothek",

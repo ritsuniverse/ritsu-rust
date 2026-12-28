@@ -53,6 +53,36 @@ impl DataSourceDialog {
     }
 }
 
+pub(super) struct ClientDialog {
+    pub open: bool,
+    pub state: ritsu_contracts::clients::State,
+    pub pick: fn(&'static str) -> Option<std::path::PathBuf>,
+}
+
+impl Default for ClientDialog {
+    fn default() -> Self {
+        Self {
+            open: false,
+            state: Default::default(),
+            pick: crate::settings::folder,
+        }
+    }
+}
+
+impl ClientDialog {
+    pub fn show(&mut self, ctx: &Context, view: &View<'_>) -> Action {
+        let opening = !self.open;
+        let mut action = Action::None;
+        self.open =
+            crate::settings::clients(ctx, &self.state, view.lazer_busy, self.pick, &mut action);
+        if opening {
+            Action::Client(ritsu_contracts::clients::Ask::Look)
+        } else {
+            action
+        }
+    }
+}
+
 pub(crate) fn compact_path(path: &str) -> String {
     let chars: Vec<_> = path.chars().collect();
     if chars.len() <= 43 {
