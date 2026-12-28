@@ -166,7 +166,7 @@ pub(super) fn show(
     let id = Id::new("analysis");
     let ctx = &ui.ctx().clone();
     ui.interact(area, id.with("behind"), Sense::click_and_drag());
-    let come = motion::animate(ctx, id.with("come"), 1., 0., 0.25, motion::out_quint);
+    let come = motion::enter(ctx, id.with("come"), 0, 0.25);
     ui.painter()
         .rect_filled(area, 0., Color32::from_rgb(23, 21, 30).gamma_multiply(come));
     let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(area));

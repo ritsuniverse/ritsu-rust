@@ -2191,9 +2191,14 @@
       "note": "Les détails se lisent mieux sur un fond sombre.",
       "words": "contraste accessibilité"
     },
-    "reduce": {
-      "name": "Réduire les animations",
-      "words": "mouvement accessibilité"
+    "motion": {
+      "name": "Animations de l’interface",
+      "note": "Ce que les écrans, les fenêtres et les listes font en apparaissant.",
+      "none": "Aucune",
+      "light": "Légères",
+      "normal": "Normales",
+      "lively": "Vives",
+      "words": "mouvement réduire accessibilité transition"
     },
     "play_parallax": {
       "name": "Parallaxe en jeu",
@@ -3674,24 +3679,28 @@
   },
   "source": {
     "title": "Bibliothèque de beatmaps",
-    "linked": "Bibliothèque liée",
-    "own": "Beatmaps de Ritsu",
-    "about": "Ritsu peut utiliser les musiques et les beatmaps d’un dossier osu!lazer ou Torii là où elles sont. Il ne fait que lire ce dossier. Tes scores et tes replays restent dans Ritsu.",
-    "leave": "Si tu retires le lien, tu retrouves les beatmaps de Ritsu. Aucun fichier n’est supprimé.",
     "reading": "Lecture de la bibliothèque…",
     "refresh": "Actualiser",
-    "unlink": "Retirer le lien",
-    "found": "Dossiers trouvés sur ce PC",
     "none": "Aucun dossier osu!lazer ou Torii trouvé.",
-    "in_use": "{path} · Lié",
     "choose": "Choisir un dossier…",
-    "pick": "Choisis le dossier qui contient client.realm",
     "chosen": "Dossier choisi",
-    "link": "Lier ce dossier",
     "import": "Importer une beatmap dans Ritsu",
     "archive": "Archive de beatmap",
     "refresh_hint": "Actualise ou change le dossier lié dans Réglages ➡ Bibliothèque.",
-    "empty_hint": "Ouvre un dossier de beatmaps, ou lie une bibliothèque osu!lazer."
+    "empty_hint": "Ouvre un dossier de beatmaps, ou lie une bibliothèque osu!lazer.",
+    "about": "Ritsu peut utiliser les musiques et les beatmaps d’osu!, d’osu!lazer ou de Torii là où elles sont, dans plusieurs dossiers à la fois. Il ne fait que les lire, et montre une seule fois une beatmap présente dans plusieurs. Tes scores et tes replays restent dans Ritsu.",
+    "folders": "Dossiers",
+    "main": "Dossier principal",
+    "unused": "Pas utilisé",
+    "add": "Ajouter un dossier…",
+    "pick": "Choisis un dossier de beatmaps, ou celui qui contient client.realm",
+    "remove": "Retirer",
+    "already": "Ce dossier est déjà dans la liste",
+    "gone": "Ce dossier est introuvable",
+    "unreadable": "Ce dossier ne peut pas être lu",
+    "no_maps": "Aucune beatmap dans ce dossier",
+    "maps": {"one": "{n} difficulté", "other": "{n} difficultés"},
+    "twins": {"one": "{n} déjà présente", "other": "{n} déjà présentes"}
   },
   "said": {
     "calc_limit": "Cette difficulté dépasse la limite du calcul local",
@@ -3961,8 +3970,6 @@
     "start": "Commencer",
     "keep": "Garder ces choix",
     "link": "Lier",
-    "own_folder": "Utiliser un dossier de beatmaps…",
-    "other_lazer": "Un autre dossier osu!lazer…",
     "or_download": "Pas encore de beatmaps ? « Télécharger » dans le menu principal en propose, sans compte.",
     "look_about": "Le même jeu, disposé autrement. Tes scores, tes mods et tes réglages restent les mêmes.",
     "ritsu": "D’abord la comparaison avec ton record, puis chaque erreur.",

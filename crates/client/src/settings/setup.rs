@@ -6,15 +6,14 @@ use crate::{library::compact_path, theme::*};
 use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Painter, Rect, Sense, Ui, pos2, vec2,
 };
-use ritsu_contracts::{Action, LocalAction, View};
+use ritsu_contracts::{Action, LocalAction, Source, View};
 use ritsu_framework::ui::{
     Grid, Label, Panel, Region,
     colors::HOVER,
-    drawing,
-    kit::{Button, Kind, Switch},
-    press_with,
+    kit::{Button, Choice, Kind, Scroll, Switch},
+    motion, press_with,
 };
-use ritsu_lang::{fill, tr};
+use ritsu_lang::{count, fill, tr};
 use std::path::{Path, PathBuf};
 
 const STEPS: [&str; 5] = [
@@ -24,11 +23,19 @@ const STEPS: [&str; 5] = [
     "setup.skins",
     "setup.play",
 ];
+const MOTIONS: [&str; 4] = [
+    "set.motion.none",
+    "set.motion.light",
+    "set.motion.normal",
+    "set.motion.lively",
+];
 /// Of the card, in units.
 const SIZE: egui::Vec2 = vec2(104., 74.);
 const MARGIN: f32 = 5.;
-/// Folders of osu!lazer that fit on the page.
-const FOLDERS: usize = 4;
+/// The list of folders is not higher than this. The rest is scrolled.
+const FOLDERS: f32 = 21.;
+/// From one folder to the next one.
+const ROW: f32 = 7.2;
 
 pub(super) struct Wizard {
     first_run: bool,
@@ -170,53 +177,20 @@ impl Wizard {
         message: Option<(&str, Color32)>,
         command: &mut Action,
     ) -> Option<Way> {
-        let screen = ctx.screen_rect();
-        let u = Grid::new(screen).unit;
-        let card = Rect::from_center_size(screen.center(), SIZE * u);
-        let mut way = None;
-        Area::new(Id::new("setup-wizard"))
-            .order(Order::Foreground)
-            .fixed_pos(screen.min)
-            .constrain(false)
-            .fade_in(false)
-            .show(ctx, |ui| {
-                ui.allocate_rect(screen, Sense::CLICK);
-                let p = ui.painter();
-                p.rect_filled(screen, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 176));
-                Panel::new(BACKGROUND)
-                    .rounded(1.4 * u)
-                    .shadow(vec2(0., u), 4. * u, Color32::from_black_alpha(170))
-                    .paint(p, Region::new(card));
-                let inner = card.shrink(MARGIN * u);
-                self.progress(p, inner, u);
-                let title = Rect::from_min_size(
-                    inner.min + vec2(0., 2.4 * u),
-                    vec2(inner.width(), 4.4 * u),
-                );
-                Label::new(3.2 * u, TEXT).bold().paint(
-                    p,
-                    Region::new(title),
-                    Align2::LEFT_CENTER,
-                    tr(STEPS[self.page]),
-                );
-                let mut page = Page {
-                    ui,
-                    area: inner,
-                    u,
-                    y: title.bottom() + 1.6 * u,
-                };
-                match self.page {
-                    0 => self.welcome(&mut page),
-                    1 => beatmaps(&mut page, view, command),
-                    2 => self.look(&mut page),
-                    3 => self.skins(&mut page, command),
-                    _ => self.play(&mut page),
-                }
-                if let Some((text, color)) = message {
-                    page.text(text, color);
-                }
-                way = self.buttons(ui, inner, u, !view.lazer_busy);
-            });
+        let way = card(ctx, STEPS[self.page], |page, inner| {
+            self.progress(page.ui.painter(), inner, page.u);
+            match self.page {
+                0 => self.welcome(page),
+                1 => beatmaps(page, view, command),
+                2 => self.look(page),
+                3 => self.skins(page, command),
+                _ => self.play(page),
+            }
+            if let Some((text, color)) = message {
+                page.text(text, color);
+            }
+            self.buttons(page.ui, inner, page.u, !view.lazer_busy)
+        });
         way.filter(|_| matches!(command, Action::None))
     }
 
@@ -274,7 +248,15 @@ impl Wizard {
         let draft = &mut self.draft;
         page.switch("larger", "set.larger_text.name", &mut draft.larger_text);
         page.switch("clearer", "set.clearer_text.name", &mut draft.clearer_text);
-        page.switch("reduce", "set.reduce.name", &mut draft.reduce_motion);
+        page.y += 1.2 * page.u;
+        page.head(tr("set.motion.name"));
+        let names = MOTIONS.map(tr);
+        let line = page.next(3.6, 0.);
+        let mut level = draft.motion_level();
+        let choice = Choice::new(&names);
+        if choice.show(page.ui, Id::new("setup-motion"), line, page.u, &mut level) {
+            draft.set_motion_level(level);
+        }
     }
 
     /// Every language under its own name, so that no one has to read another one.
@@ -366,7 +348,7 @@ impl Wizard {
         page.text(tr("setup.skins_about"), SECONDARY);
         if let Some(path) = &self.stable {
             page.head(tr("source.chosen"));
-            folder(page, path, false);
+            folder(page, path);
         } else {
             page.text(tr("setup.skins_choose"), TEXT);
         }
@@ -403,8 +385,8 @@ impl Wizard {
     }
 }
 
-/// One folder, with a mark when it is the one in use. Returns its button.
-fn folder(page: &mut Page<'_>, path: &Path, linked: bool) -> bool {
+/// One folder, by its path.
+fn folder(page: &mut Page<'_>, path: &Path) {
     let u = page.u;
     let row = page.next(4.4, 0.8);
     let p = page.ui.painter();
@@ -413,18 +395,67 @@ fn folder(page: &mut Page<'_>, path: &Path, linked: bool) -> bool {
         .paint(p, Region::new(row));
     let full = path.display().to_string();
     let at = pos2(row.left() + 1.6 * u, row.center().y);
-    Label::new(1.7 * u, if linked { LIME } else { TEXT }).at(
-        p,
-        at,
-        Align2::LEFT_CENTER,
-        &compact_path(&full),
-    );
-    if linked {
-        let mark = pos2(row.right() - 2.4 * u, row.center().y);
-        drawing::CHECK.paint(p, mark, 2.2 * u, LIME, 0.);
-        return false;
+    Label::new(1.7 * u, TEXT).at(p, at, Align2::LEFT_CENTER, &compact_path(&full));
+}
+
+/// What is said of a folder that is in use.
+pub fn source_state(source: &Source) -> String {
+    if source.reading {
+        return tr("source.reading").into();
     }
-    true
+    if let Some(error) = source.error {
+        return tr(error).into();
+    }
+    let mut text = count("source.maps", source.maps);
+    if source.twins > 0 {
+        text += " · ";
+        text += &count("source.twins", source.twins);
+    }
+    text
+}
+
+/// A folder of the list, what is said of it, and what its button does.
+struct Place<'a> {
+    path: &'a Path,
+    state: String,
+    ink: Color32,
+    button: &'static str,
+    action: Action,
+}
+
+fn places<'a>(view: &View<'a>) -> Vec<Place<'a>> {
+    let mut all = vec![];
+    if let Some(path) = view.lazer_linked {
+        all.push(Place {
+            path,
+            state: tr("source.main").into(),
+            ink: LIME,
+            button: "source.remove",
+            action: Action::UnlinkLazer,
+        });
+    }
+    for source in view.sources {
+        all.push(Place {
+            path: &source.path,
+            state: source_state(source),
+            ink: if source.error.is_some() { RED } else { LIME },
+            button: "source.remove",
+            action: Action::RemoveSource(source.path.clone()),
+        });
+    }
+    for path in view.lazer_detected {
+        if all.iter().any(|place| place.path == path) {
+            continue;
+        }
+        all.push(Place {
+            path,
+            state: tr("source.unused").into(),
+            ink: SECONDARY,
+            button: "setup.link",
+            action: Action::AddSource(path.clone()),
+        });
+    }
+    all
 }
 
 fn beatmaps(page: &mut Page<'_>, view: &View<'_>, command: &mut Action) {
@@ -434,63 +465,152 @@ fn beatmaps(page: &mut Page<'_>, view: &View<'_>, command: &mut Action) {
         return;
     }
     let u = page.u;
-    if view.lazer_detected.is_empty() && view.lazer_linked.is_none() {
+    let places = places(view);
+    if places.is_empty() {
         page.text(tr("source.none"), TEXT);
     } else {
-        page.head(tr("source.found"));
-    }
-    let linked = view.lazer_linked;
-    // One that was chosen by hand is shown too.
-    let other = linked.filter(|path| !view.lazer_detected.iter().any(|p| p == path));
-    let found = view.lazer_detected.iter().map(PathBuf::as_path);
-    for path in other.into_iter().chain(found).take(FOLDERS) {
-        if !folder(page, path, linked == Some(path)) {
-            continue;
-        }
-        let name = tr("setup.link");
-        let width = Label::new(1.7 * u, TEXT)
-            .bold()
-            .measure(page.ui.ctx(), name)
-            .x
-            + 4. * u;
-        let right = pos2(page.area.right() - 0.6 * u, page.y - 4.6 * u);
-        let place = Rect::from_min_size(right - vec2(width, 0.), vec2(width, 3.2 * u));
-        let id = Id::new(("setup-link", path));
-        // Once one is linked, going on is the next step.
-        let kind = if linked.is_none() {
-            Kind::Primary
-        } else {
-            Kind::Normal
-        };
-        let button = Button::new(name, kind);
-        if button.show(page.ui, id, place, u).clicked {
-            *command = Action::LinkLazer(path.to_owned());
+        page.head(tr("source.folders"));
+        let content = (places.len() as f32 * ROW - 0.8) * u;
+        let list = page.next((content / u).min(FOLDERS), 1.4);
+        if let Some(action) = folders(page.ui, list, content, u, places) {
+            *command = action;
         }
     }
-    page.y += 0.8 * u;
     let line = page.next(3.8, 1.8);
-    let mut x = 0.;
-    if linked.is_some() {
-        if page.button(line, &mut x, tr("source.unlink"), Kind::Normal) {
-            *command = Action::UnlinkLazer;
-        }
-    } else if page.button(line, &mut x, tr("setup.own_folder"), Kind::Normal)
-        && let Some(path) = rfd::FileDialog::new()
-            .set_title(tr("classic.pick_folder"))
-            .pick_folder()
-    {
-        *command = Action::Folder(path);
-    }
-    if page.button(line, &mut x, tr("setup.other_lazer"), Kind::Normal)
+    if page.button(line, &mut 0., tr("source.add"), Kind::Normal)
         && let Some(path) = rfd::FileDialog::new()
             .set_title(tr("source.pick"))
             .pick_folder()
     {
-        *command = Action::LinkLazer(path);
+        *command = Action::AddSource(path);
     }
-    if linked.is_none() {
+    if view.lazer_linked.is_none() && view.sources.is_empty() {
         page.text(tr("setup.or_download"), SECONDARY);
     }
+}
+
+fn folders(ui: &Ui, area: Rect, content: f32, u: f32, places: Vec<Place<'_>>) -> Option<Action> {
+    let id = Id::new("setup-folders");
+    let mut scroll = Scroll::load(ui, id);
+    scroll.update(ui, id, area, content, u);
+    scroll.save(ui, id);
+    // The same controls, cut at the edges of the list.
+    let clip = area.intersect(ui.clip_rect());
+    let mut child = Ui::new(
+        ui.ctx().clone(),
+        id.with("rows"),
+        egui::UiBuilder::new()
+            .layer_id(ui.layer_id())
+            .max_rect(area),
+    );
+    child.set_clip_rect(clip);
+    let ui = &child;
+    let unused = places.iter().all(|place| place.ink == SECONDARY);
+    let wide = area.width()
+        - if content > area.height() + 0.5 {
+            1.4 * u
+        } else {
+            0.
+        };
+    let mut asked = None;
+    for (i, place) in places.into_iter().enumerate() {
+        let top = area.top() + i as f32 * ROW * u - scroll.offset();
+        let row = Rect::from_min_size(pos2(area.left(), top), vec2(wide, (ROW - 0.8) * u));
+        if !row.intersects(area) {
+            continue;
+        }
+        let p = ui.painter();
+        Panel::new(SURFACE)
+            .rounded(0.8 * u)
+            .paint(p, Region::new(row));
+        let at = |y: f32| pos2(row.left() + 1.6 * u, row.top() + y * u);
+        let full = compact_path(&place.path.display().to_string());
+        Label::new(1.7 * u, TEXT).at(p, at(2.1), Align2::LEFT_CENTER, &full);
+        let state = Label::new(1.45 * u, place.ink);
+        state.at(p, at(4.5), Align2::LEFT_CENTER, &place.state);
+        let name = tr(place.button);
+        let label = Label::new(1.7 * u, TEXT).bold();
+        let width = label.measure(ui.ctx(), name).x + 4. * u;
+        let center = pos2(row.right() - 1. * u - 0.5 * width, row.center().y);
+        let cell = Rect::from_center_size(center, vec2(width, 3.4 * u));
+        // Once one is linked, going on is the next step.
+        let kind = if unused { Kind::Primary } else { Kind::Normal };
+        let id = Id::new(("setup-link", place.path));
+        if Button::new(name, kind).show(ui, id, cell, u).clicked {
+            asked = Some(place.action);
+        }
+    }
+    asked
+}
+
+/// The folders of the beatmaps, on a card of their own. Returns whether it
+/// stays open.
+pub(crate) fn sources(ctx: &Context, view: &View<'_>, command: &mut Action) -> bool {
+    let mut open = true;
+    card(ctx, "source.title", |page, inner| {
+        beatmaps(page, view, command);
+        if let Some(error) = view.error {
+            page.text(error, RED);
+        }
+        let u = page.u;
+        let line = Rect::from_min_size(
+            pos2(inner.left(), inner.bottom() - 3.8 * u),
+            vec2(inner.width(), 3.8 * u),
+        );
+        let used = view.lazer_linked.is_some() || !view.sources.is_empty();
+        let mut x = 0.;
+        if page.button(line, &mut x, tr("prof.close"), Kind::Primary) {
+            open = false;
+        }
+        if used && !view.lazer_busy && page.button(line, &mut x, tr("source.refresh"), Kind::Normal)
+        {
+            *command = Action::RefreshLazer;
+        }
+    });
+    open && !ritsu_framework::ui::escape(ctx, Id::new("setup-sources"))
+}
+
+/// A card in the middle of the screen, over a veil.
+fn card<T>(ctx: &Context, title: &'static str, draw: impl FnOnce(&mut Page<'_>, Rect) -> T) -> T {
+    let screen = ctx.screen_rect();
+    let u = Grid::new(screen).unit;
+    let come = motion::enter(ctx, Id::new("setup-come"), 0, 0.3);
+    let card = Rect::from_center_size(screen.center(), SIZE * u);
+    let card = card.translate(vec2(0., 2.4 * u * motion::reach(ctx) * (1. - come)));
+    Area::new(Id::new("setup-wizard"))
+        .order(Order::Foreground)
+        .fixed_pos(screen.min)
+        .constrain(false)
+        .fade_in(false)
+        .show(ctx, |ui| {
+            ui.allocate_rect(screen, Sense::CLICK);
+            ui.multiply_opacity(come);
+            let p = ui.painter();
+            p.rect_filled(screen, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 176));
+            Panel::new(BACKGROUND)
+                .rounded(1.4 * u)
+                .shadow(vec2(0., u), 4. * u, Color32::from_black_alpha(170))
+                .paint(p, Region::new(card));
+            let inner = card.shrink(MARGIN * u);
+            let place =
+                Rect::from_min_size(inner.min + vec2(0., 2.4 * u), vec2(inner.width(), 4.4 * u));
+            Label::new(3.2 * u, TEXT).bold().paint(
+                p,
+                Region::new(place),
+                Align2::LEFT_CENTER,
+                tr(title),
+            );
+            // Each page comes in from the side.
+            let page = motion::enter(ctx, Id::new("setup-page"), title, 0.3);
+            let mut page = Page {
+                ui,
+                area: inner.translate(vec2(3. * u * motion::reach(ctx) * (1. - page), 0.)),
+                u,
+                y: place.bottom() + 1.6 * u,
+            };
+            draw(&mut page, inner)
+        })
+        .inner
 }
 
 /// The results of each look in a few shapes.
@@ -569,6 +689,7 @@ mod tests {
                     let mut settings = Settings {
                         language: code.into(),
                         larger_text: larger,
+                        reduce_motion: true,
                         ..Default::default()
                     };
                     settings.menu_motion = false;
@@ -576,6 +697,20 @@ mod tests {
                     let mut view = select_view(&[], &settings, &stats);
                     view.lazer_detected = &folders;
                     view.lazer_linked = Some(&folders[1]);
+                    let sources = [
+                        Source {
+                            path: "E:/osu!/Songs".into(),
+                            maps: 12_345,
+                            twins: 678,
+                            ..Default::default()
+                        },
+                        Source {
+                            path: "F:/Old".into(),
+                            error: Some("source.unreadable"),
+                            ..Default::default()
+                        },
+                    ];
+                    view.sources = &sources;
                     let mut wizard = Wizard {
                         first_run: true,
                         page,
@@ -594,7 +729,11 @@ mod tests {
                             };
                             let _ = ctx.run(input, |ctx| {
                                 crate::follow(ctx, &settings);
-                                wizard.show(ctx, &view, None, &mut Action::None);
+                                if page == 1 && larger {
+                                    super::sources(ctx, &view, &mut Action::None);
+                                } else {
+                                    wizard.show(ctx, &view, None, &mut Action::None);
+                                }
                             });
                         }
                     });

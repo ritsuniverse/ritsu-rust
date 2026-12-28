@@ -40,7 +40,7 @@ pub(super) fn show(
 ) {
     let ctx = &ui.ctx().clone();
     let id = Id::new("results-lazer");
-    let come = motion::animate(ctx, id.with("come"), 1., 0., 0.5, motion::out_quint);
+    let come = motion::enter(ctx, id.with("come"), 0, 0.5);
     // A high window leaves the same air above and below.
     let air = (screen.height() / u - 108.).max(0.) * 0.5;
     let x = screen.center().x;

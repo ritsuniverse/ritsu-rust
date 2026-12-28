@@ -2340,8 +2340,14 @@
       "name": "Hellere graue Texte",
       "note": "Details sind auf dunklem Grund leichter zu lesen."
     },
-    "reduce": {
-      "name": "Animationen reduzieren"
+    "motion": {
+      "name": "Animationen der Oberfläche",
+      "note": "Wie stark sich Bildschirme, Fenster und Listen beim Erscheinen bewegen.",
+      "none": "Keine",
+      "light": "Dezent",
+      "normal": "Normal",
+      "lively": "Lebhaft",
+      "words": "Bewegung reduzieren Barrierefreiheit Übergang"
     },
     "play_parallax": {
       "name": "Parallaxe im Spiel",
@@ -3747,24 +3753,28 @@
   },
   "source": {
     "title": "Beatmap-Bibliothek",
-    "linked": "Verknüpfte Bibliothek",
-    "own": "Beatmaps von Ritsu",
-    "about": "Ritsu kann die Songs und Beatmaps eines osu!lazer- oder Torii-Ordners dort nutzen, wo sie liegen. Es liest diesen Ordner nur. Deine Scores und Replays bleiben in Ritsu.",
-    "leave": "Nach dem Trennen sind die Beatmaps von Ritsu wieder da. Keine Datei wird gelöscht.",
     "reading": "Bibliothek wird gelesen…",
     "refresh": "Aktualisieren",
-    "unlink": "Trennen",
-    "found": "Auf diesem PC gefundene Ordner",
     "none": "Kein osu!lazer- oder Torii-Ordner gefunden.",
-    "in_use": "{path} · Verknüpft",
     "choose": "Ordner wählen…",
-    "pick": "Wähle den Ordner mit client.realm",
     "chosen": "Gewählter Ordner",
-    "link": "Diesen Ordner verknüpfen",
     "import": "Beatmap in dieses Ritsu-Profil importieren",
     "archive": "Beatmap-Archiv",
     "refresh_hint": "Aktualisiere oder verwalte den verknüpften Ordner in Optionen ➡ Bibliothek.",
-    "empty_hint": "Öffne einen Beatmap-Ordner oder verknüpfe eine osu!lazer-Bibliothek."
+    "empty_hint": "Öffne einen Beatmap-Ordner oder verknüpfe eine osu!lazer-Bibliothek.",
+    "about": "Ritsu kann die Songs und Beatmaps von osu!, osu!lazer oder Torii dort nutzen, wo sie sind, auch aus mehreren Ordnern. Es liest sie nur und zeigt eine Beatmap, die mehrfach da ist, nur einmal. Deine Scores und Replays bleiben in Ritsu.",
+    "folders": "Ordner",
+    "main": "Hauptordner",
+    "unused": "Nicht genutzt",
+    "add": "Ordner hinzufügen…",
+    "pick": "Wähle einen Beatmap-Ordner oder den mit client.realm",
+    "remove": "Entfernen",
+    "already": "Dieser Ordner ist schon in der Liste",
+    "gone": "Dieser Ordner wurde nicht gefunden",
+    "unreadable": "Dieser Ordner kann nicht gelesen werden",
+    "no_maps": "Keine Beatmaps in diesem Ordner",
+    "maps": {"one": "{n} Schwierigkeit", "other": "{n} Schwierigkeiten"},
+    "twins": {"one": "{n} schon vorhanden", "other": "{n} schon vorhanden"}
   },
   "said": {
     "calc_limit": "Diese Schwierigkeit übersteigt die Grenze des lokalen Rechners",
@@ -4034,8 +4044,6 @@
     "start": "Starten",
     "keep": "Diese Auswahl behalten",
     "link": "Verknüpfen",
-    "own_folder": "Einen Beatmap-Ordner nutzen…",
-    "other_lazer": "Anderer osu!lazer-Ordner…",
     "or_download": "Noch keine Beatmaps? Beatmaps holen im Hauptmenü lädt welche, ohne Konto.",
     "look_about": "Dasselbe Spiel, anders angeordnet. Deine Scores, Mods und Optionen bleiben gleich.",
     "ritsu": "Erst der Vergleich mit deinem Besten, dann jeder Fehler.",

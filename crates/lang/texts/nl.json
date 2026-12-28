@@ -2340,8 +2340,14 @@
       "name": "Lichtere grijze teksten",
       "note": "Details zijn beter leesbaar op een donkere achtergrond."
     },
-    "reduce": {
-      "name": "Minder animaties"
+    "motion": {
+      "name": "Animaties van de interface",
+      "note": "Hoeveel schermen, vensters en lijsten bewegen als ze verschijnen.",
+      "none": "Geen",
+      "light": "Licht",
+      "normal": "Normaal",
+      "lively": "Levendig",
+      "words": "beweging verminderen toegankelijkheid overgang"
     },
     "play_parallax": {
       "name": "Parallax in het spel",
@@ -3747,24 +3753,28 @@
   },
   "source": {
     "title": "Beatmapbibliotheek",
-    "linked": "Gekoppelde bibliotheek",
-    "own": "Beatmaps van Ritsu",
-    "about": "Ritsu kan de nummers en beatmaps van een osu!lazer- of Torii-map gebruiken waar ze staan. Het leest die map alleen. Je scores en replays blijven in Ritsu.",
-    "leave": "Na ontkoppelen zijn de beatmaps van Ritsu terug. Er wordt geen bestand verwijderd.",
     "reading": "De bibliotheek lezen…",
     "refresh": "Vernieuwen",
-    "unlink": "Ontkoppelen",
-    "found": "Mappen gevonden op deze pc",
     "none": "Geen osu!lazer- of Torii-map gevonden.",
-    "in_use": "{path} · Gekoppeld",
     "choose": "Map kiezen…",
-    "pick": "Selecteer de map met client.realm",
     "chosen": "Gekozen map",
-    "link": "Deze map koppelen",
     "import": "Een beatmap in dit Ritsu-profiel importeren",
     "archive": "Beatmaparchief",
     "refresh_hint": "Vernieuw of beheer de gekoppelde map in Instellingen ➡ Bibliotheek.",
-    "empty_hint": "Open een map met beatmaps, of koppel een osu!lazer-bibliotheek."
+    "empty_hint": "Open een map met beatmaps, of koppel een osu!lazer-bibliotheek.",
+    "about": "Ritsu kan de nummers en beatmaps van osu!, osu!lazer of Torii gebruiken waar ze staan, uit meerdere mappen tegelijk. Het leest ze alleen, en toont een beatmap die dubbel is één keer. Je scores en replays blijven in Ritsu.",
+    "folders": "Mappen",
+    "main": "Hoofdmap",
+    "unused": "Niet gebruikt",
+    "add": "Map toevoegen…",
+    "pick": "Kies een map met beatmaps, of die met client.realm",
+    "remove": "Verwijderen",
+    "already": "Deze map staat al in de lijst",
+    "gone": "Deze map is niet gevonden",
+    "unreadable": "Deze map kan niet worden gelezen",
+    "no_maps": "Geen beatmaps in deze map",
+    "maps": {"one": "{n} moeilijkheid", "other": "{n} moeilijkheden"},
+    "twins": {"one": "{n} al aanwezig", "other": "{n} al aanwezig"}
   },
   "said": {
     "calc_limit": "Deze moeilijkheid gaat over de grens van de lokale rekenaar",
@@ -4034,8 +4044,6 @@
     "start": "Starten",
     "keep": "Deze keuzes houden",
     "link": "Koppelen",
-    "own_folder": "Een map met beatmaps gebruiken…",
-    "other_lazer": "Een andere osu!lazer-map…",
     "or_download": "Nog geen beatmaps? Beatmaps halen in het hoofdmenu downloadt er een paar, zonder account.",
     "look_about": "Hetzelfde spel, anders ingedeeld. Je scores, mods en instellingen blijven gelijk.",
     "ritsu": "Eerst de vergelijking met je beste, dan elke fout.",

@@ -111,7 +111,7 @@ mod score_details;
 mod settings;
 mod shelf;
 mod skill_card;
-pub use settings::{shortcuts, stable_skins};
+pub use settings::{shortcuts, source_state, stable_skins};
 pub use shelf::Cover;
 pub mod editor;
 mod skin;
@@ -725,6 +725,10 @@ impl Client {
         self.settings.host.skins = skins;
         self.settings.host.more_skins = more;
     }
+    /// The folders of the beatmaps.
+    pub fn manage_sources(&mut self) {
+        self.data_source.open();
+    }
     pub fn settings_open(&self) -> bool {
         self.settings.is_open()
     }
@@ -965,7 +969,35 @@ impl Client {
     fn screen(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         let action = self.screen_parts(ctx, view);
         arrange::restack(ctx, &view.settings.interface);
+        self.settle(ctx, view);
         action
+    }
+
+    /// Another screen comes in from a little closer, out of the dark. The bar
+    /// stays where it is, and nothing moves during a play.
+    fn settle(&self, ctx: &Context, view: &View<'_>) {
+        let layer = egui::LayerId::background();
+        let place = self.seen(view).filter(|place| {
+            !matches!(place, settings::Seen::Play | settings::Seen::Mods)
+                && !self.settings.interface_open()
+        });
+        let id = egui::Id::new("screen-come");
+        let Some(place) = place else {
+            ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
+            return;
+        };
+        let come = ritsu_framework::ui::motion::enter(ctx, id, place as u8, 0.35);
+        if come >= 1. {
+            ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
+            return;
+        }
+        let screen = ctx.screen_rect();
+        let reach = ritsu_framework::ui::motion::reach(ctx);
+        let scale = 1. + 0.03 * reach * (1. - come);
+        let shift = screen.center().to_vec2() * (1. - scale);
+        ctx.set_transform_layer(layer, egui::emath::TSTransform::new(shift, scale));
+        let veil = theme::BACKGROUND.gamma_multiply(0.6 * (1. - come));
+        ctx.layer_painter(layer).rect_filled(screen, 0., veil);
     }
 
     fn screen_parts(&mut self, ctx: &Context, view: &View<'_>) -> Action {
@@ -1219,6 +1251,13 @@ pub fn replay_destination() -> Option<std::path::PathBuf> {
 /// What applies to every screen, once a frame before drawing.
 fn follow(ctx: &Context, settings: &ritsu_contracts::Settings) {
     ritsu_framework::ui::motion::set_reduced(ctx, settings.reduce_motion);
+    use ritsu_contracts::interface::Motion;
+    let reach = match settings.motion {
+        Motion::Light => 0.45,
+        Motion::Normal => 1.,
+        Motion::Lively => 1.8,
+    };
+    ritsu_framework::ui::motion::set_reach(ctx, reach);
     let screen = ctx.screen_rect();
     ritsu_framework::ui::set_reading(ritsu_framework::ui::Reading {
         larger: settings.larger_text,
@@ -1360,6 +1399,7 @@ mod tests {
                     lazer_detected: &[],
                     lazer_linked: None,
                     lazer_busy: false,
+                    sources: &[],
                     stats: &stats,
                     replay: false,
                     can_replay: true,

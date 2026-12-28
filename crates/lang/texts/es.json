@@ -2340,8 +2340,14 @@
       "name": "Textos grises más claros",
       "note": "Los detalles se leen mejor sobre fondo oscuro."
     },
-    "reduce": {
-      "name": "Reducir las animaciones"
+    "motion": {
+      "name": "Animaciones de la interfaz",
+      "note": "Cuánto se mueven las pantallas, ventanas y listas al aparecer.",
+      "none": "Ninguna",
+      "light": "Suaves",
+      "normal": "Normales",
+      "lively": "Vivas",
+      "words": "movimiento reducir accesibilidad transición"
     },
     "play_parallax": {
       "name": "Paralaje en partida",
@@ -3747,24 +3753,28 @@
   },
   "source": {
     "title": "Biblioteca de beatmaps",
-    "linked": "Biblioteca vinculada",
-    "own": "Beatmaps de Ritsu",
-    "about": "Ritsu puede usar las canciones y los beatmaps de una carpeta de osu!lazer o Torii donde están. Solo lee esa carpeta. Tus puntuaciones y repeticiones se quedan en Ritsu.",
-    "leave": "Al desvincular vuelven los beatmaps de Ritsu. No se borra ningún archivo.",
     "reading": "Leyendo la biblioteca…",
     "refresh": "Actualizar",
-    "unlink": "Desvincular",
-    "found": "Carpetas encontradas en este PC",
     "none": "No se ha encontrado ninguna carpeta de osu!lazer o Torii.",
-    "in_use": "{path} · Vinculada",
     "choose": "Elegir carpeta…",
-    "pick": "Selecciona la carpeta que contiene client.realm",
     "chosen": "Carpeta seleccionada",
-    "link": "Vincular esta carpeta",
     "import": "Importar un beatmap a este perfil de Ritsu",
     "archive": "Archivo de beatmap",
     "refresh_hint": "Actualiza o gestiona la carpeta vinculada en Ajustes ➡ Biblioteca.",
-    "empty_hint": "Abre una carpeta de beatmaps, o vincula una biblioteca de osu!lazer."
+    "empty_hint": "Abre una carpeta de beatmaps, o vincula una biblioteca de osu!lazer.",
+    "about": "Ritsu puede usar las canciones y los beatmaps de osu!, osu!lazer o Torii donde están, desde varias carpetas a la vez. Solo los lee, y muestra una sola vez un beatmap que está en varias. Tus puntuaciones y repeticiones se quedan en Ritsu.",
+    "folders": "Carpetas",
+    "main": "Carpeta principal",
+    "unused": "Sin usar",
+    "add": "Añadir una carpeta…",
+    "pick": "Elige una carpeta de beatmaps, o la que contiene client.realm",
+    "remove": "Quitar",
+    "already": "Esta carpeta ya está en la lista",
+    "gone": "No se encuentra esta carpeta",
+    "unreadable": "No se puede leer esta carpeta",
+    "no_maps": "No hay beatmaps en esta carpeta",
+    "maps": {"one": "{n} dificultad", "other": "{n} dificultades"},
+    "twins": {"one": "{n} ya presente", "other": "{n} ya presentes"}
   },
   "said": {
     "calc_limit": "La dificultad supera el límite del calculador local",
@@ -4034,8 +4044,6 @@
     "start": "Empezar",
     "keep": "Conservar estas elecciones",
     "link": "Vincular",
-    "own_folder": "Usar una carpeta de beatmaps…",
-    "other_lazer": "Otra carpeta de osu!lazer…",
     "or_download": "¿Aún no tienes beatmaps? Obtener beatmaps, en el menú principal, descarga algunos sin cuenta.",
     "look_about": "El mismo juego con otra disposición. Tus puntuaciones, mods y ajustes no cambian.",
     "ritsu": "Primero la comparación con tu mejor, luego cada error.",

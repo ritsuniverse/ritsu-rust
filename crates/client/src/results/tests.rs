@@ -7,6 +7,7 @@ use egui::{Context, Event, Id, Key, Modifiers, PointerButton, Pos2, RawInput, Re
 use ritsu_contracts::{
     Action, MapInfo, ResultReport, Screen, Settings, Stats, View,
     run::{Click, Event as Slip, Kind, Moment, Past, Results, Review, Run, Shape, Share, Under},
+    simulation::{Change, Limits, Part, Simulation},
     song_select::{Insight, Score, Skill, Song},
 };
 use ritsu_framework::ui::{Painted, motion};
@@ -96,6 +97,9 @@ struct Player {
     size: egui::Vec2,
     time: f64,
     texts: Vec<Painted>,
+    sim: Option<Simulation>,
+    listed: bool,
+    change: Option<Change>,
 }
 
 impl Player {
@@ -185,6 +189,9 @@ impl Player {
             size: vec2(1920., 1080.),
             time: 0.,
             texts: vec![],
+            sim: None,
+            listed: false,
+            change: None,
         }
     }
     fn frame(&mut self, events: Vec<Event>) -> Action {
@@ -213,6 +220,17 @@ impl Player {
                 windows: [40., 90., 140.],
                 ..select_view(&maps, &self.settings, &self.stats)
             };
+            if let Some(sim) = &self.sim {
+                let view = View {
+                    stats: &sim.stats,
+                    config: &sim.config,
+                    timing: &[],
+                    ..view
+                };
+                let done = self.client.simulation(ctx, &view, sim, &mut self.listed);
+                (action, self.change) = done;
+                return;
+            }
             self.client.results_screen(ctx, &view, &mut action);
         });
         self.texts = ritsu_framework::ui::painted(&self.ctx);
@@ -622,4 +640,79 @@ fn every_cause_has_its_words() {
             }
         });
     }
+}
+
+fn simulated(from: bool) -> Player {
+    let mut p = Player::new();
+    let mut sim = Simulation {
+        limits: Limits {
+            objects: 837,
+            combo: 1204,
+            ticks: 41,
+            ends: 90,
+        },
+        stars: 5.43,
+        pp: Some(312.),
+        full: Some(355.),
+        ..Default::default()
+    };
+    sim.perfect();
+    if from {
+        sim.from = Some((p.stats.clone(), Some(241.)));
+        sim.set(Part::Misses, 3.);
+    }
+    p.sim = Some(sim);
+    p
+}
+
+#[test]
+fn a_simulation_is_the_same_screen_with_values_to_change() {
+    let mut wrong = Vec::new();
+    for from in [false, true] {
+        let mut p = simulated(from);
+        for (language, _) in ritsu_lang::all() {
+            ritsu_lang::with(language, || {
+                for results in [Results::Modern, Results::Lazer, Results::Stable] {
+                    for (w, h) in [
+                        (1920., 1080.),
+                        (1280., 720.),
+                        (1024., 768.),
+                        (3440., 1440.),
+                        (800., 600.),
+                    ] {
+                        p.size = vec2(w, h);
+                        p.settings.set_results(results);
+                        p.settle();
+                        let place = format!("{language} {results:?} {w} {from}");
+                        wrong.extend(misplaced(&p, &place));
+                        for text in ["Ridge Line", "312", "355"] {
+                            assert!(p.says(text), "{place}: {text} in {:?}", p.all());
+                        }
+                    }
+                }
+            });
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_simulation_says_what_was_asked() {
+    let mut p = simulated(true);
+    p.click(Id::new("simulate-mod").with(ritsu_contracts::mods::HD));
+    assert_eq!(p.change, Some(Change::Mod(ritsu_contracts::mods::HD)));
+    let foot = Id::new("simulate-foot");
+    p.click(foot.with("simulate.perfect"));
+    assert_eq!(p.change, Some(Change::Perfect));
+    p.click(foot.with("simulate.reset"));
+    assert_eq!(p.change, Some(Change::Reset));
+    // Escape closes the scores first.
+    p.click(foot.with("results.scores"));
+    assert!(p.listed);
+    p.press(Key::Escape);
+    assert!(!p.listed && p.change.is_none());
+    p.press(Key::Escape);
+    assert_eq!(p.change, Some(Change::Close));
+    p.click(foot.with("back"));
+    assert_eq!(p.change, Some(Change::Close));
 }

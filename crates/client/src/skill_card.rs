@@ -11,7 +11,7 @@ use ritsu_contracts::{
     },
     song_select::Skill,
 };
-use ritsu_framework::ui::{Grid, Label, Panel, Region, drawing, escape, kit, press_with};
+use ritsu_framework::ui::{Grid, Label, Panel, Region, drawing, escape, kit, motion, press_with};
 use ritsu_lang::{count, fill, tr};
 
 /// In units.
@@ -96,6 +96,8 @@ impl Sheet<'_> {
         let screen = ctx.screen_rect();
         let u = Grid::new(screen).unit;
         let window = Rect::from_center_size(screen.center(), vec2(WIDE, TALL) * u);
+        let come = motion::enter(ctx, Id::new("skill-come"), 0, 0.25);
+        let window = window.translate(vec2(0., 2.4 * u * motion::reach(ctx) * (1. - come)));
         let mut asked = Asked::None;
         Area::new(Id::new("skill-card"))
             .order(Order::Foreground)
@@ -104,6 +106,7 @@ impl Sheet<'_> {
             .fade_in(false)
             .show(ctx, |ui| {
                 let behind = ui.allocate_rect(screen, Sense::click());
+                ui.multiply_opacity(come);
                 let p = ui.painter();
                 p.rect_filled(screen, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 166));
                 Panel::new(BACKGROUND)

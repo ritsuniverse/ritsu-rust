@@ -1017,3 +1017,31 @@ mod tests {
         assert_eq!(sets.placement(Slot::ModList), CUSTOM);
     }
 }
+
+/// How much what appears on the screen moves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Motion {
+    Light,
+    #[default]
+    Normal,
+    Lively,
+}
+impl crate::Settings {
+    /// None, light, normal or lively, for a list of four.
+    pub fn motion_level(&self) -> usize {
+        if self.reduce_motion {
+            0
+        } else {
+            1 + self.motion as usize
+        }
+    }
+    pub fn set_motion_level(&mut self, level: usize) {
+        self.reduce_motion = level == 0;
+        self.motion = match level {
+            0 => self.motion,
+            1 => Motion::Light,
+            2 => Motion::Normal,
+            _ => Motion::Lively,
+        };
+    }
+}

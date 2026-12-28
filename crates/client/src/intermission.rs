@@ -416,7 +416,7 @@ fn menu(
         ui.set_clip_rect(screen);
         // Nothing under the menu reacts.
         ui.allocate_rect(screen, Sense::click_and_drag());
-        let shown = motion::animate(ctx, id.with("shown"), 1., 0., 0.2, motion::out_quint);
+        let shown = motion::enter(ctx, id.with("shown"), 0, 0.2);
         ui.multiply_opacity(shown);
         let veil = Color32::from_rgba_unmultiplied(11, 10, 18, if failed { 214 } else { 199 });
         ui.painter().rect_filled(screen, 0., veil);

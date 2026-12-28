@@ -52,9 +52,11 @@ pub struct Store {
     assets: Vec<Arc<Assets>>,
     pages: Option<Arc<catalogue_cache::Pages>>,
     single: Option<usize>,
+    /// It holds one difficulty, whatever its row is.
+    alone: bool,
 }
 
-fn valid_root(path: &Path) -> bool {
+pub(crate) fn valid_root(path: &Path) -> bool {
     path.join("client.realm").is_file() && path.join("files").is_dir()
 }
 
@@ -145,6 +147,7 @@ impl Store {
             .then(|| p.index.clone() as Arc<dyn ritsu_client::CatalogueSearch>)
     }
     fn asset(&self, index: usize) -> Result<Arc<Assets>, String> {
+        let index = if self.alone { 0 } else { index };
         if index >= self.len() {
             return Err("Select a difficulty".into());
         }
@@ -163,7 +166,17 @@ impl Store {
             "Missing lazer file. Refresh the linked library or check the storage folder.".into()
         })
     }
+    /// For a row of another library.
+    pub(super) fn alone(&self, index: usize) -> Result<Self, String> {
+        Ok(Self {
+            alone: true,
+            ..self.selection(index)?
+        })
+    }
     pub(super) fn selection(&self, index: usize) -> Result<Self, String> {
+        if self.alone {
+            return Ok(self.clone());
+        }
         if index >= self.len() {
             return Err("Select a difficulty".into());
         }
@@ -177,6 +190,7 @@ impl Store {
             files: self.files.clone(),
             pages: None,
             single: None,
+            alone: false,
             assets: vec![self.assets[index].clone()],
         })
     }
@@ -208,6 +222,9 @@ impl Library {
     }
     // A paged store can also append linked slots after a profile download.
     pub(crate) fn linked_for(&self, index: usize) -> Option<&Store> {
+        if let Some(extra) = self.files.get(index).and_then(|file| self.others.get(file)) {
+            return extra.store.as_ref();
+        }
         self.linked.as_ref().filter(|s| {
             index < s.len()
                 && self
@@ -389,6 +406,7 @@ fn parse_rows(
         assets,
         pages: None,
         single: None,
+        alone: false,
     });
     Ok(library)
 }
@@ -546,6 +564,14 @@ fn snapshot(
         other => other,
     }
 }
+
+/// Every row at once, for a library that joins another one.
+pub(crate) fn whole(dir: PathBuf, root: &Path) -> Result<Library, String> {
+    let mut lib = open_library(dir, root, true)?;
+    lib.read_all().map_err(|e| e.to_string())?;
+    Ok(lib)
+}
+pub(crate) use catalogue_cache::order::Names;
 
 pub fn load(dir: PathBuf, root: &Path) -> Result<Library, String> {
     open_library(dir, root, false)
@@ -752,6 +778,13 @@ impl Link {
         let (profile, linked) = (profile.to_owned(), root.to_owned());
         self.skins =
             valid_root(root).then(|| std::thread::spawn(move || skins::refresh(&profile, &linked)));
+    }
+
+    /// The library that waits behind the link.
+    pub fn keep_sources(&mut self, roots: &[PathBuf]) {
+        if let Some((lib, selected)) = &mut self.local {
+            lib.keep_sources(roots, selected);
+        }
     }
 
     pub fn busy(&self) -> bool {

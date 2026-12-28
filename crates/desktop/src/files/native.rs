@@ -118,6 +118,7 @@ impl App {
             let mut lib = Library::new(dir.clone());
             lib.files = self.lib.files.clone();
             lib.linked = self.lib.linked.clone();
+            lib.others = self.lib.others.clone();
             (lib, self.link.root.clone(), self.native_folder.clone())
         });
         self.files.dir = dir.clone();

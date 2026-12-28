@@ -62,7 +62,16 @@ impl App {
         if let Some(root) = linked {
             next.link.restore_cached(&mut next.lib, root)?;
         }
-        let row = (0..next.lib.maps.len()).find(|&i| queue::key(&next.lib, i).as_ref() == Some(&key))
+        let find = |lib: &Library| {
+            (0..lib.maps.len()).find(|&i| queue::key(lib, i).as_ref() == Some(&key))
+        };
+        let roots = next.source_paths();
+        if find(&next.lib).is_none() && !roots.is_empty() {
+            let known = crate::sources::Known::new(&next.lib);
+            let found = crate::sources::gather(path, &roots, known, &[])?;
+            next.sources_found(found);
+        }
+        let row = find(&next.lib)
             .ok_or("The matching profile lacks this difficulty. Check its library or edit the switch rule.")?;
         next.lib.select_linked(row)?;
         next.selected = row;

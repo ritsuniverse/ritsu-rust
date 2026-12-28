@@ -2340,8 +2340,14 @@
       "name": "Testi grigi più chiari",
       "note": "I dettagli si leggono meglio su sfondo scuro."
     },
-    "reduce": {
-      "name": "Riduci le animazioni"
+    "motion": {
+      "name": "Animazioni dell’interfaccia",
+      "note": "Quanto si muovono schermate, finestre e liste quando appaiono.",
+      "none": "Nessuna",
+      "light": "Leggere",
+      "normal": "Normali",
+      "lively": "Vivaci",
+      "words": "movimento ridurre accessibilità transizione"
     },
     "play_parallax": {
       "name": "Parallasse in partita",
@@ -3747,24 +3753,28 @@
   },
   "source": {
     "title": "Libreria delle beatmap",
-    "linked": "Libreria collegata",
-    "own": "Beatmap di Ritsu",
-    "about": "Ritsu può usare le canzoni e le beatmap di una cartella osu!lazer o Torii dove si trovano. Legge soltanto quella cartella. I tuoi punteggi e replay restano in Ritsu.",
-    "leave": "Scollegando tornano le beatmap di Ritsu. Nessun file viene cancellato.",
     "reading": "Lettura della libreria…",
     "refresh": "Aggiorna",
-    "unlink": "Scollega",
-    "found": "Cartelle trovate su questo PC",
     "none": "Nessuna cartella osu!lazer o Torii trovata.",
-    "in_use": "{path} · Collegata",
     "choose": "Scegli cartella…",
-    "pick": "Seleziona la cartella che contiene client.realm",
     "chosen": "Cartella selezionata",
-    "link": "Collega questa cartella",
     "import": "Importa una beatmap in questo profilo Ritsu",
     "archive": "Archivio di beatmap",
     "refresh_hint": "Aggiorna o gestisci la cartella collegata in Impostazioni ➡ Libreria.",
-    "empty_hint": "Apri una cartella di beatmap, o collega una libreria osu!lazer."
+    "empty_hint": "Apri una cartella di beatmap, o collega una libreria osu!lazer.",
+    "about": "Ritsu può usare le canzoni e le beatmap di osu!, osu!lazer o Torii dove si trovano, da più cartelle insieme. Le legge soltanto, e mostra una volta sola una beatmap presente in più cartelle. I tuoi punteggi e replay restano in Ritsu.",
+    "folders": "Cartelle",
+    "main": "Cartella principale",
+    "unused": "Non usata",
+    "add": "Aggiungi una cartella…",
+    "pick": "Scegli una cartella di beatmap, o quella che contiene client.realm",
+    "remove": "Rimuovi",
+    "already": "Questa cartella è già nella lista",
+    "gone": "Questa cartella non si trova",
+    "unreadable": "Questa cartella non si può leggere",
+    "no_maps": "Nessuna beatmap in questa cartella",
+    "maps": {"one": "{n} difficoltà", "other": "{n} difficoltà"},
+    "twins": {"one": "{n} già presente", "other": "{n} già presenti"}
   },
   "said": {
     "calc_limit": "La difficoltà supera il limite del calcolatore locale",
@@ -4034,8 +4044,6 @@
     "start": "Inizia",
     "keep": "Conserva queste scelte",
     "link": "Collega",
-    "own_folder": "Usa una cartella di beatmap…",
-    "other_lazer": "Un’altra cartella osu!lazer…",
     "or_download": "Ancora nessuna beatmap? Ottieni beatmap, nel menu principale, ne scarica alcune senza account.",
     "look_about": "Lo stesso gioco con un’altra disposizione. Punteggi, mod e impostazioni non cambiano.",
     "ritsu": "Prima il confronto con il tuo migliore, poi ogni errore.",

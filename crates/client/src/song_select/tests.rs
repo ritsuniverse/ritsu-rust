@@ -18,6 +18,7 @@ pub(crate) fn select_view<'a>(
         lazer_detected: &[],
         lazer_linked: None,
         lazer_busy: false,
+        sources: &[],
         stats,
         replay: false,
         can_replay: false,

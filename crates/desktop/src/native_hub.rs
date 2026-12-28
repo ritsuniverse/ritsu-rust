@@ -265,6 +265,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
         let mut sources = Library::new(lib.dir.clone());
         sources.files = lib.files.clone();
         sources.linked = lib.linked.clone();
+        sources.others = lib.others.clone();
 
         self.lookup = Some(thread::spawn(move || {
             for i in 0..sources.files.len() {

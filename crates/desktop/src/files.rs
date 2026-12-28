@@ -470,6 +470,7 @@ impl App {
                 let mut lib = Library::new(dir);
                 lib.files = self.lib.files.clone();
                 lib.linked = self.lib.linked.clone();
+                lib.others = self.lib.others.clone();
                 self.ui.say("Looking up replay difficulty…".into());
                 self.files.job = Some(std::thread::spawn(move || open_replay(&path, lib)));
             }

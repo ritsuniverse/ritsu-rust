@@ -2271,8 +2271,14 @@
       "name": "加亮灰色文字",
       "note": "深色背景上的细节更易阅读。"
     },
-    "reduce": {
-      "name": "减少动画"
+    "motion": {
+      "name": "界面动画",
+      "note": "屏幕、窗口和列表出现时的动态幅度。",
+      "none": "无",
+      "light": "轻微",
+      "normal": "标准",
+      "lively": "活泼",
+      "words": "动作 减少 辅助功能 过渡"
     },
     "play_parallax": {
       "name": "游戏中的视差",
@@ -3668,24 +3674,28 @@
   },
   "source": {
     "title": "谱面曲库",
-    "linked": "已关联的曲库",
-    "own": "Ritsu 的谱面",
-    "about": "Ritsu 可以直接使用 osu!lazer 或 Torii 文件夹中的歌曲和谱面，只读取该文件夹。你的成绩和回放保留在 Ritsu 中。",
-    "leave": "取消关联后会恢复 Ritsu 的谱面。不会删除任何文件。",
     "reading": "正在读取曲库…",
     "refresh": "刷新",
-    "unlink": "取消关联",
-    "found": "在这台电脑上找到的文件夹",
     "none": "没有找到 osu!lazer 或 Torii 文件夹。",
-    "in_use": "{path} · 已关联",
     "choose": "选择文件夹…",
-    "pick": "选择包含 client.realm 的文件夹",
     "chosen": "所选文件夹",
-    "link": "关联此文件夹",
     "import": "将谱面导入这个 Ritsu 档案",
     "archive": "谱面压缩包",
     "refresh_hint": "可在“设置 ➡ 曲库”中刷新或管理已关联的文件夹。",
-    "empty_hint": "打开包含谱面的文件夹，或关联 osu!lazer 曲库。"
+    "empty_hint": "打开包含谱面的文件夹，或关联 osu!lazer 曲库。",
+    "about": "Ritsu 可以直接使用 osu!、osu!lazer 或 Torii 文件夹里的歌曲和谱面，也可以同时使用多个文件夹。它只读取文件，重复的谱面只显示一次。你的成绩和回放保存在 Ritsu 中。",
+    "folders": "文件夹",
+    "main": "主文件夹",
+    "unused": "未使用",
+    "add": "添加文件夹…",
+    "pick": "选择谱面文件夹，或包含 client.realm 的文件夹",
+    "remove": "移除",
+    "already": "这个文件夹已在列表中",
+    "gone": "找不到这个文件夹",
+    "unreadable": "无法读取这个文件夹",
+    "no_maps": "这个文件夹里没有谱面",
+    "maps": {"other": "{n} 个难度"},
+    "twins": {"other": "{n} 个已存在"}
   },
   "said": {
     "calc_limit": "此难度超出本地计算器的上限",
@@ -3955,8 +3965,6 @@
     "start": "开始",
     "keep": "保留这些选择",
     "link": "关联",
-    "own_folder": "使用包含谱面的文件夹…",
-    "other_lazer": "其他 osu!lazer 文件夹…",
     "or_download": "还没有谱面？主菜单中的“获取谱面”无需账号即可下载一些。",
     "look_about": "同一个游戏，不同的布局。你的成绩、模组和设置不变。",
     "ritsu": "先与最佳对比，再逐个查看失误。",

@@ -378,7 +378,7 @@ fn fingerprint(hash: &str) -> u64 {
     )
 }
 mod live;
-pub(crate) use live::Pager;
+pub(crate) use live::{Names, Pager};
 
 #[cfg(windows)]
 pub(crate) fn benchmark(root: &Path, n: usize, workers: usize) -> io::Result<()> {

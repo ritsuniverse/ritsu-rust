@@ -27,7 +27,8 @@ mod twitch;
 
 pub(crate) use find::rows as find_rows;
 pub(crate) use parts::name as part_name;
-pub use setup::stable_skins;
+pub(crate) use setup::sources;
+pub use setup::{source_state, stable_skins};
 
 use egui::{Context, Id};
 use ritsu_contracts::{Action, PrecalcStatus, ProfileStatus, Settings, SkinChoice, volume::Meter};

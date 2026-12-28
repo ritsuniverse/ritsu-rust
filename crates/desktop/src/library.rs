@@ -164,17 +164,23 @@ pub struct Library {
     pub files: Vec<PathBuf>,
     pub ids: Vec<String>,
     pub dir: PathBuf,
+    /// The difficulties of the other folders, by file.
+    pub(crate) others: std::sync::Arc<std::collections::HashMap<PathBuf, crate::sources::Extra>>,
+    /// Those folders were read into it.
+    pub(crate) merged: bool,
 }
 impl Library {
     pub fn new(dir: PathBuf) -> Self {
         Self {
-            pager:None,
+            pager: None,
             linked: None,
             maps: vec![],
             covers: vec![],
             files: vec![],
             ids: vec![],
             dir,
+            others: Default::default(),
+            merged: false,
         }
     }
     pub(super) fn path(&self, id: &str) -> PathBuf {

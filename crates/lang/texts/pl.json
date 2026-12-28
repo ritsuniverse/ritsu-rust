@@ -2409,8 +2409,14 @@
       "name": "Jaśniejsze szare teksty",
       "note": "Szczegóły łatwiej czytać na ciemnym tle."
     },
-    "reduce": {
-      "name": "Ogranicz animacje"
+    "motion": {
+      "name": "Animacje interfejsu",
+      "note": "Jak bardzo ruszają się ekrany, okna i listy, gdy się pojawiają.",
+      "none": "Brak",
+      "light": "Lekkie",
+      "normal": "Zwykłe",
+      "lively": "Żywe",
+      "words": "ruch ogranicz dostępność przejście"
     },
     "play_parallax": {
       "name": "Paralaksa w grze",
@@ -3826,24 +3832,28 @@
   },
   "source": {
     "title": "Biblioteka beatmap",
-    "linked": "Połączona biblioteka",
-    "own": "Beatmapy Ritsu",
-    "about": "Ritsu może używać utworów i beatmap z folderu osu!lazer lub Torii tam, gdzie są. Tylko odczytuje ten folder. Twoje wyniki i powtórki zostają w Ritsu.",
-    "leave": "Odłączenie przywraca beatmapy Ritsu. Żaden plik nie jest usuwany.",
     "reading": "Odczytywanie biblioteki…",
     "refresh": "Odśwież",
-    "unlink": "Odłącz",
-    "found": "Foldery znalezione na tym PC",
     "none": "Nie znaleziono folderu osu!lazer ani Torii.",
-    "in_use": "{path} · Połączony",
     "choose": "Wybierz folder…",
-    "pick": "Wskaż folder zawierający client.realm",
     "chosen": "Wybrany folder",
-    "link": "Połącz ten folder",
     "import": "Importuj beatmapę do tego profilu Ritsu",
     "archive": "Archiwum beatmapy",
     "refresh_hint": "Odśwież połączony folder lub zarządzaj nim w Ustawienia ➡ Biblioteka.",
-    "empty_hint": "Otwórz folder z beatmapami albo połącz bibliotekę osu!lazer."
+    "empty_hint": "Otwórz folder z beatmapami albo połącz bibliotekę osu!lazer.",
+    "about": "Ritsu może używać utworów i beatmap z osu!, osu!lazer lub Torii tam, gdzie są, z kilku folderów naraz. Tylko je odczytuje, a beatmapę obecną w kilku pokazuje raz. Twoje wyniki i powtórki zostają w Ritsu.",
+    "folders": "Foldery",
+    "main": "Główny folder",
+    "unused": "Nieużywany",
+    "add": "Dodaj folder…",
+    "pick": "Wybierz folder z beatmapami albo ten z plikiem client.realm",
+    "remove": "Usuń",
+    "already": "Ten folder jest już na liście",
+    "gone": "Nie znaleziono tego folderu",
+    "unreadable": "Nie można odczytać tego folderu",
+    "no_maps": "Brak beatmap w tym folderze",
+    "maps": {"one": "{n} poziom trudności", "few": "{n} poziomy trudności", "many": "{n} poziomów trudności"},
+    "twins": {"one": "{n} już jest", "few": "{n} już są", "many": "{n} już jest"}
   },
   "said": {
     "calc_limit": "Trudność przekracza limit lokalnego kalkulatora",
@@ -4113,8 +4123,6 @@
     "start": "Start",
     "keep": "Zachowaj te wybory",
     "link": "Połącz",
-    "own_folder": "Użyj folderu z beatmapami…",
-    "other_lazer": "Inny folder osu!lazer…",
     "or_download": "Nie masz beatmap? Pobierz beatmapy w menu głównym ściągnie kilka, bez konta.",
     "look_about": "Ta sama gra w innym układzie. Wyniki, mody i ustawienia się nie zmieniają.",
     "ritsu": "Najpierw porównanie z najlepszym wynikiem, potem każdy błąd.",

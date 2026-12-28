@@ -44,6 +44,13 @@ impl Library {
             files: vec![self.files[index].clone()],
             ids: vec![self.ids[index].clone()],
             dir: self.dir.clone(),
+            others: {
+                let file = &self.files[index];
+                let extra = self.others.get(file);
+                let row = extra.map(|extra| (file.clone(), extra.clone()));
+                Arc::new(row.into_iter().collect())
+            },
+            merged: true,
         })
     }
 

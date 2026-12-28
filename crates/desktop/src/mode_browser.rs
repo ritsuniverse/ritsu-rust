@@ -359,6 +359,7 @@ impl App {
         let standard = self.lib.maps.clone();
         let files = self.lib.files.clone();
         let store = self.lib.linked.clone();
+        let others = self.lib.others.clone();
         let linked: Vec<_> = (0..files.len())
             .map(|i| self.lib.linked_for(i).is_some())
             .collect();
@@ -370,7 +371,8 @@ impl App {
                     .zip(linked)
                     .map(|(p, linked)| {
                         if linked {
-                            store.as_ref()?.resolve(p).ok()
+                            let own = others.get(p).and_then(|extra| extra.store.as_ref());
+                            own.or(store.as_ref())?.resolve(p).ok()
                         } else {
                             p.canonicalize().ok().filter(|v| v == p)
                         }

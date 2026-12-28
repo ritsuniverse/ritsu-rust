@@ -4,7 +4,7 @@ use super::{Action, Screen};
 use egui::{Key, Modifiers};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 18] = [
+const STAGES: [Stage; 21] = [
     ("launch", 1200),
     ("held", 700),
     ("start", 1600),
@@ -23,6 +23,9 @@ const STAGES: [Stage; 18] = [
     ("back", 2600),
     ("select", 1500),
     ("mods", 900),
+    ("simulate", 1200),
+    ("simulate-changed", 900),
+    ("simulate-score", 1200),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
@@ -152,6 +155,16 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             // The list with the score that was just set.
             "select" => app.command(Action::Back, &mut audio.lock().unwrap())?,
             "mods" => send(app, ctx, audio, press(Key::F1, Modifiers::NONE)),
+            "simulate" => {
+                send(app, ctx, audio, press(Key::Escape, Modifiers::NONE));
+                app.command(Action::Simulate, &mut audio.lock().unwrap())?;
+            }
+            "simulate-changed" => app.try_simulation(),
+            "simulate-score" => {
+                let last = app.ui.command_book().plays.len();
+                let last = last.checked_sub(1).ok_or("no play")?;
+                app.command(Action::SimulateScore(last), &mut audio.lock().unwrap())?;
+            }
             _ => {}
         }
         if guides && matches!(stage, "analysis" | "scores") {

@@ -20,7 +20,7 @@ use ritsu_contracts::{
 use ritsu_framework::ui::{
     Label, Panel, Region,
     colors::*,
-    drawing, kit,
+    drawing, kit, motion,
     motion::{animate, out_quint},
     press,
 };
@@ -125,10 +125,14 @@ fn header(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
         pill(p, pos2(x, y), u, &text, 1.25, CONTROL, TEXT);
     }
 
-    let title = Label::new(3.6 * u, TEXT).weight(800);
-    line(p, at(2.4, 6.2), right, title, &map.title);
-    let artist = Label::new(2.1 * u, ARTIST);
-    line(p, at(2.4, 9.7), right, artist, &map.artist);
+    // Another song comes in from the left.
+    let song = (&map.title, &map.artist);
+    let come = motion::enter(ui.ctx(), Id::new("song-title"), song, 0.35);
+    let from = -2. * motion::reach(ui.ctx()) * (1. - come);
+    let title = Label::new(3.6 * u, TEXT.gamma_multiply(0.3 + 0.7 * come)).weight(800);
+    line(p, at(2.4 + from, 6.2), right, title, &map.title);
+    let artist = Label::new(2.1 * u, ARTIST.gamma_multiply(0.3 + 0.7 * come));
+    line(p, at(2.4 + 1.6 * from, 9.7), right, artist, &map.artist);
 
     // Under them: the heart, how long, how fast, and the mods.
     let y = at(0., 13.4).y;

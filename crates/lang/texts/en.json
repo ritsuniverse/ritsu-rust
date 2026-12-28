@@ -2191,9 +2191,14 @@
       "note": "Details are easier to read on a dark background.",
       "words": "contrast accessibility"
     },
-    "reduce": {
-      "name": "Reduce animations",
-      "words": "motion accessibility"
+    "motion": {
+      "name": "Interface animations",
+      "note": "How much screens, windows and lists move when they appear.",
+      "none": "None",
+      "light": "Light",
+      "normal": "Normal",
+      "lively": "Lively",
+      "words": "movement motion reduce accessibility transition"
     },
     "play_parallax": {
       "name": "Parallax in game",
@@ -3674,24 +3679,28 @@
   },
   "source": {
     "title": "Beatmap library",
-    "linked": "Linked library",
-    "own": "Beatmaps of Ritsu",
-    "about": "Ritsu can use the songs and beatmaps of an osu!lazer or Torii folder where they are. It only reads that folder. Your scores and replays stay in Ritsu.",
-    "leave": "Unlinking brings back the beatmaps of Ritsu. No file is removed.",
     "reading": "Reading the library…",
     "refresh": "Refresh",
-    "unlink": "Unlink",
-    "found": "Folders found on this PC",
     "none": "No osu!lazer or Torii folder was found.",
-    "in_use": "{path} · Linked",
     "choose": "Choose folder…",
-    "pick": "Select the folder containing client.realm",
     "chosen": "Selected folder",
-    "link": "Link this folder",
     "import": "Import a beatmap into this Ritsu profile",
     "archive": "Beatmap archive",
     "refresh_hint": "Refresh or manage the linked folder in Settings ➡ Library.",
-    "empty_hint": "Open a folder of beatmaps, or link an osu!lazer library."
+    "empty_hint": "Open a folder of beatmaps, or link an osu!lazer library.",
+    "about": "Ritsu can use the songs and beatmaps of osu!, osu!lazer or Torii where they are, from several folders at once. It only reads them, and shows once a beatmap that is in several. Your scores and replays stay in Ritsu.",
+    "folders": "Folders",
+    "main": "Main folder",
+    "unused": "Not used",
+    "add": "Add a folder…",
+    "pick": "Choose a folder of beatmaps, or the one that contains client.realm",
+    "remove": "Remove",
+    "already": "This folder is already in the list",
+    "gone": "This folder cannot be found",
+    "unreadable": "This folder cannot be read",
+    "no_maps": "No beatmaps in this folder",
+    "maps": {"one": "{n} difficulty", "other": "{n} difficulties"},
+    "twins": {"one": "{n} already there", "other": "{n} already there"}
   },
   "said": {
     "calc_limit": "Difficulty exceeds the local calculator limit",
@@ -3961,8 +3970,6 @@
     "start": "Start",
     "keep": "Keep these choices",
     "link": "Link",
-    "own_folder": "Use a folder of beatmaps…",
-    "other_lazer": "Another osu!lazer folder…",
     "or_download": "No beatmaps yet? Get beatmaps in the main menu downloads some, without an account.",
     "look_about": "The same game with another arrangement. Your scores, mods and settings stay the same.",
     "ritsu": "The comparison with your best first, then every mistake.",

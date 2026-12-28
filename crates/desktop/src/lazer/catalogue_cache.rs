@@ -180,6 +180,7 @@ fn attach(lib: &mut Library, files: &Path, index: Arc<rdc::Index>, blocks: Vec<r
         assets: vec![],
         pages: Some(Arc::new(pages)),
         single: None,
+        alone: false,
     });
 }
 

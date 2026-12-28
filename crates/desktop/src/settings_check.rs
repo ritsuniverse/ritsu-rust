@@ -4,7 +4,7 @@ use egui::{Event, Id, Key, Modifiers, PointerButton};
 use ritsu_contracts::Action;
 use std::path::PathBuf;
 
-const STAGES: [Stage; 35] = [
+const STAGES: [Stage; 36] = [
     ("general", 2500),
     ("library", 900),
     ("profiles", 900),
@@ -40,6 +40,7 @@ const STAGES: [Stage; 35] = [
     ("setup-look", 900),
     ("setup-skins", 900),
     ("setup-play", 900),
+    ("sources", 1500),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
@@ -150,6 +151,24 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                     send(app, ctx, audio, key(Key::Escape));
                 }
                 app.ui.first_run_setup(&app.settings);
+            }
+            "sources" => {
+                send(app, ctx, audio, key(Key::Enter));
+                // Invented too.
+                let songs = |name: &str, maps, twins, error| ritsu_contracts::Source {
+                    path: PathBuf::from(name),
+                    maps,
+                    twins,
+                    error,
+                    ..Default::default()
+                };
+                app.sources = vec![
+                    songs("D:/osu!/Songs", 12_480, 312, None),
+                    songs("E:/Old/osu", 0, 0, Some("source.gone")),
+                ];
+                app.lib.merged = true;
+                app.ui.open_settings(&app.settings);
+                app.ui.manage_sources();
             }
             page if page.starts_with("setup-") => {
                 send(app, ctx, audio, key(Key::Enter));

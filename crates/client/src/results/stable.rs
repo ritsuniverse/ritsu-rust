@@ -131,7 +131,7 @@ pub(super) fn show(
     let art = Art::new(ctx, skin, play);
     let skin = &*skin;
     let id = Id::new("results-stable");
-    let come = motion::animate(ctx, id.with("come"), 1., 0., 0.4, motion::out_quint);
+    let come = motion::enter(ctx, id.with("come"), 0, 0.4);
     let sets = &play.view.settings.interface;
     let stage = Stage { ctx, screen, sets };
 

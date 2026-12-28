@@ -175,6 +175,16 @@ fn stats_of(play: &ritsu_contracts::profiles::Play, limits: Limits) -> Stats {
 }
 
 impl App {
+    /// For captures.
+    pub(super) fn try_simulation(&mut self) {
+        use ritsu_contracts::{mods, simulation::Part};
+        if let Some(panel) = &mut self.analysis {
+            panel.change(Change::Set(Part::Misses, 2.));
+            panel.change(Change::Set(Part::Accuracy, 97.5));
+            panel.change(Change::Mod(mods::HD));
+        }
+    }
+
     fn open_panel(&mut self, panel: Result<Panel, String>) {
         match panel {
             Ok(panel) => self.analysis = Some(panel),
@@ -291,6 +301,7 @@ mod tests {
     fn it_opens_changes_and_closes_on_its_own_screen() {
         let tmp = tempfile::tempdir().unwrap();
         let mut app = app(&tmp);
+        app.settings.language = "en".into();
         let mut audio = Audio::default();
         app.command(Action::Simulate, &mut audio).unwrap();
         let ctx = Context::default();

@@ -3,7 +3,7 @@ use super::super::{
     colors::*,
     cue::{self, Cue},
     drawing::{self, Drawing},
-    escape,
+    escape, motion,
 };
 use super::scroll::Scroll;
 use egui::{
@@ -119,7 +119,14 @@ impl Menu {
             whole.min(most * screen.height()),
         );
         let corner = open.at.min(screen.max - size).max(screen.min);
-        let panel = Rect::from_min_size(corner, size);
+        let come = motion::enter(
+            ctx,
+            owner.with("menu-come"),
+            (open.at.x as i32, open.at.y as i32),
+            0.14,
+        );
+        let rise = u * motion::reach(ctx) * (1. - come);
+        let panel = Rect::from_min_size(corner - vec2(0., rise), size);
 
         let row = open.row;
         let mut close = escape(ctx, owner.with("menu"));
@@ -146,6 +153,7 @@ impl Menu {
             .show(ctx, |ui| {
                 // The whole window: a click outside only closes the menu.
                 let hit = ui.allocate_rect(ctx.screen_rect(), Sense::click());
+                ui.multiply_opacity(come);
                 let p = ui.painter();
                 Panel::new(RAISED)
                     .rounded(u)

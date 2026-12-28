@@ -12,7 +12,7 @@ use ritsu_framework::ui::{
     colors::*,
     cue::{self, Cue, Voice},
     kit::{self, Scroll, Select},
-    press, press_with,
+    motion, press, press_with,
 };
 use ritsu_lang::tr;
 
@@ -204,6 +204,11 @@ pub(super) fn show(ui: &mut Ui, area: Rect, scene: &Scene<'_>) -> Choice {
             open: Choice::of(score).is_some(),
             here: false,
         };
+        // They come one after the other when the difficulty changes.
+        let late = 0.03 * (i - first) as f32;
+        let come = motion::enter_after(ui.ctx(), entry.id.with("come"), key, late, 0.3);
+        let row = row.translate(vec2(-4. * u * motion::reach(ui.ctx()) * (1. - come), 0.));
+        child.set_opacity(come * ui.opacity());
         let (clicked, secondary) = entry.show(&child, row, u);
         if let Some(next) = Choice::asked(score, clicked, secondary) {
             choice = next;

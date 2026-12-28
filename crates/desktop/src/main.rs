@@ -51,6 +51,7 @@ mod sessions;
 mod settings;
 mod smoke;
 mod sound_mods;
+mod sources;
 mod taiko;
 mod taiko_engine;
 mod taiko_maps;
@@ -104,6 +105,10 @@ struct App {
     mania: Option<mania_ui::Hub>,
     update_requested: bool,
     native_folder: Option<PathBuf>,
+    /// The other folders of the beatmaps.
+    sources: Vec<ritsu_contracts::Source>,
+    /// The last one was just added.
+    announce_sources: bool,
     files: files::Transfers,
     sound_mods: sound_mods::Mix,
     review: ReplayReview,
@@ -247,6 +252,7 @@ impl App {
                 }
             }
         }
+        let sources = sources::waiting(&sources::read(&lib.dir));
         let mut link = lazer::Link::default();
         let mut selected = 0;
         link.detected = lazer::detect();
@@ -326,6 +332,8 @@ impl App {
             catch: None,
             update_requested: false,
             native_folder,
+            sources,
+            announce_sources: false,
             preview: Default::default(),
             collections: Default::default(),
             searches_readonly: false,
@@ -379,6 +387,8 @@ impl App {
                     | Action::LinkLazer(_)
                     | Action::UnlinkLazer
                     | Action::RefreshLazer
+                    | Action::AddSource(_)
+                    | Action::RemoveSource(_)
                     | Action::Queue(
                         ritsu_contracts::QueueAction::Start | ritsu_contracts::QueueAction::Play(_)
                     )
@@ -418,6 +428,7 @@ impl App {
                 | Action::LinkLazer(_)
                 | Action::RefreshLazer
                 | Action::UnlinkLazer
+                | Action::AddSource(_)
                 | Action::Skin(_)
                 | Action::BeatmapEditor
                 | Action::Mapperatorinator
@@ -591,6 +602,13 @@ impl App {
                 self.error = None;
                 self.link.start(self.lib.dir.clone(), path);
             }
+            Action::AddSource(path) => self.add_source(path, audio)?,
+            Action::RemoveSource(path) => self.remove_source(&path)?,
+            Action::RefreshLazer if self.link.root.is_none() && !self.sources.is_empty() => {
+                self.error = None;
+                self.lib.keep_sources(&[], &mut self.selected);
+                self.link.revision += 1;
+            }
             Action::RefreshLazer => {
                 self.error = None;
                 self.link.start(
@@ -602,6 +620,7 @@ impl App {
                 self.link.disconnect(&mut self.lib, &mut self.selected)?;
                 self.skins_ready = false;
                 self.error = None;
+                self.next_main_source()?;
             }
             Action::Select(i) => {
                 self.lib.select_cover(i)?;
@@ -1107,6 +1126,7 @@ impl App {
             maps,
             lazer_linked: self.trial_link.as_deref().or(self.link.root.as_deref()),
             lazer_detected: &self.link.detected,
+            sources: &self.sources,
             lazer_busy: self.trial_building || self.link.busy(),
             library_revision: rev,
             selected,
@@ -1326,6 +1346,7 @@ impl App {
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
             self.loader.invalidate();
             if result.is_ok() {
+                self.main_source_changed();
                 if let Err(e) = self.lib.pin_linked(self.queue.linked_hashes()) {
                     self.ui.warn(format!("Could not restore queued maps: {e}"))
                 }
@@ -1532,6 +1553,8 @@ impl App {
                         | Action::RefreshLazer
                         | Action::UnlinkLazer
                         | Action::LinkLazer(_)
+                        | Action::AddSource(_)
+                        | Action::RemoveSource(_)
                         | Action::Skin(_)
                         | Action::BeatmapEditor
                         | Action::Mapperatorinator

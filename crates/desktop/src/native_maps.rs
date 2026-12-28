@@ -245,6 +245,16 @@ pub(super) fn scan(
     } else {
         Vec::new()
     };
+    let others = crate::sources::read(profile);
+    let others = others.iter().filter_map(|root| {
+        if !lazer::valid_root(root) {
+            return local(root, &[mode]).ok();
+        }
+        let files = root.join("files").canonicalize().ok()?;
+        let rows = lazer::read_helper(root, Some(mode.flag)).ok()?;
+        linked(&files, &rows, mode).ok()
+    });
+    let imported: Vec<_> = imported.into_iter().chain(others.flatten()).collect();
     // A disconnected source must not prevent playing a local import.
     let mut entries = match source {
         Err(error) if imported.is_empty() => return Err(error),

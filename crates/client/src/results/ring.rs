@@ -157,8 +157,11 @@ pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, com
     let face = Color32::from_rgba_premultiplied(25, 23, 33, 236);
     p.circle_filled(c, inside, face.lerp_to_gamma(CONTROL, 0.35 * hit.hover));
 
-    let key = id.with(play.view.stats.score);
-    let turn = motion::animate(ctx, key, 1., 0., 1.1, motion::out_quint);
+    // A value that is changed by hand is there at once.
+    let turn = match play.sim {
+        Some(_) => 1.,
+        None => motion::once(ctx, id.with(play.view.stats.score), 1.1),
+    };
     let reached = play.accuracy as f32 * 3. * turn;
     let pixel = 1.5 / u;
     for (name, from, to, _) in &GRADES[..7] {

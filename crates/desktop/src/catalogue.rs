@@ -37,7 +37,7 @@ struct Scan {
     revision: u64,
     fresh: bool,
     imported: Vec<(String, String)>,
-    job: JoinHandle<Result<Library>>,
+    job: JoinHandle<Result<(Library, Option<crate::sources::Found>)>>,
 }
 /// Shared with the download on its way.
 #[derive(Default)]
@@ -170,9 +170,13 @@ impl App {
                     .join()
                     .unwrap_or_else(|_| Err("Import interrupted".into()))
                 {
-                    Ok(extra) => {
+                    Ok((extra, others)) => {
                         // Native-only archives leave the standard library unchanged.
-                        let added = append(&mut self.lib, extra);
+                        let mut added = append(&mut self.lib, extra);
+                        if let Some(found) = others {
+                            added |= self.sources_found(found);
+                        }
+                        let w = &mut self.catalogue;
                         if scan.fresh || added {
                             self.loader.invalidate();
                             self.link.revision += 1;
@@ -197,8 +201,18 @@ impl App {
                 }
             }
         }
-        if w.scan.is_none() && w.revision != Some(self.link.revision) {
+        // They join the library once the main one is there.
+        let others = !self.lib.merged && !self.sources.is_empty() && !self.link.busy();
+        let w = &mut self.catalogue;
+        if w.scan.is_none() && (others || w.revision != Some(self.link.revision)) {
             let profile = self.lib.dir.clone();
+            let others = others.then(|| {
+                for state in &mut self.sources {
+                    state.reading = true;
+                }
+                let roots: Vec<_> = self.sources.iter().map(|s| s.path.clone()).collect();
+                (roots, crate::sources::Known::new(&self.lib))
+            });
             w.revision = Some(self.link.revision);
             w.scan = Some(Scan {
                 revision: self.link.revision,
@@ -217,7 +231,12 @@ impl App {
                             }
                         }
                     }
-                    Ok(lib)
+                    let others = others
+                        .map(|(roots, known)| {
+                            crate::sources::gather(&profile, &roots, known, &lib.files)
+                        })
+                        .transpose()?;
+                    Ok((lib, others))
                 }),
             });
         }

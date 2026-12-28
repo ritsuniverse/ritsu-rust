@@ -507,7 +507,35 @@ fn collect_hashes(v: &serde_json::Value, pins: &mut BTreeSet<String>) {
         _ => {}
     }
 }
+/// The files of a library that is read by pages.
+pub(crate) struct Names(Arc<rdc::Index>);
+impl Names {
+    pub(crate) fn collect(&self, names: &mut HashSet<String>) -> Result<(), String> {
+        for page in 0..self.0.len().div_ceil(rdc::PAGE) {
+            let read = self.0.page(page, |_, row| {
+                let row = serde_json::from_slice::<Identity>(row)?;
+                names.insert(row.map.to_ascii_lowercase());
+                Ok(())
+            });
+            read.map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+}
+
 impl Library {
+    pub(crate) fn names(&self) -> Option<Names> {
+        let pager = self.pager.as_ref()?;
+        Some(Names(pager.browser.source.clone()))
+    }
+    /// Stops reading it by pages.
+    pub(crate) fn read_all(&mut self) -> io::Result<()> {
+        let Some(mut pager) = self.pager.take() else {
+            return Ok(());
+        };
+        let rows = (0..pager.browser.source.len()).collect();
+        pager.extend(self, rows)
+    }
     /// Rehydrate persisted or in-session references before rebuilding row maps.
     pub(crate) fn pin_linked<'a>(
         &mut self,

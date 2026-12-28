@@ -461,7 +461,7 @@ pub(super) fn body(
 ) {
     let id = Id::new("results");
     let ctx = &ui.ctx().clone();
-    let come = motion::animate(ctx, id.with("come"), 1., 0., 0.5, motion::out_quint);
+    let come = motion::enter(ctx, id.with("come"), 0, 0.5);
     let at = |x: f32, y: f32| screen.min + vec2(x, y) * u;
     // The panel comes from the left.
     let sets = &play.view.settings.interface;
@@ -703,7 +703,7 @@ pub(super) fn counted(ctx: &egui::Context, play: &Play<'_>) -> u64 {
     }
     let run = Arc::as_ptr(&play.run) as usize;
     let key = Id::new(("results-count", score, run));
-    let part = motion::animate(ctx, key, 1., 0., 1.1, motion::out_quint);
+    let part = motion::once(ctx, key, 1.1);
     (score as f64 * f64::from(part)).round() as u64
 }
 
@@ -1000,7 +1000,7 @@ pub(super) fn close(ui: &Ui, id: Id, at: Pos2, u: f32) -> bool {
 pub(super) fn scores(ui: &mut Ui, area: Rect, u: f32, play: &Play<'_>, state: &mut State) {
     let id = Id::new("results-scores");
     let ctx = &ui.ctx().clone();
-    let come = motion::animate(ctx, id.with("come"), 1., 0., 0.3, motion::out_quint);
+    let come = motion::enter(ctx, id.with("come"), 0, 0.3);
     let width = (86. * u).min(area.width() * 0.5);
     let from = area.right() - width + (1. - come) * 10. * u;
     let pane = Rect::from_min_max(pos2(from, area.top() + 3. * u), {

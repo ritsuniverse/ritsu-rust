@@ -4,7 +4,8 @@ use super::*;
 use ritsu_contracts::Settings;
 
 const TEXTS: [&str; 3] = ["folder.txt", "lazer.txt", "skin.txt"];
-const LISTS: [&str; 4] = [
+const LISTS: [&str; 5] = [
+    "sources.json",
     "mod-presets-v1.json",
     "mode-presets-v1.json",
     "skin-labels.json",

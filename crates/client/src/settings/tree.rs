@@ -700,7 +700,11 @@ pub(super) static ALL: &[Category] = &[
             switch!("clearer_text", clearer_text),
         ]),
         part!("motion", &[
-            switch!("reduce", reduce_motion),
+            item!("motion", Kind::Pick(Pick {
+                at: |s| s.motion_level(),
+                to: |s, row| s.set_motion_level(row),
+                options: &["set.motion.none", "set.motion.light", "set.motion.normal", "set.motion.lively"],
+            })),
             switch!("parallax", menu_parallax),
         ]),
         later!("later_appearance"),

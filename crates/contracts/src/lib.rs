@@ -278,6 +278,9 @@ pub enum Action {
     LinkLazer(PathBuf),
     RefreshLazer,
     UnlinkLazer,
+    /// Another folder for the beatmaps, of any kind.
+    AddSource(PathBuf),
+    RemoveSource(PathBuf),
     Skin(Option<PathBuf>),
     RenameSkin(String),
     CheckUpdates,
@@ -605,6 +608,8 @@ pub struct Settings {
     pub menu_motion: bool,
     /// Movements and fades of the interface end at once. Gameplay is unchanged.
     pub reduce_motion: bool,
+    /// How the interface moves, unless `reduce_motion` stops it.
+    pub motion: interface::Motion,
     pub bar: Bar,
     pub menu_tips: bool,
     pub guides: guide::Guides,
@@ -787,6 +792,7 @@ impl Default for Settings {
             hide_toolbar: false,
             menu_motion: true,
             reduce_motion: false,
+            motion: Default::default(),
             bar: Bar::default(),
             menu_tips: true,
             guides: Default::default(),
@@ -843,7 +849,20 @@ pub enum ReviewCommand {
     Jump(f64),
 }
 
+/// Another folder the beatmaps come from, next to the main one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Source {
+    pub path: PathBuf,
+    /// Difficulties that only it has, and those that were already there.
+    pub maps: usize,
+    pub twins: usize,
+    pub reading: bool,
+    /// The key of a text.
+    pub error: Option<&'static str>,
+}
+
 pub struct View<'a> {
+    pub sources: &'a [Source],
     pub retries: u32,
     pub failure_progress: Option<f32>,
     pub cover: Option<&'a std::path::Path>,
