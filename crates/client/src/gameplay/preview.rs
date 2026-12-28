@@ -530,6 +530,7 @@ fn a_judged_circle_or_head_goes_away_over_time() {
             show_hud: false,
             playfield_border: false,
             hit_effect,
+            hit_lighting: false,
             ..Default::default()
         };
         let mut view = snapshot(&settings, &stats, objects, time);
@@ -599,6 +600,59 @@ fn a_judged_circle_or_head_goes_away_over_time() {
     let body = count(&slider, 2900.);
     slider.end = 2900.;
     let ended = [slider];
-    assert!(draw(&[], &ended, 3000., HitEffect::Burst) > empty && body > empty);
+    assert!(body > empty);
+    assert!(draw(&[], &ended, 2920., HitEffect::Burst) > empty);
+    // Argon has no end circle left once the ball fades.
+    assert_eq!(draw(&[], &ended, 3000., HitEffect::Burst), empty);
     assert_eq!(draw(&[], &ended, 3141., HitEffect::Burst), empty);
+}
+
+#[test]
+fn click_lighting_is_behind_the_next_circle() {
+    let ctx = Context::default();
+    let recorder = Arc::new(Recorder::default());
+    set_renderer(&ctx, Some(recorder.clone()));
+    let settings = Settings {
+        hit_effect: HitEffect::Instant,
+        hit_lighting: true,
+        show_hud: false,
+        playfield_border: false,
+        ..Default::default()
+    };
+    let stats = Stats::default();
+    let mut object = Object {
+        index: 0,
+        combo_start: 0.,
+        decoy: None,
+        flick: None,
+        pos: [256., 192.],
+        start: 1000.,
+        end: 1000.,
+        number: 1,
+        combo_index: 1,
+        map_colour: None,
+        kind: Kind::Circle,
+        marks: Default::default(),
+    };
+    let objects = [object.clone()];
+    object.marks.head = Some(Judged {
+        at: 600.,
+        result: 300,
+    });
+    let leaving = [object];
+    let mut view = snapshot(&settings, &stats, &objects, 900.);
+    view.show_cursor = false;
+    view.leaving = &leaving;
+    view.preempt_ms = 1200.;
+    let mut game = Gameplay::default();
+    game.skin.active = true;
+    let _ = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+    let frames = recorder.0.lock().unwrap();
+    let mut vertices = frames.iter().flat_map(|f| &f.vertices);
+    let light = vertices
+        .clone()
+        .position(|v| v.color[3] == 0 && v.color != [0; 4])
+        .unwrap();
+    let solid = vertices.position(|v| v.color == [255; 4]).unwrap();
+    assert!(light < solid);
 }

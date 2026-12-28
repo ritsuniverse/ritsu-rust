@@ -321,6 +321,13 @@ mod tests {
         filter.button(&mut keys, 1, true, 102., &settings);
         assert_eq!(keys, 1);
         let old: Settings = serde_json::from_str("{}").unwrap();
-        assert_eq!(old, settings);
+        assert_eq!(
+            old,
+            Settings {
+                hit_lighting: false,
+                hit_effect: ritsu_contracts::HitEffect::Classic,
+                ..settings
+            }
+        );
     }
 }

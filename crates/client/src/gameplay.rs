@@ -30,12 +30,12 @@ const WHITE: Color32 = Color32::WHITE;
 pub(crate) const CURSOR: Color32 = Color32::from_rgb(252, 97, 143);
 const CURSOR_DARK: Color32 = Color32::from_rgb(187, 26, 65);
 pub(crate) const PALETTE: [Color32; 6] = [
+    Color32::from_rgb(241, 116, 0),
     Color32::from_rgb(0, 241, 53),
     Color32::from_rgb(0, 82, 241),
     Color32::from_rgb(241, 0, 0),
     Color32::from_rgb(232, 235, 0),
     Color32::from_rgb(92, 0, 241),
-    Color32::from_rgb(241, 116, 0),
 ];
 
 #[derive(Default)]
@@ -422,6 +422,28 @@ impl GameplayState {
                 );
             }
         }
+        if view.settings.hit_lighting && skin.look.shows(Piece::Lighting) {
+            for object in view.leaving.iter().chain(view.objects) {
+                let Some(head) = object.marks.head.filter(|head| head.result > 0) else {
+                    continue;
+                };
+                let Some((size, strength)) = after::lighting(view.time_ms - head.at) else {
+                    continue;
+                };
+                let center = point(field, object.pos[0], object.pos[1]);
+                let judged = skin.look.flat(Hue::of(head.result));
+                let colour = judged.unwrap_or_else(|| combo_colour(skin, object, view));
+                let [r, g, b, _] = alpha(colour, strength).to_array();
+                let light = Color32::from_rgb_additive(r, g, b);
+                if !skin.draw(painter, "lighting", center, radius / 64. * size, light)
+                    && skin.active
+                {
+                    let stops = [(0., light), (0.4, light.gamma_multiply(0.4))];
+                    let stops = [stops[0], stops[1], (1., Color32::TRANSPARENT)];
+                    radial_disk(painter, center, radius * 2. * size, &stops);
+                }
+            }
+        }
         let drop_object = |object: &Object| {
             self.failure.filter(|&t| t < 1.).map(|t| {
                 let pivot = point(field, object.pos[0], object.pos[1]);
@@ -603,28 +625,6 @@ impl GameplayState {
             }
         }
 
-        if view.settings.hit_lighting && skin.look.shows(Piece::Lighting) {
-            for object in view.leaving.iter().chain(view.objects) {
-                let Some(head) = object.marks.head.filter(|head| head.result > 0) else {
-                    continue;
-                };
-                let Some((size, strength)) = after::lighting(view.time_ms - head.at) else {
-                    continue;
-                };
-                let center = point(field, object.pos[0], object.pos[1]);
-                let judged = skin.look.flat(Hue::of(head.result));
-                let colour = judged.unwrap_or_else(|| combo_colour(skin, object, view));
-                let [r, g, b, _] = alpha(colour, strength).to_array();
-                let light = Color32::from_rgb_additive(r, g, b);
-                if !skin.draw(painter, "lighting", center, radius / 64. * size, light)
-                    && skin.active
-                {
-                    let stops = [(0., light), (0.4, light.gamma_multiply(0.4))];
-                    let stops = [stops[0], stops[1], (1., Color32::TRANSPARENT)];
-                    radial_disk(painter, center, radius * 2. * size, &stops);
-                }
-            }
-        }
         if view.config.active("BU") {
             visibility::bubbles(painter, view, field, radius);
         } else {
@@ -634,7 +634,6 @@ impl GameplayState {
                     skin,
                     point(field, position[0], position[1]),
                     radius,
-                    scale,
                     result,
                     view.time_ms - when,
                 );
@@ -1097,21 +1096,25 @@ fn hit_circle(
     number: Option<usize>,
 ) {
     // Relative radii reproduce the ArgonMainCirclePiece border and gradient widths.
-    let pale = shade(colour, 0.61);
-    let dark = shade(colour, 0.20);
+    let dark = alpha(shade(colour, 0.2), opacity);
+    painter.circle_filled(center, radius * 0.517, dark);
+    for (inner, outer, top, bottom) in [
+        (0.517, 0.690, 1. / 1.5, 1. / 1.6),
+        (0.690, 0.862, 1., 1. / 1.1),
+    ] {
+        painter.graded_ring(center, radius * inner, radius * outer, |at| {
+            let strength = egui::lerp(top..=bottom, (at.y + 1.) * 0.5);
+            alpha(shade(colour, strength), opacity)
+        });
+    }
     radial_disk(
         painter,
         center,
         radius,
         &[
-            (0.0, alpha(dark, opacity)),
-            (0.38, alpha(dark, opacity)),
-            (0.55, alpha(pale, opacity)),
-            (0.56, alpha(shade(colour, 0.5), opacity)),
-            (0.73, alpha(colour, opacity)),
-            (0.862, alpha(colour, opacity)),
-            (0.863, alpha(dark, opacity)),
-            (0.931, alpha(dark, opacity)),
+            (0.862, Color32::TRANSPARENT),
+            (0.863, dark),
+            (0.931, dark),
             (0.932, alpha(WHITE, opacity)),
             (1., alpha(WHITE, opacity)),
         ],
@@ -1122,14 +1125,15 @@ fn hit_circle(
 }
 
 fn circle_number(painter: &Painter, center: Pos2, radius: f32, number: usize, opacity: f32) {
-    text(
-        painter,
-        center - vec2(0., radius * 0.035),
-        Align2::CENTER_CENTER,
-        number,
-        radius * 0.84,
-        alpha(WHITE, opacity),
-    );
+    ritsu_framework::ui::Label::new(radius * 0.84, alpha(WHITE, opacity))
+        .bold()
+        .tabular()
+        .at(
+            painter,
+            center - vec2(0., radius * 0.035),
+            Align2::CENTER_CENTER,
+            &number.to_string(),
+        );
 }
 
 fn chevron(painter: &Painter, center: Pos2, direction: Vec2, width: f32, color: Color32) {
@@ -1273,104 +1277,140 @@ fn draw_object(
         } else {
             slider::Style::new(skin, radius, color)
         };
-        let points = slider.draw(painter, style, cut, body);
-        for tick in tick_positions {
-            let opacity = body;
-            let pos = point(field, tick[0], tick[1]);
-            if (reveal < 1. || retract)
-                && !points.windows(2).any(|line| {
-                    let d = line[1] - line[0];
-                    let t = ((pos - line[0]).dot(d) / d.length_sq()).clamp(0., 1.);
-                    (line[0] + d * t).distance_sq(pos) < 1.
-                })
-            {
+
+        slider.draw(painter, style, cut, body);
+        let duration = (object.end - object.start) / f64::from(*repeats);
+        let since = time - object.start - f64::from(span) * duration;
+        let mut minimum = (since / duration).clamp(0., 1.);
+        for &tick in tick_positions {
+            let progress = tick_progress(path, tick, forward, minimum);
+            minimum = progress;
+            let offset = progress * duration;
+            let Some((size, light)) =
+                tick_look(offset - since, offset, view.preempt_ms, span, hidden)
+            else {
                 continue;
-            }
+            };
+            let pos = point(field, tick[0], tick[1]);
             slider_tick(
                 painter,
                 skin,
                 object,
                 time,
                 pos,
-                radius,
-                alpha(color, opacity),
+                radius * size,
+                alpha(WHITE, light),
             );
         }
 
-        let passed = object.marks.passed;
-        if let Some(passed) = passed.filter(|_| view.settings.hit_effect != HitEffect::Instant) {
+        let combo = object.combo_index;
+        let custom = skin.has(skin.variant("sliderendcircle", combo));
+        let (base, overlay) = end_images(custom);
+        let base = skin.variant(base, combo);
+        let draw_end = |pos, mark: Option<Judged>, amount: f32| {
+            if traceable || !skin.has(base) {
+                return;
+            }
+            let look = circle(mark).look(skin.number_grows);
+            let amount = amount * look.opacity * leaves;
+            if amount <= 0. {
+                return;
+            }
+            let tint = judged_colour(skin, mark).unwrap_or(color);
+            let size = radius * look.size;
+            skin.draw(painter, base, pos, size / 64., alpha(tint, amount));
+            skin.draw(
+                painter,
+                skin.variant(overlay, combo),
+                pos,
+                size / 64.,
+                alpha(WHITE, amount),
+            );
+            skin_flash(
+                painter,
+                skin,
+                base,
+                pos,
+                size,
+                after::flash_colour(tint),
+                amount * kiai,
+            );
+        };
+
+        // Each end comes back when the previous circle on that side is hit.
+        for index in (span..(span + 2).min(*repeats)).rev() {
+            let (endpoint, direction) = if index.is_multiple_of(2) {
+                (full[3], full[2] - full[3])
+            } else {
+                (full[0], full[1] - full[0])
+            };
+            let age = end_age(
+                elapsed,
+                view.preempt_ms,
+                view.settings.snake_in,
+                index,
+                duration,
+            );
+            if age < 0. {
+                continue;
+            }
+            let end_alpha = if hidden {
+                head
+            } else if index == 0 {
+                (age / fade).min(1.) as f32
+            } else {
+                1.
+            };
+            if index + 1 == *repeats {
+                draw_end(endpoint, object.marks.tail, end_alpha);
+            } else {
+                draw_end(endpoint, None, end_alpha);
+                let light = arrow_alpha(age, index, duration);
+                let size = if skin.has("reversearrow") {
+                    radius * after::pulse(age)
+                } else {
+                    radius
+                };
+                reverse_arrow(painter, skin, endpoint, direction, size, color, light);
+            }
+        }
+
+        if let Some(passed) = object
+            .marks
+            .passed
+            .filter(|_| view.settings.hit_effect != HitEffect::Instant)
+        {
             let hit = passed.judged.result > 0;
             let ms = time - passed.judged.at;
             let pos = point(field, passed.pos[0], passed.pos[1]);
             if passed.reversal {
-                let span = (object.end - object.start) / f64::from(*repeats);
-                if let Some((size, left)) = after::arrow(ms, span, hit) {
+                draw_end(pos, Some(passed.judged), head);
+                if let Some((size, left)) = passed_arrow(ms, duration, hit, hidden) {
                     let [first, second, before, end] = full;
                     let back = if pos.distance_sq(end) < pos.distance_sq(first) {
                         before - end
                     } else {
                         second - first
                     };
-                    let size = radius * size;
-                    reverse_arrow(painter, skin, pos, back, size, color, opacity * left);
+                    reverse_arrow(
+                        painter,
+                        skin,
+                        pos,
+                        back,
+                        radius * size,
+                        color,
+                        opacity * left,
+                    );
                 }
-            } else if let Some((size, left)) = after::tick(ms, hit) {
-                let tint = alpha(color, body * left);
-                slider_tick(painter, skin, object, time, pos, radius * size, tint);
-            }
-        }
-
-        // Only the endpoint at the upcoming reversal displays a reverse arrow.
-        if reveal < 1. { /* The endpoint has not appeared yet. */
-        } else if span + 1 < *repeats {
-            let (endpoint, direction) = if forward {
-                (full[3], full[2] - full[3])
-            } else {
-                (full[0], full[1] - full[0])
-            };
-            let size = if skin.has("reversearrow") {
-                radius * after::pulse(elapsed)
-            } else {
-                radius
-            };
-            reverse_arrow(painter, skin, endpoint, direction, size, color, opacity);
-        } else if !traceable {
-            let endpoint = if forward { full[3] } else { full[0] };
-            let end = circle(object.marks.tail).look(skin.number_grows);
-            let opacity = head * leaves * end.opacity;
-            let tail_radius = radius * end.size;
-            let color = judged_colour(skin, object.marks.tail).unwrap_or(color);
-            let base = skin.variant("sliderendcircle", object.combo_index);
-            if opacity == 0. {
-            } else if skin.draw(
-                painter,
-                base,
-                endpoint,
-                tail_radius / 64.0,
-                alpha(color, opacity),
-            ) {
-                skin.draw(
-                    painter,
-                    skin.variant("sliderendcircleoverlay", object.combo_index),
-                    endpoint,
-                    tail_radius / 64.0,
-                    alpha(WHITE, opacity),
-                );
-                let light = after::flash_colour(color);
-                skin_flash(
+            } else if !hidden && let Some((size, left)) = after::tick(ms, hit) {
+                slider_tick(
                     painter,
                     skin,
-                    base,
-                    endpoint,
-                    tail_radius,
-                    light,
-                    opacity * kiai,
-                );
-            } else {
-                painter.circle_stroke(
-                    endpoint,
-                    tail_radius * 0.63,
-                    Stroke::new(tail_radius * 0.045, alpha(color, opacity * 0.8)),
+                    object,
+                    time,
+                    pos,
+                    radius * size,
+                    alpha(WHITE, left * leaves),
                 );
             }
         }
@@ -1394,6 +1434,80 @@ fn draw_object(
         slider_ball(
             painter, skin, object, view, radius, at, direction, ended, held,
         );
+    }
+}
+
+fn end_images(custom: bool) -> (&'static str, &'static str) {
+    if custom {
+        ("sliderendcircle", "sliderendcircleoverlay")
+    } else {
+        ("hitcircle", "hitcircleoverlay")
+    }
+}
+
+// The snapshot has positions in traversal order on an evenly sampled path.
+fn tick_progress(path: &[[f32; 2]], tick: [f32; 2], forward: bool, minimum: f64) -> f64 {
+    let last = path.len() - 1;
+    let mut best = f32::INFINITY;
+    let mut progress = minimum;
+    let at = |i: usize| Pos2::from(path[if forward { i } else { last - i }]);
+    for i in (minimum * last as f64) as usize..last {
+        let start = at(i);
+        let line = at(i + 1) - start;
+        let delta = Pos2::from(tick) - start;
+        let fraction = (delta.dot(line) / line.length_sq().max(f32::EPSILON)).clamp(0., 1.);
+        let candidate = (i as f64 + f64::from(fraction)) / last as f64;
+        let distance = (delta - line * fraction).length_sq();
+        if candidate >= minimum && distance < best {
+            best = distance;
+            progress = candidate;
+            if best < 0.0001 {
+                break;
+            }
+        }
+    }
+    progress
+}
+
+fn tick_look(until: f64, offset: f64, preempt: f64, span: u32, hidden: bool) -> Option<(f32, f32)> {
+    let lead = offset * 0.5 + if span == 0 { preempt * 0.66 } else { 200. };
+    let age = lead - until;
+    if age <= 0. || until <= 0. {
+        return None;
+    }
+    let mut opacity = (age / 150.).min(1.);
+    if hidden {
+        opacity = opacity.min(until / (lead - 150.).clamp(0.001, 1000.));
+    }
+    let size = 0.5 + 0.5 * after::out_elastic_half((age / 600.).min(1.) as f32);
+    Some((size, opacity as f32))
+}
+
+fn end_age(elapsed: f64, preempt: f64, snake: bool, index: u32, span: f64) -> f64 {
+    if index == 0 {
+        elapsed - if snake { preempt / 3. } else { 0. }
+    } else {
+        elapsed - preempt - f64::from(index - 1) * span
+    }
+}
+fn arrow_alpha(age: f64, index: u32, span: f64) -> f32 {
+    let duration = if index == 0 { 150. } else { span.min(150.) };
+    (age / duration.max(0.001)).clamp(0., 1.) as f32
+}
+fn passed_arrow(ms: f64, span: f64, hit: bool, hidden: bool) -> Option<(f32, f32)> {
+    if hidden {
+        None
+    } else {
+        after::arrow(ms, span, hit)
+    }
+}
+
+fn argon_result(result: u32) -> (&'static str, usize) {
+    match result {
+        300 => ("GREAT", 8),
+        100 => ("OK", 4),
+        50 => ("MEH", 3),
+        _ => ("MISS", 0),
     }
 }
 
@@ -2056,15 +2170,7 @@ fn spinner(
     );
 }
 
-fn judgement(
-    painter: &Painter,
-    skin: &Skin,
-    center: Pos2,
-    radius: f32,
-    scale: f32,
-    result: u32,
-    elapsed: f64,
-) {
+fn judgement(painter: &Painter, skin: &Skin, center: Pos2, radius: f32, result: u32, elapsed: f64) {
     let base = match result {
         300 => "hit300",
         100 => "hit100",
@@ -2100,68 +2206,123 @@ fn judgement(
         _ => Color32::from_rgb(237, 17, 33),
     };
     let color = skin.look.flat(Hue::of(result)).unwrap_or(color);
-    let fade = (1.0 - t).powi(2);
-    if result == 0 {
-        let size = (1.0 + 0.6 * (1.0 - (elapsed / 100.0).min(1.0) as f32)) * 13.0 * scale;
-        let center = center + vec2(0., 50.0 * scale * t.powi(5));
-        for sign in [-1., 1.] {
-            painter.line_segment(
-                [
-                    center - vec2(size, size * sign),
-                    center + vec2(size, size * sign),
-                ],
-                Stroke::new(3.0 * scale, alpha(color, fade)),
-            );
-        }
-        return;
-    }
-    let flash = (1.0 - elapsed as f32 / 170.0).clamp(0., 1.);
-    radial_disk(
-        painter,
-        center,
-        radius * (1.15 + t * 0.65),
-        &[
-            (0., alpha(color, flash * 0.4)),
-            (0.45, alpha(color, flash * 0.18)),
-            (1., Color32::TRANSPARENT),
-        ],
-    );
-    painter.circle_stroke(
-        center,
-        radius * (0.8 + 0.2 * (1.0 - t)),
-        Stroke::new(2.5 * scale, alpha(color, fade * 0.65)),
-    );
-    let count = match result {
-        300 => 8,
-        100 => 4,
-        _ => 3,
+    let (word, count) = argon_result(result);
+    let fade = 1. - t;
+    let out = |duration: f32| 1. - (1. - (elapsed as f32 / duration).min(1.)).powi(5);
+    let unit = radius / 64.;
+    let additive = |strength: f32| {
+        let [r, g, b, _] = alpha(color, strength).to_array();
+        Color32::from_rgb_additive(r, g, b)
     };
     let travel = match result {
-        300 => 52.0,
-        100 => 31.0,
-        _ => 16.0,
-    } * scale;
+        300 => 52.,
+        100 => 31.2,
+        _ => 15.6,
+    } * unit;
+    // Keep the scatter stable across frames and replay seeks.
+    let mut seed = center.x.to_bits() ^ center.y.to_bits().rotate_left(11);
+    let mut sample = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        seed as f32 / u32::MAX as f32
+    };
     for i in 0..count {
-        let angle = TAU * i as f32 / count as f32 + 0.18;
-        let distance = travel * (0.3 + 0.7 * (1.0 - (1.0 - t).powi(3)));
+        let angle = TAU * sample();
+        let distance = travel * (0.5 + 0.5 * sample()) * (0.3 + 0.7 * out(600.));
         painter.circle_stroke(
             center + Vec2::angled(angle) * distance,
-            (2.2 + (i % 2) as f32) * scale,
-            Stroke::new(scale * 1.5, alpha(color, fade)),
+            if i < 4 { 2.5 * unit } else { 5. * unit },
+            Stroke::new(4. * unit, additive(fade * (1. - out(1000.)))),
         );
     }
-    if result != 300 {
-        text(
-            painter,
-            center,
-            Align2::CENTER_CENTER,
-            result,
-            15.0 * scale,
-            alpha(color, fade),
-        );
-    }
+    let (at, turn, size, opacity) = if result == 0 {
+        let fall = t.powi(5);
+        (
+            center + vec2(0., 100. * unit * fall),
+            40_f32.to_radians() * fall,
+            1.6 - 0.6 * (elapsed as f32 / 100.).min(1.).powi(2),
+            fade,
+        )
+    } else {
+        (center, 0., 1. + 0.2 * out(1800.), fade * out(300.))
+    };
+    let label = ritsu_framework::ui::Label::new(20. * unit * size, additive(opacity)).bold();
+    ritsu_framework::ui::turned(painter, at, turn, |p| {
+        let columns = label.columns(p.ctx(), word);
+        let gap = 5. * unit * size;
+        let left = at.x - (columns[word.len()] + gap * (word.len() - 1) as f32) * 0.5;
+        for (i, x) in columns.into_iter().take(word.len()).enumerate() {
+            label.at(
+                p,
+                Pos2::new(left + x + i as f32 * gap, at.y),
+                Align2::LEFT_CENTER,
+                &word[i..i + 1],
+            );
+        }
+    });
 }
 
 mod hud;
 use hud::hud;
 pub(crate) use hud::legacy_scale;
+
+#[test]
+fn click_argon_combo_order() {
+    assert_eq!(
+        PALETTE[1..5],
+        [
+            Color32::from_rgb(0, 241, 53),
+            Color32::from_rgb(0, 82, 241),
+            Color32::from_rgb(241, 0, 0),
+            Color32::from_rgb(232, 235, 0)
+        ]
+    );
+}
+
+#[test]
+fn click_slider_end_uses_a_matched_pair() {
+    assert_eq!(end_images(false), ("hitcircle", "hitcircleoverlay"));
+    assert_eq!(
+        end_images(true),
+        ("sliderendcircle", "sliderendcircleoverlay")
+    );
+}
+
+#[test]
+fn click_tick_has_its_own_clock() {
+    assert!(tick_look(950., 500., 1000., 0, false).is_none());
+    let (size, opacity) = tick_look(835., 500., 1000., 0, false).unwrap();
+    assert!((opacity - 0.5).abs() < 0.001 && size > 0.5);
+    assert!(tick_look(451., 500., 1000., 1, false).is_none());
+    assert_eq!(tick_look(150., 500., 1000., 1, true).unwrap().1, 0.5);
+    assert_eq!(tick_look(500., 2000., 1000., 0, true).unwrap().1, 0.5);
+}
+
+#[test]
+fn click_arrow_waits_for_snaking_and_stops_on_hidden() {
+    assert_eq!(arrow_alpha(end_age(299., 900., true, 0, 500.), 0, 500.), 0.);
+    assert_eq!(
+        arrow_alpha(end_age(375., 900., true, 0, 500.), 0, 500.),
+        0.5
+    );
+    assert_eq!(
+        arrow_alpha(end_age(950., 900., true, 1, 100.), 1, 100.),
+        0.5
+    );
+    assert!(passed_arrow(10., 500., true, true).is_none());
+    assert!(passed_arrow(10., 500., true, false).is_some());
+}
+
+#[test]
+fn click_tick_progress_follows_path_order() {
+    let path = [[0., 0.], [50., 0.], [50., 50.], [50., 0.], [100., 0.]];
+    assert_eq!(tick_progress(&path, [50., 0.], true, 0.5), 0.75);
+    assert_eq!(tick_progress(&path, [75., 0.], false, 0.), 0.125);
+}
+
+#[test]
+fn click_argon_words_and_particle_counts() {
+    assert_eq!(argon_result(300), ("GREAT", 8));
+    assert_eq!(argon_result(100), ("OK", 4));
+    assert_eq!(argon_result(50), ("MEH", 3));
+    assert_eq!(argon_result(0), ("MISS", 0));
+}

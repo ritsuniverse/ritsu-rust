@@ -8,7 +8,10 @@ pub fn field(screen: Rect) -> Rect {
     let scale = (screen.width() / 640.0)
         .min(screen.height() / 480.0)
         .max(0.0);
-    Rect::from_center_size(screen.center(), vec2(512.0, 384.0) * scale)
+    Rect::from_center_size(
+        screen.center() + vec2(0., 8. * scale),
+        vec2(512.0, 384.0) * scale,
+    )
 }
 
 pub fn game_field(screen: Rect, settings: &ritsu_contracts::Settings) -> Rect {
@@ -40,4 +43,18 @@ pub fn point(field: Rect, x: f32, y: f32) -> Pos2 {
         field.left() + x * field.width() / 512.0,
         field.top() + y * field.height() / 384.0,
     )
+}
+
+#[test]
+fn click_field_offset_and_bounds() {
+    let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.));
+    assert_eq!(field(screen).center(), pos2(640., 372.));
+    for y in [0, 50, 100] {
+        let settings = ritsu_contracts::Settings {
+            playfield_scale: 75,
+            playfield_y: y,
+            ..Default::default()
+        };
+        assert!(screen.contains_rect(game_field(screen, &settings)));
+    }
 }

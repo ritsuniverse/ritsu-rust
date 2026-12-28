@@ -2094,9 +2094,9 @@
     "animations": {
       "name": "Circle when hit",
       "words": "hit animations",
-      "note": "Classic is a short fade. With Burst, the circle grows as it fades.",
-      "classic": "Classic",
-      "burst": "Burst",
+      "note": "Short fade quickly fades the circle out. With Like osu!, the circle grows as it fades.",
+      "classic": "Short fade",
+      "burst": "Like osu!",
       "instant": "Instant"
     },
     "trail": {

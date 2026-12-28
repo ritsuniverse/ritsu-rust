@@ -8,9 +8,10 @@ Same map and same inputs in osu!lazer 2026.1223.1 and in Ritsu, with [tools/hit-
 
 - **Slider breaks.** 179 sliders (793 judgements): distance to the ball, releases around the ticks and the end, late, early and missed heads, both keys, fast repeats and 110 random ways. Without a mod, 4 judgements differ, all when a key changes within 1 ms of a tick. With Classic, the same 4 differ now that a press far too early is a miss. Other mods were not compared with these sliders.
 - **Whole beatmaps.** Four real difficulties (1,532 judgements), with the same imperfect inputs, without a mod, with DT and with HD + DT. Every judgement is the same. Without a mod, the score, the combo and the health are the same to the last digit. DT differed by the bonus and the health of the spinners, now corrected.
-- **HD and DT on screen.** Circles, approach circles and the body of the sliders are the same. The ticks and the reverse arrows of the sliders do not appear and fade at the same time.
+- **HD and DT on screen.** Circles, approach circles and the body of the sliders are the same. The comparison found timing differences for ticks and reverse arrows.
 - **Hits with a skin.** The circle and the judgements are the same but for the smoothing of the edges and the random angle of a miss.
-- **Known differences**, not corrected yet: the end circles of a slider when the skin has none, the lighting drawn over the circles, the texts and the combo colours without a skin, and the playfield 8 units too high.
+- **Rendering changes awaiting comparison.** Slider ends and repeats can reuse the skin’s hit circle. Lighting sits below the notes. Argon has new judgement text, scattered bubbles, circle shading and combo order. The shared playfield moved down 8 units. New profiles use Like osu! and lighting. Missing fields in saved settings retain Short fade and no lighting.
+- **Slider timing.** Ticks use the current span’s sampled path to estimate their times. Overlapping segments can give ambiguous positions. Later spans use a 200 ms offset. Hidden fades each tick separately and removes the arrow at the turn. The new effects and replay scores have not been compared again in game.
 - **Downloads.** Torii answered with a redirect to a site of someone else, or with errors 500 and 503. The retry was checked with invented answers: on that evening Torii kept failing on the beatmaps that were tried.
 - osu!stable, the cursor and the spinners were not compared.
 
@@ -36,7 +37,7 @@ The tests of every crate pass on Linux (Ubuntu 24.04 under WSL). The AppImage st
 
 Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan tried it and approved it on 2026-12-28.
 
-- **Circles and sliders** follow the timings read in the osu!lazer sources. Known differences: hit lighting is off by default here and on there, and the ticks and reverse arrows of Argon are approximated. The note lock that ignores stacked circles is not reproduced for the shake.
+- **Circles and sliders** follow the timings read in the osu!lazer sources. Argon tick and reverse arrow artwork remains approximate. The note lock that ignores stacked circles is not reproduced for the shake.
 - **Simulation** is the results screen of the chosen look, where the numbers are typed over. There are no separate controls. A typed value stays and the others make room for it: a combo always agrees with the misses that cut it. Typed pp are searched with the same calculator, first with hits at 100 and 50 alone, then with all the errors. The screen shows the pp of the play that was found, which can differ slightly from what was typed. The PP come from the same calculator as the scores. The total score is estimated: the combo outside the best run is shared equally between the misses. Only osu! has this screen. The other modes keep their command.
 - **Several folders.** The list is in `sources.json` in each profile. Difficulties are compared by the SHA-256 of their file. Each extra folder is read whole in the background, even above 4,096 difficulties, and again at each start. A folder added from osu!lazer does not list its skins. Tested with invented folders, and with the linked library read a second time.
 - **Profile pictures** come from the local profiles. A profile without a picture shows its letter.
