@@ -16,6 +16,12 @@ ahash = "0.8"
 # Already used by cosmic-text.
 zeno = "0.3.3"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["x11","wayland"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "24.0", default-features = false, features = ["metal"] }
+
 [target.'cfg(windows)'.dependencies]
 # eframe without its default features does not opt into DX12.
 wgpu = { version = "24.0", default-features = false, features = ["dx12"] }

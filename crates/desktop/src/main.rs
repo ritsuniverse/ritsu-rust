@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
+
 mod analysis;
 mod audition;
 mod bank;
@@ -51,6 +53,7 @@ mod taiko_engine;
 mod taiko_maps;
 mod taiko_scores;
 mod trace;
+mod updates;
 mod volume;
 mod workshop;
 use egui::{Context, Event, Key, PointerButton};
@@ -94,6 +97,7 @@ struct App {
     practice: Option<native_hub::Hub<taiko::Game, 4>>,
     catch: Option<native_hub::Hub<catch::Game, 6>>,
     mania: Option<mania_ui::Hub>,
+    update_requested: bool,
     native_folder: Option<PathBuf>,
     files: files::Transfers,
     sound_mods: sound_mods::Mix,
@@ -312,6 +316,7 @@ impl App {
             editor: None,
             playtest: None,
             catch: None,
+            update_requested: false,
             native_folder,
             preview: Default::default(),
             collections: Default::default(),
@@ -606,6 +611,7 @@ impl App {
                     path.to_string_lossy().as_bytes(),
                 )?;
             }
+            Action::CheckUpdates => self.update_requested = true,
             Action::RenameSkin(_) | Action::PinSkin | Action::RemoveSkin => {
                 if let Some(source) = self.skin_source.as_deref() {
                     if let Err(e) = workshop::edit_label(&self.lib.dir, source, &action) {
@@ -1704,6 +1710,7 @@ fn local_data_root() -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), String> {
+    updates::init();
     #[cfg(windows)]
     if std::env::args_os()
         .nth(1)
@@ -1890,6 +1897,7 @@ fn main() -> Result<(), String> {
     }
     app.init_profiles();
     app.start_guides(guides);
+    let mut updates = updates::start();
     if !from_file {
         app.ui.home();
         if first_run {
@@ -1926,6 +1934,7 @@ fn main() -> Result<(), String> {
                 app.spawn_frame(ctx, audio, &slot);
             }
             app.volume_after(ctx, audio);
+            updates(ctx, &mut app);
         },
         Some(volume::capture),
     )

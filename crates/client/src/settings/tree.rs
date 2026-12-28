@@ -463,6 +463,8 @@ pub(super) static ALL: &[Category] = &[
     category!("general", "you", GEAR, &[
         part!("quick", &[
             buttons!("setup", ["go" => |h| h.local.setup_requested = true]).ready(manage),
+            switch!("auto_updates", auto_updates).there(|_| option_env!("RITSU_UPDATE_PUBLIC_HEX").is_some()),
+            buttons!("check_updates", ["go" => |h| h.ask(Action::CheckUpdates)]).there(|_| option_env!("RITSU_UPDATE_PUBLIC_HEX").is_some()),
             buttons!("diagnostics", ["go" => |h| local(h, LocalAction::Diagnostics)]),
         ]),
         part!("language", &[

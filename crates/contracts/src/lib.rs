@@ -271,6 +271,7 @@ pub enum Action {
     UnlinkLazer,
     Skin(Option<PathBuf>),
     RenameSkin(String),
+    CheckUpdates,
     PinSkin,
     ExportSkin(PathBuf),
     RemoveSkin,
@@ -536,6 +537,7 @@ pub struct Settings {
     #[serde(skip)]
     pub map_offset_ms: i32,
     /// Code of a file of `ritsu-lang`. An unknown one shows English.
+    pub auto_updates: bool,
     pub language: String,
     pub clock_24h: bool,
     pub menu_parallax: bool,
@@ -719,6 +721,7 @@ impl Default for Settings {
             beatmap_hitsounds: true,
             hitsound_volume: 0.6,
             map_offset_ms: 0,
+            auto_updates: true,
             language: "en".into(),
             clock_24h: true,
             menu_parallax: false,
