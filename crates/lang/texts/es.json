@@ -916,6 +916,9 @@
     "hitsounds": "GOLPES"
   },
   "notice": {
+    "crash": "Algo ha fallado. Ritsu ha vuelto al menú.",
+    "crash_file": "Los detalles están en {file}, en la carpeta de tu perfil. No se ha enviado nada.",
+    "folder": "Abrir la carpeta",
     "into": "Añadido a {name}",
     "early": "Golpeas {n} ms antes",
     "late": "Golpeas {n} ms tarde",

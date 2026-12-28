@@ -20,6 +20,7 @@ mod difficulty;
 mod discover;
 mod favorites;
 mod files;
+mod guard;
 mod hidden;
 mod intro;
 mod launch_check;
@@ -1979,6 +1980,8 @@ fn main() -> Result<(), String> {
     }
     let slot = live::Slot::default();
     let mut init = false;
+    let mut guard = guard::Guard::default();
+    guard::install();
     ritsu_framework::run_shared_with_input(
         settings::options(&app.settings),
         move |ctx, audio| {
@@ -1987,27 +1990,29 @@ fn main() -> Result<(), String> {
                 live::spawn(&slot, audio);
                 init = true
             }
-            app.volume_frame(ctx, audio);
-            if let Some(test) = app.playtest.as_mut() {
-                test.app.spawn_frame(ctx, audio, &slot);
-                if test.app.screen == Screen::Select && !test.app.loader.pending() {
-                    let mut device = audio.lock().unwrap();
-                    device.stop();
-                    settings::apply(&app.settings, &mut device);
-                    if let Some(editor) = app.editor.as_mut() {
-                        editor.message = test
-                            .app
-                            .error
-                            .take()
-                            .unwrap_or_else(|| ritsu_lang::tr("editor.tested").into());
+            guard.frame(&mut app, ctx, audio, &slot, |app| {
+                app.volume_frame(ctx, audio);
+                if let Some(test) = app.playtest.as_mut() {
+                    test.app.spawn_frame(ctx, audio, &slot);
+                    if test.app.screen == Screen::Select && !test.app.loader.pending() {
+                        let mut device = audio.lock().unwrap();
+                        device.stop();
+                        settings::apply(&app.settings, &mut device);
+                        if let Some(editor) = app.editor.as_mut() {
+                            editor.message = test
+                                .app
+                                .error
+                                .take()
+                                .unwrap_or_else(|| ritsu_lang::tr("editor.tested").into());
+                        }
+                        app.playtest = None;
                     }
-                    app.playtest = None;
+                } else {
+                    app.spawn_frame(ctx, audio, &slot);
                 }
-            } else {
-                app.spawn_frame(ctx, audio, &slot);
-            }
-            app.volume_after(ctx, audio);
-            updates(ctx, &mut app);
+                app.volume_after(ctx, audio);
+                updates(ctx, app);
+            });
         },
         Some(volume::capture),
     )

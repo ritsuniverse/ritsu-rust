@@ -916,6 +916,9 @@
     "hitsounds": "HITSOUNDS"
   },
   "notice": {
+    "crash": "Etwas ist schiefgelaufen. Ritsu ist zum Menü zurückgekehrt.",
+    "crash_file": "Die Details stehen in {file} im Ordner deines Profils. Es wurde nichts gesendet.",
+    "folder": "Ordner öffnen",
     "into": "Zu {name} hinzugefügt",
     "early": "Du triffst {n} ms zu früh",
     "late": "Du triffst {n} ms zu spät",

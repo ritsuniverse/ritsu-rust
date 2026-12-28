@@ -125,6 +125,13 @@ impl Face {
                     face.detail = tr("updates.home").into();
                 }
             }
+            About::Crash => {
+                face.icon = drawing::WARNING;
+                face.ink = RED;
+                face.title = tr("notice.crash").into();
+                face.detail = fill("notice.crash_file", &[("file", &"crash.txt")]);
+                face.button = Some((tr("notice.folder").into(), true));
+            }
             About::Silence => {
                 face.icon = drawing::MUTE;
                 face.ink = RED;

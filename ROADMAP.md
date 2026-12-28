@@ -21,6 +21,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 - **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library, Get beatmaps and Profile. Eleven languages, nine of them not yet read by a native speaker.
 - **Guides.** One for each finished screen, on the first visit or with F7.
 - **Local profiles.** One page for the numbers, the plays, Mod Mastery and the ranking between profiles, with mod rules, SD, PF and speedrun profiles.
+- **Import from another client.** Settings and collections of osu!lazer, Torii, Ritsu C# and osu!stable, on request and undoable. Not in a published version yet.
 - **Local PP.** Per profile, with the calculator version kept with each score.
 - **Modosu mods and variants**, mod presets, sessions, and target BPM.
 - **Anonymous Twitch requests**, off by default.

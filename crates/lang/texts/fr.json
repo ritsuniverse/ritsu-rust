@@ -811,6 +811,9 @@
     "hitsounds": "HITSOUNDS"
   },
   "notice": {
+    "crash": "Une erreur est survenue. Ritsu est revenu au menu.",
+    "crash_file": "Le détail est dans {file}, dans le dossier de ton profil. Rien n’a été envoyé.",
+    "folder": "Ouvrir le dossier",
     "into": "Ajout dans {name}",
     "early": "Tu tapes {n} ms trop tôt",
     "late": "Tu tapes {n} ms trop tard",

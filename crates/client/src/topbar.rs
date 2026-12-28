@@ -544,6 +544,7 @@ impl crate::Client {
             Follow::RestartUpdate => self.notices.restart_update = true,
             Follow::Volume => self.restore_volume(),
             Follow::Queue => self.open_queue(),
+            Follow::Folder => *action = Action::Local(ritsu_contracts::LocalAction::Open),
             Follow::Offset(ms) => {
                 let mut settings = view.settings.clone();
                 settings.offset_ms = ms;

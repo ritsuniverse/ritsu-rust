@@ -4,7 +4,7 @@ pub use rosu_pp::catch::{CatchItem as Item, CatchItemKind as Kind};
 use rosu_pp::{
     any::DifficultyAttributes,
     catch::{gameplay_items, CatchDifficultyAttributes},
-    model::mode::GameMode,
+    model::{control_point::TimingPoint, hit_object::HitObjectKind, mode::GameMode},
     Beatmap, Difficulty, GameMods,
 };
 
@@ -174,6 +174,47 @@ pub struct Engine {
     pub bananas: u32,
 }
 
+/// All the sliders and spinners of a beatmap together, in milliseconds. Far
+/// beyond any marathon, and few enough droplets and bananas for the memory.
+const LONGEST: f64 = 6. * 3_600_000.;
+/// And the ticks of its sliders.
+const MOST: f64 = 300_000.;
+
+/// Whether the droplets and the bananas of a beatmap can be made. A slider that
+/// repeats for days fills the memory, which ends the game.
+pub fn within_reason(map: &Beatmap) -> bool {
+    let mut ticks = 0.;
+    let long = map.hit_objects.iter().map(|o| match &o.kind {
+        HitObjectKind::Circle => 0.,
+        HitObjectKind::Spinner(s) => s.duration,
+        HitObjectKind::Hold(s) => s.duration,
+        HitObjectKind::Slider(s) => {
+            // Without a length, its points are further apart than its path is long.
+            let points = s.control_points.windows(2);
+            let path = || {
+                points
+                    .map(|p| f64::from((p[1].pos - p[0].pos).length()))
+                    .sum()
+            };
+            let length = s.expected_dist.unwrap_or_else(path);
+            let timing = map
+                .timing_points
+                .partition_point(|p| p.time <= o.start_time);
+            let beat = map.timing_points.get(timing.saturating_sub(1));
+            let beat = beat.map_or(TimingPoint::DEFAULT_BEAT_LEN, |p| p.beat_len);
+            let speed = map
+                .difficulty_points
+                .partition_point(|p| p.time <= o.start_time)
+                .checked_sub(1)
+                .map_or(1., |i| map.difficulty_points[i].slider_velocity);
+            let beats = length * s.span_count() as f64 / (100. * map.slider_multiplier * speed);
+            ticks += (beats * map.slider_tick_rate).max(0.);
+            beats * beat
+        }
+    });
+    long.map(|ms| ms.max(0.)).sum::<f64>() <= LONGEST && ticks <= MOST
+}
+
 impl Engine {
     pub fn new(bytes: &[u8]) -> Result<Self, String> {
         Self::with_mods(bytes, 0)
@@ -188,6 +229,9 @@ impl Engine {
         let mods = if mods & NC != 0 { mods | DT } else { mods };
         let flags = mods & !MIRROR;
         let map = Beatmap::from_bytes(bytes).map_err(|e| e.to_string())?;
+        if !within_reason(&map) {
+            return Err("This beatmap has sliders or spinners that last for hours".into());
+        }
         let map = map
             .convert(GameMode::Catch, &GameMods::from(flags))
             .map_err(|e| e.to_string())?;
@@ -489,6 +533,23 @@ mod tests {
     const STREAM: &str = "64,96,1000,2,0,L|344:96,1,280\n256,96,2500,8,0,2900";
     fn map(mode: u8, objects: &str, mods: u32) -> Result<Engine, String> {
         Engine::with_mods(format!("osu file format v14\n[General]\nMode:{mode}\n[Difficulty]\nHPDrainRate:5\nCircleSize:5\nApproachRate:5\nOverallDifficulty:5\nSliderMultiplier:1.4\nSliderTickRate:1\n[TimingPoints]\n0,500,4,2,1,50,1,0\n[HitObjects]\n{objects}\n").as_bytes(),mods)
+    }
+    #[test]
+    fn objects_that_last_for_days_are_refused_before_they_fill_the_memory() {
+        let slider = |slides: u32| format!("64,96,1000,2,0,L|344:96,{slides},100");
+        for objects in [
+            "256,96,2500,12,0,2000000000".to_owned(),
+            [slider(9000), slider(9000), slider(9000), slider(9000)]
+                .join("\n")
+                .replace(",100", ",1000"),
+        ] {
+            for mode in [0, 2] {
+                assert!(map(mode, &objects, 0).is_err(), "{objects}");
+            }
+        }
+        // An hour of bananas is only a strange idea.
+        assert!(map(0, "256,96,2500,12,0,3602500", 0).is_ok());
+        assert!(map(0, &slider(500), 0).is_ok());
     }
     #[test]
     fn native_and_standard_share_the_full_stream() {

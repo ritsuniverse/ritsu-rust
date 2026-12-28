@@ -885,6 +885,9 @@
     "hitsounds": "击打音效"
   },
   "notice": {
+    "crash": "出现错误，Ritsu 已返回菜单。",
+    "crash_file": "详细信息保存在个人资料文件夹的 {file} 中，没有发送任何内容。",
+    "folder": "打开文件夹",
     "into": "已添加到 {name}",
     "early": "你打早了 {n} ms",
     "late": "你打晚了 {n} ms",

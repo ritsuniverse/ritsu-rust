@@ -11,10 +11,13 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 - **Import from another client**, in Settings > Library: the settings or the collections of osu!lazer, Torii, Ritsu C# or osu!stable. These clients are only read. The account, the language, the tablet area and the mouse sensitivity are left out. The import can be undone while its window is open, and collections taken twice are not doubled.
 - **Every key can be a shortcut**: Shift, Ctrl and Alt (left and right apart), Caps Lock, Menu, Print Screen, Pause and the key beside the left Shift.
 
+- **Errors no longer close the game** when they happen while a screen is drawn. Ritsu goes back to the main menu and says so in a notification. The details are written to `crash.txt` in the folder of the profile. Nothing is sent.
+
 ### Fixed
 
 - **Song Select** no longer sorts the list again, nor works out all the stars and pp again, when you click a beatmap or scroll in a linked osu!lazer library.
 - **Downloads** no longer look stuck the first time. Torii can take up to half a minute to prepare a beatmap: after two seconds, Hinai is asked too and the first good answer is kept. Cancelling is immediate, and the beatmap can be asked again at once.
+- **osu!catch** leaves out beatmaps whose sliders or spinners last for hours. A single one could take more than 5 GB of memory and close the game when the mode was opened.
 - **Key configuration** slides over the settings. Both pages used to show through each other.
 - **Skins** can be changed during a play with Ctrl+E, Ctrl+R and Ctrl+T too, and a skin chosen in the settings over a pause keeps the background and brings its sounds.
 

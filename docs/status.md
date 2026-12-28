@@ -2,6 +2,17 @@
 
 > Auteur : codex · 2026-12-20
 
+## After 0.5.1 · Local, not published
+
+Built on `claude/0.5.1-ressenti`. Not yet tried by Nathan.
+
+- **Import from another client.** `Ritsu.Lazer.exe --settings` and `--collections` read the realm without writing to it. The rest comes from `game.ini`, `torii.ini`, `ritsu.ini`, `framework.ini` or `osu!.<user>.cfg`. Only known settings are read, never the account. The audio offset of osu!lazer is taken with the other sign, because the two clients count it in opposite directions. That of osu!stable is left out, as its direction is not confirmed. Tried on four real clients of one computer, in throwaway profiles. The osu!lazer skin only follows when its folder is linked.
+- **Keys.** Windows sends Shift, Ctrl, Alt, Caps Lock, Menu, Print Screen, Pause and the key beside the left Shift to the interface under the unused names F25 to F35. Checked with tests, not yet with a real keyboard. The key a keyboard handles by itself, such as Fn, cannot be seen.
+- **Downloads.** On twelve uncommon beatmaps, Torii took up to 26 seconds to start sending, or answered with an error. Hinai is asked after two seconds.
+- **Errors in a frame** are caught, with a file of at most 512 KB. An error of the graphics driver, a lack of memory or an endless loop is not caught.
+- **A crash when changing the mode** in the profile was reported by a player. It was not reproduced, with random clicks and mode changes on the demo library, two linked libraries and libraries without a readable beatmap. The memory taken by osu!catch is the only cause found that could end the game, and nothing shows that it is the one of this player.
+- **Skins** still cannot be changed during the plays of osu!taiko, osu!catch and osu!mania.
+
 ## 0.5.1 · First player feedback
 
 Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan tried it and approved it on 2026-12-28.

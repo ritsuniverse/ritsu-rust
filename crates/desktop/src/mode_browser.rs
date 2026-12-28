@@ -107,6 +107,15 @@ impl Browser {
         self.previous = previous;
         self.before = before;
     }
+    /// Back to osu!, forgetting what was on its way.
+    pub(super) fn leave(&mut self, dir: &Path) {
+        self.mode = None;
+        self.invalidate(dir);
+        self.scan = None;
+        self.pending = None;
+        self.prefer = None;
+        self.retained = None;
+    }
     fn invalidate(&mut self, dir: &Path) {
         self.previous = None;
         self.before = None;

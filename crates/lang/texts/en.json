@@ -811,6 +811,9 @@
     "hitsounds": "HITSOUNDS"
   },
   "notice": {
+    "crash": "Something went wrong. Ritsu went back to the menu.",
+    "crash_file": "The details are in {file}, in the folder of your profile. Nothing was sent.",
+    "folder": "Open the folder",
     "into": "Added to {name}",
     "early": "You hit {n} ms early",
     "late": "You hit {n} ms late",

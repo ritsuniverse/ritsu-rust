@@ -14,6 +14,8 @@ pub(crate) enum About {
     Message(String),
     Update(String),
     Problem(String),
+    /// A screen was given up, and the details are in a file.
+    Crash,
     /// New in the library: mark and title of each set.
     Ready {
         sets: Vec<(String, String)>,
@@ -46,7 +48,11 @@ impl Notice {
     pub fn todo(&self) -> bool {
         matches!(
             self.about,
-            About::Failed { .. } | About::Offset(_) | About::Requests(_) | About::Update(_)
+            About::Failed { .. }
+                | About::Offset(_)
+                | About::Requests(_)
+                | About::Update(_)
+                | About::Crash
         )
     }
 }
@@ -60,6 +66,7 @@ pub(crate) enum Follow {
     Volume,
     Offset(i32),
     Queue,
+    Folder,
     RestartUpdate,
 }
 
@@ -229,7 +236,7 @@ impl Notices {
                 Cue::Notice
             }
             Some(About::Ready { .. } | About::Update(_)) => Cue::Done,
-            Some(About::Problem(_) | About::Failed { .. }) => Cue::Problem,
+            Some(About::Problem(_) | About::Failed { .. } | About::Crash) => Cue::Problem,
         });
         let todo = about.is_some_and(Notice::todo);
         self.toasts.insert(
@@ -466,6 +473,7 @@ pub(crate) fn follow(about: &About) -> Option<Follow> {
         About::Failed { sets, .. } => Some(Follow::Retry(sets.clone())),
         About::Update(_) => Some(Follow::RestartUpdate),
         About::Silence => Some(Follow::Volume),
+        About::Crash => Some(Follow::Folder),
         About::Requests(_) => Some(Follow::Queue),
         About::Offset(advice) => Some(Follow::Offset(advice.offset)),
     }

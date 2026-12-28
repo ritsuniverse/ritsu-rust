@@ -916,6 +916,9 @@
     "hitsounds": "COLPI"
   },
   "notice": {
+    "crash": "Qualcosa è andato storto. Ritsu è tornato al menu.",
+    "crash_file": "I dettagli sono in {file}, nella cartella del tuo profilo. Non è stato inviato nulla.",
+    "folder": "Apri la cartella",
     "into": "Aggiunta a {name}",
     "early": "Colpisci {n} ms in anticipo",
     "late": "Colpisci {n} ms in ritardo",

@@ -947,6 +947,9 @@
     "hitsounds": "TRAFIENIA"
   },
   "notice": {
+    "crash": "Coś poszło nie tak. Ritsu wróciło do menu.",
+    "crash_file": "Szczegóły są w pliku {file} w folderze twojego profilu. Nic nie zostało wysłane.",
+    "folder": "Otwórz folder",
     "into": "Dodano do {name}",
     "early": "Trafiasz {n} ms za wcześnie",
     "late": "Trafiasz {n} ms za późno",

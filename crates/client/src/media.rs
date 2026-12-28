@@ -118,6 +118,35 @@ impl crate::Client {
     pub fn advise_offset(&mut self, advice: ritsu_contracts::profiles::advice::Advice) {
         self.notices.add(About::Offset(advice), false);
     }
+    /// After an error in the middle of a frame: the main menu, with nothing
+    /// open over it.
+    pub fn recover(&mut self) {
+        self.settings = Default::default();
+        self.data_source.open = false;
+        self.clients.open = false;
+        self.mods = Default::default();
+        self.song.mods_open = false;
+        self.close_queue();
+        self.next = None;
+        self.errand = None;
+        self.asked = None;
+        self.open_menu();
+        self.notices.add(About::Crash, false);
+    }
+    /// What is on the screen, for the file about an error.
+    pub fn place(&self) -> String {
+        let open = [
+            ("menu", self.is_home()),
+            ("profile", self.profile_open()),
+            ("library", self.library_open()),
+            ("catalogue", self.catalogue_open()),
+            ("settings", self.settings_open()),
+            ("mods", self.choosing_mods()),
+            ("score", self.scores.open.is_some()),
+        ];
+        let open = open.iter().filter(|(_, open)| *open).map(|(name, _)| *name);
+        format!("open {}", open.collect::<Vec<_>>().join(", "))
+    }
     pub fn warn_silence(&mut self) {
         self.notices.add(About::Silence, false);
     }

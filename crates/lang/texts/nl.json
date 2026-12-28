@@ -916,6 +916,9 @@
     "hitsounds": "HITSOUNDS"
   },
   "notice": {
+    "crash": "Er ging iets mis. Ritsu is teruggegaan naar het menu.",
+    "crash_file": "De details staan in {file}, in de map van je profiel. Er is niets verstuurd.",
+    "folder": "Map openen",
     "into": "Toegevoegd aan {name}",
     "early": "Je slaat {n} ms te vroeg",
     "late": "Je slaat {n} ms te laat",

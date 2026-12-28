@@ -172,6 +172,9 @@ pub(super) fn calculator(
         return None;
     }
     map.check_suspicion().ok()?;
+    if mode == GameMode::Catch && !catch::within_reason(&map) {
+        return None;
+    }
     let mut map = map.convert(mode, &GameMods::from(flags)).ok()?;
     let keys = if mode == GameMode::Mania {
         if !map.is_convert && map.cs.round_ties_even() > 10. {
