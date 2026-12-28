@@ -245,6 +245,20 @@ Pour des valeurs liées entre elles, suivre `Simulation` : `set` garde ce qui vi
 
 Dans un test, envoyer aussi le relâchement de la touche. Sinon le deuxième appui compte comme une répétition.
 
+## Setup : ajouter une étape
+
+1. Une ligne dans `STEPS` de [setup.rs](../../../../crates/client/src/settings/setup.rs), et sa page dans `Wizard::show`. Les pages y sont repérées par leur numéro : décaler les suivantes, et `leaves_alone` si besoin.
+2. Le setup garde une copie des réglages (`draft`) et l’enregistre à la fin. Une étape qui change les réglages du jeu pendant ce temps passe par `follow_import`, sinon la copie les écrase. Les champs `#[serde(skip)]` de `Settings`, comme `native_keys`, s’y copient à la main.
+3. Une commande donnée pendant une image bloque le passage à la page suivante de cette image : ne l’envoyer qu’une fois (`looked`).
+4. Trois tests comptent les étapes : `every_page_fits_its_card`, `setup_keeps_source_and_skin_until_explicit_user_actions` et `setup_from_general_returns_to_appearance_and_preserves_selection` (desktop). Les captures sont dans `STAGES` de [settings_check.rs](../../../../crates/desktop/src/settings_check.rs).
+
+Une question sur une carte qui appelle `move_to_top` à chaque image passe derrière elle la deuxième fois. L’attacher avec `ctx.set_sublayer(carte, question)`, et tester une deuxième ouverture au clic.
+
+## Erreurs et cartes hors norme
+
+- `Guard::frame` rattrape une panique du dessin. Il ne rattrape ni la mémoire pleine, ni le pilote graphique, ni une boucle sans fin : borner avant de calculer ce qui vient d’un fichier, comme `within_reason` dans [catch.rs](../../../../crates/core/src/catch.rs).
+- Un écran qui garde un état ouvert doit pouvoir le quitter depuis `App::recover`.
+
 ## Tester et capturer
 
 Écrire d’abord le test qui échoue. `Player` dans [tests.rs](../../../../crates/client/src/menu/tests.rs) avance de 20 ms par image avec un vrai `Context` : `press`, `click`, `move_to`, `wait`. Il active `reduce_motion`, donc une seule image suffit pour voir la position finale. À couvrir pour tout écran :

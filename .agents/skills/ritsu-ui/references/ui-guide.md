@@ -108,7 +108,7 @@ Use for any help shown over a screen. Built in the Rust client: `guide.rs` and `
 Use for a tree beside a list, for drag and drop, and for a page of online results. Built in `crates/client/src/shelf.rs` and `shelf/`. Preview: `projects/ritsu/previews/2026-12-24-roles-interfaces/ritsu.html`.
 
 - **One place for what is installed and what is sorted.** Installed beatmaps, then collections with their folders, and the details of the selection on the right.
-- **Importing files stays in Settings.** Downloading has its own button and its own screen.
+- **Importing files stays in Settings**, and in the first launch. Downloading has its own button and its own screen.
 - **The buttons at the bottom have one size and place everywhere**, those of Song Select. Take them from `footer.rs`, never from a screen.
 - **A smart collection is a combination of conditions**, on anything, never a search already filled in.
 
@@ -196,6 +196,19 @@ Use for the objects, the keys and the skin. Built in `gameplay/` and `skin.rs` i
 - **A screen has one icon everywhere**: the two workshops have in Settings the icons of the top bar.
 - **Several beatmap folders, one list.** Each is only read. A difficulty found twice is shown once, from the first folder.
 - **An online page opens from the right-click menu**, in the browser, never from a plain click.
+
+## Approved: import, first launch and errors (Nathan, 2026-12-28)
+
+Use for what is taken from elsewhere, for a step of the setup, and for a question or an error. Built in `settings/setup.rs`, `settings/shell.rs` and `notices/` in `crates/client/src`.
+
+- **An import is one card**: a row per client with its path, a button per kind of thing, one line that says how many were taken, and an undo while the card is open. What is never taken, the account first, is written on the card.
+- **The setup uses the same card, not a copy.** It comes after the beatmaps, because the collections need them.
+- **An import only changes what it brings.** What the player chose in the setup stays.
+- **Ask before a step that leaves the player with nothing**, such as no folder linked. The title names the loss, the note says how to do it later, the pink button goes back to do it, and Enter takes it. The other one goes on. It asks once.
+- **A page opened from the settings slides over them** on an opaque ground. Two texts never show through each other.
+- **A click on a row of a list never sorts it again.**
+- **Any key can be a shortcut**, left and right Shift, Ctrl and Alt apart.
+- **An error does not close the game.** It goes back to the main menu and one notification says so, with a button to the folder of the report. Nothing is sent.
 
 # From the C# client
 

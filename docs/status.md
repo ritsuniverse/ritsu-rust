@@ -4,7 +4,7 @@
 
 ## After 0.5.1 · Local, not published
 
-Built on `claude/0.5.1-ressenti`. Not yet tried by Nathan.
+Built on `claude/0.5.1-ressenti`. Nathan tried it and approved it on 2026-12-28.
 
 - **Import from another client.** `Ritsu.Lazer.exe --settings` and `--collections` read the realm without writing to it. The rest comes from `game.ini`, `torii.ini`, `ritsu.ini`, `framework.ini` or `osu!.<user>.cfg`. Only known settings are read, never the account. The audio offset of osu!lazer is taken with the other sign, because the two clients count it in opposite directions. That of osu!stable is left out, as its direction is not confirmed. Tried on four real clients of one computer, in throwaway profiles. The osu!lazer skin only follows when its folder is linked.
 - **First launch.** The same import is a step of the setup, after the beatmaps so that the collections find them. What is imported goes over the choices of the setup, and the rest of them stays. Leaving the beatmaps with no folder linked asks first, once.

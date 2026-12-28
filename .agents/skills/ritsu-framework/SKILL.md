@@ -52,6 +52,10 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Photo d’un profil, ou sa première lettre | [faces](../../../crates/client/src/faces.rs) | [Classement en jeu](../../../crates/client/src/gameplay/extras.rs) |
 | Chiffres dessinés par un skin | `cached_number`, `NumberSlot` dans [skin.rs](../../../crates/client/src/skin.rs) | [HUD des skins](../../../crates/client/src/gameplay/hud/legacy.rs) |
 | Changer de skin sans arrêter la partie | [skin_switch](../../../crates/desktop/src/skin_switch.rs) | `Client::change_visuals` dans [lib.rs](../../../crates/client/src/lib.rs) |
+| Question avant une étape, avec ou sans champ | `Question` dans [bench](../../../crates/client/src/bench.rs) | [Setup](../../../crates/client/src/settings/setup.rs) |
+| Reprendre les réglages ou les collections d’un autre client | [clients](../../../crates/contracts/src/clients.rs) | [Carte](../../../crates/client/src/settings/setup.rs), [desktop](../../../crates/desktop/src/clients.rs) |
+| Erreur pendant une image : retour au menu et compte rendu | [guard](../../../crates/desktop/src/guard.rs) | [Notification](../../../crates/client/src/notices.rs) |
+| Shift, Ctrl, Alt et autres touches qu’egui ne donne pas | [keyboard](../../../crates/framework/src/keyboard.rs) : `spare_name`, `modifier` | [Choix d’une touche](../../../crates/client/src/settings/keys.rs) |
 | Mêmes besoins dans les écrans d’avant 4.0 | [controls](../../../crates/framework/src/ui/controls.rs) et [paint](../../../crates/framework/src/ui/paint.rs) | [Skin Workshop](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
 | Fond, texture ou arbre de drawables | [scene](../../../crates/framework/src/scene.rs), adaptateur scene_egui | [Scène du client](../../../crates/client/src/scene.rs) |
 | Liste de maps, sélection, regroupement | [Carousel](../../../crates/client/src/carousel.rs), puis [paint](../../../crates/client/src/carousel/paint.rs) | presentation/lazer.rs et presentation/stable.rs dans crates/client/src |
