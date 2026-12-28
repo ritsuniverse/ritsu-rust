@@ -43,8 +43,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 
 Remaining work and acceptance checks:
 
-- Compare the new hit effects, playfield position, slider ticks and reverse arrows against osu!lazer frame by frame, including Hidden with Double Time.
-
+- Compare the slider ticks and reverse arrows with osu!lazer again with Hidden and Double Time.
 - A new look for the leaderboard during play. Its three modes and **Tab** already work.
 - Beatmap skins, storyboards and videos, looping slider sounds and the skin options that are still missing.
 - The options listed under **Still to come** in Settings, either finished or removed.

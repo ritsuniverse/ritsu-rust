@@ -1384,7 +1384,9 @@ fn draw_object(
             let ms = time - passed.judged.at;
             let pos = point(field, passed.pos[0], passed.pos[1]);
             if passed.reversal {
-                draw_end(pos, Some(passed.judged), head);
+                // The whole end goes away, on top of the fade of its circle.
+                let left = after::arrow(ms, duration, hit).map_or(0., |(_, left)| left);
+                draw_end(pos, Some(passed.judged), head * left);
                 if let Some((size, left)) = passed_arrow(ms, duration, hit, hidden) {
                     let [first, second, before, end] = full;
                     let back = if pos.distance_sq(end) < pos.distance_sq(first) {
