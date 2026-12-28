@@ -281,11 +281,14 @@ impl App {
             }
             Choice::Native(id, file) => {
                 let mode = self.modes.mode.ok_or("Mode changed")?;
-                self.command(Action::NativeReplay(mode, id, file, false), audio)?;
+                self.command(
+                    Action::NativeReplay(mode, id, file, ritsu_contracts::ReplayUse::Results),
+                    audio,
+                )?;
                 return Ok(None);
             }
             Choice::Score(i) => {
-                self.ui.score_details(i);
+                self.open_score(i, audio)?;
                 return Ok(None);
             }
             Choice::Toggle(bit) => {
@@ -352,7 +355,7 @@ impl App {
                     .max_by_key(|(_, p)| p.unix_seconds)
                     .ok_or("No local scores")?
                     .0;
-                self.ui.score_details(i);
+                self.open_score(i, audio)?;
             }
             "import replay" => {
                 if let Some(action) = self.ui.command_import() {

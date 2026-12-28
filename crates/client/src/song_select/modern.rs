@@ -4,6 +4,7 @@ use super::{geometry, *};
 use crate::carousel::modern::{Asked, Deed, Extras};
 use egui::Id;
 use ritsu_contracts::song_select::{Changes, Look, Score, Song, StatsView};
+use ritsu_contracts::{ReplayUse, catalogue::Request};
 use ritsu_framework::ui::spot::{self, Form};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Region, drawing,
@@ -110,6 +111,9 @@ pub(super) enum Choice {
     Simulate,
     /// A play in the score book.
     Score(usize),
+    /// The same, in short.
+    Preview(usize),
+    /// The file of a play in the other modes.
     Replay(String),
 }
 
@@ -118,6 +122,19 @@ impl Choice {
     pub(super) fn of(score: &Score) -> Option<Self> {
         let replay = || score.replay.clone().map(Self::Replay);
         score.index.map(Self::Score).or_else(replay)
+    }
+    /// What a right click opens.
+    pub(super) fn preview(score: &Score) -> Option<Self> {
+        score.index.map(Self::Preview)
+    }
+    pub(super) fn asked(score: &Score, clicked: bool, secondary: bool) -> Option<Self> {
+        if clicked {
+            Self::of(score)
+        } else if secondary {
+            Self::preview(score)
+        } else {
+            None
+        }
     }
 }
 
@@ -483,10 +500,11 @@ impl Client {
             Choice::Favourite => *action = Action::Favorite(view.selected),
             Choice::Tag(tag) => self.search = tag,
             Choice::Simulate => *action = Action::Simulate,
-            Choice::Score(index) => self.score_details(index),
+            Choice::Score(index) => *action = self.open_score(index),
+            Choice::Preview(index) => self.score_details(index),
             Choice::Replay(file) => {
                 let (mode, id) = (self.mode.ruleset, self.score_key().to_owned());
-                *action = Action::NativeReplay(mode, id, file, false);
+                *action = Action::NativeReplay(mode, id, file, ReplayUse::Results);
             }
         }
     }
@@ -639,6 +657,8 @@ impl Client {
             if standard {
                 deed(tr("select.edit_beatmap"), drawing::PENCIL, Deed::Edit);
             }
+            deed(tr("select.osu_page"), drawing::OUTSIDE, Deed::Page);
+            deed(tr("get.similar"), drawing::OUTSIDE, Deed::Similar);
             deed(tr("select.hide"), drawing::EYE_CLOSED, Deed::Hide);
             if !standard {
                 let keys = Entry::new(tr("select.keys_replays"), drawing::GEAR);
@@ -710,6 +730,8 @@ impl Client {
                     let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or_default();
                     self.choose_collections(ctx, vec![row], at);
                 }
+                Deed::Page => *action = Action::Catalogue(Request::Page),
+                Deed::Similar => *action = Action::Catalogue(Request::Similar),
                 Deed::Hide => *action = Action::HideDifficulty,
             },
         }

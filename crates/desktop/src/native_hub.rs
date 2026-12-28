@@ -44,6 +44,8 @@ pub(super) trait Mode<const N: usize>: Sized + 'static {
         settings: &mut ritsu_contracts::Settings,
     ) -> Cmd;
     fn result_view(&self) -> Option<ritsu_client::results::NativeResult<'_>>;
+    /// The end of a replay, without watching it.
+    fn finish(&mut self) -> Result<(), String>;
     fn completed_live(&self) -> bool;
     fn replay(&mut self, cmd: Cmd) -> Option<Self::Replay>;
 }
@@ -174,6 +176,8 @@ pub(super) struct Hub<M: Mode<N>, const N: usize> {
     lookup: Option<Task<(Option<usize>, PathBuf, String)>>,
     watch: Option<PathBuf>,
     local: Option<PathBuf>,
+    /// Its results come at once.
+    results: bool,
     direct: bool,
     pub(super) queue_completed: bool,
     result_command: Option<Cmd>,
@@ -214,6 +218,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
             lookup: None,
             watch: None,
             local: None,
+            results: false,
             queue_completed: false,
             result_command: None,
             direct: request.as_ref().is_some_and(|r| !r.advanced),
@@ -238,6 +243,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
             hub.mods = request.mods;
             hub.rate = request.rate;
             hub.local = request.local;
+            hub.results = request.results;
             match request.source {
                 Source::Native(entry) => hub.open_native(entry, &app.lib),
                 Source::Convert(i) => hub.select(Choice::Convert(i), &app.lib),
@@ -367,7 +373,12 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
         self.preview = None;
         self.preview_attempted = false;
         let live = replay.is_none();
-        let game = M::start(track.clone(), mods, speed, offset, replay)?;
+        let mut game = M::start(track.clone(), mods, speed, offset, replay)?;
+        if std::mem::take(&mut self.results) && !live {
+            game.finish()?;
+            self.game = Some(game);
+            return Ok(());
+        }
         audio.play_prepared(&track.music, true)?;
         audio.set_speed(speed as f32);
         audio.seek_with_lead_in(-1500. * speed);

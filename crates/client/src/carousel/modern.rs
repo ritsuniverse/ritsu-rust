@@ -39,6 +39,10 @@ pub(crate) enum Deed {
     Simulate,
     Edit,
     Collections,
+    /// Its page on osu!.
+    Page,
+    /// What is close to it, on BoBERT.
+    Similar,
     Hide,
 }
 
@@ -213,6 +217,10 @@ impl Carousel {
         }
         let collections = Entry::new(tr("select.collections"), drawing::BOOK);
         entries.push((collections, Deed::Collections));
+        let page = Entry::new(tr("select.osu_page"), drawing::OUTSIDE);
+        entries.push((page.apart(), Deed::Page));
+        let similar = Entry::new(tr("get.similar"), drawing::OUTSIDE);
+        entries.push((similar, Deed::Similar));
         let hide = Entry::new(tr("select.hide"), drawing::EYE_CLOSED);
         entries.push((hide.apart(), Deed::Hide));
         let lines: Vec<_> = entries.iter().map(|e| e.0).collect();

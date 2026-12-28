@@ -371,6 +371,7 @@
     "not_here": "Este beatmap no está en la biblioteca.",
     "show": "Ver en Song Select",
     "open_play": "Ver resultados",
+    "preview": "Vista rápida",
     "watch": "Ver repetición",
     "export": "Exportar repetición",
     "count_play": "Contar esta partida",
@@ -1476,6 +1477,7 @@
     "favourite": "Añadir a favoritos",
     "unfavourite": "Quitar de favoritos",
     "edit_beatmap": "Editar beatmap",
+    "osu_page": "Ver en osu!",
     "hide": "Ocultar esta dificultad",
     "keys_replays": "Teclas y repeticiones",
     "watch": "Ver la repetición",
@@ -2241,7 +2243,12 @@
       "name": "Los sliders desaparecen encogiendo"
     },
     "animations": {
-      "name": "Animaciones de golpe"
+      "name": "Círculo al acertar",
+      "words": "animaciones de golpe",
+      "note": "Clásico: un fundido corto. Explosión: el círculo crece al desvanecerse.",
+      "classic": "Clásico",
+      "burst": "Explosión",
+      "instant": "Al instante"
     },
     "trail": {
       "name": "Estela del cursor"

@@ -4,8 +4,8 @@
 use super::{Host, devices, profiles, tablet};
 use egui::Rect;
 use ritsu_contracts::{
-    Action, CaptureMode, LocalAction, MouseConfinement, Performance, PrecalcAction, PrecalcMode,
-    ProfileAction, RendererPreference, Settings,
+    Action, CaptureMode, HitEffect, LocalAction, MouseConfinement, Performance, PrecalcAction,
+    PrecalcMode, ProfileAction, RendererPreference, Settings,
     catalogue::Source,
     guide::Style,
     profiles::page::{GradesView, Layout, ScoreRows, Section, Showcase},
@@ -631,7 +631,9 @@ pub(super) static ALL: &[Category] = &[
         part!("osu", &[
             switch!("snake_in", snake_in),
             switch!("snake_out", snake_out),
-            switch!("animations", hit_animations),
+            pick!("animations", hit_effect, [
+                HitEffect::Classic => "classic", HitEffect::Burst => "burst", HitEffect::Instant => "instant",
+            ]),
             switch!("trail", trail),
             switch!("ripples", cursor_ripples),
             switch!("border", playfield_border),

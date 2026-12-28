@@ -151,6 +151,7 @@ fn objects(now: f64) -> Vec<Object> {
         number: index + 1,
         combo_index: 0,
         map_colour: None,
+        marks: Default::default(),
     };
     let path = (0..=24).map(|i| {
         let t = i as f32 / 24.;
@@ -301,6 +302,8 @@ impl Client {
             tracking: true,
             pressed: true,
             keys: 1,
+            leaving: &[],
+            beat: None,
             hits: &[],
             last_hit: None,
             error: None,

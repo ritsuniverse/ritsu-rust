@@ -1,4 +1,7 @@
-#![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
+#![cfg_attr(
+    all(windows, not(debug_assertions), not(test)),
+    windows_subsystem = "windows"
+)]
 
 mod analysis;
 mod audition;
@@ -498,12 +501,13 @@ impl App {
                     self.ui.reveal_difficulty(row);
                 }
             }
-            Action::NativeReplay(mode, id, filename, export) => {
-                self.native_replay(mode, &id, &filename, export, audio)?
+            Action::NativeReplay(mode, id, filename, what) => {
+                self.native_replay(mode, &id, &filename, what, audio)?
             }
             Action::ReplayScore(index) => {
                 self.replay_score(index, audio)?;
             }
+            Action::ShowScore(index) => self.show_score(index, audio)?,
             Action::Favorite(i) => {
                 self.favorites.toggle(&mut self.lib, i)?;
                 self.filter_revision = self.filter_revision.wrapping_add(1);
@@ -992,16 +996,21 @@ impl App {
             return;
         }
         if now >= duration + 650. {
-            audio.stop();
-            self.replay_options = None;
-            self.screen = Screen::Results;
-            if let Some((_, score)) = self.playback {
-                if !self.external_playback() && score != self.game.stats.score {
-                    self.error = Some("Replay score mismatch".into())
-                }
-            } else if let Err(e) = self.finish_play() {
-                self.error = Some(e)
+            self.conclude(audio);
+        }
+    }
+    /// The last object is judged: the results.
+    fn conclude(&mut self, audio: &mut Audio) {
+        audio.stop();
+        self.replay_options = None;
+        self.screen = Screen::Results;
+        if let Some((_, score)) = self.playback {
+            if !self.external_playback() && score != self.game.stats.score {
+                self.error = Some("Replay score mismatch".into())
             }
+        }
+        if let Err(e) = self.finish_play() {
+            self.error = Some(e)
         }
     }
     fn draw(&mut self, ctx: &Context) -> Action {
@@ -1018,16 +1027,16 @@ impl App {
         }
         let now = self.loader.display.unwrap_or(self.game.input.ms);
         let can_replay = self.recording().is_some();
-        let objects = match (&self.chart, self.screen) {
+        let (objects, leaving): (&[Object], &[Object]) = match (&self.chart, self.screen) {
             (Some(chart), Screen::Playing | Screen::Paused) => {
                 if self.game.health.failed && self.playback.is_none() && self.failure.is_none() {
-                    &[]
+                    (&[], &[])
                 } else {
                     self.game.prepare_objects(chart, now);
-                    self.game.visible_objects()
+                    (self.game.visible_objects(), self.game.leaving_objects())
                 }
             }
-            _ => &[],
+            _ => (&[], &[]),
         };
         let config = if self.screen == Screen::Select {
             &self.config
@@ -1145,6 +1154,9 @@ impl App {
             spinner_progress: self.game.spinner_progress,
             spinner_angle: self.game.spinner_angle,
             spinner_rpm: self.game.spinner_rpm,
+            leaving,
+            beat: self.chart.as_ref().and_then(|c| c.beat(now)),
+            presses: self.game.presses,
             hits: &self.game.hits,
             last_hit: self.game.last,
         };
@@ -1487,6 +1499,7 @@ impl App {
                         | Action::QueueScore(_)
                         | Action::RevealScore(_)
                         | Action::ReplayScore(_)
+                        | Action::ShowScore(_)
                         | Action::Queue(_)
                         | Action::Collection(_)
                         | Action::Mods(_)
@@ -1942,13 +1955,23 @@ fn main() -> Result<(), String> {
 #[cfg(test)]
 mod tests;
 
-fn open_browser(url: &str) -> Result<(), String> {
-    let id = url
-        .strip_prefix("https://bobert-web.pages.dev/recommendations?beatmap=")
-        .and_then(|v| v.parse::<i32>().ok())
-        .filter(|v| *v > 0)
-        .ok_or("Invalid recommendation link")?;
-    let target = format!("https://bobert-web.pages.dev/recommendations?beatmap={id}");
+/// The only pages the game opens, about one difficulty.
+enum Site {
+    Osu(i32),
+    Similar(i32),
+}
+impl Site {
+    fn url(&self) -> String {
+        match self {
+            Self::Osu(id) => format!("https://osu.ppy.sh/beatmaps/{id}"),
+            Self::Similar(id) => {
+                format!("https://bobert-web.pages.dev/recommendations?beatmap={id}")
+            }
+        }
+    }
+}
+fn open_browser(site: Site) -> Result<(), String> {
+    let target = site.url();
     let program = if cfg!(windows) {
         "explorer.exe"
     } else if cfg!(target_os = "macos") {

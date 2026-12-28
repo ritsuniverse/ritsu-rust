@@ -326,6 +326,7 @@
     "not_here": "Cette beatmap n’est pas dans la bibliothèque.",
     "show": "Voir dans Song Select",
     "open_play": "Voir les résultats",
+    "preview": "Aperçu rapide",
     "watch": "Voir le replay",
     "export": "Exporter le replay",
     "count_play": "Compter cette partie",
@@ -1263,6 +1264,7 @@
     "favourite": "Ajouter aux favoris",
     "unfavourite": "Retirer des favoris",
     "edit_beatmap": "Modifier la map",
+    "osu_page": "Voir sur osu!",
     "hide": "Masquer cette difficulté",
     "keys_replays": "Touches et replays",
     "watch": "Voir le replay",
@@ -2082,7 +2084,12 @@
       "name": "Sliders qui s’effacent"
     },
     "animations": {
-      "name": "Animations des frappes"
+      "name": "Cercle touché",
+      "words": "animations des frappes explosion",
+      "note": "Classique : un fondu court. Explosion : le cercle grossit en s’effaçant.",
+      "classic": "Classique",
+      "burst": "Explosion",
+      "instant": "Instantané"
     },
     "trail": {
       "name": "Traînée du curseur"

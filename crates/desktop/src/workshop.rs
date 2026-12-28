@@ -200,6 +200,9 @@ impl Timeline {
             spinner_progress: game.spinner_progress,
             spinner_angle: game.spinner_angle,
             spinner_rpm: game.spinner_rpm,
+            leaving: game.leaving_objects(),
+            beat: None,
+            presses: game.presses,
             hits: &game.hits,
             last_hit: game.last,
         }

@@ -231,16 +231,13 @@ fn stops(p: &Painter, area: Rect, u: f32, ends: &[u32; SLICES]) -> usize {
     peak
 }
 
-/// Facts, tags to click, and the calculator. Returns its bottom.
+/// Facts and tags to click. Returns its bottom.
 fn about(ui: &Ui, area: Rect, scene: &Scene<'_>, plays: usize) -> (f32, Choice) {
     let u = scene.u;
     let insight = scene.song.insight.as_deref();
     let tags = insight.map_or(&[][..], |i| &i.tags);
     let inner = area.shrink2(vec2(1.6 * u, 0.));
     let small = Label::new(1.45 * u, TEXT);
-    let button = tr("select.simulate");
-    let strong = Label::new(1.5 * u, TEXT).bold();
-    let wide = strong.measure(ui.ctx(), button).x + 2.8 * u;
 
     // Places first: the panel goes under them.
     let first = area.top() + 6.1 * u;
@@ -248,13 +245,7 @@ fn about(ui: &Ui, area: Rect, scene: &Scene<'_>, plays: usize) -> (f32, Choice) 
     let (mut x, mut y) = (inner.left(), first);
     for tag in tags {
         let width = (small.measure(ui.ctx(), tag).x + 2. * u).min(inner.width());
-        // The button takes the end of the first line.
-        let end = if y == first {
-            inner.right() - wide - u
-        } else {
-            inner.right()
-        };
-        if x + width > end && x > inner.left() {
+        if x + width > inner.right() && x > inner.left() {
             x = inner.left();
             y += 3.1 * u;
         }
@@ -323,20 +314,6 @@ fn about(ui: &Ui, area: Rect, scene: &Scene<'_>, plays: usize) -> (f32, Choice) 
         if hit.clicked {
             choice = Choice::Tag(tag.clone());
         }
-    }
-    let cell = Rect::from_min_size(
-        pos2(inner.right() - wide, first - 0.2 * u),
-        vec2(wide, 2.95 * u),
-    );
-    let shape = Panel::new(CONTROL).rounded(0.8 * u);
-    let hit = press(ui, Id::new("song-simulate"), &shape, cell);
-    Panel::new(CONTROL.lerp_to_gamma(HOVER, hit.hover))
-        .rounded(0.8 * u)
-        .paint(p, Region::new(cell));
-    strong.at(p, cell.center(), Align2::CENTER_CENTER, button);
-    hit.ring(p, shape, cell, u);
-    if hit.clicked {
-        choice = Choice::Simulate;
     }
     (bottom, choice)
 }

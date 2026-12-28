@@ -94,6 +94,8 @@ pub(super) struct Hub {
     lookup: Option<Task<(Option<usize>, PathBuf, String)>>,
     watch: Option<PathBuf>,
     local: Option<PathBuf>,
+    /// Its results come at once.
+    results: bool,
     direct: bool,
     pub(super) queue_completed: bool,
     result_command: Option<Cmd>,
@@ -137,6 +139,7 @@ impl App {
             lookup: None,
             watch: None,
             local: None,
+            results: false,
             queue_completed: false,
             result_command: None,
             direct: request.as_ref().is_some_and(|r| !r.advanced),
@@ -164,6 +167,7 @@ impl App {
             hub.mods = request.mods;
             hub.rate = request.rate;
             hub.local = request.local;
+            hub.results = request.results;
             match request.source {
                 Source::Native(entry) => hub.open_native(entry, &self.lib),
                 Source::Convert(i) => hub.select(Choice::Convert(i), &self.lib),
@@ -306,14 +310,8 @@ impl Hub {
             + track.offset as f64 * speed;
         self.preview = None;
         self.preview_attempted = false;
-        audio.play_prepared(&track.music, true)?;
-        audio.set_speed(speed as f32);
-        audio.seek_with_lead_in(-1500. * speed);
-        audio.resume();
-        if replay.is_none() {
-            audio.set_mania_input(Some(self.keys.keys(engine.keys())));
-        }
-        self.game = Some(Game {
+        let live = replay.is_none();
+        let mut game = Game {
             track,
             mods,
             engine,
@@ -325,9 +323,23 @@ impl Hub {
             events: replay.map(|r| r.events).unwrap_or_default(),
             cursor: 0,
             held: 0,
+            presses: [0; 32],
             result: None,
             message: String::new(),
-        });
+        };
+        if std::mem::take(&mut self.results) && !live {
+            game.finish()?;
+            self.game = Some(game);
+            return Ok(());
+        }
+        audio.play_prepared(&game.track.music, true)?;
+        audio.set_speed(speed as f32);
+        audio.seek_with_lead_in(-1500. * speed);
+        audio.resume();
+        if live {
+            audio.set_mania_input(Some(self.keys.keys(game.engine.keys())));
+        }
+        self.game = Some(game);
         Ok(())
     }
     pub(super) fn results(
@@ -872,6 +884,7 @@ struct Game {
     events: Vec<Strike>,
     cursor: usize,
     held: u32,
+    presses: [u32; 32],
     result: Option<Score>,
     message: String,
 }
@@ -905,7 +918,28 @@ impl Game {
             },
         })
     }
+    fn score(&self) -> Score {
+        Score::from_engine(
+            &self.engine,
+            self.track.id.clone(),
+            self.track.md5.clone(),
+            self.mods,
+            self.engine.keys(),
+        )
+    }
+    /// The end of a replay, without watching it.
+    fn finish(&mut self) -> Result<(), String> {
+        self.replay_to(self.engine.end() + 1000.)?;
+        self.done = true;
+        self.result = Some(self.score());
+        Ok(())
+    }
     fn seek(&mut self, target: f64, audio: &mut Audio) -> Result<(), String> {
+        self.replay_to(target)?;
+        audio.seek_with_lead_in(target + self.offset);
+        Ok(())
+    }
+    fn replay_to(&mut self, target: f64) -> Result<(), String> {
         let replay = Replay {
             mods: self.mods,
             rate: self.engine.rate,
@@ -915,9 +949,18 @@ impl Game {
         let result = mania_playback::seek(&self.track.bytes, &replay, target);
         self.events = replay.events;
         (self.engine, self.cursor) = result?;
-        self.held = self.events[..self.cursor].last().map_or(0, |e| e.1);
-        audio.seek_with_lead_in(target + self.offset);
+        (self.held, self.presses) = (0, [0; 32]);
+        for i in 0..self.cursor {
+            self.hold(self.events[i].1);
+        }
         Ok(())
+    }
+    fn hold(&mut self, next: u32) {
+        let struck = next & !self.held;
+        for (lane, count) in self.presses.iter_mut().enumerate() {
+            *count += struck >> lane & 1;
+        }
+        self.held = next;
     }
     fn sample(audio: &mut Audio, mask: u32, count: u8) {
         for lane in 0..count {
@@ -937,7 +980,7 @@ impl Game {
             return;
         }
         let t = self.events.last().map_or(t, |e| t.max(e.0));
-        self.held = next;
+        self.hold(next);
         self.events.push(Strike(t, next));
         self.engine.input(t, next);
         if pressed {
@@ -1010,11 +1053,12 @@ impl Game {
             if self.replay {
                 let previous = self.cursor;
                 mania_playback::advance(&mut self.engine, &self.events, &mut self.cursor, now);
-                for event in &self.events[previous..self.cursor] {
+                for i in previous..self.cursor {
+                    let event = self.events[i];
                     if event.1 & !self.held != 0 {
                         Self::sample(audio, event.1 & !self.held, self.engine.keys());
                     }
-                    self.held = event.1;
+                    self.hold(event.1);
                 }
             } else if let Some(raw) = raw {
                 for ev in raw {
@@ -1056,13 +1100,7 @@ impl Game {
             if self.done {
                 self.paused = false;
                 audio.pause();
-                let s = Score::from_engine(
-                    &self.engine,
-                    self.track.id.clone(),
-                    self.track.md5.clone(),
-                    self.mods,
-                    self.engine.keys(),
-                );
+                let s = self.score();
                 if !self.replay {
                     self.message = match s.save(profile, &self.events) {
                         Ok(_) => "Saved locally".into(),
@@ -1149,11 +1187,11 @@ impl Game {
                         Color32::from_rgb(55, 51, 75)
                     },
                 );
-                if settings.show_keys {
+                if settings.show_keys || self.replay {
                     p.with_clip_rect(key_rect).text(
                         key_rect.center(),
                         Align2::CENTER_CENTER,
-                        keyboard::label(*key),
+                        ritsu_client::native_play::key_text(*key, Some(self.presses[k])),
                         FontId::proportional(17. * s),
                         if pressed { Color32::BLACK } else { colour(k) },
                     );
@@ -1239,6 +1277,7 @@ impl Game {
             replay: self.replay,
             keys: &[],
             pressed: self.held,
+            presses: &[],
         }
         .draw(ui, settings);
         Cmd::Stay
@@ -1284,7 +1323,34 @@ mod tests {
                 mods,
                 rate: 1.,
                 advanced: false,
+                local: Some(path.clone()),
+                results: true,
+            },
+            &mut audio,
+        )
+        .unwrap();
+        // The results come without playing the song, and nothing is saved.
+        let mut hub = app.mania.take().unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while hub.results().is_none() {
+            assert!(std::time::Instant::now() < until);
+            let _ = Context::default().run(Default::default(), |ctx| {
+                hub.frame(ctx, &mut audio, &app.lib, &mut app.settings);
+            });
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let shown = hub.results().unwrap().0;
+        assert!(shown.replay && shown.id == id);
+        assert_eq!(scores::list(&app.lib.dir, &id).unwrap().len(), 1);
+        app.launch_request(
+            ritsu_contracts::profiles::Ruleset::Mania,
+            Request {
+                source: Source::Convert(0),
+                mods,
+                rate: 1.,
+                advanced: false,
                 local: Some(path),
+                results: false,
             },
             &mut audio,
         )
@@ -1353,6 +1419,7 @@ mod tests {
             events: vec![],
             cursor: 0,
             held: 0,
+            presses: [0; 32],
             result: None,
             message: String::new(),
         };
@@ -1451,6 +1518,7 @@ mod tests {
             events: vec![],
             cursor: 0,
             held: 0,
+            presses: [0; 32],
             result: None,
             message: String::new(),
         };

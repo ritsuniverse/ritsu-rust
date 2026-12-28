@@ -143,6 +143,7 @@ mod tests {
             number: 1,
             combo_index: 0,
             map_colour: None,
+            marks: Default::default(),
             kind: Kind::Spinner,
         }];
         let mut v = snapshot(&settings, &stats, &spinner, 300.);

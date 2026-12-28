@@ -2,7 +2,7 @@
 //! the cursor follows it.
 use super::*;
 use crate::{gameplay::GameplayState, skin::look::Size};
-use ritsu_contracts::{GameplaySnapshot, Kind, Object, Settings, Stats, advanced::NONE};
+use ritsu_contracts::{GameplaySnapshot, Judged, Kind, Object, Settings, Stats, advanced::NONE};
 use std::sync::Arc;
 
 /// How far a playfield goes on each side of the middle of the view.
@@ -51,7 +51,6 @@ impl Element {
                 trail: true,
                 numbers: true,
                 hit_lighting: true,
-                hit_animations: true,
                 snake_in: false,
                 snake_out: false,
                 cursor_ripples: false,
@@ -80,6 +79,7 @@ impl Element {
             number: 1,
             combo_index: combo,
             map_colour: None,
+            marks: Default::default(),
         };
         let mut hits = vec![];
         let mut cursor = [-9999.; 2];
@@ -87,6 +87,7 @@ impl Element {
         let mut radius = 36.;
         let mut spun = (0., 0.);
         let mut objects = vec![];
+        let mut leaving = vec![];
         let mut time = ms.unwrap_or(0.);
         match category {
             Category::Circles => {
@@ -101,7 +102,11 @@ impl Element {
                 if time < start {
                     objects.push(object(Kind::Circle, FIELD, start, start));
                 } else {
-                    hits.push((FIELD, RESULTS[turn % 4], start));
+                    let result = RESULTS[turn % 4];
+                    hits.push((FIELD, result, start));
+                    let mut circle = object(Kind::Circle, FIELD, start, start);
+                    circle.marks.head = Some(Judged { result, at: start });
+                    leaving.push(circle);
                 }
             }
             Category::Sliders => {
@@ -168,6 +173,9 @@ impl Element {
             spinner_progress: spun.0,
             spinner_angle: spun.1,
             spinner_rpm: 0.,
+            leaving: &leaving,
+            beat: None,
+            presses: [0; 4],
             hits: &hits,
             last_hit: None,
         };

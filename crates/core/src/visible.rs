@@ -1,10 +1,24 @@
-use super::{active::Active, Chart, Game, Kind, Object, State};
+use super::{active::Active, Chart, Game, Kind, Marks, Object, State};
+
+/// The longest animation after a judgement, in milliseconds of the map: the
+/// lighting of a hit (DrawableOsuJudgement, ppy, MIT).
+const LINGER: f64 = 1400.;
+
+/// When nothing is left on screen of an object that was judged to its end.
+pub(super) fn gone(o: &Object, marks: &Marks) -> f64 {
+    let judged = match o.kind {
+        Kind::Slider { .. } => o.end,
+        _ => marks.head.map_or(o.end, |head| head.at),
+    };
+    judged + LINGER
+}
 
 /// Private to one simulation. Retrying, rewinding a replay or rebuilding a
 /// workshop head replaces the Game, including its projection of the chart.
 #[derive(Default)]
 pub(super) struct Visible {
     objects: Vec<Object>,
+    leaving: Vec<Object>,
     ticks: Vec<Vec<[f32; 2]>>,
     chart: String,
     preempt: f64,
@@ -26,13 +40,19 @@ impl Game {
         {
             return false;
         }
-        v.rebuild(chart, now, &self.active, &self.states);
+        v.rebuild(chart, now, &self.active, &self.states, &self.leaving);
         true
     }
 
     /// The last prepared list, borrowed alongside live game statistics.
     pub fn visible_objects(&self) -> &[Object] {
         &self.visible.objects
+    }
+
+    /// Those of the last prepared list that are judged to the end, for their
+    /// last animation. A circle stays where it was hit.
+    pub fn leaving_objects(&self) -> &[Object] {
+        &self.visible.leaving
     }
 
     pub fn invalidate_objects(&mut self) {
@@ -45,7 +65,7 @@ impl Game {
 
     pub fn render_objects(&self, chart: &Chart, now: f64) -> Vec<Object> {
         let mut v = Visible::default();
-        v.rebuild(chart, now, &self.active, &self.states);
+        v.rebuild(chart, now, &self.active, &self.states, &self.leaving);
         v.objects
     }
 }
@@ -55,7 +75,14 @@ impl Visible {
         self.at = None;
     }
 
-    fn rebuild(&mut self, chart: &Chart, now: f64, active: &Active, states: &[State]) {
+    fn rebuild(
+        &mut self,
+        chart: &Chart,
+        now: f64,
+        active: &Active,
+        states: &[State],
+        leaving: &[(usize, [f32; 2])],
+    ) {
         if self.chart != chart.id {
             self.chart.clone_from(&chart.id);
         }
@@ -67,6 +94,31 @@ impl Visible {
             if let Kind::Slider { tick_positions, .. } = old.kind {
                 self.ticks.push(tick_positions);
             }
+        }
+        self.leaving.clear();
+        for &(i, pos) in leaving {
+            let (o, marks) = (&chart.objects[i], states[i].marks);
+            let gone = gone(o, &marks);
+            if gone <= now {
+                continue;
+            }
+            self.next_tick = self.next_tick.min(gone);
+            let kind = match &o.kind {
+                Kind::Slider { path, repeats, .. } => Kind::Slider {
+                    path: path.clone(),
+                    repeats: *repeats,
+                    tick_positions: Vec::new(),
+                },
+                kind => kind.clone(),
+            };
+            self.leaving.push(Object {
+                pos,
+                kind,
+                marks,
+                decoy: None,
+                flick: None,
+                ..*o
+            });
         }
         for i in active.indices(chart.objects.len()) {
             let o = &chart.objects[i];
@@ -110,6 +162,7 @@ impl Visible {
                     arrow.rejected_at = state.and_then(|s| s.flick_rejected_at);
                     arrow
                 }),
+                marks: state.map_or(o.marks, |s| s.marks),
                 decoy: o.decoy.filter(|_| !state.is_some_and(|s| s.decoy_hit)),
                 ..*o
             });

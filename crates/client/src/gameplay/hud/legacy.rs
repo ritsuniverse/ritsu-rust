@@ -341,8 +341,11 @@ pub(super) fn keys(frame: &Frame<'_>, rect: Rect, s: f32) {
                 .rounded(4. * s)
                 .paint(p, area);
         }
+        // LegacyKeyCounter: its name until it is pressed, then how many times.
+        let count = frame.view.presses[i];
+        let label = if count > 0 { &count.to_string() } else { label };
         Text::new(
-            17. * scale,
+            if label.len() > 3 { 13. } else { 17. } * scale,
             if active || sprite {
                 Color32::BLACK
             } else {

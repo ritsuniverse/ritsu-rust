@@ -76,6 +76,16 @@ impl Client {
             self.scores.warning = false;
         }
     }
+    /// The results of a play. Without its replay, only its numbers are known.
+    pub(super) fn open_score(&mut self, index: usize) -> Action {
+        match self.settings.host.local.book.plays.get(index) {
+            Some(play) if play.replay.is_some() => Action::ShowScore(index),
+            _ => {
+                self.score_details(index);
+                Action::None
+            }
+        }
+    }
     pub(super) fn show_score_details(&mut self, ctx: &Context, view: &View<'_>) -> Action {
         let book = &self.settings.host.local.book;
         let Some(i) = self.scores.open else {

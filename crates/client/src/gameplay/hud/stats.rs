@@ -160,7 +160,7 @@ pub(super) fn keys(frame: &Frame<'_>, rect: Rect, u: f32, column: bool) {
     let p = frame.painter;
     for (i, name) in ["K1", "K2", "M1", "M2"].into_iter().enumerate() {
         let on = frame.view.keys & (1 << i) != 0;
-        let count = frame.animation.presses[i];
+        let count = frame.view.presses[i];
         if column {
             let top = rect.top() + 5.2 * u * i as f32;
             let cell = Rect::from_min_size(Pos2::new(rect.left(), top), Vec2::splat(4.8 * u));

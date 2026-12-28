@@ -45,6 +45,8 @@ pub(super) struct Request {
     pub rate: f64,
     pub advanced: bool,
     pub local: Option<std::path::PathBuf>,
+    /// The results of `local`, without watching it.
+    pub results: bool,
 }
 
 impl App {
@@ -68,6 +70,7 @@ impl App {
                 },
                 advanced,
                 local: None,
+                results: false,
             },
             audio,
         )

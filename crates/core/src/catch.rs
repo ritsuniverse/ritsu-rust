@@ -150,6 +150,7 @@ pub struct Engine {
     half_width: f64,
     preempt: f64,
     keys: [bool; 3],
+    presses: [u32; 3],
     // Only commit movement at input or judgement boundaries. Extra render
     // frames must never change rounding at the edge of a fruit.
     anchor: f64,
@@ -226,6 +227,7 @@ impl Engine {
             half_width,
             preempt,
             keys: [false; 3],
+            presses: [0; 3],
             anchor: 0.,
             position: 256.,
             now: f64::NEG_INFINITY,
@@ -281,6 +283,7 @@ impl Engine {
         if !self.failed && self.keys[key as usize] != pressed {
             self.commit(ms);
             self.keys[key as usize] = pressed;
+            self.presses[key as usize] += u32::from(pressed);
         }
     }
 
@@ -413,6 +416,9 @@ impl Engine {
     }
     pub fn end(&self) -> f64 {
         self.items.last().unwrap().time
+    }
+    pub fn presses(&self) -> [u32; 3] {
+        self.presses
     }
     pub fn pressed_keys(&self) -> [bool; 3] {
         self.keys

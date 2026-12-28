@@ -371,6 +371,7 @@
     "not_here": "Diese Beatmap ist nicht in der Bibliothek.",
     "show": "In Song Select zeigen",
     "open_play": "Ergebnis ansehen",
+    "preview": "Kurzansicht",
     "watch": "Replay ansehen",
     "export": "Replay exportieren",
     "count_play": "Dieses Spiel werten",
@@ -1476,6 +1477,7 @@
     "favourite": "Zu Favoriten hinzufügen",
     "unfavourite": "Aus Favoriten entfernen",
     "edit_beatmap": "Beatmap bearbeiten",
+    "osu_page": "Auf osu! ansehen",
     "hide": "Diese Schwierigkeit ausblenden",
     "keys_replays": "Tasten & Replays",
     "watch": "Replay ansehen",
@@ -2241,7 +2243,12 @@
       "name": "Slider schrumpfen hinaus"
     },
     "animations": {
-      "name": "Trefferanimationen"
+      "name": "Getroffener Kreis",
+      "words": "Trefferanimationen",
+      "note": "Klassisch blendet kurz aus. Bei Explosion wächst der Kreis dabei.",
+      "classic": "Klassisch",
+      "burst": "Explosion",
+      "instant": "Sofort"
     },
     "trail": {
       "name": "Cursorspur"

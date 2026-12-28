@@ -163,6 +163,14 @@ pub struct ProfileStatus {
     pub message: String,
 }
 
+/// What is done with the file of a play in the other modes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReplayUse {
+    Watch,
+    Results,
+    Export,
+}
+
 #[derive(Debug)]
 pub enum LocalAction {
     Open,
@@ -293,8 +301,10 @@ pub enum Action {
     Back,
     Replay,
     ReplayScore(usize),
-    /// Ruleset, difficulty ID, immutable filename in the active profile, export instead of watch.
-    NativeReplay(profiles::Ruleset, String, String, bool),
+    /// The results of a play of the book, without watching it.
+    ShowScore(usize),
+    /// Ruleset, difficulty ID, immutable filename in the active profile.
+    NativeReplay(profiles::Ruleset, String, String, ReplayUse),
     RevealScore(usize),
     QueueScore(usize),
     ExportReplay(Option<usize>),
@@ -371,6 +381,51 @@ pub struct Object {
     pub number: usize,
     pub combo_index: usize,
     pub map_colour: Option<[u8; 3]>,
+    pub marks: Marks,
+}
+impl Object {
+    /// Whether the ball of the slider turns back then.
+    pub fn reverses_at(&self, ms: f64) -> bool {
+        let Kind::Slider { repeats, .. } = self.kind else {
+            return false;
+        };
+        let turns = (ms - self.start) * f64::from(repeats) / (self.end - self.start).max(0.001);
+        let turn = turns.round();
+        (1. ..f64::from(repeats)).contains(&turn) && (turns - turn).abs() < 0.001
+    }
+}
+/// How a circle goes away once it is hit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum HitEffect {
+    /// A short fade.
+    #[default]
+    Classic,
+    /// It grows while it fades.
+    Burst,
+    Instant,
+}
+/// What the play made of a part of an object, and when on the clock of the map.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Judged {
+    pub result: u32,
+    pub at: f64,
+}
+/// The last tick or reversal that was judged.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Passed {
+    pub judged: Judged,
+    pub pos: [f32; 2],
+    pub reversal: bool,
+}
+/// What is already judged of an object, which its animations start from.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Marks {
+    /// The circle, or the head of the slider.
+    pub head: Option<Judged>,
+    pub passed: Option<Passed>,
+    pub tail: Option<Judged>,
+    /// The last press on it that could not count.
+    pub shaken: Option<f64>,
 }
 #[derive(Default, Debug, Clone, Copy)]
 pub struct ResultReport {
@@ -527,7 +582,7 @@ pub struct Settings {
     pub show_hud: bool,
     pub progress_above_skin: bool,
     pub beatmap_colours: bool,
-    pub hit_animations: bool,
+    pub hit_effect: HitEffect,
     pub playfield_border: bool,
     pub dim: f32,
     pub blur: f32,
@@ -662,7 +717,7 @@ impl Default for Settings {
             confine_mouse: MouseConfinement::Never,
             hold_to_pause: false,
             show_replay_settings: true,
-            show_keys: false,
+            show_keys: true,
             hit_lighting: false,
             low_health_red: false,
             drain_playtime: false,
@@ -713,7 +768,7 @@ impl Default for Settings {
             show_hud: true,
             progress_above_skin: false,
             beatmap_colours: true,
-            hit_animations: true,
+            hit_effect: HitEffect::Classic,
             playfield_border: false,
             dim: 0.78,
             blur: 0.,
@@ -813,6 +868,10 @@ pub struct View<'a> {
     pub radius: f32,
     pub cursor: [f32; 2],
     pub objects: &'a [Object],
+    /// Finished, but still on screen for their last animation.
+    pub leaving: &'a [Object],
+    /// Where the song is between two beats.
+    pub beat: Option<home::Beat>,
     pub timing: &'a [(f64, f64)],
     pub windows: [f64; 3],
     pub health: f32,
@@ -821,6 +880,8 @@ pub struct View<'a> {
     pub tracking: bool,
     pub pressed: bool,
     pub keys: u8,
+    /// Times each of K1, K2, M1 and M2 was pressed.
+    pub presses: [u32; 4],
     pub spinner_progress: f32,
     pub spinner_angle: f32,
     pub spinner_rpm: f32,
@@ -845,6 +906,10 @@ pub struct GameplaySnapshot<'a> {
     pub radius: f32,
     pub cursor: [f32; 2],
     pub objects: &'a [Object],
+    /// Finished, but still on screen for their last animation.
+    pub leaving: &'a [Object],
+    /// Where the song is between two beats.
+    pub beat: Option<home::Beat>,
     pub timing: &'a [(f64, f64)],
     pub windows: [f64; 3],
     pub health: f32,
@@ -853,6 +918,8 @@ pub struct GameplaySnapshot<'a> {
     pub tracking: bool,
     pub pressed: bool,
     pub keys: u8,
+    /// Times each of K1, K2, M1 and M2 was pressed.
+    pub presses: [u32; 4],
     pub spinner_progress: f32,
     pub spinner_angle: f32,
     pub spinner_rpm: f32,
@@ -879,6 +946,8 @@ impl<'a> View<'a> {
             radius: self.radius,
             cursor: self.cursor,
             objects: self.objects,
+            leaving: self.leaving,
+            beat: self.beat,
             timing: self.timing,
             windows: self.windows,
             health: self.health,
@@ -887,6 +956,7 @@ impl<'a> View<'a> {
             tracking: self.tracking,
             pressed: self.pressed,
             keys: self.keys,
+            presses: self.presses,
             spinner_progress: self.spinner_progress,
             spinner_angle: self.spinner_angle,
             spinner_rpm: self.spinner_rpm,

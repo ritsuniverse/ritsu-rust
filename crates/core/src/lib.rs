@@ -449,6 +449,7 @@ impl Chart {
                 // OsuHitObject.UpdateComboInformation increments before the
                 // first non-spinner. Both the map palette and skin use this index.
                 combo_index: combo,
+                marks: Default::default(),
                 map_colour: if config.active("SY") {
                     Some(transform::beat_colour(&map.control_points, start))
                 } else {
@@ -564,6 +565,7 @@ pub struct Frame {
 }
 #[derive(Default)]
 struct State {
+    marks: Marks,
     decoy_hit: bool,
     flick_rejected_at: Option<f64>,
     classic_hits: usize,
@@ -598,6 +600,10 @@ pub struct Game {
     pub input: Frame,
     pub last: Option<([f32; 2], u32, f64)>,
     pub hits: Vec<([f32; 2], u32, f64)>,
+    /// Times each of K1, K2, M1 and M2 was pressed, breaks aside.
+    pub presses: [u32; 4],
+    /// Judged to the end, and where: their last animation may still play.
+    leaving: Vec<(usize, [f32; 2])>,
     pub spinner_progress: f32,
     pub spinner_angle: f32,
     pub spinner_rpm: f32,
@@ -620,6 +626,19 @@ fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
 }
 pub use ritsu_contracts::visual_mods::slider_position;
 impl Chart {
+    /// BreakTracker.IsBreakTime (ppy, MIT): not long before the first object,
+    /// in a break nor after the last object.
+    fn counts_presses(&self, ms: f64) -> bool {
+        const LEAD_IN: f64 = 2000.;
+        const BREAK_FADE: f64 = 325.;
+        let (Some(first), Some(last)) = (self.objects.first(), self.objects.last()) else {
+            return false;
+        };
+        let rests = |&(start, end): &(f64, f64)| (start..=end - BREAK_FADE).contains(&ms);
+        ms >= first.start - LEAD_IN
+            && ms <= last.end + self.windows()[2]
+            && !self.drain.rests.iter().any(rests)
+    }
     fn field_frame(&self, mut f: Frame) -> Frame {
         if let Some(roll) = ritsu_contracts::visual_mods::Roll::at(&self.config, f.ms) {
             f.pos = roll.map(f.pos, true);
@@ -711,6 +730,12 @@ impl Game {
         self.started = true;
         self.health.advance(&c.drain, self.input.ms, f.ms);
         let raw = self.automation.apply(c, &self.active, &self.states, f);
+        let struck = raw.keys & !self.input.keys;
+        if struck != 0 && c.counts_presses(f.ms) {
+            for (i, count) in self.presses.iter_mut().enumerate() {
+                *count += u32::from(struck >> i & 1);
+            }
+        }
         if c.config.active("DFK") {
             self.flick_history.record(raw);
         }
@@ -771,6 +796,23 @@ impl Game {
             }
             target
         };
+        // A press on a circle that is locked, or that comes too early for
+        // even a miss, shakes it.
+        if press != 0 && target.is_none() {
+            let pressed = self.active.indices(c.objects.len());
+            let pressed = pressed
+                .take_while(|&i| c.objects[i].start <= f.ms + c.preempt)
+                .find(|&i| {
+                    let o = &c.objects[i];
+                    let open = !self.states[i].head && !matches!(o.kind, Kind::Spinner);
+                    let place = c.project(o, f);
+                    open && distance(f.pos, place.point(o.pos)) <= c.radius * place.scale
+                });
+            if let Some(i) = pressed {
+                self.states[i].marks.shaken = Some(f.ms);
+                self.visible.invalidate();
+            }
+        }
         if press != 0 && target.is_none() && c.config.active("DCY") {
             let window = c.windows()[2];
             for i in self.active.indices(c.objects.len()) {
@@ -805,9 +847,11 @@ impl Game {
         let history = if c.config.active("BU") {
             ritsu_contracts::visual_mods::bubble_duration(c.preempt)
         } else {
-            600.
+            1100.
         };
         self.hits.retain(|h| f.ms - h.2 < history);
+        self.leaving
+            .retain(|&(i, _)| visible::gone(&c.objects[i], &self.states[i].marks) > f.ms);
         self.spinner_progress = 0.;
         self.tracking = false;
         let mut slot = 0;
@@ -896,9 +940,13 @@ impl Game {
                 } else if f.ms > o.start + win {
                     result = Some(0)
                 }
-                if result.is_some() {
+                if let Some(result) = result {
                     s.head = true;
-                    s.done = matches!(o.kind, Kind::Circle)
+                    s.done = matches!(o.kind, Kind::Circle);
+                    s.marks.head = Some(Judged { result, at: f.ms });
+                    if s.done {
+                        self.leaving.push((i, c.project(o, f).point(o.pos)));
+                    }
                 }
             }
             if s.done {
@@ -910,6 +958,11 @@ impl Game {
             if let Some(value) = result.filter(|_| legacy_slider) {
                 self.visible.invalidate();
                 s.classic_hits = usize::from(value > 0);
+                // Only hit or missed: hit takes the best result.
+                s.marks.head = Some(Judged {
+                    result: if value > 0 { 300 } else { 0 },
+                    at: f.ms,
+                });
                 let tick = if value > 0 { 30 } else { 0 };
                 self.score.apply(&mut self.stats, tick, 30);
                 self.health.head(
@@ -1028,6 +1081,19 @@ impl Game {
                         <= c.radius * projection.scale
                 }
                 let value = if tracked && !force_tail { max } else { 0 };
+                let judged = Judged {
+                    result: value,
+                    at: f.ms,
+                };
+                if tail {
+                    s.marks.tail = Some(judged);
+                } else {
+                    s.marks.passed = Some(Passed {
+                        judged,
+                        pos,
+                        reversal: o.reverses_at(time),
+                    });
+                }
                 if c.config.active("BU") && value > 0 && (!legacy_slider || !tail) {
                     self.hits.push((projection.point(pos), value, f.ms));
                 }
@@ -1127,6 +1193,7 @@ impl Game {
                     self.health.recover(self.health.combo_bonus())
                 }
                 s.done = true;
+                self.leaving.push((i, o.pos));
                 slot = self.active.remove(previous, i);
                 self.visible.invalidate();
             } else {

@@ -28,9 +28,6 @@ pub(super) struct LegacyAnimation {
     start: f64,
     from: f64,
     target: u64,
-    held: u8,
-    /// Times each key was pressed.
-    presses: [u32; 4],
 }
 
 impl LegacyAnimation {
@@ -38,10 +35,6 @@ impl LegacyAnimation {
         self.shown = self
             .sample(view.time_ms, view.stats.score, view.health.clamp(0., 1.))
             .0;
-        for (i, count) in self.presses.iter_mut().enumerate() {
-            *count += u32::from(view.keys & !self.held & (1 << i) != 0);
-        }
-        self.held = view.keys;
     }
 
     fn sample(&mut self, now: f64, score: u64, hp: f32) -> (u64, f32) {
@@ -247,6 +240,8 @@ pub(super) fn hud<'a>(
     };
     let shown = |kind: HudKind| match kind {
         Replay => view.replay,
+        // KeyCounterDisplay: always there in a replay.
+        Keys if view.replay => true,
         Pace => settings.play.pace == Pace::Always && frame.knows(kind),
         _ => {
             let element = kind.element();

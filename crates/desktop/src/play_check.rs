@@ -4,7 +4,7 @@ use super::{Action, Screen};
 use egui::{Key, Modifiers};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 15] = [
+const STAGES: [Stage; 18] = [
     ("launch", 1200),
     ("held", 700),
     ("start", 1600),
@@ -17,6 +17,9 @@ const STAGES: [Stage; 15] = [
     ("analysis", 900),
     ("scores", 900),
     ("watch", 2500),
+    ("hit", 300),
+    ("hit-late", 300),
+    ("slider-end", 300),
     ("back", 2600),
     ("select", 1500),
     ("mods", 900),
@@ -55,6 +58,14 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let chart = check.app.lib.load_chart(row)?;
     let frames = super::trace::generate(&chart, "human");
     let end = chart.info.duration_ms;
+    // Moments of a hit, held still in the replay.
+    let after = |slider: bool, from: f64| {
+        let kind = |o: &&ritsu_core::Object| {
+            slider == matches!(o.kind, ritsu_core::Kind::Slider { .. }) && o.end > from
+        };
+        chart.objects.iter().find(kind).map_or(from, |o| o.end)
+    };
+    let (circle, slider) = (after(false, end * 0.3), after(true, end * 0.3));
     let rest = chart.drain.breaks().first().copied();
     let rest = rest.unwrap_or((end * 0.5, end * 0.5));
     // The guides of these screens, when the last argument asks for them.
@@ -117,10 +128,25 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 app.bot = None;
                 app.command(Action::WatchFrom(end * 0.5), &mut audio.lock().unwrap())?;
             }
+            "hit" => {
+                app.settings.hit_effect = ritsu_contracts::HitEffect::Burst;
+                let mut audio = audio.lock().unwrap();
+                app.command(Action::Pause, &mut audio)?;
+                app.command(Action::ReplaySeek(circle + 45.), &mut audio)?;
+            }
+            "hit-late" => {
+                let mut audio = audio.lock().unwrap();
+                app.command(Action::ReplaySeek(circle + 120.), &mut audio)?;
+            }
+            "slider-end" => {
+                let mut audio = audio.lock().unwrap();
+                app.command(Action::ReplaySeek(slider + 80.), &mut audio)?;
+            }
             // The guide of the replay opened by itself, and holds it.
             "back" if guides => {}
             "back" => {
                 let mut audio = audio.lock().unwrap();
+                app.command(Action::Resume, &mut audio)?;
                 app.command(Action::ReplaySeek(end - 200.), &mut audio)?;
             }
             // The list with the score that was just set.

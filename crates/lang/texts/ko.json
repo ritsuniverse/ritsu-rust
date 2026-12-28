@@ -360,6 +360,7 @@
     "not_here": "이 비트맵은 라이브러리에 없습니다.",
     "show": "Song Select에서 보기",
     "open_play": "결과 보기",
+    "preview": "간단히 보기",
     "watch": "리플레이 보기",
     "export": "리플레이 내보내기",
     "count_play": "이 플레이 집계",
@@ -1409,6 +1410,7 @@
     "favourite": "즐겨찾기에 추가",
     "unfavourite": "즐겨찾기에서 제거",
     "edit_beatmap": "비트맵 편집",
+    "osu_page": "osu!에서 보기",
     "hide": "이 난이도 숨기기",
     "keys_replays": "키와 리플레이",
     "watch": "리플레이 보기",
@@ -2172,7 +2174,12 @@
       "name": "슬라이더가 줄며 사라짐"
     },
     "animations": {
-      "name": "타격 애니메이션"
+      "name": "맞힌 서클",
+      "words": "타격 애니메이션",
+      "note": "클래식은 짧게 사라집니다. 폭발은 서클이 커지며 사라집니다.",
+      "classic": "클래식",
+      "burst": "폭발",
+      "instant": "즉시"
     },
     "trail": {
       "name": "커서 궤적"

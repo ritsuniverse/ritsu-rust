@@ -82,6 +82,8 @@ pub enum Request {
     Download(Source, u64),
     DownloadVideo(Source, u64),
     Similar,
+    /// The page of the selected difficulty on osu!, in the browser.
+    Page,
 }
 /// Answer of a download when no server could be reached.
 pub const UNREACHABLE: &str = "unreachable";

@@ -603,9 +603,14 @@ fn play_menu<'a>(facts: &Facts<'_>, entry: &Play, row: Option<usize>) -> Vec<(En
     let mut all = vec![];
     let play = entry.play;
     if !entry.failed {
-        if facts.mode == Ruleset::Osu {
+        // The results are made from the inputs.
+        if entry.replay.is_some() {
             let results = Entry::new(tr("prof.open_play"), drawing::CHART);
             all.push((results, vec![Do::Open(play)]));
+        }
+        if facts.mode == Ruleset::Osu {
+            let short = Entry::new(tr("prof.preview"), drawing::NOTE);
+            all.push((short, vec![Do::Preview(play)]));
         }
         if entry.replay.is_some() {
             all.push((

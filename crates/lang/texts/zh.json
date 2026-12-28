@@ -360,6 +360,7 @@
     "not_here": "这张谱面不在曲库中。",
     "show": "在 Song Select 中显示",
     "open_play": "查看结算",
+    "preview": "快速预览",
     "watch": "观看回放",
     "export": "导出回放",
     "count_play": "计入这次游玩",
@@ -1409,6 +1410,7 @@
     "favourite": "添加到收藏",
     "unfavourite": "从收藏中移除",
     "edit_beatmap": "编辑谱面",
+    "osu_page": "在 osu! 上查看",
     "hide": "隐藏这个难度",
     "keys_replays": "按键与回放",
     "watch": "观看回放",
@@ -2172,7 +2174,12 @@
       "name": "滑条收缩消失"
     },
     "animations": {
-      "name": "击打动画"
+      "name": "击中的圆圈",
+      "words": "击打动画",
+      "note": "经典：短暂淡出。爆发：圆圈放大并淡出。",
+      "classic": "经典",
+      "burst": "爆发",
+      "instant": "立即"
     },
     "trail": {
       "name": "光标拖尾"

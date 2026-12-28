@@ -640,6 +640,7 @@ impl Client {
             || self.data_source.open
             || self.menu.confirming_exit()
             || self.queue.open
+            || self.scores.open.is_some()
             || ctx.wants_keyboard_input()
             || view.failed && view.screen == Screen::Paused;
         if !busy
@@ -812,8 +813,7 @@ impl Client {
         }
         if view.screen == Screen::Select && self.skills.is_some() {
             underlay(ctx, || self.screen(ctx, view));
-            self.skill_window(ctx);
-            return Action::None;
+            return self.skill_window(ctx);
         }
         if self.settings.interface_open() {
             return self.interface_workshop(ctx, view);
@@ -1296,6 +1296,7 @@ mod tests {
                 number: 1,
                 combo_index: 0,
                 map_colour: None,
+                marks: Default::default(),
                 kind: Kind::Circle,
             },
             Object {
@@ -1309,6 +1310,7 @@ mod tests {
                 number: 2,
                 combo_index: 0,
                 map_colour: None,
+                marks: Default::default(),
                 kind: Kind::Slider {
                     path: [[200.0, 200.0], [300.0, 250.0]].into(),
                     repeats: 2,
@@ -1326,6 +1328,7 @@ mod tests {
                 number: 3,
                 combo_index: 0,
                 map_colour: None,
+                marks: Default::default(),
                 kind: Kind::Spinner,
             },
         ];
@@ -1376,6 +1379,9 @@ mod tests {
                     last_hit: None,
                     timing: &[(1700., -23.)],
                     windows: [49.5, 99.5, 149.5],
+                    leaving: &[],
+                    beat: None,
+                    presses: [0; 4],
                     hits: &[([150.0, 170.0], 300, 2100.0), ([190.0, 200.0], 100, 4400.0)],
                     spinner_progress,
                     spinner_angle: 0.,

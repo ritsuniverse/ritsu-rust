@@ -13,6 +13,8 @@ pub struct Drain {
     end: f64,
     breaks: Vec<(f64, f64)>,
     input_breaks: Vec<(f64, f64)>,
+    /// As the beatmap says them.
+    pub(crate) rests: Vec<(f64, f64)>,
     pub gains: Vec<Vec<f64>>,
 }
 
@@ -96,6 +98,7 @@ impl Drain {
         // Drain pauses for the full inter-object gap around a break.
         let mut intervals: Vec<(f64, f64)> = Vec::new();
         let mut input_breaks = Vec::new();
+        let rests = breaks.clone();
         for (a, b) in breaks {
             let left = objects.partition_point(|o| o.start <= a);
             let from = objects[..left]
@@ -118,6 +121,7 @@ impl Drain {
             start,
             end,
             breaks: intervals,
+            rests,
             input_breaks,
             gains,
         }

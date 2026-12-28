@@ -371,6 +371,7 @@
     "not_here": "Questa beatmap non è nella libreria.",
     "show": "Mostra in Song Select",
     "open_play": "Vedi i risultati",
+    "preview": "Vista rapida",
     "watch": "Guarda il replay",
     "export": "Esporta il replay",
     "count_play": "Conta questa partita",
@@ -1476,6 +1477,7 @@
     "favourite": "Aggiungi ai preferiti",
     "unfavourite": "Togli dai preferiti",
     "edit_beatmap": "Modifica la beatmap",
+    "osu_page": "Vedi su osu!",
     "hide": "Nascondi questa difficoltà",
     "keys_replays": "Tasti e replay",
     "watch": "Guarda il replay",
@@ -2241,7 +2243,12 @@
       "name": "Slider che si accorciano"
     },
     "animations": {
-      "name": "Animazioni dei colpi"
+      "name": "Cerchio colpito",
+      "words": "animazioni dei colpi",
+      "note": "Classico: una breve dissolvenza. Esplosione: il cerchio cresce svanendo.",
+      "classic": "Classico",
+      "burst": "Esplosione",
+      "instant": "Istantaneo"
     },
     "trail": {
       "name": "Scia del cursore"

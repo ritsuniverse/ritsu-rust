@@ -104,6 +104,129 @@ mod tests {
     }
 
     #[test]
+    fn a_press_that_cannot_count_shakes_its_circle() {
+        let c = chart("80,100,1000,1,0\n250,100,1100,1,0\n");
+        let mut g = attempt(&c, true);
+        let mut at = |ms, i: usize, keys| {
+            let pos = c.objects[i].pos;
+            g.step(&c, Frame { ms, pos, keys });
+            g.prepare_objects(&c, ms);
+            let seen = g.visible_objects().iter();
+            seen.map(|o| (o.index, o.marks.shaken)).collect::<Vec<_>>()
+        };
+        // Too early even for a miss, then behind the one before it.
+        assert_eq!(at(590., 0, 1), [(0, Some(590.)), (1, None)]);
+        assert_eq!(at(950., 1, 2), [(0, Some(590.)), (1, Some(950.))]);
+        at(1000., 0, 1);
+        // Now it counts, and nothing shakes next to the circles.
+        assert_eq!(at(1000., 1, 0), [(1, Some(950.))]);
+        assert_eq!(at(1100., 1, 2), []);
+        assert_eq!(g.trace, [(0, 300), (1, 300)]);
+    }
+
+    #[test]
+    fn a_judged_object_stays_listed_for_its_last_animation() {
+        let c = chart("80,100,1000,1,0\n390,100,2000,2,0,L|390:300,2,200\n");
+        let mut g = attempt(&c, true);
+        let mut at = |ms, i: usize, keys| {
+            let pos = c.objects[i].pos;
+            g.step(&c, Frame { ms, pos, keys });
+            g.prepare_objects(&c, ms);
+            let of = |all: &[crate::Object]| -> Vec<_> {
+                all.iter().map(|o| (o.index, o.marks)).collect()
+            };
+            (of(g.visible_objects()), of(g.leaving_objects()))
+        };
+        assert!(at(985., 0, 0).1.is_empty());
+        let (seen, leaving) = at(990., 0, 1);
+        assert!(seen.iter().all(|o| o.0 != 0));
+        assert_eq!(leaving.len(), 1);
+        let head = leaving[0].1.head.unwrap();
+        assert_eq!((head.result, head.at), (300, 990.));
+        assert_eq!(at(990. + 1399., 1, 0).1.len(), 1);
+        // The head of the slider was missed, and it is still being followed.
+        let (seen, leaving) = at(990. + 1400., 1, 0);
+        assert!(leaving.is_empty());
+        assert_eq!(seen[0].1.head.unwrap().result, 0);
+        let end = c.objects[1].end;
+        let middle = (c.objects[1].start + end) / 2.;
+        let (seen, _) = at(middle + 2., 1, 0);
+        let turned = seen[0].1.passed.unwrap();
+        assert!(turned.reversal && turned.judged.result == 0);
+        let (seen, leaving) = at(end + 2., 1, 0);
+        assert!(seen.is_empty());
+        let marks = leaving[0].1;
+        assert_eq!(marks.tail.unwrap().result, 0);
+        assert!(at(end + 1400., 1, 0).1.is_empty());
+    }
+
+    #[test]
+    fn every_press_counts_even_two_in_one_picture_but_not_in_a_break() {
+        let mut c = chart("80,100,5000,1,0\n250,100,20000,1,0\n");
+        let mut g = attempt(&c, true);
+        let tap = |g: &mut Game, c: &Chart, ms: f64, keys: u8| {
+            let pos = [400., 300.];
+            g.step(c, Frame { ms, pos, keys });
+            g.step(
+                c,
+                Frame {
+                    ms: ms + 1.,
+                    pos,
+                    keys: 0,
+                },
+            );
+        };
+        // Long before the first object.
+        tap(&mut g, &c, 1000., 1);
+        assert_eq!(g.presses, [0; 4]);
+        tap(&mut g, &c, 4000., 1);
+        tap(&mut g, &c, 4002., 1);
+        tap(&mut g, &c, 4004., 6);
+        assert_eq!(g.presses, [2, 1, 1, 0]);
+        g.step(
+            &c,
+            Frame {
+                ms: 4010.,
+                pos: [0.; 2],
+                keys: 8,
+            },
+        );
+        g.step(
+            &c,
+            Frame {
+                ms: 4100.,
+                pos: [9.; 2],
+                keys: 8,
+            },
+        );
+        assert_eq!(g.presses, [2, 1, 1, 1]);
+        c = with_break(6000, 18000);
+        let mut g = attempt(&c, true);
+        tap(&mut g, &c, 10000., 1);
+        tap(&mut g, &c, 19000., 1);
+        assert_eq!(g.presses, [1, 0, 0, 0]);
+    }
+
+    fn with_break(start: u32, end: u32) -> Chart {
+        let header = include_str!("../../../fixtures/turns.osu")
+            .split_once("[HitObjects]")
+            .unwrap()
+            .0;
+        let header = header.replacen(
+            "[TimingPoints]",
+            &format!("[Events]\n2,{start},{end}\n\n[TimingPoints]"),
+            1,
+        );
+        let rows = "80,100,5000,1,0\n250,100,20000,1,0\n";
+        Chart::parse(
+            Path::new("test.osu"),
+            format!("{header}[HitObjects]\n{rows}").as_bytes(),
+            Some((Default::default(), None)),
+        )
+        .unwrap()
+    }
+
+    #[test]
     fn dense_overlap_keeps_order_and_skips_retired_objects() {
         let mut rows = String::from("96,192,0,2,0,L|376:192,8,280\n");
         for i in 1..=400 {

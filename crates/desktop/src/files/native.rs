@@ -2,6 +2,7 @@
 //! Never round-trip native input timestamps through OSR for local playback.
 use super::{save, App, Audio, Library, Opened, Path, PathBuf, Ruleset};
 use crate::{mode_index::Source, mode_launch::Request, native_maps, preferences};
+use ritsu_contracts::ReplayUse;
 
 struct Attempt {
     path: PathBuf,
@@ -85,13 +86,13 @@ impl App {
         mode: Ruleset,
         id: &str,
         filename: &str,
-        export: bool,
+        what: ReplayUse,
         _audio: &mut Audio,
     ) -> Result<(), String> {
         let dir = self.lib.dir.clone();
         let filename = filename.to_owned();
         let id = id.to_owned();
-        if export {
+        if what == ReplayUse::Export {
             if self.files.export.is_some() {
                 return Err("Replay export in progress".into());
             }
@@ -136,6 +137,7 @@ impl App {
                     rate: score.rate,
                     advanced: false,
                     local: Some(score.path),
+                    results: what == ReplayUse::Results,
                 },
             ))
         }));
@@ -183,7 +185,7 @@ mod tests {
             assert!(save(path.clone(), &osr).is_err());
             assert_eq!(taiko_scores::import(&path, &md5).unwrap().mods, 64);
         }
-        app.native_replay(mode, &id, filename, false, &mut audio)
+        app.native_replay(mode, &id, filename, ReplayUse::Watch, &mut audio)
             .unwrap();
         super::super::tests::wait(&mut app, &ctx, &mut audio);
         let mut hub = app.practice.take().unwrap();
@@ -191,7 +193,7 @@ mod tests {
         let replay = data.recording.unwrap();
         assert_eq!(replay.mods, 64);
         assert_eq!(replay.events, input);
-        assert_eq!(fs::read(saved).unwrap(), before);
+        assert_eq!(fs::read(&saved).unwrap(), before);
         assert_eq!(taiko_scores::list(&dir, &id).unwrap().len(), 2);
 
         let catch = catch_scores::Score::from_engine(
@@ -203,12 +205,51 @@ mod tests {
         let input = [catch_scores::Strike(340.875, 3, false, 144.25)];
         let path = catch.save(&dir, &input).unwrap();
         let filename = path.file_name().unwrap().to_str().unwrap();
-        app.native_replay(Ruleset::Catch, &id, filename, false, &mut audio)
+        app.native_replay(Ruleset::Catch, &id, filename, ReplayUse::Watch, &mut audio)
             .unwrap();
         super::super::tests::wait(&mut app, &ctx, &mut audio);
         let mut hub = app.catch.take().unwrap();
         let data = hub.loading.take().unwrap().join().unwrap().unwrap();
         assert_eq!(data.recording.unwrap().events, input);
         assert!(!dir.join(crate::profiles::HISTORY).exists());
+
+        // The results come without playing the song, and nothing more is saved.
+        let taiko = saved.file_name().unwrap().to_str().unwrap().to_owned();
+        app.native_replay(mode, &id, &taiko, ReplayUse::Results, &mut audio)
+            .unwrap();
+        super::super::tests::wait(&mut app, &ctx, &mut audio);
+        let mut hub = app.practice.take().unwrap();
+        let ready = || std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let until = ready();
+        while hub.results().is_none() {
+            assert!(std::time::Instant::now() < until);
+            let _ = ctx.run(Default::default(), |ctx| {
+                hub.frame(ctx, &mut audio, &app.lib, &mut app.settings);
+            });
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let shown = hub.results().unwrap().0;
+        assert!(shown.replay && shown.id == id);
+        app.native_replay(
+            Ruleset::Catch,
+            &id,
+            filename,
+            ReplayUse::Results,
+            &mut audio,
+        )
+        .unwrap();
+        super::super::tests::wait(&mut app, &ctx, &mut audio);
+        let mut hub = app.catch.take().unwrap();
+        let until = ready();
+        while hub.results().is_none() {
+            assert!(std::time::Instant::now() < until);
+            let _ = ctx.run(Default::default(), |ctx| {
+                hub.frame(ctx, &mut audio, &app.lib, &mut app.settings);
+            });
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(hub.results().unwrap().0.replay);
+        assert_eq!(taiko_scores::list(&dir, &id).unwrap().len(), 2);
+        assert_eq!(catch_scores::list(&dir, &id).unwrap().len(), 1);
     }
 }

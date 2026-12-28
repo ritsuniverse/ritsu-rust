@@ -16,6 +16,8 @@ pub struct Hud<'a> {
     pub replay: bool,
     pub keys: &'a [u16],
     pub pressed: u32,
+    /// Times each of them was pressed.
+    pub presses: &'a [u32],
 }
 
 impl Hud<'_> {
@@ -118,7 +120,7 @@ impl Hud<'_> {
                 PINK,
             );
         }
-        if settings.show_keys && !self.keys.is_empty() {
+        if (settings.show_keys || self.replay) && !self.keys.is_empty() {
             let step = (68. * s).min((r.width() - 180. * s) / self.keys.len() as f32);
             for (i, key) in self.keys.iter().enumerate() {
                 let on = self.pressed & (1 << i) != 0;
@@ -132,12 +134,20 @@ impl Hud<'_> {
                     &p.with_clip_rect(cap),
                     centre,
                     Align2::CENTER_CENTER,
-                    ritsu_framework::keyboard::label(*key),
+                    key_text(*key, self.presses.get(i).copied()),
                     15. * s,
                     if on { BACKGROUND } else { TEXT },
                 );
             }
         }
+    }
+}
+
+/// Its name until it is pressed, then how many times it was.
+pub fn key_text(key: u16, presses: Option<u32>) -> String {
+    match presses {
+        Some(count) if count > 0 => count.to_string(),
+        _ => ritsu_framework::keyboard::label(key).to_string(),
     }
 }
 

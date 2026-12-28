@@ -215,6 +215,8 @@ pub(super) struct Loader {
     pub armed: bool,
     /// Where the replay starts.
     from: Option<f64>,
+    /// Its results come at once.
+    results: bool,
     reserve: Option<ritsu_client::SliderReserve>,
     pub upload_complete: bool,
 }
@@ -409,6 +411,7 @@ impl App {
             _ => None,
         };
         self.loader.from = None;
+        self.loader.results = false;
         self.selection_changed();
         // The song goes on behind the loading screen, until the play starts.
         if self.launch.is_none() {
@@ -585,7 +588,36 @@ impl App {
             }
         }
         self.error = None;
+        if std::mem::take(&mut self.loader.results) && replay {
+            self.finish_replay(audio);
+        }
         Ok(())
+    }
+
+    /// The results of a replay, without watching it.
+    pub(super) fn show_results(
+        &mut self,
+        audio: &mut Audio,
+        recording: Recording,
+    ) -> Result<(), String> {
+        self.retries = 0;
+        self.begin_load(audio, true, recording)?;
+        if self.loader.pending() {
+            self.loader.results = true;
+        } else {
+            self.finish_replay(audio);
+        }
+        Ok(())
+    }
+
+    fn finish_replay(&mut self, audio: &mut Audio) {
+        let end = self.chart.as_ref().unwrap().info.duration_ms + 650.;
+        self.advance_replay(end);
+        self.game.clear_sounds();
+        self.loader.started = None;
+        self.loader.armed = false;
+        self.loader.reset_clock();
+        self.conclude(audio);
     }
 
     pub(super) fn first_draw(&mut self) {

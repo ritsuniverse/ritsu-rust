@@ -101,6 +101,11 @@ impl Mode<6> for Game {
             },
         })
     }
+    fn finish(&mut self) -> Result<(), String> {
+        self.replay_to(self.engine.end())?;
+        self.result = Some(self.score());
+        Ok(())
+    }
     fn completed_live(&self) -> bool {
         self.result.is_some() && self.playback.is_none()
     }
@@ -172,17 +177,8 @@ impl Mode<6> for Game {
             }
             Input::Seek(target, paused) => {
                 self.paused = paused;
-                match Engine::with_rate(&self.track.bytes, self.mods, self.engine.rate) {
-                    Ok(mut e) => {
-                        self.cursor = 0;
-                        self.playback
-                            .as_ref()
-                            .unwrap()
-                            .advance(&mut e, &mut self.cursor, target);
-                        self.engine = e;
-                        self.last = target;
-                        audio.seek_with_lead_in(target + self.offset);
-                    }
+                match self.replay_to(target) {
+                    Ok(()) => audio.seek_with_lead_in(target + self.offset),
                     Err(e) => self.message = e,
                 }
             }
@@ -257,12 +253,7 @@ impl Mode<6> for Game {
             }
             if self.engine.finished(now) {
                 audio.pause();
-                let row = Score::from_engine(
-                    &self.engine,
-                    self.track.id.clone(),
-                    self.track.md5.clone(),
-                    self.mods,
-                );
+                let row = self.score();
                 if live {
                     self.message = match row.save(dir, &self.events) {
                         Ok(_) => "Saved locally".into(),
@@ -280,6 +271,23 @@ impl Mode<6> for Game {
     }
 }
 impl Game {
+    fn score(&self) -> Score {
+        Score::from_engine(
+            &self.engine,
+            self.track.id.clone(),
+            self.track.md5.clone(),
+            self.mods,
+        )
+    }
+    fn replay_to(&mut self, target: f64) -> Result<(), String> {
+        let mut engine = Engine::with_rate(&self.track.bytes, self.mods, self.engine.rate)?;
+        let replay = self.playback.as_ref().ok_or("No replay available")?;
+        self.cursor = 0;
+        replay.advance(&mut engine, &mut self.cursor, target);
+        self.engine = engine;
+        self.last = target;
+        Ok(())
+    }
     fn caught(&self) -> u32 {
         let e = &self.engine;
         e.fruits + e.droplets + e.tiny + e.bananas
@@ -405,6 +413,7 @@ impl Game {
                 .iter()
                 .enumerate()
                 .fold(0, |bits, (i, &down)| bits | ((down as u32) << i)),
+            presses: &e.presses(),
         }
         .draw(ui, settings);
         Cmd::Stay

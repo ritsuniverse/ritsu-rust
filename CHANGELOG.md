@@ -6,6 +6,18 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 
 ## Unreleased
 
+### Changed
+
+- **The key overlay** now shows by default for new settings, and always in replays. If you already use Ritsu, turn on **Always show the keys** in Settings, Screens.
+- **Circle when hit** replaces Hit animations in Settings, Modes, osu!. **Classic**, the default, is the short 60 ms fade of osu!lazer without its animation. **Burst** makes the circle grow and fade. **Instant** removes it at once, as before. Judgements always show.
+- **Sliders** fade out when they end. Their heads, ends, ticks, reverse arrows and follow circles also react to hits and misses.
+
+### Fixed
+
+- **Key counters** count every press, even two between frames, in all four modes. Counters drawn by a skin now show the count.
+- **Slider heads** stay visible until they are hit or missed. The approach circle goes away as soon as you hit the head early.
+- **Judgement images** of skins follow the circle size and keep their full duration. Skins can use their own hit lighting image.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

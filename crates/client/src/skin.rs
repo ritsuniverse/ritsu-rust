@@ -56,6 +56,7 @@ const GRAPHICS: &[&str] = &[
     "cursormiddle",
     "cursortrail",
     "followpoint",
+    "lighting",
     "hit0",
     "hit50",
     "hit100",
@@ -90,6 +91,8 @@ pub(super) struct Skin {
     pub cursor_rotate: bool,
     pub cursor_trail_rotate: bool,
     pub overlay_above_number: bool,
+    /// Before version 2, the number of a circle that was hit grows with it.
+    pub number_grows: bool,
     pub number_prefix: String,
     pub number_overlap: f32,
     pub score_prefix: String,
@@ -179,6 +182,7 @@ impl Skin {
             cursor_rotate: self.cursor_rotate,
             cursor_trail_rotate: self.cursor_trail_rotate,
             overlay_above_number: self.overlay_above_number,
+            number_grows: self.number_grows,
             number_prefix: self.number_prefix.clone(),
             number_overlap: self.number_overlap,
             score_prefix: self.score_prefix.clone(),
@@ -220,6 +224,8 @@ impl Skin {
     fn parse_ini(&mut self, text: &str) {
         let mut colors = BTreeMap::new();
         let mut section = String::new();
+        // LegacySkinDecoder: one that does not tell its version has the first.
+        self.number_grows = true;
         for raw in text.trim_start_matches('\u{feff}').lines() {
             let raw = raw.trim();
             if raw.starts_with('[') && raw.ends_with(']') {
@@ -234,6 +240,9 @@ impl Skin {
             match (section.as_str(), key.as_str()) {
                 ("general", "name") if !value.is_empty() => {
                     self.name = value.chars().take(100).collect()
+                }
+                ("general", "version") => {
+                    self.number_grows = value.parse().is_ok_and(|version: f64| version <= 1.)
                 }
                 ("general", "cursorexpand") => self.cursor_expand = value != "0",
                 ("general", "cursorcentre") => self.cursor_centre = value != "0",
@@ -347,6 +356,10 @@ impl Skin {
         self.variants
             .get(base)
             .map_or(base, |slots| slots[index % slots.len()].as_str())
+    }
+    /// Whether it is drawn in several pictures, one after the other.
+    pub fn animated(&self, base: &str) -> bool {
+        self.animation_counts.get(base).is_some_and(|&n| n > 1)
     }
     pub fn frame(&self, base: &str, elapsed: f64, separator: &str) -> String {
         let count = self.animation_counts.get(base).copied().unwrap_or(0);

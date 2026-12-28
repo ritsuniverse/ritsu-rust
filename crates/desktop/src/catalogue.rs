@@ -90,13 +90,21 @@ impl App {
                 .catalogue_result(Err("Please wait for the current operation.".into()));
             return;
         }
-        if matches!(req, Request::Similar) {
+        if matches!(req, Request::Similar | Request::Page) {
+            let page = matches!(req, Request::Page);
             let result = self
                 .browser_library()
                 .source(self.browser_selected())
-                .and_then(|path| similar_url(&path))
-                .and_then(|url| crate::open_browser(&url));
+                .and_then(|path| public_id(&path))
+                .and_then(|id| {
+                    crate::open_browser(if page {
+                        crate::Site::Osu(id)
+                    } else {
+                        crate::Site::Similar(id)
+                    })
+                });
             self.ui.catalogue_notice(match result {
+                Ok(()) if page => "Opened the beatmap in your browser".to_owned(),
                 Ok(()) => "Opened recommendations in your browser".to_owned(),
                 Err(error) => error,
             });
@@ -266,7 +274,7 @@ pub(super) fn append(lib: &mut Library, extra: Library) -> bool {
 }
 
 // SoloSongSelect.GetSimilarBeatmapsUrl uses a difficulty ID, never a set ID.
-fn similar_url(path: &Path) -> Result<String> {
+fn public_id(path: &Path) -> Result<i32> {
     let file = fs::File::open(path).map_err(err)?;
     let mut bytes = vec![];
     file.take((16 << 20) + 1)
@@ -279,11 +287,9 @@ fn similar_url(path: &Path) -> Result<String> {
         rosu_map::from_bytes::<rosu_map::section::metadata::Metadata>(&bytes).map_err(err)?;
     let id = metadata.beatmap_id;
     if id <= 0 {
-        return Err("This difficulty has no public beatmap ID for BoBERT".into());
+        return Err("This difficulty has no public beatmap ID".into());
     }
-    Ok(format!(
-        "https://bobert-web.pages.dev/recommendations?beatmap={id}"
-    ))
+    Ok(id)
 }
 
 fn download_url(source: Source, id: u64, video: bool) -> Url {
@@ -830,14 +836,11 @@ mod tests {
                 format!("osu file format v14\n[Metadata]\nBeatmapSetID:12\nBeatmapID:{id}\n"),
             )
             .unwrap();
-            let url = similar_url(&file);
+            let found = public_id(&file);
             if id == "37" {
-                assert_eq!(
-                    url.unwrap(),
-                    "https://bobert-web.pages.dev/recommendations?beatmap=37"
-                );
+                assert_eq!(found, Ok(37));
             } else {
-                assert!(url.is_err());
+                assert!(found.is_err());
             }
         }
     }

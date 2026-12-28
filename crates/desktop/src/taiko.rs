@@ -71,11 +71,18 @@ impl Mode<4> for Game {
             events: replay.map(|r| r.events).unwrap_or_default(),
             cursor: 0,
             held: 0,
+            presses: [0; 4],
             last_hit: None,
             animation_ms: 300.,
             result: None,
             message: String::new(),
         })
+    }
+    fn finish(&mut self) -> Result<(), String> {
+        self.replay_to(self.engine.end() + 1000.)?;
+        self.done = true;
+        self.result = Some(self.score());
+        Ok(())
     }
     fn capture(audio: &mut Audio, keys: [u16; 4]) {
         audio.set_taiko_input(Some(keys));
@@ -140,20 +147,36 @@ pub(super) struct Game {
     events: Vec<Strike>,
     cursor: usize,
     held: u8,
+    presses: [u32; 4],
     last_hit: Option<(f64, u8)>,
     animation_ms: f64,
     result: Option<Score>,
     message: String,
 }
 impl Game {
+    fn score(&self) -> Score {
+        Score::from_engine(
+            &self.engine,
+            self.track.id.clone(),
+            self.track.md5.clone(),
+            self.mods,
+        )
+    }
     fn seek(&mut self, target: f64, audio: &mut Audio) -> Result<(), String> {
+        self.replay_to(target)?;
+        audio.seek_with_lead_in(target + self.offset);
+        Ok(())
+    }
+    fn replay_to(&mut self, target: f64) -> Result<(), String> {
         let mut e = Engine::with_rate(&self.track.bytes, self.mods, self.engine.rate)?;
         self.cursor = 0;
         self.last_hit = None;
         self.held = 0;
+        self.presses = [0; 4];
         for &Strike(t, k, down) in self.events.iter().take_while(|s| s.0 <= target) {
             if down {
                 e.hit(t, k);
+                self.presses[usize::from(k)] += 1;
                 self.held |= 1 << k;
             } else {
                 e.release(k);
@@ -163,7 +186,6 @@ impl Game {
         }
         e.advance(target);
         self.engine = e;
-        audio.seek_with_lead_in(target + self.offset);
         Ok(())
     }
     fn strike(&mut self, Strike(t, k, down): Strike, audio: &mut Audio) {
@@ -177,6 +199,7 @@ impl Game {
         if down {
             let hits = self.engine.great + self.engine.ok;
             self.engine.hit(t, k);
+            self.presses[usize::from(k)] += 1;
             if self.engine.great + self.engine.ok > hits {
                 self.last_hit = Some((t, k));
             }
@@ -301,12 +324,7 @@ impl Game {
             self.done = self.engine.finished(now);
             if self.done {
                 audio.pause();
-                let s = Score::from_engine(
-                    &self.engine,
-                    self.track.id.clone(),
-                    self.track.md5.clone(),
-                    self.mods,
-                );
+                let s = self.score();
                 if !self.replay {
                     self.message = match s.save(profile, &self.events) {
                         Ok(_) => "Saved locally".into(),
@@ -437,6 +455,7 @@ impl Game {
             replay: self.replay,
             keys: &keys,
             pressed: u32::from(self.held),
+            presses: &self.presses,
         }
         .draw(ui, settings);
         Cmd::Stay
@@ -584,6 +603,7 @@ mod tests {
             events: vec![],
             cursor: 0,
             held: 0,
+            presses: [0; 4],
             last_hit: None,
             animation_ms: 300.,
             result: None,

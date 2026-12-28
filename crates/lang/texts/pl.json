@@ -382,6 +382,7 @@
     "not_here": "Tej beatmapy nie ma w bibliotece.",
     "show": "Pokaż w Song Select",
     "open_play": "Zobacz wyniki",
+    "preview": "Szybki podgląd",
     "watch": "Obejrzyj powtórkę",
     "export": "Eksportuj powtórkę",
     "count_play": "Licz tę grę",
@@ -1543,6 +1544,7 @@
     "favourite": "Dodaj do ulubionych",
     "unfavourite": "Usuń z ulubionych",
     "edit_beatmap": "Edytuj beatmapę",
+    "osu_page": "Zobacz na osu!",
     "hide": "Ukryj tę trudność",
     "keys_replays": "Klawisze i powtórki",
     "watch": "Obejrzyj powtórkę",
@@ -2310,7 +2312,12 @@
       "name": "Chowanie sliderów"
     },
     "animations": {
-      "name": "Animacje trafień"
+      "name": "Trafione kółko",
+      "words": "animacje trafień",
+      "note": "Klasycznie: krótkie zanikanie. Wybuch: kółko rośnie, zanikając.",
+      "classic": "Klasycznie",
+      "burst": "Wybuch",
+      "instant": "Od razu"
     },
     "trail": {
       "name": "Smuga kursora"

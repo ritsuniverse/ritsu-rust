@@ -3,6 +3,7 @@ use crate::{Client, song_select::modern::details::skill_name, theme::*};
 use egui::{Align2, Area, Color32, Context, Id, Order, Pos2, Rect, Sense, Shape, Stroke, Ui};
 use egui::{pos2, vec2};
 use ritsu_contracts::{
+    Action,
     profiles::{
         Book,
         ranks::estimate,
@@ -29,8 +30,10 @@ impl Client {
     pub fn close_skills(&mut self) {
         self.skills = None;
     }
-    pub(super) fn skill_window(&mut self, ctx: &Context) {
-        let Some(card) = &self.skills else { return };
+    pub(super) fn skill_window(&mut self, ctx: &Context) -> Action {
+        let Some(card) = &self.skills else {
+            return Action::None;
+        };
         let local = &self.settings.host.local;
         let sheet = Sheet {
             card,
@@ -41,8 +44,9 @@ impl Client {
             Asked::None => {}
             Asked::Close => self.skills = None,
             // The card is still there behind it.
-            Asked::Play(play) => self.score_details(play),
+            Asked::Play(play) => return self.open_score(play),
         }
+        Action::None
     }
 }
 

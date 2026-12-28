@@ -371,6 +371,7 @@
     "not_here": "Deze beatmap staat niet in de bibliotheek.",
     "show": "Tonen in Song Select",
     "open_play": "Resultaat bekijken",
+    "preview": "Snelle weergave",
     "watch": "Replay bekijken",
     "export": "Replay exporteren",
     "count_play": "Deze play meetellen",
@@ -1476,6 +1477,7 @@
     "favourite": "Aan favorieten toevoegen",
     "unfavourite": "Uit favorieten halen",
     "edit_beatmap": "Beatmap bewerken",
+    "osu_page": "Bekijk op osu!",
     "hide": "Deze moeilijkheid verbergen",
     "keys_replays": "Toetsen en replays",
     "watch": "De replay bekijken",
@@ -2241,7 +2243,12 @@
       "name": "Sliders krimpen naar buiten"
     },
     "animations": {
-      "name": "Hitanimaties"
+      "name": "Geraakte cirkel",
+      "words": "hitanimaties",
+      "note": "Klassiek vervaagt kort. Bij Explosie groeit de cirkel daarbij.",
+      "classic": "Klassiek",
+      "burst": "Explosie",
+      "instant": "Meteen"
     },
     "trail": {
       "name": "Cursorspoor"

@@ -44,6 +44,9 @@ pub(super) fn snapshot<'a>(
         spinner_progress: 0.,
         spinner_angle: 0.,
         spinner_rpm: 0.,
+        leaving: &[],
+        beat: None,
+        presses: [0; 4],
         hits: &[],
         last_hit: None,
     }
@@ -90,6 +93,7 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
             number: 1,
             combo_index: 0,
             map_colour: None,
+            marks: Default::default(),
             kind: Kind::Circle,
         },
         Object {
@@ -103,6 +107,7 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
             number: 2,
             combo_index: 0,
             map_colour: None,
+            marks: Default::default(),
             kind: Kind::Slider {
                 path: [[160., 125.], [320., 125.], [400., 220.]].into(),
                 repeats: 1,
@@ -130,11 +135,10 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
         game.draw_view(ctx, &mut a, left, &early);
         game.draw_view(ctx, &mut b, right, &late);
     });
-    let partial: Vec<_> = first
+    let tracks: Vec<_> = first
         .textures_delta
         .set
         .iter()
-        .filter(|(_, delta)| delta.pos.is_some())
         .filter(|(id, _)| {
             empty
                 .textures_delta
@@ -143,9 +147,9 @@ fn separate_views_rebuild_the_same_frame_after_a_seek() {
                 .all(|(other, _)| other != id)
         })
         .collect();
-    assert_eq!(partial.len(), 2);
+    assert_eq!(tracks.len(), 2);
     assert_ne!(
-        partial[0].0, partial[1].0,
+        tracks[0].0, tracks[1].0,
         "mutable sliders must own distinct textures"
     );
     assert_ne!(a.trail, b.trail);
@@ -246,6 +250,7 @@ fn slider_projection_tracks_curve_identity_field_and_lifetime() {
         number: 1,
         combo_index: 0,
         map_colour: None,
+        marks: Default::default(),
         kind: Kind::Slider {
             path: [[40., 125.], [40., 125.], [120., 225.], [200., 225.]].into(),
             repeats: 1,
@@ -298,6 +303,7 @@ fn first_circle_renders_during_negative_approach_time() {
         number: 1,
         combo_index: 0,
         map_colour: None,
+        marks: Default::default(),
         kind: Kind::Circle,
     }];
     let mut draw = |objects: &[Object], time| {
@@ -340,6 +346,7 @@ fn visibility_mods_render_with_approach_and_flashlight() {
         number: 2,
         combo_index: 1,
         map_colour: None,
+        marks: Default::default(),
         kind: Kind::Circle,
     }];
     let draw = |code: &str, time: f64| {
@@ -489,4 +496,109 @@ fn the_background_follows_the_cursor_and_never_leaves_the_window() {
         (-1. ..-0.99).contains(&sway.x) && sway.y.abs() < 0.01,
         "{sway:?}"
     );
+}
+
+#[test]
+fn a_judged_circle_or_head_goes_away_over_time() {
+    use ritsu_contracts::{HitEffect, Judged, Marks};
+    let ctx = Context::default();
+    let recorder = Arc::new(Recorder::default());
+    set_renderer(&ctx, Some(recorder.clone()));
+    let stats = Stats::default();
+    let circle = Object {
+        index: 0,
+        combo_start: 0.,
+        decoy: None,
+        flick: None,
+        pos: [256., 192.],
+        start: 1000.,
+        end: 1000.,
+        number: 1,
+        combo_index: 0,
+        map_colour: None,
+        kind: Kind::Circle,
+        marks: Marks {
+            head: Some(Judged {
+                result: 300,
+                at: 990.,
+            }),
+            ..Default::default()
+        },
+    };
+    let draw = |objects: &[Object], leaving: &[Object], time, hit_effect| {
+        let settings = Settings {
+            show_hud: false,
+            playfield_border: false,
+            hit_effect,
+            ..Default::default()
+        };
+        let mut view = snapshot(&settings, &stats, objects, time);
+        view.show_cursor = false;
+        view.leaving = leaving;
+        let mut game = Gameplay::default();
+        let _ = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+        let frames = recorder.0.lock().unwrap().drain(..).collect::<Vec<_>>();
+        frames.iter().map(|f| f.vertices.len()).sum::<usize>()
+    };
+    let gone = std::slice::from_ref(&circle);
+    let empty = draw(&[], &[], 1000., HitEffect::Burst);
+    assert!(draw(&[], gone, 1000., HitEffect::Burst) > empty);
+    assert!(draw(&[], gone, 1500., HitEffect::Burst) > empty);
+    assert_eq!(draw(&[], gone, 1700., HitEffect::Burst), empty);
+    assert_eq!(draw(&[], gone, 990., HitEffect::Instant), empty);
+    // The usual fade, without the animation.
+    assert!(draw(&[], gone, 1040., HitEffect::Classic) > empty);
+    assert_eq!(draw(&[], gone, 1055., HitEffect::Classic), empty);
+
+    // Grey first, then a flash on the beats of a chorus.
+    let colours = |time: f64, kiai| {
+        let settings = Settings {
+            show_hud: false,
+            playfield_border: false,
+            ..Default::default()
+        };
+        let mut waiting = circle.clone();
+        waiting.marks = Marks::default();
+        let objects = [waiting];
+        let mut view = snapshot(&settings, &stats, &objects, time);
+        (view.show_cursor, view.preempt_ms) = (false, 1200.);
+        view.beat = Some(ritsu_contracts::home::Beat {
+            index: 0,
+            phase: 0.,
+            length_ms: 400.,
+            kiai,
+        });
+        let mut game = Gameplay::default();
+        let _ = ctx.run(Default::default(), |ctx| game.draw(ctx, &view));
+        let frames = recorder.0.lock().unwrap().drain(..).collect::<Vec<_>>();
+        let all = frames.iter().flat_map(|f| &f.vertices);
+        let whitest = all
+            .clone()
+            .map(|v| v.color[0].min(v.color[1]).min(v.color[2]));
+        let lights = all.filter(|v| v.color[3] == 0 && v.color != [0; 4]).count();
+        (whitest.max().unwrap(), lights)
+    };
+    assert!((190..200).contains(&colours(500., false).0));
+    assert_eq!(colours(800., false), (255, 0));
+    assert!(colours(800., true).1 > 0);
+
+    // The head of a slider hit early loses its approach circle at once, and
+    // one that is not judged yet stays after its start.
+    let mut slider = circle.clone();
+    slider.end = 3000.;
+    slider.kind = Kind::Slider {
+        path: [[256., 192.], [356., 192.]].into(),
+        repeats: 1,
+        tick_positions: vec![],
+    };
+    let mut waiting = slider.clone();
+    waiting.marks = Marks::default();
+    let count =
+        |slider: &Object, time| draw(std::slice::from_ref(slider), &[], time, HitEffect::Burst);
+    assert!(count(&waiting, 1100.) > count(&slider, 1700.));
+    let body = count(&slider, 2900.);
+    slider.end = 2900.;
+    let ended = [slider];
+    assert!(draw(&[], &ended, 3000., HitEffect::Burst) > empty && body > empty);
+    assert_eq!(draw(&[], &ended, 3141., HitEffect::Burst), empty);
 }

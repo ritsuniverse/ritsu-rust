@@ -186,6 +186,25 @@ impl App {
             })
     }
     pub(super) fn replay_score(&mut self, index: usize, audio: &mut Audio) -> Result<(), String> {
+        let recording = self.pick_score(index)?;
+        self.watch(audio, recording)
+    }
+    /// Its results, as when the play ended.
+    pub(super) fn show_score(&mut self, index: usize, audio: &mut Audio) -> Result<(), String> {
+        let recording = self.pick_score(index)?;
+        self.show_results(audio, recording)
+    }
+    /// The same, or its numbers when it has no replay.
+    pub(super) fn open_score(&mut self, index: usize, audio: &mut Audio) -> Result<(), String> {
+        let plays = &self.ui.command_book().plays;
+        if plays.get(index).is_some_and(|p| p.replay.is_some()) {
+            return self.show_score(index, audio);
+        }
+        self.ui.score_details(index);
+        Ok(())
+    }
+    /// Selects the beatmap of a play and gives its replay.
+    fn pick_score(&mut self, index: usize) -> Result<loading::Recording, String> {
         if self.screen != Screen::Select || self.loader.pending() || self.link.busy() {
             return Err("Return to song selection to watch this play".into());
         }
@@ -202,14 +221,11 @@ impl App {
             return Err("Map changed. Reopen its folder.".into());
         }
         self.selected = row;
-        self.watch(
-            audio,
-            loading::Recording::Attempt {
-                key: key.clone(),
-                config,
-                score: p.score,
-            },
-        )
+        Ok(loading::Recording::Attempt {
+            key: key.clone(),
+            config,
+            score: p.score,
+        })
     }
 
     fn record_profile_play(
@@ -453,6 +469,23 @@ mod tests {
         assert_eq!(app.playback, Some((0, first.score)));
         app.command(Action::Back, &mut audio).unwrap();
         assert_eq!(app.config.mods, HT);
+        // The results of a play come without watching it, and save nothing.
+        app.command(Action::ShowScore(0), &mut audio).unwrap();
+        assert!(app.screen == Screen::Results);
+        assert_eq!(Some(&app.game.stats), first.stats.as_ref());
+        assert_eq!(app.config.mods, HT);
+        assert!(app.error.is_none());
+        assert!(matches!(
+            app.recording(),
+            Some(loading::Recording::Attempt { score, .. }) if *score == first.score
+        ));
+        assert_eq!(fs::read(dir.join(HISTORY)).unwrap(), history);
+        assert_eq!(fs::read(app.lib.path(&first.map)).unwrap(), latest);
+        app.command(Action::Replay, &mut audio).unwrap();
+        assert!(app.screen == Screen::Playing);
+        assert_eq!(app.playback, Some((0, first.score)));
+        app.command(Action::Back, &mut audio).unwrap();
+        assert!(app.screen == Screen::Select);
         app.replay_score(1, &mut audio).unwrap();
         assert_eq!(app.chart.as_ref().unwrap().mods, 0);
         assert_eq!(app.playback, Some((0, second.score)));

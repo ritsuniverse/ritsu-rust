@@ -154,7 +154,27 @@ fn header(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
     };
     kit::tip(ui, &heart, u, tip);
 
-    let mut end = right;
+    // Above the button of the graph.
+    let word = tr("select.simulate");
+    let label = Label::new(1.6 * u, TEXT).bold();
+    let wide = label.measure(ui.ctx(), word).x + 6.2 * u;
+    let cell = Rect::from_min_size(
+        pos2(area.right() - 5.5 * u - wide, y - 1.7 * u),
+        vec2(wide, 3.4 * u),
+    );
+    let shape = Panel::new(CONTROL).rounded(0.6 * u).slanted();
+    let shown = leaning(cell);
+    let simulate = press(ui, Id::new("song-simulate"), &shape, shown);
+    Panel::new(CONTROL.lerp_to_gamma(HOVER, simulate.hover))
+        .rounded(0.6 * u)
+        .slanted()
+        .paint(p, Region::new(shown));
+    let icon = pos2(cell.left() + 2.3 * u, y);
+    drawing::CALCULATOR.paint(p, icon, 1.8 * u, PINK, 0.);
+    line(p, pos2(cell.left() + 3.9 * u, y), cell.right(), label, word);
+    simulate.ring(p, shape, shown, u);
+
+    let mut end = cell.left() - 1.4 * u;
     if (scene.rate - 1.).abs() > 0.005 {
         let label = Label::new(1.7 * u, TEXT).bold().tabular();
         let text = format!("{:.2}×", scene.rate);
@@ -192,6 +212,8 @@ fn header(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
     }
     if heart.clicked {
         Choice::Favourite
+    } else if simulate.clicked {
+        Choice::Simulate
     } else {
         Choice::None
     }
@@ -441,7 +463,8 @@ fn best(ui: &Ui, cell: Rect, scene: &Scene<'_>, tall: bool) -> Choice {
     let shown = leaning(cell);
     let mine = scene.mine();
     let found = stats::best(&mine, scene.look.best, scene.look.sort);
-    let open = found.as_ref().and_then(|(i, ..)| Choice::of(mine[*i]));
+    let score = found.as_ref().map(|(i, ..)| mine[*i]);
+    let open = score.and_then(Choice::of);
     let id = Id::new("song-best");
     let sense = if open.is_some() {
         egui::Sense::click()
@@ -496,8 +519,7 @@ fn best(ui: &Ui, cell: Rect, scene: &Scene<'_>, tall: bool) -> Choice {
     if let Some((i, ..)) = found {
         kit::tip(ui, &hit, u, &stats::sum_up(mine[i], scene.clock));
     }
-    match open {
-        Some(open) if hit.clicked => open,
-        _ => Choice::None,
-    }
+    score
+        .and_then(|score| Choice::asked(score, hit.clicked, hit.secondary))
+        .unwrap_or(Choice::None)
 }

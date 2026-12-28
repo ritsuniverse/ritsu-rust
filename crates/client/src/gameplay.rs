@@ -10,7 +10,7 @@ use crate::{
     theme::*,
 };
 use egui::{Align2, Color32, Context, Pos2, Rect, Stroke, Vec2, vec2};
-use ritsu_contracts::{GameplaySnapshot, Kind, Object, mods};
+use ritsu_contracts::{GameplaySnapshot, HitEffect, Judged, Kind, Object, mods};
 use ritsu_framework::render::Painter;
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
@@ -130,6 +130,7 @@ pub struct GameplayState {
     /// From -1 to 1 on each axis, against the cursor.
     sway: Vec2,
     sliders: slider::Cache,
+    held: after::Held,
     counters: hud::LegacyAnimation,
     hud_text: hud::HudText,
     editing: bool,
@@ -150,6 +151,7 @@ pub struct GameplayState {
     ripples: VecDeque<(f64, [f32; 2])>,
 }
 
+mod after;
 pub(crate) mod extras;
 mod masks;
 mod visibility;
@@ -232,6 +234,7 @@ impl GameplayState {
                 self.previous_first = Some(first.clone());
             }
         }
+        self.held.advance(view.tracking, view.time_ms);
         self.counters.advance(view);
         if view.show_cursor {
             let field_scale = game_field(screen, view.settings).width() / 512.;
@@ -477,6 +480,31 @@ impl GameplayState {
                     object,
                     view,
                     radius,
+                    self.held,
+                    &mut self.sliders,
+                );
+            }
+        }
+        // What is left of those already judged, in front as they come first.
+        // Bubbles take their place.
+        let instant = view.settings.hit_effect == HitEffect::Instant;
+        if !view.config.active("BU") && !instant {
+            for object in view.leaving.iter().rev() {
+                let falling_object = drop_object(object);
+                let painter = falling_object.as_ref().unwrap_or(painter);
+                // A circle stays where it was hit.
+                let moved = matches!(object.kind, Kind::Slider { .. })
+                    .then(|| visibility::transform(painter, view, field, object))
+                    .flatten();
+                let painter = moved.as_ref().unwrap_or(painter);
+                draw_object(
+                    painter,
+                    skin,
+                    field,
+                    object,
+                    view,
+                    radius,
+                    self.held,
                     &mut self.sliders,
                 );
             }
@@ -485,7 +513,8 @@ impl GameplayState {
         // Approach circles are proxied above all hit objects in the C# client.
         for object in view.objects.iter().rev() {
             if !matches!(object.kind, Kind::Spinner)
-                && object.start > view.time_ms
+                && object.marks.head.is_none()
+                && object.start + after::APPROACH > view.time_ms
                 && (!view.config.active("DP")
                     || view.config.value("DP", "show_approach_circles") > 0.)
                 && (object.start == view.first_hit_ms
@@ -506,10 +535,14 @@ impl GameplayState {
                         .min(view.preempt_ms)
                         .max(1.0))
                 .clamp(0.0, 1.0) as f32
-                    * 0.9;
+                    * 0.9
+                    * after::left(view.time_ms - object.start, after::APPROACH);
                 let approach =
                     ((object.start - view.time_ms) / view.preempt_ms.max(1.0)).clamp(0., 1.) as f32;
-                let center = point(field, object.pos[0], object.pos[1]);
+                let shake = object.marks.shaken;
+                let shake = shake.map_or(0., |at| after::shake(view.time_ms - at));
+                let center =
+                    point(field, object.pos[0], object.pos[1]) + vec2(shake * radius / 64., 0.);
                 let approach = if view.config.active("FR") {
                     let duration = view.preempt_ms + object.start - object.combo_start;
                     1. + (4. * duration / view.preempt_ms.max(1.) - 1.) as f32
@@ -560,41 +593,31 @@ impl GameplayState {
         }
 
         if view.settings.hit_lighting && skin.look.shows(Piece::Lighting) {
-            for &(position, result, when) in view.hits {
-                let ms = view.time_ms - when;
-                if result == 0 || !(0. ..280.).contains(&ms) {
+            for object in view.leaving.iter().chain(view.objects) {
+                let Some(head) = object.marks.head.filter(|head| head.result > 0) else {
                     continue;
-                }
-                let center = point(field, position[0], position[1]);
-                let strength = (1. - ms as f32 / 280.).powi(2);
-                let judged = skin.look.flat(Hue::of(result)).unwrap_or(WHITE);
-                if !skin.draw(
-                    painter,
-                    "lighting",
-                    center,
-                    scale * 0.75,
-                    alpha(judged, strength),
-                ) {
-                    radial_disk(
-                        painter,
-                        center,
-                        radius * 2.4,
-                        &[
-                            (0., alpha(judged, strength * 0.48)),
-                            (0.4, alpha(judged, strength * 0.16)),
-                            (1., Color32::TRANSPARENT),
-                        ],
-                    );
+                };
+                let Some((size, strength)) = after::lighting(view.time_ms - head.at) else {
+                    continue;
+                };
+                let center = point(field, object.pos[0], object.pos[1]);
+                let judged = skin.look.flat(Hue::of(head.result));
+                let colour = judged.unwrap_or_else(|| combo_colour(skin, object, view));
+                let [r, g, b, _] = alpha(colour, strength).to_array();
+                let light = Color32::from_rgb_additive(r, g, b);
+                if !skin.draw(painter, "lighting", center, radius / 64. * size, light)
+                    && skin.active
+                {
+                    let stops = [(0., light), (0.4, light.gamma_multiply(0.4))];
+                    let stops = [stops[0], stops[1], (1., Color32::TRANSPARENT)];
+                    radial_disk(painter, center, radius * 2. * size, &stops);
                 }
             }
         }
         if view.config.active("BU") {
             visibility::bubbles(painter, view, field, radius);
-        } else if view.settings.hit_animations {
+        } else {
             for &(position, result, when) in view.hits {
-                let center = point(field, position[0], position[1]);
-                let radius = radius * skin.look.size(Size::Circle);
-                judged_circle(painter, skin, center, radius, result, view.time_ms - when);
                 judgement(
                     painter,
                     skin,
@@ -957,42 +980,6 @@ fn combo_gradient<'a>(
     skin.combo_gradient(of_the_map, object.combo_index, view.time_ms)
 }
 
-/// The circle takes the colour of its judgement as it goes away.
-fn judged_circle(painter: &Painter, skin: &Skin, center: Pos2, radius: f32, result: u32, ms: f64) {
-    const GONE: f64 = 240.;
-    let hue = Hue::of(result);
-    let Some(color) = skin.look.flat(hue).filter(|_| result > 0) else {
-        return;
-    };
-    if !(0.0..GONE).contains(&ms) {
-        return;
-    }
-    let t = (ms / GONE) as f32;
-    let radius = radius * (1. + 0.35 * t);
-    let graded = skin.gradient(hue, 0.);
-    let tint = alpha(color, 1. - t);
-    if skin.draw_painted(
-        painter,
-        "hitcircle",
-        center,
-        radius / 64.,
-        tint,
-        0.,
-        true,
-        graded,
-    ) {
-        let light = alpha(WHITE, 1. - t);
-        skin.draw(painter, "hitcircleoverlay", center, radius / 64., light);
-    } else {
-        hit_circle(painter, center, radius, color, 1. - t, None);
-        if let Some((gradient, turn)) = graded {
-            painter.graded_ring(center, radius * 0.56, radius * 0.862, |at| {
-                gradient.color(at / 0.862, turn).gamma_multiply(1. - t)
-            });
-        }
-    }
-}
-
 fn combo_colour(skin: &Skin, object: &Object, view: &GameplaySnapshot<'_>) -> Color32 {
     if view.config.active("SY")
         && let Some([r, g, b]) = object.map_colour
@@ -1146,6 +1133,7 @@ fn chevron(painter: &Painter, center: Pos2, direction: Vec2, width: f32, color: 
     ));
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_object(
     painter: &Painter,
     skin: &Skin,
@@ -1153,6 +1141,7 @@ fn draw_object(
     object: &Object,
     view: &GameplaySnapshot<'_>,
     radius: f32,
+    held: after::Held,
     sliders: &mut slider::Cache,
 ) {
     let time = view.time_ms;
@@ -1171,9 +1160,35 @@ fn draw_object(
         return;
     }
     let color = combo_colour(skin, object, view);
-    let graded = combo_gradient(skin, object, view);
     let center = point(field, object.pos[0], object.pos[1]);
     let radius = radius * head_size(skin, object);
+    let kiai = after::kiai(view.beat, skin.active);
+    let circle = |marked: Option<Judged>| after::Circle {
+        judged: marked,
+        time,
+        effect: view.settings.hit_effect,
+        lit: view.settings.hit_lighting,
+        kiai,
+    };
+    let grey = after::grey(object.start - time);
+    let shake = object.marks.shaken.map_or(0., |at| after::shake(time - at));
+    let slides = matches!(object.kind, Kind::Slider { .. });
+    // A slider shakes with its head, which shakes on its own too.
+    let whole = if slides {
+        shake * field.width() / 512.
+    } else {
+        0.
+    };
+    let center = center + vec2(shake * radius / 64., 0.);
+    let moved = (grey < 1. || whole != 0.).then(|| {
+        let tint = [(grey * 255.).round() as u8; 3];
+        let origin = Pos2::new(whole, 0.);
+        painter.transformed_tinted(origin, vec2(1., 0.), vec2(0., 1.), 1., tint)
+    });
+    let painter = moved.as_ref().unwrap_or(painter);
+    let mut ball = None;
+    // The whole of a slider fades out once it ends.
+    let mut leaves = 1.;
 
     if let Kind::Slider {
         path,
@@ -1182,6 +1197,12 @@ fn draw_object(
     } = &object.kind
         && path.len() >= 2
     {
+        let ended = time - object.end;
+        leaves = after::left(ended, after::SLIDER);
+        if leaves == 0. {
+            return;
+        }
+        let head_hit = object.marks.head.is_some_and(|head| head.result > 0);
         let slider = sliders.project(field, object.start, path);
         let points = slider.points();
         let last = points.len() - 1;
@@ -1199,7 +1220,7 @@ fn draw_object(
         let index = phase * last as f64;
         let left = index.floor() as usize;
         let right = (left + 1).min(last);
-        let ball = points[left].lerp(points[right], index.fract() as f32);
+        let ball_at = points[left].lerp(points[right], index.fract() as f32);
         let direction = (points[right.max(1)] - points[left.min(last - 1)]).normalized()
             * if forward { 1.0 } else { -1.0 };
 
@@ -1219,15 +1240,22 @@ fn draw_object(
             let tip = points[i].lerp(points[(i + 1).min(last)], at.fract() as f32);
             slider::Cut::Through(i, tip)
         } else if retract {
-            slider::Cut::From(left, ball)
+            slider::Cut::From(left, ball_at)
         } else {
             slider::Cut::Full
         };
+        let opacity = opacity * leaves;
+        let full = [points[0], points[1], points[last - 1], points[last]];
         let body = if hidden {
             let duration = object.end - object.start + view.preempt_ms - fade;
             opacity * (1. - ((elapsed - fade) / duration.max(1.)).clamp(0., 1.) as f32).powi(2)
         } else {
             opacity
+        };
+        let body = if head_hit && view.settings.snake_out {
+            body * after::left(ended, after::BODY)
+        } else {
+            body
         };
         let style = if traceable {
             slider::Style::outline(radius, color)
@@ -1235,7 +1263,6 @@ fn draw_object(
             slider::Style::new(skin, radius, color)
         };
         let points = slider.draw(painter, style, cut, body);
-        let last = points.len() - 1;
         for tick in tick_positions {
             let opacity = body;
             let pos = point(field, tick[0], tick[1]);
@@ -1248,133 +1275,277 @@ fn draw_object(
             {
                 continue;
             }
-            let name = skin.frame("sliderscorepoint", time - object.start, "-");
-            if skin.draw(painter, &name, pos, radius / 64.0, alpha(color, opacity)) {
-                continue;
-            }
-            painter.circle_stroke(
+            slider_tick(
+                painter,
+                skin,
+                object,
+                time,
                 pos,
-                radius * 0.075,
-                Stroke::new(radius * 0.047, alpha(color, opacity)),
+                radius,
+                alpha(color, opacity),
             );
         }
 
+        let passed = object.marks.passed;
+        if let Some(passed) = passed.filter(|_| view.settings.hit_effect != HitEffect::Instant) {
+            let hit = passed.judged.result > 0;
+            let ms = time - passed.judged.at;
+            let pos = point(field, passed.pos[0], passed.pos[1]);
+            if passed.reversal {
+                let span = (object.end - object.start) / f64::from(*repeats);
+                if let Some((size, left)) = after::arrow(ms, span, hit) {
+                    let [first, second, before, end] = full;
+                    let back = if pos.distance_sq(end) < pos.distance_sq(first) {
+                        before - end
+                    } else {
+                        second - first
+                    };
+                    let size = radius * size;
+                    reverse_arrow(painter, skin, pos, back, size, color, opacity * left);
+                }
+            } else if let Some((size, left)) = after::tick(ms, hit) {
+                let tint = alpha(color, body * left);
+                slider_tick(painter, skin, object, time, pos, radius * size, tint);
+            }
+        }
+
         // Only the endpoint at the upcoming reversal displays a reverse arrow.
-        if reveal < 1. || last == 0 { /* The endpoint has not appeared yet. */
+        if reveal < 1. { /* The endpoint has not appeared yet. */
         } else if span + 1 < *repeats {
             let (endpoint, direction) = if forward {
-                (points[last], (points[last - 1] - points[last]).normalized())
+                (full[3], full[2] - full[3])
             } else {
-                (points[0], (points[1] - points[0]).normalized())
+                (full[0], full[1] - full[0])
             };
-            if !skin.draw_rotated(
-                painter,
-                "reversearrow",
-                endpoint,
-                radius / 64.0,
-                alpha(WHITE, opacity),
-                direction.angle(),
-                true,
-            ) {
-                painter.circle_filled(endpoint, radius * 0.48, alpha(shade(color, 0.25), opacity));
-                chevron(
-                    painter,
-                    endpoint,
-                    direction,
-                    radius * 0.84,
-                    alpha(WHITE, opacity),
-                );
-            }
+            let size = if skin.has("reversearrow") {
+                radius * after::pulse(elapsed)
+            } else {
+                radius
+            };
+            reverse_arrow(painter, skin, endpoint, direction, size, color, opacity);
         } else if !traceable {
-            let endpoint = if forward { points[last] } else { points[0] };
-            let opacity = head;
+            let endpoint = if forward { full[3] } else { full[0] };
+            let end = circle(object.marks.tail).look(skin.number_grows);
+            let opacity = head * leaves * end.opacity;
+            let tail_radius = radius * end.size;
+            let color = judged_colour(skin, object.marks.tail).unwrap_or(color);
             let base = skin.variant("sliderendcircle", object.combo_index);
-            if skin.draw(
+            if opacity == 0. {
+            } else if skin.draw(
                 painter,
                 base,
                 endpoint,
-                radius / 64.0,
+                tail_radius / 64.0,
                 alpha(color, opacity),
             ) {
                 skin.draw(
                     painter,
                     skin.variant("sliderendcircleoverlay", object.combo_index),
                     endpoint,
-                    radius / 64.0,
+                    tail_radius / 64.0,
                     alpha(WHITE, opacity),
+                );
+                let light = after::flash_colour(color);
+                skin_flash(
+                    painter,
+                    skin,
+                    base,
+                    endpoint,
+                    tail_radius,
+                    light,
+                    opacity * kiai,
                 );
             } else {
                 painter.circle_stroke(
                     endpoint,
-                    radius * 0.63,
-                    Stroke::new(radius * 0.045, alpha(color, opacity * 0.8)),
+                    tail_radius * 0.63,
+                    Stroke::new(tail_radius * 0.045, alpha(color, opacity * 0.8)),
                 );
             }
         }
         if time >= object.start {
-            let follow_name = skin.frame("sliderfollowcircle", time - object.start, "-");
-            if view.tracking && !skin.draw(painter, &follow_name, ball, radius / 64.0, WHITE) {
-                radial_disk(
-                    painter,
-                    ball,
-                    radius * 2.4,
-                    &[
-                        (0., alpha(color, 0.1)),
-                        (0.94, alpha(color, 0.19)),
-                        (0.95, alpha(color, 0.81)),
-                        (1., alpha(color, 0.81)),
-                    ],
-                );
-            }
-            let name = skin.frame("sliderb", (time - object.start).max(0.), "");
-            if skin.has(&name) {
-                let ball_scale = radius / 64.0;
-                skin.draw(
-                    painter,
-                    "sliderb-nd",
-                    ball,
-                    ball_scale,
-                    Color32::from_gray(5),
-                );
-                let own = skin.look.flat(Hue::Ball);
-                let tint = own.unwrap_or(if skin.slider_ball_tint {
-                    color
-                } else {
-                    skin.slider_ball_colour.unwrap_or(WHITE)
-                });
-                let paint = if own.is_some() {
-                    skin.gradient(Hue::Ball, time)
-                } else {
-                    graded.filter(|_| skin.slider_ball_tint)
-                };
-                skin.draw_painted(
-                    painter,
-                    &name,
-                    ball,
-                    ball_scale,
-                    tint,
-                    direction.angle(),
-                    true,
-                    paint,
-                );
-                skin.draw(painter, "sliderb-spec", ball, ball_scale, WHITE);
-                return;
-            }
+            ball = Some((ball_at, direction, ended));
+        }
+    }
+    if leaves > 0. {
+        draw_head(
+            painter,
+            skin,
+            object,
+            view,
+            center,
+            radius,
+            head * leaves,
+            circle(object.marks.head),
+        );
+    }
+    if let Some((at, direction, ended)) = ball {
+        slider_ball(
+            painter, skin, object, view, radius, at, direction, ended, held,
+        );
+    }
+}
+
+fn judged_colour(skin: &Skin, judged: Option<Judged>) -> Option<Color32> {
+    skin.look.flat(Hue::of(judged?.result))
+}
+
+fn slider_tick(
+    painter: &Painter,
+    skin: &Skin,
+    object: &Object,
+    time: f64,
+    pos: Pos2,
+    radius: f32,
+    tint: Color32,
+) {
+    let name = skin.frame("sliderscorepoint", time - object.start, "-");
+    if !skin.draw(painter, &name, pos, radius / 64.0, tint) {
+        painter.circle_stroke(pos, radius * 0.075, Stroke::new(radius * 0.047, tint));
+    }
+}
+
+fn reverse_arrow(
+    painter: &Painter,
+    skin: &Skin,
+    at: Pos2,
+    direction: Vec2,
+    radius: f32,
+    color: Color32,
+    opacity: f32,
+) {
+    let direction = direction.normalized();
+    let light = alpha(WHITE, opacity);
+    let turn = direction.angle();
+    if !skin.draw_rotated(
+        painter,
+        "reversearrow",
+        at,
+        radius / 64.0,
+        light,
+        turn,
+        true,
+    ) {
+        painter.circle_filled(at, radius * 0.48, alpha(shade(color, 0.25), opacity));
+        chevron(painter, at, direction, radius * 0.84, light);
+    }
+}
+
+/// The ball of a slider and the circle that follows it.
+#[allow(clippy::too_many_arguments)]
+fn slider_ball(
+    painter: &Painter,
+    skin: &Skin,
+    object: &Object,
+    view: &GameplaySnapshot<'_>,
+    radius: f32,
+    ball: Pos2,
+    direction: Vec2,
+    ended: f64,
+    held: after::Held,
+) {
+    let time = view.time_ms;
+    let color = combo_colour(skin, object, view);
+    let graded = combo_gradient(skin, object, view);
+    let follow_name = skin.frame("sliderfollowcircle", time - object.start, "-");
+    let skinned = skin.has(&follow_name);
+    if let Some((size, left)) = held.follow(object, time, skinned) {
+        let left = left * after::left(ended, after::SLIDER);
+        let light = alpha(WHITE, left);
+        if !skin.draw(painter, &follow_name, ball, radius / 64.0 * size, light) {
             radial_disk(
                 painter,
                 ball,
-                radius * 0.862,
+                radius * 2.4 * size,
                 &[
-                    (0., shade(color, 0.68)),
-                    (0.80, color),
-                    (0.81, WHITE),
-                    (1., WHITE),
+                    (0., alpha(color, 0.1 * left)),
+                    (0.94, alpha(color, 0.19 * left)),
+                    (0.95, alpha(color, 0.81 * left)),
+                    (1., alpha(color, 0.81 * left)),
                 ],
             );
-            chevron(painter, ball, direction, radius * 0.75, WHITE);
-            return;
         }
     }
+    let name = skin.frame("sliderb", (time - object.start).max(0.), "");
+    if skin.has(&name) {
+        // LegacySliderBall leaves at once.
+        if ended > 0. {
+            return;
+        }
+        let ball_scale = radius / 64.0;
+        skin.draw(
+            painter,
+            "sliderb-nd",
+            ball,
+            ball_scale,
+            Color32::from_gray(5),
+        );
+        let own = skin.look.flat(Hue::Ball);
+        let tint = own.unwrap_or(if skin.slider_ball_tint {
+            color
+        } else {
+            skin.slider_ball_colour.unwrap_or(WHITE)
+        });
+        let paint = if own.is_some() {
+            skin.gradient(Hue::Ball, time)
+        } else {
+            graded.filter(|_| skin.slider_ball_tint)
+        };
+        skin.draw_painted(
+            painter,
+            &name,
+            ball,
+            ball_scale,
+            tint,
+            direction.angle(),
+            true,
+            paint,
+        );
+        skin.draw(painter, "sliderb-spec", ball, ball_scale, WHITE);
+        return;
+    }
+    let left = after::left(ended, after::BALL);
+    if left == 0. {
+        return;
+    }
+    radial_disk(
+        painter,
+        ball,
+        radius * 0.862,
+        &[
+            (0., alpha(shade(color, 0.68), left)),
+            (0.80, alpha(color, left)),
+            (0.81, alpha(WHITE, left)),
+            (1., alpha(WHITE, left)),
+        ],
+    );
+    chevron(painter, ball, direction, radius * 0.75, alpha(WHITE, left));
+}
+
+/// A circle or the head of a slider, also once it is judged.
+#[allow(clippy::too_many_arguments)]
+fn draw_head(
+    painter: &Painter,
+    skin: &Skin,
+    object: &Object,
+    view: &GameplaySnapshot<'_>,
+    center: Pos2,
+    radius: f32,
+    head: f32,
+    circle: after::Circle,
+) {
+    let time = view.time_ms;
+    let hidden =
+        view.mods & mods::HD != 0 && view.config.value("HD", "only_fade_approach_circles") == 0.;
+    let traceable = object.start != view.first_hit_ms && view.config.active("TC");
+    let judged = judged_colour(skin, object.marks.head);
+    let color = judged.unwrap_or_else(|| combo_colour(skin, object, view));
+    let graded = match object.marks.head.filter(|_| judged.is_some()) {
+        Some(head) => skin.gradient(Hue::of(head.result), 0.),
+        None => combo_gradient(skin, object, view),
+    };
+    // The overlay and the number are white until then.
+    let light = judged.unwrap_or(WHITE);
     let arrow_painter = painter;
     let upright = ritsu_contracts::visual_mods::Roll::at(view.config, time).map(|roll| {
         let x = Vec2::angled(-roll.angle);
@@ -1382,12 +1553,14 @@ fn draw_object(
         painter.transformed(center - x * center.x - y * center.y, x, y)
     });
     let painter = upright.as_ref().unwrap_or(painter);
+    // What the judgement stopped.
+    let until = object.marks.head.map_or(time, |head| head.at);
     let opacity = if !hidden
-        && time > object.start
+        && until > object.start
         && view.config.active("CL")
         && view.config.value("CL", "fade_hit_circle_early") > 0.
     {
-        head * masks::classic_fade(time - object.start, view.windows)
+        head * masks::classic_fade(until - object.start, view.windows)
     } else {
         head
     };
@@ -1397,6 +1570,7 @@ fn draw_object(
     if traceable || opacity == 0. {
         return;
     }
+    let look = circle.look(skin.number_grows);
     let base = if matches!(object.kind, Kind::Slider { .. })
         && skin.has(skin.variant("sliderstartcircle", object.combo_index))
     {
@@ -1405,16 +1579,23 @@ fn draw_object(
         "hitcircle"
     };
     let primary = skin.variant(base, object.combo_index);
-    if skin.draw_painted(
-        painter,
-        primary,
-        center,
-        radius / 64.0,
-        alpha(color, opacity),
-        0.,
-        true,
-        graded,
-    ) {
+    if skin.has(primary) {
+        let number = opacity * look.number_opacity;
+        let number_radius = radius * look.number_size;
+        let (radius, opacity) = (radius * look.size, opacity * look.opacity);
+        let tint = alpha(color, opacity);
+        if opacity > 0. {
+            skin.draw_painted(
+                painter,
+                primary,
+                center,
+                radius / 64.0,
+                tint,
+                0.,
+                true,
+                graded,
+            );
+        }
         let overlay = skin.variant(
             if base == "hitcircle" {
                 "hitcircleoverlay"
@@ -1423,50 +1604,95 @@ fn draw_object(
             },
             object.combo_index,
         );
+        let draw_overlay = || {
+            if opacity > 0. {
+                skin.draw(
+                    painter,
+                    overlay,
+                    center,
+                    radius / 64.0,
+                    alpha(light, opacity),
+                );
+            }
+        };
         if !skin.overlay_above_number {
-            skin.draw(
-                painter,
-                overlay,
-                center,
-                radius / 64.0,
-                alpha(WHITE, opacity),
-            );
+            draw_overlay();
         }
         if object.flick.is_none()
             && view.settings.numbers
-            && !skin.digits(painter, object.number, center, radius / 64.0 * 0.8, opacity)
+            && number > 0.
+            && !skin.digits(
+                painter,
+                object.number,
+                center,
+                number_radius / 64.0 * 0.8,
+                number,
+            )
         {
             text(
                 painter,
                 center,
                 Align2::CENTER_CENTER,
                 object.number,
-                radius * 0.84,
-                alpha(WHITE, opacity),
+                number_radius * 0.84,
+                alpha(light, number),
             );
         }
         if skin.overlay_above_number {
-            skin.draw(
-                painter,
-                overlay,
-                center,
-                radius / 64.0,
-                alpha(WHITE, opacity),
-            );
+            draw_overlay();
         }
+        let light = after::flash_colour(color);
+        skin_flash(
+            painter,
+            skin,
+            primary,
+            center,
+            radius,
+            light,
+            opacity * circle.kiai,
+        );
     } else {
+        let numbered =
+            object.flick.is_none() && view.settings.numbers && skin.look.shows(Piece::Numbers);
+        let number = numbered.then_some(object.number);
+        if circle.judged.is_some_and(|judged| judged.result > 0) {
+            circle.burst(painter, center, radius, color, opacity, number);
+            return;
+        }
+        let opacity = opacity * look.opacity;
+        if opacity == 0. {
+            return;
+        }
         hit_circle(painter, center, radius, color, opacity, None);
         if let Some((gradient, turn)) = graded {
             painter.graded_ring(center, radius * 0.56, radius * 0.862, |at| {
                 gradient.color(at / 0.862, turn).gamma_multiply(opacity)
             });
         }
-        if object.flick.is_none() && view.settings.numbers && skin.look.shows(Piece::Numbers) {
-            circle_number(painter, center, radius, object.number, opacity);
+        after::flash_disk(painter, center, radius, color, opacity * circle.kiai);
+        if let Some(number) = number {
+            circle_number(painter, center, radius, number, opacity);
         }
     }
     if let Some(flick) = object.flick {
         flick_arrow(arrow_painter, center, flick, radius, opacity, time);
+    }
+}
+
+/// The image of a circle again, as a light over it.
+fn skin_flash(
+    painter: &Painter,
+    skin: &Skin,
+    name: &str,
+    center: Pos2,
+    radius: f32,
+    color: Color32,
+    amount: f32,
+) {
+    if amount > 0. {
+        let [r, g, b, _] = alpha(color, amount).to_array();
+        let light = Color32::from_rgb_additive(r, g, b);
+        skin.draw(painter, name, center, radius / 64., light);
     }
 }
 
@@ -1828,20 +2054,34 @@ fn judgement(
     result: u32,
     elapsed: f64,
 ) {
+    let base = match result {
+        300 => "hit300",
+        100 => "hit100",
+        50 => "hit50",
+        _ => "hit0",
+    };
+    let name = skin.frame(base, elapsed, "-");
+    if skin.has(&name) {
+        let still = skin.animated(base);
+        let seed = center.x + center.y;
+        if let Some(look) = after::judgement(elapsed, result > 0, still, !skin.number_grows, seed) {
+            let unit = radius / 64.;
+            skin.draw_rotated(
+                painter,
+                &name,
+                center + vec2(0., look.drop * unit),
+                unit * look.size,
+                alpha(WHITE, look.opacity),
+                look.turn,
+                true,
+            );
+        }
+        return;
+    }
     if !(0.0..800.0).contains(&elapsed) {
         return;
     }
     let t = (elapsed / 800.0) as f32;
-    let name = skin.frame(&format!("hit{result}"), elapsed, "-");
-    if skin.draw(
-        painter,
-        &name,
-        center,
-        scale * 0.75 * (1.0 + 0.12 * t),
-        alpha(WHITE, 1.0 - t),
-    ) {
-        return;
-    }
     let color = match result {
         300 => Color32::from_rgb(102, 204, 255),
         100 => Color32::from_rgb(136, 179, 0),

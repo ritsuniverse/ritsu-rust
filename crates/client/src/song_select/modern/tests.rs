@@ -310,7 +310,17 @@ fn the_ranking_follows_its_choices() {
     p.click(("song-score", 0));
     assert_eq!(p.client.scores.open, None);
     p.click(("song-score", 1));
+    assert_eq!(p.client.scores.open, Some(0), "no replay, only its numbers");
+    p.client.close_score_details();
+    p.client.settings.host.local.book.plays[0].replay = Some("x".into());
+    p.frame(vec![]);
+    assert!(matches!(p.click(("song-score", 1)), Action::ShowScore(0)));
+    assert_eq!(p.client.scores.open, None);
+    // A right click shows them in short, and no other menu.
+    let at = p.rect(("song-score", 1)).center();
+    p.click_at(at, PointerButton::Secondary);
     assert_eq!(p.client.scores.open, Some(0));
+    assert!(!Menu::is_open(&p.ctx));
 }
 
 #[test]
@@ -327,9 +337,15 @@ fn details_show_the_beatmap_and_search_a_tag() {
     ] {
         assert!(p.says(text), "{text}");
     }
-    assert!(matches!(p.click("song-simulate"), Action::Simulate));
     p.click(("song-tag", 0));
     assert_eq!(p.client.search, "stream");
+}
+
+#[test]
+fn the_calculator_opens_from_the_beatmap() {
+    let mut p = Player::new();
+    p.frame(vec![]);
+    assert!(matches!(p.click("song-simulate"), Action::Simulate));
 }
 
 #[test]
@@ -387,6 +403,14 @@ fn every_option_leads_somewhere() {
     };
     assert!(matches!(choose("Simulate score"), Action::Simulate));
     assert!(matches!(choose("Edit beatmap"), Action::BeatmapEditor));
+    assert!(matches!(
+        choose("View on osu!"),
+        Action::Catalogue(ritsu_contracts::catalogue::Request::Page)
+    ));
+    assert!(matches!(
+        choose("Look for similar · BoBERT"),
+        Action::Catalogue(ritsu_contracts::catalogue::Request::Similar)
+    ));
     assert!(matches!(
         choose("Hide this difficulty"),
         Action::HideDifficulty

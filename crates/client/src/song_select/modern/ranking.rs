@@ -195,19 +195,17 @@ pub(super) fn show(ui: &mut Ui, area: Rect, scene: &Scene<'_>) -> Choice {
             pos2(area.left(), top),
             pos2(area.right() - u, top + ROW * u),
         );
-        let open = Choice::of(score);
         let entry = Entry {
             id: Id::new(("song-score", i)),
             place: i + 1,
             score,
             sort: look.sort,
             clock: scene.clock,
-            open: open.is_some(),
+            open: Choice::of(score).is_some(),
             here: false,
         };
-        if entry.show(&child, row, u)
-            && let Some(next) = open
-        {
+        let (clicked, secondary) = entry.show(&child, row, u);
+        if let Some(next) = Choice::asked(score, clicked, secondary) {
             choice = next;
         }
     }
@@ -229,12 +227,13 @@ pub(crate) struct Entry<'a> {
 }
 
 impl Entry<'_> {
-    pub fn show(&self, ui: &Ui, row: Rect, u: f32) -> bool {
+    /// Whether it was clicked, and with the right button.
+    pub fn show(&self, ui: &Ui, row: Rect, u: f32) -> (bool, bool) {
         entry(ui, row, u, self)
     }
 }
 
-fn entry(ui: &Ui, row: Rect, u: f32, of: &Entry<'_>) -> bool {
+fn entry(ui: &Ui, row: Rect, u: f32, of: &Entry<'_>) -> (bool, bool) {
     let p = ui.painter();
     let score = of.score;
     let shown = slanted(row);
@@ -336,5 +335,5 @@ fn entry(ui: &Ui, row: Rect, u: f32, of: &Entry<'_>) -> bool {
         let label = small.ink(ink(name, SECONDARY));
         x = line(p, pos2(x, y + 1.05 * u), right, label, &text) + 1. * u;
     }
-    of.open && hit.clicked
+    (of.open && hit.clicked, of.open && hit.secondary)
 }

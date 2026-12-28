@@ -513,3 +513,32 @@ fn check_progress_anchor(skin: &Skin) {
         }
     }
 }
+
+#[test]
+fn the_keys_always_show_in_a_replay_and_otherwise_follow_the_setting() {
+    let ctx = Context::default();
+    render::set_renderer(&ctx, Some(Arc::new(Recorder::default())));
+    let stats = Stats::default();
+    for skinned in [false, true] {
+        let mut game = Gameplay::default();
+        game.skin.active = skinned;
+        let shown = |show_keys, replay| {
+            let settings = Settings {
+                show_keys,
+                ..Default::default()
+            };
+            let mut view = snapshot(&settings, &stats, &[], 600.);
+            view.replay = replay;
+            let mut state = GameplayState::default();
+            state.set_editing(true);
+            let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280., 720.));
+            let _ = ctx.run(Default::default(), |ctx| {
+                game.draw_view(ctx, &mut state, screen, &view)
+            });
+            let keys = state.hud_items().iter().find(|i| i.kind == Keys).unwrap();
+            keys.edit.visible
+        };
+        assert!(shown(true, false) && shown(false, true) && !shown(false, false));
+    }
+    assert!(Settings::default().show_keys);
+}

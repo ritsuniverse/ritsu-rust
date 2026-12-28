@@ -25,6 +25,7 @@ use crate::{
     *,
 };
 use egui::{Id, Modifiers, Pos2, TextureHandle, UiBuilder, Vec2, pos2};
+use ritsu_contracts::ReplayUse;
 use ritsu_contracts::{
     LocalAction,
     interface::{InterfaceSettings, Slot},
@@ -193,8 +194,10 @@ impl Facts<'_> {
 enum Do {
     Ask(Ask),
     Look(Look),
-    /// The details of a play.
+    /// The results of a play.
     Open(usize),
+    /// The same, in short.
+    Preview(usize),
     /// A beatmap in Song Select.
     Show(usize),
     Switch(String),
@@ -503,22 +506,24 @@ impl Client {
         match ask {
             Do::Ask(ask) => *action = Action::Page(ask),
             Do::Look(look) => *action = Action::ProfileLook(look),
-            Do::Open(play) => match self.native_replay(play) {
-                Some(watch) => *action = watch,
-                None => self.score_details(play),
-            },
+            Do::Open(play) => {
+                *action = if self.page.report.mode == Ruleset::Osu {
+                    self.open_score(play)
+                } else {
+                    let file = self.native_replay(play, ReplayUse::Results);
+                    file.unwrap_or(Action::None)
+                };
+            }
+            Do::Preview(play) => self.score_details(play),
             Do::Watch(play) => {
                 *action = self
-                    .native_replay(play)
+                    .native_replay(play, ReplayUse::Watch)
                     .unwrap_or(Action::ReplayScore(play));
             }
             Do::Export(play) => {
-                *action = match self.native_replay(play) {
-                    Some(Action::NativeReplay(mode, map, file, _)) => {
-                        Action::NativeReplay(mode, map, file, true)
-                    }
-                    _ => Action::ExportReplay(Some(play)),
-                };
+                *action = self
+                    .native_replay(play, ReplayUse::Export)
+                    .unwrap_or(Action::ExportReplay(Some(play)));
             }
             Do::Show(row) => {
                 self.close_profile();
@@ -538,7 +543,7 @@ impl Client {
         }
     }
     /// A play of the other modes is a file, not a line of the book.
-    fn native_replay(&self, play: usize) -> Option<Action> {
+    fn native_replay(&self, play: usize, what: ReplayUse) -> Option<Action> {
         let report = &self.page.report;
         if report.mode == Ruleset::Osu {
             return None;
@@ -549,7 +554,7 @@ impl Client {
             report.mode,
             entry.map.clone(),
             file,
-            false,
+            what,
         ))
     }
 }

@@ -11,6 +11,7 @@ use crate::presentation::{lazer, stable as classic};
 use crate::select_skin::Part;
 use controls::Icon;
 pub(crate) use geometry::{frames, narrow, placed, unit};
+use ritsu_contracts::ReplayUse;
 use ritsu_contracts::interface::{Preset, Slot};
 use ritsu_contracts::song_select::{Look, Score, ScoreSort};
 use ritsu_framework::ui::{
@@ -1272,9 +1273,9 @@ impl Client {
                 vec2(list.width() - 8. * u, row.height()),
             );
             let name = child.id().with(i);
-            if self.score_row(&child, &kind, name, area, u, i + 1, score) {
-                asked = modern::Choice::of(score);
-            }
+            asked = self
+                .score_row(&child, &kind, name, area, u, i + 1, score)
+                .or(asked);
         }
         scroll.save(ui, id);
         if foot > 0. {
@@ -1283,16 +1284,17 @@ impl Client {
                 let place = scores.iter().position(|s| std::ptr::eq(*s, best));
                 let name = ui.id().with("personal");
                 let place = place.map_or(0, |i| i + 1);
-                if self.score_row(ui, &kind, name, area, u, place, best) {
-                    asked = modern::Choice::of(best);
-                }
+                asked = self
+                    .score_row(ui, &kind, name, area, u, place, best)
+                    .or(asked);
             }
         }
         match asked {
-            Some(modern::Choice::Score(index)) => self.score_details(index),
+            Some(modern::Choice::Score(index)) => *action = self.open_score(index),
+            Some(modern::Choice::Preview(index)) => self.score_details(index),
             Some(modern::Choice::Replay(file)) => {
                 let (mode, id) = (self.mode.ruleset, self.score_key().to_owned());
-                *action = Action::NativeReplay(mode, id, file, false);
+                *action = Action::NativeReplay(mode, id, file, ReplayUse::Results);
             }
             _ => {}
         }
@@ -1309,7 +1311,7 @@ impl Client {
         u: f32,
         place: usize,
         score: &Score,
-    ) -> bool {
+    ) -> Option<modern::Choice> {
         let open = modern::Choice::of(score).is_some();
         let sense = if open { Sense::click() } else { Sense::hover() };
         let hit = ui.interact(area.intersect(ui.clip_rect()), id, sense);
@@ -1346,8 +1348,9 @@ impl Client {
             let from = badge.left_center();
             crate::map_panel::grade_pill(p, from, size, score.grade);
         }
-        open && hit
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .clicked()
+        if open {
+            hit.clone().on_hover_cursor(egui::CursorIcon::PointingHand);
+        }
+        modern::Choice::asked(score, hit.clicked(), hit.secondary_clicked())
     }
 }

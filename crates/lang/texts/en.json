@@ -326,6 +326,7 @@
     "not_here": "This beatmap is not in the library.",
     "show": "Show in Song Select",
     "open_play": "View results",
+    "preview": "Quick view",
     "watch": "Watch replay",
     "export": "Export replay",
     "count_play": "Count this play",
@@ -1263,6 +1264,7 @@
     "favourite": "Add to favourites",
     "unfavourite": "Remove from favourites",
     "edit_beatmap": "Edit beatmap",
+    "osu_page": "View on osu!",
     "hide": "Hide this difficulty",
     "keys_replays": "Keys & replays",
     "watch": "Watch the replay",
@@ -2082,7 +2084,12 @@
       "name": "Snaking out sliders"
     },
     "animations": {
-      "name": "Hit animations"
+      "name": "Circle when hit",
+      "words": "hit animations",
+      "note": "Classic is a short fade. With Burst, the circle grows as it fades.",
+      "classic": "Classic",
+      "burst": "Burst",
+      "instant": "Instant"
     },
     "trail": {
       "name": "Cursor trail"

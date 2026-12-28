@@ -195,26 +195,6 @@ pub fn drawn_batches() -> u64 {
     wgpu::drawn_batches()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn only_adjacent_textures_batch_and_indices_rebase() {
-        let mut f = Frame::default();
-        for id in [1, 1, 2, 1] {
-            f.quad(TextureId::Managed(id), [[0.; 2]; 4], [[0.; 2]; 4], [255; 4]);
-        }
-        assert_eq!(
-            f.batches
-                .iter()
-                .map(|b| b.indices.clone())
-                .collect::<Vec<_>>(),
-            [0..12, 12..18, 18..24]
-        );
-        assert_eq!(&f.indices[18..], &[12, 13, 14, 12, 14, 15]);
-    }
-}
-
 /// Update a rectangular portion of a managed texture with a round-ended stroke.
 /// Other backends and oversized patches fall back to the caller's CPU rasterizer.
 pub fn stroke_patch(
@@ -242,4 +222,24 @@ pub fn stroke_texture(ctx: &egui::Context, image: egui::ColorImage) -> egui::Tex
     #[cfg(all(windows, target_env = "msvc"))]
     crate::dx11::mark_stroke(texture.id());
     texture
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_adjacent_textures_batch_and_indices_rebase() {
+        let mut f = Frame::default();
+        for id in [1, 1, 2, 1] {
+            f.quad(TextureId::Managed(id), [[0.; 2]; 4], [[0.; 2]; 4], [255; 4]);
+        }
+        assert_eq!(
+            f.batches
+                .iter()
+                .map(|b| b.indices.clone())
+                .collect::<Vec<_>>(),
+            [0..12, 12..18, 18..24]
+        );
+        assert_eq!(&f.indices[18..], &[12, 13, 14, 12, 14, 15]);
+    }
 }
