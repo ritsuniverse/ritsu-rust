@@ -447,7 +447,7 @@ impl Playback {
                     || pointer.hover_pos().is_some_and(|p| panel.contains(p))
                     || i.events
                         .iter()
-                        .any(|e| matches!(e, egui::Event::Key { pressed: true, .. })),
+                        .any(|e| matches!(e, egui::Event::Key { key, pressed: true, .. } if !ritsu_framework::keyboard::modifier(*key))),
             )
         });
         // Reset on entry so a new replay never inherits hidden controls.

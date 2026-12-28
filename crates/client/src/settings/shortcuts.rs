@@ -151,8 +151,36 @@ impl Chord {
                 s.push_str(prefix);
             }
         }
-        s.push_str(self.0.name());
+        match keyboard::spare_name(self.0).and(keyboard::fallback(self.0)) {
+            Some(code) => s.push_str(&keyboard::label(code)),
+            None => s.push_str(self.0.name()),
+        }
         s
+    }
+    /// The same on every keyboard and in every language.
+    fn saved(self) -> String {
+        match keyboard::spare_name(self.0) {
+            Some(name) => {
+                Self(Key::A, self.1)
+                    .label()
+                    .trim_end_matches('A')
+                    .to_owned()
+                    + name
+            }
+            None => self.label(),
+        }
+    }
+    /// What is held with it. A key such as Shift does not go with itself.
+    fn with(self, i: &InputState) -> u8 {
+        let own = match keyboard::spare_name(self.0) {
+            Some("LeftCtrl" | "RightCtrl") => 1,
+            Some("LeftShift" | "RightShift") => 2,
+            Some("LeftAlt") => 4,
+            // AltGr holds Ctrl too.
+            Some("RightAlt") => 5,
+            _ => 0,
+        };
+        flags(i.modifiers) & !own
     }
     fn parse(value: &str) -> Option<Self> {
         let mut s = value;
@@ -163,16 +191,19 @@ impl Chord {
                 s = rest;
             }
         }
-        Some(Self(Key::from_name(s)?, bits))
+        Some(Self(
+            keyboard::spare_named(s).or_else(|| Key::from_name(s))?,
+            bits,
+        ))
     }
     pub fn pressed(self, i: &InputState) -> bool {
-        flags(i.modifiers) == self.1 && i.key_pressed(self.0)
+        self.with(i) == self.1 && i.key_pressed(self.0)
     }
     pub fn held(self, i: &InputState) -> bool {
-        flags(i.modifiers) == self.1 && i.key_down(self.0)
+        self.with(i) == self.1 && i.key_down(self.0)
     }
     pub fn once(self, i: &InputState) -> bool {
-        flags(i.modifiers) == self.1
+        self.with(i) == self.1
             && i.events
                 .iter()
                 .any(|e| matches!(e,Event::Key{key,pressed:true,repeat:false,..} if *key==self.0))
@@ -314,10 +345,15 @@ fn check(s: &Settings, cmd: Command, chord: Chord) -> Result<(), Clash> {
     {
         return Err(Clash::Never("set.keys.for_back"));
     }
-    if cmd.spec().3 == 128 && chord.1 & 2 != 0 {
+    let shift = chord.1 & 2 != 0
+        || matches!(
+            keyboard::spare_name(chord.0),
+            Some("LeftShift" | "RightShift")
+        );
+    if cmd.spec().3 == 128 && shift {
         return Err(Clash::Never("set.keys.for_speed"));
     }
-    if cmd.nudges() && chord.1 & 2 != 0 {
+    if cmd.nudges() && shift {
         return Err(Clash::Never("set.keys.for_steps"));
     }
     if cmd.spec().3 & 8 != 0 && keyboard::fallback(chord.0).is_some_and(|k| s.keys.contains(&k)) {
@@ -360,7 +396,7 @@ fn put(s: &mut Settings, cmd: Command, chord: Chord) {
     if chord == cmd.default_for(s) {
         s.shortcuts.remove(cmd.spec().0);
     } else {
-        s.shortcuts.insert(cmd.spec().0.into(), chord.label());
+        s.shortcuts.insert(cmd.spec().0.into(), chord.saved());
     }
 }
 pub(super) fn bind(s: &mut Settings, cmd: Command, chord: Chord) -> Result<(), Clash> {
@@ -403,6 +439,52 @@ mod tests {
             assert_eq!(Chord::parse(&chord.label()), Some(chord));
             assert_eq!(check(&s, cmd, chord), Ok(()), "{cmd:?}");
         }
+    }
+    #[test]
+    fn a_key_such_as_shift_can_be_a_shortcut_of_its_own() {
+        let mut s = Settings::default();
+        let keys = ["LeftShift", "RightAlt", "CapsLock", "Oem102", "PrintScreen"];
+        for name in keys {
+            let key = keyboard::spare_named(name).unwrap();
+            for bits in [0, 1] {
+                let chord = Chord(key, bits);
+                bind(&mut s, Command::Retry, chord).unwrap();
+                assert!(s.shortcuts["Retry"].ends_with(name));
+                assert_eq!(Command::Retry.binding(&s), chord, "{name}");
+                validate(&s).unwrap();
+            }
+        }
+        let shift = Chord(keyboard::spare_named("LeftShift").unwrap(), 0);
+        assert_eq!(shift.label(), "Left Shift");
+        // Held, it counts as its own modifier for egui.
+        let modifiers = Modifiers::SHIFT;
+        let events = vec![Event::Key {
+            key: shift.0,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }];
+        let ctx = Context::default();
+        let input = egui::RawInput {
+            events,
+            modifiers,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            assert!(ctx.input(|i| shift.once(i) && shift.held(i)));
+            assert!(ctx.input_mut(|i| i.consume_key(i.modifiers, shift.0)));
+        });
+        // In a replay it is the speed, and it cannot also be a hit.
+        assert_eq!(
+            check(&s, Command::Hud, shift),
+            Err(Clash::Never("set.keys.for_speed"))
+        );
+        s.keys = [160, 88];
+        assert_eq!(
+            check(&s, Command::Retry, shift),
+            Err(Clash::Never("set.keys.for_hits"))
+        );
     }
     #[test]
     fn keys_chosen_before_the_new_menu_commands_keep_working() {

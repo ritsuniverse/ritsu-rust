@@ -566,6 +566,51 @@ fn a_key_is_changed_with_a_click_then_a_press() {
 }
 
 #[test]
+fn shift_can_be_a_key_of_the_game_and_a_shortcut() {
+    use ritsu_framework::keyboard::spare_named;
+    let mut p = Player::new();
+    p.go("keys");
+    p.click(Id::new("set-configure"));
+    p.rest();
+    let (shift, ctrl) = (spare_named("LeftShift"), spare_named("LeftCtrl"));
+    let (shift, ctrl) = (shift.unwrap(), ctrl.unwrap());
+    let id = |name: &str| Id::new(("set-key", name.to_owned()));
+    let retry = |p: &Player| shortcuts::Command::Retry.binding(&p.current).label();
+    p.panel.host.keys.search("retry");
+    p.rest();
+    p.click(id("Command(Retry)"));
+    p.press_with(shift, Modifiers::SHIFT);
+    p.rest();
+    assert_eq!(retry(&p), "Left Shift");
+    // Held before a letter, it only goes with it.
+    p.click(id("Command(Retry)"));
+    let event = |key, pressed, modifiers| Event::Key {
+        key,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers,
+    };
+    p.frame(vec![event(ctrl, true, Modifiers::CTRL)]);
+    assert!(p.panel.host.keys.waits());
+    p.frame(vec![event(Key::U, true, Modifiers::CTRL)]);
+    p.frame(vec![event(ctrl, false, Modifiers::NONE)]);
+    p.rest();
+    assert_eq!(retry(&p), "Ctrl+U");
+    p.panel.host.keys.search("");
+    for (name, search) in [("Hit(0)", "osu"), ("Mode(Catch, 1)", "catch")] {
+        p.panel.host.keys.search(search);
+        p.rest();
+        p.click(id(name));
+        p.press_with(ctrl, Modifiers::CTRL);
+        p.rest();
+        assert!(!p.panel.host.keys.waits(), "{name}");
+    }
+    assert_eq!(p.current.keys[0], 162);
+    assert_eq!(p.current.native_keys.catch[1], 162);
+}
+
+#[test]
 fn escape_leaves_the_workshop_before_the_settings() {
     let mut p = Player::new();
     p.go("workshops");

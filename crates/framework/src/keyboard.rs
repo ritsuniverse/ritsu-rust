@@ -1,11 +1,89 @@
 //! Windows virtual keys. Keep keypad Enter distinct from Return.
 use egui::Key;
 pub use ritsu_contracts::mania_keys::ManiaKeys;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 thread_local! {
+    /// Pressed or released since the last frame.
+    static HEARD: RefCell<Vec<(Key, bool)>> = const { RefCell::new(Vec::new()) };
+    static HELD: RefCell<Vec<Key>> = const { RefCell::new(Vec::new()) };
     static ARMED: Cell<bool> = const { Cell::new(false) };
     static PENDING: Cell<Option<u16>> = const { Cell::new(None) };
 }
+/// Keys egui has no name for. They come under names that no keyboard sends on
+/// Windows, whose own list ends at F24. The last name is the one that is saved.
+const SPARE: [(u16, Key, &str); 11] = [
+    (160, Key::F25, "LeftShift"),
+    (161, Key::F26, "RightShift"),
+    (162, Key::F27, "LeftCtrl"),
+    (163, Key::F28, "RightCtrl"),
+    (164, Key::F29, "LeftAlt"),
+    (165, Key::F30, "RightAlt"),
+    (20, Key::F31, "CapsLock"),
+    (226, Key::F32, "Oem102"),
+    (93, Key::F33, "Menu"),
+    (44, Key::F34, "PrintScreen"),
+    (19, Key::F35, "Pause"),
+];
+fn spare_key(code: u16) -> Option<Key> {
+    SPARE.iter().find(|s| s.0 == code).map(|s| s.1)
+}
+/// The name to save such a key under, and the way back.
+pub fn spare_name(key: Key) -> Option<&'static str> {
+    SPARE.iter().find(|s| s.1 == key).map(|s| s.2)
+}
+pub fn spare_named(name: &str) -> Option<Key> {
+    SPARE.iter().find(|s| s.2 == name).map(|s| s.1)
+}
+/// Shift, Ctrl and Alt, which also go with other keys.
+pub fn modifier(key: Key) -> bool {
+    SPARE[..6].iter().any(|s| s.1 == key)
+}
+
+/// Adds what egui did not hear to the keys of this frame.
+pub(crate) fn feed(input: &mut egui::RawInput) {
+    let mut heard = HEARD.take();
+    HELD.with_borrow_mut(|held| {
+        let released = |key: &Key| !input.focused || !physical(*key);
+        // The release of a key can be lost, with the focus for one.
+        heard.extend(
+            held.iter()
+                .filter(|key| released(key))
+                .map(|key| (*key, false)),
+        );
+        let mut events = vec![];
+        for (key, pressed) in heard {
+            let known = held.contains(&key);
+            if known == pressed || pressed && !input.focused {
+                continue;
+            }
+            if pressed {
+                held.push(key);
+            } else {
+                held.retain(|other| *other != key);
+            }
+            events.push(egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed,
+                repeat: false,
+                modifiers: input.modifiers,
+            });
+        }
+        // Before the letter they go with.
+        input.events.splice(0..0, events);
+    });
+}
+#[cfg(all(windows, not(test)))]
+fn physical(key: Key) -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    let code = SPARE.iter().find(|s| s.1 == key).map_or(0, |s| s.0);
+    unsafe { GetAsyncKeyState(code.into()) < 0 }
+}
+#[cfg(any(not(windows), test))]
+fn physical(_: Key) -> bool {
+    true
+}
+
 pub fn arm(active: bool) {
     ARMED.set(active);
     if !active {
@@ -23,13 +101,27 @@ pub(crate) fn install(options: &mut eframe::NativeOptions) {
 #[cfg(windows)]
 pub(crate) fn install_hook<T>(builder: &mut winit::event_loop::EventLoopBuilder<T>) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, MSG, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
+        GetForegroundWindow, MSG, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
     use winit::platform::windows::EventLoopBuilderExtWindows;
     builder.with_msg_hook(|ptr| {
         // winit passes a borrowed Win32 MSG on the window thread.
         let m = unsafe { &*ptr.cast::<MSG>() };
         crate::input::pen_message(m);
+        let down = matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN);
+        if down || matches!(m.message, WM_KEYUP | WM_SYSKEYUP) {
+            let scan = ((m.lParam >> 16) & 255) as u16;
+            let code = normalize(m.wParam as u16, scan, m.lParam & (1 << 24) != 0);
+            if let Some(key) = spare_key(code) {
+                HEARD.with_borrow_mut(|heard| {
+                    // Print Screen is often reported on release only.
+                    if code == 44 && !down {
+                        heard.push((key, true));
+                    }
+                    heard.push((key, down));
+                });
+            }
+        }
         if ARMED.get() {
             // Some keyboards report Print Screen on release only.
             if ((matches!(m.message, WM_KEYDOWN | WM_SYSKEYDOWN) && m.lParam & (1 << 30) == 0)
@@ -98,6 +190,9 @@ pub fn normalize(vk: u16, scan: u16, extended: bool) -> u16 {
 }
 pub fn fallback(key: Key) -> Option<u16> {
     use Key::*;
+    if let Some(spare) = SPARE.iter().find(|s| s.1 == key) {
+        return Some(spare.0);
+    }
     let name = key.name();
     Some(match key {
         Backspace => 8,
@@ -206,6 +301,41 @@ pub fn label(k: u16) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keys_egui_does_not_know_reach_it_once() {
+        let shift = spare_key(160).unwrap();
+        let mut frame = |heard: &[(Key, bool)], focused| {
+            HEARD.with_borrow_mut(|all| all.extend(heard));
+            let mut input = egui::RawInput {
+                events: vec![egui::Event::Text("a".into())],
+                focused,
+                ..Default::default()
+            };
+            feed(&mut input);
+            assert!(matches!(input.events.pop(), Some(egui::Event::Text(_))));
+            let keys = input.events.into_iter().map(|event| match event {
+                egui::Event::Key { key, pressed, .. } => (key, pressed),
+                other => panic!("{other:?}"),
+            });
+            keys.collect::<Vec<_>>()
+        };
+        // Held down, Windows repeats it.
+        assert_eq!(
+            frame(&[(shift, true), (shift, true)], true),
+            [(shift, true)]
+        );
+        assert_eq!(frame(&[(shift, true)], true), []);
+        assert_eq!(frame(&[(shift, false)], true), [(shift, false)]);
+        assert_eq!(frame(&[(shift, true)], true), [(shift, true)]);
+        // Another window took the keyboard.
+        assert_eq!(frame(&[], false), [(shift, false)]);
+        assert_eq!(frame(&[(shift, true)], false), []);
+        for (code, key, name) in SPARE {
+            assert_eq!(fallback(key), Some(code));
+            assert_eq!(spare_named(spare_name(key).unwrap()), Some(key), "{name}");
+        }
+        assert!(modifier(shift) && !modifier(Key::F31) && !modifier(Key::A));
+    }
     #[test]
     fn both_paths_agree() {
         for (key, code) in [

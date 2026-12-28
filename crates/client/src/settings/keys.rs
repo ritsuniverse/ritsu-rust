@@ -11,7 +11,9 @@ use crate::{
     finder::{fold, marked, same},
     theme::*,
 };
-use egui::{Align2, Color32, Context, Event, Id, Key, Rect, Sense, Ui, UiBuilder, pos2, vec2};
+use egui::{
+    Align2, Color32, Context, Event, Id, Key, Modifiers, Rect, Sense, Ui, UiBuilder, pos2, vec2,
+};
 use ritsu_contracts::{NativeKeys, Settings, mania_keys::MAX_COLUMNS, profiles::Ruleset};
 use ritsu_framework::{
     keyboard,
@@ -46,6 +48,8 @@ pub(super) struct State {
     waits: Option<Bind>,
     /// What the key that was pressed meets.
     clash: Option<Clash>,
+    /// Shift, Ctrl or Alt, down with nothing else yet.
+    lone: Option<Key>,
     search: String,
     /// Of the mania layout shown, 0 until it is chosen.
     columns: u8,
@@ -59,6 +63,7 @@ impl State {
     pub fn stop(&mut self) {
         self.waits = None;
         self.clash = None;
+        self.lone = None;
         keyboard::arm(false);
     }
     #[cfg(test)]
@@ -332,15 +337,29 @@ pub(super) fn capture(host: &mut Host, ctx: &Context) {
         host.keys.stop();
         return;
     }
+    let mut lone = host.keys.lone;
     let pressed = ctx.input_mut(|i| {
         let pressed = i.events.iter().find_map(|event| match event {
+            // For a shortcut, Ctrl may only come before the letter: it counts
+            // by itself once it is released.
+            Event::Key { key, pressed, .. } if !raw && keyboard::modifier(*key) => {
+                if *pressed {
+                    lone = Some(*key);
+                    return None;
+                }
+                lone.take_if(|held| held == key)
+                    .map(|key| (key, Modifiers::NONE))
+            }
             Event::Key {
                 key,
                 pressed: true,
                 repeat: false,
                 modifiers,
                 ..
-            } => Some((*key, *modifiers)),
+            } => {
+                lone = None;
+                Some((*key, *modifiers))
+            }
             _ => None,
         });
         i.events.retain(|event| {
@@ -351,6 +370,7 @@ pub(super) fn capture(host: &mut Host, ctx: &Context) {
         });
         pressed
     });
+    host.keys.lone = lone;
     if pressed.is_some_and(|(key, _)| key == Key::Escape) {
         host.keys.stop();
         return;

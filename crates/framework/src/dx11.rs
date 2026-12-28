@@ -508,6 +508,7 @@ impl Surface {
         self.init = false;
         let mut input = state.take_egui_input(&self.window);
         app.apply_screen_layout(&mut input);
+        crate::keyboard::feed(&mut input);
         if let Some(hook) = app.input_hook {
             hook(&self.ctx, &mut input);
         }

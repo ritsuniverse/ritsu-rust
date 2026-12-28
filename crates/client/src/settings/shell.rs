@@ -157,28 +157,43 @@ pub(super) fn show(
             ui.shrink_clip_rect(panel);
             let side = panel.with_max_x(left + (NAV - (NAV - RAIL) * to_keys) * u);
             ui.painter().rect_filled(side, 0, SIDE);
+            // What comes has a ground of its own: two pages never show through
+            // each other.
             if to_keys < 1. {
-                let mut nav = child(ui, "nav", panel, side, 1. - to_keys);
+                let mut nav = child(ui, "nav", panel, side, 1.);
                 page.nav(host, &mut nav, panel.with_max_x(left + NAV * u), u);
             }
             if to_keys > 0. {
+                let ground = SIDE.gamma_multiply(to_keys);
+                ui.painter().rect_filled(side, 0, ground);
                 let mut rail = child(ui, "rail", side, side, to_keys);
                 rail_of(&mut rail, side.with_max_x(left + RAIL * u), u);
             }
             let body = panel
                 .with_min_x(left + NAV * u)
                 .with_max_x(left + (NAV + PANE) * u);
-            // What leaves goes to the left, what comes is from the right.
-            let away = to_keys;
-            if away < 1. {
-                let at = body.translate(vec2(-6. * u * away, 0.));
-                let mut pane = child(ui, "page", at, panel.with_min_x(side.right()), 1. - away);
+            // What leaves goes a little to the left, what comes slides over it.
+            let clip = panel.with_min_x(side.right());
+            if to_keys < 1. {
+                let slide = if slides { -6. * u * to_keys } else { 0. };
+                let at = body.translate(vec2(slide, 0.));
+                let mut pane = child(ui, "page", at, clip, 1.);
                 page.show(host, &mut pane, at, u, error, first);
             }
             if to_keys > 0. {
                 let at = Rect::from_min_max(pos2(left + RAIL * u, panel.top()), panel.max);
-                let at = at.translate(vec2(6. * u * (1. - to_keys), 0.));
-                let mut pane = child(ui, "keys", at, panel.with_min_x(side.right()), to_keys);
+                // The light level only fades.
+                let (slide, shown) = if slides {
+                    (at.width() * (1. - to_keys), 1.)
+                } else {
+                    (0., to_keys)
+                };
+                let at = at.translate(vec2(slide, 0.));
+                let ground = BACKGROUND.gamma_multiply(shown);
+                ui.painter()
+                    .with_clip_rect(clip.intersect(ui.clip_rect()))
+                    .rect_filled(at, 0, ground);
+                let mut pane = child(ui, "keys", at, clip, shown);
                 keys::show(host, &mut pane, at, u);
             }
         });

@@ -993,6 +993,7 @@ where
 {
     fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
         self.apply_screen_layout(input);
+        keyboard::feed(input);
         if let Some(hook) = self.input_hook {
             hook(ctx, input);
         }
