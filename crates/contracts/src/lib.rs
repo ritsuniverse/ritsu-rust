@@ -545,6 +545,8 @@ pub struct Settings {
     pub hold_to_pause: bool,
     pub show_replay_settings: bool,
     pub show_keys: bool,
+    // Missing fields in older profiles keep the original defaults.
+    #[serde(default)]
     pub hit_lighting: bool,
     pub low_health_red: bool,
     pub drain_playtime: bool,
@@ -591,6 +593,7 @@ pub struct Settings {
     pub show_hud: bool,
     pub progress_above_skin: bool,
     pub beatmap_colours: bool,
+    #[serde(default)]
     pub hit_effect: HitEffect,
     pub playfield_border: bool,
     pub dim: f32,
@@ -729,7 +732,7 @@ impl Default for Settings {
             hold_to_pause: false,
             show_replay_settings: true,
             show_keys: true,
-            hit_lighting: false,
+            hit_lighting: true,
             low_health_red: false,
             drain_playtime: false,
             skip_breaks: true,
@@ -779,7 +782,7 @@ impl Default for Settings {
             show_hud: true,
             progress_above_skin: false,
             beatmap_colours: true,
-            hit_effect: HitEffect::Classic,
+            hit_effect: HitEffect::Burst,
             playfield_border: false,
             dim: 0.78,
             blur: 0.,
@@ -989,4 +992,24 @@ impl<'a> View<'a> {
             last_hit: self.last_hit,
         }
     }
+}
+
+#[test]
+fn click_defaults_only_for_new_profiles() {
+    let fresh = Settings::default();
+    let old: Settings = serde_json::from_str("{}").unwrap();
+    assert_eq!(
+        (old.hit_effect, old.hit_lighting),
+        (HitEffect::Classic, false)
+    );
+    assert_eq!(
+        (fresh.hit_effect, fresh.hit_lighting),
+        (HitEffect::Burst, true)
+    );
+    let saved: Settings =
+        serde_json::from_str(r#"{"hit_effect":"Instant","hit_lighting":true}"#).unwrap();
+    assert_eq!(
+        (saved.hit_effect, saved.hit_lighting),
+        (HitEffect::Instant, true)
+    );
 }

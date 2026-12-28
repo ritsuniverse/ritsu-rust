@@ -2253,9 +2253,9 @@
     "animations": {
       "name": "Círculo al acertar",
       "words": "animaciones de golpe",
-      "note": "Clásico: un fundido corto. Explosión: el círculo crece al desvanecerse.",
-      "classic": "Clásico",
-      "burst": "Explosión",
+      "note": "Con «Fundido corto», el círculo desaparece rápido. Con «Como en osu!», también crece al desaparecer.",
+      "classic": "Fundido corto",
+      "burst": "Como en osu!",
       "instant": "Al instante"
     },
     "trail": {

@@ -37,7 +37,7 @@ fn out(t: f32) -> f32 {
 fn out_quint(t: f32) -> f32 {
     1. - (1. - t).powi(5)
 }
-fn out_elastic_half(t: f32) -> f32 {
+pub(super) fn out_elastic_half(t: f32) -> f32 {
     const PERIOD: f32 = TAU / 0.3;
     2_f32.powf(-10. * t) * ((0.5 * t - 0.075) * PERIOD).sin() + 1.
 }

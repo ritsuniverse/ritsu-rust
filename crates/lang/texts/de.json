@@ -2253,9 +2253,9 @@
     "animations": {
       "name": "Getroffener Kreis",
       "words": "Trefferanimationen",
-      "note": "Klassisch blendet kurz aus. Bei Explosion wächst der Kreis dabei.",
-      "classic": "Klassisch",
-      "burst": "Explosion",
+      "note": "Mit „Kurz ausblenden“ verschwindet der Kreis schnell. Bei „Wie in osu!“ wächst er dabei.",
+      "classic": "Kurz ausblenden",
+      "burst": "Wie in osu!",
       "instant": "Sofort"
     },
     "trail": {

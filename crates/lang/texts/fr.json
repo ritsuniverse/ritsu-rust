@@ -2094,9 +2094,9 @@
     "animations": {
       "name": "Cercle touché",
       "words": "animations des frappes explosion",
-      "note": "Classique : un fondu court. Explosion : le cercle grossit en s’effaçant.",
-      "classic": "Classique",
-      "burst": "Explosion",
+      "note": "Avec « Fondu court », le cercle disparaît rapidement. Avec « Comme osu! », il grossit en s’effaçant.",
+      "classic": "Fondu court",
+      "burst": "Comme osu!",
       "instant": "Instantané"
     },
     "trail": {

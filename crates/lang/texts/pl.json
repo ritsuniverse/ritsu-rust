@@ -2322,9 +2322,9 @@
     "animations": {
       "name": "Trafione kółko",
       "words": "animacje trafień",
-      "note": "Klasycznie: krótkie zanikanie. Wybuch: kółko rośnie, zanikając.",
-      "classic": "Klasycznie",
-      "burst": "Wybuch",
+      "note": "„Krótkie zanikanie” szybko wygasza kółko. W trybie „Jak w osu!” kółko powiększa się podczas zanikania.",
+      "classic": "Krótkie zanikanie",
+      "burst": "Jak w osu!",
       "instant": "Od razu"
     },
     "trail": {

@@ -2253,9 +2253,9 @@
     "animations": {
       "name": "Cerchio colpito",
       "words": "animazioni dei colpi",
-      "note": "Classico: una breve dissolvenza. Esplosione: il cerchio cresce svanendo.",
-      "classic": "Classico",
-      "burst": "Esplosione",
+      "note": "Con «Dissolvenza breve» il cerchio svanisce rapidamente. Con «Come in osu!» si ingrandisce mentre svanisce.",
+      "classic": "Dissolvenza breve",
+      "burst": "Come in osu!",
       "instant": "Istantaneo"
     },
     "trail": {

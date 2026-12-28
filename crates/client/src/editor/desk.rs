@@ -287,7 +287,7 @@ fn timeline(ui: &Ui, sheet: &mut Sheet, area: Rect, u: f32) -> Do {
 
 /// Of the combos, in the order they come.
 fn combos(notes: &[Note]) -> impl Iterator<Item = (usize, usize)> + '_ {
-    let (mut combo, mut number) = (0, 0);
+    let (mut combo, mut number) = (1, 0);
     notes.iter().enumerate().map(move |(i, note)| {
         if i > 0 && note.kind & 4 != 0 || note.kind & 8 != 0 {
             combo += 1;

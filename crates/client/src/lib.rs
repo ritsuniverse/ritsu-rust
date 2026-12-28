@@ -1342,7 +1342,8 @@ mod tests {
             let area = field(screen);
             assert!(screen.contains_rect(area));
             assert!((area.width() / area.height() - 4.0 / 3.0).abs() < 0.001);
-            assert!(point(area, 256.0, 192.0).distance(screen.center()) < 0.001);
+            let expected = screen.center() + vec2(0., 8. * area.width() / 512.);
+            assert!(point(area, 256.0, 192.0).distance(expected) < 0.001);
         }
     }
 

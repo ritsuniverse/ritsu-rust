@@ -2253,9 +2253,9 @@
     "animations": {
       "name": "Geraakte cirkel",
       "words": "hitanimaties",
-      "note": "Klassiek vervaagt kort. Bij Explosie groeit de cirkel daarbij.",
-      "classic": "Klassiek",
-      "burst": "Explosie",
+      "note": "Met ‘Kort vervagen’ verdwijnt de cirkel snel. Met ‘Zoals in osu!’ wordt de cirkel daarbij groter.",
+      "classic": "Kort vervagen",
+      "burst": "Zoals in osu!",
       "instant": "Meteen"
     },
     "trail": {
