@@ -1,3 +1,4 @@
+pub(crate) mod collections;
 mod settings;
 
 impl super::App {
