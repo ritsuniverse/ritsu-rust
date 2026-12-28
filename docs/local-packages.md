@@ -3,7 +3,7 @@
 Use the [release guide](../artifacts/README.md) for a shared update key and combined release preview. The commands below are standalone experiments.
 
 These commands run locally. They do not create a tag, upload assets or publish a release.
-The test workflow uses no GitHub Actions. GitHub Releases is the download source for installed versions.
+The test workflow uses no GitHub Actions. Installed versions read the signed catalogue on the updates branch.
 
 ## Windows host
 
@@ -39,6 +39,6 @@ Verify each package on matching hardware, including the Realm helper. Production
 
 All packages built by the commands above are for local testing only. Windows test builds use the Windows user's existing CNG test key. The Python script creates a fresh disposable test key for each build. Those builds cannot be used to establish a production update chain. Make a separate first install with the production key. Keep private keys outside the repository and packages.
 
-For future production versions, embed the same trusted public key in each client, then sign each channel's feed after the final package has been signed and hashed. The stable public release at ritsuniverse/ritsu-rust must include RitsuDesktop-<channel>.json, its .sig, and the matching RitsuDesktop-<version>-<channel>-full.nupkg alongside each end-user download. The versioned tag must be v<version>. Use distinct names for every architecture. Downloads come from the latest stable release and its matching tag. Do not mix test and production feeds.
+GitHub Releases carries the player downloads. The independent updates branch carries signed channel files and versioned full packages. See [release commands](../artifacts/README.md) for staging and publication. Never publish trial packages.
 
-The local transfer test covers the Windows package, its signed feed, a partial download and a damaged cache. It does not exercise a public GitHub release or a real user's installed profile.
+The offline transfer test covers the Windows package, its signed feed, a partial download and a damaged cache. It does not exercise a public GitHub release or a real user's installed profile.

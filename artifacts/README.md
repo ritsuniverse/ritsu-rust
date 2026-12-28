@@ -51,6 +51,14 @@ La signature RSA SHA-256 couvre les octets exacts du catalogue JSON Velopack, qu
 
 ## Contrôler le brouillon
 
-Sans option, `./Publish-Release.ps1` vérifie les canaux présents, extrait les notes du changelog et affiche les pièces jointes sans contacter GitHub. Vérifier que la liste couvre toutes les plateformes distribuées. Le client consulte la dernière release stable publique.
+Sans option, `./Publish-Release.ps1` vérifie les canaux présents, extrait les notes du changelog et affiche les pièces jointes sans contacter GitHub. Vérifier que la liste couvre toutes les plateformes distribuées. Seuls les téléchargements destinés aux joueurs sont joints à la release. Les fichiers .sha256 restent locaux.
+
+## Distribuer les mises à jour
+
+Après signature, `./Publish-Updates.ps1 -Platforms win-x64` exporte le catalogue signé et le paquet dans un dossier de préparation local. Passer le même `-ReleaseDirectory` que pour la compilation. L’option `-Push` publie sur la branche indépendante `updates` et rend la mise à jour immédiatement accessible aux clients installés, même si la release est encore en brouillon. Ne l’utiliser qu’après accord de diffusion, avec un tag distant correspondant au commit courant.
+
+Le client vérifie la signature de `windows/x64.json`, puis le SHA-256 du paquet versionné sous `windows/x64/`. Les versions précédentes restent disponibles. Les paquets doivent rester sous 100 Mio et alourdissent les clones qui récupèrent toutes les branches. Pour travailler uniquement sur le code, utiliser `git clone --single-branch --branch main https://github.com/ritsuniverse/ritsu-rust.git`.
+
+## Créer le brouillon
 
 Uniquement après accord, avec GitHub CLI connecté et le tag distant vX.Y.Z déjà présent, `./Publish-Release.ps1 -Draft` crée un brouillon dans `ritsuniverse/ritsu-rust`. Les essais locaux et versions antérieures à 0.5.0 sont refusés. La publication finale reste manuelle.

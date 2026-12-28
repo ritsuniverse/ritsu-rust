@@ -592,7 +592,7 @@ Références de conception et règles issues du travail de ppy, osu!framework, d
 
 L’installateur Velopack place Ritsu dans le compte Windows courant. Il utilise un identifiant distinct du client C# et conserve les données du client Rust dans leur emplacement habituel. Le ZIP de `tools/package-windows.ps1` reste portable et se met à jour manuellement.
 
-Avec l’installateur, **Réglages → Général** permet de désactiver la recherche automatique ou de lancer une vérification. La recherche automatique démarre au menu principal puis peut se répéter après 15 minutes quand tu y reviens ou y restes. Le jeu télécharge en arrière-plan le paquet complet depuis les [releases publiques](https://github.com/ritsuniverse/ritsu-rust/releases). Sans réseau, tu peux continuer à jouer. Une recherche manuelle signale les erreurs, y compris si aucun flux n’est publié.
+Avec l’installateur, **Réglages → Général** permet de désactiver la recherche automatique ou de lancer une vérification. La recherche automatique démarre au menu principal puis peut se répéter après 15 minutes quand tu y reviens ou y restes. Le jeu télécharge en arrière-plan le paquet complet depuis la [branche updates](https://github.com/ritsuniverse/ritsu-rust/tree/updates). Sans réseau, tu peux continuer à jouer. Une recherche manuelle signale les erreurs, y compris si aucun flux n’est publié.
 
 Une fois le téléchargement vérifié, une notification apparaît dans le coin du menu principal. Fermer cette carte la laisse dans la cloche. Depuis le menu principal, son bouton **Redémarrer et installer** ferme le jeu et demande à Velopack de le relancer après installation. Supprimer la notification de la cloche reporte la proposition au prochain lancement ou à une vérification manuelle.
 

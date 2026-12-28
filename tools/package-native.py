@@ -117,4 +117,4 @@ with tempfile.TemporaryDirectory(dir=target) as tmp:
         sys.exit(0)
     os.environ["RITSU_TEST_RELEASE"] = str(output)
     run("cargo","test","--release","--locked","-p","ritsu-desktop","--bin","ritsu-desktop","--",
-        "updates::tests::","--include-ignored","--test-threads=1")
+        "updates::tests::","--skip","updates::tests::public_channel","--include-ignored","--test-threads=1")

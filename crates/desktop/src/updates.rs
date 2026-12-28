@@ -31,7 +31,30 @@ const CHANNEL: &str = "osx-arm64";
 fn feed_name() -> String {
     format!("releases.{CHANNEL}.json")
 }
-const RELEASES: &str = "https://github.com/ritsuniverse/ritsu-rust/releases";
+const UPDATES: &str = "https://raw.githubusercontent.com/ritsuniverse/ritsu-rust/updates";
+fn channel_url() -> String {
+    let (os, arch) = CHANNEL.split_once('-').unwrap();
+    let folder = match os {
+        "win" => "windows",
+        "osx" => "macos",
+        other => other,
+    };
+    format!("{UPDATES}/{folder}/{arch}")
+}
+
+#[derive(serde::Deserialize)]
+struct SignedFeed {
+    feed: String,
+    signature: Vec<u8>,
+}
+
+fn read_signed_feed(key: &str, data: &[u8]) -> Result<Vec<u8>> {
+    let signed: SignedFeed = serde_json::from_slice(data)?;
+    let bytes = signed.feed.into_bytes();
+    verify_feed(key, &bytes, &signed.signature)?;
+    Ok(bytes)
+}
+
 const KEY: Option<&str> = option_env!("RITSU_UPDATE_PUBLIC_HEX");
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -109,6 +132,31 @@ fn stage_verified(
     verify_file(cached, asset)
 }
 
+fn download_feed(client: &Client, key: &str) -> Result<Vec<u8>> {
+    let mut data = Vec::new();
+    client
+        .get(format!("{}.json", channel_url()))
+        .timeout(Duration::from_secs(20))
+        .send()?
+        .error_for_status()?
+        .take(1024 * 1024)
+        .read_to_end(&mut data)?;
+    read_signed_feed(key, &data)
+}
+
+// Called only after checking the signed asset name, version and size.
+fn download_package(client: &Client, asset: &VelopackAsset, path: &Path) -> Result<()> {
+    io::copy(
+        &mut client
+            .get(format!("{}/{}", channel_url(), asset.FileName))
+            .send()?
+            .error_for_status()?
+            .take(asset.Size + 1),
+        &mut fs::File::create(path)?,
+    )?;
+    Ok(())
+}
+
 fn check(key: &str) -> Result<Option<Ready>> {
     let loc = locator::auto_locate_app_manifest(locator::LocationContext::FromCurrentExe)?;
     if (cfg!(windows) && loc.get_is_portable())
@@ -125,19 +173,7 @@ fn check(key: &str) -> Result<Option<Ready>> {
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(300))
         .build()?;
-    let small = |name: &str| -> Result<Vec<u8>> {
-        let mut bytes = Vec::new();
-        client
-            .get(format!("{RELEASES}/latest/download/{name}"))
-            .timeout(Duration::from_secs(20))
-            .send()?
-            .error_for_status()?
-            .take(1024 * 1024)
-            .read_to_end(&mut bytes)?;
-        Ok(bytes)
-    };
-    let feed = small(&format!("{ID}-{CHANNEL}.json"))?;
-    verify_feed(key, &feed, &small(&format!("{ID}-{CHANNEL}.json.sig"))?)?;
+    let feed = download_feed(&client, key)?;
     fs::write(stage.path().join(feed_name()), feed)?;
     let UpdateCheck::UpdateAvailable(info) = manager.check_for_updates()? else {
         return Ok(None);
@@ -152,15 +188,7 @@ fn check(key: &str) -> Result<Option<Ready>> {
     let cached = loc.get_packages_dir().join(&asset.FileName);
     if verify_file(&cached, asset).is_err() {
         let path = stage.path().join(&asset.FileName);
-        let url = format!("{RELEASES}/download/v{}/{}", asset.Version, asset.FileName);
-        io::copy(
-            &mut client
-                .get(url)
-                .send()?
-                .error_for_status()?
-                .take(asset.Size + 1),
-            &mut fs::File::create(&path)?,
-        )?;
+        download_package(&client, asset, &path)?;
         stage_verified(&manager, &info, &path, &cached)?;
     }
     Ok(Some(Ready { manager, info }))
@@ -255,6 +283,14 @@ pub fn start() -> impl FnMut(&egui::Context, &mut super::App) {
 mod tests {
     use super::*;
     #[test]
+    fn rejects_unsigned_channel() {
+        assert!(read_signed_feed("abcd", br#"{"feed":"{}","signature":[]}"#).is_err());
+        assert!(read_signed_feed("abcd", br#"{"Assets":[]}"#).is_err());
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        assert_eq!(channel_url(), format!("{UPDATES}/windows/x64"));
+    }
+
+    #[test]
     #[ignore = "requires a signed installer output directory"]
     fn signed_release() -> Result<()> {
         let dir = std::path::PathBuf::from(std::env::var("RITSU_TEST_RELEASE")?);
@@ -262,6 +298,12 @@ mod tests {
         let mut bytes = fs::read(dir.join(format!("{ID}-{CHANNEL}.json")))?;
         let signature = fs::read(dir.join(format!("{ID}-{CHANNEL}.json.sig")))?;
         verify_feed(key, &bytes, &signature)?;
+        let mut signed = serde_json::json!({
+            "feed":std::str::from_utf8(&bytes)?, "signature":signature
+        });
+        assert_eq!(read_signed_feed(key, &serde_json::to_vec(&signed)?)?, bytes);
+        signed["feed"] = serde_json::json!("{}");
+        assert!(read_signed_feed(key, &serde_json::to_vec(&signed)?).is_err());
         let feed: velopack::VelopackAssetFeed = serde_json::from_slice(&bytes)?;
         bytes.push(b' ');
         assert!(verify_feed(key, &bytes, &signature).is_err());
@@ -308,6 +350,26 @@ mod tests {
         fs::write(&cached, b"incomplete")?;
         stage_verified(&manager, &info, &full, &cached)?;
         verify_file(&cached, asset)
+    }
+
+    #[test]
+    #[ignore = "contact the published updates branch only on explicit request"]
+    fn public_channel() -> Result<()> {
+        init();
+        let client = Client::builder()
+            .https_only(true)
+            .timeout(Duration::from_secs(300))
+            .build()?;
+        let bytes = download_feed(&client, KEY.ok_or("missing release key")?)?;
+        let feed: velopack::VelopackAssetFeed = serde_json::from_slice(&bytes)?;
+        assert_eq!(feed.Assets.len(), 1);
+        let asset = &feed.Assets[0];
+        assert_eq!(asset.Version, env!("CARGO_PKG_VERSION"));
+        assert!(valid(asset, &Version::new(0, 0, 0)));
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join(&asset.FileName);
+        download_package(&client, asset, &path)?;
+        verify_file(&path, asset)
     }
 
     #[test]

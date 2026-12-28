@@ -33,7 +33,10 @@ try {
     @{version=$Version;channel='linux-x64';trial=$true;publicKey=$hex}|ConvertTo-Json|Set-Content "$folder/build.json"
     foreach ($path in (Get-RitsuFiles $folder linux-x64)) {Test-RitsuChecksum $path -Write}
     & "$Root/Sign-Release.ps1" @options -PrivateKeyPath $private
-    & "$Root/Publish-Release.ps1" @options
+    $preview = & "$Root/Publish-Release.ps1" @options 6>&1 | Out-String
+    if ($preview -notmatch '1 assets' -or $preview -notmatch 'AppImage' -or $preview -match '\.sha256|\.nupkg|\.json') {
+        throw 'Public preview must list only the player download'
+    }
     Assert-RitsuRefusal {& "$Root/Publish-Release.ps1" @options -Draft} 'cannot be uploaded'
     Add-Content "$feed.sig" 'broken'
     Test-RitsuChecksum "$feed.sig" -Write

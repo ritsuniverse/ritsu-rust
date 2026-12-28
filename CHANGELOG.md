@@ -13,12 +13,12 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 - **Ritsu for Windows x64** is available as an installer and a portable ZIP. Use the installer for automatic update checks. Windows may show an unknown publisher warning.
 - **Play locally** in osu!, osu!taiko, osu!catch and osu!mania. Keep separate profiles, scores and replays. Ritsu does not import your existing scores.
 - **Song Select** supports local imports and linked osu!lazer and osu!stable libraries. Organize beatmaps in collections or queue them for later.
-- **Updates** appear in the notification bell once the download is verified. Choose **Restart and install** from the main menu when ready. If you used a test build, run the new installer once to switch to the release signing key.
+- **Updates** use a signed catalogue on the dedicated updates branch. Notifications appear in the notification bell once the download is verified. Choose **Restart and install** from the main menu when ready. If you used a test build, run the new installer once to switch to the release signing key.
 - For contributors: PowerShell scripts build packages, verify signed update feeds and preview release notes locally.
 
 ### Known limitations
 
-- The portable ZIP requires manual updates. Public feed upgrades and replay compatibility with other clients have not been verified.
+- The portable ZIP requires manual updates. End-to-end upgrades between public versions and replay compatibility with other clients have not been verified.
 - Some beatmap skin features, storyboards and videos are incomplete. Advanced filters can still load all difficulty summaries in large libraries.
 
 ## [0.4.10] - 2026-12-28 (local test)

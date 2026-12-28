@@ -2,7 +2,11 @@
 
 > Auteur : codex · 2026-12-20
 
-## 0.5.0 · Windows x64 release preparation
+## 0.5.0 · Rebuilt Windows downloads
+
+The replacement build reads a signed channel document and a versioned package from the independent updates branch. Local verification checked the exported signature and confirmed that the portable and full packages contain the same executable with the expected branch URL and release key. Only the installer and portable ZIP are attached to the GitHub release. The original build used GitHub release attachments for updates. Anyone who installed that withdrawn build must install the replacement manually once.
+
+## 0.5.0 · Initial Windows x64 release preparation
 
 The Windows x64 installer, portable ZIP and full package were built locally. The update catalogue uses the release public key. The installer has no Authenticode signature. The ZIP and full package contain identical client executables. The portable DX11 self-test and replay each scored 1,000,070 with a maximum combo of 20 and no misses. Both signed update tests and 20 targeted desktop tests passed, including the two audio profile tests run separately. No public GitHub feed, other platform or cross-client replay was verified for this release.
 

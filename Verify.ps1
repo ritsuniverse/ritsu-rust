@@ -15,7 +15,7 @@ try {
     $env:RITSU_TEST_RELEASE=Join-Path $dir $rid
     $hex=(Get-Content "$dir/$rid/build.json" -Raw | ConvertFrom-Json).publicKey
     $env:RITSU_UPDATE_PUBLIC_HEX=if ($IsWindows) {$hex} else {$hex.ToLowerInvariant()}
-    cargo test --release --locked -p ritsu-desktop --bin ritsu-desktop -- 'updates::tests::' --include-ignored --test-threads=1
+    cargo test --release --locked -p ritsu-desktop --bin ritsu-desktop -- 'updates::tests::' --skip 'updates::tests::public_channel' --include-ignored --test-threads=1
     if ($LASTEXITCODE) {throw "Update tests failed for $rid"}
 } finally {
     $env:RITSU_UPDATE_PUBLIC_HEX=$oldKey

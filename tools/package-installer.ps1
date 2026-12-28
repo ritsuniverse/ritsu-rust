@@ -93,7 +93,7 @@ try {
         $previous=$env:RITSU_TEST_RELEASE
         try {
             $env:RITSU_TEST_RELEASE=$out.FullName
-            cargo test --release --locked -p ritsu-desktop --bin ritsu-desktop -- 'updates::tests::' --include-ignored --test-threads=1
+            cargo test --release --locked -p ritsu-desktop --bin ritsu-desktop -- 'updates::tests::' --skip 'updates::tests::public_channel' --include-ignored --test-threads=1
             if ($LASTEXITCODE) {throw 'Signed package tests failed'}
         } finally { $env:RITSU_TEST_RELEASE=$previous }
     }

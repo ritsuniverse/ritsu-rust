@@ -47,7 +47,7 @@ Remaining work and acceptance checks:
 
 ### Distribution
 
-The [release workflow](artifacts/README.md) targets Windows x64 for 0.5.0. Update feeds are signed separately from the executable. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
+The [release workflow](artifacts/README.md) targets Windows x64 for 0.5.0. The updates branch serves signed catalogues and versioned packages. GitHub Releases contains the player downloads. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
 
 ## After 0.5.0
 
