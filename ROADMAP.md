@@ -2,7 +2,7 @@
 
 Where the Rust client stands and what comes next. What each version brought is in the [changelog](CHANGELOG.md). Checks and known limits are in [docs/status.md](docs/status.md).
 
-**0.5.0** is out for Windows x64. **0.5.1**, built on the first feedback of players, is ready locally and not published yet.
+**0.5.1**, built on the first feedback of players, is out for Windows x64.
 
 This is a separate client from the C# one, with its own versions and its own repository. Ideas that began there are listed here in the form they should take in this client.
 
@@ -37,7 +37,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 | 0.4.9 | Accessibility, eleven languages, a new first launch, the feedback of Nathan on every screen | Approved by Nathan on 2026-12-27 |
 | 0.4.10 | Optimisation of the framework, gameplay and Song Select, including frame rate, input latency, memory and stability on modest hardware | Local testing. Startup tested with up to 424,000 simulated difficulties on one laptop. RDC media paging and indexed search in progress. Standard linked Song Select pages static orders and text search. DX11 tested with 10 million simulated difficulties. Dynamic orders and advanced filters can still require the full projection |
 | 0.5.0 | Windows x64 installer and portable ZIP | Published |
-| 0.5.1 | First feedback of players: key overlay, circles and sliders closer to osu!lazer, results on a click, simulation on the results screen, several beatmap folders, interface animations in four levels, profile pictures in the scores | Approved by Nathan on 2026-12-28, not published yet |
+| 0.5.1 | First feedback of players: key overlay, circles and sliders closer to osu!lazer, results on a click, simulation on the results screen, several beatmap folders, interface animations in four levels, profile pictures in the scores | Published |
 
 Remaining work and acceptance checks:
 
@@ -48,7 +48,7 @@ Remaining work and acceptance checks:
 
 ### Distribution
 
-The [release workflow](artifacts/README.md) targets Windows x64 for 0.5.0. The updates branch serves signed catalogues and versioned packages. GitHub Releases contains the player downloads. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
+The [release workflow](artifacts/README.md) targets Windows x64. The updates branch serves signed catalogues and versioned packages. GitHub Releases contains the player downloads. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
 
 ## After 0.5.0
 

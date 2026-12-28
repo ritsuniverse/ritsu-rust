@@ -2,7 +2,7 @@
 
 > Auteur : codex · 2026-12-20
 
-## 0.5.1 · First player feedback (local, not published)
+## 0.5.1 · First player feedback
 
 Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan tried it and approved it on 2026-12-28.
 
@@ -16,7 +16,7 @@ Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures 
 
 ### 0.5.1 packages for Windows x64
 
-The installer, the portable ZIP, the full package and the signed catalogue were built locally and nothing was uploaded. The ZIP and the full package contain the same client. The client of the ZIP went through the automatic run from the menu to the results in a temporary profile. The signed update tests passed with this package. The installer has no Authenticode signature and was not run. The update from an installed 0.5.0 was not tried.
+The installer, the portable ZIP, the full package and the signed catalogue were built locally. The ZIP and the full package contain the same client. The client of the ZIP went through the automatic run from the menu to the results in a temporary profile. The signed update tests passed with this package. The installer has no Authenticode signature and was not run. The update from an installed 0.5.0 was not tried.
 
 ## 0.5.0 · Rebuilt Windows downloads
 
