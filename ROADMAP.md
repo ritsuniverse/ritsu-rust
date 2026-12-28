@@ -2,7 +2,7 @@
 
 Where the Rust client stands and what comes next. What each version brought is in the [changelog](CHANGELOG.md). Checks and known limits are in [docs/status.md](docs/status.md).
 
-**0.5.0** is prepared for Windows x64 only. Publication is pending.
+**0.5.0** is out for Windows x64. The next version, built on the first feedback of players, is in local testing.
 
 This is a separate client from the C# one, with its own versions and its own repository. Ideas that began there are listed here in the form they should take in this client.
 
@@ -16,7 +16,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 ## Shipped foundations
 
 - **Four game modes.** osu!, osu!taiko, osu!catch and osu!mania, with scores, replays and local profiles for each.
-- **Library.** Local folders, linked osu!lazer and osu!stable folders, file imports, nested collections with mods saved per difficulty, and smart collections filled by blocks of conditions on your plays and beatmaps.
+- **Library.** Local folders, linked osu!lazer and osu!stable folders, several at once with duplicates listed once, file imports, nested collections with mods saved per difficulty, and smart collections filled by blocks of conditions on your plays and beatmaps.
 - **Beatmap catalogues.** Searches, extracts and downloads from Torii and hinai, without an account.
 - **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library, Get beatmaps and Profile. Eleven languages, nine of them not yet read by a native speaker.
 - **Guides.** One for each finished screen, on the first visit or with F7.
@@ -36,7 +36,8 @@ This is a separate client from the C# one, with its own versions and its own rep
 | 0.4.8 | Ritsu, Lazer and Stable as three looks over the same game | Approved by Nathan on 2026-12-27 |
 | 0.4.9 | Accessibility, eleven languages, a new first launch, the feedback of Nathan on every screen | Approved by Nathan on 2026-12-27 |
 | 0.4.10 | Optimisation of the framework, gameplay and Song Select, including frame rate, input latency, memory and stability on modest hardware | Local testing. Startup tested with up to 424,000 simulated difficulties on one laptop. RDC media paging and indexed search in progress. Standard linked Song Select pages static orders and text search. DX11 tested with 10 million simulated difficulties. Dynamic orders and advanced filters can still require the full projection |
-| 0.5.0 | Windows x64 installer and portable ZIP | Local release preparation |
+| 0.5.0 | Windows x64 installer and portable ZIP | Published |
+| Next | First feedback of players: key overlay, circles and sliders closer to osu!lazer, results on a click, simulation on the results screen, several beatmap folders, interface animations | Built locally, waiting for the test of Nathan |
 
 Remaining work and acceptance checks:
 

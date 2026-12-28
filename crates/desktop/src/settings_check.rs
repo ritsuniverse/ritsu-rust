@@ -154,6 +154,22 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             }
             "sources" => {
                 send(app, ctx, audio, key(Key::Enter));
+                // The linked folder, read as if it were another one.
+                if let Some(root) = app.link.root.clone() {
+                    use crate::sources::{gather, Known};
+                    let empty = super::Library::new(app.lib.dir.clone());
+                    let whole = app.lib.pager.as_ref().map(|p| p.total());
+                    let whole = whole.unwrap_or(app.lib.files.len());
+                    for (known, new) in [(&empty, true), (&app.lib, false)] {
+                        let known = Known::new(known);
+                        let found = gather(&app.lib.dir, std::slice::from_ref(&root), known, &[])?;
+                        let state = &found.states[0];
+                        eprintln!("sources {whole} {} {}", state.maps, state.twins);
+                        if state.error.is_some() || (state.maps > 0) != new {
+                            return Err(format!("{state:?}"));
+                        }
+                    }
+                }
                 // Invented too.
                 let songs = |name: &str, maps, twins, error| ritsu_contracts::Source {
                     path: PathBuf::from(name),

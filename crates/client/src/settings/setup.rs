@@ -575,6 +575,11 @@ fn card<T>(ctx: &Context, title: &'static str, draw: impl FnOnce(&mut Page<'_>, 
     let screen = ctx.screen_rect();
     let u = Grid::new(screen).unit;
     let come = motion::enter(ctx, Id::new("setup-come"), 0, 0.3);
+    // The settings under it are drawn just before.
+    ctx.move_to_top(egui::LayerId::new(
+        Order::Foreground,
+        Id::new("setup-wizard"),
+    ));
     let card = Rect::from_center_size(screen.center(), SIZE * u);
     let card = card.translate(vec2(0., 2.4 * u * motion::reach(ctx) * (1. - come)));
     Area::new(Id::new("setup-wizard"))

@@ -2,6 +2,16 @@
 
 > Auteur : codex · 2026-12-20
 
+## After 0.5.0 · First player feedback (local, not published)
+
+Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan has not tried it yet.
+
+- **Circles and sliders** follow the timings read in the osu!lazer sources. Known differences: hit lighting is off by default here and on there, and the ticks and reverse arrows of Argon are approximated. The note lock that ignores stacked circles is not reproduced for the shake.
+- **Simulation** uses the results screen in the Ritsu and Lazer looks. The Stable look uses the Ritsu one, as a skin has no room for the values. The PP come from the same calculator as the scores. The total score is estimated: the combo outside the best run is shared equally between the misses. Only osu! has this screen. The other modes keep their command.
+- **Several folders.** The list is in `sources.json` in each profile. Difficulties are compared by the SHA-256 of their file. Each extra folder is read whole in the background, even above 4,096 difficulties, and again at each start. A folder added from osu!lazer does not list its skins. Tested with invented folders, and with the linked library read a second time.
+- **Animations** stop during a play and in the workshops. The opening of the results and the pause existed in the code but never played: the animation started at its end.
+- **Links.** The osu! page needs the online ID written in the file of the difficulty.
+
 ## 0.5.0 · Rebuilt Windows downloads
 
 The replacement build reads a signed channel document and a versioned package from the independent updates branch. Local verification checked the exported signature and confirmed that the portable and full packages contain the same executable with the expected branch URL and release key. Only the installer and portable ZIP are attached to the GitHub release. The original build used GitHub release attachments for updates. Anyone who installed that withdrawn build must install the replacement manually once.

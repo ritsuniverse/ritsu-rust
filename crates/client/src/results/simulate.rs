@@ -110,6 +110,7 @@ impl Client {
             }
             self.simulation_footer(ui, screen, u, &mut state);
         });
+        crate::arrive(ctx, u8::MAX);
         *listed = state.pane == Pane::Scores;
         (action, state.change)
     }
@@ -150,7 +151,7 @@ impl Client {
 
 /// The values, where the timeline of a real play is.
 pub(super) fn controls(ui: &Ui, band: Rect, u: f32, sim: &Simulation, state: &mut State) {
-    let area = band.shrink2(vec2(3., 1.8) * u);
+    let area = band.shrink2(vec2(4.4, 1.8) * u);
     Panel::new(FACE).paint(ui.painter(), Region::new(band));
     let usual = |part| match &sim.from {
         Some((stats, _)) => {
@@ -180,10 +181,14 @@ pub(super) fn controls(ui: &Ui, band: Rect, u: f32, sim: &Simulation, state: &mu
         parts.push((Part::Ends, tr("simulate.ends")));
     }
     let gap = 1. * u;
-    let across = ((area.width() + gap) / (38. * u)).floor().clamp(1., 4.) as usize;
-    let rows = parts.len().div_ceil(across) as f32;
-    // The mods keep the last line.
+    // The mods keep the last line. The rest takes the fewest columns that fit.
     let room = area.height() - 5. * u;
+    let most = ((area.width() + gap) / (38. * u)).floor().clamp(1., 4.) as usize;
+    let rows = |across: usize| parts.len().div_ceil(across) as f32;
+    let across = (2..most)
+        .find(|&across| rows(across) * (5.4 * u + gap) <= room)
+        .unwrap_or(most);
+    let rows = rows(across);
     let high = (room / rows - gap).clamp(2.6 * u, 5.4 * u);
     // In between, the name and the line would touch.
     let high = if high < 5. * u {

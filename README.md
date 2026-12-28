@@ -325,7 +325,7 @@ Dans Gameplay, **Slider tick sounds** réactive les sons intermédiaires. Le dé
 
 ## Assistant de configuration
 
-Le premier lancement ouvre un assistant de cinq pages : langue et lisibilité, beatmaps, interface (Ritsu, Lazer ou Stable), skins, touches. Il se relance dans **Settings → General → Quick actions → Run the setup wizard**. **Entrée** passe à la page suivante, **Échap** quitte. Le lien avec osu!lazer lit les maps dans leur dossier d’origine. Les scores du profil restent locaux.
+Le premier lancement ouvre un assistant de cinq pages : langue, lisibilité et animations, beatmaps, interface (Ritsu, Lazer ou Stable), skins, touches. Il se relance dans **Settings → General → Quick actions → Run the setup wizard**. **Entrée** passe à la page suivante, **Échap** quitte. Le lien avec osu!lazer lit les maps dans leur dossier d’origine. Les scores du profil restent locaux.
 
 À la page **Skins**, vérifier le chemin détecté ou choisir l’installation osu!stable ou son dossier Skins. **Add these skins** enregistre les chemins des skins pour le profil, sans copie et sans changer de skin actif. Les skins du dossier osu!lazer lié sont listés sans rien faire. Garder les dossiers d’origine accessibles.
 
@@ -478,7 +478,9 @@ Extraire tout le ZIP en gardant le sous-dossier `lazer` à côté de `ritsu-desk
 - `references/` conserve les captures et comparaisons locales utiles. Choisir un nouveau sous-dossier à chaque capture de référence. Ces fichiers restent hors Git et hors du nettoyage.
 - `target/` est réservé aux compilations et aux sorties temporaires. Après suppression, la prochaine compilation reconstruit les caches. Les profils résident sous `%LOCALAPPDATA%/RitsuRust`.
 
-Dans **Settings → Library**, choisir **Manage the data source**, sélectionner le dossier proposé ou indiquer la racine contenant `client.realm` et `files`, puis confirmer avec **Link read-only**. Le jeu détecte `%APPDATA%/osu` et consulte le chemin FullPath de storage.ini. **Manage** permet de relire la liste après un import ou de se déconnecter et retrouver sa bibliothèque locale. Un dossier extrait passé en argument au lancement prend temporairement la priorité.
+Dans **Settings → Library**, choisir **Manage the data source**, puis **Link** à côté d’un dossier proposé, ou **Add a folder…** pour indiquer un dossier de beatmaps ou la racine contenant `client.realm` et `files`. Le jeu détecte `%APPDATA%/osu` et consulte le chemin FullPath de storage.ini. **Refresh** relit les dossiers après un import, **Remove** en retire un. Un dossier extrait passé en argument au lancement prend temporairement la priorité.
+
+La même fenêtre accepte plusieurs dossiers : osu!lazer, Torii, osu!stable ou un simple dossier de beatmaps. Le premier dossier osu!lazer est le dossier principal. Les autres sont lus en arrière-plan et leur liste est gardée dans `sources.json`, dans le profil. Une difficulté présente dans plusieurs dossiers, reconnue par le contenu de son fichier, n’apparaît qu’une fois. **Retirer** ne supprime aucun fichier.
 
 Le lecteur .NET autonome utilise Realm en lecture seule et transmet les métadonnées au client Rust en arrière-plan. Les difficultés standard visibles disposant de leur fichier et de leur audio sont prises en compte. Les fichiers restent dans l’installation partagée. Ritsu Rust n’importe ni comptes, ni scores, ni replays de cette installation. Le profil Rust conserve le chemin dans `lazer.txt` et réutilise ses propres scores pour les fichiers .osu identiques. Une modification côté lazer peut rendre une difficulté indisponible. Actualiser la liste dans ce cas.
 

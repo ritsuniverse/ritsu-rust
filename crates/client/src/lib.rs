@@ -973,31 +973,14 @@ impl Client {
         action
     }
 
-    /// Another screen comes in from a little closer, out of the dark. The bar
-    /// stays where it is, and nothing moves during a play.
     fn settle(&self, ctx: &Context, view: &View<'_>) {
-        let layer = egui::LayerId::background();
         let place = self.seen(view).filter(|place| {
             !matches!(place, settings::Seen::Play | settings::Seen::Mods)
                 && !self.settings.interface_open()
         });
-        let id = egui::Id::new("screen-come");
-        let Some(place) = place else {
-            ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
-            return;
-        };
-        let come = ritsu_framework::ui::motion::enter(ctx, id, place as u8, 0.35);
-        if come >= 1. {
-            ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
-            return;
+        if let Some(place) = place {
+            arrive(ctx, place as u8);
         }
-        let screen = ctx.screen_rect();
-        let reach = ritsu_framework::ui::motion::reach(ctx);
-        let scale = 1. + 0.03 * reach * (1. - come);
-        let shift = screen.center().to_vec2() * (1. - scale);
-        ctx.set_transform_layer(layer, egui::emath::TSTransform::new(shift, scale));
-        let veil = theme::BACKGROUND.gamma_multiply(0.6 * (1. - come));
-        ctx.layer_painter(layer).rect_filled(screen, 0., veil);
     }
 
     fn screen_parts(&mut self, ctx: &Context, view: &View<'_>) -> Action {
@@ -1102,6 +1085,7 @@ pub fn screen_overlay(ctx: &Context) -> egui::Painter {
 /// A whole screen. Unlike the panels of egui, it follows the window that a
 /// workshop makes up for it.
 pub(crate) fn page<T>(ctx: &Context, draw: impl FnOnce(&mut Ui) -> T) -> egui::InnerResponse<T> {
+    stand_still(ctx);
     let screen = ctx.screen_rect();
     let place = egui::UiBuilder::new()
         .layer_id(egui::LayerId::background())
@@ -1112,6 +1096,28 @@ pub(crate) fn page<T>(ctx: &Context, draw: impl FnOnce(&mut Ui) -> T) -> egui::I
     ui.expand_to_include_rect(screen);
     let inner = draw(&mut ui);
     egui::InnerResponse::new(inner, ui.response())
+}
+
+fn stand_still(ctx: &Context) {
+    let layer = egui::LayerId::background();
+    ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
+}
+
+/// Another screen comes in from a little closer, out of the dark. The bar stays
+/// where it is, and nothing moves during a play. Call it once it is drawn.
+pub(crate) fn arrive(ctx: &Context, place: u8) {
+    use ritsu_framework::ui::motion;
+    let layer = egui::LayerId::background();
+    let come = motion::enter(ctx, egui::Id::new("screen-come"), place, 0.35);
+    if come >= 1. {
+        return stand_still(ctx);
+    }
+    let screen = ctx.screen_rect();
+    let scale = 1. + 0.03 * motion::reach(ctx) * (1. - come);
+    let shift = screen.center().to_vec2() * (1. - scale);
+    ctx.set_transform_layer(layer, egui::emath::TSTransform::new(shift, scale));
+    let veil = theme::BACKGROUND.gamma_multiply(0.6 * (1. - come));
+    ctx.layer_painter(layer).rect_filled(screen, 0., veil);
 }
 
 /// The clock and the window go on, without a pointer or a key.
@@ -1250,6 +1256,8 @@ pub fn replay_destination() -> Option<std::path::PathBuf> {
 
 /// What applies to every screen, once a frame before drawing.
 fn follow(ctx: &Context, settings: &ritsu_contracts::Settings) {
+    // Until a screen that is still coming in says otherwise.
+    stand_still(ctx);
     ritsu_framework::ui::motion::set_reduced(ctx, settings.reduce_motion);
     use ritsu_contracts::interface::Motion;
     let reach = match settings.motion {
