@@ -4,7 +4,7 @@ use super::{Action, Screen};
 use egui::{Key, Modifiers};
 use std::path::PathBuf;
 
-const STAGES: [Stage; 21] = [
+const STAGES: [Stage; 31] = [
     ("launch", 1200),
     ("held", 700),
     ("start", 1600),
@@ -26,10 +26,26 @@ const STAGES: [Stage; 21] = [
     ("simulate", 1200),
     ("simulate-changed", 900),
     ("simulate-score", 1200),
+    // Song Select on its way, with each level of animations.
+    ("home-light", 900),
+    ("come-light", 60),
+    ("home-normal", 900),
+    ("come-normal", 60),
+    ("home-lively", 900),
+    ("come-lively", 60),
+    // Once more, with the first score to pass.
+    ("board-launch", 1200),
+    ("board-start", 1600),
+    ("board", 900),
+    ("board-open", 900),
 ];
 
 pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
     let mut check = Check::new(root, out)?;
+    // A picture, to see where it shows.
+    let picture = include_bytes!("../../client/assets/menu/logo.png");
+    let place = check.temp.path().join(crate::preferences::FIRST);
+    std::fs::write(place.join("profile-picture.png"), picture).map_err(|e| e.to_string())?;
     check.app.init_profiles();
     check.app.ui.reveal_map();
     // One with a break shows more.
@@ -90,7 +106,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
         let part = |x: f32, y: f32| screen.min + screen.size() * egui::vec2(x, y);
         let seek = |ms: f64| audio.lock().unwrap().seek_ms(ms);
         match stage {
-            "launch" => {
+            "launch" | "board-launch" => {
                 super::settings::apply(&app.settings, &mut audio.lock().unwrap());
                 app.bot = Some(frames.clone());
                 point(ctx, part(0.5, 0.3));
@@ -99,18 +115,18 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
             "held" => point(ctx, part(0.9, 0.12)),
             // A key sent in the middle of a play would take its inputs away.
             "start" if app.screen == Screen::Playing => {}
-            "start" => {
+            "start" | "board-start" => {
                 point(ctx, part(0.5, 0.3));
                 let enter = press(Key::Enter, Modifiers::NONE);
                 send(app, ctx, audio, enter);
             }
-            "play" => {
+            "play" | "board" => {
                 if app.screen != Screen::Playing {
                     return Err("The play did not start".into());
                 }
                 seek((rest.0 - 6000.).max(end * 0.2));
             }
-            "break" => seek(rest.0 + 0.4 * (rest.1 - rest.0)),
+            "break" | "board-open" => seek(rest.0 + 0.4 * (rest.1 - rest.0)),
             "pause" => app.command(Action::Pause, &mut audio.lock().unwrap())?,
             "fail" => {
                 app.command(Action::Resume, &mut audio.lock().unwrap())?;
@@ -159,6 +175,16 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                 send(app, ctx, audio, press(Key::Escape, Modifiers::NONE));
                 app.command(Action::Simulate, &mut audio.lock().unwrap())?;
             }
+            "home-light" | "home-normal" | "home-lively" => {
+                app.analysis = None;
+                app.settings.set_motion_level(match stage {
+                    "home-light" => 1,
+                    "home-normal" => 2,
+                    _ => 3,
+                });
+                app.ui.show_home(true);
+            }
+            "come-light" | "come-normal" | "come-lively" => app.ui.show_home(false),
             "simulate-changed" => app.try_simulation(),
             "simulate-score" => {
                 let last = app.ui.command_book().plays.len();

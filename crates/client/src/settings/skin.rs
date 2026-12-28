@@ -4,7 +4,11 @@ use super::{Host, Pane};
 use crate::theme::*;
 use egui::{Align2, Color32, Id, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 use ritsu_contracts::{Action, SkinChoice};
-use ritsu_framework::ui::{Gradient, Label, Panel, Region, press_with};
+use ritsu_framework::ui::{
+    Gradient, Label, Panel, Region,
+    drawing::{self, Drawing},
+    press_with,
+};
 use ritsu_lang::{fill, tr};
 use std::path::PathBuf;
 
@@ -122,9 +126,10 @@ pub(super) fn workshops(host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
     let half = (rect.width() - 1.2 * u) * 0.5;
     let left = rect.with_max_x(rect.left() + half);
     let right = rect.with_min_x(rect.right() - half);
+    // The same icons as in the top bar.
     if card(
         ui,
-        "skin",
+        ("skin", drawing::BRUSH),
         tr("set.workshops.skin"),
         tr(said),
         left,
@@ -136,7 +141,7 @@ pub(super) fn workshops(host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
     let note = tr("set.workshops.interface_note");
     if card(
         ui,
-        "interface",
+        ("interface", drawing::LAYOUT),
         tr("set.workshops.interface"),
         note,
         right,
@@ -147,7 +152,15 @@ pub(super) fn workshops(host: &mut Host, ui: &mut Ui, rect: Rect, u: f32) {
     }
 }
 
-fn card(ui: &mut Ui, id: &str, name: &str, note: &str, rect: Rect, u: f32, ready: bool) -> bool {
+fn card(
+    ui: &mut Ui,
+    (id, icon): (&str, Drawing),
+    name: &str,
+    note: &str,
+    rect: Rect,
+    u: f32,
+    ready: bool,
+) -> bool {
     let id = Id::new(("set-workshop", id));
     let mut place = UiBuilder::new().max_rect(rect);
     if !ready {
@@ -173,8 +186,16 @@ fn card(ui: &mut Ui, id: &str, name: &str, note: &str, rect: Rect, u: f32, ready
     let height = 2.9 + lines.len() as f32 * 1.9;
     let mut y = rect.center().y - height * 0.5 * u;
     let line = |y: f32, h: f32| Rect::from_min_size(pos2(inner.left(), y), vec2(inner.width(), h));
-    let title = Region::new(line(y, 2.7 * u));
-    Label::new(2. * u, TEXT)
+    let title = line(y, 2.7 * u);
+    let at = pos2(title.left() + u, title.center().y);
+    icon.paint(p, at, 2. * u, TEXT, 0.);
+    // The longest names take some of the margin, then get a little smaller.
+    let title = title.with_min_x(title.left() + 2.7 * u);
+    let title = title.with_max_x(shown.right() - 0.8 * u);
+    let wide = Label::new(2. * u, TEXT).bold().measure(ui.ctx(), name).x;
+    let fit = ((title.width() - 1.) / wide.max(1.)).min(1.);
+    let title = Region::new(title);
+    Label::new(2. * u * fit, TEXT)
         .bold()
         .paint(p, title, Align2::LEFT_CENTER, name);
     y += 2.9 * u;

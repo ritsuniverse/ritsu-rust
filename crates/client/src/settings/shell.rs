@@ -17,7 +17,8 @@ const VEIL: f32 = 0.5;
 /// Over a screen that shows what a setting changes.
 const LIGHT: f32 = 0.2;
 pub(super) const SIDE: Color32 = Color32::from_rgb(21, 20, 29);
-const DURATION: f64 = 0.4;
+/// SettingsPanel.TRANSITION_LENGTH of osu!lazer.
+const DURATION: f32 = 0.6;
 
 #[derive(Default)]
 pub(super) struct Motion {
@@ -94,7 +95,8 @@ pub(super) fn show(
     let u = Grid::new(screen).unit;
     let now = ctx.input(|i| i.time);
     let first = motion.start.is_none();
-    let mut t = ((now - *motion.start.get_or_insert(now)) / DURATION).clamp(0., 1.) as f32;
+    let whole = f64::from(motion::pace(ctx, DURATION).max(0.01));
+    let mut t = ((now - *motion.start.get_or_insert(now)) / whole).clamp(0., 1.) as f32;
     if motion::reduced(ctx) {
         t = 1.;
     }
@@ -109,7 +111,14 @@ pub(super) fn show(
     };
     let to_keys = aside("keys", host.pane == Pane::Keys);
     let width = ((NAV + PANE + RAIL * to_keys) * u).min(screen.width());
-    let left = screen.left() - width * (1. - motion::out_quint(t));
+    // The light level only fades.
+    let slides = motion::level(ctx) != Some(motion::Level::Light);
+    let away = if slides {
+        1. - motion::out_quint(t)
+    } else {
+        0.
+    };
+    let left = screen.left() - width * away;
     let panel = Rect::from_min_size(pos2(left, screen.top()), vec2(width, screen.height()));
     let mut shown = Shown {
         outside: false,
@@ -134,6 +143,9 @@ pub(super) fn show(
         .show(ctx, |ui| {
             ui.set_min_size(screen.size());
             ui.set_clip_rect(screen);
+            if !slides {
+                ui.multiply_opacity(motion::out_quint(t));
+            }
             let shade = Color32::from_black_alpha((255. * veil * motion::out_quint(t)) as u8);
             ui.painter().rect_filled(screen, 0, shade);
             let gap = screen.with_min_x(panel.right().max(screen.left()));

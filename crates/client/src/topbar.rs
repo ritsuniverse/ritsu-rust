@@ -270,7 +270,11 @@ fn bar(
                 .is_some_and(|p| p.y < resting.bottom())
         });
     let hidden = is_gone(ctx) || (tucked || away) && state.popup.is_none() && !state.profiles;
-    let slide = motion::toggle(ctx, named("hide-toolbar"), hidden, 0.2);
+    let slide = {
+        let id = named("hide-toolbar");
+        let seconds = if motion::moves(ctx) { 0.5 } else { 0. };
+        motion::animate(ctx, id, f32::from(hidden), 0., seconds, motion::out_quint)
+    };
     let bounds = resting.translate(vec2(0., -slide * (resting.bottom() - screen.top())));
     if bounds.bottom() <= screen.top() {
         return screen.top();

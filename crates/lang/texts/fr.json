@@ -2193,7 +2193,7 @@
     },
     "motion": {
       "name": "Animations de l’interface",
-      "note": "Ce que les écrans, les fenêtres et les listes font en apparaissant.",
+      "note": "Aucune : rien ne bouge. Légères : de simples fondus. Normales : comme osu!lazer. Vives : plus amples, avec du rebond.",
       "none": "Aucune",
       "light": "Légères",
       "normal": "Normales",

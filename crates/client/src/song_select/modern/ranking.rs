@@ -206,9 +206,9 @@ pub(super) fn show(ui: &mut Ui, area: Rect, scene: &Scene<'_>) -> Choice {
         };
         // They come one after the other when the difficulty changes.
         let late = 0.03 * (i - first) as f32;
-        let come = motion::enter_after(ui.ctx(), entry.id.with("come"), key, late, 0.3);
-        let row = row.translate(vec2(-4. * u * motion::reach(ui.ctx()) * (1. - come), 0.));
-        child.set_opacity(come * ui.opacity());
+        let come = motion::come(ui.ctx(), entry.id.with("come"), key, late, 0.3, 0.3);
+        let row = row.translate(vec2(-2.8 * u * come.left, 0.));
+        child.set_opacity(come.shown * ui.opacity());
         let (clicked, secondary) = entry.show(&child, row, u);
         if let Some(next) = Choice::asked(score, clicked, secondary) {
             choice = next;

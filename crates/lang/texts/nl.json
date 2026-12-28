@@ -2342,7 +2342,7 @@
     },
     "motion": {
       "name": "Animaties van de interface",
-      "note": "Hoeveel schermen, vensters en lijsten bewegen als ze verschijnen.",
+      "note": "Geen: niets beweegt. Licht: alleen vervagen. Normaal: zoals osu!lazer. Levendig: verder, met een stuiter.",
       "none": "Geen",
       "light": "Licht",
       "normal": "Normaal",

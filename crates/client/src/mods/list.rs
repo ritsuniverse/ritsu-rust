@@ -276,6 +276,14 @@ impl Screen {
                 spot::mark(ui.ctx(), name, whole, Form::Leaning);
             }
             let parts = if presets { i.checked_sub(1) } else { Some(i) };
+            // One from above, the next from below: ModSelectOverlay.PopIn.
+            let ctx = &ui.ctx().clone();
+            let come_id = Id::new(("mods-column-come", i));
+            let come = motion::come(ctx, come_id, 0, 0.03 * i as f32, 0.4, 0.4);
+            let from = if i % 2 == 0 { -40. } else { 40. } * u;
+            let start = motion::mark(ctx, inside.layer_id());
+            let usual = inside.opacity();
+            inside.multiply_opacity(come.shown);
             let mut at = Rect::NOTHING;
             if let Some(parts) = parts.map(|i| columns[i]) {
                 let shown = self.mods(
@@ -296,6 +304,8 @@ impl Screen {
             } else {
                 any |= self.presets(&mut inside, column, u, &m, &query, facts, now, answer);
             }
+            inside.set_opacity(usual);
+            motion::place(ctx, inside.layer_id(), start, come.slide(vec2(0., from)));
             if at.is_positive() {
                 let left = at.left() - body.left() + across.offset();
                 across.reveal(left - u, left + at.width() + u, body.width() - aside);

@@ -1,8 +1,9 @@
 //! Where the parts of a screen sit once the player moved them. Every screen
 //! asks here before it draws a part, and what edits a screen reads here what
 //! was drawn.
-use egui::{Align2, Color32, Context, Id, Pos2, Rect, Ui, UiBuilder};
+use egui::{Align2, Color32, Context, Id, Pos2, Rect, Ui, UiBuilder, vec2};
 use ritsu_contracts::interface::{InterfaceSettings, Placement, Slot};
+use ritsu_framework::ui::motion;
 
 /// A part as it was last drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -131,7 +132,38 @@ pub(crate) fn part<T>(
 ) -> T {
     faded(ui, slot, &sets.placement(slot), draw)
 }
+/// How the parts of Song Select come in: SongSelect.ENTER_DURATION and the
+/// wedges of osu!lazer, 150 of its pixels away.
+fn arrival(ctx: &Context, slot: Slot) -> (motion::Come, egui::emath::TSTransform) {
+    let u = ctx.screen_rect().height() / 108.;
+    let (from, delay) = match slot {
+        Slot::Info => (vec2(-21., 0.), 0.),
+        Slot::Ranking => (vec2(-21., 0.), 0.05),
+        Slot::Search => (vec2(21., 0.), 0.),
+        Slot::List => (vec2(21., 0.), 0.05),
+        _ => return (motion::Come::DONE, egui::emath::TSTransform::IDENTITY),
+    };
+    // Only the lively ones wait for each other.
+    let delay = if motion::lively(ctx) { delay } else { 0. };
+    let id = Id::new(("part-come", slot));
+    let come = motion::come(ctx, id, 0, delay, 0.2, 0.6);
+    (come, come.slide(from * u))
+}
 fn faded<T>(ui: &mut Ui, slot: Slot, placement: &Placement, draw: impl FnOnce(&mut Ui) -> T) -> T {
+    let (come, by) = arrival(ui.ctx(), slot);
+    if come == motion::Come::DONE {
+        return dyed(ui, slot, placement, draw);
+    }
+    let (ctx, layer) = (ui.ctx().clone(), ui.layer_id());
+    let from = motion::mark(&ctx, layer);
+    let usual = ui.opacity();
+    ui.multiply_opacity(come.shown);
+    let value = dyed(ui, slot, placement, draw);
+    ui.set_opacity(usual);
+    motion::place(&ctx, layer, from, by);
+    value
+}
+fn dyed<T>(ui: &mut Ui, slot: Slot, placement: &Placement, draw: impl FnOnce(&mut Ui) -> T) -> T {
     let layer = ui.layer_id();
     let next = |ui: &Ui| ui.ctx().graphics_mut(|g| g.entry(layer).next_idx());
     let first = next(ui);
@@ -227,6 +259,7 @@ mod tests {
     #[test]
     fn a_part_follows_its_place_and_is_noted_only_when_asked() {
         let ctx = Context::default();
+        motion::set_reduced(&ctx, true);
         let mut sets = InterfaceSettings::default();
         sets.make_editable();
         let moved = Placement {
@@ -260,6 +293,7 @@ mod tests {
     #[test]
     fn a_hidden_part_is_noted_but_not_drawn() {
         let ctx = Context::default();
+        motion::set_reduced(&ctx, true);
         let mut sets = InterfaceSettings::default();
         sets.make_editable();
         let hidden = Placement {
@@ -280,6 +314,7 @@ mod tests {
     #[test]
     fn opacity_and_tint_touch_only_the_part() {
         let ctx = Context::default();
+        motion::set_reduced(&ctx, true);
         let placement = Placement {
             opacity: 0.5,
             tint: Some([255, 0, 0]),
@@ -310,6 +345,7 @@ mod tests {
     #[test]
     fn the_parts_are_drawn_in_the_order_of_the_player() {
         let ctx = Context::default();
+        motion::set_reduced(&ctx, true);
         let mut sets = InterfaceSettings::default();
         let colors = [Color32::RED, Color32::GREEN, Color32::BLUE];
         let slots = [Slot::Search, Slot::Info, Slot::Ranking];

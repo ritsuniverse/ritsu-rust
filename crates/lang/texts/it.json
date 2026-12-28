@@ -2342,7 +2342,7 @@
     },
     "motion": {
       "name": "Animazioni dell’interfaccia",
-      "note": "Quanto si muovono schermate, finestre e liste quando appaiono.",
+      "note": "Nessuna: nulla si muove. Leggere: solo dissolvenze. Normali: come osu!lazer. Vivaci: più ampie, con rimbalzo.",
       "none": "Nessuna",
       "light": "Leggere",
       "normal": "Normali",

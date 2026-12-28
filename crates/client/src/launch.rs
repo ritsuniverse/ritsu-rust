@@ -253,10 +253,11 @@ impl Client {
         let room = screen
             .shrink2(vec2(side.min(screen.width() / u * 0.3) * u, 0.))
             .with_max_y(screen.bottom() - 9. * u);
-        let come = out_quint((page.elapsed / 0.65).clamp(0., 1.));
-        let come = if motion::reduced(ctx) { 1. } else { come };
+        // PlayerLoader.contentIn of osu!lazer.
+        let come = motion::come(ctx, id.with("come"), 0, 0., 0.5, 0.65);
+        let size = 1. - 0.3 * come.left;
         let hold = motion::toggle(ctx, id.with("held"), answer.paused, 0.3);
-        self.middle(ui, page, settings, room, u * (0.8 + 0.2 * come), come, hold);
+        self.middle(ui, page, settings, room, u * size, come.shown, hold);
 
         footer::bar(ui, screen, u);
         if let Some(progress) = page.progress {

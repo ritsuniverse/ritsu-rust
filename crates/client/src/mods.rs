@@ -144,7 +144,7 @@ impl Screen {
         self.open && (motion::reduced(ctx) || self.past(ctx) >= 1.)
     }
     fn past(&self, ctx: &egui::Context) -> f32 {
-        (ctx.input(|i| i.time) - self.since) as f32 / 0.28
+        (ctx.input(|i| i.time) - self.since) as f32 / motion::pace(ctx, 0.4).max(0.01)
     }
     pub fn answer(&mut self, insight: Option<Arc<Insight>>) {
         self.insight = insight;
@@ -228,7 +228,9 @@ impl Screen {
         // Everything behind stays out of reach.
         ui.interact(area, Id::new("mods-behind"), egui::Sense::click());
         let p = ui.painter();
-        let area = area.translate(vec2(0., 6. * u * (1. - rise)));
+        let slides = motion::level(ctx) != Some(motion::Level::Light);
+        let from = if slides { 6. * u } else { 0. };
+        let area = area.translate(vec2(0., from * (1. - rise)));
         let dark = egui::Color32::from_rgba_unmultiplied(20, 19, 28, 242);
         Panel::new(dark.gamma_multiply(rise)).paint(p, Region::new(area));
         ui.multiply_opacity(rise);

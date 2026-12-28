@@ -2342,7 +2342,7 @@
     },
     "motion": {
       "name": "Animationen der Oberfläche",
-      "note": "Wie stark sich Bildschirme, Fenster und Listen beim Erscheinen bewegen.",
+      "note": "Keine: nichts bewegt sich. Dezent: nur Überblendungen. Normal: wie osu!lazer. Lebhaft: weiter, mit Rückprall.",
       "none": "Keine",
       "light": "Dezent",
       "normal": "Normal",

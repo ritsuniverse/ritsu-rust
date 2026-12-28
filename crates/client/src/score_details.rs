@@ -209,8 +209,9 @@ impl Sheet<'_> {
             + 3.8
             + shown * LINE;
         let card = Rect::from_center_size(screen.center(), vec2(WIDE, tall) * u);
-        let come = motion::enter(ctx, Id::new("score-come"), 0, 0.25);
-        let card = card.translate(vec2(0., 2.4 * u * motion::reach(ctx) * (1. - come)));
+        let come = motion::pop(ctx, Id::new("score-come"), 0);
+        let layer = egui::LayerId::new(Order::Foreground, Id::new("local-play-details"));
+        let mut start = None;
         let mut asked = Asked::None;
         Area::new(Id::new("local-play-details"))
             .order(Order::Foreground)
@@ -219,9 +220,10 @@ impl Sheet<'_> {
             .fade_in(false)
             .show(ctx, |ui| {
                 let behind = ui.allocate_rect(screen, Sense::click());
-                ui.multiply_opacity(come);
+                ui.multiply_opacity(come.shown);
                 let p = ui.painter();
                 p.rect_filled(screen, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 166));
+                start = Some(motion::mark(ctx, layer));
                 Panel::new(BACKGROUND)
                     .rounded(1.4 * u)
                     .shadow(vec2(0., u), 4. * u, Color32::from_black_alpha(170))
@@ -262,6 +264,9 @@ impl Sheet<'_> {
                     asked = Asked::Other(other);
                 }
             });
+        if let Some(start) = start {
+            motion::place(ctx, layer, start, come.zoom(0.7, card.center()));
+        }
         if escape(ctx, Id::new("score-details")) {
             asked = Asked::Close;
         }

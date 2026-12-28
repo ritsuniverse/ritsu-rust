@@ -1,3 +1,4 @@
+use super::super::motion;
 use super::super::{
     Label, Panel, Press, Region,
     colors::*,
@@ -5,6 +6,7 @@ use super::super::{
     cue::{self, Cue, Voice},
     press,
 };
+use egui::emath::TSTransform;
 use egui::{Align2, Color32, Id, Rect, Ui, vec2};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -95,7 +97,9 @@ impl<'a> Button<'a> {
             hit.clicked = false;
             (0.45, 0.)
         };
-        let rect = rect.shrink2(rect.size() * 0.01 * hit.held);
+        let down = self.enabled && hit.response.is_pointer_button_down_on();
+        let size = motion::squash(ui.ctx(), id, down, hover);
+        let start = motion::mark(ui.ctx(), ui.layer_id());
         let p = ui.painter();
         let fill = self.fill.lerp_to_gamma(self.over, hover);
         shape(fill.gamma_multiply(fade)).paint(p, Region::new(rect));
@@ -115,6 +119,8 @@ impl<'a> Button<'a> {
         } else {
             label.paint(p, Region::new(cell), Align2::CENTER_CENTER, self.text);
         }
+        let by = TSTransform::new(rect.center().to_vec2() * (1. - size), size);
+        motion::place(ui.ctx(), ui.layer_id(), start, by);
         hit
     }
 }

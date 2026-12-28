@@ -298,6 +298,10 @@ impl Client {
     pub fn result_pp(&self) -> Option<f64> {
         self.scores.report.as_ref()?.pp
     }
+    /// The main menu, or Song Select. For captures.
+    pub fn show_home(&mut self, home: bool) {
+        self.home = home;
+    }
     pub fn is_home(&self) -> bool {
         self.home
     }
@@ -980,7 +984,15 @@ impl Client {
                 && !self.settings.interface_open()
         });
         if let Some(place) = place {
-            arrive(ctx, place as u8);
+            use settings::Seen;
+            // The overlays of osu!lazer rise from below. The parts of Song
+            // Select move by themselves.
+            let from = match place {
+                Seen::Library | Seen::Get | Seen::Profile => From::Below,
+                Seen::Select | Seen::Launch => From::Nowhere,
+                _ => From::Near,
+            };
+            arrive(ctx, place as u8, from);
         }
     }
 
@@ -1104,20 +1116,38 @@ fn stand_still(ctx: &Context) {
     ctx.set_transform_layer(layer, egui::emath::TSTransform::IDENTITY);
 }
 
-/// Another screen comes in from a little closer, out of the dark. The bar stays
-/// where it is, and nothing moves during a play. Call it once it is drawn.
-pub(crate) fn arrive(ctx: &Context, place: u8) {
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum From {
+    /// It only comes out of the dark.
+    Nowhere,
+    Below,
+    /// From a little closer.
+    Near,
+}
+
+/// Another screen comes in. The bar stays where it is, and nothing moves during
+/// a play. Call it once it is drawn.
+pub(crate) fn arrive(ctx: &Context, place: u8, from: From) {
     use ritsu_framework::ui::motion;
     let layer = egui::LayerId::background();
-    let come = motion::enter(ctx, egui::Id::new("screen-come"), place, 0.35);
-    if come >= 1. {
+    let travel = if from == From::Below { 0.8 } else { 0.5 };
+    let id = egui::Id::new("screen-come");
+    let mut come = motion::come(ctx, id, place, 0., 0.3, travel);
+    if come == motion::Come::DONE {
         return stand_still(ctx);
     }
+    // Past its place, it would show what is around it.
+    come.left = come.left.max(0.);
     let screen = ctx.screen_rect();
-    let scale = 1. + 0.03 * motion::reach(ctx) * (1. - come);
-    let shift = screen.center().to_vec2() * (1. - scale);
-    ctx.set_transform_layer(layer, egui::emath::TSTransform::new(shift, scale));
-    let veil = theme::BACKGROUND.gamma_multiply(0.6 * (1. - come));
+    ctx.set_transform_layer(
+        layer,
+        match from {
+            From::Nowhere => egui::emath::TSTransform::IDENTITY,
+            From::Below => come.slide(vec2(0., 0.4 * screen.height())),
+            From::Near => come.zoom(1.06, screen.center()),
+        },
+    );
+    let veil = theme::BACKGROUND.gamma_multiply(0.85 * (1. - come.shown));
     ctx.layer_painter(layer).rect_filled(screen, 0., veil);
 }
 
@@ -1261,12 +1291,13 @@ fn follow(ctx: &Context, settings: &ritsu_contracts::Settings) {
     stand_still(ctx);
     ritsu_framework::ui::motion::set_reduced(ctx, settings.reduce_motion);
     use ritsu_contracts::interface::Motion;
-    let reach = match settings.motion {
-        Motion::Light => 0.45,
-        Motion::Normal => 1.,
-        Motion::Lively => 1.8,
+    use ritsu_framework::ui::motion::Level;
+    let level = match settings.motion {
+        Motion::Light => Level::Light,
+        Motion::Normal => Level::Usual,
+        Motion::Lively => Level::Lively,
     };
-    ritsu_framework::ui::motion::set_reach(ctx, reach);
+    ritsu_framework::ui::motion::set_level(ctx, level);
     let screen = ctx.screen_rect();
     ritsu_framework::ui::set_reading(ritsu_framework::ui::Reading {
         larger: settings.larger_text,

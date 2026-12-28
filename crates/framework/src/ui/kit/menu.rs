@@ -119,14 +119,18 @@ impl Menu {
             whole.min(most * screen.height()),
         );
         let corner = open.at.min(screen.max - size).max(screen.min);
-        let come = motion::enter(
+        let come = motion::come(
             ctx,
             owner.with("menu-come"),
             (open.at.x as i32, open.at.y as i32),
-            0.14,
+            0.,
+            0.28,
+            0.3,
         );
-        let rise = u * motion::reach(ctx) * (1. - come);
-        let panel = Rect::from_min_size(corner - vec2(0., rise), size);
+        let panel = Rect::from_min_size(corner, size);
+        // It unrolls from its top.
+        let part = (1. - come.left).clamp(0., 1.08);
+        let unrolled = panel.with_max_y(panel.top() + size.y * part);
 
         let row = open.row;
         let mut close = escape(ctx, owner.with("menu"));
@@ -153,12 +157,13 @@ impl Menu {
             .show(ctx, |ui| {
                 // The whole window: a click outside only closes the menu.
                 let hit = ui.allocate_rect(ctx.screen_rect(), Sense::click());
-                ui.multiply_opacity(come);
+                ui.multiply_opacity(come.shown);
                 let p = ui.painter();
                 Panel::new(RAISED)
                     .rounded(u)
                     .shadow(vec2(0., 1.2 * u), 2.6 * u, Color32::from_black_alpha(187))
-                    .paint(p, Region::new(panel));
+                    .paint(p, Region::new(unrolled));
+                let p = &p.with_clip_rect(unrolled.intersect(p.clip_rect()));
                 let moved = ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
                 let view = Rect::from_min_max(
                     panel.min + vec2(0., head + 0.6 * u),
@@ -188,7 +193,7 @@ impl Menu {
                 }
                 scroll.update(ui, id, view, content, u);
                 let p = &p.with_clip_rect(if content > view.height() + 0.5 {
-                    view
+                    view.intersect(p.clip_rect())
                 } else {
                     p.clip_rect()
                 });

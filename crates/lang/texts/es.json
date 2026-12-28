@@ -2342,7 +2342,7 @@
     },
     "motion": {
       "name": "Animaciones de la interfaz",
-      "note": "Cuánto se mueven las pantallas, ventanas y listas al aparecer.",
+      "note": "Ninguna: nada se mueve. Suaves: solo fundidos. Normales: como osu!lazer. Vivas: más amplias, con rebote.",
       "none": "Ninguna",
       "light": "Suaves",
       "normal": "Normales",

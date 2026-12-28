@@ -147,9 +147,11 @@ pub(super) fn next(
 /// `size`: of the usual one. Below it, nothing says what the next grade asks
 /// for. True when the player asks for the analysis.
 pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, come: f32) -> bool {
-    let u = whole * size;
     let ctx = ui.ctx();
     let id = Id::new("results-ring");
+    // AccuracyCircle.APPEAR_DURATION of osu!lazer, from nothing.
+    let grow = motion::come(ctx, id.with("come"), 0, 0., 0.2, 0.2);
+    let u = whole * size * (1. - grow.left).max(0.01);
     let area = Rect::from_center_size(c, Vec2::splat(2. * (RADIUS + 1.) * u));
     spot::mark(ctx, "results.grade", area, Form::Round);
     let disc = Panel::new(BACKGROUND).rounded(area.width() * 0.5);
@@ -166,7 +168,7 @@ pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, com
     // A value that is changed by hand is there at once.
     let turn = match play.sim {
         Some(_) => 1.,
-        None => motion::once(ctx, id.with(play.view.stats.score), 1.1),
+        None => motion::count(ctx, id.with(play.view.stats.score)),
     };
     let reached = play.accuracy as f32 * 3. * turn;
     let pixel = 1.5 / u;
@@ -235,7 +237,7 @@ pub(super) fn show(ui: &Ui, c: Pos2, whole: f32, size: f32, play: &Play<'_>, com
     if let Some(gap) = play.accuracy_gap() {
         let (text, ink) = change(gap, format!("{:.2}%", gap.abs()), false);
         let label = Label::new((1.9 * u).max(1.5 * whole), ink).bold().tabular();
-        label.at(p, c + vec2(0., 5.3 * u), center, &text);
+        label.at(p, c + vec2(0., 5.7 * u), center, &text);
     }
     if size == 1. {
         wanted(ui, c, u, play);

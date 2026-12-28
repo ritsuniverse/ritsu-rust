@@ -487,12 +487,13 @@ pub(super) fn body(
 ) {
     let id = Id::new("results");
     let ctx = &ui.ctx().clone();
-    let come = motion::enter(ctx, id.with("come"), 0, 0.5);
+    let come = motion::come(ctx, id.with("come"), 0, 0., 0.3, 0.6);
+    let (come, left) = (come.shown, come.left);
     let at = |x: f32, y: f32| screen.min + vec2(x, y) * u;
     // The panel comes from the left.
     let sets = &play.view.settings.interface;
     let stage = Stage { ctx, screen, sets };
-    let slide = (1. - come) * -12. * u;
+    let slide = left * -21. * u;
     let face = Rect::from_min_max(at(-18., 2.7), at(87.3, 63.8)).translate(vec2(slide, 0.));
     Panel::new(FACE)
         .rounded(1.6 * u)
@@ -571,6 +572,7 @@ pub(super) fn arranged(
     mut draw: impl FnMut(&mut Ui, Slot, Stand),
 ) {
     let usual: Vec<_> = parts.iter().map(|part| part.0).collect();
+    let mut turn = 0;
     for slot in stage.sets.order(&usual) {
         let Some((_, base)) = parts.iter().find(|part| part.0 == slot) else {
             continue;
@@ -584,7 +586,22 @@ pub(super) fn arranged(
             continue;
         }
         if let Some(stand) = stage.stand(slot, *base, u) {
+            // One after the other, only with lively animations.
+            let ctx = ui.ctx().clone();
+            let id = Id::new(("result-come", slot));
+            let late = 0.05 * turn as f32;
+            turn += 1;
+            if !motion::lively(&ctx) {
+                stand.show(ui, |ui| draw(ui, slot, stand));
+                continue;
+            }
+            let come = motion::come(&ctx, id, 0, late, 0.3, 0.5);
+            let (layer, usual) = (ui.layer_id(), ui.opacity());
+            let start = motion::mark(&ctx, layer);
+            ui.multiply_opacity(come.shown);
             stand.show(ui, |ui| draw(ui, slot, stand));
+            ui.set_opacity(usual);
+            motion::place(&ctx, layer, start, come.slide(vec2(0., 5. * u)));
         }
     }
 }
@@ -718,7 +735,7 @@ pub(super) fn counted(ctx: &egui::Context, play: &Play<'_>) -> u64 {
     }
     let run = Arc::as_ptr(&play.run) as usize;
     let key = Id::new(("results-count", score, run));
-    let part = motion::once(ctx, key, 1.1);
+    let part = motion::count(ctx, key);
     (score as f64 * f64::from(part)).round() as u64
 }
 
@@ -1031,9 +1048,9 @@ pub(super) fn close(ui: &Ui, id: Id, at: Pos2, u: f32) -> bool {
 pub(super) fn scores(ui: &mut Ui, area: Rect, u: f32, play: &Play<'_>, state: &mut State) {
     let id = Id::new("results-scores");
     let ctx = &ui.ctx().clone();
-    let come = motion::enter(ctx, id.with("come"), 0, 0.3);
+    let come = motion::come(ctx, id.with("come"), 0, 0., 0.3, 0.4);
     let width = (86. * u).min(area.width() * 0.5);
-    let from = area.right() - width + (1. - come) * 10. * u;
+    let from = area.right() - width + come.left.max(0.) * 20. * u;
     let pane = Rect::from_min_max(pos2(from, area.top() + 3. * u), {
         pos2(area.right() + 12. * u, area.bottom() - 0.8 * u)
     });

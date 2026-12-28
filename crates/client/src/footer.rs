@@ -1,12 +1,12 @@
 //! The buttons at the bottom of a screen: Back, then what can be done there.
 use crate::song_select::{modern::draw::slanted, narrow};
-use egui::{Align2, Color32, Id, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, Color32, Id, Rect, Sense, Ui, emath::TSTransform, pos2, vec2};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Region,
     colors::*,
     cue::{self, Voice},
     drawing::{self, Drawing},
-    kit, press, press_with,
+    kit, motion, press, press_with,
 };
 use ritsu_lang::tr;
 
@@ -106,7 +106,12 @@ impl<'a> Tile<'a> {
         let light = if enabled { hit.hover } else { 0. };
         let area = area.with_min_y(area.top() - 0.8 * u * light);
         let shown = slanted(area);
+        // One after the other from below, as ScreenFooterButton of osu!lazer.
+        let turn = (area.left() - ui.ctx().screen_rect().left()) / area.width().max(1.);
+        let come = motion::come(ui.ctx(), id.with("come"), 0, 0.03 * turn, 0.24, 0.24);
+        let start = motion::mark(ui.ctx(), ui.layer_id());
         let mut p = ui.painter().clone();
+        p.multiply_opacity(come.shown);
         if !enabled {
             p.multiply_opacity(0.45);
         }
@@ -173,6 +178,8 @@ impl<'a> Tile<'a> {
             count(asked, Some(drawing::TWITCH), purple, Color32::WHITE);
         }
         hit.ring(&p, shape, shown, u);
+        let by = come.slide(vec2(0., 14. * u));
+        motion::place(ui.ctx(), ui.layer_id(), start, by);
         let text = match (hint.is_empty(), key.is_empty()) {
             (true, _) => format!("{name}  {key}"),
             (_, true) => hint.to_owned(),
@@ -188,6 +195,11 @@ pub(crate) fn back(ui: &Ui, id: Id, area: Rect, u: f32) -> bool {
     let shape = Panel::new(PINK).rounded(u).slanted();
     let shown = slanted(area);
     let hit = press(ui, id, &shape, shown);
+    let come = motion::come(ui.ctx(), id.with("come"), 0, 0., 0.24, 0.4);
+    let first = motion::mark(ui.ctx(), ui.layer_id());
+    let mut p = p.clone();
+    p.multiply_opacity(come.shown);
+    let p = &p;
     cue::voice(ui.ctx(), hit.response.id, Voice::BUTTON);
     let lit = |r: u8, g: u8, b: u8| {
         let gain = 1. + 0.15 * hit.hover;
@@ -205,6 +217,11 @@ pub(crate) fn back(ui: &Ui, id: Id, area: Rect, u: f32) -> bool {
     drawing::BACK.paint(p, pos2(start + 1.15 * u, y), 2.3 * u, TEXT, 0.);
     label.at(p, pos2(start + 3.7 * u, y), Align2::LEFT_CENTER, name);
     hit.ring(p, shape, shown, u);
+    let down = hit.response.is_pointer_button_down_on();
+    let size = motion::squash(ui.ctx(), id, down, hit.hover);
+    let middle = shown.center().to_vec2();
+    let by = come.slide(vec2(-30. * u, 0.)) * TSTransform::new(middle * (1. - size), size);
+    motion::place(ui.ctx(), ui.layer_id(), first, by);
     kit::tip(ui, &hit, u, &format!("{name}  Esc"));
     hit.clicked
 }

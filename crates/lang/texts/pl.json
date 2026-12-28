@@ -2411,7 +2411,7 @@
     },
     "motion": {
       "name": "Animacje interfejsu",
-      "note": "Jak bardzo ruszają się ekrany, okna i listy, gdy się pojawiają.",
+      "note": "Brak: nic się nie rusza. Lekkie: tylko przenikanie. Zwykłe: jak w osu!lazer. Żywe: dalej i z odbiciem.",
       "none": "Brak",
       "light": "Lekkie",
       "normal": "Zwykłe",

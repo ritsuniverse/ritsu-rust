@@ -127,8 +127,8 @@ fn header(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
 
     // Another song comes in from the left.
     let song = (&map.title, &map.artist);
-    let come = motion::enter(ui.ctx(), Id::new("song-title"), song, 0.35);
-    let from = -2. * motion::reach(ui.ctx()) * (1. - come);
+    let come = motion::come(ui.ctx(), Id::new("song-title"), song, 0., 0.3, 0.4);
+    let (come, from) = (come.shown, -2. * come.left);
     let title = Label::new(3.6 * u, TEXT.gamma_multiply(0.3 + 0.7 * come)).weight(800);
     line(p, at(2.4 + from, 6.2), right, title, &map.title);
     let artist = Label::new(2.1 * u, ARTIST.gamma_multiply(0.3 + 0.7 * come));

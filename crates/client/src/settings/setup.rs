@@ -574,24 +574,26 @@ pub(crate) fn sources(ctx: &Context, view: &View<'_>, command: &mut Action) -> b
 fn card<T>(ctx: &Context, title: &'static str, draw: impl FnOnce(&mut Page<'_>, Rect) -> T) -> T {
     let screen = ctx.screen_rect();
     let u = Grid::new(screen).unit;
-    let come = motion::enter(ctx, Id::new("setup-come"), 0, 0.3);
+    let come = motion::pop(ctx, Id::new("setup-come"), 0);
+    let layer = egui::LayerId::new(Order::Foreground, Id::new("setup-wizard"));
+    let mut start = None;
     // The settings under it are drawn just before.
     ctx.move_to_top(egui::LayerId::new(
         Order::Foreground,
         Id::new("setup-wizard"),
     ));
     let card = Rect::from_center_size(screen.center(), SIZE * u);
-    let card = card.translate(vec2(0., 2.4 * u * motion::reach(ctx) * (1. - come)));
-    Area::new(Id::new("setup-wizard"))
+    let out = Area::new(Id::new("setup-wizard"))
         .order(Order::Foreground)
         .fixed_pos(screen.min)
         .constrain(false)
         .fade_in(false)
         .show(ctx, |ui| {
             ui.allocate_rect(screen, Sense::CLICK);
-            ui.multiply_opacity(come);
+            ui.multiply_opacity(come.shown);
             let p = ui.painter();
             p.rect_filled(screen, 0., Color32::from_rgba_unmultiplied(11, 10, 18, 176));
+            start = Some(motion::mark(ctx, layer));
             Panel::new(BACKGROUND)
                 .rounded(1.4 * u)
                 .shadow(vec2(0., u), 4. * u, Color32::from_black_alpha(170))
@@ -606,16 +608,20 @@ fn card<T>(ctx: &Context, title: &'static str, draw: impl FnOnce(&mut Page<'_>, 
                 tr(title),
             );
             // Each page comes in from the side.
-            let page = motion::enter(ctx, Id::new("setup-page"), title, 0.3);
+            let page = motion::come(ctx, Id::new("setup-page"), title, 0., 0.3, 0.5);
             let mut page = Page {
                 ui,
-                area: inner.translate(vec2(3. * u * motion::reach(ctx) * (1. - page), 0.)),
+                area: inner.translate(vec2(6. * u * page.left, 0.)),
                 u,
                 y: place.bottom() + 1.6 * u,
             };
             draw(&mut page, inner)
         })
-        .inner
+        .inner;
+    if let Some(start) = start {
+        motion::place(ctx, layer, start, come.zoom(0.7, card.center()));
+    }
+    out
 }
 
 /// The results of each look in a few shapes.

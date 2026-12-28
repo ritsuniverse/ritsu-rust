@@ -7,9 +7,10 @@
 Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan has not tried it yet.
 
 - **Circles and sliders** follow the timings read in the osu!lazer sources. Known differences: hit lighting is off by default here and on there, and the ticks and reverse arrows of Argon are approximated. The note lock that ignores stacked circles is not reproduced for the shake.
-- **Simulation** uses the results screen in the Ritsu and Lazer looks. The Stable look uses the Ritsu one, as a skin has no room for the values. The PP come from the same calculator as the scores. The total score is estimated: the combo outside the best run is shared equally between the misses. Only osu! has this screen. The other modes keep their command.
+- **Simulation** is the results screen of the chosen look, where the numbers are typed over. There are no separate controls. The PP come from the same calculator as the scores. The total score is estimated: the combo outside the best run is shared equally between the misses. Only osu! has this screen. The other modes keep their command.
 - **Several folders.** The list is in `sources.json` in each profile. Difficulties are compared by the SHA-256 of their file. Each extra folder is read whole in the background, even above 4,096 difficulties, and again at each start. A folder added from osu!lazer does not list its skins. Tested with invented folders, and with the linked library read a second time.
-- **Animations** stop during a play and in the workshops. The opening of the results and the pause existed in the code but never played: the animation started at its end.
+- **Profile pictures** come from the local profiles. A profile without a picture shows its letter.
+- **Animations** have four levels. Normal uses distances, durations and easings read in the osu!lazer sources for Song Select, its footer, the overlays, the mods, the windows, the settings and the results. Light only fades, in 0.12 s at most. Lively goes further, with bounces. The distances are converted to the units of Ritsu and nothing was compared side by side with osu!lazer in motion. Animations stop during a play and in the workshops. The opening of the results and the pause existed in the code but never played: the animation started at its end.
 - **Links.** The osu! page needs the online ID written in the file of the difficulty.
 
 ## 0.5.0 · Rebuilt Windows downloads

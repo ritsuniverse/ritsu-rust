@@ -2193,7 +2193,7 @@
     },
     "motion": {
       "name": "Interface animations",
-      "note": "How much screens, windows and lists move when they appear.",
+      "note": "None keeps everything still. Light only fades. Normal moves like osu!lazer. Lively goes further, with bounces.",
       "none": "None",
       "light": "Light",
       "normal": "Normal",

@@ -109,7 +109,7 @@ impl Client {
             state.change = state.change.or(play.asked.take());
             self.simulation_footer(ui, screen, u, &mut state);
         });
-        crate::arrive(ctx, u8::MAX);
+        crate::arrive(ctx, u8::MAX, crate::From::Near);
         *listed = state.pane == Pane::Scores;
         (action, state.change)
     }

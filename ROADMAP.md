@@ -37,7 +37,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 | 0.4.9 | Accessibility, eleven languages, a new first launch, the feedback of Nathan on every screen | Approved by Nathan on 2026-12-27 |
 | 0.4.10 | Optimisation of the framework, gameplay and Song Select, including frame rate, input latency, memory and stability on modest hardware | Local testing. Startup tested with up to 424,000 simulated difficulties on one laptop. RDC media paging and indexed search in progress. Standard linked Song Select pages static orders and text search. DX11 tested with 10 million simulated difficulties. Dynamic orders and advanced filters can still require the full projection |
 | 0.5.0 | Windows x64 installer and portable ZIP | Published |
-| Next | First feedback of players: key overlay, circles and sliders closer to osu!lazer, results on a click, simulation on the results screen, several beatmap folders, interface animations | Built locally, waiting for the test of Nathan |
+| Next | First feedback of players: key overlay, circles and sliders closer to osu!lazer, results on a click, simulation on the results screen, several beatmap folders, interface animations in four levels, profile pictures in the scores | Built locally, waiting for the test of Nathan |
 
 Remaining work and acceptance checks:
 

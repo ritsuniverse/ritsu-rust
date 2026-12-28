@@ -181,14 +181,14 @@ impl Menu {
         if let Some(old) = self.logo
             && old.home != home
             && old.pass + 3 >= pass
-            && !motion::reduced(ctx)
+            && motion::moves(ctx)
         {
             self.travel = Some((old, now));
         }
         let mut place = (at, side);
         if let Some((from, start)) = self.travel {
             let t = (now - start) as f32 / TRAVEL;
-            if t >= 1. || motion::reduced(ctx) {
+            if t >= 1. || !motion::moves(ctx) {
                 self.travel = None;
             } else {
                 let t = out_expo(t.max(0.));
@@ -590,7 +590,11 @@ impl Menu {
 
         // One number carries the logo from the middle to its place by the buttons.
         let unfolded = self.view != View::Closed;
-        let time = if unfolded { 0.5 } else { 0.8 };
+        let time = match (motion::moves(ctx), unfolded) {
+            (false, _) => 0.,
+            (_, true) => 0.5,
+            (_, false) => 0.8,
+        };
         let open = animate(
             ctx,
             id.with("open"),
@@ -626,12 +630,14 @@ impl Menu {
             } else {
                 0.
             };
-            frame.u * animate(ctx, id.with((view, item)), target, delay, 0.45, out_expo)
+            let wide = if motion::moves(ctx) { 0.45 } else { 0. };
+            frame.u * animate(ctx, id.with((view, item)), target, delay, wide, out_expo)
         };
         let boxes = frame.buttons(center, widths);
         let cards = self.cards(home);
         let show_cards = motion::toggle(ctx, id.with("cards"), self.view == View::Top, 0.3);
-        let slide = vec2(-2. * u * (1. - out_quint(show_cards)), 0.);
+        let from = if motion::moves(ctx) { -2. * u } else { 0. };
+        let slide = vec2(from * (1. - out_quint(show_cards)), 0.);
         let [resume, queue] = frame.cards(
             center + slide,
             !home.empty && home.last.is_some(),
