@@ -113,6 +113,10 @@ impl Client {
             Asked::Other(play) => self.scores.open = Some(play),
             Asked::Queue => return Action::QueueScore(i),
             Asked::Export => return Action::ExportReplay(Some(i)),
+            Asked::Simulate => {
+                self.scores.open = None;
+                return Action::SimulateScore(i);
+            }
             asked => {
                 let config = match asked {
                     Asked::Mods => match p.replay_config() {
@@ -149,6 +153,7 @@ enum Asked {
     Queue,
     Mods,
     Export,
+    Simulate,
 }
 
 /// One play: its numbers, what can be done with it, and the others on the same
@@ -447,6 +452,7 @@ impl Sheet<'_> {
         if self.play.replay.is_some() {
             button("details.export", Kind::Normal, true, Asked::Export);
         }
+        button("results.simulate", Kind::Normal, can, Asked::Simulate);
         let note = if self.warning {
             Some((tr("details.saving"), RED))
         } else {

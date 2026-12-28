@@ -18,6 +18,7 @@ mod ring;
 #[cfg(test)]
 #[path = "results/tests.rs"]
 mod screen_tests;
+mod simulate;
 mod stable;
 mod timeline;
 pub(crate) use modern::State;

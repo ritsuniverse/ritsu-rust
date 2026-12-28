@@ -3721,7 +3721,6 @@
     "export_skin": "Skin exporteren",
     "catch_counts": "Vruchten {fruit}    Druppels {drops}    Kleine {tiny} / {all}    Missers {miss}    Bananen {bananas}",
     "taiko_counts": "Great {great}    OK {ok}    Missers {miss}    Sterk {strong}    Bonus {bonus}",
-    "analysis_tip": "Precisie, combo en missers met de huidige mods gebruiken",
     "best": "   Beste {n}",
     "open": "Toetsen en replays",
     "great": "Great",
@@ -4011,16 +4010,16 @@
     "result": "Afspelen {bpm} BPM · {rate}×",
     "result_ar": "Afspelen {bpm} BPM · {rate}× · effectieve AR {ar}"
   },
-  "analysis": {
-    "title": "Beatmapanalyse",
-    "rate": "Snelheid",
-    "objects": "{circles} circles   {sliders} sliders   {spinners} spinners",
-    "simulate": "PP simuleren",
-    "compare": "Scores vergelijken",
-    "target": "Doelprecisie %",
-    "estimate": "Lokale schatting met de huidige mods. Een simulatie slaat geen score op.",
-    "plays": "Lokale plays · {n} · nieuwste eerst",
-    "none": "Geen lokale scores op deze moeilijkheid."
+  "simulate": {
+    "title": "Simulatie",
+    "hint": "Verander de waarden hieronder en zie wat ze opleveren",
+    "against": "Vergeleken met de beginscore",
+    "reset": "Opnieuw",
+    "perfect": "Perfecte score",
+    "score": "Geschatte score",
+    "ticks": "Gemiste ticks",
+    "ends": "Gemiste slidereinden",
+    "mods": "Mods"
   },
   "setup": {
     "welcome": "Welkom bij Ritsu",

@@ -88,7 +88,7 @@ impl App {
             self.commands.wanted = true;
             self.commands.simulating = true;
         } else {
-            self.open_analysis(true, false);
+            self.open_analysis(false);
         }
     }
     fn found_rows(&self, ctx: &Context) -> Vec<Row> {
@@ -275,7 +275,7 @@ impl App {
                     if self.modes.active() {
                         return self.mode_analysis("simulate", "").map(Some);
                     }
-                    self.open_analysis(true, false);
+                    self.open_analysis(false);
                 }
                 return Ok(None);
             }
@@ -333,9 +333,7 @@ impl App {
             }
         }
         match name {
-            "map" | "simulate" | "compare score" => {
-                self.open_analysis(name == "simulate", name == "compare score")
-            }
+            "map" | "simulate" | "compare score" => self.open_analysis(name == "compare score"),
             "profile" => self.open_player(None),
             "skillcard" => self.open_skills(),
             "scores manage" => self.open_player(Some(Section::Scores)),

@@ -3648,7 +3648,6 @@
     "export_skin": "Export skin",
     "catch_counts": "Fruit {fruit}    Droplets {drops}    Tiny {tiny} / {all}    Miss {miss}    Bananas {bananas}",
     "taiko_counts": "Great {great}    OK {ok}    Miss {miss}    Strong {strong}    Bonus {bonus}",
-    "analysis_tip": "Use accuracy, combo and misses with current mods",
     "best": "   Best {n}",
     "open": "Keys & replays",
     "great": "Great",
@@ -3938,16 +3937,16 @@
     "result": "Playback {bpm} BPM · {rate}×",
     "result_ar": "Playback {bpm} BPM · {rate}× · effective AR {ar}"
   },
-  "analysis": {
-    "title": "Beatmap analysis",
-    "rate": "Rate",
-    "objects": "{circles} circles   {sliders} sliders   {spinners} spinners",
-    "simulate": "Simulate PP",
-    "compare": "Compare scores",
-    "target": "Target accuracy %",
-    "estimate": "Local estimate with the current mods. A simulation does not save a score.",
-    "plays": "Local plays · {n} · newest first",
-    "none": "No local scores on this difficulty."
+  "simulate": {
+    "title": "Simulation",
+    "hint": "Change the values below to see what they give",
+    "against": "Compared with the score it starts from",
+    "reset": "Start again",
+    "perfect": "Perfect play",
+    "score": "Estimated score",
+    "ticks": "Missed ticks",
+    "ends": "Missed slider ends",
+    "mods": "Mods"
   },
   "setup": {
     "welcome": "Welcome to Ritsu",

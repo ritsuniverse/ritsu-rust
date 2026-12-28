@@ -3642,7 +3642,6 @@
     "export_skin": "スキンを書き出す",
     "catch_counts": "フルーツ {fruit}    ドロップ {drops}    小 {tiny} / {all}    ミス {miss}    バナナ {bananas}",
     "taiko_counts": "Great {great}    OK {ok}    ミス {miss}    大音符 {strong}    ボーナス {bonus}",
-    "analysis_tip": "精度、コンボ、ミスを現在のModで使う",
     "best": "   ベスト{n}",
     "open": "キーとリプレイ",
     "great": "Great",
@@ -3932,16 +3931,16 @@
     "result": "再生 {bpm} BPM · {rate}×",
     "result_ar": "再生 {bpm} BPM · {rate}× · 実効AR {ar}"
   },
-  "analysis": {
-    "title": "譜面の分析",
-    "rate": "速度",
-    "objects": "サークル {circles}   スライダー {sliders}   スピナー {spinners}",
-    "simulate": "PPをシミュレート",
-    "compare": "スコアを比較",
-    "target": "目標精度 %",
-    "estimate": "現在のModでのローカル推定です。シミュレーションはスコアを保存しません。",
-    "plays": "ローカルプレイ · {n} · 新しい順",
-    "none": "この難易度のローカルスコアはありません。"
+  "simulate": {
+    "title": "シミュレーション",
+    "hint": "下の値を変えると結果が変わります",
+    "against": "元のスコアとの比較",
+    "reset": "やり直す",
+    "perfect": "パーフェクト",
+    "score": "推定スコア",
+    "ticks": "ミスしたティック",
+    "ends": "ミスしたスライダー終端",
+    "mods": "Mod"
   },
   "setup": {
     "welcome": "Ritsuへようこそ",

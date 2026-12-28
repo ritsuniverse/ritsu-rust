@@ -3721,7 +3721,6 @@
     "export_skin": "Exportar skin",
     "catch_counts": "Frutas {fruit}    Gotas {drops}    Pequeñas {tiny} / {all}    Fallos {miss}    Plátanos {bananas}",
     "taiko_counts": "Great {great}    OK {ok}    Fallos {miss}    Fuertes {strong}    Bonus {bonus}",
-    "analysis_tip": "Usar precisión, combo y fallos con los mods actuales",
     "best": "   Mejor {n}",
     "open": "Teclas y repeticiones",
     "great": "Great",
@@ -4011,16 +4010,16 @@
     "result": "Reproducción {bpm} BPM · {rate}×",
     "result_ar": "Reproducción {bpm} BPM · {rate}× · AR efectivo {ar}"
   },
-  "analysis": {
-    "title": "Análisis del beatmap",
-    "rate": "Velocidad",
-    "objects": "{circles} círculos   {sliders} sliders   {spinners} spinners",
-    "simulate": "Simular PP",
-    "compare": "Comparar puntuaciones",
-    "target": "Precisión objetivo %",
-    "estimate": "Estimación local con los mods actuales. Una simulación no guarda ninguna puntuación.",
-    "plays": "Partidas locales · {n} · las más recientes primero",
-    "none": "Ninguna puntuación local en esta dificultad."
+  "simulate": {
+    "title": "Simulación",
+    "hint": "Cambia los valores de abajo para ver qué dan",
+    "against": "Comparado con la puntuación de partida",
+    "reset": "Empezar de nuevo",
+    "perfect": "Jugada perfecta",
+    "score": "Puntuación estimada",
+    "ticks": "Ticks fallados",
+    "ends": "Finales de slider fallados",
+    "mods": "Mods"
   },
   "setup": {
     "welcome": "Te damos la bienvenida a Ritsu",

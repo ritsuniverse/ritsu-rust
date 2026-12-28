@@ -3642,7 +3642,6 @@
     "export_skin": "导出皮肤",
     "catch_counts": "水果 {fruit}    果粒 {drops}    小果粒 {tiny} / {all}    失误 {miss}    香蕉 {bananas}",
     "taiko_counts": "Great {great}    OK {ok}    失误 {miss}    强击 {strong}    奖励 {bonus}",
-    "analysis_tip": "以当前模组使用准确率、连击和失误",
     "best": "   最佳 {n}",
     "open": "按键与回放",
     "great": "Great",
@@ -3932,16 +3931,16 @@
     "result": "播放 {bpm} BPM · {rate}×",
     "result_ar": "播放 {bpm} BPM · {rate}× · 实际 AR {ar}"
   },
-  "analysis": {
-    "title": "谱面分析",
-    "rate": "速度",
-    "objects": "{circles} 个圆圈   {sliders} 个滑条   {spinners} 个转盘",
-    "simulate": "模拟 PP",
-    "compare": "对比成绩",
-    "target": "目标准确率 %",
-    "estimate": "使用当前模组的本地估算。模拟不会保存成绩。",
-    "plays": "本地游玩 · {n} · 最新在前",
-    "none": "此难度没有本地成绩。"
+  "simulate": {
+    "title": "模拟",
+    "hint": "修改下方数值即可查看结果",
+    "against": "与起始成绩对比",
+    "reset": "重新开始",
+    "perfect": "完美成绩",
+    "score": "预计分数",
+    "ticks": "漏掉的滑条点",
+    "ends": "漏掉的滑条尾",
+    "mods": "Mod"
   },
   "setup": {
     "welcome": "欢迎来到 Ritsu",

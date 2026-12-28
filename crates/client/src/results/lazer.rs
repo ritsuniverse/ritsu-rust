@@ -69,7 +69,7 @@ pub(super) fn show(
             pos2(card.right() - 3.4 * u, card.top() + to * u),
         )
     };
-    let under_it = play.view.settings.play.under != Under::Nothing;
+    let under_it = play.sim.is_some() || play.view.settings.play.under != Under::Nothing;
     let middle = if under_it { x } else { band.right() };
     let compare = Rect::from_min_max(
         band.min + vec2(3., 3.6) * u,
@@ -177,7 +177,7 @@ fn total(ui: &Ui, area: Rect, u: f32, play: &Play<'_>) {
         let width = pill_width(ui.ctx(), u, tr("results.record"), 1.3);
         record(p, at(1.) - vec2(0.5 * width, 0.), u);
     } else {
-        small.at(p, at(1.), center, tr("results.total"));
+        small.at(p, at(1.), center, play.total_name());
     }
     let label = Label::new(5.4 * u, Color32::from_rgb(232, 249, 255)).tabular();
     label.at(p, at(4.8), center, &thousands(counted(ui.ctx(), play)));

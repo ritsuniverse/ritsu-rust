@@ -92,6 +92,8 @@ struct App {
     commands: commands::Palette,
     sessions: sessions::Dialog,
     analysis: Option<analysis::Panel>,
+    /// Asked for on its screen.
+    simulated: Option<ritsu_contracts::simulation::Change>,
     volume: volume::Volume,
     home: home::Home,
     songs: songs::Songs,
@@ -194,6 +196,8 @@ enum Layer {
     Settings,
     /// The bar over the workshop, and whether it reacts.
     Bar(bool),
+    /// The calculator, instead of the screen.
+    Simulation,
 }
 
 impl App {
@@ -313,6 +317,7 @@ impl App {
             twitch: Default::default(),
             sessions: Default::default(),
             analysis: None,
+            simulated: None,
             volume: Default::default(),
             home: Default::default(),
             songs: Default::default(),
@@ -508,6 +513,7 @@ impl App {
                 self.replay_score(index, audio)?;
             }
             Action::ShowScore(index) => self.show_score(index, audio)?,
+            Action::SimulateScore(index) => self.simulate_score(index)?,
             Action::Favorite(i) => {
                 self.favorites.toggle(&mut self.lib, i)?;
                 self.filter_revision = self.filter_revision.wrapping_add(1);
@@ -1162,6 +1168,21 @@ impl App {
         };
         if let Layer::Settings = layer {
             self.ui.settings_layer(ctx, &view, false)
+        } else if let (Layer::Simulation, Some(panel)) = (&layer, &mut self.analysis) {
+            let (sim, listed) = panel.parts();
+            let view = View {
+                stats: &sim.stats,
+                config: &sim.config,
+                screen: Screen::Results,
+                timing: &[],
+                failed: false,
+                replay: false,
+                error: None,
+                ..view
+            };
+            let (action, change) = self.ui.simulation(ctx, &view, sim, listed);
+            self.simulated = change;
+            action
         } else if let Layer::Bar(enabled) = layer {
             self.ui.workshop_bar(ctx, &view, enabled)
         } else {
@@ -1432,16 +1453,15 @@ impl App {
             self.workshop_frame(ctx, audio, session);
             return;
         }
-        if self.sessions.open() || self.analysis.is_some() {
+        if self.sessions.open() {
             ritsu_client::underlay(ctx, || {
                 self.draw(ctx);
             });
-            if self.sessions.open() {
-                self.show_session_dialog(ctx);
-            } else {
-                self.analysis_frame(ctx);
-            }
+            self.show_session_dialog(ctx);
             return;
+        }
+        if self.analysis.is_some() {
+            return self.analysis_frame(ctx, audio);
         }
         if self.commands_frame(ctx, audio) {
             return;
@@ -1500,6 +1520,7 @@ impl App {
                         | Action::RevealScore(_)
                         | Action::ReplayScore(_)
                         | Action::ShowScore(_)
+                        | Action::SimulateScore(_)
                         | Action::Queue(_)
                         | Action::Collection(_)
                         | Action::Mods(_)

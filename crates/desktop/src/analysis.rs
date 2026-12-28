@@ -1,67 +1,51 @@
-use super::{difficulty, profiles, App, Context};
+//! The calculator: what a play would give, from its numbers and its mods.
+use super::{difficulty, App, Context, Layer, Screen};
 use ritsu_contracts::{
-    profiles::{Play, PlayConfig},
-    Difficulty,
+    profiles::PlayConfig,
+    simulation::{Change, Limits, Simulation},
+    Difficulty, Stats,
 };
 use rosu_pp::{any::DifficultyAttributes, osu::OsuDifficultyAttributes, Beatmap};
-use std::io::Read;
+use std::{io::Read, sync::Arc, thread::JoinHandle};
 
-pub(super) struct Panel {
-    title: String,
+struct Rated {
     config: PlayConfig,
     attrs: OsuDifficultyAttributes,
     info: Difficulty,
-    scores: Vec<Play>,
-    simulate: bool,
-    compare: bool,
-    accuracy: f64,
-    combo: u32,
-    misses: u32,
 }
 
-impl Panel {
-    fn load(app: &App, simulate: bool, compare: bool) -> Result<Self, String> {
-        let i = app.selected;
-        let path = app.lib.source(i)?;
-        let mut bytes = Vec::new();
-        std::fs::File::open(path)
-            .and_then(|f| f.take(8_000_001).read_to_end(&mut bytes))
-            .map_err(|e| e.to_string())?;
-        if bytes.len() > 8_000_000 {
-            return Err("Difficulty exceeds the local calculator limit".into());
-        }
-        let id = blake3::hash(&bytes).to_hex().to_string();
-        let mut map = Beatmap::from_bytes(&bytes).map_err(|e| e.to_string())?;
-        let config = app.config.clone();
-        difficulty::apply_stats(&mut map, &config);
-        let DifficultyAttributes::Osu(attrs) = rosu_pp::Difficulty::new()
-            .mods(config.mods)
-            .clock_rate(config.rate())
-            .checked_calculate(&map)
-            .map_err(|_| "Cannot calculate this map")?
-        else {
-            return Err("Select an osu!standard difficulty".into());
-        };
-        let info = difficulty::from_attributes(&map, &config, -1., attrs.clone())
-            .ok_or("Missing map attributes")?;
-        let mut scores = profiles::read(&app.lib.dir)?.plays;
-        scores.retain(|p| p.map == id);
-        scores.sort_by_key(|p| std::cmp::Reverse(p.unix_seconds));
-        let m = &app.lib.maps[i];
-        Ok(Self {
-            title: format!("{} — {} [{}]", m.artist, m.title, m.version),
-            config,
-            attrs,
-            combo: info.max_combo,
-            info,
-            scores,
-            simulate,
-            compare,
-            accuracy: 100.,
-            misses: 0,
-        })
-    }
-    fn estimate(&self) -> Option<f64> {
+pub(super) struct Panel {
+    pub sim: Simulation,
+    /// The scores of the difficulty are over it.
+    listed: bool,
+    bytes: Arc<Vec<u8>>,
+    rated: Rated,
+    /// The difficulty with other mods.
+    job: Option<JoinHandle<Result<Rated, String>>>,
+}
+
+fn rate(bytes: &[u8], config: PlayConfig) -> Result<Rated, String> {
+    let mut map = Beatmap::from_bytes(bytes).map_err(|e| e.to_string())?;
+    difficulty::apply_stats(&mut map, &config);
+    let DifficultyAttributes::Osu(attrs) = rosu_pp::Difficulty::new()
+        .mods(config.mods)
+        .clock_rate(config.rate())
+        .checked_calculate(&map)
+        .map_err(|_| "Cannot calculate this map")?
+    else {
+        return Err("Select an osu!standard difficulty".into());
+    };
+    let info = difficulty::from_attributes(&map, &config, -1., attrs.clone())
+        .ok_or("Missing map attributes")?;
+    Ok(Rated {
+        config,
+        attrs,
+        info,
+    })
+}
+
+impl Rated {
+    fn pp(&self, s: &Stats) -> Option<f64> {
         if !self.config.supports_pp() {
             return None;
         }
@@ -71,139 +55,288 @@ impl Panel {
             .mods(self.config.mods)
             .clock_rate(self.config.rate())
             .lazer(true)
-            .accuracy(self.accuracy)
-            .misses(self.misses)
-            .combo(self.combo)
+            .combo(s.max_combo)
+            .n300(s.n300)
+            .n100(s.n100)
+            .n50(s.n50)
+            .misses(s.misses)
+            .large_tick_hits(s.tick_hits)
+            .slider_end_hits(s.tail_hits)
             .calculate()
             .ok()
             .map(|p| p.pp)
             .filter(|pp| pp.is_finite())
     }
-    fn show(&mut self, ui: &mut egui::Ui) {
-        ui.heading(&self.title);
-        let d = &self.info;
-        ui.label(format!(
-            "{:.2} ★    {:.1} BPM    {}×    {}",
-            d.stars,
-            d.bpm,
-            d.max_combo,
-            pp(d.max_pp)
-        ));
-        ui.label(format!(
-            "CS {:.1}   AR {:.1}   OD {:.1}   HP {:.1}   Rate {:.2}×",
-            d.cs, d.ar, d.od, d.hp, d.clock_rate
-        ));
-        ui.label(ritsu_lang::fill(
-            "analysis.objects",
-            &[
-                ("circles", &d.circles),
-                ("sliders", &d.sliders),
-                ("spinners", &d.spinners),
-            ],
-        ));
-        ui.horizontal_wrapped(|ui| {
-            ui.toggle_value(&mut self.simulate, ritsu_lang::tr("analysis.simulate"));
-            ui.toggle_value(&mut self.compare, ritsu_lang::tr("analysis.compare"));
-        });
-        if self.simulate {
-            ui.separator();
-            let count = (d.circles + d.sliders + d.spinners) as u32;
-            ui.add(
-                egui::Slider::new(&mut self.misses, 0..=count).text(ritsu_lang::tr("results.miss")),
-            );
-            let limit = d.max_combo.saturating_sub(self.misses);
-            self.combo = self.combo.min(limit);
-            ui.add(
-                egui::Slider::new(&mut self.combo, 0..=limit).text(ritsu_lang::tr("rule.combo")),
-            );
-            let max = 100. * count.saturating_sub(self.misses) as f64 / count.max(1) as f64;
-            self.accuracy = self.accuracy.min(max);
-            ui.add(
-                egui::Slider::new(&mut self.accuracy, 0.0..=max)
-                    .fixed_decimals(2)
-                    .text(ritsu_lang::tr("analysis.target")),
-            );
-            ui.heading(pp(self.estimate()));
-            ui.weak(ritsu_lang::tr("analysis.estimate"));
+}
+
+impl Panel {
+    fn load(app: &App, config: PlayConfig) -> Result<Self, String> {
+        let path = app.lib.source(app.selected)?;
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|f| f.take(8_000_001).read_to_end(&mut bytes))
+            .map_err(|e| e.to_string())?;
+        if bytes.len() > 8_000_000 {
+            return Err("Difficulty exceeds the local calculator limit".into());
         }
-        if self.compare {
-            ui.separator();
-            ui.label(ritsu_lang::fill(
-                "analysis.plays",
-                &[("n", &self.scores.len())],
-            ));
-            if self.scores.is_empty() {
-                ui.weak(ritsu_lang::tr("analysis.none"));
-            }
-            egui::ScrollArea::vertical().max_height(225.).show_rows(
-                ui,
-                22.,
-                self.scores.len(),
-                |ui, range| {
-                    for i in range {
-                        let s = &self.scores[i];
-                        let line = format!(
-                            "#{}   {}   {:.2}%   {}×   {} miss   {}",
-                            i + 1,
-                            s.score,
-                            s.accuracy,
-                            s.combo,
-                            s.misses,
-                            pp(s.pp)
-                        );
-                        if ui
-                            .selectable_label(false, line)
-                            .on_hover_text(ritsu_lang::tr("other.analysis_tip"))
-                            .clicked()
-                        {
-                            self.accuracy = s.accuracy;
-                            self.combo = s.combo;
-                            self.misses = s.misses;
-                            self.simulate = true;
-                        }
-                    }
-                },
-            );
+        let rated = rate(&bytes, config.clone())?;
+        let mut sim = Simulation {
+            config,
+            limits: Limits {
+                objects: rated.attrs.n_circles + rated.attrs.n_sliders + rated.attrs.n_spinners,
+                combo: rated.info.max_combo,
+                ticks: rated.attrs.n_large_ticks,
+                ends: rated.attrs.n_sliders,
+            },
+            ..Default::default()
+        };
+        sim.perfect();
+        let mut panel = Self {
+            sim,
+            listed: false,
+            bytes: bytes.into(),
+            rated,
+            job: None,
+        };
+        panel.work_out();
+        Ok(panel)
+    }
+
+    fn work_out(&mut self) {
+        // The pp wait for the difficulty of the new mods.
+        if self.rated.config != self.sim.config {
+            self.sim.pp = None;
+            return;
+        }
+        self.sim.stars = self.rated.info.stars;
+        self.sim.full = self.rated.info.max_pp;
+        self.sim.pp = match &self.sim.from {
+            Some((_, pp @ Some(_))) if !self.sim.changed => *pp,
+            _ => self.rated.pp(&self.sim.stats),
+        };
+    }
+
+    /// Starts from a real play of the difficulty.
+    fn start_from(&mut self, stats: Stats, pp: Option<f64>) {
+        self.sim.from = Some((stats, pp));
+        self.sim.reset();
+        self.work_out();
+    }
+
+    fn rate_again(&mut self) {
+        self.poll();
+        if self.job.is_none() && self.rated.config != self.sim.config {
+            let (bytes, config) = (self.bytes.clone(), self.sim.config.clone());
+            self.job = Some(std::thread::spawn(move || rate(&bytes, config)));
         }
     }
+
+    /// True while something is still worked out.
+    fn poll(&mut self) -> bool {
+        if self.job.as_ref().is_some_and(|job| job.is_finished()) {
+            if let Ok(Ok(rated)) = self.job.take().unwrap().join() {
+                self.sim.limits.combo = rated.info.max_combo;
+                self.rated = rated;
+                self.work_out();
+            }
+        }
+        self.job.is_some()
+    }
+
+    fn change(&mut self, change: Change) {
+        match change {
+            Change::Set(part, value) => self.sim.set(part, value),
+            Change::Mod(bit) => self.sim.toggle(bit),
+            Change::Reset => self.sim.reset(),
+            Change::Perfect => self.sim.perfect(),
+            Change::Close | Change::From(_) => return,
+        }
+        self.work_out();
+        self.rate_again();
+    }
 }
-fn pp(value: Option<f64>) -> String {
-    value.map_or_else(|| "PP unavailable".into(), |v| format!("{v:.2} pp"))
+
+/// A play of the book keeps its numbers. Older ones only have a part of them.
+fn stats_of(play: &ritsu_contracts::profiles::Play, limits: Limits) -> Stats {
+    use ritsu_contracts::simulation::Part;
+    if let Some(stats) = &play.stats {
+        return stats.clone();
+    }
+    let mut sim = Simulation {
+        limits,
+        ..Default::default()
+    };
+    sim.perfect();
+    sim.set(Part::Misses, play.misses.into());
+    sim.set(Part::Accuracy, play.accuracy);
+    sim.set(Part::Combo, play.combo.into());
+    sim.stats.score = play.score;
+    sim.stats
 }
+
 impl App {
-    pub(super) fn open_analysis(&mut self, simulate: bool, compare: bool) {
-        match Panel::load(self, simulate, compare) {
-            Ok(p) => self.analysis = Some(p),
+    fn open_panel(&mut self, panel: Result<Panel, String>) {
+        match panel {
+            Ok(panel) => self.analysis = Some(panel),
             Err(e) => self.ui.warn(e),
         }
     }
-    pub(super) fn analysis_frame(&mut self, ctx: &Context) {
-        let mut open = true;
-        egui::Window::new(ritsu_lang::tr("analysis.title"))
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .collapsible(false)
-            .open(&mut open)
-            .vscroll(true)
-            .show(ctx, |ui| self.analysis.as_mut().unwrap().show(ui));
-        if !open || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            self.analysis = None;
+
+    /// From a perfect play, or from the play that is on the results.
+    pub(super) fn open_analysis(&mut self, listed: bool) {
+        let shown = self.screen == Screen::Results && !self.game.health.failed;
+        let config = match &self.chart {
+            Some(chart) if shown => chart.config.clone(),
+            _ => self.config.clone(),
+        };
+        let panel = Panel::load(self, config).map(|mut panel| {
+            panel.listed = listed;
+            if shown {
+                let pp = self.ui.result_pp();
+                panel.start_from(self.game.stats.clone(), pp);
+            }
+            panel
+        });
+        self.open_panel(panel);
+    }
+
+    /// From a play of the book.
+    pub(super) fn simulate_score(&mut self, index: usize) -> Result<(), String> {
+        let plays = &self.ui.command_book().plays;
+        let play = plays.get(index).ok_or("Unknown play")?.clone();
+        let row = self.score_map(&play)?;
+        if row != self.selected {
+            self.lib.select_cover(row)?;
+            self.selected = row;
+        }
+        let mut panel = Panel::load(self, play.replay_config()?)?;
+        let stats = stats_of(&play, panel.sim.limits);
+        panel.start_from(stats, play.pp);
+        self.analysis = Some(panel);
+        Ok(())
+    }
+
+    pub(super) fn analysis_frame(&mut self, ctx: &Context, audio: &mut super::Audio) {
+        if self.analysis.as_mut().is_some_and(Panel::poll) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        }
+        let action = self.draw_layer(ctx, Layer::Simulation);
+        if let Err(e) = self.command(action, audio) {
+            self.ui.warn(e);
+        }
+        let Some(change) = self.simulated.take() else {
+            return;
+        };
+        ctx.request_repaint();
+        match change {
+            Change::Close => self.analysis = None,
+            Change::From(index) => {
+                if let Err(e) = self.simulate_score(index) {
+                    self.ui.warn(e);
+                }
+            }
+            change => {
+                if let Some(panel) = &mut self.analysis {
+                    panel.change(change);
+                }
+            }
         }
     }
 }
+
+impl Panel {
+    pub(super) fn parts(&mut self) -> (&Simulation, &mut bool) {
+        (&self.sim, &mut self.listed)
+    }
+    /// For captures and tests.
+    #[cfg(test)]
+    fn wait(&mut self) {
+        while self.poll() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{profiles, Audio};
+    use ritsu_contracts::{mods, simulation::Part, Action};
+
+    fn app(tmp: &tempfile::TempDir) -> App {
+        App::new(tmp.path().to_owned(), None).unwrap()
+    }
+
     #[test]
     fn perfect_simulation_matches_rating_and_is_read_only() {
         let tmp = tempfile::tempdir().unwrap();
-        let app = App::new(tmp.path().to_owned(), None).unwrap();
-        let mut panel = Panel::load(&app, true, true).unwrap();
-        let perfect = panel.info.max_pp.unwrap();
-        assert!((perfect - panel.estimate().unwrap()).abs() < 1e-6);
-        panel.accuracy = 80.;
-        panel.combo = 1;
-        panel.misses = 1;
-        assert!(panel.estimate().unwrap() <= perfect);
+        let app = app(&tmp);
+        let mut panel = Panel::load(&app, app.config.clone()).unwrap();
+        let perfect = panel.sim.full.unwrap();
+        assert!((perfect - panel.sim.pp.unwrap()).abs() < 1e-6);
+        panel.change(Change::Set(Part::Misses, 1.));
+        panel.change(Change::Set(Part::Accuracy, 80.));
+        assert!(panel.sim.pp.unwrap() <= perfect);
+        panel.change(Change::Mod(mods::DT));
+        panel.wait();
+        assert!(panel.sim.full.unwrap() > perfect);
+        panel.change(Change::Mod(mods::DT));
+        panel.change(Change::Perfect);
+        panel.wait();
+        assert!((perfect - panel.sim.pp.unwrap()).abs() < 1e-6);
         assert!(!tmp.path().join(profiles::HISTORY).exists());
+    }
+
+    #[test]
+    fn it_opens_changes_and_closes_on_its_own_screen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(&tmp);
+        let mut audio = Audio::default();
+        app.command(Action::Simulate, &mut audio).unwrap();
+        let ctx = Context::default();
+        let frame = |app: &mut App, audio: &mut Audio, events| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1920., 1080.),
+                )),
+                focused: true,
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| app.analysis_frame(ctx, audio));
+        };
+        frame(&mut app, &mut audio, vec![]);
+        frame(&mut app, &mut audio, vec![]);
+        assert!(app.analysis.is_some());
+        let escape = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        frame(&mut app, &mut audio, vec![escape]);
+        assert!(app.analysis.is_none());
+    }
+
+    #[test]
+    fn an_older_play_keeps_what_it_has() {
+        let limits = Limits {
+            objects: 100,
+            combo: 150,
+            ticks: 0,
+            ends: 50,
+        };
+        let play = ritsu_contracts::profiles::Play {
+            score: 777,
+            accuracy: 95.,
+            combo: 90,
+            misses: 2,
+            ..Default::default()
+        };
+        let stats = stats_of(&play, limits);
+        assert_eq!((stats.score, stats.misses, stats.max_combo), (777, 2, 90));
+        assert!((stats.accuracy() - 95.).abs() < 0.3);
     }
 }

@@ -14,6 +14,7 @@ pub mod profiles;
 pub mod ranked;
 pub mod run;
 pub mod shelf;
+pub mod simulation;
 pub mod song_select;
 pub mod twitch;
 pub mod variants;
@@ -303,6 +304,8 @@ pub enum Action {
     ReplayScore(usize),
     /// The results of a play of the book, without watching it.
     ShowScore(usize),
+    /// The calculator, from a play of the book.
+    SimulateScore(usize),
     /// Ruleset, difficulty ID, immutable filename in the active profile.
     NativeReplay(profiles::Ruleset, String, String, ReplayUse),
     RevealScore(usize),

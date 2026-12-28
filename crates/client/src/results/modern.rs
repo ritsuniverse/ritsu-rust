@@ -23,6 +23,7 @@ use ritsu_contracts::{
     interface::Slot,
     profiles::{Timing, badge},
     run::{Kind, Results, Review, Run, Under},
+    simulation::{Change, Simulation},
     song_select::{Score, ScoreSort},
 };
 use ritsu_framework::ui::spot::{self, Form};
@@ -75,6 +76,8 @@ pub(crate) struct State {
     /// Only the mistakes with this cause.
     pub(super) only: Option<Kind>,
     pub(super) percent: bool,
+    /// Asked for on the screen of the calculator.
+    pub(super) change: Option<Change>,
 }
 impl State {
     /// The one its guide is about.
@@ -89,13 +92,25 @@ impl State {
 
 /// What the play is compared with.
 #[derive(Clone, Debug)]
-struct Other {
-    score: u64,
-    accuracy: f64,
-    combo: u32,
-    misses: u32,
-    pp: Option<f64>,
-    ago: Option<u64>,
+pub(super) struct Other {
+    pub score: u64,
+    pub accuracy: f64,
+    pub combo: u32,
+    pub misses: u32,
+    pub pp: Option<f64>,
+    pub ago: Option<u64>,
+}
+impl Other {
+    pub fn of(s: &Score) -> Self {
+        Self {
+            score: s.points,
+            accuracy: s.accuracy,
+            combo: s.combo,
+            misses: s.misses,
+            pp: s.pp,
+            ago: Some(s.unix_seconds),
+        }
+    }
 }
 
 pub(super) struct Play<'a> {
@@ -111,8 +126,10 @@ pub(super) struct Play<'a> {
     pub mods: Vec<String>,
     /// Finished just now, or its own replay.
     pub fresh: bool,
-    against: Option<Other>,
+    pub(super) against: Option<Other>,
     pub now: u64,
+    /// It was not played.
+    pub sim: Option<&'a Simulation>,
 }
 
 impl<'a> Play<'a> {
@@ -137,14 +154,7 @@ impl<'a> Play<'a> {
                 ago: None,
             })
         } else {
-            run.best().map(|s| Other {
-                score: s.points,
-                accuracy: s.accuracy,
-                combo: s.combo,
-                misses: s.misses,
-                pp: s.pp,
-                ago: Some(s.unix_seconds),
-            })
+            run.best().map(Other::of)
         };
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
         Self {
@@ -162,6 +172,14 @@ impl<'a> Play<'a> {
             mods,
             fresh,
             against,
+            sim: None,
+        }
+    }
+    /// The score of a play that did not happen is worked out.
+    pub(super) fn total_name(&self) -> &'static str {
+        match self.sim {
+            Some(sim) if sim.changed => tr("simulate.score"),
+            _ => tr("results.total"),
         }
     }
     pub(super) fn accuracy_gap(&self) -> Option<f64> {
@@ -179,13 +197,18 @@ impl<'a> Play<'a> {
         time(ms / self.view.config.rate())
     }
     pub(super) fn when(&self) -> &'static str {
-        if self.fresh {
+        if self.sim.is_some() {
+            tr("simulate.title")
+        } else if self.fresh {
             tr("results.now")
         } else {
             tr("results.replay")
         }
     }
     pub(super) fn stars(&self) -> Option<f64> {
+        if let Some(sim) = self.sim {
+            return Some(sim.stars);
+        }
         let insight = self.run.song.insight.as_deref();
         let now = insight.map(|i| i.now).or(self.map()?.difficulty);
         now.map(|d| d.stars)
@@ -198,6 +221,9 @@ impl<'a> Play<'a> {
     pub(super) fn listed(&self) -> (Vec<Score>, usize) {
         let mut scores = self.run.song.scores.to_vec();
         scores.sort_by_key(|s| std::cmp::Reverse(s.points));
+        if self.sim.is_some() {
+            return (scores, usize::MAX);
+        }
         if !self.fresh || self.report.is_none() {
             let score = self.view.stats.score;
             let here = scores.iter().position(|s| s.points == score);
@@ -425,7 +451,7 @@ impl Client {
     }
 }
 
-fn body(
+pub(super) fn body(
     ui: &mut Ui,
     screen: Rect,
     u: f32,
@@ -524,6 +550,7 @@ pub(super) fn arranged(
             continue;
         };
         let shown = match slot {
+            Slot::ResultTimeline if play.sim.is_some() => true,
             Slot::ResultTimeline => play.view.settings.play.under != Under::Nothing,
             Slot::ResultPlace => play.report.is_some(),
             _ => true,
@@ -546,6 +573,9 @@ pub(super) fn under(
     state: &mut State,
     action: &mut Action,
 ) {
+    if let Some(sim) = play.sim {
+        return super::simulate::controls(ui, band, u, sim, state);
+    }
     if play.view.settings.play.under == Under::Timing {
         let area = band.shrink2(vec2(4.4, 2.4) * u);
         let label = Label::new(1.6 * u, LILAC);
@@ -667,6 +697,10 @@ pub(super) fn record(p: &Painter, from: Pos2, u: f32) -> f32 {
 /// The score counts up once for each play.
 pub(super) fn counted(ctx: &egui::Context, play: &Play<'_>) -> u64 {
     let score = play.view.stats.score;
+    // It changes with every value.
+    if play.sim.is_some() {
+        return score;
+    }
     let run = Arc::as_ptr(&play.run) as usize;
     let key = Id::new(("results-count", score, run));
     let part = motion::animate(ctx, key, 1., 0., 1.1, motion::out_quint);
@@ -679,9 +713,7 @@ fn total(ui: &Ui, origin: Pos2, u: f32, play: &Play<'_>) {
     let at = |x: f32, y: f32| origin + vec2(x, y) * u;
     let small = Label::new(1.45 * u, SOFT);
     let left = Align2::LEFT_CENTER;
-    let end = small
-        .at(p, at(4.4, 25.1), left, tr("results.total"))
-        .right();
+    let end = small.at(p, at(4.4, 25.1), left, play.total_name()).right();
     if play.best() {
         record(p, pos2(end + 1.2 * u, at(0., 25.1).y), u);
     }
@@ -747,6 +779,7 @@ pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
     let combo = combo.map(|gap| change(gap, format!("{}x", gap.abs()), false));
     let insight = play.run.song.insight.as_deref();
     let top = insight.map_or(0, |i| i.now.max_combo);
+    let top = play.sim.map_or(top, |sim| sim.limits.combo);
     let note = if top > 0 {
         fill("results.of", &[("n", &thousands(top.into()))])
     } else {
@@ -761,6 +794,7 @@ pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
     let gap = gap.map(|gap| change(gap, format!("{:.0}", gap.abs()), false));
     let full = play.review.as_ref().and_then(|r| r.full_combo_pp);
     let perfect = insight.and_then(|i| i.pp).map(|pp| pp[3]);
+    let perfect = play.sim.map_or(perfect, |sim| sim.full);
     let kept = play.view.settings.play.kept(play.run.pauses);
     let note = match (play.pp, full, perfect) {
         _ if play.view.failed => tr("results.pp_failed").into(),
@@ -796,7 +830,10 @@ pub(super) fn cells(play: &Play<'_>) -> Vec<Cell> {
             };
             (format!("{:.1}", t.ur), fill(key, &[("n", &ms)]))
         });
-    cell(tr("results.unstable"), &main, "", None, &note);
+    // Nothing was clicked.
+    if play.sim.is_none() {
+        cell(tr("results.unstable"), &main, "", None, &note);
+    }
     // Results without nested judgements say nothing about sliders.
     if stats.possible > 0 {
         let ends = stats.tail_hits + stats.tail_misses;
@@ -859,7 +896,7 @@ pub(super) fn comparison(
     line(p, top, right, label, &head);
     let below = top + vec2(0., 2.8 * u);
     line(p, below, right, Label::new(1.5 * u, SOFT), &note);
-    if !play.view.failed && play.fresh {
+    if !play.view.failed && play.fresh && play.sim.is_none() {
         against(ui, top + vec2(0., 4.9 * u), u, play, action);
     }
 }
@@ -884,6 +921,7 @@ fn verdict(play: &Play<'_>) -> (String, Color32, String) {
             fill("results.points", &[("n", &text)])
         };
         let note = match other.ago {
+            None if play.sim.is_some() => tr("simulate.against").into(),
             Some(seconds) => {
                 let ago = crate::menu::ago(play.now.saturating_sub(seconds));
                 fill("results.against_best", &[("ago", &ago)])
@@ -891,6 +929,9 @@ fn verdict(play: &Play<'_>) -> (String, Color32, String) {
             None => tr("results.against_last").into(),
         };
         (head, note)
+    } else if play.sim.is_some() {
+        let texts = ("simulate.title", "simulate.hint");
+        (tr(texts.0).into(), tr(texts.1).into())
     } else if last {
         let texts = ("results.no_last", "results.no_last_note");
         (tr(texts.0).into(), tr(texts.1).into())
@@ -956,7 +997,7 @@ pub(super) fn close(ui: &Ui, id: Id, at: Pos2, u: f32) -> bool {
     hit.clicked
 }
 
-fn scores(ui: &mut Ui, area: Rect, u: f32, play: &Play<'_>, state: &mut State) {
+pub(super) fn scores(ui: &mut Ui, area: Rect, u: f32, play: &Play<'_>, state: &mut State) {
     let id = Id::new("results-scores");
     let ctx = &ui.ctx().clone();
     let come = motion::animate(ctx, id.with("come"), 1., 0., 0.3, motion::out_quint);
@@ -1009,10 +1050,13 @@ fn scores(ui: &mut Ui, area: Rect, u: f32, play: &Play<'_>, state: &mut State) {
             score,
             sort: ScoreSort::Score,
             clock: play.now,
-            open: false,
+            open: play.sim.is_some() && score.index.is_some(),
             here: i == here,
         };
-        entry.show(&child, row, u);
+        if entry.show(&child, row, u).0 {
+            state.change = score.index.map(Change::From);
+            state.pane = Pane::None;
+        }
     }
     scroll.save(ui, id);
 }
