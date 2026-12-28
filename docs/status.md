@@ -14,6 +14,12 @@ Built on `claude/0.5.1-ressenti`. Nathan tried it and approved it on 2026-12-28.
 - **A crash when changing the mode** in the profile was reported by a player. It was not reproduced, with random clicks and mode changes on the demo library, two linked libraries and libraries without a readable beatmap. The memory taken by osu!catch is the only cause found that could end the game, and nothing shows that it is the one of this player.
 - **Skins** still cannot be changed during the plays of osu!taiko, osu!catch and osu!mania.
 
+### 0.5.2 packages for Windows x64 and Linux x64
+
+Both packages and their signed catalogues were built locally. The Windows client of the ZIP went through the automatic run from the menu to the results. The installer has no Authenticode signature and was not run. The update from an installed 0.5.1 was not tried.
+
+The tests of every crate pass on Linux (Ubuntu 24.04 under WSL). The AppImage starts there on Wayland, with software Vulkan. The automatic run was cut twice from outside by Nathan, and a third one went on through a play until its time limit. On X11 the client needs `libxkbcommon-x11`, which that system lacks, so X11 was not checked. Sound, input, a real graphics card and updates were not checked on Linux.
+
 ## 0.5.1 · First player feedback
 
 Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan tried it and approved it on 2026-12-28.
