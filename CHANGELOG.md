@@ -11,12 +11,13 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 - **Several beatmap folders.** Add osu!lazer, Torii, osu!stable or plain beatmap folders in **Settings → Library** or in the setup wizard. Ritsu only reads them. A difficulty found in several folders is listed once, from the first of them.
 - **Interface animations.** Screens, windows, menus and lists now move when they appear. **Normal** follows the movements of osu!lazer, **Light** only fades, **Lively** goes further with bounces and **None** keeps everything still. Choose one in **Settings → Appearance** or in the setup wizard. This replaces Reduce animations.
 - **View on osu!** in the right-click menu of a difficulty opens its page in your browser. **Look for similar · BoBERT** is back in the same menu.
+- **Change skins from the keyboard**, even during a play: Ctrl+Shift+E for the previous one, Ctrl+Shift+R for a random one, Ctrl+Shift+T for the next one, as in osu!lazer. The keys can be changed in Settings.
 - **Profile pictures** show in the scores of Song Select and in the leaderboard during a play. Your own row there shows your score instead of "You".
 - **Circles** shake when you press too early, flash with the beat in kiai sections and stay slightly grey until they can be hit, as in osu!lazer.
 
 ### Changed
 
-- **Simulating a score** now uses the results screen itself. Click a number or the mods to change them, and right-click to reset. From a score, it starts with the numbers of that score. The total score is an estimate.
+- **Simulating a score** now uses the results screen itself. Click a number, the pp or the mods to change them, and right-click to reset. The other numbers follow, so the play is always possible. Typed pp give the nearest play that exists. From a score, it starts with the numbers of that score. The total score is an estimate.
 - **Simulate** moved to the header of the beatmap in Song Select.
 - **The two workshops** show their icons in Settings, the same as in the top bar.
 - **A click on a score** opens its results screen. Right-click it for the compact preview. Scores without a replay still open the preview.
@@ -26,7 +27,7 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 
 ### Fixed
 
-- **Key counters** count every press, even two between frames, in all four modes. Counters drawn by a skin now show the count.
+- **Key counters** count every press, even two between frames, in all four modes. Counters drawn by a skin now show the count, with its digits and its text colour. Their background lines up with the keys.
 - **Slider heads** stay visible until they are hit or missed. The approach circle goes away as soon as you hit the head early.
 - **Results and pause** play their opening animations, which were never shown. Replays opened from a score also get their analysis and their pp.
 - **Judgement images** of skins follow the circle size and keep their full duration. Skins can use their own hit lighting image.

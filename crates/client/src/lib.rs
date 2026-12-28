@@ -55,6 +55,7 @@ pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
 pub use gameplay::{FALL, Gameplay, GameplayState, Skip, SliderMetrics, SliderReserve};
+pub use settings::skin::{SkinTurn, next_skin};
 pub use skin::look;
 pub use skin::{
     Component, ComponentData, ComponentEdits, LinkedSkin, Provider, SkinArchive, SkinOptions,
@@ -550,6 +551,14 @@ impl Client {
     }
     pub fn install_visuals(&mut self, visuals: Gameplay) {
         self.game = visuals;
+    }
+    /// Another skin, while the background and what is played stay.
+    pub fn change_visuals(&mut self, visuals: Gameplay) {
+        self.game.change(visuals);
+    }
+    /// The settings wait for a key: it is not a command.
+    pub fn keys_open(&self) -> bool {
+        self.settings.keys_open()
     }
 
     pub fn scene_stats(&self) -> ritsu_framework::scene::RenderStats {

@@ -308,11 +308,12 @@ fn legacy_health_bar(
 // LegacyKeyCounterDisplay: vertical flow with the rotated backing image.
 pub(super) fn keys(frame: &Frame<'_>, rect: Rect, s: f32) {
     let p = frame.painter;
-    frame.skin.draw_rotated(
+    frame.skin.draw_stretched(
         p,
         "inputoverlay-background",
         rect.right_top() + vec2(s, 0.),
-        s,
+        // Its keys are 45 apart, and those over it 47.2.
+        vec2(1.05, 1.) * s,
         alpha(WHITE, frame.opacity),
         TAU * 0.25,
         false,
@@ -344,15 +345,22 @@ pub(super) fn keys(frame: &Frame<'_>, rect: Rect, s: f32) {
         // LegacyKeyCounter: its name until it is pressed, then how many times.
         let count = frame.view.presses[i];
         let label = if count > 0 { &count.to_string() } else { label };
-        Text::new(
-            if label.len() > 3 { 13. } else { 17. } * scale,
-            if active || sprite {
-                Color32::BLACK
-            } else {
-                WHITE
-            },
-        )
-        .mono()
-        .paint(p, area, Align2::CENTER_CENTER, label);
+        let ink = match frame.skin.key_text {
+            Some(ink) => ink,
+            None if active || sprite => Color32::BLACK,
+            None => WHITE,
+        };
+        let ink = alpha(ink, frame.opacity);
+        let slot = NumberSlot::Key(i);
+        let digits = (count > 0)
+            .then(|| frame.skin.cached_number(slot, label, "scoreentry", 1.))
+            .flatten();
+        if let Some(digits) = digits {
+            digits.draw_tinted(p, center, scale, ink, Align2::CENTER_CENTER);
+            continue;
+        }
+        Text::new(if label.len() > 3 { 13. } else { 17. } * scale, ink)
+            .mono()
+            .paint(p, area, Align2::CENTER_CENTER, label);
     }
 }

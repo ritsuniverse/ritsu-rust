@@ -47,6 +47,14 @@ pub struct PreparedAudio {
     sample_count: usize,
 }
 
+/// The hit sounds of a beatmap with a skin, without its music.
+pub struct Effects {
+    skin_sounds: [SamplesBuffer; 4],
+    hit_sounds: [SamplesBuffer; 4],
+    samples: Arc<HashMap<PathBuf, SamplesBuffer>>,
+    sample_count: usize,
+}
+
 impl PreparedAudio {
     /// Conservative PCM budget. A fallback shared between sets counts twice.
     pub fn decoded_bytes(&self) -> usize {
@@ -231,6 +239,23 @@ impl Audio {
             samples: self.samples,
             sample_count: self.sample_count,
         })
+    }
+
+    pub fn into_effects(self) -> Effects {
+        Effects {
+            skin_sounds: self.skin_sounds,
+            hit_sounds: self.hit_sounds,
+            samples: self.samples,
+            sample_count: self.sample_count,
+        }
+    }
+    /// The music goes on, and the next hits sound like these.
+    pub fn set_effects(&mut self, effects: Effects) {
+        self.skin_sounds = effects.skin_sounds;
+        self.hit_sounds = effects.hit_sounds;
+        self.hits_dir = None;
+        self.samples = effects.samples;
+        self.sample_count = effects.sample_count;
     }
 
     pub fn play(&mut self, path: &Path) -> Result<(), String> {

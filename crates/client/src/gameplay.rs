@@ -52,14 +52,25 @@ pub struct Gameplay {
 }
 
 impl Gameplay {
+    pub fn sounds(&self) -> impl Iterator<Item = (&str, &[u8])> + '_ {
+        self.skin.sounds()
+    }
     pub(crate) fn skin(&self) -> &Skin {
         &self.skin
     }
     pub fn reset(&mut self) {
         self.player.reset();
     }
+    pub(crate) fn change(&mut self, next: Self) {
+        let old = std::mem::replace(self, next);
+        self.background = old.background;
+        self.extras = old.extras;
+        self.player = old.player;
+        self.backdrop = old.backdrop;
+    }
 
-    pub(super) fn warm(&mut self, ctx: &Context) -> bool {
+    /// Sends some of the images to the graphics card. True once all are there.
+    pub fn warm(&mut self, ctx: &Context) -> bool {
         let mut budget = crate::skin::UploadBudget::default();
         self.skin.warm(ctx, &mut budget)
             && self.piece_skins.warm(ctx, &mut budget)

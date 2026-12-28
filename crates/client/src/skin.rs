@@ -86,6 +86,8 @@ pub(super) struct Skin {
     pub slider_track: Option<Color32>,
     pub slider_ball_tint: bool,
     pub slider_ball_colour: Option<Color32>,
+    /// Of the names and the counts on the keys.
+    pub key_text: Option<Color32>,
     pub cursor_expand: bool,
     pub cursor_centre: bool,
     pub cursor_rotate: bool,
@@ -177,6 +179,7 @@ impl Skin {
             slider_track: self.slider_track,
             slider_ball_tint: self.slider_ball_tint,
             slider_ball_colour: self.slider_ball_colour,
+            key_text: self.key_text,
             cursor_expand: self.cursor_expand,
             cursor_centre: self.cursor_centre,
             cursor_rotate: self.cursor_rotate,
@@ -297,6 +300,7 @@ impl Skin {
                 }
                 ("colours", "sliderborder") => self.slider_border = rgb(value),
                 ("colours", "sliderball") => self.slider_ball_colour = rgb(value),
+                ("colours", "inputoverlaytext") => self.key_text = rgb(value),
                 ("colours", "slidertrackoverride") => self.slider_track = rgb(value),
                 ("colours", key) if key.starts_with("combo") => {
                     if let Ok(index) = key[5..].parse::<usize>()
@@ -466,6 +470,22 @@ impl Skin {
         rotate: f32,
         centered: bool,
     ) -> bool {
+        let scale = Vec2::splat(scale);
+        self.draw_stretched(painter, name, center, scale, tint, rotate, centered)
+    }
+
+    /// The same with a width and a height of its own, before it turns.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_stretched(
+        &self,
+        painter: &Painter,
+        name: &str,
+        center: Pos2,
+        scale: Vec2,
+        tint: Color32,
+        rotate: f32,
+        centered: bool,
+    ) -> bool {
         let Some(sprite) = self.sprites.get(name) else {
             return false;
         };
@@ -542,6 +562,7 @@ impl Skin {
             NumberSlot::InitialScore => 3,
             NumberSlot::FullAccuracy => 4,
             NumberSlot::Circle(n) => 5 + n % 32,
+            NumberSlot::Key(n) => 37 + n % 4,
         };
         let mut entries = self.numbers.lock().unwrap();
         if entries.len() <= index {
@@ -672,6 +693,7 @@ pub(crate) enum NumberSlot {
     Score,
     Accuracy,
     Combo,
+    Key(usize),
     Circle(usize),
 }
 
@@ -701,10 +723,21 @@ impl PreparedNumber {
         opacity: f32,
         align: egui::Align2,
     ) -> Rect {
+        let tint = Color32::WHITE.gamma_multiply(opacity);
+        self.draw_tinted(painter, anchor, scale, tint, align)
+    }
+
+    pub(crate) fn draw_tinted(
+        &self,
+        painter: &Painter,
+        anchor: Pos2,
+        scale: f32,
+        tint: Color32,
+        align: egui::Align2,
+    ) -> Rect {
         let overlap = self.overlap * scale;
         let bound = align.anchor_size(anchor, self.size() * scale);
         let mut x = bound.left();
-        let tint = Color32::WHITE.gamma_multiply(opacity);
         for &(id, size, advance) in &self.glyphs {
             let w = advance * scale;
             if let Some(id) = id {
@@ -1244,6 +1277,27 @@ mod tests {
                 .values()
                 .all(|s| s.texture.is_some())
         );
+    }
+
+    #[test]
+    fn a_skin_gives_the_colour_and_the_digits_of_the_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("skin.ini"),
+            "[Colours]\nInputOverlayText: 78,70,67\n",
+        )
+        .unwrap();
+        for digit in 0..10 {
+            let name = format!("scoreentry-{digit}.png");
+            fs::write(dir.path().join(name), png(8, 12)).unwrap();
+        }
+        let skin = Skin::load(dir.path()).unwrap();
+        assert_eq!(skin.key_text, Some(Color32::from_rgb(78, 70, 67)));
+        let count = skin.cached_number(NumberSlot::Key(0), "176", "scoreentry", 1.);
+        assert_eq!(count.unwrap().size(), vec2(22., 12.));
+        // Their names are letters, that a skin does not have.
+        let name = skin.cached_number(NumberSlot::Key(0), "K1", "scoreentry", 1.);
+        assert!(name.is_none());
     }
 
     #[test]

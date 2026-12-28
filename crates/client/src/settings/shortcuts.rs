@@ -39,6 +39,9 @@ Catch, "GENERAL", "osu!catch", 3, Num3, 1;
 Mania, "GENERAL", "osu!mania", 3, Num4, 1;
 Guide, "GENERAL", "Show the guide", 199, F7, 0;
 ToggleBar, "GENERAL", "Show or hide the top bar", 3, T, 1;
+PreviousSkin, "GENERAL", "Previous skin", 239, E, 3;
+RandomSkin, "GENERAL", "Random skin", 239, R, 3;
+NextSkin, "GENERAL", "Next skin", 239, T, 3;
 VolumeUp, "GENERAL", "Volume up", 255, ArrowUp, 4;
 VolumeDown, "GENERAL", "Volume down", 255, ArrowDown, 4;
 Mute, "GENERAL", "Mute", 255, F4, 1;
@@ -216,6 +219,9 @@ impl Command {
                 | Self::Catch
                 | Self::Mania
                 | Self::ToggleBar
+                | Self::PreviousSkin
+                | Self::RandomSkin
+                | Self::NextSkin
                 | Self::VolumeUp
                 | Self::VolumeDown
                 | Self::Mute

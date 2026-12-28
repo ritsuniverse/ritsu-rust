@@ -862,7 +862,8 @@ pub(super) fn cells(play: &Play<'_>) -> Vec<Value> {
         _ => String::new(),
     };
     let unit = if play.pp.is_some() { "pp" } else { "" };
-    cell(tr("results.performance"), &main, unit, gap, &note, None);
+    let part = play.pp.map(|_| Part::Pp);
+    cell(tr("results.performance"), &main, unit, gap, &note, part);
 
     let (main, note) = play
         .timing

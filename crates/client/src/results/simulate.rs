@@ -158,6 +158,13 @@ fn usual(sim: &Simulation, part: Part) -> f64 {
         Some((stats, _)) => real.stats = stats.clone(),
         None => real.perfect(),
     }
+    if part == Part::Pp {
+        return sim
+            .from
+            .as_ref()
+            .map_or(sim.full, |from| from.1)
+            .unwrap_or(0.);
+    }
     real.get(part)
 }
 
@@ -195,7 +202,11 @@ pub(super) fn value(
     };
     let id = Id::new("simulate").with(part);
     if let Some(value) = field.show(ui, id, text, u) {
-        play.asked.set(Some(Change::Set(part, turn(value))));
+        // These pp are those of one play, not of the nearest one.
+        let back = part == Part::Pp && value == field.usual;
+        let change = Change::Set(part, turn(value));
+        play.asked
+            .set(Some(if back { Change::Reset } else { change }));
     }
 }
 

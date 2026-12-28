@@ -2,7 +2,7 @@
 use super::{difficulty, App, Context, Layer, Screen};
 use ritsu_contracts::{
     profiles::{PlayConfig, Timing},
-    simulation::{Change, Limits, Simulation},
+    simulation::{Change, Limits, Part, Simulation},
     Difficulty, Stats,
 };
 use rosu_pp::{any::DifficultyAttributes, osu::OsuDifficultyAttributes, Beatmap};
@@ -147,6 +147,11 @@ impl Panel {
 
     fn change(&mut self, change: Change) {
         match change {
+            Change::Set(Part::Pp, _) if self.rated.config != self.sim.config => {}
+            Change::Set(Part::Pp, value) => {
+                let rated = &self.rated;
+                self.sim.aim_pp(value, |stats| rated.pp(stats));
+            }
             Change::Set(part, value) => self.sim.set(part, value),
             Change::Mod(bit) => self.sim.toggle(bit),
             Change::NoMods => self.sim.no_mods(),
@@ -161,7 +166,6 @@ impl Panel {
 
 /// A play of the book keeps its numbers. Older ones only have a part of them.
 fn stats_of(play: &ritsu_contracts::profiles::Play, limits: Limits) -> Stats {
-    use ritsu_contracts::simulation::Part;
     if let Some(stats) = &play.stats {
         return stats.clone();
     }
@@ -172,7 +176,8 @@ fn stats_of(play: &ritsu_contracts::profiles::Play, limits: Limits) -> Stats {
     sim.perfect();
     sim.set(Part::Misses, play.misses.into());
     sim.set(Part::Accuracy, play.accuracy);
-    sim.set(Part::Combo, play.combo.into());
+    // A real one, whatever cut it.
+    (sim.stats.max_combo, sim.stats.combo) = (play.combo, play.combo);
     sim.stats.score = play.score;
     sim.stats
 }
@@ -180,7 +185,7 @@ fn stats_of(play: &ritsu_contracts::profiles::Play, limits: Limits) -> Stats {
 impl App {
     /// For captures.
     pub(super) fn try_simulation(&mut self) {
-        use ritsu_contracts::{mods, simulation::Part};
+        use ritsu_contracts::mods;
         if let Some(panel) = &mut self.analysis {
             panel.change(Change::Set(Part::Misses, 2.));
             panel.change(Change::Set(Part::Accuracy, 97.5));
@@ -276,7 +281,7 @@ impl Panel {
 mod tests {
     use super::*;
     use crate::{profiles, Audio};
-    use ritsu_contracts::{mods, simulation::Part, Action};
+    use ritsu_contracts::{mods, Action};
 
     fn app(tmp: &tempfile::TempDir) -> App {
         App::new(tmp.path().to_owned(), None).unwrap()
@@ -300,6 +305,35 @@ mod tests {
         panel.wait();
         assert!((perfect - panel.sim.pp.unwrap()).abs() < 1e-6);
         assert!(!tmp.path().join(profiles::HISTORY).exists());
+    }
+
+    #[test]
+    fn typed_pp_give_the_nearest_play() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = app(&tmp);
+        let mut panel = Panel::load(&app, app.config.clone()).unwrap();
+        let full = panel.sim.full.unwrap();
+        let start = std::time::Instant::now();
+        for share in [0.95, 0.8, 0.5, 0.2, 0.7] {
+            panel.change(Change::Set(Part::Pp, full * share));
+            let got = panel.sim.pp.unwrap();
+            println!("{:.2} -> {got:.2} {:?}", full * share, panel.sim.stats);
+            // The built-in beatmap is short: one hit is worth a lot. No simple
+            // play may be clearly closer.
+            let far = (got - full * share).abs();
+            for (misses, n100) in (0..4).flat_map(|m| (0..12).map(move |n| (m, n))) {
+                let mut other = panel.sim.clone();
+                other.perfect();
+                other.set(Part::Misses, misses.into());
+                other.set(Part::N100, n100.into());
+                let pp = panel.rated.pp(&other.stats).unwrap();
+                let near = (pp - full * share).abs();
+                assert!(far <= near.max(0.5), "{share}: {got}, not {pp}");
+            }
+        }
+        println!("{:?}", start.elapsed());
+        panel.change(Change::Set(Part::Pp, full * 2.));
+        assert_eq!(panel.sim.stats.accuracy(), 100.);
     }
 
     #[test]

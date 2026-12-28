@@ -58,20 +58,46 @@ pub(super) fn choose(host: &mut Host, row: usize) {
         host.ask(Action::Skin(path));
     }
 }
-pub(super) fn step(host: &mut Host, forward: bool) {
-    let all = ordered(&host.skins, host.now.cycle_pinned_skins);
+/// Which skin comes after the current one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkinTurn {
+    Back,
+    Random,
+    Next,
+}
+/// In the order of the settings. None when there is no other one.
+pub fn next_skin(skins: &[SkinChoice], pinned: bool, turn: SkinTurn) -> Option<&SkinChoice> {
+    let all = ordered(skins, pinned);
+    let now = all.iter().position(|skin| skin.active);
     let count = all.len();
-    if count == 0 {
-        return;
-    }
-    let next = match all.iter().position(|skin| skin.active) {
-        Some(at) if forward => (at + 1) % count,
-        Some(at) => (at + count - 1) % count,
-        None if forward => 0,
-        None => count - 1,
+    let next = match (turn, now) {
+        _ if count == 0 || (count == 1 && now.is_some()) => return None,
+        (SkinTurn::Next, now) => now.map_or(0, |at| (at + 1) % count),
+        (SkinTurn::Back, now) => now.map_or(count - 1, |at| (at + count - 1) % count),
+        (SkinTurn::Random, now) => {
+            let time = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_nanos());
+            // The clock moves by hundreds of nanoseconds.
+            let any = (time / 100) as usize;
+            match now {
+                // Any of the others.
+                Some(at) => (at + 1 + any % (count - 1)) % count,
+                None => any % count,
+            }
+        }
     };
-    let path = all[next].path.clone();
-    host.ask(Action::Skin(Some(path)));
+    Some(all[next])
+}
+pub(super) fn step(host: &mut Host, forward: bool) {
+    let turn = if forward {
+        SkinTurn::Next
+    } else {
+        SkinTurn::Back
+    };
+    let pinned = host.now.cycle_pinned_skins;
+    let next = next_skin(&host.skins, pinned, turn).map(|skin| skin.path.clone());
+    if let Some(path) = next {
+        host.ask(Action::Skin(Some(path)));
+    }
 }
 pub(super) fn import_file(host: &mut Host) {
     let dialog = rfd::FileDialog::new()

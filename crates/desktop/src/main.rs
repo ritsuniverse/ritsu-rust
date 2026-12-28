@@ -49,6 +49,7 @@ mod ranked;
 mod replay_codec;
 mod sessions;
 mod settings;
+mod skin_switch;
 mod smoke;
 mod sound_mods;
 mod sources;
@@ -135,6 +136,7 @@ struct App {
     ratings_dirty: Option<std::time::Instant>,
     workshop: Option<workshop::Session>,
     skins_ready: bool,
+    skins: skin_switch::Switch,
     /// Skins of an osu!stable installation found on this computer.
     stable_skins: Option<PathBuf>,
     skin_source: Option<PathBuf>,
@@ -282,6 +284,7 @@ impl App {
             transfer: None,
             workshop: None,
             skins_ready: false,
+            skins: Default::default(),
             stable_skins: ritsu_client::stable_skins(),
             skin_source,
             comparison: Default::default(),
@@ -1312,6 +1315,7 @@ impl App {
             }
             return;
         }
+        self.skin_frame(ctx, audio);
         self.poll_files(ctx, audio);
         if self.practice.is_some() || self.catch.is_some() || self.mania.is_some() {
             ctx.request_repaint();

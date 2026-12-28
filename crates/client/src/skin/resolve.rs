@@ -503,6 +503,13 @@ impl Skin {
                 }
             }
         }
+        // The counts on the keys.
+        for digit in 0..10 {
+            let key = format!("scoreentry-{digit}");
+            if !skin.report.assets.contains_key(&key) {
+                skin.resolve_graphic(&key, &mut layers)?;
+            }
+        }
         let mut samples = vec![
             "combobreak".into(),
             "failsound".into(),

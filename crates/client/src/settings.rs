@@ -295,6 +295,9 @@ impl SettingsPanel {
         self.arranging().then(|| self.edit.chosen()).flatten()
     }
     /// Where the parts of that screen are.
+    pub(super) fn keys_open(&self) -> bool {
+        self.host.pane == Pane::Keys
+    }
     pub(super) fn arranged(&mut self, seen: Vec<crate::arrange::Seen>) {
         self.edit.seen = seen;
     }

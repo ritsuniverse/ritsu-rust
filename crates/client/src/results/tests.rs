@@ -708,6 +708,7 @@ fn the_numbers_of_a_simulation_are_typed_over() {
             (Part::Misses, "7", 7.),
             // 80 hits of 90 are 10 misses.
             (Part::Ends, "80", 10.),
+            (Part::Pp, "300", 300.),
         ] {
             let mut p = simulated(false);
             p.settings.set_results(results);
