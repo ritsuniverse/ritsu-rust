@@ -14,6 +14,10 @@ Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures 
 - **Skin keys.** Ctrl+Shift+E, R and T change the skin in osu! plays, replays and menus. A thread reads the images and the sounds, then both are replaced at once. They cycle through the skins of the list, not Argon. Not available in the plays of the other modes and in the workshops. The key overlay of three linked skins was checked with captures.
 - **Links.** The osu! page needs the online ID written in the file of the difficulty.
 
+### 0.5.1 packages for Windows x64
+
+The installer, the portable ZIP, the full package and the signed catalogue were built locally and nothing was uploaded. The ZIP and the full package contain the same client. The client of the ZIP went through the automatic run from the menu to the results in a temporary profile. The signed update tests passed with this package. The installer has no Authenticode signature and was not run. The update from an installed 0.5.0 was not tried.
+
 ## 0.5.0 · Rebuilt Windows downloads
 
 The replacement build reads a signed channel document and a versioned package from the independent updates branch. Local verification checked the exported signature and confirmed that the portable and full packages contain the same executable with the expected branch URL and release key. Only the installer and portable ZIP are attached to the GitHub release. The original build used GitHub release attachments for updates. Anyone who installed that withdrawn build must install the replacement manually once.
