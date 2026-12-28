@@ -1771,6 +1771,11 @@
       "title": "Choose a folder with extracted .osu files",
       "go": "Open extracted beatmaps"
     },
+    "clients": {
+      "note": "Bring over settings or collections from this computer.",
+      "words": "import settings collections osu lazer stable",
+      "go": "Import from another client"
+    },
     "import": {
       "note": "You can also drop files on the window.",
       "words": "import osz osk osr orr osu",
@@ -3681,6 +3686,25 @@
     "collections": "Collections & queue",
     "next": "Play next",
     "uncheck": "Unchecking a collection removes this difficulty from it."
+  },
+  "client": {
+    "title": "Import from another client",
+    "about": "Ritsu takes the settings or the collections of a client on this computer. It only reads that client. The account, the language, the tablet area and the mouse sensitivity stay out.",
+    "settings": "Settings",
+    "collections": "Collections",
+    "folder": "Choose a folder…",
+    "pick": "Choose the other client’s folder",
+    "undo": "Undo import",
+    "reading": "Reading…",
+    "none": "No clients found on this computer.",
+    "same": "Your settings are already the same.",
+    "taken": {"one": "{n} setting imported", "other": "{n} settings imported"},
+    "no_collections": "No new collections to import.",
+    "made": {"one": "{n} collection imported", "other": "{n} collections imported"},
+    "maps": {"one": "{n} difficulty", "other": "{n} difficulties"},
+    "missing": {"one": "{n} difficulty missing", "other": "{n} difficulties missing"},
+    "empty": "No client found in this folder.",
+    "undone": "Import undone."
   },
   "source": {
     "title": "Beatmap library",

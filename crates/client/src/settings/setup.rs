@@ -6,6 +6,7 @@ use crate::{library::compact_path, theme::*};
 use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Painter, Rect, Sense, Ui, pos2, vec2,
 };
+use ritsu_contracts::clients::{Ask, State, Told};
 use ritsu_contracts::{Action, LocalAction, Source, View};
 use ritsu_framework::ui::{
     Grid, Label, Panel, Region,
@@ -132,14 +133,17 @@ impl Page<'_> {
         let label = Label::new(1.7 * self.u, color);
         for line in label.lines(self.ui.ctx(), text, self.area.width()) {
             let cell = self.next(2.5, 0.);
-            label.paint(
-                self.ui.painter(),
-                Region::new(cell),
-                Align2::LEFT_CENTER,
-                &line,
-            );
+            self.text_line(cell, &line, color);
         }
         self.y += 1.2 * self.u;
+    }
+    fn text_line(&self, cell: Rect, text: &str, color: Color32) {
+        Label::new(1.7 * self.u, color).paint(
+            self.ui.painter(),
+            Region::new(cell),
+            Align2::LEFT_CENTER,
+            text,
+        );
     }
     fn head(&mut self, text: &str) {
         let cell = self.next(2.8, 0.4);
@@ -157,6 +161,16 @@ impl Page<'_> {
     }
     /// Buttons of one line, from the left.
     fn button(&self, line: Rect, x: &mut f32, name: &str, kind: Kind) -> bool {
+        self.enabled_button(line, x, name, kind, true)
+    }
+    fn enabled_button(
+        &self,
+        line: Rect,
+        x: &mut f32,
+        name: &str,
+        kind: Kind,
+        enabled: bool,
+    ) -> bool {
         let u = self.u;
         let wide = Label::new(1.7 * u, TEXT)
             .bold()
@@ -165,7 +179,10 @@ impl Page<'_> {
         let place = Rect::from_min_size(line.min + vec2(*x, 0.), vec2(width, 3.8 * u));
         *x += width + u;
         let id = Id::new(("setup", name));
-        Button::new(name, kind).show(self.ui, id, place, u).clicked
+        Button::new(name, kind)
+            .enabled(enabled)
+            .show(self.ui, id, place, u)
+            .clicked
     }
 }
 
@@ -464,15 +481,25 @@ fn beatmaps(page: &mut Page<'_>, view: &View<'_>, command: &mut Action) {
         page.text(tr("source.reading"), TEXT);
         return;
     }
-    let u = page.u;
     let places = places(view);
     if places.is_empty() {
         page.text(tr("source.none"), TEXT);
     } else {
         page.head(tr("source.folders"));
-        let content = (places.len() as f32 * ROW - 0.8) * u;
-        let list = page.next((content / u).min(FOLDERS), 1.4);
-        if let Some(action) = folders(page.ui, list, content, u, places) {
+        // Once one is linked, going on is the next step.
+        let unused = places.iter().all(|place| place.ink == SECONDARY);
+        let kind = if unused { Kind::Primary } else { Kind::Normal };
+        let rows = places.into_iter().map(|place| FolderRow {
+            title: compact_path(&place.path.display().to_string()),
+            detail: place.state,
+            ink: place.ink,
+            buttons: [(
+                Id::new(("setup-link", place.path)),
+                place.button,
+                place.action,
+            )],
+        });
+        if let Some(action) = folders(page, Id::new("setup-folders"), rows, kind, true) {
             *command = action;
         }
     }
@@ -489,8 +516,24 @@ fn beatmaps(page: &mut Page<'_>, view: &View<'_>, command: &mut Action) {
     }
 }
 
-fn folders(ui: &Ui, area: Rect, content: f32, u: f32, places: Vec<Place<'_>>) -> Option<Action> {
-    let id = Id::new("setup-folders");
+struct FolderRow<const N: usize> {
+    title: String,
+    detail: String,
+    ink: Color32,
+    buttons: [(Id, &'static str, Action); N],
+}
+
+fn folders<const N: usize>(
+    page: &mut Page<'_>,
+    id: Id,
+    rows: impl ExactSizeIterator<Item = FolderRow<N>>,
+    kind: Kind,
+    enabled: bool,
+) -> Option<Action> {
+    let u = page.u;
+    let content = (rows.len() as f32 * ROW - 0.8) * u;
+    let area = page.next((content / u).min(FOLDERS), 1.4);
+    let ui = page.ui;
     let mut scroll = Scroll::load(ui, id);
     scroll.update(ui, id, area, content, u);
     scroll.save(ui, id);
@@ -505,7 +548,6 @@ fn folders(ui: &Ui, area: Rect, content: f32, u: f32, places: Vec<Place<'_>>) ->
     );
     child.set_clip_rect(clip);
     let ui = &child;
-    let unused = places.iter().all(|place| place.ink == SECONDARY);
     let wide = area.width()
         - if content > area.height() + 0.5 {
             1.4 * u
@@ -513,9 +555,13 @@ fn folders(ui: &Ui, area: Rect, content: f32, u: f32, places: Vec<Place<'_>>) ->
             0.
         };
     let mut asked = None;
-    for (i, place) in places.into_iter().enumerate() {
+    let first = (scroll.offset() / (ROW * u)) as usize;
+    for (i, place) in rows.enumerate().skip(first) {
         let top = area.top() + i as f32 * ROW * u - scroll.offset();
         let row = Rect::from_min_size(pos2(area.left(), top), vec2(wide, (ROW - 0.8) * u));
+        if top >= area.bottom() {
+            break;
+        }
         if !row.intersects(area) {
             continue;
         }
@@ -523,24 +569,123 @@ fn folders(ui: &Ui, area: Rect, content: f32, u: f32, places: Vec<Place<'_>>) ->
         Panel::new(SURFACE)
             .rounded(0.8 * u)
             .paint(p, Region::new(row));
-        let at = |y: f32| pos2(row.left() + 1.6 * u, row.top() + y * u);
-        let full = compact_path(&place.path.display().to_string());
-        Label::new(1.7 * u, TEXT).at(p, at(2.1), Align2::LEFT_CENTER, &full);
-        let state = Label::new(1.45 * u, place.ink);
-        state.at(p, at(4.5), Align2::LEFT_CENTER, &place.state);
-        let name = tr(place.button);
         let label = Label::new(1.7 * u, TEXT).bold();
-        let width = label.measure(ui.ctx(), name).x + 4. * u;
-        let center = pos2(row.right() - 1. * u - 0.5 * width, row.center().y);
-        let cell = Rect::from_center_size(center, vec2(width, 3.4 * u));
-        // Once one is linked, going on is the next step.
-        let kind = if unused { Kind::Primary } else { Kind::Normal };
-        let id = Id::new(("setup-link", place.path));
-        if Button::new(name, kind).show(ui, id, cell, u).clicked {
-            asked = Some(place.action);
+        let widths = place
+            .buttons
+            .each_ref()
+            .map(|(_, key, _)| label.measure(ui.ctx(), tr(key)).x + 4. * u);
+        let mut x = row.right() - widths.iter().sum::<f32>() - N as f32 * u;
+        let line = |y: f32| {
+            Region::new(Rect::from_min_max(
+                pos2(row.left() + 1.6 * u, row.top() + (y - 1.2) * u),
+                pos2(x - u, row.top() + (y + 1.2) * u),
+            ))
+        };
+        Label::new(1.7 * u, TEXT).paint(p, line(2.1), Align2::LEFT_CENTER, &place.title);
+        Label::new(1.45 * u, place.ink).paint(p, line(4.5), Align2::LEFT_CENTER, &place.detail);
+        for ((id, key, action), width) in place.buttons.into_iter().zip(widths) {
+            let center = pos2(x + 0.5 * width, row.center().y);
+            let cell = Rect::from_center_size(center, vec2(width, 3.4 * u));
+            if Button::new(tr(key), kind)
+                .enabled(enabled)
+                .show(ui, id, cell, u)
+                .clicked
+            {
+                asked = Some(action);
+            }
+            x += width + u;
         }
     }
     asked
+}
+
+fn client_result(told: &Told) -> (String, Color32) {
+    let text = match told {
+        Told::Settings(0) => tr("client.same").into(),
+        Told::Settings(n) => count("client.taken", *n),
+        Told::Collections { made: 0, .. } => tr("client.no_collections").into(),
+        Told::Collections {
+            made,
+            maps,
+            missing,
+        } => {
+            let mut line = count("client.made", *made);
+            line += " · ";
+            line += &count("client.maps", *maps);
+            if *missing > 0 {
+                line += " · ";
+                line += &count("client.missing", *missing);
+            }
+            line
+        }
+        Told::NoClient => return (tr("client.empty").into(), SECONDARY),
+        Told::Undone => tr("client.undone").into(),
+        Told::Failed(why) => return (ritsu_lang::said(why), RED),
+    };
+    (text, LIME)
+}
+
+pub(crate) fn clients(
+    ctx: &Context,
+    state: &State,
+    busy: bool,
+    pick: fn(&'static str) -> Option<PathBuf>,
+    command: &mut Action,
+) -> bool {
+    let mut open = true;
+    let ready = !state.reading && !busy;
+    card(ctx, "client.title", |page, inner| {
+        page.text(tr("client.about"), SECONDARY);
+        if state.clients.is_empty() {
+            page.text(tr("client.none"), TEXT);
+        } else {
+            let rows = state.clients.iter().enumerate().map(|(i, found)| {
+                let button = |key, ask| (Id::new((key, i)), key, Action::Client(ask));
+                FolderRow {
+                    title: found.name.clone(),
+                    detail: compact_path(&found.path.display().to_string()),
+                    ink: SECONDARY,
+                    buttons: [
+                        button("client.settings", Ask::Settings(i)),
+                        button("client.collections", Ask::Collections(i)),
+                    ],
+                }
+            });
+            if let Some(action) =
+                folders(page, Id::new("client-folders"), rows, Kind::Normal, ready)
+            {
+                *command = action;
+            }
+        }
+        let line = page.next(3.8, 1.8);
+        if page.enabled_button(line, &mut 0., tr("client.folder"), Kind::Normal, ready)
+            && let Some(path) = pick("client.pick")
+        {
+            *command = Action::Client(Ask::Folder(path));
+        }
+        let u = page.u;
+        let message = page.next(2.5, 0.);
+        if !ready {
+            page.text_line(message, tr("client.reading"), TEXT);
+        } else if let Some(told) = &state.told {
+            let (text, ink) = client_result(told);
+            page.text_line(message, &text, ink);
+        }
+        let line = Rect::from_min_size(
+            pos2(inner.left(), inner.bottom() - 3.8 * u),
+            vec2(inner.width(), 3.8 * u),
+        );
+        let mut x = 0.;
+        if page.button(line, &mut x, tr("prof.close"), Kind::Primary) {
+            open = false;
+        }
+        if state.can_undo
+            && page.enabled_button(line, &mut x, tr("client.undo"), Kind::Normal, ready)
+        {
+            *command = Action::Client(Ask::Undo);
+        }
+    });
+    open && !ritsu_framework::ui::escape(ctx, Id::new("setup-clients"))
 }
 
 /// The folders of the beatmaps, on a card of their own. Returns whether it

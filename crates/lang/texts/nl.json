@@ -1966,6 +1966,11 @@
       "title": "Kies een map met uitgepakte .osu-bestanden",
       "go": "Uitgepakte beatmaps openen"
     },
+    "clients": {
+      "note": "Neem instellingen of collecties over van deze computer.",
+      "words": "importeren instellingen collecties osu lazer stable",
+      "go": "Importeren uit een andere client"
+    },
     "import": {
       "note": "Je kunt bestanden ook op het venster slepen.",
       "kind": "Beatmaps, skins en replays",
@@ -3755,6 +3760,25 @@
     "collections": "Collecties en wachtrij",
     "next": "Hierna spelen",
     "uncheck": "Een collectie uitvinken haalt deze moeilijkheid eruit."
+  },
+  "client": {
+    "title": "Importeren uit een andere client",
+    "about": "Ritsu neemt instellingen of collecties over van een client op deze computer. Ritsu leest alleen de gegevens van die client. Je account, taal, tabletgebied en muisgevoeligheid blijven zoals ze zijn.",
+    "settings": "Instellingen",
+    "collections": "Collecties",
+    "folder": "Map kiezen…",
+    "pick": "Kies de map van de andere client",
+    "undo": "Import ongedaan maken",
+    "reading": "Gegevens lezen…",
+    "none": "Geen clients gevonden op deze computer.",
+    "same": "Je instellingen zijn al hetzelfde.",
+    "taken": {"one": "{n} instelling overgenomen", "other": "{n} instellingen overgenomen"},
+    "no_collections": "Er zijn geen nieuwe collecties om te importeren.",
+    "made": {"one": "{n} collectie gemaakt", "other": "{n} collecties gemaakt"},
+    "maps": {"one": "{n} moeilijkheid", "other": "{n} moeilijkheden"},
+    "missing": {"one": "{n} moeilijkheid ontbreekt", "other": "{n} moeilijkheden ontbreken"},
+    "empty": "Geen client gevonden in deze map.",
+    "undone": "Import ongedaan gemaakt."
   },
   "source": {
     "title": "Beatmapbibliotheek",

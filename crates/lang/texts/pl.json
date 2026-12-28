@@ -2034,6 +2034,11 @@
       "title": "Wybierz folder z rozpakowanymi plikami .osu",
       "go": "Otwórz rozpakowane beatmapy"
     },
+    "clients": {
+      "note": "Przenieś ustawienia lub kolekcje z klienta na tym komputerze.",
+      "words": "import ustawienia kolekcje osu lazer stable",
+      "go": "Importuj z innego klienta"
+    },
     "import": {
       "note": "Możesz też upuścić pliki na okno.",
       "kind": "Beatmapy, skiny i powtórki",
@@ -3834,6 +3839,25 @@
     "collections": "Kolekcje i kolejka",
     "next": "Zagraj potem",
     "uncheck": "Odznaczenie kolekcji usuwa z niej tę trudność."
+  },
+  "client": {
+    "title": "Importuj z innego klienta",
+    "about": "Ritsu importuje ustawienia lub kolekcje z klienta na tym komputerze. Tylko odczytuje jego dane. Pomija konto, język, obszar tabletu i czułość myszy.",
+    "settings": "Ustawienia",
+    "collections": "Kolekcje",
+    "folder": "Wybierz folder…",
+    "pick": "Wybierz folder drugiego klienta",
+    "undo": "Cofnij import",
+    "reading": "Odczytywanie danych…",
+    "none": "Nie znaleziono klientów na tym komputerze.",
+    "same": "Masz już takie same ustawienia.",
+    "taken": {"one": "Zaimportowano {n} ustawienie", "few": "Zaimportowano {n} ustawienia", "many": "Zaimportowano {n} ustawień"},
+    "no_collections": "Brak nowych kolekcji do zaimportowania.",
+    "made": {"one": "Utworzono {n} kolekcję", "few": "Utworzono {n} kolekcje", "many": "Utworzono {n} kolekcji"},
+    "maps": {"one": "{n} poziom trudności", "few": "{n} poziomy trudności", "many": "{n} poziomów trudności"},
+    "missing": {"one": "Brakuje {n} poziomu trudności", "few": "Brakuje {n} poziomów trudności", "many": "Brakuje {n} poziomów trudności"},
+    "empty": "Nie znaleziono klienta w tym folderze.",
+    "undone": "Cofnięto import."
   },
   "source": {
     "title": "Biblioteka beatmap",

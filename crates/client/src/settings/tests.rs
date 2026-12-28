@@ -4,6 +4,7 @@ use super::{
     *,
 };
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, vec2};
+use ritsu_contracts::clients::{Ask, Found, State, Told};
 use ritsu_contracts::{CaptureMode, PrecalcAction, ProfileAction};
 use ritsu_framework::ui::{cue, painted};
 use ritsu_lang::tr;
@@ -12,6 +13,8 @@ use ritsu_lang::tr;
 struct Player {
     ctx: Context,
     panel: SettingsPanel,
+    client: Option<Box<crate::Client>>,
+    busy: bool,
     current: Settings,
     time: f64,
     size: egui::Vec2,
@@ -32,6 +35,8 @@ impl Player {
         let mut player = Self {
             ctx: Context::default(),
             panel: SettingsPanel::default(),
+            client: None,
+            busy: false,
             current,
             time: 0.,
             size: vec2(1920., 1080.),
@@ -60,7 +65,14 @@ impl Player {
         let mut action = Action::None;
         let _ = self.ctx.run(input, |ctx| {
             shortcuts::install(ctx, &self.current);
-            action = self.panel.show(ctx, &self.current, None);
+            action = if let Some(client) = &mut self.client {
+                let stats = ritsu_contracts::Stats::default();
+                let mut view = crate::song_select::tests::select_view(&[], &self.current, &stats);
+                view.lazer_busy = self.busy;
+                client.settings_layer(ctx, &view, true)
+            } else {
+                self.panel.show(ctx, &self.current, None)
+            };
         });
         match action {
             Action::None => {}
@@ -132,8 +144,219 @@ impl Player {
         self.texts.iter().any(|t| t == text)
     }
 }
+fn clients_player() -> Player {
+    let mut p = Player::new();
+    p.go("clients");
+    let mut client = Box::<crate::Client>::default();
+    client.settings = std::mem::take(&mut p.panel);
+    p.client = Some(client);
+    p.rest();
+    p
+}
+
+fn example_clients() -> State {
+    State {
+        clients: ["First", "Second"]
+            .map(|name| Found {
+                name: name.into(),
+                path: name.into(),
+            })
+            .into(),
+        ..Default::default()
+    }
+}
+
+fn card_button(key: &'static str) -> Id {
+    Id::new(("setup", tr(key)))
+}
+
+#[test]
+fn client_import_buttons_use_the_selected_client_and_last_import() {
+    let mut p = clients_player();
+    let client = p.client.as_mut().unwrap();
+    client.clients.pick = |title| {
+        assert_eq!(title, "client.pick");
+        Some("Example".into())
+    };
+    client.set_clients(example_clients());
+    client.import_clients();
+    p.rest();
+    assert!(matches!(p.asked.as_slice(), [Action::Client(Ask::Look)]));
+    assert!(!p.reads(tr("client.undo")));
+    p.click(Id::new(("client.settings", 1_usize)));
+    p.click(Id::new(("client.collections", 0_usize)));
+    p.click(card_button("client.folder"));
+    p.client.as_mut().unwrap().set_clients(State {
+        can_undo: true,
+        ..example_clients()
+    });
+    p.rest();
+    assert!(p.reads(tr("client.undo")));
+    p.click(card_button("client.undo"));
+    assert!(matches!(p.asked.as_slice(), [
+            Action::Client(Ask::Look),
+            Action::Client(Ask::Settings(1)),
+            Action::Client(Ask::Collections(0)),
+            Action::Client(Ask::Folder(path)),
+            Action::Client(Ask::Undo)
+        ] if path == std::path::Path::new("Example")));
+}
+
+#[test]
+fn client_import_only_allows_close_while_reading() {
+    for busy in [false, true] {
+        let mut p = clients_player();
+        p.busy = busy;
+        let client = p.client.as_mut().unwrap();
+        client.clients.pick = |_| panic!("folder picker opened while reading");
+        client.import_clients();
+        client.set_clients(State {
+            reading: !busy,
+            can_undo: true,
+            told: Some(Told::Undone),
+            ..example_clients()
+        });
+        p.rest();
+        assert!(p.reads(tr("client.reading")));
+        assert!(!p.reads(tr("client.undone")));
+        p.click(Id::new(("client.settings", 0_usize)));
+        p.click(Id::new(("client.collections", 1_usize)));
+        p.click(card_button("client.folder"));
+        p.click(card_button("client.undo"));
+        assert!(matches!(p.asked.as_slice(), [Action::Client(Ask::Look)]));
+        p.click(card_button("prof.close"));
+        p.rest();
+        assert!(!p.reads(tr("client.reading")));
+        assert!(p.client.as_ref().unwrap().settings_open());
+    }
+}
+
+#[test]
+fn client_import_reports_the_result() {
+    use ritsu_lang::count;
+    let mut p = clients_player();
+    p.client.as_mut().unwrap().import_clients();
+    p.rest();
+    for (told, text) in [
+        (Told::Settings(0), tr("client.same").to_owned()),
+        (Told::Settings(2), count("client.taken", 2)),
+        (
+            Told::Collections {
+                made: 0,
+                maps: 0,
+                missing: 3,
+            },
+            tr("client.no_collections").to_owned(),
+        ),
+        (
+            Told::Collections {
+                made: 1,
+                maps: 2,
+                missing: 0,
+            },
+            format!("{} · {}", count("client.made", 1), count("client.maps", 2)),
+        ),
+        (
+            Told::Collections {
+                made: 1,
+                maps: 2,
+                missing: 3,
+            },
+            format!(
+                "{} · {} · {}",
+                count("client.made", 1),
+                count("client.maps", 2),
+                count("client.missing", 3)
+            ),
+        ),
+        (Told::NoClient, tr("client.empty").to_owned()),
+        (Told::Undone, tr("client.undone").to_owned()),
+        (
+            Told::Failed("Example error".into()),
+            "Example error".to_owned(),
+        ),
+    ] {
+        p.client.as_mut().unwrap().set_clients(State {
+            told: Some(told),
+            ..Default::default()
+        });
+        p.frame(vec![]);
+        assert!(p.reads(&text), "{text}");
+    }
+}
+
+#[test]
+fn client_import_opens_once_and_escape_leaves_settings_open() {
+    let mut p = clients_player();
+    p.click(set("clients").with(0_usize));
+    p.rest();
+    assert!(matches!(p.asked.as_slice(), [Action::Client(Ask::Look)]));
+    assert!(p.reads(tr("client.none")));
+    p.press(Key::Escape);
+    p.rest();
+    assert!(!p.reads(tr("client.none")));
+    assert!(p.client.as_ref().unwrap().settings_open());
+    assert!(p.reads(tr("set.clients.go")));
+}
+
 fn set(key: &'static str) -> Id {
     Id::new(("set", key))
+}
+
+#[test]
+fn client_import_texts_exist_in_every_language() {
+    // Look in each file before the fallback to English.
+    macro_rules! texts {
+        ($($code:literal),*) => {
+            [$(($code,include_str!(concat!("../../../lang/texts/", $code, ".json")))),*]
+        };
+    }
+    let files = texts!(
+        "en", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "ru", "zh"
+    );
+    assert_eq!(files.len(), ritsu_lang::all().count());
+    for (code, json) in files {
+        let file: serde_json::Value = serde_json::from_str(json).unwrap();
+        let client = &file["client"];
+        for key in ["go", "note", "words"] {
+            assert!(
+                file["set"]["clients"][key]
+                    .as_str()
+                    .is_some_and(|s| !s.is_empty()),
+                "{code} {key}"
+            );
+        }
+        for key in [
+            "title",
+            "about",
+            "settings",
+            "collections",
+            "folder",
+            "pick",
+            "undo",
+            "reading",
+            "same",
+            "no_collections",
+            "empty",
+            "undone",
+            "none",
+        ] {
+            assert!(
+                client[key].as_str().is_some_and(|s| !s.is_empty()),
+                "{code} {key}"
+            );
+        }
+        for key in ["taken", "made", "maps", "missing"] {
+            for form in file["source"]["maps"].as_object().unwrap().keys() {
+                assert!(
+                    client[key][form]
+                        .as_str()
+                        .is_some_and(|s| s.contains("{n}")),
+                    "{code} {key} {form}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

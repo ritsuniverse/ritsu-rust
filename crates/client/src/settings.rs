@@ -27,8 +27,9 @@ mod twitch;
 
 pub(crate) use find::rows as find_rows;
 pub(crate) use parts::name as part_name;
-pub(crate) use setup::sources;
+pub(crate) use setup::{clients, sources};
 pub use setup::{source_state, stable_skins};
+pub(crate) use tree::folder;
 
 use egui::{Context, Id};
 use ritsu_contracts::{Action, PrecalcStatus, ProfileStatus, Settings, SkinChoice, volume::Meter};
@@ -82,6 +83,7 @@ pub(super) struct Host {
     pub forget_guides: bool,
     /// Asks for the window of the data folders.
     pub manage: bool,
+    pub clients: bool,
     pub can_manage: bool,
     /// The Interface Workshop shows any screen, so it opens from the menus.
     pub can_workshop: bool,
