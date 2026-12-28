@@ -302,6 +302,11 @@ fn linked(root: &Path) -> std::path::PathBuf {
 
 #[test]
 fn the_page_answers_while_the_linked_library_is_read() {
+    // It draws in French, which the tests beside it must not see.
+    ritsu_lang::with("en", page_answers_during_a_read);
+}
+
+fn page_answers_during_a_read() {
     let tmp = tempfile::tempdir().unwrap();
     let first = linked(tmp.path());
     let mut app = App::new(first.clone(), None).unwrap();
