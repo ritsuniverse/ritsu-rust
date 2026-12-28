@@ -186,7 +186,7 @@ impl SearchIndex {
         let icon = pos2(cell.right() - 2.5 * u, cell.center().y);
         let star = Rect::from_center_size(icon - vec2(2.8 * u, 0.), vec2(2.4, 3.4) * u);
         let small = Label::new(1.3 * u, GOLD).tabular();
-        let n = self.matches.len();
+        let n = self.match_count();
         let matches = count("select.matches", n);
         let width = small.measure(ui.ctx(), &matches).x;
         let field = cell

@@ -127,7 +127,7 @@ impl App {
         if self.modes.active() {
             self.modes.view().2
         } else {
-            self.link.revision
+            self.lib.page_revision(self.link.revision)
         }
     }
     pub(super) fn browser_selected(&self) -> usize {

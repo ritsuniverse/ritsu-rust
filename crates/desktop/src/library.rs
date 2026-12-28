@@ -12,13 +12,19 @@ mod selection;
 pub use selection::MediaStamp;
 
 pub fn atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+    stage_file(path, data)?
+        .persist(path)
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub(super) fn stage_file(path: &Path, data: &[u8]) -> Result<tempfile::NamedTempFile, String> {
     let mut temp = tempfile::NamedTempFile::new_in(path.parent().ok_or("Missing directory")?)
         .map_err(|e| e.to_string())?;
     temp.write_all(data)
         .and_then(|_| temp.as_file().sync_all())
         .map_err(|e| e.to_string())?;
-    temp.persist(path).map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(temp)
 }
 pub fn demo(dir: &Path) -> Result<PathBuf, String> {
     let folder = dir.join("demo-v1");
@@ -151,6 +157,7 @@ impl Record {
     }
 }
 pub struct Library {
+    pub(crate) pager: Option<Box<crate::lazer::catalogue_cache::order::Pager>>,
     pub linked: Option<super::lazer::Store>,
     pub maps: Vec<MapInfo>,
     pub covers: Vec<Option<PathBuf>>,
@@ -161,6 +168,7 @@ pub struct Library {
 impl Library {
     pub fn new(dir: PathBuf) -> Self {
         Self {
+            pager:None,
             linked: None,
             maps: vec![],
             covers: vec![],

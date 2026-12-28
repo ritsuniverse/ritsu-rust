@@ -116,6 +116,24 @@ fn region(ui: &mut Ui, name: &str, r: Rect) -> Ui {
     child
 }
 impl Client {
+    #[doc(hidden)]
+    pub fn selection_painted(&self) -> bool {
+        self.song.carousel.painted_selection
+    }
+    #[doc(hidden)]
+    pub fn benchmark_scroll(&mut self, rank: usize) {
+        self.song.carousel.scroll_test = Some(rank);
+    }
+    #[doc(hidden)]
+    pub fn benchmark_visible(&self) -> bool {
+        self.song.carousel.painted_row
+    }
+    pub fn page_offset(&self) -> usize {
+        self.song.carousel.page_offset
+    }
+    pub fn take_page_jump(&self) -> Option<usize> {
+        self.song.carousel.jump.take()
+    }
     pub fn in_selection(&self) -> bool {
         !self.home && !self.settings.is_open()
     }

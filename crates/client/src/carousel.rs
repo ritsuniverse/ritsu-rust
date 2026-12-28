@@ -101,7 +101,7 @@ impl Layout {
         // A difficulty-level sort can interleave songs. Keep the order of
         // first appearances, and never merge across an explicit group.
         let mut lookup = HashMap::new();
-        let mut grouped = Vec::with_capacity(matches.len());
+        let mut grouped = Vec::with_capacity(if individual { 0 } else { matches.len() });
         let mut group = 0;
         for (i, &id) in matches.iter().enumerate() {
             if groups.get(group).is_some_and(|(_, range)| i >= range.end) {
@@ -119,8 +119,22 @@ impl Layout {
                 }
             }
             if individual {
-                lookup.clear();
+                let pos = layout.order.len();
+                layout.sets.push(Set {
+                    folded: false,
+                    y: layout.height,
+                    group: heading,
+                    maps: pos..pos + 1,
+                });
+                layout.height += metrics.set;
+                if let Some(count) = layout.counts.get_mut(group) {
+                    *count += 1;
+                }
+                layout.positions[id] = Some(pos);
+                layout.order.push(id);
+                continue;
             }
+
             let m = &maps[id];
             let key = match m.catalogue.set_id.as_deref() {
                 Some(id) => (Some(id), "", "", ""),
@@ -161,6 +175,25 @@ impl Layout {
             layout.positions[id] = Some(pos);
         }
         layout
+    }
+
+    fn refresh_ratings(&mut self, maps: &[MapInfo], index: &SearchIndex) {
+        // A new rating can move a difficulty inside its set. Ties use
+        // the original incoming order, exactly as the stable sort does.
+        for set in &self.sets {
+            let ids = &mut self.order[set.maps.clone()];
+            if ids.len() < 2 {
+                continue;
+            }
+            ids.sort_unstable_by(|&a, &b| {
+                rating(&maps[a])
+                    .total_cmp(&rating(&maps[b]))
+                    .then_with(|| index.position(a).cmp(&index.position(b)))
+            });
+            for (pos, &id) in set.maps.clone().zip(ids.iter()) {
+                self.positions[id] = Some(pos);
+            }
+        }
     }
 
     // Retain every original index for keyboard navigation, but represent each
@@ -289,11 +322,18 @@ fn rating(map: &MapInfo) -> f64 {
 #[derive(Default)]
 pub(crate) struct Carousel {
     generation: Option<(u64, u64, Metrics)>,
+    // Input order before difficulties are sorted inside their sets.
+    ungrouped: Vec<usize>,
     active_group: Option<usize>,
     all_groups: bool,
     thumbs: thumbnails::Cache,
     layout: Layout,
     offset: f32,
+    pub(crate) painted_selection: bool,
+    pub(crate) page_offset: usize,
+    pub(crate) scroll_test: Option<usize>,
+    pub(crate) painted_row: bool,
+    pub(crate) jump: std::cell::Cell<Option<usize>>,
     scale: f32,
     pending_reveal: bool,
     hovered_y: Option<f32>,
@@ -344,16 +384,50 @@ impl Carousel {
         self.active_group = active;
         self.all_groups = all;
         if changed {
+            let plain = index.groups().is_empty() && !individual;
+            let refresh = index.live.is_none()
+                && plain
+                && !index.matches.is_empty()
+                && !switched
+                && self
+                    .generation
+                    .is_some_and(|v| v.0 as u32 == version.0 as u32)
+                && self.layout.positions.len() == view.maps.len()
+                && self.ungrouped == index.matches;
             self.generation = Some(version);
-            self.layout = Layout::arrange(
-                view.maps,
-                &index.matches,
-                index.groups(),
-                metrics,
-                individual,
-            );
-            if !all && !index.groups().is_empty() {
-                self.layout.fold(active);
+            if refresh {
+                self.layout.refresh_ratings(view.maps, index);
+            } else {
+                if plain {
+                    self.ungrouped.clone_from(&index.matches);
+                } else {
+                    self.ungrouped.clear();
+                }
+
+                self.layout = Layout::arrange(
+                    view.maps,
+                    &index.matches,
+                    index.groups(),
+                    metrics,
+                    individual,
+                );
+                if let Some((start, total, _)) = index.window {
+                    assert!(start + self.layout.sets.len() <= total);
+                    for (local, set) in self.layout.sets.iter_mut().enumerate() {
+                        set.y = (start + local) as f32 * metrics.set;
+                    }
+                    self.layout.height = total as f32 * metrics.set;
+                }
+                if let Some(page) = &index.live {
+                    for set in &mut self.layout.sets {
+                        let slot = self.layout.order[set.maps.start];
+                        set.y = page.ranks[slot] as f32 * metrics.set;
+                    }
+                    self.layout.height = page.sets as f32 * metrics.set;
+                }
+                if !all && !index.groups().is_empty() {
+                    self.layout.fold(active);
+                }
             }
         }
         // Taken out for this frame: painting a row also needs the rest.
@@ -389,7 +463,7 @@ impl Carousel {
         let all = self.all_groups;
         let active = self.active_group;
         let selected = layout.selection(view.selected);
-        let keyboard = |ui: &Ui| {
+        let keyboard = |ui: &Ui, jump: &std::cell::Cell<Option<usize>>| {
             use crate::shortcuts::Command::*;
             if !keys {
                 return Action::None;
@@ -400,13 +474,25 @@ impl Carousel {
             .into_iter()
             .find(|cmd| cmd.pressed(ui.ctx()))
             .map_or(Action::None, |cmd| {
-                layout.navigate(selected, cmd.original_key())
+                let key = cmd.original_key();
+                if let Some(page) = &index.live
+                    && matches!(key, Key::Home | Key::End)
+                {
+                    jump.set(Some(if key == Key::Home {
+                        0
+                    } else {
+                        page.sets.saturating_sub(1)
+                    }));
+                    ui.ctx().request_repaint();
+                    return Action::None;
+                }
+                layout.navigate(selected, key)
             })
         };
         let bounds = ui.max_rect();
         if !bounds.is_positive() || !ui.is_visible() {
             self.pending_reveal |= reveal;
-            return keyboard(ui);
+            return keyboard(ui, &self.jump);
         }
         let reveal = std::mem::take(&mut self.pending_reveal) || reveal || switched;
         let scale = if stable {
@@ -510,6 +596,11 @@ impl Carousel {
         } else if ui.input(|i| i.pointer.any_down() || i.raw_scroll_delta.y != 0.) {
             self.destination = None;
         }
+        if let Some(rank) = self.scroll_test.take() {
+            self.offset = rank as f32 * m.set * scale;
+            self.destination = None;
+            scroll = scroll.vertical_scroll_offset(self.offset);
+        }
         if let Some(target) = self.destination {
             let dt = ui.input(|i| i.stable_dt);
             let speed = if stable { 10. } else { 13.3 };
@@ -544,6 +635,8 @@ impl Carousel {
             .hovered_y
             .take()
             .filter(|_| stable && !changed && !reveal);
+        self.painted_selection = false;
+        self.painted_row = false;
         let output = scroll.show_viewport(ui, |ui, viewport| {
             ui.set_height(height * scale + 2. * margin);
             let mut clip = ui.clip_rect().intersect(bounds);
@@ -570,6 +663,8 @@ impl Carousel {
                     _ => ui.id().with((row.is_set(), row.panel_id())),
                 };
                 let current = row.map_id() == Some(view.selected);
+                self.painted_selection |= current;
+                self.painted_row = true;
                 if !stable {
                     let key = if drawing_group.is_some() {
                         key
@@ -791,11 +886,28 @@ impl Carousel {
             }
         });
         self.offset = output.state.offset.y;
+        if let Some(page) = &index.live {
+            let offset = (self.offset / scale).max(0.);
+            let extra = open
+                .filter(|&s| offset > layout.sets[s].y)
+                .map_or(0., |s| layout.extra(open).min(offset - layout.sets[s].y));
+            self.page_offset =
+                (((offset - extra) / m.set) as usize).min(page.sets.saturating_sub(1));
+            if page.sets != 0
+                && !layout
+                    .sets
+                    .iter()
+                    .any(|s| (s.y / m.set - self.page_offset as f32).abs() < 2.)
+            {
+                ui.ctx().request_repaint();
+            }
+        }
+
         if let Some(g) = picked_group {
             return Action::Select(index.matches[index.groups()[g].1.start]);
         }
         if !menu && matches!(action, Action::None) {
-            return keyboard(ui);
+            return keyboard(ui, &self.jump);
         }
         action
     }
@@ -821,6 +933,23 @@ mod tests {
                 ..Default::default()
             }),
         }
+    }
+
+    #[test]
+    fn new_ratings_preserve_set_order_and_restore_ties() {
+        let mut maps = [map("Z", 4.), map("A", 5.), map("Z", 2.), map("A", 1.)];
+        let mut index = SearchIndex::default();
+        index.update(&maps, 1, "");
+        let mut layout = Layout::build(&maps, &index.matches, &[]);
+        assert_eq!(layout.order, [3, 1, 2, 0]);
+        maps[1].difficulty = maps[3].difficulty;
+        maps[0].difficulty = None;
+        index.update(&maps, 1 + (1 << 32), "");
+        layout.refresh_ratings(&maps, &index);
+        let fresh = Layout::build(&maps, &index.matches, &[]);
+        assert_eq!(layout.order, [1, 3, 0, 2]);
+        assert_eq!(layout.order, fresh.order);
+        assert_eq!(layout.positions, fresh.positions);
     }
 
     #[test]

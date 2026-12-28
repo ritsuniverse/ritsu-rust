@@ -130,6 +130,12 @@ struct App {
     settings: Settings,
     bank: bank::Bank,
     synthetic: bool,
+    trial: bool,
+    #[cfg(windows)]
+    trial_setup: bool,
+    // Display-only path. Never pass it to the real lazer reader.
+    trial_link: Option<PathBuf>,
+    trial_building: bool,
     sounds_dirty: bool,
     ui: ritsu_client::Client,
     lib: Library,
@@ -268,6 +274,11 @@ impl App {
             bank: bank::Bank::default(),
             link,
             synthetic: false,
+            trial: false,
+            #[cfg(windows)]
+            trial_setup: false,
+            trial_link: None,
+            trial_building: false,
             sounds_dirty: true,
             ui,
             lib,
@@ -331,6 +342,38 @@ impl App {
         })
     }
     fn command(&mut self, action: Action, audio: &mut Audio) -> Result<(), String> {
+        if self.trial
+            && self.trial_building
+            && matches!(&action, Action::LinkLazer(_) | Action::UnlinkLazer)
+        {
+            return Ok(());
+        }
+        #[cfg(windows)]
+        if self.trial && self.trial_setup && self.trial_link.is_none() {
+            if let Action::LinkLazer(path) = &action {
+                self.trial_link = Some(path.clone());
+                self.trial_building = true;
+                return Ok(());
+            }
+        }
+        if self.trial
+            && matches!(
+                &action,
+                Action::Play
+                    | Action::PlayRow(_)
+                    | Action::Simulate
+                    | Action::Folder(_)
+                    | Action::LinkLazer(_)
+                    | Action::UnlinkLazer
+                    | Action::RefreshLazer
+                    | Action::Queue(
+                        ritsu_contracts::QueueAction::Start | ritsu_contracts::QueueAction::Play(_)
+                    )
+            )
+        {
+            self.ui.warn(ritsu_lang::tr("set.trial_reset.limit").into());
+            return Ok(());
+        }
         if self.link.busy()
             && !matches!(
                 action,
@@ -992,7 +1035,8 @@ impl App {
             (
                 &self.lib.maps[..],
                 self.selected,
-                self.link.revision | (u64::from(self.filter_revision) << 32),
+                self.lib
+                    .page_revision(self.link.revision | (u64::from(self.filter_revision) << 32)),
                 self.lib
                     .covers
                     .get(self.selected)
@@ -1009,6 +1053,15 @@ impl App {
         } else {
             standard()
         };
+        self.ui
+            .set_catalogue_index(if !projected && std::ptr::eq(maps, &self.lib.maps[..]) {
+                self.lib
+                    .linked
+                    .as_ref()
+                    .and_then(lazer::Store::search_index)
+            } else {
+                None
+            });
         let said = self.error.as_deref().map(ritsu_lang::said);
         let view = View {
             score_multiplier: config.multiplier()
@@ -1031,9 +1084,9 @@ impl App {
                 self.screen
             },
             maps,
-            lazer_linked: self.link.root.as_deref(),
+            lazer_linked: self.trial_link.as_deref().or(self.link.root.as_deref()),
             lazer_detected: &self.link.detected,
-            lazer_busy: self.link.busy(),
+            lazer_busy: self.trial_building || self.link.busy(),
             library_revision: rev,
             selected,
             stats: &self.game.stats,
@@ -1094,7 +1147,18 @@ impl App {
         } else if let Layer::Bar(enabled) = layer {
             self.ui.workshop_bar(ctx, &view, enabled)
         } else {
+            if self.screen == Screen::Playing && view.failure_progress.is_none() {
+                if let Some(chart) = &self.chart {
+                    self.ui
+                        .prepare_sliders(ctx, &view.gameplay(), &chart.objects);
+                }
+            }
             let action = self.ui.show(ctx, &view);
+            if !matches!(action, Action::None) {
+                if let Some(p) = self.lib.pager.as_mut() {
+                    p.pin();
+                }
+            }
             if self.screen == Screen::Select && !self.searches_readonly {
                 if let Some(saved) = self.ui.take_search_changes() {
                     if let Err(error) = serde_json::to_vec(saved)
@@ -1153,12 +1217,6 @@ impl App {
             self.editor_frame(ctx, audio);
             return;
         }
-            if self.screen == Screen::Playing && view.failure_progress.is_none() {
-                if let Some(chart) = &self.chart {
-                    self.ui
-                        .prepare_sliders(ctx, &view.gameplay(), &chart.objects);
-                }
-            }
         if self.native_results_frame(ctx, audio) {
             return;
         }
@@ -1228,6 +1286,11 @@ impl App {
         }
         if let Some(result) = self.link.poll(&mut self.lib, &mut self.selected) {
             self.loader.invalidate();
+            if result.is_ok() {
+                if let Err(e) = self.lib.pin_linked(self.queue.linked_hashes()) {
+                    self.ui.warn(format!("Could not restore queued maps: {e}"))
+                }
+            }
             match &result {
                 Ok(_) => self.ui.notify(format!(
                     "{} · {} beatmaps",
@@ -1236,13 +1299,20 @@ impl App {
                         .linked_library
                         .as_deref()
                         .unwrap_or("Library"),
-                    self.lib.maps.len()
+                    self.lib
+                        .pager
+                        .as_ref()
+                        .map_or(self.lib.maps.len(), |p| p.total())
                 )),
                 Err(e) => self.ui.warn(e.clone()),
             }
             self.error = result.err();
         }
         if self.modes.active() && self.screen == Screen::Select && self.launch.is_none() {
+            self.ui.set_live_page(None);
+            if let Some(p) = self.lib.pager.as_mut() {
+                p.invalidate();
+            }
             self.mode_frame(ctx, audio);
             return;
         }
@@ -1258,7 +1328,10 @@ impl App {
             *self.ui.precalc_status() = self.ratings.status(self.lib.maps.len(), blocked);
         }
         if self.screen == Screen::Results && self.ui.results_picker_open() {
-            if let Some(snapshot) = self.collections.sync(&self.lib, self.link.revision) {
+            if let Some(snapshot) = self
+                .collections
+                .sync(&self.lib, self.lib.page_revision(self.link.revision))
+            {
                 self.ui.set_collections(snapshot);
             }
         }
@@ -1266,10 +1339,16 @@ impl App {
             if !self.link.busy() && self.launch.is_none() && self.workshop.is_none() {
                 self.poll_catalogue();
             }
+            if !self.link.busy() && self.launch.is_none() {
+                if let Err(e) = self.lib.page_update(&mut self.selected, &mut self.ui) {
+                    self.ui.warn(format!("RDC page unavailable: {e}"))
+                }
+            }
+            let page_revision = self.lib.page_revision(self.link.revision);
             self.sync_queue();
             self.sync_hidden();
-            self.favorites.sync(&mut self.lib, self.link.revision);
-            if let Some(snapshot) = self.collections.sync(&self.lib, self.link.revision) {
+            self.favorites.sync(&mut self.lib, page_revision);
+            if let Some(snapshot) = self.collections.sync(&self.lib, page_revision) {
                 self.ui.set_collections(snapshot);
             }
             self.ratings
@@ -1282,7 +1361,7 @@ impl App {
                     || self.ratings.background())
                 && self.ratings.tick_config(
                     &mut self.lib,
-                    self.link.revision,
+                    page_revision,
                     &self.config,
                     self.selected,
                 )
@@ -1603,12 +1682,42 @@ mod guides;
 mod library_check;
 mod menu_check;
 mod mods_check;
+#[cfg(windows)]
+mod paging_check;
+#[cfg(windows)]
+mod paging_trial;
 mod queue_check;
 mod screen_check;
 mod select_check;
 mod settings_check;
 mod song_check;
+fn local_data_root() -> Option<PathBuf> {
+    #[cfg(windows)]
+    return std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    #[cfg(target_os = "linux")]
+    return std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
+    #[cfg(target_os = "macos")]
+    return std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"));
+}
+
 fn main() -> Result<(), String> {
+    #[cfg(windows)]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--try-pages" || s == "--first-run-10m")
+    {
+        return paging_trial::run();
+    }
+    #[cfg(windows)]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--self-test-pages")
+    {
+        return paging_check::run();
+    }
     let mut launch_args = std::env::args_os().skip(1);
     let mode = launch_args.next();
     let replay_check = mode.as_deref() == Some(std::ffi::OsStr::new("--self-test-replay"));
@@ -1767,9 +1876,7 @@ fn main() -> Result<(), String> {
     let given = given.filter(|_| fresh.is_none()).map(PathBuf::from);
     let base = match &fresh {
         Some(fresh) => fresh.path().to_owned(),
-        None => std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(std::env::temp_dir),
+        None => local_data_root().ok_or("Missing user data directory")?,
     };
     let dir = base.join("RitsuRust");
     preferences::check_directory(&dir)?;
@@ -1778,6 +1885,9 @@ fn main() -> Result<(), String> {
     let first_run = !dir.exists();
     let from_file = given.is_some();
     let mut app = App::new(dir, given)?;
+    if !from_file {
+        app.ui.prepare_menu();
+    }
     app.init_profiles();
     app.start_guides(guides);
     if !from_file {
@@ -1843,6 +1953,3 @@ fn open_browser(url: &str) -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
-    if !from_file {
-        app.ui.prepare_menu();
-    }

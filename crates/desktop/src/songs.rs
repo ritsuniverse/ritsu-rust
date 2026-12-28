@@ -704,7 +704,7 @@ impl App {
     fn show_song(&mut self) {
         let mode = self.modes.mode.unwrap_or(Ruleset::Osu);
         let revision = if mode == Ruleset::Osu {
-            self.link.revision
+            self.lib.page_revision(self.link.revision)
         } else {
             self.browser_revision()
         };

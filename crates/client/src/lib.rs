@@ -71,6 +71,27 @@ mod launch;
 mod library;
 pub use launch::{Launch, Response as LaunchResponse};
 pub use library::SavedSearches;
+
+/// Description of the requested global Song Select order.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Browse {
+    pub text: String,
+    pub sort: usize,
+    pub manual: bool,
+    pub complete: bool,
+}
+pub struct LivePage {
+    pub source: Vec<usize>,
+    pub ranks: Vec<usize>,
+    pub sets: usize,
+    pub rows: usize,
+    pub scroll: bool,
+}
+/// Each match is a candidate. The normal matcher still applies all filters.
+pub trait CatalogueSearch: Send + Sync {
+    fn rows(&self) -> usize;
+    fn candidates(&self, text: &str) -> Option<Vec<usize>>;
+}
 mod commands;
 pub mod finder;
 pub mod map_panel;
@@ -671,6 +692,12 @@ impl Client {
 
     pub fn profile_gpu(&self) -> bool {
         self.settings.host.gpu
+    }
+    pub fn trial_ready(&mut self, ready: bool) {
+        self.settings.host.trial_ready = ready;
+    }
+    pub fn take_trial_restart(&mut self) -> bool {
+        std::mem::take(&mut self.settings.host.restart_trial)
     }
     pub fn precalc_status(&mut self) -> &mut ritsu_contracts::PrecalcStatus {
         &mut self.settings.host.precalc

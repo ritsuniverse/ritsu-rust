@@ -90,6 +90,8 @@ pub(super) struct Host {
     bench_recorded: bool,
     pub status: ProfileStatus,
     pub precalc: PrecalcStatus,
+    pub trial_ready: bool,
+    pub restart_trial: bool,
     pub twitch: ritsu_contracts::twitch::Status,
     devices: devices::Devices,
     /// The screen under the panel.

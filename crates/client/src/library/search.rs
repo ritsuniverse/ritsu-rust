@@ -125,10 +125,15 @@ pub(crate) struct SearchIndex {
     generation: u64,
     query: String,
     metadata: Vec<Metadata>,
+    catalogue: Option<std::sync::Arc<dyn crate::CatalogueSearch>>,
+    // Stable title/artist/mapper order is independent of scores and star updates.
+    title_order: Vec<usize>,
     plays: HashMap<usize, Vec<Score>>,
     positions: Vec<usize>,
     groups: Vec<(String, Range<usize>)>,
     pub matches: Vec<usize>,
+    pub(crate) live: Option<crate::LivePage>,
+    pub(crate) window: Option<(usize, usize, usize)>,
     hidden: std::collections::BTreeSet<usize>,
     pub(super) filters: Filters,
     applied: Filters,
@@ -247,6 +252,7 @@ impl SearchIndex {
         let library_changed = self.revision.map(|v| v as u32) != Some(revision as u32)
             || self.metadata.len() != maps.len();
         if library_changed {
+            self.title_order.clear();
             self.metadata = maps
                 .iter()
                 .map(|m| [&m.title, &m.artist, &m.creator, &m.version].map(|s| s.to_lowercase()))
@@ -320,19 +326,23 @@ impl SearchIndex {
             .and_then(|id| self.named.iter().find(|row| row.id == id))
             .map(|row| &row.maps);
         self.matches.clear();
-        self.matches.extend(
-            maps.iter()
-                .enumerate()
-                .filter(|(i, m)| {
-                    !self.hidden.contains(i)
-                        && mode.accepts(m)
-                        && filters.accepts(m, *i, members)
-                        && terms.accepts(m, &keys[*i], mode.ruleset(), {
-                            self.plays.get(i).map_or(&[][..], Vec::as_slice)
-                        })
+        let candidates = self
+            .catalogue
+            .as_ref()
+            .and_then(|index| terms.candidates(index.as_ref(), maps));
+        let indices: Box<dyn Iterator<Item = usize>> = match candidates {
+            Some(rows) => Box::new(rows.into_iter()),
+            None => Box::new(0..maps.len()),
+        };
+        self.matches.extend(indices.filter(|i| {
+            let m = &maps[*i];
+            !self.hidden.contains(i)
+                && mode.accepts(m)
+                && filters.accepts(m, *i, members)
+                && terms.accepts(m, &keys[*i], mode.ruleset(), {
+                    self.plays.get(i).map_or(&[][..], Vec::as_slice)
                 })
-                .map(|(i, _)| i),
-        );
+        }));
         let group = |i: usize| {
             let m = &maps[i];
             let initial = |field: usize| {
@@ -363,67 +373,94 @@ impl SearchIndex {
                 Group::Played => if m.best > 0 { "Played" } else { "Unplayed" }.into(),
             }
         };
-        self.matches.sort_by(|&a, &b| {
-            let (ma, mb) = (&maps[a], &maps[b]);
-            match filters.sort {
-                Sort::Title => keys[a][0].cmp(&keys[b][0]),
-                Sort::Artist => keys[a][1].cmp(&keys[b][1]),
-                Sort::Mapper => keys[a][2].cmp(&keys[b][2]),
-                Sort::Length => ma.duration_ms.total_cmp(&mb.duration_ms),
-                Sort::LastPlayed => mb.catalogue.last_played.cmp(&ma.catalogue.last_played),
-                Sort::Score => mb.best.cmp(&ma.best),
-                Sort::Added => mb.catalogue.added.cmp(&ma.catalogue.added),
-                Sort::MaxPp | Sort::Farmability => {
-                    let value = |m: &MapInfo| {
-                        m.difficulty
-                            .and_then(|d| {
-                                if filters.sort == Sort::MaxPp {
-                                    d.max_pp
+        let title = filters.sort == Sort::Title;
+        if let Some(page) = &self.live {
+            // The rank stream already comes from the requested global sort.
+            // Retained selection and playlist slots can lie outside this window.
+            self.matches
+                .retain(|&i| page.ranks.get(i).is_some_and(|&rank| rank != usize::MAX));
+            self.matches
+                .sort_unstable_by_key(|&i| (page.ranks[i], page.source[i]));
+        } else if title && !self.title_order.is_empty() {
+            // Reuse positions as a membership mask before rebuilding the final index.
+            self.positions.clear();
+            self.positions.resize(maps.len(), usize::MAX);
+            for &i in &self.matches {
+                self.positions[i] = 0;
+            }
+            self.matches.clear();
+            self.matches.extend(
+                self.title_order
+                    .iter()
+                    .copied()
+                    .filter(|&i| self.positions[i] == 0),
+            );
+        } else {
+            self.matches.sort_by(|&a, &b| {
+                let (ma, mb) = (&maps[a], &maps[b]);
+                match filters.sort {
+                    Sort::Title => keys[a][0].cmp(&keys[b][0]),
+                    Sort::Artist => keys[a][1].cmp(&keys[b][1]),
+                    Sort::Mapper => keys[a][2].cmp(&keys[b][2]),
+                    Sort::Length => ma.duration_ms.total_cmp(&mb.duration_ms),
+                    Sort::LastPlayed => mb.catalogue.last_played.cmp(&ma.catalogue.last_played),
+                    Sort::Score => mb.best.cmp(&ma.best),
+                    Sort::Added => mb.catalogue.added.cmp(&ma.catalogue.added),
+                    Sort::MaxPp | Sort::Farmability => {
+                        let value = |m: &MapInfo| {
+                            m.difficulty
+                                .and_then(|d| {
+                                    if filters.sort == Sort::MaxPp {
+                                        d.max_pp
+                                    } else {
+                                        d.farmability(m.duration_ms)
+                                    }
+                                })
+                                .unwrap_or(f64::NEG_INFINITY)
+                        };
+                        value(mb).total_cmp(&value(ma))
+                    }
+                    Sort::Difficulty | Sort::Bpm => {
+                        let value = |m: &MapInfo| {
+                            m.difficulty.as_ref().map_or(f64::INFINITY, |d| {
+                                if filters.sort == Sort::Bpm {
+                                    d.bpm
                                 } else {
-                                    d.farmability(m.duration_ms)
+                                    d.stars
                                 }
                             })
-                            .unwrap_or(f64::NEG_INFINITY)
-                    };
-                    value(mb).total_cmp(&value(ma))
+                        };
+                        value(ma).total_cmp(&value(mb))
+                    }
                 }
-                Sort::Difficulty | Sort::Bpm => {
-                    let value = |m: &MapInfo| {
-                        m.difficulty.as_ref().map_or(f64::INFINITY, |d| {
-                            if filters.sort == Sort::Bpm {
-                                d.bpm
-                            } else {
-                                d.stars
-                            }
-                        })
-                    };
-                    value(ma).total_cmp(&value(mb))
-                }
+                .then_with(|| keys[a][0].cmp(&keys[b][0]))
+                .then_with(|| keys[a][1].cmp(&keys[b][1]))
+                .then_with(|| keys[a][2].cmp(&keys[b][2]))
+            });
+            if title && self.matches.len() == maps.len() {
+                self.title_order.clone_from(&self.matches);
             }
-            .then_with(|| keys[a][0].cmp(&keys[b][0]))
-            .then_with(|| keys[a][1].cmp(&keys[b][1]))
-            .then_with(|| keys[a][2].cmp(&keys[b][2]))
-        });
-        if filters.reverse {
+        }
+        if self.live.is_none() && filters.reverse {
             self.matches.reverse();
         }
         self.groups.clear();
-        if filters.group != Group::None {
-            if filters.reverse_groups {
-                self.matches
-                    .sort_by_cached_key(|&i| std::cmp::Reverse(group(i)));
-            } else {
-                self.matches.sort_by_cached_key(|&i| group(i));
+        if self.live.is_none() && filters.group != Group::None {
+            // Preserve the sorted order inside each group, and compute each label once.
+            let mut buckets = std::collections::BTreeMap::<String, Vec<usize>>::new();
+            for &id in &self.matches {
+                buckets.entry(group(id)).or_default().push(id);
             }
-            for (p, &index) in self.matches.iter().enumerate() {
-                let name = group(index);
-                if let Some((prev, range)) = self.groups.last_mut()
-                    && *prev == name
-                {
-                    range.end = p + 1;
-                } else {
-                    self.groups.push((name, p..p + 1));
-                }
+            self.matches.clear();
+            let mut groups = buckets.into_iter();
+            while let Some((name, ids)) = if filters.reverse_groups {
+                groups.next_back()
+            } else {
+                groups.next()
+            } {
+                let start = self.matches.len();
+                self.matches.extend(ids);
+                self.groups.push((name, start..self.matches.len()));
             }
         }
         self.positions.clear();
@@ -432,6 +469,16 @@ impl SearchIndex {
             self.positions[index] = p;
         }
         reveal
+            && !self
+                .live
+                .as_mut()
+                .is_some_and(|p| std::mem::take(&mut p.scroll))
+    }
+    pub(super) fn match_count(&self) -> usize {
+        self.live.as_ref().map_or_else(
+            || self.window.map_or(self.matches.len(), |(_, _, n)| n),
+            |p| p.rows,
+        )
     }
 }
 
@@ -455,7 +502,150 @@ pub(crate) fn pp_group_name(name: &str) -> Option<&str> {
 /// Any of these groups, each with all of its terms.
 struct Query<'a>(Vec<Vec<Term<'a>>>);
 
+impl crate::Browse {
+    /// Trigrams can only exclude documents if a positive term is mandatory.
+    pub fn text_predicate(&self) -> (String, impl Fn(&[String; 4], &str) -> bool + '_) {
+        let terms = parse(&self.text);
+        let seed = match terms.0.as_slice() {
+            [group] => group
+                .iter()
+                .filter_map(|t| match t {
+                    Term::Text(field, text, false) if field.is_none_or(|i| i < 4) => Some(*text),
+                    _ => None,
+                })
+                .max_by_key(|s| s.len())
+                .unwrap_or(""),
+            _ => "",
+        }
+        .to_owned();
+        (seed, move |fields, tags| {
+            let keys = fields.each_ref().map(|s| s.to_lowercase());
+            terms.0.iter().any(|g| {
+                g.iter().all(|term| {
+                    let Term::Text(field, needle, negate) = *term else {
+                        return false;
+                    };
+                    let found = match field {
+                        None => keys.iter().any(|s| s.contains(needle)) || tags.contains(needle),
+                        Some(i) => keys.get(i).map_or(tags, String::as_str).contains(needle),
+                    };
+                    found != negate
+                })
+            })
+        })
+    }
+}
+impl crate::Client {
+    pub fn reset_trial_filter(&mut self) {
+        self.search.clear();
+        self.search_index.filters = Default::default();
+        self.search_index.dirty = true;
+    }
+    pub fn browse_request(&self) -> crate::Browse {
+        let idx = &self.search_index;
+        let f = idx.filters;
+        let sort = match f.sort {
+            Sort::Title => 0,
+            Sort::Artist => 1,
+            Sort::Mapper => 2,
+            _ => 3,
+        };
+        let text = self.search.trim().to_lowercase();
+        let simple = parse(&text)
+            .0
+            .iter()
+            .flatten()
+            .all(|term| matches!(term, Term::Text(..)));
+        let manual = matches!(
+            f.collection,
+            Collection::Favorites | Collection::Named(_) | Collection::Manage
+        );
+        let complete = !simple
+            || !matches!(f.collection, Collection::All)
+            || f.pp != PP
+            || f.stars != [0, 100]
+            || f.reverse
+            || f.group != Group::None
+            || sort > 2
+            || idx.named.iter().any(|r| r.query.is_some());
+        crate::Browse {
+            text,
+            sort,
+            manual: manual && !idx.named.iter().any(|r| r.query.is_some()),
+            complete,
+        }
+    }
+    pub fn set_live_page(&mut self, live: Option<crate::LivePage>) {
+        let index = &mut self.search_index;
+        if index.live.is_some() || live.is_some() {
+            index.dirty = true;
+            index.revision = None;
+            index.live = live;
+        }
+    }
+    #[doc(hidden)]
+    pub fn benchmark_filter(&mut self, query: &str, id: Option<u64>) {
+        self.search = query.into();
+        self.search_index.filter(id);
+    }
+    #[doc(hidden)]
+    pub fn benchmark_matches(&self) -> usize {
+        self.search_index.match_count()
+    }
+    pub fn benchmark_window(&mut self, sort: usize, w: Option<(usize, usize, usize)>) {
+        self.search_index.window = w;
+        self.search_index.filters.sort = [Sort::Title, Sort::Artist, Sort::Mapper][sort];
+        self.search_index.dirty = true;
+    }
+    pub fn set_catalogue_index(
+        &mut self,
+        index: Option<std::sync::Arc<dyn crate::CatalogueSearch>>,
+    ) {
+        self.search_index.catalogue = index;
+    }
+}
+
 impl Query<'_> {
+    fn candidates(
+        &self,
+        index: &dyn crate::CatalogueSearch,
+        maps: &[MapInfo],
+    ) -> Option<Vec<usize>> {
+        // Only a mandatory positive text term can narrow the candidate set.
+        // Fall back to the full matcher for OR, negation and tag-only queries.
+        let [group] = self.0.as_slice() else {
+            return None;
+        };
+        let (needle, tags) = group
+            .iter()
+            .filter_map(|term| match term {
+                Term::Text(field, text, false)
+                    if field.is_none_or(|n| n < 4) && text.len() >= 3 =>
+                {
+                    Some((*text, field.is_none()))
+                }
+                _ => None,
+            })
+            .max_by_key(|(text, _)| text.len())?;
+        let count = index.rows();
+        if count > maps.len() {
+            return None;
+        }
+        let mut rows = index.candidates(needle)?;
+        // Tags arrive from the ratings worker after the catalogue is published.
+        if tags {
+            rows.extend(
+                maps[..count]
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, m)| m.catalogue.tags.contains(needle).then_some(i)),
+            );
+            rows.sort_unstable();
+            rows.dedup();
+        }
+        rows.extend(count..maps.len());
+        Some(rows)
+    }
     /// The terms about a play have to be met by a single one.
     fn accepts(&self, m: &MapInfo, k: &Metadata, mode: Ruleset, plays: &[Score]) -> bool {
         self.meets(m, k, mode, plays).is_some()
@@ -469,14 +659,18 @@ impl Query<'_> {
         plays: &'p [Score],
     ) -> Option<Option<&'p Score>> {
         self.0.iter().find_map(|group| {
-            let (mine, map): (Vec<_>, Vec<_>) = group.iter().partition(|t| t.about_a_play());
-            if !map.iter().all(|t| t.accepts(m, k, mode, plays.len())) {
+            if !group
+                .iter()
+                .filter(|t| !t.about_a_play())
+                .all(|t| t.accepts(m, k, mode, plays.len()))
+            {
                 return None;
             }
-            if mine.is_empty() {
+            let mut mine = group.iter().filter(|t| t.about_a_play()).peekable();
+            if mine.peek().is_none() {
                 return Some(None);
             }
-            let met = plays.iter().find(|p| mine.iter().all(|t| t.met_by(p)));
+            let met = plays.iter().find(|p| mine.clone().all(|t| t.met_by(p)));
             met.map(Some)
         })
     }
@@ -978,4 +1172,45 @@ fn a_search_elsewhere_ignores_the_filters_of_song_select() {
         [0, 1, 2].map(|row| index.keeps(&maps, row)),
         [true, true, false]
     );
+}
+
+#[test]
+fn filtered_order_matches_a_fresh_index_even_after_library_changes() {
+    let mut maps = vec![crate::song_select::tests::fixture_map(); 6];
+    for (m, t) in maps
+        .iter_mut()
+        .zip(["Zulu", "Echo", "Echo", "Amber", "Solar", "Aster"])
+    {
+        m.title = t.into();
+    }
+    let mut cached = SearchIndex::default();
+    cached.update(&maps, 1, "");
+    for (i, q) in [
+        "title:e",
+        "title:z | title:a",
+        "",
+        "title:echo",
+        "title:o",
+        "",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        cached.filters.reverse = i % 2 == 0;
+        cached.filters.group = if i < 2 { Group::None } else { Group::Title };
+        cached.filters.reverse_groups = i % 2 == 1;
+        if i == 4 {
+            maps[0].title = "Omega".into();
+        }
+        let rev = if i < 4 { 1 + (1 << 32) } else { 2 };
+        cached.update(&maps, rev, q);
+        let mut fresh = SearchIndex {
+            filters: cached.filters,
+            ..Default::default()
+        };
+        fresh.update(&maps, rev, q);
+        assert_eq!(cached.matches, fresh.matches);
+        assert_eq!(cached.groups, fresh.groups);
+        assert_eq!(cached.positions, fresh.positions);
+    }
 }

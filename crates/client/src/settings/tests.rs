@@ -442,6 +442,24 @@ fn the_list_on_the_left_leads_to_each_category() {
 }
 
 #[test]
+fn trial_reset_is_confirmed_and_separate_from_ratings() {
+    let mut p = Player::new();
+    p.panel.host.trial_ready = true;
+    p.go("trial_reset");
+    p.click(set("trial_reset"));
+    p.rest();
+    assert!(!p.panel.host.restart_trial);
+    p.press(Key::Escape);
+    p.rest();
+    assert!(!p.panel.host.restart_trial);
+    p.click(set("trial_reset"));
+    p.rest();
+    p.click(set("trial_reset").with("yes"));
+    p.rest();
+    assert!(p.panel.host.restart_trial && p.asked.is_empty());
+}
+
+#[test]
 fn clearing_the_cache_asks_first() {
     let mut p = Player::new();
     p.go("grid_clear");
@@ -679,24 +697,6 @@ fn tab_brings_each_setting_into_view() {
 }
 
 #[test]
-fn everything_draws_at_every_size_and_changes_nothing() {
-    let mut open = Settings {
-        key_debounce: true,
-        screen_scaling: true,
-        automatic_profile: true,
-        fps: 1000,
-        ..Default::default()
-    };
-    open.tablet.enabled = true;
-    open.twitch.enabled = true;
-    open.twitch.channel = "channel".into();
-    let mut cut = Vec::new();
-    for (code, _) in ritsu_lang::all() {
-        open.language = code.into();
-        ritsu_lang::with(code, || {
-            // The widest window changes the place, not the length of a text.
-            let sizes = [vec2(1024., 768.), vec2(420., 720.), vec2(1920., 1080.)];
-#[test]
 fn fps_limit_keeps_custom_values_out_of_the_presets() {
     let mut p = Player::with(Settings {
         fps: 165,
@@ -717,6 +717,24 @@ fn fps_limit_keeps_custom_values_out_of_the_presets() {
     }
 }
 
+#[test]
+fn everything_draws_at_every_size_and_changes_nothing() {
+    let mut open = Settings {
+        key_debounce: true,
+        screen_scaling: true,
+        automatic_profile: true,
+        fps: 1000,
+        ..Default::default()
+    };
+    open.tablet.enabled = true;
+    open.twitch.enabled = true;
+    open.twitch.channel = "channel".into();
+    let mut cut = Vec::new();
+    for (code, _) in ritsu_lang::all() {
+        open.language = code.into();
+        ritsu_lang::with(code, || {
+            // The widest window changes the place, not the length of a text.
+            let sizes = [vec2(1024., 768.), vec2(420., 720.), vec2(1920., 1080.)];
             for size in sizes.into_iter().take(if code == "en" { 3 } else { 2 }) {
                 let mut p = Player::with(open.clone());
                 p.size = size;

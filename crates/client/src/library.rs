@@ -221,6 +221,51 @@ mod tests {
     }
 
     #[test]
+    fn indexed_search_preserves_tags_filters_local_tail_and_order() {
+        struct Prefix;
+        impl crate::CatalogueSearch for Prefix {
+            fn rows(&self) -> usize {
+                2
+            }
+            fn candidates(&self, term: &str) -> Option<Vec<usize>> {
+                match term {
+                    "night" => Some(vec![0]),
+                    "mapper" => Some(vec![0, 1]),
+                    _ => None,
+                }
+            }
+        }
+        let mut maps = [
+            map("Night", "Ritsu"),
+            map("Another", "Artist"),
+            map("Night local", "Artist"),
+        ];
+        maps[1].catalogue.tags = "midnight".into();
+        let mut indexed = crate::Client::default();
+        indexed.set_catalogue_index(Some(std::sync::Arc::new(Prefix)));
+        let mut reference = crate::Client::default();
+        for q in [
+            "night",
+            "title=night",
+            "night mapper",
+            "artist=night",
+            "tags=night",
+            "night | another",
+            "night length>1",
+            "artist!=night",
+            "ni",
+            "",
+        ] {
+            indexed.search_index.update(&maps, 2, q);
+            reference.search_index.update(&maps, 2, q);
+            assert_eq!(
+                indexed.search_index.matches, reference.search_index.matches,
+                "{q}"
+            );
+        }
+    }
+
+    #[test]
     fn hiding_keeps_original_row_numbers_and_invalidates_positions() {
         let mut client = crate::Client::default();
         let maps = [map("A", "X"), map("B", "X"), map("C", "X")];

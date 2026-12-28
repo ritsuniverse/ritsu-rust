@@ -34,6 +34,7 @@ impl Library {
     pub fn selection(&self, index: usize) -> Result<Self, String> {
         let map = self.maps.get(index).ok_or("Select a difficulty")?;
         Ok(Self {
+            pager:None,
             linked: self
                 .linked_for(index)
                 .map(|s| s.selection(index))

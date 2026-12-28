@@ -13,16 +13,17 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub(crate) fn key(lib: &Library, i: usize) -> Option<String> {
     let file = lib.files.get(i)?;
     // A projected row keeps the lazer path but not the standard asset table.
-    let linked_path = lib
-        .maps
-        .get(i)?
-        .catalogue
-        .media_root
-        .as_ref()
-        .and_then(|root| crate::lazer::hashed(root, file.file_name()?.to_str()?))
-        .as_ref()
-        == Some(file);
-    if lib.linked_for(i).is_some() || linked_path {
+    let linked_path = lib.linked_for(i).is_some()
+        || lib
+            .maps
+            .get(i)?
+            .catalogue
+            .media_root
+            .as_ref()
+            .and_then(|root| crate::lazer::hashed(root, file.file_name()?.to_str()?))
+            .as_ref()
+            == Some(file);
+    if linked_path {
         Some(format!("lazer:{}", file.file_name()?.to_str()?))
     } else {
         lib.ids
@@ -101,6 +102,12 @@ pub(super) struct Store {
 }
 
 impl Store {
+    pub(super) fn linked_hashes(&self) -> impl Iterator<Item = &str> {
+        self.items
+            .iter()
+            .chain(self.current.iter())
+            .filter_map(|s| s.strip_prefix("lazer:"))
+    }
     pub(super) fn contains_row(&self, lib: &Library, row: usize) -> bool {
         key(lib, row).is_some_and(|id| self.items.contains(&id))
     }

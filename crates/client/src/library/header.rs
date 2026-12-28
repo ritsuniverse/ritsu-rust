@@ -438,7 +438,7 @@ impl SearchIndex {
         }
         // Background rating batches must not snap the scroll position back to selection.
         let changed = self.update(maps, revision, query);
-        let n = self.matches.len();
+        let n = self.match_count();
         text(
             &p,
             origin + vec2(22., 38.) * s,

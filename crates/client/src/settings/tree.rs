@@ -951,6 +951,12 @@ pub(super) static ALL: &[Category] = &[
                 .there(|h| !h.precalc.paused && h.precalc.running),
             buttons!("grid_resume", ["go" => |h| h.ask(Action::Precalc(PrecalcAction::Resume))])
                 .there(|h| h.precalc.paused),
+            item!("trial_reset", Kind::Ask {
+                button: "set.trial_reset.go",
+                question: |_| tr("set.trial_reset.question").into(),
+                yes: "set.trial_reset.yes",
+                go: |h| h.restart_trial=true,
+            }).there(|h|h.trial_ready),
             item!("grid_clear", Kind::Ask {
                 button: "set.grid_clear.go",
                 question: |_| tr("set.grid_clear.question").into(),

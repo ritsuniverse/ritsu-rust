@@ -4,7 +4,17 @@ use super::*;
 use serde::Deserialize;
 use std::{path::Path, process::Command, sync::Arc, thread::JoinHandle};
 
+pub(crate) mod catalogue_cache;
+mod rdc;
 pub(crate) mod skins;
+impl ritsu_client::CatalogueSearch for rdc::Index {
+    fn rows(&self) -> usize {
+        self.len()
+    }
+    fn candidates(&self, text: &str) -> Option<Vec<usize>> {
+        self.for_filter(text)
+    }
+}
 
 #[derive(Deserialize)]
 pub(super) struct Row {
@@ -40,6 +50,8 @@ struct Assets {
 pub struct Store {
     files: PathBuf,
     assets: Vec<Arc<Assets>>,
+    pages: Option<Arc<catalogue_cache::Pages>>,
+    single: Option<usize>,
 }
 
 fn valid_root(path: &Path) -> bool {
@@ -48,7 +60,11 @@ fn valid_root(path: &Path) -> bool {
 
 pub fn detect() -> Vec<PathBuf> {
     let mut roots = Vec::new();
-    if let Some(base) = std::env::var_os("APPDATA") {
+    #[cfg(windows)]
+    let base = std::env::var_os("APPDATA").map(PathBuf::from);
+    #[cfg(not(windows))]
+    let base = super::local_data_root();
+    if let Some(base) = base {
         for name in ["osu", "torii", "ritsu"] {
             let root = PathBuf::from(&base).join(name);
             if let Ok(ini) = std::fs::read_to_string(root.join("storage.ini")) {
@@ -75,11 +91,32 @@ pub fn detect() -> Vec<PathBuf> {
     roots
 }
 
+fn valid_hash(hash: &str) -> bool {
+    hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
 pub(super) fn hashed(base: &Path, hash: &str) -> Option<PathBuf> {
-    if hash.len() != 64 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
+    if !valid_hash(hash) {
         return None;
     }
     let h = hash.to_ascii_lowercase();
+    // Canonical Windows paths use the verbatim prefix. Path::join would
+    // normalise the entire prefix three times for every asset. The three
+    // appended components are strictly hex, so none can change the root.
+    #[cfg(windows)]
+    if base.as_os_str().as_encoded_bytes().starts_with(br"\\?\") && base.file_name().is_some() {
+        let mut path = std::ffi::OsString::with_capacity(base.as_os_str().len() + 70);
+        path.push(base);
+        if !base.as_os_str().as_encoded_bytes().ends_with(b"\\") {
+            path.push("\\");
+        }
+        path.push(&h[..1]);
+        path.push("\\");
+        path.push(&h[..2]);
+        path.push("\\");
+        path.push(h);
+        return Some(path.into());
+    }
     Some(base.join(&h[..1]).join(&h[..2]).join(h))
 }
 
@@ -90,8 +127,35 @@ pub(super) fn checked(base: &Path, path: &Path) -> Option<PathBuf> {
 }
 
 impl Store {
+    fn len(&self) -> usize {
+        if self.single.is_some() {
+            1
+        } else {
+            self.pages
+                .as_ref()
+                .map_or(self.assets.len(), |p| p.blocks.len())
+        }
+    }
+    pub(super) fn search_index(&self) -> Option<Arc<dyn ritsu_client::CatalogueSearch>> {
+        if self.single.is_some() {
+            return None;
+        }
+        let p = self.pages.as_ref()?;
+        (p.ordered && p.index.len() == p.blocks.len())
+            .then(|| p.index.clone() as Arc<dyn ritsu_client::CatalogueSearch>)
+    }
+    fn asset(&self, index: usize) -> Result<Arc<Assets>, String> {
+        if index >= self.len() {
+            return Err("Select a difficulty".into());
+        }
+        match &self.pages {
+            Some(p) => p.asset(&self.files, self.single.unwrap_or(index)),
+            None => Ok(self.assets[index].clone()),
+        }
+    }
     pub fn sample(&self, index: usize, name: &str) -> Option<PathBuf> {
-        let hash = self.assets[index].samples.get(&name.to_lowercase())?;
+        let asset = self.asset(index).ok()?;
+        let hash = asset.samples.get(&name.to_lowercase())?;
         checked(&self.files, &hashed(&self.files, hash)?)
     }
     pub(super) fn resolve(&self, path: &Path) -> Result<PathBuf, String> {
@@ -100,14 +164,25 @@ impl Store {
         })
     }
     pub(super) fn selection(&self, index: usize) -> Result<Self, String> {
+        if index >= self.len() {
+            return Err("Select a difficulty".into());
+        }
+        if self.pages.is_some() {
+            return Ok(Self {
+                single: Some(self.single.unwrap_or(index)),
+                ..self.clone()
+            });
+        }
         Ok(Self {
             files: self.files.clone(),
-            assets: vec![self.assets.get(index).ok_or("Select a difficulty")?.clone()],
+            pages: None,
+            single: None,
+            assets: vec![self.assets[index].clone()],
         })
     }
 
     pub(super) fn media(&self, index: usize) -> Result<(PathBuf, Option<PathBuf>), String> {
-        let a = self.assets.get(index).ok_or("Select a difficulty")?;
+        let a = self.asset(index)?;
         Ok((
             self.resolve(&a.audio)?,
             a.background
@@ -118,9 +193,7 @@ impl Store {
 
     pub(super) fn hits(&self, index: usize) -> Result<[Option<PathBuf>; 4], String> {
         Ok(self
-            .assets
-            .get(index)
-            .ok_or("Select a difficulty")?
+            .asset(index)?
             .hits
             .each_ref()
             .map(|p| p.as_ref().and_then(|f| checked(&self.files, f))))
@@ -133,15 +206,24 @@ impl Library {
         self.prepare_hits(index, audio)?;
         Ok(chart)
     }
-    // The linked store owns the leading rows only. Profile downloads follow them.
+    // A paged store can also append linked slots after a profile download.
     pub(crate) fn linked_for(&self, index: usize) -> Option<&Store> {
-        self.linked.as_ref().filter(|s| index < s.assets.len())
+        self.linked.as_ref().filter(|s| {
+            index < s.len()
+                && self
+                    .maps
+                    .get(index)
+                    .is_some_and(|m| m.catalogue.linked_library.is_some() || s.pages.is_none())
+        })
     }
     pub fn select_cover(&mut self, i: usize) -> Result<(), String> {
-        let cover = self.covers.get_mut(i).ok_or("Select a difficulty")?;
-        if let Some(store) = self.linked.as_ref().filter(|s| i < s.assets.len()) {
-            *cover = store.assets[i]
-                .background
+        if i >= self.covers.len() {
+            return Err("Select a difficulty".into());
+        }
+        if let Some(store) = self.linked_for(i) {
+            self.covers[i] = self.maps[i]
+                .catalogue
+                .thumbnail
                 .as_deref()
                 .and_then(|p| checked(&store.files, p));
         }
@@ -151,7 +233,7 @@ impl Library {
     // Compute the same content id as an extracted map, only on selection.
     pub fn select_linked(&mut self, i: usize) -> Result<(), String> {
         self.select_cover(i)?;
-        if let Some(store) = self.linked.as_ref().filter(|s| i < s.assets.len()) {
+        if let Some(store) = self.linked_for(i) {
             let path = self.files.get(i).ok_or("Select a difficulty")?;
             if self.ids[i].is_empty() {
                 let file = store.resolve(path)?;
@@ -162,7 +244,7 @@ impl Library {
                     || self.maps[i].duration_ms <= 0.
                     || self.maps[i].count == 0
                 {
-                    let assets = &store.assets[i];
+                    let assets = store.asset(i)?;
                     let chart =
                         Chart::load_with_media(&file, Some((store.resolve(&assets.audio)?, None)))?;
                     self.maps[i].duration_ms = chart.info.duration_ms;
@@ -181,16 +263,7 @@ pub(super) fn from_rows(dir: PathBuf, files: PathBuf, bytes: &[u8]) -> Result<Li
     parse_rows(dir, files, bytes, None, false)
 }
 
-fn parse_rows(
-    dir: PathBuf,
-    files: PathBuf,
-    bytes: &[u8],
-    label: Option<Arc<str>>,
-    requires_offset: bool,
-) -> Result<Library, String> {
-    let mut library = Library::new(dir);
-    let mut assets = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+fn decode_chunk(bytes: &[u8], requires_offset: bool) -> Result<Vec<Row>, String> {
     let mut rows = Vec::new();
     for line in bytes.split(|&b| b == b'\n') {
         if line.iter().all(u8::is_ascii_whitespace) {
@@ -203,6 +276,47 @@ fn parse_rows(
         }
         rows.push(row);
     }
+    Ok(rows)
+}
+
+// Split only at record boundaries. Join in input order so the stable sort
+// and first occurrence of duplicate hashes match the serial reader.
+fn decode_rows(bytes: &[u8], requires_offset: bool) -> Result<Vec<Row>, String> {
+    const MIN_CHUNK: usize = 2 * 1024 * 1024;
+    let count = (bytes.len() / MIN_CHUNK)
+        .min(4)
+        .min(std::thread::available_parallelism().map_or(1, usize::from));
+    if count < 2 {
+        return decode_chunk(bytes, requires_offset);
+    }
+    std::thread::scope(|scope| {
+        let mut tasks = Vec::new();
+        let mut rest = bytes;
+        let width = bytes.len().div_ceil(count);
+        while let Some(tail) = rest.get(width..) {
+            let Some(end) = tail.iter().position(|&b| b == b'\n') else {
+                break;
+            };
+            let (chunk, next) = rest.split_at(width + end + 1);
+            tasks.push(scope.spawn(move || decode_chunk(chunk, requires_offset)));
+            rest = next;
+        }
+        let last = decode_chunk(rest, requires_offset);
+        let mut parts = Vec::new();
+        for task in tasks {
+            parts.push(task.join().map_err(|_| "Catalogue reader stopped")??);
+        }
+        parts.push(last?);
+        let mut rows = Vec::with_capacity(parts.iter().map(Vec::len).sum());
+        for part in parts {
+            rows.extend(part);
+        }
+        Ok(rows)
+    })
+}
+
+fn ordered_rows(bytes: &[u8], requires_offset: bool) -> Result<Vec<Row>, String> {
+    let mut rows = decode_rows(bytes, requires_offset)?;
     // Keep difficulties of a set together in their original order.
     rows.sort_by_cached_key(|r| {
         (
@@ -211,6 +325,20 @@ fn parse_rows(
             r.creator.to_lowercase(),
         )
     });
+    Ok(rows)
+}
+
+fn parse_rows(
+    dir: PathBuf,
+    files: PathBuf,
+    bytes: &[u8],
+    label: Option<Arc<str>>,
+    requires_offset: bool,
+) -> Result<Library, String> {
+    let mut library = Library::new(dir);
+    let mut assets = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let rows = ordered_rows(bytes, requires_offset)?;
     for row in rows {
         let map = hashed(&files, &row.map).ok_or("Invalid beatmap hash")?;
         let audio = hashed(&files, &row.audio).ok_or("Invalid audio hash")?;
@@ -256,15 +384,24 @@ fn parse_rows(
     if assets.is_empty() {
         return Err("No standard maps found in this lazer folder.".into());
     }
-    library.linked = Some(Store { files, assets });
+    library.linked = Some(Store {
+        files,
+        assets,
+        pages: None,
+        single: None,
+    });
     Ok(library)
 }
 
-pub(super) fn read_helper(root: &Path, mode_flag: Option<&str>) -> Result<Vec<u8>, String> {
+fn helper(root: &Path, mode_flag: Option<&str>) -> Result<Command, String> {
     let helper = std::env::current_exe()
         .map_err(|e| e.to_string())?
         .with_file_name("lazer")
-        .join("Ritsu.Lazer.exe");
+        .join(if cfg!(windows) {
+            "Ritsu.Lazer.exe"
+        } else {
+            "Ritsu.Lazer"
+        });
     let mut cmd = Command::new(helper);
     #[cfg(windows)]
     {
@@ -275,7 +412,10 @@ pub(super) fn read_helper(root: &Path, mode_flag: Option<&str>) -> Result<Vec<u8
     if let Some(flag) = mode_flag {
         cmd.arg(flag);
     }
-    let out = cmd.output().map_err(|e| {
+    Ok(cmd)
+}
+pub(super) fn read_helper(root: &Path, mode_flag: Option<&str>) -> Result<Vec<u8>, String> {
+    let out = helper(root, mode_flag)?.output().map_err(|e| {
         format!("Cannot run the bundled lazer reader. Check the lazer subfolder. {e}")
     })?;
     if !out.status.success() {
@@ -329,13 +469,29 @@ fn catalogue(dir: &Path, files: &Path, bytes: &[u8], cached: bool) -> Result<Lib
         header.layout,
         if cached { " · Cached" } else { "" }
     );
-    let mut lib = parse_rows(
-        dir.to_owned(),
-        files.to_owned(),
-        &bytes[split + 1..],
-        Some(label.into()),
+    let label: Arc<str> = label.into();
+    // A read-only profile or a failed cache write must not prevent linking.
+    let lib = catalogue_cache::load(
+        dir,
+        files,
+        bytes,
+        split + 1,
+        label.clone(),
         header.has_offset,
-    )?;
+    )
+    .or_else(|_| {
+        parse_rows(
+            dir.to_owned(),
+            files.to_owned(),
+            &bytes[split + 1..],
+            Some(label),
+            header.has_offset,
+        )
+    })?;
+    validate_catalogue(lib)
+}
+
+fn validate_catalogue(mut lib: Library) -> Result<Library, String> {
     // Validate before replacing a good snapshot, including after a schema change.
     if !(0..lib.maps.len())
         .any(|i| lib.select_linked(i).is_ok() && lib.linked.as_ref().unwrap().media(i).is_ok())
@@ -359,8 +515,23 @@ fn snapshot(
 ) -> Result<Library, String> {
     let path = snapshot_path(dir, files);
     let result = fresh.and_then(|bytes| {
-        let lib = catalogue(dir, files, &bytes, false)?;
-        if let Err(e) = atomic(&path, &bytes) {
+        // Overlap the large write with parsing. Only publish the temporary
+        // file after schema, catalogue and media validation have succeeded.
+        let (lib, cache) = if bytes.len() >= 4 * 1024 * 1024 {
+            std::thread::scope(|scope| {
+                let writer = scope.spawn(|| stage_file(&path, &bytes));
+                let lib = catalogue(dir, files, &bytes, false)?;
+                let cache = writer
+                    .join()
+                    .map_err(|_| "Cache writer stopped".to_owned())
+                    .and_then(|result| result)
+                    .and_then(|temp| temp.persist(&path).map(|_| ()).map_err(|e| e.to_string()));
+                Ok::<_, String>((lib, cache))
+            })?
+        } else {
+            (catalogue(dir, files, &bytes, false)?, atomic(&path, &bytes))
+        };
+        if let Err(e) = cache {
             eprintln!("Cannot cache linked catalogue: {e}");
         }
         Ok(lib)
@@ -380,6 +551,85 @@ pub fn load(dir: PathBuf, root: &Path) -> Result<Library, String> {
     open_library(dir, root, false)
 }
 
+// Compare the helper stream with the last known-good JSONL in bounded memory.
+// A changed stream is assembled from the matching prefix and the new suffix.
+fn compare_stream(
+    mut input: impl std::io::Read,
+    mut old: std::fs::File,
+) -> std::io::Result<Result<[u8; 32], Vec<u8>>> {
+    use std::io::{Read, Seek};
+    let mut hash = blake3::Hasher::new();
+    let mut buf = vec![0; 64 * 1024];
+    let mut prev = vec![0; buf.len()];
+    let mut matched = 0u64;
+    loop {
+        let n = input.read(&mut buf)?;
+        if n == 0 {
+            if old.read(&mut prev[..1])? == 0 {
+                return Ok(Ok(*hash.finalize().as_bytes()));
+            }
+        } else if old.read_exact(&mut prev[..n]).is_ok() && prev[..n] == buf[..n] {
+            hash.update(&buf[..n]);
+            matched += n as u64;
+            continue;
+        }
+        let mut bytes = Vec::new();
+        old.rewind()?;
+        old.take(matched).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 != matched {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        bytes.extend_from_slice(&buf[..n]);
+        input.read_to_end(&mut bytes)?;
+        return Ok(Err(bytes));
+    }
+}
+
+fn refresh(dir: &Path, files: &Path, root: &Path, old: std::fs::File) -> Result<Library, String> {
+    use std::{
+        io::{BufRead, Read, Seek},
+        process::Stdio,
+    };
+    let mut source = old.try_clone().map_err(|e| e.to_string())?;
+    let mut errors = tempfile::tempfile().map_err(|e| e.to_string())?;
+    let mut child = helper(root, None)?
+        .stdout(Stdio::piped())
+        .stderr(errors.try_clone().map_err(|e| e.to_string())?)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let compared = compare_stream(child.stdout.take().unwrap(), old);
+    let status = child.wait().map_err(|e| e.to_string())?;
+    if !status.success() {
+        let mut message = String::new();
+        let _ = errors.rewind();
+        let _ = errors.take(1024).read_to_string(&mut message);
+        return Err(format!("Cannot open lazer library. {}", message.trim()));
+    }
+    let digest = match compared.map_err(|e| e.to_string())? {
+        Err(bytes) => return snapshot(dir, files, Ok(bytes), false),
+        Ok(digest) => digest,
+    };
+    source.rewind().map_err(|e| e.to_string())?;
+    let mut head = Vec::new();
+    std::io::BufReader::new(&source)
+        .take(4096)
+        .read_until(b'\n', &mut head)
+        .map_err(|e| e.to_string())?;
+    let header: Header = serde_json::from_slice(&head).map_err(|e| e.to_string())?;
+    let label = format!("{} · Realm {}", provenance(root), header.layout);
+    let path = snapshot_path(dir, files).with_extension("rdc");
+    if let Some(lib) = catalogue_cache::interactive(dir, files, label.into(), &path, digest)
+        .ok()
+        .and_then(|lib| validate_catalogue(lib).ok())
+    {
+        return Ok(lib);
+    }
+    source.rewind().map_err(|e| e.to_string())?;
+    let mut data = Vec::new();
+    source.read_to_end(&mut data).map_err(|e| e.to_string())?;
+    catalogue(dir, files, &data, false)
+}
+
 fn open_library(dir: PathBuf, root: &Path, restore: bool) -> Result<Library, String> {
     if !root.is_absolute() || !root.join("files").is_dir() {
         return Err("Choose a storage folder containing client.realm and files.".into());
@@ -388,6 +638,13 @@ fn open_library(dir: PathBuf, root: &Path, restore: bool) -> Result<Library, Str
         .join("files")
         .canonicalize()
         .map_err(|e| e.to_string())?;
+    let saved = snapshot_path(&dir, &files);
+    if valid_root(root) && saved.with_extension("rdc").is_file() {
+        if let Ok(old) = std::fs::File::open(&saved) {
+            return refresh(&dir, &files, root, old)
+                .or_else(|e| snapshot(&dir, &files, Err(e), restore));
+        }
+    }
     let fresh = if valid_root(root) {
         read_helper(root, None)
     } else {
@@ -398,6 +655,9 @@ fn open_library(dir: PathBuf, root: &Path, restore: bool) -> Result<Library, Str
 
 /// This file, or the first difficulty that can be played.
 fn usable(lib: &mut Library, file: Option<&PathBuf>) -> Result<usize, String> {
+    if let Some(hash) = file.and_then(|path| path.file_name()?.to_str()) {
+        lib.pin_linked([hash]).map_err(|e| e.to_string())?;
+    }
     let index = lib.files.iter().position(|p| Some(p) == file).unwrap_or(0);
     if lib.select_linked(index).is_ok() {
         return Ok(index);
@@ -596,6 +856,17 @@ mod tests {
         std::fs::write(root.join("torii.ini"), "").unwrap();
         assert_eq!(provenance(&root), "Torii");
         let old = open(data("52-compatible", false, &row), false).unwrap();
+        let cache = snapshot_path(&profile, &files);
+        let previous = std::fs::read(&cache).unwrap();
+        let mut bad = previous.clone();
+        bad.resize(4 * 1024 * 1024, b' ');
+        bad.extend_from_slice(b"broken");
+        assert!(open(Ok(bad), false).is_err());
+        assert_eq!(std::fs::read(&cache).unwrap(), previous);
+        let mut large = previous;
+        large.resize(4 * 1024 * 1024, b' ');
+        open(Ok(large.clone()), false).unwrap();
+        assert_eq!(std::fs::read(&cache).unwrap(), large);
         assert_eq!(
             old.load_chart(0).unwrap().info.catalogue.online_offset_ms,
             0
@@ -659,6 +930,110 @@ mod tests {
             true
         )
         .is_err());
+    }
+
+    #[test]
+    fn changed_and_truncated_streams_keep_the_exact_prefix() {
+        use std::io::{Seek, Write};
+        let previous = vec![42u8; 160000];
+        for mut data in [
+            previous.clone(),
+            vec![42; 77777],
+            vec![42; 210000],
+            vec![0; 0],
+            vec![44; 170000],
+        ] {
+            let mut file = tempfile::tempfile().unwrap();
+            file.write_all(&previous).unwrap();
+            file.rewind().unwrap();
+            if data.len() > previous.len() {
+                data[140000] = 0;
+            }
+            let result = compare_stream(&data[..], file).unwrap();
+            if data == previous {
+                assert_eq!(result.unwrap(), *blake3::hash(&data).as_bytes());
+            } else {
+                assert_eq!(result.unwrap_err(), data);
+            }
+        }
+    }
+
+    #[test]
+    fn paged_rows_keep_order_and_load_media_on_demand() {
+        let folder = tempfile::tempdir().unwrap();
+        let dir = folder.path();
+        let files = dir.join("files");
+        let mut bytes = Vec::new();
+        for n in 0..265 {
+            let row = serde_json::json!({"map":format!("{n:064x}"),"audio":"a".repeat(64),"background":"b".repeat(64),
+              "hits":[null,null,null,null],"samples":{"kick.wav":"c".repeat(64)},"title":"Été","creator":"作者",
+              "artist":"Ritsu","version":format!("Hard {n}"),"duration_ms":90000,"count":20});
+            bytes.extend(format!("{row}\n").bytes());
+        }
+        let load = || catalogue_cache::load(dir, &files, &bytes, 0, "Test".into(), false).unwrap();
+        let lib = load();
+        let linked = lib.linked.as_ref().unwrap();
+        let pages = linked.pages.as_ref().unwrap();
+        assert_eq!(pages.cached(), 0);
+        assert_eq!(pages.index.search("ÉTÉ", 3).unwrap(), vec![0, 1, 2]);
+        assert_eq!(pages.index.search("作者", 1).unwrap(), vec![0]);
+        assert_eq!(pages.index.search("hard 264", 100).unwrap(), vec![264]);
+        assert!(pages.index.search("absent", 100).unwrap().is_empty());
+        let selected = lib.selection(264).unwrap();
+        assert_eq!(pages.cached(), 0);
+        assert_eq!(
+            selected.linked.unwrap().asset(0).unwrap().samples["kick.wav"],
+            "c".repeat(64)
+        );
+        assert_eq!(pages.cached(), 1);
+        for n in 0..64 {
+            linked.asset(n).unwrap();
+        }
+        assert_eq!(pages.cached(), 32);
+        let path = snapshot_path(dir, &files).with_extension("rdc");
+        assert!(rdc::Index::open(&path, [0; 32]).is_err());
+        drop(lib);
+        std::fs::write(&path, b"bad").unwrap();
+        assert_eq!(load().maps[264].version, "Hard 264");
+    }
+
+    #[test]
+    fn large_catalogue_preserves_input_order_and_validates_every_chunk() {
+        let row = serde_json::json!({"map":"a".repeat(64),"audio":"b".repeat(64),
+            "hits":[null,null,null,null],"artist":"Ritsu","title":"Test","creator":"",
+            "version":"first","count":16,"duration_ms":13000,"online_offset_ms":0});
+        let mut data = format!("{row}\r\n");
+        // Force crossings between records without thousands of allocations.
+        for n in 0..8 {
+            let mut next = row.clone();
+            next["version"] = format!("row{n}").into();
+            next["title"] = "界".repeat(190_000).into();
+            data.push_str(&format!("{next}\r\n\n"));
+        }
+        let rows = decode_rows(data.as_bytes(), true).unwrap();
+        assert_eq!(rows.len(), 9);
+        assert_eq!(rows[0].version, "first");
+        for (n, item) in rows[1..].iter().enumerate() {
+            assert_eq!(item.version, format!("row{n}"));
+        }
+        data.push_str("invalid");
+        assert!(decode_rows(data.as_bytes(), true).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn canonical_hash_paths_match_component_joins() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path().canonicalize().unwrap().join("média");
+        let hash = "AB".repeat(32);
+        for root in [base.clone(), PathBuf::from(format!("{}\\", base.display()))] {
+            let expected = root.join("a").join("ab").join(hash.to_lowercase());
+            assert_eq!(
+                hashed(&root, &hash).unwrap().as_os_str(),
+                expected.as_os_str()
+            );
+            assert!(hashed(&root, &format!("../{}", "0".repeat(61))).is_none());
+        }
     }
 
     #[test]
