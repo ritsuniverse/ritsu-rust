@@ -12,6 +12,7 @@ use std::{collections::VecDeque, time::Instant};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum About {
     Message(String),
+    Update(String),
     Problem(String),
     /// New in the library: mark and title of each set.
     Ready {
@@ -37,6 +38,7 @@ pub(crate) struct Notice {
     pub about: About,
     pub at: Instant,
     pub new: bool,
+    pub progress: Option<f32>,
 }
 
 impl Notice {
@@ -44,7 +46,7 @@ impl Notice {
     pub fn todo(&self) -> bool {
         matches!(
             self.about,
-            About::Failed { .. } | About::Offset(_) | About::Requests(_)
+            About::Failed { .. } | About::Offset(_) | About::Requests(_) | About::Update(_)
         )
     }
 }
@@ -58,6 +60,7 @@ pub(crate) enum Follow {
     Volume,
     Offset(i32),
     Queue,
+    RestartUpdate,
 }
 
 /// A download on its way. Without a part done, it waits for its turn.
@@ -93,6 +96,8 @@ const SHOWN: usize = 3;
 #[derive(Default)]
 pub(crate) struct Notices {
     list: Vec<Notice>,
+    announced_update: Option<String>,
+    pub(crate) restart_update: bool,
     toasts: Vec<Toast>,
     /// Came during a play.
     late: VecDeque<Card>,
@@ -107,6 +112,71 @@ pub(crate) struct Notices {
 }
 
 impl Notices {
+    pub(crate) fn update_ready(&mut self, version: &str, remind: bool) {
+        if remind || self.announced_update.as_deref() != Some(version) {
+            self.announced_update = Some(version.into());
+            self.add(About::Update(version.into()), false);
+        }
+    }
+    fn trim_history(&mut self) {
+        if self.list.len() >= KEPT
+            && let Some(i) = self.list.iter().rposition(|n| n.progress.is_none())
+        {
+            self.remove(self.list[i].id);
+        }
+    }
+    fn begin(&mut self, title: String) -> u64 {
+        self.next += 1;
+        let id = self.next;
+        self.trim_history();
+        self.list.insert(
+            0,
+            Notice {
+                id,
+                about: About::Message(title),
+                at: Instant::now(),
+                new: true,
+                progress: Some(0.),
+            },
+        );
+        self.show(Card::Notice(id));
+        id
+    }
+    fn progress(&mut self, id: u64, title: String, fraction: f32) {
+        if let Some(n) = self
+            .list
+            .iter_mut()
+            .find(|n| n.id == id && n.progress.is_some())
+        {
+            n.about = About::Message(title);
+            n.progress = Some(fraction.clamp(0., 1.));
+        }
+    }
+    fn finish(&mut self, id: u64, result: Result<String, String>) {
+        let Some(i) = self
+            .list
+            .iter()
+            .position(|n| n.id == id && n.progress.is_some())
+        else {
+            return;
+        };
+        let mut n = self.list.remove(i);
+        n.progress = None;
+        n.at = Instant::now();
+        n.about = match result {
+            Ok(title) => About::Message(title),
+            Err(error) => About::Problem(ritsu_lang::said(&error)),
+        };
+        self.list.insert(0, n);
+        // Keep the existing toast, including its dismissal state and animation.
+        if let Some(t) = self
+            .toasts
+            .iter_mut()
+            .find(|t| t.card == Card::Notice(id) && !t.leaving)
+        {
+            t.left = SHORT;
+        }
+    }
     pub fn add(&mut self, mut about: About, quiet: bool) {
         if matches!(&about, About::Message(text) | About::Problem(text) if text.trim().is_empty()) {
             return;
@@ -122,12 +192,13 @@ impl Notices {
         }
         self.next += 1;
         let id = self.next;
-        self.list.truncate(KEPT - 1);
+        self.trim_history();
         let notice = Notice {
             id,
             about,
             at: Instant::now(),
             new: !quiet,
+            progress: None,
         };
         self.list.insert(0, notice);
         if !quiet {
@@ -157,7 +228,7 @@ impl Notices {
             Some(About::Message(_) | About::Silence | About::Offset(_) | About::Requests(_)) => {
                 Cue::Notice
             }
-            Some(About::Ready { .. }) => Cue::Done,
+            Some(About::Ready { .. } | About::Update(_)) => Cue::Done,
             Some(About::Problem(_) | About::Failed { .. }) => Cue::Problem,
         });
         let todo = about.is_some_and(Notice::todo);
@@ -195,7 +266,7 @@ impl Notices {
         let gone: Vec<_> = self
             .list
             .iter()
-            .filter(|n| !n.todo())
+            .filter(|n| !n.todo() && n.progress.is_none())
             .map(|n| n.id)
             .collect();
         for id in gone {
@@ -255,7 +326,8 @@ impl Notices {
         for toast in &mut self.toasts {
             let hovered = self.hovered.as_ref() == Some(&toast.card);
             toast.age += step;
-            if toast.leaving || !hovered {
+            let active = matches!(toast.card,Card::Notice(id) if self.list.iter().any(|n|n.id==id && n.progress.is_some()));
+            if toast.leaving || (!hovered && !active) {
                 toast.left -= step;
             }
             if toast.left <= 0. && !toast.leaving {
@@ -312,12 +384,28 @@ impl Toast {
     }
 }
 
+impl crate::Client {
+    /// Keep a single card for a background operation, even when titles coincide.
+    pub fn begin_progress(&mut self, title: String) -> u64 {
+        self.notices.begin(title)
+    }
+    pub fn update_progress(&mut self, id: u64, title: String, fraction: f32) {
+        self.notices.progress(id, title, fraction)
+    }
+    pub fn finish_progress(&mut self, id: u64, result: Result<String, String>) {
+        self.notices.finish(id, result)
+    }
+}
 fn replaces(new: &About, old: &Notice) -> bool {
+    if old.progress.is_some() {
+        return false;
+    }
     match (new, &old.about) {
         (About::Ready { downloaded: a, .. }, About::Ready { downloaded: b, .. }) => {
             a == b && old.new
         }
         (About::Failed { .. }, About::Failed { .. }) => true,
+        (About::Update(_), About::Update(_)) => true,
         (About::Offset(_), About::Offset(_)) => true,
         (About::Requests(_), About::Requests(_)) => true,
         (new, old) => new == old,
@@ -376,6 +464,7 @@ pub(crate) fn follow(about: &About) -> Option<Follow> {
             })
         }
         About::Failed { sets, .. } => Some(Follow::Retry(sets.clone())),
+        About::Update(_) => Some(Follow::RestartUpdate),
         About::Silence => Some(Follow::Volume),
         About::Requests(_) => Some(Follow::Queue),
         About::Offset(advice) => Some(Follow::Offset(advice.offset)),

@@ -213,7 +213,7 @@ fn working_the_pp_out_again_leaves_the_other_scores_as_they_are() {
     .unwrap();
     let start = profiles::read(&app.lib.dir).unwrap();
     app.estimate_again().unwrap();
-    let preview = app.page.job.take().unwrap().join().unwrap();
+    let preview = app.page.job.take().unwrap().worker.join().unwrap();
     assert_eq!(preview.skipped, 3);
     assert_eq!(profiles::read(&app.lib.dir).unwrap(), start);
     app.keep_estimates(&preview).unwrap();

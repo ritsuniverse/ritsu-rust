@@ -95,6 +95,12 @@ impl crate::Client {
     pub fn notify(&mut self, message: String) {
         self.notices.add(About::Message(message), false);
     }
+    pub fn update_ready(&mut self, version: &str, remind: bool) {
+        self.notices.update_ready(version, remind);
+    }
+    pub fn take_update_restart(&mut self) -> bool {
+        std::mem::take(&mut self.notices.restart_update)
+    }
     /// The player already sees it on the screen: only in the list.
     pub fn note(&mut self, message: String) {
         self.notices.add(About::Message(message), true);

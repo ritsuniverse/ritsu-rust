@@ -260,3 +260,69 @@ fn the_requests_of_the_chat_share_one_notice_that_follows_them() {
     notices.requests(vec![], false, true);
     assert!(notices.list().is_empty() && corner(&notices).is_empty());
 }
+
+#[test]
+fn one_card_survives_ticks_and_finishes_without_replaying_the_toast() {
+    let mut n = Notices::default();
+    let id = n.begin("RDC".into());
+    n.cue.take();
+    for i in 1..=35 {
+        n.progress(id, format!("RDC {i}"), i as f32 / 36.);
+        until(&mut n, i as f64);
+        assert_eq!(n.unread(), 1);
+        assert_eq!(n.list().len(), 1);
+        assert_eq!(n.list()[0].id, id);
+        assert_eq!(corner(&n), [format!("RDC {i}")]);
+        assert!(n.cue.is_none());
+    }
+    n.read();
+    n.clear();
+    n.finish(id, Ok("Ready".into()));
+    n.progress(id, "stale".into(), 0.);
+    assert_eq!(n.list()[0].progress, None);
+    assert_eq!(n.unread(), 0);
+    assert_eq!(corner(&n), ["Ready"]);
+    until(&mut n, 42.);
+    assert!(corner(&n).is_empty());
+    assert_eq!(n.list().len(), 1);
+}
+#[test]
+fn independent_tasks_with_the_same_title_and_a_single_error() {
+    let mut n = Notices::default();
+    let a = n.begin("RDC".into());
+    let b = n.begin("RDC".into());
+    n.update(0., false, true);
+    n.read();
+    n.progress(b, "RDC 8s".into(), 0.5);
+    n.finish(a, Err("failed".into()));
+    n.finish(a, Err("again".into()));
+    assert_eq!(n.list().len(), 2);
+    assert_eq!(n.list()[0].about, About::Problem("failed".into()));
+    assert_eq!(n.list()[1].progress, Some(0.5));
+    assert!(corner(&n).is_empty());
+    n.clear();
+    assert_eq!(n.list().len(), 1);
+    assert_eq!(n.list()[0].id, b);
+}
+
+#[test]
+fn update_waits_in_the_bell_until_explicit_restart_or_dismissal() {
+    let mut notices = Notices::default();
+    notices.update_ready("0.5.0", false);
+    let id = notices.list()[0].id;
+    assert!(notices.list()[0].todo());
+    notices.update_ready("0.5.0", false);
+    notices.update(0., false, true);
+    notices.clear();
+    assert_eq!(notices.list().len(), 1);
+    assert_eq!(notices.list()[0].id, id);
+    notices.remove(id);
+    notices.update_ready("0.5.0", false);
+    assert!(notices.list().is_empty());
+    notices.update_ready("0.5.0", true);
+    notices.update_ready("0.5.0", true);
+    assert_eq!(notices.list().len(), 1);
+    let id = notices.list()[0].id;
+    assert_eq!(notices.follow(id), Some(Follow::RestartUpdate));
+    assert!(notices.list().is_empty());
+}

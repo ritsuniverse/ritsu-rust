@@ -1,4 +1,14 @@
 {
+  "updates": {
+    "checking": "Buscando actualizaciones…",
+    "current": "Ritsu está al día.",
+    "error": "No se han podido buscar actualizaciones.",
+    "home": "Actualización lista. Vuelve al menú principal para instalarla.",
+    "ready": "Ritsu {version} está listo",
+    "restart": "Reiniciar e instalar",
+    "later": "Más tarde",
+    "failed": "La instalación ha fallado. Reinicia Ritsu para volver a intentarlo."
+  },
   "language": {
     "name": "Español",
     "plural": "one"
@@ -1936,6 +1946,13 @@
     "clock": {
       "name": "Reloj de 24 horas"
     },
+    "auto_updates": {
+      "name": "Buscar actualizaciones automáticamente",
+      "note": "Descarga actualizaciones firmadas de GitHub en el menú principal. Tú eliges cuándo reiniciar."
+    },
+    "check_updates": {
+      "go": "Buscar actualizaciones"
+    },
     "source": {
       "note": "Vincula osu!lazer, o ten tu propia biblioteca.",
       "go": "Gestionar el origen de los datos"
@@ -2765,6 +2782,14 @@
     },
     "grid_resume": {
       "go": "Reanudar"
+    },
+    "trial_reset": {
+      "name": "Primer inicio · 10 millones de dificultades",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "Reiniciar prueba",
+      "yes": "Reiniciar",
+      "question": "¿Borrar el catálogo simulado y sus índices y reiniciar la prueba con un perfil temporal nuevo? Tu perfil habitual se conserva."
     },
     "grid_clear": {
       "name": "Borrar lo calculado",

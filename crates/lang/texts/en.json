@@ -1,4 +1,5 @@
 {
+  "updates": { "checking": "Checking for updates…", "current": "Ritsu is up to date.", "error": "Could not check for updates.", "home": "Update ready. Return to the main menu to install.", "ready": "Ritsu {version} is ready", "restart": "Restart and install", "later": "Later", "failed": "Installation failed. Restart Ritsu to try again." },
   "language": { "name": "English", "plural": "one" },
   "menu": {
     "settings": "settings",
@@ -1750,8 +1751,10 @@
       "name": "24-hour clock",
       "words": "time"
     },
+    "auto_updates": { "name": "Check for updates automatically", "note": "Download signed updates from GitHub in the main menu. You choose when to restart." },
+    "check_updates": { "go": "Check for updates" },
     "later_general": {
-      "words": "Export logs, titles in their original language, release stream, automatic updates, check for updates."
+      "words": "Export logs, titles in their original language, release stream."
     },
     "source": {
       "note": "Link osu!lazer, or keep a library of your own.",
@@ -2717,6 +2720,14 @@
     },
     "grid_resume": {
       "go": "Resume"
+    },
+    "trial_reset": {
+      "name": "First launch · 10 million difficulties",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "Restart test",
+      "yes": "Restart",
+      "question": "Delete the simulated catalogue and indexes, then restart the test with a fresh temporary profile? Your regular profile stays untouched."
     },
     "grid_clear": {
       "name": "Clear what was worked out",

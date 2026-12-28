@@ -1,4 +1,14 @@
 {
+  "updates": {
+    "checking": "업데이트 확인 중…",
+    "current": "Ritsu가 최신 버전입니다.",
+    "error": "업데이트를 확인하지 못했습니다.",
+    "home": "업데이트가 준비되었습니다. 메인 메뉴로 돌아가면 설치할 수 있습니다.",
+    "ready": "Ritsu {version} 준비 완료",
+    "restart": "다시 시작하고 설치",
+    "later": "나중에",
+    "failed": "설치하지 못했습니다. Ritsu를 다시 시작해 다시 시도하세요."
+  },
   "language": {
     "name": "한국어",
     "plural": "none"
@@ -1868,6 +1878,13 @@
     "clock": {
       "name": "24시간제"
     },
+    "auto_updates": {
+      "name": "업데이트 자동 확인",
+      "note": "메인 메뉴에서 서명된 업데이트를 GitHub에서 내려받습니다. 다시 시작할 시점은 직접 정합니다."
+    },
+    "check_updates": {
+      "go": "업데이트 확인"
+    },
     "source": {
       "note": "osu!lazer를 연결하거나 별도의 라이브러리를 쓰세요.",
       "go": "데이터 출처 관리"
@@ -2696,6 +2713,14 @@
     },
     "grid_resume": {
       "go": "계속"
+    },
+    "trial_reset": {
+      "name": "첫 실행 · 난이도 1,000만 개",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "테스트 다시 시작",
+      "yes": "다시 시작",
+      "question": "모의 목록과 색인을 지우고 새 임시 프로필로 테스트를 다시 시작할까요? 기존 프로필은 유지됩니다."
     },
     "grid_clear": {
       "name": "계산한 값 지우기",

@@ -1,6 +1,13 @@
 //! Works the pp of every play out again, on a thread that only reads. What it
 //! found is written once the scores are checked to be the same.
 use super::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
+pub(super) struct Job {
+    pub worker: JoinHandle<Preview>,
+    id: u64,
+    percent: std::sync::Arc<AtomicUsize>,
+    last_update: std::time::Instant,
+}
 
 pub(super) struct Preview {
     pub mode: Ruleset,
@@ -51,6 +58,8 @@ impl App {
         let mode = self.page.mode;
         let dir = self.lib.dir.clone();
         let builder = thread::Builder::new().name("profile-pp".into());
+        let percent = std::sync::Arc::new(AtomicUsize::new(0));
+        let counter = percent.clone();
         let job = if mode == Ruleset::Osu {
             let book = profiles::read(&dir)?;
             self.same_plays(&book)?;
@@ -66,7 +75,9 @@ impl App {
                 }
             }
             builder.spawn(move || {
-                let plays = book.plays.iter().enumerate();
+                let plays = book.plays.iter().enumerate().inspect(|(i, _)| {
+                    counter.store(*i * 100 / book.plays.len().max(1), Ordering::Relaxed);
+                });
                 let changes: Vec<_> = plays
                     .filter_map(|(i, play)| {
                         let map = sources.get(&play.map)?;
@@ -88,7 +99,9 @@ impl App {
             let (book, maps) = (history.book.clone(), history.maps.clone());
             let failed = history.failed.clone();
             builder.spawn(move || {
-                let plays = book.plays.iter().enumerate();
+                let plays = book.plays.iter().enumerate().inspect(|(i, _)| {
+                    counter.store(*i * 100 / book.plays.len().max(1), Ordering::Relaxed);
+                });
                 let changes: Vec<_> = plays
                     .filter(|(i, _)| !failed[*i])
                     .filter_map(|(i, play)| {
@@ -106,18 +119,38 @@ impl App {
                 }
             })
         };
-        self.page.job = Some(job.map_err(|e| e.to_string())?);
-        self.ui.notify(ritsu_lang::tr("prof.estimating").into());
+        let worker = job.map_err(|e| e.to_string())?;
+        let id = self
+            .ui
+            .begin_progress(ritsu_lang::tr("prof.estimating").into());
+        self.page.job = Some(Job {
+            worker,
+            id,
+            percent,
+            last_update: std::time::Instant::now(),
+        });
         Ok(())
     }
 
     pub(super) fn finish_estimates(&mut self) {
-        if !self.page.job.as_ref().is_some_and(|job| job.is_finished()) {
+        let Some(job) = self.page.job.as_mut() else {
+            return;
+        };
+        if !job.worker.is_finished() {
+            if job.last_update.elapsed() >= std::time::Duration::from_secs(1) {
+                job.last_update = std::time::Instant::now();
+                self.ui.update_progress(
+                    job.id,
+                    ritsu_lang::tr("prof.estimating").into(),
+                    job.percent.load(Ordering::Relaxed) as f32 / 100.,
+                );
+            }
             return;
         }
-        let done = self.page.job.take().map(JoinHandle::join);
-        let Some(Ok(preview)) = done else {
-            self.ui.warn("The pp could not be worked out.".into());
+        let Job { worker, id, .. } = self.page.job.take().unwrap();
+        let Ok(preview) = worker.join() else {
+            self.ui
+                .finish_progress(id, Err("The pp could not be worked out.".into()));
             return;
         };
         match self.keep_estimates(&preview) {
@@ -130,9 +163,9 @@ impl App {
                 } else {
                     &all[..1]
                 };
-                self.ui.notify(said.join(" "));
+                self.ui.finish_progress(id, Ok(said.join(" ")));
             }
-            Err(e) => self.ui.warn(e),
+            Err(e) => self.ui.finish_progress(id, Err(e)),
         }
     }
     pub(super) fn keep_estimates(&mut self, preview: &Preview) -> Result<(), String> {

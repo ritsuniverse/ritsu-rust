@@ -395,7 +395,12 @@ impl crate::Client {
     }
     fn live(&mut self, ctx: &Context, view: &View<'_>, popup: Option<Popup>) -> Live {
         let running = self.catalogue.running();
-        let done: f32 = running.iter().filter_map(|run| run.done).sum();
+        let mut done: f32 = running.iter().filter_map(|run| run.done).sum();
+        let mut total = running.len();
+        for part in self.notices.list().iter().filter_map(|n| n.progress) {
+            done += part;
+            total += 1;
+        }
         Live {
             mode: self.mode.ruleset,
             title: view
@@ -410,7 +415,7 @@ impl crate::Client {
             } else {
                 self.notices.unread()
             },
-            running: (!running.is_empty()).then(|| done / running.len() as f32),
+            running: (total > 0).then(|| done / total as f32),
             profile: self.settings.host.local.profile_name().into(),
             picture: self.player_avatar(ctx),
             clock: view.settings.bar.clock,
@@ -532,6 +537,7 @@ impl crate::Client {
         };
         match follow {
             Follow::Retry(sets) => self.download(sets),
+            Follow::RestartUpdate => self.notices.restart_update = true,
             Follow::Volume => self.restore_volume(),
             Follow::Queue => self.open_queue(),
             Follow::Offset(ms) => {

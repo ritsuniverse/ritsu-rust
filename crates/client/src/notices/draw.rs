@@ -42,6 +42,7 @@ struct Face {
     detail: String,
     done: Option<f32>,
     /// Text of the button, and whether it is the expected answer.
+    button_only: bool,
     button: Option<(Cow<'static, str>, bool)>,
     side: String,
     new: bool,
@@ -68,13 +69,14 @@ impl Face {
             title: text.into(),
             detail: String::new(),
             done: None,
+            button_only: false,
             button: None,
             side: String::new(),
             new: false,
             cross: None,
         }
     }
-    fn notice(notice: &Notice) -> Self {
+    fn notice(notice: &Notice, home: bool) -> Self {
         let mut face = Self::said("");
         match &notice.about {
             About::Message(text) => face.title.clone_from(text),
@@ -111,6 +113,16 @@ impl Face {
                     let into = fill("notice.into", &[("name", name)]);
                     face.detail = [into, std::mem::take(&mut face.detail)].join("\n");
                     face.detail.truncate(face.detail.trim_end().len());
+                }
+            }
+            About::Update(version) => {
+                face.icon = drawing::DOWNLOAD;
+                face.title = fill("updates.ready", &[("version", version)]);
+                face.button_only = true;
+                if home {
+                    face.button = Some((tr("updates.restart").into(), true));
+                } else {
+                    face.detail = tr("updates.home").into();
                 }
             }
             About::Silence => {
@@ -172,6 +184,11 @@ impl Face {
         };
         face.new = notice.new;
         face.cross = Some(tr("notice.dismiss"));
+        if let Some(done) = notice.progress {
+            face.done = Some(done);
+            face.side = format!("{}%", (done * 100.).floor() as u32);
+            face.cross = None;
+        }
         face
     }
     fn running(run: &Running) -> Self {
@@ -299,7 +316,7 @@ impl Laid {
             let place = Rect::from_min_size(pos2(left, y), vec2(width, BUTTON * u));
             let button = action(text, *first).show(ui, id.with("button"), place, u);
             focused = button.focused;
-            if button.clicked || hit.clicked {
+            if button.clicked || (!face.button_only && hit.clicked) {
                 touch = Touch::Follow;
             }
         }
@@ -351,15 +368,23 @@ impl crate::Client {
     pub(crate) fn notices_panel(&mut self, ctx: &Context, corner: Pos2, u: f32) -> Option<Follow> {
         let width = (WIDTH - 2. * MARGIN) * u;
         let laid = |face| Laid::new(ctx, face, width, u);
+        let home = self.is_home() && !self.settings_open();
         let list = self.notices.list();
         let cards = |todo: bool| {
-            let some = list.iter().filter(move |n| n.todo() == todo);
-            some.map(|n| Item::Notice(n.id, laid(Face::notice(n))))
+            let some = list
+                .iter()
+                .filter(move |n| n.progress.is_none() && n.todo() == todo);
+            some.map(|n| Item::Notice(n.id, laid(Face::notice(n, home))))
         };
         let running = self.catalogue.running();
         let running = running
             .iter()
-            .map(|run| Item::Running(run.id, laid(Face::running(run))));
+            .map(|run| Item::Running(run.id, laid(Face::running(run))))
+            .chain(
+                list.iter()
+                    .filter(|n| n.progress.is_some())
+                    .map(|n| Item::Notice(n.id, laid(Face::notice(n, home)))),
+            );
         let mut items = vec![];
         for (name, clear, cards) in [
             (tr("notice.todo"), false, cards(true).collect::<Vec<_>>()),
@@ -487,10 +512,14 @@ impl crate::Client {
                         continue;
                     };
                     always = notice.about == About::Silence;
-                    Face::notice(notice)
+                    Face::notice(notice, self.is_home())
                 }
             };
-            face.side.clear();
+            if face.done.is_none() {
+                face.side.clear();
+            } else {
+                face.cross = Some(tr("notice.dismiss"));
+            }
             if !free && !always {
                 face.button = None;
             }

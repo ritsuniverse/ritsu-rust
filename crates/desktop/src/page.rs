@@ -41,7 +41,7 @@ pub(super) struct State {
     reader: Option<JoinHandle<Result<Done, String>>>,
     others: Option<JoinHandle<Others>>,
     history: Option<History>,
-    job: Option<JoinHandle<recalculate::Preview>>,
+    job: Option<recalculate::Job>,
     /// The library the rows were worked out for.
     rows: Option<(u64, usize)>,
     /// Something changed what is shown.

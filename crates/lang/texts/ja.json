@@ -1,4 +1,14 @@
 {
+  "updates": {
+    "checking": "アップデートを確認中…",
+    "current": "Ritsuは最新です。",
+    "error": "アップデートを確認できませんでした。",
+    "home": "アップデートの準備ができました。メインメニューに戻るとインストールできます。",
+    "ready": "Ritsu {version} の準備完了",
+    "restart": "再起動してインストール",
+    "later": "あとで",
+    "failed": "インストールに失敗しました。Ritsuを再起動してもう一度お試しください。"
+  },
   "language": {
     "name": "日本語",
     "plural": "none"
@@ -1868,6 +1878,13 @@
     "clock": {
       "name": "24時間表示"
     },
+    "auto_updates": {
+      "name": "アップデートを自動で確認",
+      "note": "メインメニューで署名済みのアップデートをGitHubからダウンロードします。再起動のタイミングは選べます。"
+    },
+    "check_updates": {
+      "go": "アップデートを確認"
+    },
     "source": {
       "note": "osu!lazerをリンクするか、独自のライブラリを使います。",
       "go": "データソースを管理"
@@ -2696,6 +2713,14 @@
     },
     "grid_resume": {
       "go": "再開"
+    },
+    "trial_reset": {
+      "name": "初回起動 · 1,000万難易度",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "テストを再起動",
+      "yes": "再起動",
+      "question": "模擬カタログとインデックスを削除して、新しい一時プロファイルでテストを再起動しますか？ 通常のプロファイルは変更されません。"
     },
     "grid_clear": {
       "name": "計算結果を消去",

@@ -1,4 +1,5 @@
 {
+  "updates": { "checking": "Recherche de mises à jour…", "current": "Ritsu est à jour.", "error": "Impossible de vérifier les mises à jour.", "home": "Mise à jour prête. Retourne au menu principal pour installer la mise à jour.", "ready": "Ritsu {version} est prêt", "restart": "Redémarrer et installer", "later": "Plus tard", "failed": "Installation impossible. Relance Ritsu pour réessayer." },
   "language": { "name": "Français", "plural": "zero-one" },
   "menu": {
     "settings": "réglages",
@@ -1750,8 +1751,10 @@
       "name": "Horloge sur 24 h",
       "words": "heure"
     },
+    "auto_updates": { "name": "Rechercher automatiquement les mises à jour", "note": "Télécharge les mises à jour signées depuis GitHub au menu principal. Tu choisis quand redémarrer." },
+    "check_updates": { "go": "Rechercher une mise à jour" },
     "later_general": {
-      "words": "Export des journaux, titres en langue d’origine, canal de version, mises à jour automatiques, recherche de mise à jour."
+      "words": "Export des journaux, titres en langue d’origine, canal de version."
     },
     "source": {
       "note": "Lie osu!lazer, ou garde ta propre bibliothèque.",
@@ -2717,6 +2720,14 @@
     },
     "grid_resume": {
       "go": "Reprendre"
+    },
+    "trial_reset": {
+      "name": "Premier démarrage · 10 millions de difficultés",
+      "limit": "Test de navigation uniquement. Utilise le tri par titre, artiste ou mapper et les filtres de texte.",
+      "words": "RDC cache reset 10M",
+      "go": "Relancer le test",
+      "yes": "Relancer",
+      "question": "Effacer le catalogue simulé et ses index, puis relancer le test avec un nouveau profil temporaire ? Ton profil habituel reste intact."
     },
     "grid_clear": {
       "name": "Effacer les calculs",

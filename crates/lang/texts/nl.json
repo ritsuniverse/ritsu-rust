@@ -1,4 +1,14 @@
 {
+  "updates": {
+    "checking": "Zoeken naar updates…",
+    "current": "Ritsu is bijgewerkt.",
+    "error": "Kon niet naar updates zoeken.",
+    "home": "Update klaar. Ga terug naar het hoofdmenu om te installeren.",
+    "ready": "Ritsu {version} is klaar",
+    "restart": "Herstarten en installeren",
+    "later": "Later",
+    "failed": "Installatie mislukt. Herstart Ritsu om het opnieuw te proberen."
+  },
   "language": {
     "name": "Nederlands",
     "plural": "one"
@@ -1936,6 +1946,13 @@
     "clock": {
       "name": "24-uursklok"
     },
+    "auto_updates": {
+      "name": "Automatisch naar updates zoeken",
+      "note": "Downloadt ondertekende updates van GitHub in het hoofdmenu. Jij kiest wanneer je herstart."
+    },
+    "check_updates": {
+      "go": "Naar updates zoeken"
+    },
     "source": {
       "note": "Koppel osu!lazer, of houd een eigen bibliotheek.",
       "go": "De gegevensbron beheren"
@@ -2765,6 +2782,14 @@
     },
     "grid_resume": {
       "go": "Hervatten"
+    },
+    "trial_reset": {
+      "name": "Eerste start · 10 miljoen moeilijkheidsgraden",
+      "limit": "Browsing test only. Use title, artist or mapper order and text filters.",
+      "words": "RDC cache reset 10M",
+      "go": "Test herstarten",
+      "yes": "Herstarten",
+      "question": "Gesimuleerde catalogus en indexen wissen en opnieuw starten met een nieuw tijdelijk profiel? Je gewone profiel blijft behouden."
     },
     "grid_clear": {
       "name": "Berekeningen wissen",
