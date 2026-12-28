@@ -1843,3 +1843,6 @@ fn open_browser(url: &str) -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
+    if !from_file {
+        app.ui.prepare_menu();
+    }

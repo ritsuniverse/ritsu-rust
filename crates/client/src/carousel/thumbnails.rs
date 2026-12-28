@@ -1,10 +1,10 @@
-//! Only visible rows submit work. One decoder, bounded backlog and texture cache.
+//! Only visible rows submit work. Bounded decoders, backlog and texture cache.
 use crate::presentation::lazer::Cover;
 use egui::{ColorImage, Context, TextureHandle, TextureOptions};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
-    sync::mpsc,
+    sync::{Arc, Mutex, mpsc},
 };
 type Job = (PathBuf, Option<PathBuf>);
 struct Worker {
@@ -39,18 +39,31 @@ impl Worker {
     fn start(ctx: Context) -> Option<Self> {
         let (jobs, rx) = mpsc::sync_channel::<Job>(12);
         let (tx, results) = mpsc::sync_channel(12);
-        std::thread::Builder::new()
-            .name("ritsu-thumbnails".into())
-            .spawn(move || {
-                while let Ok((path, root)) = rx.recv() {
-                    let img = decode(&path, root.as_deref());
-                    if tx.send((path, img)).is_err() {
-                        break;
+        let rx = Arc::new(Mutex::new(rx));
+        let count = std::thread::available_parallelism().map_or(1, |n| n.get().min(3));
+        for n in 0..count {
+            let (rx, tx, ctx) = (rx.clone(), tx.clone(), ctx.clone());
+            let worker = std::thread::Builder::new()
+                .name(format!("ritsu-thumbnails-{n}"))
+                .spawn(move || {
+                    loop {
+                        // Drop the queue lock before reading or decoding a file.
+                        let next = rx.lock().unwrap().recv();
+                        let Ok((path, root)) = next else { break };
+                        let img = decode(&path, root.as_deref());
+                        if tx.send((path, img)).is_err() {
+                            break;
+                        }
+                        ctx.request_repaint();
                     }
-                    ctx.request_repaint();
+                });
+            if worker.is_err() {
+                if n == 0 {
+                    return None;
                 }
-            })
-            .ok()?;
+                break;
+            }
+        }
         Some(Self { jobs, results })
     }
 }
@@ -108,5 +121,37 @@ impl Cache {
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queued_thumbnails_return_once_even_for_missing_files() {
+        let worker = Worker::start(Context::default()).unwrap();
+        let paths: HashSet<_> = (0..12)
+            .map(|n| PathBuf::from(format!("missing-thumbnail-{n}/cover.png")))
+            .collect();
+        for path in &paths {
+            worker.jobs.send((path.clone(), None)).unwrap();
+        }
+        drop(worker.jobs);
+        let mut received = HashSet::new();
+        loop {
+            match worker
+                .results
+                .recv_timeout(std::time::Duration::from_secs(5))
+            {
+                Ok((path, image)) => {
+                    assert!(image.is_none());
+                    assert!(received.insert(path));
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => panic!("thumbnail queue stalled"),
+            }
+        }
+        assert_eq!(received, paths);
     }
 }

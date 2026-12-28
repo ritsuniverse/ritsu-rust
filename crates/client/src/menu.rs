@@ -95,9 +95,22 @@ struct Tip {
     start: f64,
 }
 
+impl crate::Client {
+    /// Overlap PNG decoding with window creation. Upload on the render thread.
+    pub fn prepare_menu(&mut self) {
+        if self.menu.artwork.is_none() && self.menu.preparing.is_none() {
+            self.menu.preparing = std::thread::Builder::new()
+                .name("menu-art".into())
+                .spawn(art::Prepared::decode)
+                .ok();
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Menu {
     artwork: Option<art::Artwork>,
+    preparing: Option<std::thread::JoinHandle<art::Prepared>>,
     covers: Cache,
     view: View,
     /// Reached with the keyboard.
@@ -142,7 +155,9 @@ impl Menu {
                 .is_some_and(|p| p.distance(rect.center()) <= side * 0.488);
         let zoom = animate(ctx, id, f32::from(over), 0., 0.2, out_quint);
         let (at, side) = self.travel(ctx, false, rect.center(), side * (1. + 0.1 * zoom));
-        let art = self.artwork.get_or_insert_with(|| art::Artwork::load(ctx));
+        let art = self
+            .artwork
+            .get_or_insert_with(|| art::Artwork::load(ctx, self.preparing.take()));
         let image = if side * ctx.pixels_per_point() <= 130. {
             &art.small_circle
         } else {
@@ -662,7 +677,9 @@ impl Menu {
         }
 
         let p = ui.painter().clone();
-        let art = self.artwork.get_or_insert_with(|| art::Artwork::load(ctx));
+        let art = self
+            .artwork
+            .get_or_insert_with(|| art::Artwork::load(ctx, self.preparing.take()));
         let back = if settings.menu_parallax {
             screen
                 .expand(2.5 * u)

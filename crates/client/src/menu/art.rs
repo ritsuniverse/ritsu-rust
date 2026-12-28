@@ -9,13 +9,19 @@ pub(super) struct Artwork {
     pub silk: TextureHandle,
 }
 
-impl Artwork {
-    pub fn load(ctx: &Context) -> Self {
+pub(super) struct Prepared {
+    circle: egui::ColorImage,
+    small_circle: egui::ColorImage,
+    silk: egui::ColorImage,
+}
+
+impl Prepared {
+    pub fn decode() -> Self {
         let load = |name, bytes: &[u8]| {
             let rgba = image::load_from_memory(bytes)
                 .expect("bundled Ritsu PNG")
                 .into_rgba8();
-            let image = if name == "launch-circle" {
+            if name == "launch-circle" {
                 let mut rgba = rgba;
                 for pixel in rgba.pixels_mut() {
                     let [r, g, b, a] = pixel.0;
@@ -27,8 +33,7 @@ impl Artwork {
                 egui::ColorImage::from_rgba_premultiplied([104, 104], small.as_raw())
             } else {
                 crate::skin::sprite_image(&rgba)
-            };
-            crate::load_texture(ctx, name, image, TextureOptions::LINEAR)
+            }
         };
         Self {
             small_circle: load(
@@ -40,6 +45,20 @@ impl Artwork {
                 include_bytes!("../../assets/menu/circle.png"),
             ),
             silk: load("menu-silk", include_bytes!("../../assets/menu/silk.png")),
+        }
+    }
+}
+
+impl Artwork {
+    pub fn load(ctx: &Context, worker: Option<std::thread::JoinHandle<Prepared>>) -> Self {
+        let images = worker
+            .and_then(|worker| worker.join().ok())
+            .unwrap_or_else(Prepared::decode);
+        let upload = |name, image| crate::load_texture(ctx, name, image, TextureOptions::LINEAR);
+        Self {
+            small_circle: upload("launch-circle", images.small_circle),
+            circle: upload("menu-circle", images.circle),
+            silk: upload("menu-silk", images.silk),
         }
     }
 
