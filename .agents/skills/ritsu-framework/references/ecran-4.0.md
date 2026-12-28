@@ -1,6 +1,6 @@
 # Porter ou créer un écran 4.0
 
-Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select, l’écran des mods, puis le lancement, le HUD, la pause et les résultats (25 décembre 2026), puis les guides (26 décembre 2026), puis les looks (27 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
+Modèles validés par Nathan : le menu principal (24 décembre 2026), puis la barre du haut, les icônes, la recherche, Song Select, l’écran des mods, puis le lancement, le HUD, la pause et les résultats (25 décembre 2026), puis les guides (26 décembre 2026), puis les looks (27 décembre 2026), puis la simulation, les animations et les skins en jeu (28 décembre 2026). Lire ce guide avant de commencer un écran, puis ouvrir le fichier voisin du menu ou de la barre quand une étape s’y réfère. Les choix visuels sont dans « Approved: 4.0 main menu », « Approved: 4.0 top bar and icons » et « Approved: 4.0 search » du guide ritsu-ui.
 
 ## Ranger le code
 
@@ -200,12 +200,50 @@ Pour une touche, ajouter une `Command` dans [shortcuts.rs](../../../../crates/cl
 
 - `slanted()` peint dans le rectangle donné. Pour des boutons qui se touchent, élargir le rectangle peint avec `layout::slanted` et utiliser ce même rectangle pour `Panel::contains`.
 - Demander une nouvelle image tant que quelque chose bouge. Pour une attente, utiliser `request_repaint_after`, comme le retour au logo seul après six secondes.
-- Avec « Reduce animations », ne pas seulement figer : vider aussi les particules et ignorer le rythme.
+- Au niveau « Aucune », ne pas seulement figer : vider aussi les particules et ignorer le rythme.
 - Les crates client, framework et lang sont en édition 2024, contracts, core et desktop en 2021 : pas de `if let … && let …` dans ces trois-là.
 - Ne pas redimensionner une texture par à-coups pour un petit logo : prévoir une petite image (`small_circle`).
 
 - Un calcul lancé par la recherche Ctrl+K continue après sa fermeture : le relever au début de `commands_frame`, avant le premier `return`.
 - `popup_below_widget` prend le rectangle de la réponse. Pour un champ sans cadre, lui donner celui de la boîte entière, comme la recherche de [panel.rs](../../../../crates/client/src/library/panel.rs).
+
+## Animer
+
+Validé par Nathan le 28 décembre 2026. `follow` dans [lib.rs](../../../../crates/client/src/lib.rs) donne le niveau du joueur à chaque image. Les fonctions de [motion.rs](../../../../crates/framework/src/ui/motion.rs) en tiennent compte : leur donner les durées d’osu!lazer, sans les adapter.
+
+| Besoin | Appel | À savoir |
+| --- | --- | --- |
+| Quelque chose arrive | `come(ctx, id, of, délai, fondu, trajet)` | Repart si `of` change, ou après une image sans lui. Rend `Come { shown, left }` |
+| Une fenêtre s’ouvre | `pop(ctx, id, of)` | Grandit avec un petit rebond |
+| Déplacer ce qui est dessiné | `mark` avant le dessin, puis `place(ctx, calque, repère, come.slide(..))` ou `come.zoom(..)` | Les clics sont déjà à la place finale : dessiner le rectangle à sa place, jamais décalé |
+| Bouton tenu | `squash(ctx, id, tenu, survol)` | Déjà dans `kit::Button` et footer.rs |
+| Nombre qui compte | `count(ctx, id)`, de 0 à 1 | Une seule fois par `id`. Pas pour une valeur que le joueur change |
+| Aller et retour | `toggle`, `animate` | `pace` pour une durée calculée ailleurs |
+
+- `left` passe sous zéro en Vivant, à cause du rebond. Prendre `left.max(0.)` quand un panneau collé au bord laisserait un vide.
+- Comparer les quatre niveaux sur des captures prises **pendant** l’arrivée : une fois finis, ils se ressemblent tous. `--self-test-play` donne `come-light`, `come-normal` et `come-lively` pour cela.
+
+## Nombre qu’on tape sur place
+
+`Typed` se pose sur un nombre déjà dessiné. Lui donner le rectangle du texte, `usual` pour le clic droit, `max` et `decimals`. Il rend la nouvelle valeur, l’écran la demande et ne l’applique pas lui-même.
+
+Pour des valeurs liées entre elles, suivre `Simulation` : `set` garde ce qui vient d’être tapé et ajuste le reste. Une règle nouvelle va là, avec un test sur toutes les valeurs (`a_typed_value_stays_and_the_play_is_possible`), jamais dans l’écran. Une valeur qui demande un calcul, comme les pp, reçoit le calcul en paramètre (`aim_pp`) : contracts ne connaît pas le calculateur.
+
+## Skin : échange et chiffres
+
+- `install_visuals` remplace tout. Pendant une partie, prendre `change_visuals`, qui garde le fond et ce que la partie sait déjà (`extras`, `player`).
+- Ordre d’un échange : lire images et sons sur un fil à part, appeler `warm` à chaque image jusqu’à ce qu’il rende vrai, puis tout changer en une fois. `Audio::set_effects` change les sons sans toucher à la musique.
+- Un compteur de plus dans `NumberSlot` prend des places après les autres. Ne pas déplacer celles des cercles.
+- Placer un élément d’un skin d’après le code d’osu!lazer, échelles comprises : un fond de touches sans son étirement de 1,05 se décale un peu plus à chaque touche. Vérifier avec plusieurs vrais skins, Argon ne montre pas ces erreurs.
+
+## Raccourci de plus
+
+1. Une ligne dans `commands!` de [shortcuts.rs](../../../../crates/client/src/settings/shortcuts.rs) : portée (somme des écrans, voir le commentaire au-dessus), touche, modificateurs (1 Ctrl, 2 Maj, 4 Alt).
+2. L’ajouter à la liste de `default_for` : un profil existant garde ainsi une touche qu’il utilise déjà.
+3. Son nom, `keys.<Commande>`, dans les onze langues.
+4. Ne pas le lire quand les réglages attendent une touche (`Client::keys_open`).
+
+Dans un test, envoyer aussi le relâchement de la touche. Sinon le deuxième appui compte comme une répétition.
 
 ## Tester et capturer
 

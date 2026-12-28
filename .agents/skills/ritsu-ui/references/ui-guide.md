@@ -18,7 +18,7 @@ Use for any 4.0 screen that is a hub, and for slanted rows, cards under them and
 - **Cards say what comes next.** Under the buttons: **Continue** (the last play, with its difficulty, mods and how it ended, even failed or left) and **Play queue**. A card with nothing to say is not shown. Without beatmaps, they give way to **Get beatmaps** and **Link an osu!lazer folder**.
 - **A click does the obvious thing, a right click offers the others.** Continue plays again; its menu shows the map in Song Select or adds it to the queue. A destructive entry comes last, in red, below a line.
 - **Keys live in tooltips**, as name and key, and follow the player's own shortcuts. No row of keys on the screen. One tip appears at the bottom each time the menu returns.
-- **The music moves the screen.** Bars around the logo, flashes on the sides on the beat, stars in choruses, the hovered icon dancing. **Reduce animations** removes all of it.
+- **The music moves the screen.** Bars around the logo, flashes on the sides on the beat, stars in choruses, the hovered icon dancing. **None** in the interface animations removes all of it.
 - **Leaving is quick but never by accident.** The exit button, or Escape held on the logo alone, closes with a fade. A short Escape and the exit key ask first. The hold time is a setting (0 to 500 ms, 0 always asks). A running download always asks, and is named in the question.
 - **Narrow windows tighten, never cut.** Buttons get closer, their names wrap, and what does not fit in a card is counted ("+2").
 
@@ -79,7 +79,7 @@ Use for anything shown before, during or after a play. Built in the Rust client:
 
 - **Quick settings hold what is adjusted between two plays**: dim, blur, offset, volumes. No skin choice there: Nathan finds it irrelevant. It stays in Settings.
 - **The cursor of the skin is always on screen when the player has to aim**, above everything, including on the target that resumes a play.
-- **The in-game leaderboard is Compact, Full or Hidden.** Compact folds while playing and opens in breaks. Tab hides it and brings back the mode it had. Its look is not approved: Nathan is not fond of it and wants it redone later.
+- **The in-game leaderboard is Compact, Full or Hidden.** Compact folds while playing and opens in breaks. Tab hides it and brings back the mode it had. Its rows are in "Approved: scores and simulation". Its look is not approved: Nathan is not fond of it and wants it redone later.
 - **The failed menu comes after one second**, not the 2.5 of osu!. Do not make the player wait for an animation.
 - **What lowers a displayed value is an option, off by default**, such as the pp cost of pauses. The profile keeps full pp.
 - **Results compare first**: with the best score or the last try, then what was missing for the next rank. A click on a mistake shows it in the replay.
@@ -159,11 +159,51 @@ Use for texts, menus that order a list, and windows over a screen. Built in `cra
 - **Every screen has the same Edit**, the main menu included.
 - **In the top bar**, downloads are on the left of the song, and lines separate the two workshops from their neighbours.
 
+## Approved: scores and simulation (Nathan, 2026-12-28)
+
+Use where a score is shown, opened or made up. Built in `results/simulate.rs`, `results/modern.rs`, `faces.rs` and `gameplay/extras.rs` in `crates/client/src`.
+
+- **A click on a score opens its results screen, a right click opens the compact preview.** A score without a replay still opens the preview.
+- **The simulation is the results screen itself**, in the look of the player, never a form or sliders under it. The mods are changed there too.
+- **A number is changed where it is read.** Click it and type. A thin line under it says so. A right click brings back the usual value.
+- **What the player types stays, the rest makes room**, so the play is always possible: a combo cut in two adds a miss.
+- **A result can be typed too.** Typed pp find the nearest play that exists and show its real pp: 400 may become 401. Above the maximum, it is the perfect play.
+- **An estimated total is called an estimate**, and a value that a made-up play cannot have, such as the unstable rate, stays a dash.
+- **A player is a picture**, the one of the profile, in the lists of scores and during a play. Without a picture, the first letter on a colour.
+- **The row of the player has the size of the others and folds with them**: rank and picture. Only its colour tells it apart. Open, it shows the score in place of the name, never "You".
+
+## Approved: interface animations (Nathan, 2026-12-28)
+
+Use for anything that appears, opens or is pressed. Built in `crates/framework/src/ui/motion.rs`. The choice is in Settings, Appearance, and in the setup wizard.
+
+- **Four levels that are plainly different**: None is still, Light only fades, Normal (the default) follows osu!lazer, Lively goes further and bounces. When two levels look alike, the setting is useless.
+- **Durations come from osu!lazer**, not from taste.
+- **Light never moves anything**, the logo and the top bar included.
+- **A movement never delays the player.** What appears can be clicked at once, where it will end.
+- **The play is not concerned.** Its effects have their own settings.
+
+## Approved: during a play (Nathan, 2026-12-28)
+
+Use for the objects, the keys and the skin. Built in `gameplay/` and `skin.rs` in `crates/client/src`, and `skin_switch.rs` in `crates/desktop/src`.
+
+- **Circle when hit is one list of three**: Classic (the default), Burst and Instant. The key overlay is another subject, with its own setting.
+- **The key overlay counts every press** and always shows in replays.
+- **An element drawn by a skin takes everything from the skin**: images, digits and text colour. Where the skin says nothing, do as osu!lazer.
+- **The skin changes from the keyboard, even during a play**, with the keys of osu!lazer: Ctrl+Shift+E, R and T for previous, random and next. The play does not stop.
+
+## Approved: settings of this round (Nathan, 2026-12-28)
+
+- **A screen has one icon everywhere**: the two workshops have in Settings the icons of the top bar.
+- **Several beatmap folders, one list.** Each is only read. A difficulty found twice is shown once, from the first folder.
+- **An online page opens from the right-click menu**, in the browser, never from a plain click.
+
 # From the C# client
 
 Approved in the C# client, whose classes and `client/` paths are in the neighbouring `ritsu` repository. Keep the decisions, and draw them with the components of this repository. A 4.0 section above wins when both cover the same screen.
 
 ## Approved: score simulation (`/visualize`, Song Select footer, F4)
+
+In this client, "Approved: scores and simulation" above wins: the numbers of the results are typed over.
 
 Validated by Nathan in game. Reference implementation: `client/osu.Game/Commands/RitsuSimulationScreen.cs`. When a new tool shows score-like data, start from this screen rather than from a vertical form.
 

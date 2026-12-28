@@ -46,6 +46,12 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Clic, survol, anneau de focus, Échap | [press](../../../crates/framework/src/ui/press.rs) | [kit](../../../crates/framework/src/ui/kit/button.rs) |
 | Set, difficulté et groupe, en Slanted ou Classic | [map_panel](../../../crates/client/src/map_panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Animation qui reprend en cours de route | [motion](../../../crates/framework/src/ui/motion.rs) | [Menu](../../../crates/client/src/menu.rs) |
+| Arrivée d’un écran, d’une fenêtre ou d’une ligne, bouton qui s’enfonce, nombre qui compte | [motion](../../../crates/framework/src/ui/motion.rs) : `come`, `pop`, `squash`, `count` | [Bilan](../../../crates/client/src/skill_card.rs), [boutons du bas](../../../crates/client/src/footer.rs) |
+| Nombre déjà dessiné qu’un clic permet de taper | [kit::Typed](../../../crates/framework/src/ui/kit/number.rs) | [Résultats](../../../crates/client/src/results/modern.rs) |
+| Partie inventée dont les valeurs restent possibles | [simulation](../../../crates/contracts/src/simulation.rs) | [Écran](../../../crates/client/src/results/simulate.rs), [desktop](../../../crates/desktop/src/analysis.rs) |
+| Photo d’un profil, ou sa première lettre | [faces](../../../crates/client/src/faces.rs) | [Classement en jeu](../../../crates/client/src/gameplay/extras.rs) |
+| Chiffres dessinés par un skin | `cached_number`, `NumberSlot` dans [skin.rs](../../../crates/client/src/skin.rs) | [HUD des skins](../../../crates/client/src/gameplay/hud/legacy.rs) |
+| Changer de skin sans arrêter la partie | [skin_switch](../../../crates/desktop/src/skin_switch.rs) | `Client::change_visuals` dans [lib.rs](../../../crates/client/src/lib.rs) |
 | Mêmes besoins dans les écrans d’avant 4.0 | [controls](../../../crates/framework/src/ui/controls.rs) et [paint](../../../crates/framework/src/ui/paint.rs) | [Skin Workshop](../../../crates/client/src/workshop/gallery.rs), [résultats](../../../crates/client/src/results.rs) |
 | Fond, texture ou arbre de drawables | [scene](../../../crates/framework/src/scene.rs), adaptateur scene_egui | [Scène du client](../../../crates/client/src/scene.rs) |
 | Liste de maps, sélection, regroupement | [Carousel](../../../crates/client/src/carousel.rs), puis [paint](../../../crates/client/src/carousel/paint.rs) | presentation/lazer.rs et presentation/stable.rs dans crates/client/src |
@@ -75,7 +81,7 @@ Règles communes aux contrôles de `kit` :
 - Un nombre se tape en cliquant dessus, ou avec Entrée sur son curseur. Entrée, Tab, haut, bas et un clic ailleurs valident. Échap annule.
 - L’anneau lilas n’apparaît qu’au clavier. Après un clic, Entrée et Espace reviennent à l’écran.
 - Appeler `escape(ctx, id)` à chaque image pour tout ce qui est ouvert, écran compris. Une pression ferme seulement l’élément ouvert en dernier. Ne pas lire Échap directement dans un nouvel écran.
-- Animer avec `motion::animate` ou `motion::toggle`, qui suivent « Reduce animations ». Pour une animation calculée avec l’heure, tester `motion::reduced`.
+- Animer avec les fonctions de `motion`, qui suivent les quatre niveaux d’animation. Pour un déplacement calculé à la main, tester `motion::moves` (faux en Léger et Aucune). Pour une animation calculée avec l’heure, tester `motion::reduced`. Voir « Animer » dans [ecran-4.0.md](references/ecran-4.0.md).
 - Dans une liste, passer `Sense::CLICK` à `press_with` : les lignes ne deviennent pas des arrêts de Tab.
 - Ne pas appeler le contexte egui dans une fermeture `memory_mut`, `data_mut` ou `input_mut` : l’application se bloque. Avant de modifier une valeur par défaut, vérifier ses autres appels. Un habillage spécifique à Stable reste dans sa présentation.
 

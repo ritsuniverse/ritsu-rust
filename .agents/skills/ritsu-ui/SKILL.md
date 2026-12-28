@@ -8,7 +8,9 @@ description: Design and implement Ritsu desktop screens, overlays and controls o
 - Preserve keyboard focus, Escape behavior and existing command entry points. Verify narrow windows and loading, error and empty states.
 - Review the result in game where possible. Treat new visual conventions as proposals until Nathan validates them. After his validation, add the reusable decision and its example to the guide.
 - Approved reference for settings: see "Approved: settings" in the guide. Reuse its heading levels, danger zones, dependent settings and system file windows.
-- Approved reference: the score simulation screen (see "Approved: score simulation" in the guide). Reuse its Modern V2 structure, parallelogram inputs, footer modules and shortcut rules before inventing a new layout.
+- Approved reference for scores and for numbers that can be changed: the results and their simulation (see "Approved: scores and simulation" in the guide). Reuse the screen that already shows the numbers, typed over in place, instead of a form.
+- Approved reference for what moves: see "Approved: interface animations" in the guide. Every new screen follows its four levels.
+- Approved reference for the objects, the keys and the skin during a play: see "Approved: during a play" in the guide.
 - Approved reference for lists of difficulties: the play queue and Manage collections (see "Approved: list panels" in the guide). Reuse their colours, row layout, text actions, double-click rename, drag and drop and right-click menus.
 - Approved reference for editors of gameplay visuals: the Skin Workshop (see "Approved: Skin Workshop" in the guide). Reuse its three columns, the enlarged element view above the settings and its footer actions. In this client, "Approved: 4.0 workshops" in the guide wins.
 - Approved reference for a hub screen: the main menu (see "Approved: 4.0 main menu" in the guide). Reuse its states, slanted buttons, cards with right-click menus, keys in tooltips and exit question. The code recipe is in the [ritsu-framework](../ritsu-framework/SKILL.md) skill.
