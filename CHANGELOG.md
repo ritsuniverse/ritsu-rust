@@ -4,6 +4,12 @@ Notable changes to the Rust client of Ritsu. Dates use the ISO calendar. What co
 
 Versions before 0.5.0 were not published. They follow the steps of the new interface.
 
+## Unreleased
+
+### Fixed
+
+- **Song Select** no longer sorts the list again, nor works out all the stars and pp again, when you click a beatmap or scroll in a linked osu!lazer library.
+
 ## [0.5.1] - 2026-12-28
 
 ### Added

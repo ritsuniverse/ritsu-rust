@@ -147,6 +147,10 @@ impl Browser {
         Ok(lo)
     }
 }
+/// Sets read on each side of the middle of a page.
+const AROUND: usize = 32;
+/// As far as the selection moves without another page, with six sets to spare.
+const NEAR: usize = AROUND - 6;
 pub(crate) struct Pager {
     browser: Browser,
     files: PathBuf,
@@ -380,6 +384,14 @@ impl Pager {
             self.plan(lib, &req)?;
         }
         let focus = self.select_rank(*selected, &req)?;
+        // Its neighbours are there too: the page and what comes from it stay.
+        if !changed && jump.is_none() && focus.is_some_and(|f| f.abs_diff(self.center) <= NEAR) {
+            self.selected = *selected;
+            if offset.abs_diff(self.center) < 12 {
+                return Ok(());
+            }
+        }
+        let moved = *selected != self.selected;
         let center = jump
             .or_else(|| {
                 if changed || moved {
@@ -394,7 +406,7 @@ impl Pager {
             return Ok(());
         }
         let mut positions: BTreeSet<_> =
-            (center.saturating_sub(32)..(center + 33).min(self.total)).collect();
+            (center.saturating_sub(AROUND)..(center + AROUND + 1).min(self.total)).collect();
         if let Some(f) = focus {
             positions.extend(f.saturating_sub(6)..(f + 7).min(self.total));
         }
@@ -601,6 +613,34 @@ mod tests {
         let files = dir.join("files");
         super::super::super::load(dir, &files, &data, 0, "Test".into(), false)
             .map_err(io::Error::other)
+    }
+    #[test]
+    fn a_click_on_a_map_that_is_there_leaves_the_list_alone() -> io::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let mut lib = fixture(temp.path())?;
+        let mut selected = 0;
+        let mut client = ritsu_client::Client::default();
+        client.reveal_map();
+        lib.page_update(&mut selected, &mut client)?;
+        let row = |lib: &Library, title: &str| {
+            let found = lib.maps.iter().position(|m| m.title == title);
+            found.unwrap_or_else(|| panic!("{title}"))
+        };
+        let (before, files) = (lib.page_revision(1), lib.files.clone());
+        for title in ["Track 0003", "Track 0020", "Track 0011"] {
+            selected = row(&lib, title);
+            lib.page_update(&mut selected, &mut client)?;
+            assert_eq!(lib.maps[selected].title, title);
+            assert_eq!(lib.page_revision(1), before, "{title}");
+            assert_eq!(lib.files, files);
+        }
+        // Near the edge, the next ones are read.
+        selected = row(&lib, "Track 0030");
+        lib.page_update(&mut selected, &mut client)?;
+        assert_ne!(lib.page_revision(1), before);
+        assert_eq!(lib.maps[selected].title, "Track 0030");
+        row(&lib, "Track 0050");
+        Ok(())
     }
     #[test]
     fn reference_lookup_reopens_collection_and_local_import_stays_searchable() -> io::Result<()> {

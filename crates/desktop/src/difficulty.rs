@@ -389,7 +389,8 @@ pub(super) struct Ratings {
     /// Only what was worked out before is shown for the chosen mods.
     known: bool,
     refresh: bool,
-    coverage: Vec<u8>,
+    /// Mods worked out for each difficulty.
+    coverage: HashMap<String, u8>,
     completed: usize,
     failures: usize,
     grid: usize,
@@ -440,7 +441,7 @@ impl Ratings {
             PrecalcAction::Start => {
                 self.manual = true;
                 self.paused = false;
-                self.coverage.fill(0);
+                self.coverage.clear();
                 self.completed = 0;
             }
             PrecalcAction::Pause => self.paused = true,
@@ -448,7 +449,7 @@ impl Ratings {
             PrecalcAction::Clear => {
                 self.manual = false;
                 self.paused = true;
-                self.coverage.fill(0);
+                self.coverage.clear();
                 self.completed = 0;
                 self.cache.clear();
                 self.recent.clear();
@@ -514,11 +515,12 @@ impl Ratings {
             if self
                 .current
                 .as_ref()
-                .is_none_or(|(old, _)| *old != revision)
+                // The high half only tells the pages of one library apart.
+                .is_none_or(|(old, _)| *old as u32 != revision as u32)
             {
                 self.cache.clear();
                 self.recent.clear();
-                self.coverage = vec![0; lib.maps.len()];
+                self.coverage.clear();
             }
             self.suspend();
             self.refresh = false;
@@ -546,16 +548,26 @@ impl Ratings {
                     self.cache.remove(&old);
                 }
             }
+            let same_rows = self
+                .current
+                .as_ref()
+                .is_some_and(|(old, _)| *old == revision);
             self.current = Some((revision, mods.clone()));
             let cached = self.cache.entry(mods.clone()).or_default();
             let mut submitted = Vec::with_capacity(lib.maps.len());
             for index in 0..lib.maps.len() {
-                let rating = cached.get(key(lib, index)).copied();
+                let key = key(lib, index);
+                let rating = cached.get(key).copied();
+                let covered = self.grid <= 1
+                    || self
+                        .coverage
+                        .get(key)
+                        .is_some_and(|n| *n >= self.grid as u8);
+                // A row that has just been read lacks its scores and its tags.
+                let read = same_rows || lib.maps[index].difficulty.is_some();
                 changed |= lib.maps[index].difficulty != rating;
                 lib.maps[index].difficulty = rating;
-                submitted.push(
-                    rating.is_some() && (self.grid <= 1 || self.coverage[index] >= self.grid as u8),
-                );
+                submitted.push(rating.is_some() && read && covered);
             }
             if !self.paused {
                 self.completed = submitted.iter().filter(|v| **v).count();
@@ -603,7 +615,9 @@ impl Ratings {
                     let Some(value) = read.rating else {
                         continue;
                     };
-                    self.coverage[index] = self.coverage[index].max(self.grid as u8);
+                    let covered = self.coverage.entry(key(lib, index).to_owned());
+                    let covered = covered.or_default();
+                    *covered = (*covered).max(self.grid as u8);
                     self.cache
                         .get_mut(mods)
                         .expect("current ratings")
@@ -730,6 +744,37 @@ mod tests {
     }
 
     #[test]
+    fn another_page_of_the_same_library_keeps_what_was_worked_out() {
+        const PAGE: u64 = 1 << 32;
+        let dir = tempfile::tempdir().unwrap();
+        let mut lib = Library::new(dir.path().into());
+        lib.scan(&crate::library::demo(dir.path()).unwrap())
+            .unwrap();
+        let mut ratings = Ratings::default();
+        ratings.configure(PrecalcMode::Auto, 1);
+        let start = Instant::now();
+        while ratings.tick(&mut lib, 7, 0, 0) || !ratings.settled() {
+            assert!(start.elapsed() < Duration::from_secs(5));
+            thread::sleep(Duration::from_millis(1));
+        }
+        // The rows change places, as in a page that moves.
+        lib.maps.swap(0, 2);
+        lib.files.swap(0, 2);
+        lib.ids.swap(0, 2);
+        lib.covers.swap(0, 2);
+        assert!(!ratings.tick(&mut lib, 7 + PAGE, 0, 0));
+        assert!(ratings.settled(), "nothing is worked out again");
+        // One that comes back is shown at once, and its scores are read again.
+        let known = lib.maps[1].difficulty.take();
+        assert!(ratings.tick(&mut lib, 7 + 2 * PAGE, 0, 0));
+        assert_eq!(lib.maps[1].difficulty, known);
+        assert!(!ratings.settled());
+        // Another library starts again.
+        ratings.tick(&mut lib, 8, 0, 0);
+        assert!(!ratings.settled());
+    }
+
+    #[test]
     fn precalc_controls_resume_cancel_and_reset_only_the_cache() {
         let dir = tempfile::tempdir().unwrap();
         let mut lib = Library::new(dir.path().into());
@@ -749,7 +794,7 @@ mod tests {
             }
         };
         settle(&mut ratings, &mut lib);
-        assert!(ratings.coverage.iter().all(|n| *n == 1));
+        assert!(ratings.coverage.values().all(|n| *n == 1));
         ratings.action(PrecalcAction::Start, dir.path()).unwrap();
         ratings.tick(&mut lib, 0, 0, 0);
         assert!(ratings.status(3, false).running);
@@ -761,7 +806,7 @@ mod tests {
         ratings.action(PrecalcAction::Resume, dir.path()).unwrap();
         settle(&mut ratings, &mut lib);
         assert_eq!(ratings.status(3, false).done, 3);
-        assert_eq!(ratings.coverage, vec![36; 3]);
+        assert!(ratings.coverage.len() == 3 && ratings.coverage.values().all(|n| *n == 36));
         let db = ratings.disk.clone().unwrap();
         let unrelated = db.root.join("keep.txt");
         std::fs::write(&unrelated, b"keep").unwrap();
@@ -773,7 +818,7 @@ mod tests {
         ratings.action(PrecalcAction::Resume, dir.path()).unwrap();
         ratings.configure(PrecalcMode::Auto, 1);
         settle(&mut ratings, &mut lib);
-        assert_eq!(ratings.coverage, vec![8; 3]);
+        assert!(ratings.coverage.len() == 3 && ratings.coverage.values().all(|n| *n == 8));
     }
 
     #[test]
