@@ -4,14 +4,14 @@ Notable changes to the Rust client of Ritsu. Dates use the ISO calendar. What co
 
 Versions before 0.5.0 were not published. They follow the steps of the new interface.
 
-## Unreleased
+## [0.5.1] - 2026-12-28
 
 ### Added
 
 - **Several beatmap folders.** Add osu!lazer, Torii, osu!stable or plain beatmap folders in **Settings → Library** or in the setup wizard. Ritsu only reads them. A difficulty found in several folders is listed once, from the first of them.
 - **Interface animations.** Screens, windows, menus and lists now move when they appear. **Normal** follows the movements of osu!lazer, **Light** only fades, **Lively** goes further with bounces and **None** keeps everything still. Choose one in **Settings → Appearance** or in the setup wizard. This replaces Reduce animations.
 - **View on osu!** in the right-click menu of a difficulty opens its page in your browser. **Look for similar · BoBERT** is back in the same menu.
-- **Change skins from the keyboard**, even during a play: Ctrl+Shift+E for the previous one, Ctrl+Shift+R for a random one, Ctrl+Shift+T for the next one, as in osu!lazer. The keys can be changed in Settings.
+- **Change skins from the keyboard**, even during a play: Ctrl+Shift+E for the previous one, Ctrl+Shift+R for a random one, Ctrl+Shift+T for the next one, as in osu!lazer. The keys can be changed in Settings. During a play, this works in osu! only.
 - **Profile pictures** show in the scores of Song Select and in the leaderboard during a play. Your own row there shows your score instead of "You", and folds like the others.
 - **Circles** shake when you press too early, flash with the beat in kiai sections and stay slightly grey until they can be hit, as in osu!lazer.
 
@@ -31,6 +31,11 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 - **Slider heads** stay visible until they are hit or missed. The approach circle goes away as soon as you hit the head early.
 - **Results and pause** play their opening animations, which were never shown. Replays opened from a score also get their analysis and their pp.
 - **Judgement images** of skins follow the circle size and keep their full duration. Skins can use their own hit lighting image.
+
+### Known limitations
+
+- The skins of a beatmap folder added from osu!lazer are not listed.
+- Only osu! has the simulation on the results screen. The other modes keep their command.
 
 ## [0.5.0] - 2026-12-28
 

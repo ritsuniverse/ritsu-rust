@@ -2,9 +2,9 @@
 
 > Auteur : codex · 2026-12-20
 
-## After 0.5.0 · First player feedback (local, not published)
+## 0.5.1 · First player feedback (local, not published)
 
-Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan has not tried it yet.
+Built on `claude/0.5.1-ressenti`. Checked with the automatic tests and captures at 1920 × 1080. Nathan tried it and approved it on 2026-12-28.
 
 - **Circles and sliders** follow the timings read in the osu!lazer sources. Known differences: hit lighting is off by default here and on there, and the ticks and reverse arrows of Argon are approximated. The note lock that ignores stacked circles is not reproduced for the shake.
 - **Simulation** is the results screen of the chosen look, where the numbers are typed over. There are no separate controls. A typed value stays and the others make room for it: a combo always agrees with the misses that cut it. Typed pp are searched with the same calculator, first with hits at 100 and 50 alone, then with all the errors. The screen shows the pp of the play that was found, which can differ slightly from what was typed. The PP come from the same calculator as the scores. The total score is estimated: the combo outside the best run is shared equally between the misses. Only osu! has this screen. The other modes keep their command.

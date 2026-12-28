@@ -43,7 +43,7 @@ Le compte Windows conserve une clé RSA de test dans CNG. Les paquets de test pe
 ./Publish-Release.ps1
 ```
 
-Pour la 0.5.0 Windows x64 uniquement, utiliser `./Build-Release.ps1 -Platforms win-x64 -WithoutAuthenticode` à la place de la première commande. Windows peut afficher un éditeur inconnu. La signature RSA du catalogue reste obligatoire.
+Sans certificat Authenticode, comme pour la 0.5.0 et la 0.5.1 Windows x64, utiliser `./Build-Release.ps1 -Platforms win-x64 -WithoutAuthenticode` à la place de la première commande. Windows peut afficher un éditeur inconnu. La signature RSA du catalogue reste obligatoire.
 
 Pour ajouter des plateformes, terminer toutes les compilations avant de signer. Les canaux prévus sont win-x64, win-arm64, linux-x64, linux-arm64, osx-x64 et osx-arm64. Utiliser une machine et des dépendances adaptées à chaque cible. Sur Mac, lancer par exemple `./Build-Release.ps1 -Platforms osx-arm64` avec la même version et la même clé publique. Rapatrier le dossier complet de chaque canal sous `artifacts/release-X.Y.Z/`, y compris build.json. La signature Apple et la notarisation restent à intégrer et à vérifier avant toute distribution macOS. ARM et macOS restent à valider.
 

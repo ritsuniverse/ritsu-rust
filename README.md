@@ -1,6 +1,6 @@
 # Ritsu Rust
 
-Version 0.5.0 pour Windows x64. Utilise l’installateur pour les mises à jour automatiques ou le ZIP pour une installation portable. Windows peut indiquer un éditeur inconnu. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+Version 0.5.1 pour Windows x64. Utilise l’installateur pour les mises à jour automatiques ou le ZIP pour une installation portable. Windows peut indiquer un éditeur inconnu. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
 
 Client desktop hors ligne, Windows x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
