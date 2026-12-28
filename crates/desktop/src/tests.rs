@@ -203,6 +203,8 @@ fn setup_from_general_returns_to_appearance_and_preserves_selection() {
         }
     };
     click(&mut app, "Run the setup wizard");
+    // Language, beatmaps, the other clients, then the look.
+    click(&mut app, "Continue");
     click(&mut app, "Continue");
     click(&mut app, "Continue");
     click(&mut app, "Continue");
