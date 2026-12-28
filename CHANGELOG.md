@@ -9,6 +9,7 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 ### Fixed
 
 - **Mouse and tablet**: with "Keep the cursor in the window" on "In game" or "Always", the cursor no longer stays stuck in the middle of the screen during a play on Windows. "In game" could come from the import of another client.
+- **Song Select**: the scroll bar of the list no longer goes behind the logo and the footer. It takes the longest free place, also when the logo was moved.
 - **Spinners** follow the speed of the play as in osu!lazer. With Double Time, they asked for one and a half times too much turning. With Half Time, they asked for too little. A replay with a spinner and one of these mods can give another score when it is watched again.
 - **Classic**: pressing a note far too early, between the end of its window and 400 ms, misses it as in osu!lazer. The press used to do nothing. A replay that has one can give another result when it is watched again.
 - **Downloads** try again by themselves, up to three times, when Torii is not ready or has a passing error. Torii can also send to another site while it has no copy of a beatmap: Ritsu does not follow it and no longer shows "HTTP 302".

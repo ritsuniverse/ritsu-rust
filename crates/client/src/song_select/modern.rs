@@ -318,7 +318,11 @@ impl Client {
         self.song.last = Some(view.selected);
         self.song.empty = self.search_index.matches.is_empty();
         arrange::part(ui, settings, Slot::List, |ui| {
-            self.modern_list(ui, view, action, area(Slot::List), reveal, keys);
+            let list = area(Slot::List);
+            let wide = carousel::bar_width(false, u(Slot::List));
+            let over = [Slot::Footer, Slot::Play].into_iter();
+            let bar = geometry::bar_room(list, wide, over.filter(|s| visible(*s)).map(area));
+            self.modern_list(ui, view, action, list, bar, reveal, keys);
         });
 
         if view.maps.is_empty() || view.lazer_busy || self.song.empty {
@@ -385,6 +389,7 @@ impl Client {
         view: &View<'_>,
         action: &mut Action,
         area: Rect,
+        bar: egui::Rangef,
         reveal: bool,
         keys: bool,
     ) {
@@ -415,6 +420,7 @@ impl Client {
                 grades: &self.about.grades,
                 mode: self.mode.ruleset,
                 u: geometry::unit(ui.max_rect()) * placement.scale,
+                bar,
             },
         );
     }

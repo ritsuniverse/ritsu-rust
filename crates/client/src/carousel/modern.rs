@@ -18,6 +18,8 @@ pub(crate) struct Extras<'a> {
     pub grades: &'a crate::shelf::Best,
     pub mode: Ruleset,
     pub u: f32,
+    /// Where the scroll bar goes: nothing may cover it.
+    pub bar: egui::Rangef,
 }
 
 /// What to do about a right click.

@@ -1,4 +1,4 @@
-use egui::{Align2, Rect, pos2, vec2};
+use egui::{Align2, Rangef, Rect, pos2, vec2};
 use ritsu_contracts::interface::{InterfaceSettings, Placement, Preset, Slot};
 
 // Shared by the composite selection-mode image and its three buttons.
@@ -146,6 +146,23 @@ fn modern(screen: Rect, top_height: f32, heights: Heights) -> [Rect; 8] {
     let mods = module(screen, 0);
     let play = Rect::from_min_size(screen.max - vec2(25., 23.) * u, vec2(31., 31.) * u);
     [search, list, info, ranking, mods, footer, back, play]
+}
+
+/// Room for the scroll bar of the list: the longest piece of its right side
+/// that no part covers, wherever the player put them. `wide` is the bar's.
+pub(super) fn bar_room(list: Rect, wide: f32, over: impl IntoIterator<Item = Rect>) -> Rangef {
+    let side = list.with_min_x(list.right() - wide);
+    over.into_iter()
+        .filter(|part| part.left() < side.right() && part.right() > side.left())
+        .fold(list.y_range(), |room, part| {
+            let above = Rangef::new(room.min, room.max.min(part.top()));
+            let below = Rangef::new(room.min.max(part.bottom()), room.max);
+            if above.span() >= below.span() {
+                above
+            } else {
+                below
+            }
+        })
 }
 
 /// Buttons on the right of Back, up to the logo.
@@ -393,6 +410,37 @@ mod tests {
             }
             let last = crate::footer::place(screen, u, 7, 8);
             assert!(last.right() <= screen.right());
+        }
+    }
+
+    #[test]
+    fn nothing_covers_the_scroll_bar_wherever_the_logo_is() {
+        for name in ["Ritsu", "Stable"] {
+            let mut settings = InterfaceSettings::default();
+            settings.select(name);
+            for size in [vec2(1920., 1080.), vec2(1280., 960.), vec2(800., 1200.)] {
+                let screen = Rect::from_min_size(pos2(0., 0.), size);
+                let areas = frames(screen, 40., &settings, info(28.));
+                let [list, footer, play] = [1, 5, 7].map(|i| areas[i].1);
+                let room = bar_room(list, 0.025 * list.width(), [footer, play]);
+                assert_eq!(room.min, list.top());
+                assert_eq!(room.max, play.top().min(footer.top()).min(list.bottom()));
+                assert_eq!(bar_room(list, 0.025 * list.width(), []), list.y_range());
+                for step in 0..=20 {
+                    let y = screen.top() + size.y * step as f32 / 20.;
+                    let play = Rect::from_center_size(pos2(play.center().x, y), play.size());
+                    let room = bar_room(list, 0.025 * list.width(), [footer, play]);
+                    assert!(room.max <= play.top() || room.min >= play.bottom());
+                    assert!(room.max <= footer.top());
+                    assert!(room.span() > list.height() * 0.2, "{name} {size} {step}");
+                }
+                // Away from the bar, the logo takes nothing.
+                let aside = play.translate(vec2(-play.width() * 2., 0.));
+                assert_eq!(
+                    bar_room(list, 0.025 * list.width(), [aside]),
+                    list.y_range()
+                );
+            }
         }
     }
 

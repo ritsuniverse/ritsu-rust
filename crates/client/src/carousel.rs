@@ -349,6 +349,11 @@ pub(crate) struct Carousel {
     moved: bool,
 }
 
+/// The scroll bar under the pointer, at its widest.
+pub(crate) fn bar_width(stable: bool, scale: f32) -> f32 {
+    scale * if stable { 16. } else { 1.2 }
+}
+
 impl Carousel {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn show(
@@ -627,10 +632,11 @@ impl Carousel {
         scroll_style.dormant_handle_opacity = 0.85;
         scroll_style.foreground_color = true;
         scroll_style.handle_min_length =
-            (if stable { 52. } else { 5. } * scale).min(bounds.height() * 0.5);
-        let (thin, wide) = if stable { (7., 16.) } else { (0.5, 1.2) };
+            (if stable { 52. } else { 5. } * scale).min(extras.bar.span() * 0.5);
+        let thin = if stable { 7. } else { 0.5 };
         ui.spacing_mut().scroll.floating_width = thin * scale;
-        ui.spacing_mut().scroll.bar_width = wide * scale;
+        ui.spacing_mut().scroll.bar_width = bar_width(stable, scale);
+        let scroll = scroll.scroll_bar_rect(Rect::from_x_y_ranges(bounds.x_range(), extras.bar));
         let hovered_y = self
             .hovered_y
             .take()

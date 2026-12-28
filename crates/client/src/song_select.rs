@@ -298,6 +298,14 @@ impl Client {
                     grades: &Default::default(),
                     mode: self.mode.ruleset,
                     u: 1.,
+                    // The logo is part of some skins, away from the bar.
+                    bar: geometry::bar_room(
+                        list,
+                        carousel::bar_width(true, list.width() / 640.),
+                        (visible(Slot::Play)
+                            && !chrome.as_ref().is_some_and(classic::Chrome::composite))
+                        .then_some(play),
+                    ),
                 },
             );
             if let Some(chrome) = &chrome
