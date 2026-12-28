@@ -24,7 +24,7 @@ pub use extras::Skip;
 pub const FALL: f32 = 1.;
 /// The most the background leaves its place on each side, of the screen.
 const SWAY: f32 = 0.025;
-pub use slider::SliderMetrics;
+pub use slider::{SliderMetrics, SliderReserve};
 
 const WHITE: Color32 = Color32::WHITE;
 pub(crate) const CURSOR: Color32 = Color32::from_rgb(252, 97, 143);
@@ -153,6 +153,12 @@ pub struct GameplayState {
 pub(crate) mod extras;
 mod masks;
 mod visibility;
+
+impl crate::Client {
+    pub fn slider_metrics(&self) -> SliderMetrics {
+        self.game.player.slider_metrics()
+    }
+}
 
 impl GameplayState {
     pub fn slider_metrics(&self) -> SliderMetrics {

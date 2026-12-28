@@ -696,6 +696,27 @@ fn everything_draws_at_every_size_and_changes_nothing() {
         ritsu_lang::with(code, || {
             // The widest window changes the place, not the length of a text.
             let sizes = [vec2(1024., 768.), vec2(420., 720.), vec2(1920., 1080.)];
+#[test]
+fn fps_limit_keeps_custom_values_out_of_the_presets() {
+    let mut p = Player::with(Settings {
+        fps: 165,
+        ..Default::default()
+    });
+    let host = &mut p.panel.host;
+    let (_, _, item) = tree::items().find(|(_, _, i)| i.key == "fps").unwrap();
+    let Kind::List(list) = &item.kind else {
+        panic!()
+    };
+    assert_eq!(item.value(host), "165 FPS");
+    assert_eq!((list.options)(host).len(), 6);
+    assert_eq!((list.at)(host), 6);
+    for (row, fps) in [0, 60, 144, 240, 1000, 2000].into_iter().enumerate() {
+        (list.to)(host, row);
+        assert_eq!(host.now.fps, fps);
+        assert_eq!((list.at)(host), row);
+    }
+}
+
             for size in sizes.into_iter().take(if code == "en" { 3 } else { 2 }) {
                 let mut p = Player::with(open.clone());
                 p.size = size;

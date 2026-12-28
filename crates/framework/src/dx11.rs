@@ -25,6 +25,20 @@ use winit::{
 type Handle = *mut c_void;
 unsafe extern "C" {
     fn r11_create(hwnd: Handle, out: *mut Handle, name: *mut i8) -> i32;
+    fn r11_prepare_strokes(d: Handle, code: *const u8, len: usize) -> i32;
+    fn r11_stroke(
+        d: Handle,
+        id: u64,
+        x: u32,
+        y: u32,
+        w: u32,
+        h: u32,
+        factor: f32,
+        n: u32,
+        segs: *const f32,
+        colors: *const u8,
+        edges: *const f32,
+    ) -> i32;
     fn r11_destroy(d: Handle);
     fn r11_texture(
         d: Handle,
@@ -36,6 +50,7 @@ unsafe extern "C" {
         partial: u32,
         x: u32,
         y: u32,
+        stroke: u32,
     ) -> i32;
     fn r11_free(d: Handle, id: u64);
     fn r11_begin(
@@ -175,9 +190,102 @@ impl Stream {
         Ok(())
     }
 }
+struct Stroke {
+    id: u64,
+    region: [u32; 4],
+    factor: f32,
+    segments: Vec<[f32; 8]>,
+    colors: Box<[egui::Color32; 1025]>,
+}
+thread_local! {
+    static STROKES:std::cell::RefCell<Option<Vec<Stroke>>>=const {std::cell::RefCell::new(None)};
+}
+thread_local! {
+    static NEW_STROKES:std::cell::RefCell<std::collections::HashSet<TextureId>>=Default::default();
+}
+
+pub(crate) fn mark_stroke(id: TextureId) {
+    if STROKES.with(|s| s.borrow().is_some()) {
+        NEW_STROKES.with(|set| set.borrow_mut().insert(id));
+    }
+}
+
+pub(crate) fn queue_stroke(
+    texture: TextureId,
+    [x, y, w, h]: [usize; 4],
+    factor: f32,
+    palette: &[egui::Color32],
+    segments: impl Iterator<Item = (egui::Pos2, egui::Pos2)>,
+) -> bool {
+    if w == 0
+        || h == 0
+        || w > 512
+        || h > 512
+        || x > 1536
+        || y > 1536
+        || !factor.is_finite()
+        || factor <= 0.
+    {
+        return false;
+    }
+    let Ok(colors): Result<&[egui::Color32; 1025], _> = palette.try_into() else {
+        return false;
+    };
+    STROKES.with(|slot| {
+        let mut state = slot.borrow_mut();
+        let Some(queue) = state.as_mut() else {
+            return false;
+        };
+        let mut packed = Vec::new();
+        for (a, b) in segments {
+            if packed.len() == 256 || !a.is_finite() || !b.is_finite() {
+                return false;
+            }
+            let d = b - a;
+            packed.push([
+                a.x,
+                a.y,
+                d.x,
+                d.y,
+                1. / d.length_sq().max(f32::EPSILON),
+                0.,
+                0.,
+                0.,
+            ]);
+        }
+        queue.push(Stroke {
+            id: texture_id(texture),
+            region: [x as u32, y as u32, w as u32, h as u32],
+            factor,
+            segments: packed,
+            colors: Box::new(*colors),
+        });
+        true
+    })
+}
+
+// GPU sqrt may round to the adjacent shade. Cache the first non-negative
+// squared distance mapped to each index by the CPU's exact f32 expression.
+fn stroke_edges(factor: f32) -> [f32; 1025] {
+    std::array::from_fn(|i| {
+        let mut lo = 0u32;
+        let mut hi = f32::INFINITY.to_bits();
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if f32::from_bits(mid).sqrt() * factor >= i as f32 {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        f32::from_bits(lo)
+    })
+}
 struct Device(Handle);
 impl Drop for Device {
     fn drop(&mut self) {
+        NEW_STROKES.with(|s| s.borrow_mut().clear());
+        STROKES.with(|s| *s.borrow_mut() = None);
         unsafe { r11_destroy(self.0) }
     }
 }
@@ -201,6 +309,11 @@ impl Device {
         eprintln!("Renderer {adapter} Dx11");
         let _ = render::ADAPTER.set(adapter);
         let _ = render::ACTIVE.set("Dx11".into());
+        // Optional capability. Missing UAV support leaves CPU rendering enabled.
+        let code: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stroke.cso"));
+        if unsafe { r11_prepare_strokes(d, code.as_ptr(), code.len()) } >= 0 {
+            STROKES.with(|s| *s.borrow_mut() = Some(Vec::new()));
+        }
         Ok((Self(d), hwnd))
     }
     fn paint(
@@ -249,11 +362,47 @@ impl Device {
                     delta.pos.is_some() as u32,
                     x as u32,
                     y as u32,
+                    NEW_STROKES.with(|set| set.borrow_mut().remove(&id)) as u32,
                 )
             })?;
             stats.texture_uploads += 1;
             stats.texture_upload_bytes += 4 * pixels.len() as u64;
         }
+        // Create textures before updating them and finish all patches before drawing.
+        thread_local! { static EDGES:std::cell::RefCell<(f32,[f32;1025])>=const {std::cell::RefCell::new((0.,[0.;1025]))}; }
+        STROKES.with(|state| -> Result<(), String> {
+            let mut slot = state.borrow_mut();
+            let Some(queue) = slot.as_mut() else {
+                return Ok(());
+            };
+            for patch in queue.drain(..) {
+                let [x, y, w, h] = patch.region;
+                EDGES.with(|cache| {
+                    let mut table = cache.borrow_mut();
+                    if table.0 != patch.factor {
+                        *table = (patch.factor, stroke_edges(patch.factor));
+                    }
+                    // Slices are copied synchronously, with at most 256 padded
+                    // segments and exactly 1025 packed colors and thresholds.
+                    check("stroke", unsafe {
+                        r11_stroke(
+                            self.0,
+                            patch.id,
+                            x,
+                            y,
+                            w,
+                            h,
+                            patch.factor,
+                            patch.segments.len() as u32,
+                            patch.segments.as_ptr().cast(),
+                            patch.colors.as_ptr().cast(),
+                            table.1.as_ptr(),
+                        )
+                    })
+                })?;
+            }
+            Ok(())
+        })?;
         stats.texture_ms = tick.elapsed().as_secs_f64() * 1000.;
         let tick = Instant::now();
         let mut ms = -1.;
@@ -332,6 +481,7 @@ struct Host<F> {
     vsync: bool,
     error: Option<String>,
     next: Instant,
+    continuous: bool,
 }
 impl Surface {
     fn redraw<F: FnMut(&Context, &Arc<Mutex<Audio>>)>(
@@ -413,6 +563,24 @@ impl Surface {
         Ok((!close).then_some(viewport.repaint_delay.min(Duration::from_millis(32))))
     }
 }
+impl<F: FnMut(&Context, &Arc<Mutex<Audio>>)> Host<F> {
+    fn draw(&mut self, el: &ActiveEventLoop) {
+        if let Some(s) = &mut self.surface {
+            match s.redraw(&mut self.app, self.vsync) {
+                Ok(Some(delay)) => {
+                    self.next = Instant::now() + delay;
+                    self.continuous = delay.is_zero();
+                }
+                Ok(None) => el.exit(),
+                Err(e) => {
+                    self.error = Some(e);
+                    el.exit();
+                }
+            }
+        }
+    }
+}
+
 impl<F: FnMut(&Context, &Arc<Mutex<Audio>>)> ApplicationHandler for Host<F> {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.surface.is_some() {
@@ -422,6 +590,14 @@ impl<F: FnMut(&Context, &Arc<Mutex<Audio>>)> ApplicationHandler for Host<F> {
         let result = (|| -> Result<Surface, String> {
             let window =
                 egui_winit::create_window(&ctx, el, &self.viewport).map_err(|e| e.to_string())?;
+            // winit sets the small window icon separately from the Windows taskbar icon.
+            if let Some(icon) = &self.viewport.icon {
+                use winit::platform::windows::WindowExtWindows;
+                let large =
+                    winit::window::Icon::from_rgba(icon.rgba.clone(), icon.width, icon.height)
+                        .map_err(|e| e.to_string())?;
+                window.set_taskbar_icon(Some(large));
+            }
             let (device, hwnd) = Device::create(&window)?;
             let state = State::new(
                 ctx.clone(),
@@ -459,14 +635,7 @@ impl<F: FnMut(&Context, &Arc<Mutex<Audio>>)> ApplicationHandler for Host<F> {
         }
         let response = s.state.on_window_event(&s.window, &event);
         if matches!(event, WindowEvent::RedrawRequested) {
-            match s.redraw(&mut self.app, self.vsync) {
-                Ok(Some(delay)) => self.next = Instant::now() + delay,
-                Ok(None) => el.exit(),
-                Err(e) => {
-                    self.error = Some(e);
-                    el.exit();
-                }
-            }
+            self.draw(el);
         } else if response.repaint {
             self.next = Instant::now();
         }
@@ -474,7 +643,16 @@ impl<F: FnMut(&Context, &Arc<Mutex<Audio>>)> ApplicationHandler for Host<F> {
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if let Some(s) = &self.surface {
             if self.next <= Instant::now() {
-                s.window.request_redraw();
+                if el.exiting() {
+                    return;
+                }
+                // During continuous uncapped rendering, draw after draining input
+                // instead of scheduling another WM_PAINT for every frame.
+                if self.continuous && !self.vsync && self.app.pacer.limit.is_none() {
+                    self.draw(el);
+                } else {
+                    s.window.request_redraw();
+                }
                 el.set_control_flow(ControlFlow::Poll);
             } else {
                 el.set_control_flow(ControlFlow::WaitUntil(self.next));
@@ -499,6 +677,7 @@ pub(super) fn run<F: FnMut(&Context, &Arc<Mutex<Audio>>) + 'static>(
         vsync: settings.vsync,
         error: None,
         next: Instant::now(),
+        continuous: false,
     };
     el.run_app(&mut host).map_err(|e| e.to_string())?;
     host.error.map_or(Ok(()), Err)
@@ -506,6 +685,19 @@ pub(super) fn run<F: FnMut(&Context, &Arc<Mutex<Audio>>) + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stroke_thresholds_match_cpu_rounding() {
+        for radius in [8.375, 36.225, 82.5] {
+            let factor = 1024. / radius;
+            for (i, d) in stroke_edges(factor).into_iter().enumerate().skip(1) {
+                assert_eq!((d.sqrt() * factor) as usize, i);
+                assert_eq!(
+                    (f32::from_bits(d.to_bits() - 1).sqrt() * factor) as usize,
+                    i - 1
+                );
+            }
+        }
+    }
     #[test]
     fn scissor_clips_after_dpi_scaling() {
         let r = egui::Rect::from_min_max(egui::pos2(-3., 4.), egui::pos2(105., 20.));

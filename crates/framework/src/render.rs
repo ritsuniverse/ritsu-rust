@@ -214,3 +214,32 @@ mod tests {
         assert_eq!(&f.indices[18..], &[12, 13, 14, 12, 14, 15]);
     }
 }
+
+/// Update a rectangular portion of a managed texture with a round-ended stroke.
+/// Other backends and oversized patches fall back to the caller's CPU rasterizer.
+pub fn stroke_patch(
+    texture: egui::TextureId,
+    region: [usize; 4],
+    factor: f32,
+    palette: &[egui::Color32],
+    segments: impl Iterator<Item = (egui::Pos2, egui::Pos2)>,
+) -> bool {
+    #[cfg(all(windows, target_env = "msvc"))]
+    {
+        crate::dx11::queue_stroke(texture, region, factor, palette, segments)
+    }
+    #[cfg(not(all(windows, target_env = "msvc")))]
+    {
+        let _ = (texture, region, factor, palette, segments);
+        false
+    }
+}
+
+/// Allocate a stroke target before its first draw, so DX11 can write directly
+/// into its own texture. Other renderers use ordinary partial uploads.
+pub fn stroke_texture(ctx: &egui::Context, image: egui::ColorImage) -> egui::TextureHandle {
+    let texture = ctx.load_texture("slider", image, egui::TextureOptions::LINEAR);
+    #[cfg(all(windows, target_env = "msvc"))]
+    crate::dx11::mark_stroke(texture.id());
+    texture
+}

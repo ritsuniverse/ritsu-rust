@@ -33,9 +33,39 @@ float4 ps(V i):SV_TARGET {
 struct Image {
   ComPtr<ID3D11Texture2D> texture;
   ComPtr<ID3D11ShaderResourceView> view;
+  ComPtr<ID3D11UnorderedAccessView> stroke;
   UINT sampler = 0;
 };
 struct Device {
+  ComPtr<ID3D11ComputeShader> cs;
+  ComPtr<ID3D11Buffer> params;
+  HRESULT setup_stroke(const void *code, size_t len) {
+    // Palette and squared-distance edges are packed into 257 float4 slots each.
+    // IEEE mode keeps the centreline projection consistent with the scalar
+    // path.
+    ComPtr<ID3DBlob> blob, error;
+    if (len < 4 || memcmp(code, "DXBC", 4) != 0) {
+      HRESULT hr =
+          D3DCompile(code, len, nullptr, nullptr, nullptr, "main",
+                     "cs_5_0", D3DCOMPILE_IEEE_STRICTNESS, 0, &blob, &error);
+      if (FAILED(hr)) {
+        if (error)
+          fprintf(stderr, "%s", (const char *)error->GetBufferPointer());
+        return hr;
+      }
+      code = blob->GetBufferPointer();
+      len = blob->GetBufferSize();
+    }
+    TRY(gpu->CreateComputeShader(code, len, nullptr, &cs));
+    D3D11_BUFFER_DESC b = {};
+    b.ByteWidth = 16 * (1 + 257 + 512 + 257 + 1);
+    b.Usage = D3D11_USAGE_DYNAMIC;
+    b.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    b.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    TRY(gpu->CreateBuffer(&b, nullptr, &params));
+    return S_OK;
+  }
+
   ComPtr<ID3D11Device> gpu;
   ComPtr<ID3D11DeviceContext> ctx;
   ComPtr<IDXGISwapChain1> chain;
@@ -183,7 +213,7 @@ extern "C" void r11_destroy(Device *d) { delete d; }
 extern "C" void r11_free(Device *d, UINT64 id) { d->images.erase(id); }
 extern "C" HRESULT r11_texture(Device *d, UINT64 id, UINT w, UINT h,
                                const void *rgba, UINT sampler, UINT partial,
-                               UINT x, UINT y) noexcept {
+                               UINT x, UINT y, UINT stroke) noexcept {
   if (!w || !h || w > 16384 || h > 16384 || sampler >= 12)
     return E_INVALIDARG;
   if (partial) {
@@ -203,15 +233,28 @@ extern "C" HRESULT r11_texture(Device *d, UINT64 id, UINT w, UINT h,
     D3D11_TEXTURE2D_DESC desc = {};
     desc.Width = w;
     desc.Height = h;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    desc.Format = stroke ? DXGI_FORMAT_R8G8B8A8_TYPELESS
+                         : DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
     desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    if (stroke) desc.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
     Image image;
     image.sampler = sampler;
     D3D11_SUBRESOURCE_DATA data = {rgba, w * 4, 0};
     TRY(d->gpu->CreateTexture2D(&desc, &data, &image.texture));
-    TRY(d->gpu->CreateShaderResourceView(image.texture.Get(), nullptr,
-                                         &image.view));
+    // Sample as sRGB, but write the original palette bytes without conversion.
+    D3D11_SHADER_RESOURCE_VIEW_DESC srv = {};
+    srv.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    srv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srv.Texture2D.MipLevels = 1;
+    TRY(d->gpu->CreateShaderResourceView(image.texture.Get(), &srv, &image.view));
+    if (stroke) {
+      D3D11_UNORDERED_ACCESS_VIEW_DESC view = {};
+      view.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+      view.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+      TRY(d->gpu->CreateUnorderedAccessView(image.texture.Get(), &view,
+                                              &image.stroke));
+    }
     try {
       d->images.insert_or_assign(id, std::move(image));
     } catch (...) {
@@ -316,4 +359,45 @@ extern "C" HRESULT r11_present(Device *d, UINT vsync, unsigned char *pixels) {
   }
   return d->chain->Present(
       vsync, (!vsync && d->flags) ? DXGI_PRESENT_ALLOW_TEARING : 0);
+}
+
+extern "C" HRESULT r11_prepare_strokes(Device *d, const void *code, size_t len) {
+  return d->setup_stroke(code, len);
+}
+extern "C" HRESULT r11_stroke(Device *d, UINT64 id, UINT x, UINT y, UINT w,
+                              UINT h, float factor, UINT count,
+                              const float *seg, const void *palette,
+                              const float *edges) {
+
+  auto it = d->images.find(id);
+  if (it == d->images.end() || !it->second.stroke || count > 256 || w > 512 || h > 512)
+    return E_INVALIDARG;
+  D3D11_TEXTURE2D_DESC desc;
+  it->second.texture->GetDesc(&desc);
+  if (x > desc.Width || y > desc.Height || w > desc.Width - x ||
+      h > desc.Height - y)
+    return E_INVALIDARG;
+  auto c = d->ctx.Get();
+  D3D11_MAPPED_SUBRESOURCE m = {};
+  TRY(c->Map(d->params.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m));
+  UINT dims[] = {count, w, h};
+  auto bytes = (unsigned char *)m.pData;
+  memcpy(bytes, dims, 12);
+  memcpy(bytes + 12, &factor,
+         4); // Offsets match the Setup constant buffer above.
+  memcpy(bytes + 16, palette, 4100);
+  if (count) memcpy(bytes + 16 * 258, seg, count * 32);
+  memcpy(bytes + 16 * 770, edges, 4100);
+  UINT origin[] = {x, y};
+  memcpy(bytes + 16 * 1027, origin, sizeof(origin));
+  c->Unmap(d->params.Get(), 0);
+  c->CSSetShader(d->cs.Get(), nullptr, 0);
+  c->CSSetConstantBuffers(0, 1, d->params.GetAddressOf());
+  ID3D11ShaderResourceView *none = nullptr;
+  c->PSSetShaderResources(0, 1, &none);
+  c->CSSetUnorderedAccessViews(0, 1, it->second.stroke.GetAddressOf(), nullptr);
+  c->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+  ID3D11UnorderedAccessView *empty = nullptr;
+  c->CSSetUnorderedAccessViews(0, 1, &empty, nullptr);
+  return S_OK;
 }

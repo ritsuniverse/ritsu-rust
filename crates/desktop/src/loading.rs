@@ -215,6 +215,7 @@ pub(super) struct Loader {
     pub armed: bool,
     /// Where the replay starts.
     from: Option<f64>,
+    reserve: Option<ritsu_client::SliderReserve>,
     pub upload_complete: bool,
 }
 
@@ -262,6 +263,7 @@ impl Loader {
         self.key = None;
         self.cache = None;
         self.ready = None;
+        self.reserve = None;
         self.upload_complete = false;
         self.request = None;
         self.stable_since = None;
@@ -467,7 +469,16 @@ impl App {
         let pending = self.loader.pending();
         if self.loader.ready.is_some() || self.screen == Screen::Select {
             let warm = self.ui.warm_gameplay(ctx);
-            if self.loader.ready.is_some() {
+            if let Some(ready) = &self.loader.ready {
+                if warm && self.loader.reserve.is_none() {
+                    let chart = &ready.assets.chart;
+                    self.loader.reserve = Some(self.ui.reserve_sliders(
+                        ctx,
+                        &self.settings,
+                        chart.radius,
+                        &chart.objects,
+                    ));
+                }
                 self.loader.upload_complete = warm;
                 ctx.request_repaint();
                 return Ok(());
@@ -557,6 +568,9 @@ impl App {
         self.debounce = live::KeyDebounce::default();
         self.screen = Screen::Playing;
         self.begin_run();
+        if let Some(reserve) = self.loader.reserve.take() {
+            self.ui.begin_slider_run(reserve);
+        }
         self.loader.upload_complete = false;
         self.loader.reset_clock();
         if !self.synthetic {

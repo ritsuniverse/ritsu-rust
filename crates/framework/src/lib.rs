@@ -17,6 +17,9 @@ mod tempo;
 pub mod ui;
 pub mod voices;
 
+/// Highest finite frame rate accepted by the pacer. Zero means uncapped.
+pub const MAX_FPS: u32 = 2000;
+
 pub use input::{GameplayInput, GameplayInputKind, tablet_status};
 pub use mixer::{Duck, Levels, Scene};
 pub use shape::Entrance;
@@ -702,7 +705,7 @@ impl Audio {
         self.precise_limiter = enabled;
     }
     pub fn set_fps_limit(&mut self, limit: Option<u32>) {
-        self.fps_limit = limit.filter(|fps| *fps > 0).map(|fps| fps.clamp(1, 1000));
+        self.fps_limit = limit.filter(|fps| *fps > 0).map(|fps| fps.min(MAX_FPS));
     }
 
     pub fn set_fullscreen(&mut self, fullscreen: bool) {
@@ -1117,6 +1120,11 @@ pub fn run_shared_with_input(
         vsync: settings.vsync,
         viewport: egui::ViewportBuilder::default()
             .with_title("Ritsu")
+            .with_app_id("RitsuDesktop")
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/ritsu-256.png"))
+                    .map_err(|e| e.to_string())?,
+            )
             .with_inner_size(
                 if std::env::args_os()
                     .nth(1)
@@ -1389,7 +1397,9 @@ mod tests {
         audio.set_fps_limit(Some(0));
         assert_eq!(audio.fps_limit, None);
         audio.set_fps_limit(Some(2000));
-        assert_eq!(audio.fps_limit, Some(1000));
+        assert_eq!(audio.fps_limit, Some(2000));
+        audio.set_fps_limit(Some(2001));
+        assert_eq!(audio.fps_limit, Some(2000));
         audio.set_gameplay_keys([90, 90]);
         assert_eq!(audio.gameplay_keys, [90, 88]);
     }

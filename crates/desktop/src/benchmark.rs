@@ -103,6 +103,10 @@ struct Samples {
     start_offset_s: f64,
     layers: [[u64; 3]; 5],
     intervals: Vec<f64>,
+    // Diagnostic intervals, from the start of a frame that creates at least
+    // one slider to the start of the next frame, including presentation.
+    slider_frames: Vec<f64>,
+    reserve_frame: Option<f64>,
     waits: Vec<f64>,
     draws: u64,
     triangles: u64,
@@ -180,7 +184,7 @@ impl Samples {
         }
         let (skin, _, _) = replay.app.ui.profile_context();
         let skin = if skin.is_empty() { "Argon" } else { skin };
-        Ok(serde_json::json!({
+        let mut report = serde_json::json!({
             "geometry_cache": render::geometry_cache_enabled(),
             "backend": render::active_backend(), "adapter": render::adapter_name(),
             "width": size[0], "height": size[1],
@@ -194,14 +198,26 @@ impl Samples {
             "fps_limit": replay.app.settings.fps, "precise_limiter":replay.app.settings.precise_limiter, "fullscreen": replay.app.settings.fullscreen,
             "p01_ms": self.intervals[n.div_ceil(100) - 1],
             "p50_ms": self.intervals[n.div_ceil(2) - 1],
+            "p75_ms": self.intervals[(75 * n).div_ceil(100) - 1],
+            "p90_ms": self.intervals[(90 * n).div_ceil(100) - 1],
             "p99_ms": self.intervals[(99 * n).div_ceil(100) - 1],
+            "p50_fps": 1000. / self.intervals[n - n.div_ceil(2)],
+            "p75_fps": 1000. / self.intervals[n - (75 * n).div_ceil(100)],
+            "p90_fps": 1000. / self.intervals[n - (90 * n).div_ceil(100)],
+            "over1": n - self.intervals.partition_point(|&ms| ms <= 1.),
+            "over2": n - self.intervals.partition_point(|&ms| ms <= 2.),
             "low_1_fps": 1000. * slow.len() as f64 / slow.iter().sum::<f64>(),
             "layers":self.layers.map(|l|l.map(|v|v as f64/n as f64)), "draws": self.draws as f64 / n as f64,
             "triangles": self.triangles as f64 / n as f64,
             "cpu_prepare_ms": self.prepare_ms / n as f64,
             "gpu_samples": self.gpu_samples,
             "gpu_ms": (self.gpu_samples > 0).then(|| self.gpu_sum / self.gpu_samples as f64),
-        }))
+        });
+        if let Some(duration) = self.reserve_frame {
+            report["slider_reserve_frame_ms"] = serde_json::json!(duration);
+            report["slider_frames_ms"] = serde_json::json!(self.slider_frames);
+        }
+        Ok(report)
     }
 }
 
@@ -222,8 +238,8 @@ pub fn run() -> Result<(), String> {
         Some(
             args.next()
                 .and_then(|v| v.to_str()?.parse::<u32>().ok())
-                .filter(|fps| (30..=1000).contains(fps))
-                .ok_or("Expected 30..1000 FPS")?,
+                .filter(|fps| (30..=ritsu_framework::MAX_FPS).contains(fps))
+                .ok_or("Expected 30..2000 FPS")?,
         )
     } else {
         None
@@ -251,6 +267,8 @@ pub fn run() -> Result<(), String> {
     }
     let mut focused = false;
     let mut warmup = None;
+    let mut reserve = None;
+    let mut reserving = None;
     let mut start = None;
     let mut last = None;
     let mut size = [0; 2];
@@ -281,12 +299,31 @@ pub fn run() -> Result<(), String> {
         let layers = render::layer_metrics();
         let surface = diagnostics.as_ref().map(|_| render::surface_metrics());
         let warm_ms = (now - *warmup.get_or_insert(now)).as_secs_f64() * 1000.;
+        if let Some(t) = reserving.take() {
+            samples.reserve_frame = Some(now.duration_since(t).as_secs_f64() * 1000.);
+        }
+        if start.is_none() && reserve.is_none() && warm_ms >= WARMUP_MS / 2. {
+            let chart = replay.app.chart.as_ref().unwrap();
+            if diagnostics.is_some() {
+                reserving = Some(now);
+            }
+            reserve = Some(replay.app.ui.reserve_sliders(
+                ctx,
+                &replay.app.settings,
+                chart.radius,
+                &chart.objects,
+            ));
+        }
         let ms = if warm_ms < WARMUP_MS {
             warm_ms
         } else {
             let origin = *start.get_or_insert_with(|| {
                 samples.start_offset_s = (now - launched).as_secs_f64();
                 replay.rewind();
+                replay
+                    .app
+                    .ui
+                    .begin_slider_run(reserve.take().unwrap_or_default());
                 size = current;
                 now
             });
@@ -312,6 +349,11 @@ pub fn run() -> Result<(), String> {
                     samples.gpu_samples += 1;
                 }
                 if let Some(diagnostics) = &mut diagnostics {
+                    if replay.app.ui.slider_metrics().created > 0 {
+                        samples
+                            .slider_frames
+                            .push(*samples.intervals.last().unwrap());
+                    }
                     diagnostics.current.add(
                         surface.unwrap(),
                         focused,
@@ -519,6 +561,19 @@ mod tests {
         assert_eq!(timing["over_budget_frames"], 2);
         assert_eq!(timing["frames"], 200);
         assert!(report["gpu_ms"].is_null());
+        // A reversed input also checks that the report sorts before selecting ranks.
+        let mut varied = Samples {
+            intervals: (1..=200).rev().map(|i| f64::from(i) / 50.).collect(),
+            ..Samples::default()
+        };
+        let ranks = varied.report(&replay, [1280, 720], None).unwrap();
+        assert_eq!(ranks["p75_ms"], 3.);
+        assert_eq!(ranks["p90_ms"], 3.6);
+        assert_eq!(ranks["p50_fps"], 1000. / 2.02);
+        assert_eq!(ranks["p75_fps"], 1000. / 1.02);
+        assert_eq!(ranks["p90_fps"], 1000. / 0.42);
+        assert_eq!(ranks["over1"], 150);
+        assert_eq!(ranks["over2"], 100);
         replay.app.game.stats.score += 1;
         assert!(replay.verify().is_err());
     }

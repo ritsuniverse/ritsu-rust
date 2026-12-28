@@ -239,6 +239,8 @@ impl Item {
                 let at = (l.at)(host);
                 if at < options.len() {
                     options.swap_remove(at)
+                } else if self.key == "fps" {
+                    format!("{} FPS", host.now.fps)
                 } else {
                     String::new()
                 }
@@ -428,9 +430,7 @@ fn folder(title: Key) -> Option<std::path::PathBuf> {
     rfd::FileDialog::new().set_title(tr(title)).pick_folder()
 }
 
-const FPS: [u32; 14] = [
-    0, 30, 60, 120, 144, 165, 240, 360, 480, 600, 720, 800, 900, 1000,
-];
+const FPS: [u32; 6] = [0, 60, 144, 240, 1000, ritsu_framework::MAX_FPS];
 const SIZES: [[u32; 2]; 9] = [
     [800, 600],
     [1024, 768],
@@ -453,15 +453,6 @@ fn renderers() -> impl Iterator<Item = RendererPreference> {
             DirectX11 => cfg!(all(windows, target_env = "msvc")),
         })
 }
-/// The presets, with the player's own limit when it is another.
-fn limits(host: &Host) -> Vec<u32> {
-    let mut all = FPS.to_vec();
-    if !all.contains(&host.now.fps) {
-        all.push(host.now.fps);
-    }
-    all
-}
-
 use super::Seen;
 use ritsu_contracts::shelf::{Catalogue, Details, Rows, Spread};
 use ritsu_contracts::song_select::{
@@ -922,15 +913,15 @@ pub(super) static ALL: &[Category] = &[
             switch!("vsync", vsync),
             item!("fps", Kind::List(List {
                 search: None,
-                options: |h| limits(h).into_iter().map(|fps| match fps {
+                options: |_| FPS.into_iter().map(|fps| match fps {
                     0 => tr("set.fps.none").to_owned(),
                     fps => format!("{fps} FPS"),
                 }).collect(),
-                at: |h| limits(h).iter().position(|fps| *fps == h.now.fps).unwrap_or(0),
-                to: |h, row| h.now.fps = limits(h)[row],
+                at: |h| FPS.iter().position(|fps| *fps == h.now.fps).unwrap_or(FPS.len()),
+                to: |h, row| h.now.fps = FPS[row],
                 usual: Some(|_| 0),
             })).there(|h| !h.now.vsync),
-            number!("fps_exact", fps: u32, Slider::new("", 30., 1000., 1.).suffix(" FPS"))
+            number!("fps_exact", fps: u32, Slider::new("", 30., ritsu_framework::MAX_FPS as f64, 1.).suffix(" FPS"))
                 .there(|h| !h.now.vsync && h.now.fps > 0),
             switch!("precise", precise_limiter).there(|h| !h.now.vsync && h.now.fps == 1000),
             pick!("performance", performance, [

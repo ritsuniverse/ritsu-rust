@@ -53,7 +53,7 @@ mod guide;
 pub mod hud_edit;
 pub mod layout;
 pub mod workshop;
-pub use gameplay::{FALL, Gameplay, GameplayState, Skip, SliderMetrics};
+pub use gameplay::{FALL, Gameplay, GameplayState, Skip, SliderMetrics, SliderReserve};
 pub use skin::look;
 pub use skin::{
     Component, ComponentData, ComponentEdits, LinkedSkin, Provider, SkinArchive, SkinOptions,

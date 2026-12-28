@@ -15,6 +15,7 @@ use egui::{
 #[must_use]
 pub struct Select<'a> {
     options: &'a [&'a str],
+    fallback: &'a str,
     disabled: &'a [usize],
     fill: Color32,
     /// The hint of the search, and what is said when nothing matches.
@@ -48,10 +49,17 @@ impl<'a> Select<'a> {
     pub const fn new(options: &'a [&'a str]) -> Self {
         Self {
             options,
+            fallback: "",
             disabled: &[],
             fill: CONTROL,
             search: None,
         }
+    }
+
+    /// Display a custom value without making it a menu option.
+    pub const fn fallback(mut self, text: &'a str) -> Self {
+        self.fallback = text;
+        self
     }
 
     /// A search at the top of the list, for one that can be long. Every word
@@ -161,7 +169,11 @@ impl<'a> Select<'a> {
         let cell = rect
             .with_min_x(rect.left() + 1.1 * u)
             .with_max_x(rect.right() - 3. * u);
-        let name = self.options.get(*selected).copied().unwrap_or("");
+        let name = self
+            .options
+            .get(*selected)
+            .copied()
+            .unwrap_or(self.fallback);
         let label = Label::new(1.6 * u, TEXT);
         label.paint(p, Region::new(cell), Align2::LEFT_CENTER, name);
         chevron(ui, rect.right_center(), u, TEXT);

@@ -60,7 +60,7 @@ pub fn validate(s: &Settings) -> Result<(), String> {
         || !(0.5..=2.).contains(&s.cursor_scale)
         || s.window_size
             .is_some_and(|[w, h]| !(800..=7680).contains(&w) || !(600..=4320).contains(&h))
-        || (s.fps != 0 && !(30..=1000).contains(&s.fps))
+        || (s.fps != 0 && !(30..=ritsu_framework::MAX_FPS).contains(&s.fps))
         || [
             s.master,
             s.inactive_master,

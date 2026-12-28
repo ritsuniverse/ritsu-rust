@@ -1,5 +1,16 @@
 use super::*;
 
+#[test]
+fn fps_limit_accepts_custom_and_two_thousand() {
+    for fps in [0, 30, 165, 1000, 2000, 2001] {
+        let s = Settings {
+            fps,
+            ..Default::default()
+        };
+        assert_eq!(settings::validate(&s).is_ok(), fps <= 2000);
+    }
+}
+
 fn map() -> (tempfile::TempDir, App) {
     let dir = tempfile::tempdir().unwrap();
     let app = App::new(dir.path().to_owned(), None).unwrap();

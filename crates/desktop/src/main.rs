@@ -1153,6 +1153,12 @@ impl App {
             self.editor_frame(ctx, audio);
             return;
         }
+            if self.screen == Screen::Playing && view.failure_progress.is_none() {
+                if let Some(chart) = &self.chart {
+                    self.ui
+                        .prepare_sliders(ctx, &view.gameplay(), &chart.objects);
+                }
+            }
         if self.native_results_frame(ctx, audio) {
             return;
         }

@@ -365,7 +365,11 @@ fn control(
                 Some((hint, none)) => Select::new(&names).search(tr(hint), tr(none)),
                 None => Select::new(&names),
             };
-            if select.show(ui, id, free, u, &mut row) {
+            let custom = (row >= names.len()).then(|| item.value(host));
+            if select
+                .fallback(custom.as_deref().unwrap_or_default())
+                .show(ui, id, free, u, &mut row)
+            {
                 (list.to)(host, row);
             }
         }
