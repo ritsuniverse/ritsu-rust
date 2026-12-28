@@ -12,7 +12,7 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 - **Interface animations.** Screens, windows, menus and lists now move when they appear. **Normal** follows the movements of osu!lazer, **Light** only fades, **Lively** goes further with bounces and **None** keeps everything still. Choose one in **Settings → Appearance** or in the setup wizard. This replaces Reduce animations.
 - **View on osu!** in the right-click menu of a difficulty opens its page in your browser. **Look for similar · BoBERT** is back in the same menu.
 - **Change skins from the keyboard**, even during a play: Ctrl+Shift+E for the previous one, Ctrl+Shift+R for a random one, Ctrl+Shift+T for the next one, as in osu!lazer. The keys can be changed in Settings.
-- **Profile pictures** show in the scores of Song Select and in the leaderboard during a play. Your own row there shows your score instead of "You".
+- **Profile pictures** show in the scores of Song Select and in the leaderboard during a play. Your own row there shows your score instead of "You", and folds like the others.
 - **Circles** shake when you press too early, flash with the beat in kiai sections and stay slightly grey until they can be hit, as in osu!lazer.
 
 ### Changed

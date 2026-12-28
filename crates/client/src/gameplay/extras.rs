@@ -228,20 +228,13 @@ impl Extras {
         if left < field.center().x && field.left() - left < 10. * u && open < 1. {
             return;
         }
-        // Closed, my row still says my score when the notes leave room.
-        let side = field.left() - left >= 20. * u || left > field.center().x;
-        let more = if side { 9. } else { 0. };
         let pitch = (4.62 + 0.2 * open) * u;
         for (rank, row) in rows.iter().enumerate().take(ROWS) {
             let own = row.index.is_none();
             let place = Id::new(("play-board", row.index));
             let y = rank as f32;
             let y = motion::animate(ctx, place, y, y, 0.35, motion::out_quint);
-            let width = if own {
-                9.5 + more + (22.1 - more) * open
-            } else {
-                8.4 + 21.3 * open
-            };
+            let width = 8.4 + 21.3 * open;
             let area =
                 Rect::from_min_size(pos2(left, area.top() + y * pitch), vec2(width, 4.55) * u);
             let face = if own {
@@ -258,17 +251,10 @@ impl Extras {
             label.at(p, at, Align2::CENTER_CENTER, &format!("#{}", rank + 1));
             let badge = Rect::from_min_size(
                 pos2(area.left() + 4.6 * u, area.top()),
-                vec2(if own { 4.6 } else { 3.8 + 0.8 * open }, 4.55) * u,
+                vec2(3.8 + 0.8 * open, 4.55) * u,
             );
             crate::faces::paint(p, badge, 0.8 * u, row.profile, row.name);
             if open < 0.4 {
-                if own && side {
-                    let mut p = egui::Painter::clone(p);
-                    p.multiply_opacity(1. - open / 0.4);
-                    let at = pos2(badge.right() + 1. * u, area.center().y);
-                    let label = Label::new(1.6 * u, ink).bold().tabular();
-                    label.at(&p, at, Align2::LEFT_CENTER, &thousands(row.points));
-                }
                 continue;
             }
             let mut p = egui::Painter::clone(p);
@@ -596,20 +582,23 @@ mod tests {
     #[test]
     fn the_board_is_compact_full_or_hidden() {
         let mut settings = Settings::default();
-        let playing = texts(&settings, Live::default(), 200, 9500., 0.);
-        assert!(playing.contains(&"#4".into()) && !playing.contains(&"High".into()));
-        // Only my score is there, without a name.
-        assert!(playing.contains(&"200".into()));
-        assert!(!playing.contains(&"900".into()) && !playing.contains(&"You".into()));
-        let rest = texts(&settings, Live::default(), 200, 5000., 1.);
-        assert!(rest.contains(&"High".into()) && rest.contains(&"900".into()));
-        assert!(!rest.contains(&"You".into()));
-        settings.play.board = Board::Full;
-        let full = texts(&settings, Live::default(), 200, 9500., 0.);
-        assert!(full.contains(&"High".into()) && full.contains(&"900".into()));
+        // The counter at the top also says the score.
         settings.play.board = Board::Hidden;
         let none = texts(&settings, Live::default(), 200, 5000., 1.);
         assert!(!none.contains(&"Mid".into()));
+        settings.play.board = Settings::default().play.board;
+        let playing = texts(&settings, Live::default(), 200, 9500., 0.);
+        assert!(playing.contains(&"#4".into()) && !playing.contains(&"High".into()));
+        // Closed, my row says no more than the others.
+        let mine = |all: &[String]| all.iter().filter(|text| *text == "200").count();
+        assert_eq!(mine(&playing), mine(&none));
+        assert!(!playing.contains(&"900".into()) && !playing.contains(&"You".into()));
+        let rest = texts(&settings, Live::default(), 200, 5000., 1.);
+        assert!(rest.contains(&"High".into()) && rest.contains(&"900".into()));
+        assert!(mine(&rest) > mine(&none) && !rest.contains(&"You".into()));
+        settings.play.board = Board::Full;
+        let full = texts(&settings, Live::default(), 200, 9500., 0.);
+        assert!(full.contains(&"High".into()) && full.contains(&"900".into()));
     }
 
     #[test]
