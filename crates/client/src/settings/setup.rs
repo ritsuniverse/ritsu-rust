@@ -2,7 +2,12 @@
 //! Adapted from FirstRunSetupOverlay. Shared folders are linked explicitly,
 //! skins are indexed by path and scores stay local to each profile.
 use super::{Settings, SettingsPanel};
-use crate::{library::compact_path, theme::*};
+use crate::library::ClientDialog;
+use crate::{
+    bench::{Answer, Question},
+    library::compact_path,
+    theme::*,
+};
 use egui::{
     Align2, Area, Color32, Context, Id, Key, Modifiers, Order, Painter, Rect, Sense, Ui, pos2, vec2,
 };
@@ -17,13 +22,17 @@ use ritsu_framework::ui::{
 use ritsu_lang::{count, fill, tr};
 use std::path::{Path, PathBuf};
 
-const STEPS: [&str; 5] = [
+const STEPS: [&str; 6] = [
     "setup.welcome",
-    "setup.beatmaps",
+    BEATMAPS,
+    CLIENTS,
     "setup.look",
-    "setup.skins",
+    SKINS,
     "setup.play",
 ];
+const BEATMAPS: &str = "setup.beatmaps";
+const CLIENTS: &str = "client.title";
+const SKINS: &str = "setup.skins";
 const MOTIONS: [&str; 4] = [
     "set.motion.none",
     "set.motion.light",
@@ -43,6 +52,37 @@ pub(super) struct Wizard {
     page: usize,
     stable: Option<PathBuf>,
     draft: Settings,
+    /// The settings of the game when they were last looked at.
+    seen: Settings,
+    /// Where it was going, while it asks about the missing folder.
+    alone: Option<Way>,
+    /// It asked already.
+    warned: bool,
+    /// The other clients were looked for.
+    looked: bool,
+}
+
+/// What changed in the game since `seen`, an import, goes over the choices made
+/// here. Everything else stays as it was chosen.
+fn follow_import(draft: &mut Settings, seen: &Settings, now: &Settings) {
+    let value = |s: &Settings| serde_json::to_value(s).ok();
+    let (Some(mut to), Some(old), Some(new)) = (value(draft), value(seen), value(now)) else {
+        return;
+    };
+    if let (Some(to), Some(new)) = (to.as_object_mut(), new.as_object()) {
+        for (name, value) in new {
+            if old.get(name) != Some(value) {
+                to.insert(name.clone(), value.clone());
+            }
+        }
+    }
+    let Ok(mut to) = serde_json::from_value::<Settings>(to) else {
+        return;
+    };
+    // These are not in the same file.
+    to.map_offset_ms = now.map_offset_ms;
+    to.native_keys = now.native_keys.clone();
+    *draft = to;
 }
 
 /// Where osu!stable keeps its skins, when it is installed in its usual place.
@@ -55,7 +95,7 @@ pub fn stable_skins() -> Option<PathBuf> {
 
 /// Where the buttons at the bottom lead.
 #[derive(Clone, Copy, PartialEq)]
-enum Way {
+pub(super) enum Way {
     Leave,
     Back,
     Next,
@@ -71,23 +111,44 @@ impl SettingsPanel {
             page: 0,
             stable: stable_skins(),
             draft: self.host.now.clone(),
+            seen: self.host.now.clone(),
+            alone: None,
+            warned: false,
+            looked: false,
         });
     }
 
-    pub(crate) fn show_setup(&mut self, ctx: &Context, view: &View<'_>) -> Option<Action> {
+    pub(crate) fn show_setup(
+        &mut self,
+        ctx: &Context,
+        view: &View<'_>,
+        others: &ClientDialog,
+    ) -> Option<Action> {
         let wizard = self.wizard.as_mut()?;
+        if wizard.seen != *view.settings {
+            follow_import(&mut wizard.draft, &wizard.seen, view.settings);
+            wizard.seen = view.settings.clone();
+        }
         // The choices of the first page are seen at once.
         crate::follow(ctx, &wizard.draft);
         let mut command = Action::None;
         let message = match view.error {
             Some(error) => Some((error, RED)),
-            None if wizard.page == 3 => Some((&*self.host.local.message, LIME)),
+            None if STEPS[wizard.page] == SKINS => Some((&*self.host.local.message, LIME)),
             None => None,
         };
         let message = message.filter(|(text, _)| !text.is_empty());
-        let mut way = wizard.show(ctx, view, message, &mut command);
-        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
-            way = Some(Way::Leave);
+        let mut way = wizard.show(ctx, view, others, message, &mut command);
+        if wizard.alone.is_some() {
+            way = wizard.ask(ctx);
+        } else {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+                way = Some(Way::Leave);
+            }
+            if way.is_some_and(|way| wizard.leaves_alone(way, view)) {
+                wizard.alone = way.take();
+                ctx.request_repaint();
+            }
         }
         let last = wizard.page == STEPS.len() - 1;
         match way {
@@ -187,10 +248,54 @@ impl Page<'_> {
 }
 
 impl Wizard {
+    /// Whether this goes past the folders with none linked.
+    fn leaves_alone(&self, way: Way, view: &View<'_>) -> bool {
+        let linked = view.lazer_linked.is_some() || !view.sources.is_empty() || view.lazer_busy;
+        let past = match way {
+            Way::Leave => self.page <= 1,
+            Way::Next => STEPS[self.page] == BEATMAPS,
+            Way::Back => false,
+        };
+        self.first_run && !self.warned && !linked && past
+    }
+
+    /// Without a folder, the beatmaps of the player are not there.
+    fn ask(&mut self, ctx: &Context) -> Option<Way> {
+        let enter = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
+        let question = Question {
+            title: tr("setup.alone"),
+            note: tr("setup.alone_note"),
+            text: None,
+            buttons: &[
+                (tr("setup.alone_go"), Kind::Normal),
+                (tr("setup.alone_link"), Kind::Primary),
+            ],
+        };
+        let answer = question.show(ctx, Grid::new(ctx.screen_rect()).unit);
+        // The card comes to the top on every frame, and the question with it.
+        let layer = |id| egui::LayerId::new(Order::Foreground, Id::new(id));
+        ctx.set_sublayer(layer("setup-wizard"), layer("bench-question"));
+        match answer {
+            Answer::Chosen(0) => {
+                self.warned = true;
+                return self.alone.take();
+            }
+            Answer::Cancel => self.alone = None,
+            Answer::Waits if !enter => {}
+            Answer::Waits | Answer::Chosen(_) => {
+                self.alone = None;
+                self.page = 1;
+            }
+        }
+        ctx.request_repaint();
+        None
+    }
+
     fn show(
         &mut self,
         ctx: &Context,
         view: &View<'_>,
+        others: &ClientDialog,
         message: Option<(&str, Color32)>,
         command: &mut Action,
     ) -> Option<Way> {
@@ -199,14 +304,23 @@ impl Wizard {
             match self.page {
                 0 => self.welcome(page),
                 1 => beatmaps(page, view, command),
-                2 => self.look(page),
-                3 => self.skins(page, command),
+                2 if !self.looked => {
+                    self.looked = true;
+                    *command = Action::Client(Ask::Look);
+                }
+                2 => {
+                    let ready = !others.state.reading && !view.lazer_busy;
+                    import(page, &others.state, ready, others.pick, true, command);
+                }
+                3 => self.look(page),
+                4 => self.skins(page, command),
                 _ => self.play(page),
             }
             if let Some((text, color)) = message {
                 page.text(text, color);
             }
-            self.buttons(page.ui, inner, page.u, !view.lazer_busy)
+            let ready = !view.lazer_busy && !(self.page == 2 && others.state.reading);
+            self.buttons(page.ui, inner, page.u, ready)
         });
         way.filter(|_| matches!(command, Action::None))
     }
@@ -249,7 +363,7 @@ impl Wizard {
             way = Some(Way::Back);
         }
         // Enter goes on, unless it is for the control that has the focus.
-        let free = ui.memory(|m| m.focused().is_none());
+        let free = self.alone.is_none() && ui.memory(|m| m.focused().is_none());
         let enter = free && ready && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
         if button(next, Kind::Primary, place(wide - 22., 22.), ready) || enter {
             way = Some(Way::Next);
@@ -625,6 +739,57 @@ fn client_result(told: &Told) -> (String, Color32) {
     (text, LIME)
 }
 
+/// The other clients, what can be taken from them and how it went.
+fn import(
+    page: &mut Page<'_>,
+    state: &State,
+    ready: bool,
+    pick: fn(&'static str) -> Option<PathBuf>,
+    undo: bool,
+    command: &mut Action,
+) {
+    page.text(tr("client.about"), SECONDARY);
+    if state.clients.is_empty() {
+        page.text(tr("client.none"), TEXT);
+    } else {
+        let rows = state.clients.iter().enumerate().map(|(i, found)| {
+            let button = |key, ask| (Id::new((key, i)), key, Action::Client(ask));
+            FolderRow {
+                title: found.name.clone(),
+                detail: compact_path(&found.path.display().to_string()),
+                ink: SECONDARY,
+                buttons: [
+                    button("client.settings", Ask::Settings(i)),
+                    button("client.collections", Ask::Collections(i)),
+                ],
+            }
+        });
+        if let Some(action) = folders(page, Id::new("client-folders"), rows, Kind::Normal, ready) {
+            *command = action;
+        }
+    }
+    let line = page.next(3.8, 1.8);
+    let mut x = 0.;
+    if page.enabled_button(line, &mut x, tr("client.folder"), Kind::Normal, ready)
+        && let Some(path) = pick("client.pick")
+    {
+        *command = Action::Client(Ask::Folder(path));
+    }
+    if undo
+        && state.can_undo
+        && page.enabled_button(line, &mut x, tr("client.undo"), Kind::Normal, ready)
+    {
+        *command = Action::Client(Ask::Undo);
+    }
+    let message = page.next(2.5, 0.);
+    if !ready {
+        page.text_line(message, tr("client.reading"), TEXT);
+    } else if let Some(told) = &state.told {
+        let (text, ink) = client_result(told);
+        page.text_line(message, &text, ink);
+    }
+}
+
 pub(crate) fn clients(
     ctx: &Context,
     state: &State,
@@ -635,42 +800,8 @@ pub(crate) fn clients(
     let mut open = true;
     let ready = !state.reading && !busy;
     card(ctx, "client.title", |page, inner| {
-        page.text(tr("client.about"), SECONDARY);
-        if state.clients.is_empty() {
-            page.text(tr("client.none"), TEXT);
-        } else {
-            let rows = state.clients.iter().enumerate().map(|(i, found)| {
-                let button = |key, ask| (Id::new((key, i)), key, Action::Client(ask));
-                FolderRow {
-                    title: found.name.clone(),
-                    detail: compact_path(&found.path.display().to_string()),
-                    ink: SECONDARY,
-                    buttons: [
-                        button("client.settings", Ask::Settings(i)),
-                        button("client.collections", Ask::Collections(i)),
-                    ],
-                }
-            });
-            if let Some(action) =
-                folders(page, Id::new("client-folders"), rows, Kind::Normal, ready)
-            {
-                *command = action;
-            }
-        }
-        let line = page.next(3.8, 1.8);
-        if page.enabled_button(line, &mut 0., tr("client.folder"), Kind::Normal, ready)
-            && let Some(path) = pick("client.pick")
-        {
-            *command = Action::Client(Ask::Folder(path));
-        }
+        import(page, state, ready, pick, false, command);
         let u = page.u;
-        let message = page.next(2.5, 0.);
-        if !ready {
-            page.text_line(message, tr("client.reading"), TEXT);
-        } else if let Some(told) = &state.told {
-            let (text, ink) = client_result(told);
-            page.text_line(message, &text, ink);
-        }
         let line = Rect::from_min_size(
             pos2(inner.left(), inner.bottom() - 3.8 * u),
             vec2(inner.width(), 3.8 * u),
@@ -872,6 +1003,29 @@ mod tests {
                         page,
                         stable: Some(folders[0].join("Skins")),
                         draft: settings.clone(),
+                        seen: settings.clone(),
+                        alone: (page == 1).then_some(Way::Next),
+                        warned: false,
+                        looked: true,
+                    };
+                    let found = |name: &str| ritsu_contracts::clients::Found {
+                        name: name.into(),
+                        path: folders[0].clone(),
+                    };
+                    let others = ClientDialog {
+                        state: State {
+                            clients: ["osu!lazer", "Torii", "Ritsu C#", "osu!stable"]
+                                .map(found)
+                                .into(),
+                            told: Some(Told::Collections {
+                                made: 128,
+                                maps: 12_345,
+                                missing: 1_234,
+                            }),
+                            can_undo: true,
+                            ..Default::default()
+                        },
+                        ..Default::default()
                     };
                     let ctx = Context::default();
                     painted(&ctx);
@@ -888,7 +1042,7 @@ mod tests {
                                 if page == 1 && larger {
                                     super::sources(ctx, &view, &mut Action::None);
                                 } else {
-                                    wizard.show(ctx, &view, None, &mut Action::None);
+                                    wizard.show(ctx, &view, &others, None, &mut Action::None);
                                 }
                             });
                         }

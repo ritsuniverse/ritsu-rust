@@ -4,7 +4,7 @@ use egui::{Event, Id, Key, Modifiers, PointerButton};
 use ritsu_contracts::Action;
 use std::path::PathBuf;
 
-const STAGES: [Stage; 38] = [
+const STAGES: [Stage; 40] = [
     ("general", 2500),
     ("library", 900),
     ("profiles", 900),
@@ -37,6 +37,8 @@ const STAGES: [Stage; 38] = [
     ("home", 1800),
     ("setup-welcome", 1200),
     ("setup-beatmaps", 900),
+    ("setup-alone", 900),
+    ("setup-import", 900),
     ("setup-look", 900),
     ("setup-skins", 900),
     ("setup-play", 900),
@@ -215,6 +217,18 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                     can_undo: true,
                     ..Default::default()
                 });
+            }
+            // As if nothing was linked.
+            "setup-alone" => {
+                let root = app.link.root.take();
+                let trial = app.trial_link.take();
+                send(app, ctx, audio, key(Key::Enter));
+                app.link.root = root;
+                app.trial_link = trial;
+            }
+            "setup-import" => {
+                send(app, ctx, audio, key(Key::Escape));
+                send(app, ctx, audio, key(Key::Enter));
             }
             page if page.starts_with("setup-") => {
                 send(app, ctx, audio, key(Key::Enter));

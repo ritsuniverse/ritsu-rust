@@ -15,6 +15,7 @@ struct Player {
     panel: SettingsPanel,
     client: Option<Box<crate::Client>>,
     busy: bool,
+    linked: Option<std::path::PathBuf>,
     current: Settings,
     time: f64,
     size: egui::Vec2,
@@ -37,6 +38,7 @@ impl Player {
             panel: SettingsPanel::default(),
             client: None,
             busy: false,
+            linked: None,
             current,
             time: 0.,
             size: vec2(1920., 1080.),
@@ -69,6 +71,7 @@ impl Player {
                 let stats = ritsu_contracts::Stats::default();
                 let mut view = crate::song_select::tests::select_view(&[], &self.current, &stats);
                 view.lazer_busy = self.busy;
+                view.lazer_linked = self.linked.as_deref();
                 client.settings_layer(ctx, &view, true)
             } else {
                 self.panel.show(ctx, &self.current, None)
@@ -164,6 +167,103 @@ fn example_clients() -> State {
             .into(),
         ..Default::default()
     }
+}
+
+/// In front of the first launch, on its first page.
+fn first_launch(linked: bool) -> Player {
+    let mut p = clients_player();
+    p.linked = linked.then(|| "Example".into());
+    let now = p.current.clone();
+    p.client.as_mut().unwrap().first_run_setup(&now);
+    p.rest();
+    assert!(p.reads(tr("setup.welcome")));
+    p
+}
+
+#[test]
+fn the_setup_asks_before_it_goes_on_without_a_folder() {
+    let mut p = first_launch(false);
+    let go_on = Id::new("bench-question").with(0_usize);
+    // Escape closes the question, not the setup.
+    p.press(Key::Escape);
+    p.rest();
+    assert!(p.reads(tr("setup.alone")));
+    p.press(Key::Escape);
+    p.rest();
+    assert!(!p.reads(tr("setup.alone")) && p.reads(tr("setup.welcome")));
+    p.press(Key::Enter);
+    p.rest();
+    assert!(p.reads(tr("setup.beatmaps")) && !p.reads(tr("setup.alone")));
+    p.press(Key::Enter);
+    p.rest();
+    assert!(p.reads(tr("setup.alone")) && p.reads(tr("setup.beatmaps")));
+    // Enter takes the safe way.
+    p.press(Key::Enter);
+    p.rest();
+    assert!(!p.reads(tr("setup.alone")) && p.reads(tr("setup.beatmaps")));
+    p.press(Key::Enter);
+    p.rest();
+    p.click(go_on);
+    p.rest();
+    assert!(!p.reads(tr("setup.alone")) && p.reads(tr("client.title")));
+    // It was said once.
+    assert!(p.saved.is_empty());
+    p.press(Key::Escape);
+    p.rest();
+    assert_eq!(p.saved.len(), 1);
+
+    // From the first page, the button leads to the folders.
+    let mut p = first_launch(false);
+    p.press(Key::Escape);
+    p.rest();
+    p.click(Id::new("bench-question").with(1_usize));
+    p.rest();
+    assert!(p.reads(tr("setup.beatmaps")) && !p.reads(tr("setup.alone")));
+
+    let mut p = first_launch(true);
+    p.press(Key::Enter);
+    p.press(Key::Enter);
+    p.rest();
+    assert!(p.reads(tr("client.title")) && !p.reads(tr("setup.alone")));
+}
+
+#[test]
+fn the_setup_keeps_what_was_imported_and_what_was_chosen() {
+    let mut p = first_launch(true);
+    p.click(Id::new(("setup", "larger")));
+    p.press(Key::Enter);
+    p.press(Key::Enter);
+    p.rest();
+    assert!(matches!(p.asked.as_slice(), [Action::Client(Ask::Look)]));
+    p.client.as_mut().unwrap().set_clients(example_clients());
+    p.rest();
+    p.click(Id::new(("client.settings", 1_usize)));
+    assert!(matches!(
+        p.asked.last(),
+        Some(Action::Client(Ask::Settings(1)))
+    ));
+    // The game takes them, as the import does.
+    let was = p.current.clone();
+    p.current.mouse_buttons = !was.mouse_buttons;
+    p.current.native_keys.taiko[0] += 1;
+    let taken = p.current.clone();
+    p.client.as_mut().unwrap().set_clients(State {
+        told: Some(Told::Settings(2)),
+        can_undo: true,
+        ..example_clients()
+    });
+    p.rest();
+    assert!(p.reads(tr("client.undo")));
+    for _ in 0..4 {
+        p.press(Key::Enter);
+        p.rest();
+    }
+    let [saved] = p.saved.as_slice() else {
+        panic!("{:?}", p.saved.len())
+    };
+    assert!(saved.larger_text && !was.larger_text);
+    assert_eq!(saved.mouse_buttons, taken.mouse_buttons);
+    assert_eq!(saved.native_keys, taken.native_keys);
 }
 
 fn card_button(key: &'static str) -> Id {

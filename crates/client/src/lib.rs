@@ -942,7 +942,7 @@ impl Client {
         } else if self.settings.host.skin != self.game.skin.name {
             self.settings.host.skin.clone_from(&self.game.skin.name);
         }
-        if let Some(action) = self.settings.show_setup(ctx, view) {
+        if let Some(action) = self.settings.show_setup(ctx, view, &self.clients) {
             return action;
         }
         let import = std::mem::take(&mut self.settings.host.clients);

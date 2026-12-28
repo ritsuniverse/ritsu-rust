@@ -273,7 +273,8 @@ fn setup_keeps_source_and_skin_until_explicit_user_actions() {
     let settings = Settings::default();
     let stats = Stats::default();
     let maps = [fixture_map(), fixture_map()];
-    let view = select_view(&maps, &settings, &stats);
+    let mut view = select_view(&maps, &settings, &stats);
+    view.lazer_linked = Some(std::path::Path::new("Example"));
     for size in [vec2(1280., 720.), vec2(480., 560.)] {
         let ctx = Context::default();
         let mut client = Client::default();
@@ -305,9 +306,14 @@ fn setup_keeps_source_and_skin_until_explicit_user_actions() {
         };
         client.first_run_setup(&settings);
         assert!(matches!(input(&mut client, None), Action::None));
-        for _ in 0..4 {
+        for page in 1..6 {
             assert!(matches!(input(&mut client, Some(Key::Enter)), Action::None));
             assert!(client.settings_open());
+            if page == 2 {
+                // Looking for the other clients only reads.
+                let look = ritsu_contracts::clients::Ask::Look;
+                assert!(matches!(input(&mut client, None), Action::Client(ask) if ask == look));
+            }
         }
         assert!(matches!(
             input(&mut client, Some(Key::Enter)),
