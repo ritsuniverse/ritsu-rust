@@ -74,6 +74,7 @@ mod editor_flow;
 mod home;
 mod page;
 mod play_check;
+mod skip_check;
 mod profile_check;
 mod run;
 mod score_transfer;
@@ -1868,6 +1869,13 @@ fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_some_and(|s| s == "--self-test-play") {
         return play_check::run(
+            args.next().ok_or("missing root")?.into(),
+            args.next().ok_or("missing output")?.into(),
+        );
+    }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|s| s == "--self-test-skip") {
+        return skip_check::run(
             args.next().ok_or("missing root")?.into(),
             args.next().ok_or("missing output")?.into(),
         );
