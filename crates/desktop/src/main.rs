@@ -1911,6 +1911,12 @@ fn main() -> Result<(), String> {
     }
     if std::env::args_os()
         .nth(1)
+        .is_some_and(|s| s == "--capture-hits")
+    {
+        return benchmark::stills();
+    }
+    if std::env::args_os()
+        .nth(1)
         .is_some_and(|s| s == "--compare-renderers")
     {
         return comparison::cli();

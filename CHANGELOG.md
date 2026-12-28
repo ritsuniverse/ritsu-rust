@@ -4,6 +4,14 @@ Notable changes to the Rust client of Ritsu. Dates use the ISO calendar. What co
 
 Versions before 0.5.0 were not published. They follow the steps of the new interface.
 
+## [Unreleased]
+
+### Fixed
+
+- **Spinners** follow the speed of the play as in osu!lazer. With Double Time, they asked for one and a half times too much turning. With Half Time, they asked for too little. A replay with a spinner and one of these mods can give another score when it is watched again.
+- **Classic**: pressing a note far too early, between the end of its window and 400 ms, misses it as in osu!lazer. The press used to do nothing. A replay that has one can give another result when it is watched again.
+- **Downloads** try again by themselves, up to three times, when Torii is not ready or has a passing error. Torii can also send to another site while it has no copy of a beatmap: Ritsu does not follow it and no longer shows "HTTP 302".
+
 ## [0.5.2] - 2026-12-28
 
 ### Added

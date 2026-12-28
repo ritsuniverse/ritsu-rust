@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>false</SelfContained>
+    <L>$(LOCALAPPDATA)\osulazer\current</L>
+  </PropertyGroup>
+  <ItemGroup>
+    <Lib Include="$(L)\*.dll" Exclude="$(L)\System.*.dll;$(L)\mscor*.dll;$(L)\clr*.dll;$(L)\coreclr.dll;$(L)\host*.dll;$(L)\netstandard.dll;$(L)\WindowsBase.dll;$(L)\Microsoft.CSharp.dll;$(L)\Microsoft.VisualBasic*.dll;$(L)\Microsoft.Win32.*.dll;$(L)\msquic.dll;$(L)\osu!.dll" />
+  </ItemGroup>
+  <Target Name="Refs" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup><Reference Include="@(Lib)" Condition="Exists('$(L)\%(Filename).dll')" /></ItemGroup>
+  </Target>
+  <Target Name="Natives" AfterTargets="Build"><Copy SourceFiles="@(Lib)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" /></Target>
+</Project>

@@ -840,9 +840,13 @@ impl Game {
                 }
             }
         }
-        let force_before = target
-            .filter(|_| !legacy_lock)
-            .map_or(f64::NEG_INFINITY, |i| c.objects[i].start);
+        // A press can judge a note whose window is not open yet: a miss.
+        let pressed_until = target.map_or(f64::NEG_INFINITY, |i| c.objects[i].start);
+        let force_before = if legacy_lock {
+            f64::NEG_INFINITY
+        } else {
+            pressed_until
+        };
         let [great, ok, win] = c.windows();
         let history = if c.config.active("BU") {
             ritsu_contracts::visual_mods::bubble_duration(c.preempt)
@@ -859,7 +863,7 @@ impl Game {
             let previous = slot;
             slot = i + 1;
             let o = &c.objects[i];
-            if o.start > (f.ms + win).max(force_before) {
+            if o.start > (f.ms + win).max(pressed_until) {
                 break;
             }
             let s = &mut self.states[i];
@@ -890,7 +894,7 @@ impl Game {
                     } else {
                         let angle = |p: [f32; 2]| (p[1] - 192.).atan2(p[0] - 256.);
                         let d = angle(f.pos) - angle(previous_input.pos);
-                        d.sin().atan2(d.cos())
+                        d.sin().atan2(d.cos()) * c.config.rate() as f32
                     };
                     s.angle += delta_angle;
                     s.spins.advance(delta_angle.to_degrees());

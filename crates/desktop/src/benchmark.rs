@@ -499,6 +499,94 @@ pub fn capture() -> Result<(), String> {
     Ok(())
 }
 
+/// Still images of a play at given times of the map, to lay beside those of
+/// another client that got the same inputs.
+pub fn stills() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(2).collect();
+    let [map, skin, inputs, output, effect, lit, cursor, times, mods @ ..] = args.as_slice() else {
+        return Err("Usage: --capture-hits MAP SKIN|- FRAMES.json OUT_DIR classic|burst|instant LIGHTING CURSOR FROM:TO:STEP,... [MOD ...]".into());
+    };
+    let mut marks = vec![];
+    for span in times.split(',') {
+        let parts: Result<Vec<f64>, _> = span.split(':').map(str::parse).collect();
+        let [from, to, step] = parts.map_err(|e| e.to_string())?[..] else {
+            return Err("Expected FROM:TO:STEP".into());
+        };
+        let count = ((to - from) / step + 1e-6).floor() as u32;
+        marks.extend((0..=count).map(|i| from + f64::from(i) * step));
+    }
+    let output = PathBuf::from(output);
+    std::fs::create_dir_all(&output).map_err(|e| e.to_string())?;
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let mut replay = Replay::load(dir.path(), &[PathBuf::from(map)])?;
+    let mut config = ritsu_contracts::profiles::PlayConfig::standard(0);
+    for acronym in mods {
+        config.toggle(acronym);
+    }
+    let chart = Chart::load_with_config(Path::new(map), Some((PathBuf::new(), None)), &config)?;
+    replay.app.chart = Some(chart.into());
+    let frames = std::fs::read(inputs).map_err(|e| e.to_string())?;
+    replay.app.frames = serde_json::from_slice(&frames).map_err(|e| e.to_string())?;
+    if skin != "-" {
+        replay.app.ui.set_skin(Some(Path::new(skin)))?;
+    }
+    let settings = &mut replay.app.settings;
+    settings.fullscreen = false;
+    settings.dim = 1.;
+    settings.show_hud = false;
+    settings.show_keys = false;
+    settings.show_replay_settings = false;
+    settings.hit_lighting = lit == "1";
+    settings.hit_effect = match effect.as_str() {
+        "classic" => ritsu_contracts::HitEffect::Classic,
+        "burst" => ritsu_contracts::HitEffect::Burst,
+        "instant" => ritsu_contracts::HitEffect::Instant,
+        _ => return Err("Unknown effect".into()),
+    };
+    if cursor != "1" {
+        settings.trail = false;
+        settings.cursor_scale = 0.;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (mut index, mut shown, mut asked) = (0, 0, false);
+    ritsu_framework::run_with_options(settings::options(&replay.app.settings), move |ctx, _| {
+        ctx.request_repaint();
+        let image = ctx.input(|i| {
+            i.events.iter().find_map(|e| match e {
+                Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        });
+        if let Some(shot) = image {
+            let bytes: Vec<u8> = shot.pixels.iter().flat_map(|p| p.to_array()).collect();
+            let [w, h] = shot.size.map(|n| n as u32);
+            let path = output.join(format!("{:07.1}.png", marks[index]));
+            let saved = image::save_buffer(path, &bytes, w, h, image::ColorType::Rgba8);
+            index += 1;
+            (shown, asked) = (0, false);
+            if saved.is_err() || index == marks.len() {
+                let _ = tx.send(saved.map_err(|e| e.to_string()));
+                return ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+        let Some(&mark) = marks.get(index) else {
+            return;
+        };
+        replay.app.game.clear_sounds();
+        // Step by step, as a play does: some effects remember when they began.
+        let before = replay.app.game.input.ms;
+        let next = mark.min(before + 10.).max(before);
+        replay.app.advance_replay(next);
+        shown += u32::from(next >= mark);
+        if shown >= 2 && !asked {
+            asked = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+        }
+        let _ = replay.app.draw(ctx);
+    })?;
+    rx.try_recv().map_err(|_| "Capture interrupted")?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

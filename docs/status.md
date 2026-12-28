@@ -2,6 +2,18 @@
 
 > Auteur : codex · 2026-12-20
 
+## After 0.5.2 · Next to osu!lazer
+
+Same map and same inputs in osu!lazer 2026.1223.1 and in Ritsu, with [tools/hit-check](../tools/hit-check/README.md). Not published.
+
+- **Slider breaks.** 179 sliders (793 judgements): distance to the ball, releases around the ticks and the end, late, early and missed heads, both keys, fast repeats and 110 random ways. Without a mod, 4 judgements differ, all when a key changes within 1 ms of a tick. With Classic, the same 4 differ now that a press far too early is a miss. Other mods were not compared with these sliders.
+- **Whole beatmaps.** Four real difficulties (1,532 judgements), with the same imperfect inputs, without a mod, with DT and with HD + DT. Every judgement is the same. Without a mod, the score, the combo and the health are the same to the last digit. DT differed by the bonus and the health of the spinners, now corrected.
+- **HD and DT on screen.** Circles, approach circles and the body of the sliders are the same. The ticks and the reverse arrows of the sliders do not appear and fade at the same time.
+- **Hits with a skin.** The circle and the judgements are the same but for the smoothing of the edges and the random angle of a miss.
+- **Known differences**, not corrected yet: the end circles of a slider when the skin has none, the lighting drawn over the circles, the texts and the combo colours without a skin, and the playfield 8 units too high.
+- **Downloads.** Torii answered with a redirect to a site of someone else, or with errors 500 and 503. The retry was checked with invented answers: on that evening Torii kept failing on the beatmaps that were tried.
+- osu!stable, the cursor and the spinners were not compared.
+
 ## 0.5.2 · Import, keys, errors and Linux
 
 Built on `claude/0.5.1-ressenti`. Nathan tried it and approved it on 2026-12-28.

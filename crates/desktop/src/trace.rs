@@ -60,15 +60,29 @@ pub(super) fn generate(chart: &Chart, case: &str) -> Vec<Frame> {
 
 pub fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().collect();
-    if args.len() != 4 {
-        return Err("--trace <map.osu> <clean|late|miss|break|replay.json>".into());
+    if args.len() < 4 {
+        return Err(
+            "--trace <map.osu> <clean|late|miss|break|human|replay.json|frames.json MODS...>"
+                .into(),
+        );
     }
     let path = Path::new(&args[2]);
     // The comparator consumes geometry only, including for extensionless lazer files.
     let (chart, frames) = match args[3].to_str() {
-        Some(case @ ("clean" | "late" | "miss" | "break")) => {
+        Some(case @ ("clean" | "late" | "miss" | "break" | "human")) => {
             let chart = Chart::load_with_media(path, Some((PathBuf::new(), None)))?;
             let frames = generate(&chart, case);
+            (chart, frames)
+        }
+        // Bare inputs, for a comparison with another client.
+        _ if args[3].to_string_lossy().ends_with("frames.json") => {
+            let mut config = ritsu_contracts::profiles::PlayConfig::standard(0);
+            for acronym in &args[4..] {
+                config.toggle(acronym.to_str().ok_or("Invalid mod")?);
+            }
+            let chart = Chart::load_with_config(path, Some((PathBuf::new(), None)), &config)?;
+            let bytes = std::fs::read(&args[3]).map_err(|e| e.to_string())?;
+            let frames = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
             (chart, frames)
         }
         _ => {

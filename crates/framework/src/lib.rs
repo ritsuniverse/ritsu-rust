@@ -1152,10 +1152,9 @@ pub fn run_shared_with_input(
                     .map_err(|e| e.to_string())?,
             )
             .with_inner_size(
-                if std::env::args_os()
-                    .nth(1)
-                    .is_some_and(|s| s == "--capture-replay" || s == "--self-test-workshop")
-                {
+                if std::env::args_os().nth(1).is_some_and(|s| {
+                    s == "--capture-replay" || s == "--capture-hits" || s == "--self-test-workshop"
+                }) {
                     [1280., 720.]
                 } else {
                     [1280., 800.]

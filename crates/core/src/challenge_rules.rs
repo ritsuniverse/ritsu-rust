@@ -154,6 +154,65 @@ mod tests {
         }
     }
     #[test]
+    fn a_spinner_turns_with_the_speed_of_the_play() {
+        // SpinnerRotationTracker multiplies the turns by the rate, so that the
+        // same hand clears a spinner that lasts less with Double Time.
+        let turned = |code: Option<&str>, turns: f32| {
+            let mut cfg = PlayConfig::standard(0);
+            if let Some(code) = code {
+                cfg.toggle(code);
+            }
+            let c = chart(&cfg, "256,192,1000,12,0,4000");
+            let mut g = Game::prepared(&c);
+            for i in 0..=3000 {
+                let a = std::f32::consts::TAU * turns * i as f32 / 3000.;
+                g.step(
+                    &c,
+                    Frame {
+                        ms: 1000. + f64::from(i),
+                        keys: 1,
+                        pos: [256. + 90. * a.cos(), 192. + 90. * a.sin()],
+                    },
+                );
+            }
+            g.states[0].spins.progress(100) * 100.
+        };
+        assert!((turned(None, 6.) - 6.).abs() < 0.02);
+        assert!((turned(Some("DT"), 6.) - 9.).abs() < 0.02);
+        assert!((turned(Some("HT"), 6.) - 4.5).abs() < 0.02);
+    }
+    #[test]
+    fn classic_misses_a_note_pressed_far_too_early() {
+        // LegacyHitPolicy: a press within 400 ms counts, and past the window
+        // of a 50 it is a miss. Earlier than that, it does nothing.
+        let mut cfg = PlayConfig::standard(0);
+        for classic in [false, true] {
+            if classic {
+                cfg.toggle("CL");
+            }
+            for note in ["64,64,1000,1,0", "64,64,1000,2,0,L|264:64,1,200"] {
+                for (early, missed) in [(250., true), (399., true), (450., false)] {
+                    let c = chart(&cfg, note);
+                    let mut g = Game::prepared(&c);
+                    g.step(
+                        &c,
+                        Frame {
+                            ms: 1000. - early,
+                            keys: 1,
+                            pos: [64., 64.],
+                        },
+                    );
+                    let head = g.states[0].marks.head;
+                    assert_eq!(
+                        head.map(|h| h.result),
+                        missed.then_some(0),
+                        "{note} {early}"
+                    );
+                }
+            }
+        }
+    }
+    #[test]
     fn tapping_filters_edges_including_mouse_bindings_and_preserves_raw_frames() {
         for (code, wrong, right) in [("AL", 4, 2), ("SG", 8, 1)] {
             let mut cfg = PlayConfig::standard(0);

@@ -375,9 +375,9 @@ fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<()> {
         Source::Hinai => &[Source::Hinai],
     };
     const MOST: u64 = 256 << 20;
-    race(
+    insist(
         sources,
-        PATIENCE,
+        PAUSE,
         progress,
         move |source| open(&client, download_url(source, id, video), MOST),
         |reply| {
@@ -398,6 +398,36 @@ fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<()> {
 /// Torii first gets a beatmap it does not have yet, for up to half a minute.
 /// After this, the other one is asked too.
 const PATIENCE: Duration = Duration::from_secs(2);
+
+/// Between two rounds, when a source said that it was not ready.
+const PAUSE: Duration = Duration::from_secs(2);
+/// Torii sends to a site of someone else while it has no copy of its own.
+/// Ritsu only talks to Torii and hinai, so that one is not followed.
+const ELSEWHERE: &str = "This beatmap is not on the server yet";
+
+/// Asks again, up to three rounds, when a source had a passing problem.
+fn insist<R: Send + 'static>(
+    sources: &[Source],
+    pause: Duration,
+    progress: &Progress,
+    ask: impl Fn(Source) -> Result<R> + Send + Sync + 'static,
+    mut take: impl FnMut(R) -> Result<()>,
+) -> Result<()> {
+    let ask = Arc::new(ask);
+    for left in (0..3).rev() {
+        let ask = ask.clone();
+        let result = race(sources, PATIENCE, progress, move |s| ask(s), &mut take);
+        let passing = |e: &String| e.contains(ELSEWHERE) || e.contains("HTTP 5");
+        if left == 0 || !result.as_ref().is_err_and(passing) {
+            return result;
+        }
+        let since = std::time::Instant::now();
+        while since.elapsed() < pause && !progress.stopped() {
+            std::thread::sleep(pause.min(Duration::from_millis(50)));
+        }
+    }
+    unreachable!()
+}
 
 /// Takes the first answer that is good to the end. The next source is asked
 /// when the ones before are slow or have failed. Giving up never waits.
@@ -470,6 +500,9 @@ fn open(client: &Client, url: Url, max: u64) -> Result<reqwest::blocking::Respon
             err(e.without_url())
         }
     })?;
+    if r.status().is_redirection() {
+        return Err(ELSEWHERE.into());
+    }
     if !r.status().is_success() {
         return Err(format!("HTTP {}", r.status()));
     }
@@ -960,6 +993,54 @@ mod tests {
         assert_eq!(failed.0, Err("Torii · HTTP 503 / Hinai · HTTP 404".into()));
         let gone = || Err(UNREACHABLE.to_owned());
         assert_eq!(run((0, gone()), gone(), LONG).0, Err(UNREACHABLE.into()));
+    }
+
+    #[test]
+    fn a_source_that_is_not_ready_is_asked_again() {
+        use std::sync::atomic::AtomicUsize;
+        let run = |answers: &'static [&'static str]| {
+            let count = Arc::new(AtomicUsize::new(0));
+            let asked = count.clone();
+            let result = insist(
+                &[Source::Torii],
+                Duration::from_millis(5),
+                &Progress::default(),
+                move |_| match answers[asked.fetch_add(1, Ordering::Relaxed)] {
+                    "" => Ok(()),
+                    e => Err(e.to_string()),
+                },
+                |()| Ok(()),
+            );
+            (result, count.load(Ordering::Relaxed))
+        };
+        assert_eq!(run(&[ELSEWHERE, ""]), (Ok(()), 2));
+        assert_eq!(
+            run(&["HTTP 503 Service Unavailable", ELSEWHERE, ""]),
+            (Ok(()), 3)
+        );
+        let never = ["HTTP 500 Internal Server Error"; 4];
+        let never: &'static [&'static str] = Box::leak(Box::new(never));
+        assert_eq!(run(never), (Err(never[0].into()), 3));
+        // Asking again would not change these.
+        assert_eq!(run(&["HTTP 404 Not Found", ""]).1, 1);
+        assert_eq!(run(&["Response too large", ""]).1, 1);
+    }
+
+    #[test]
+    fn a_redirect_to_another_site_is_not_followed() {
+        use std::net::TcpListener;
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/a", server.local_addr().unwrap());
+        let job = std::thread::spawn(move || {
+            let (mut s, _) = server.accept().unwrap();
+            let _ = s.read(&mut [0; 2048]);
+            s.write_all(b"HTTP/1.1 302 Found\r\nLocation: https://example.invalid/b\r\nContent-Length: 0\r\n\r\n")
+                .unwrap();
+        });
+        let client = catalogue_client(5).unwrap();
+        let reply = open(&client, Url::parse(&url).unwrap(), 9);
+        assert_eq!(reply.err().as_deref(), Some(ELSEWHERE));
+        job.join().unwrap();
     }
 
     #[test]
