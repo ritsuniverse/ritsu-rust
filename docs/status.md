@@ -13,6 +13,7 @@ Same map and same inputs in osu!lazer 2026.1223.1 and in Ritsu, with [tools/hit-
 - **Known differences**, not corrected yet: the end circles of a slider when the skin has none, the lighting drawn over the circles, the texts and the combo colours without a skin, and the playfield 8 units too high.
 - **Downloads.** Torii answered with a redirect to a site of someone else, or with errors 500 and 503. The retry was checked with invented answers: on that evening Torii kept failing on the beatmaps that were tried.
 - osu!stable, the cursor and the spinners were not compared.
+- **Cursor kept in the window.** Seen on Nathan's computer with 0.5.2: winit holds a pointer that is both confined and hidden on one pixel, in the middle of the window. Ritsu now sets the area itself on Windows (`framework/src/confine.rs`). `cargo run -p ritsu-framework --example confine` checks it in a real window: whole window kept, then let go, with Direct3D 11, Direct3D 12 and Vulkan. A debug build with the default renderer needs `WGPU_VALIDATION=0` on this computer, or it stops on "Parent device is lost". Not played with a tablet yet, and Linux still goes through winit.
 
 ## 0.5.2 · Import, keys, errors and Linux
 

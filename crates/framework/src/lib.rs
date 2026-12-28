@@ -1,5 +1,6 @@
 mod balance;
 mod clock;
+mod confine;
 #[cfg(all(windows, target_env = "msvc"))]
 mod dx11;
 mod input;
@@ -111,8 +112,7 @@ pub struct Audio {
 struct WindowPreferences {
     layout: Option<([u8; 2], [u8; 2])>,
     separation: f32,
-    confine: ritsu_contracts::MouseConfinement,
-    grabbed: bool,
+    confine: confine::Confine,
     minimise: bool,
     ui_scale: Option<f32>,
     resolution: Option<[u32; 2]>,
@@ -672,7 +672,7 @@ impl Audio {
         }
         let w = &mut self.window;
         w.minimise = settings.fullscreen && settings.minimise_unfocused;
-        w.confine = settings.confine_mouse;
+        w.confine.mode = settings.confine_mouse;
         w.layout = settings
             .screen_scaling
             .then_some((settings.screen_size, settings.screen_anchor));
@@ -686,7 +686,7 @@ impl Audio {
         w.fullscreen = settings.fullscreen;
     }
     fn update_window(&mut self, ctx: &egui::Context) {
-        use egui::{CursorGrab, ViewportCommand};
+        use egui::ViewportCommand;
         let focused = ctx.input(|i| i.focused);
         let now = Instant::now();
         if self.mix.set_focus(focused, now) && !focused && self.window.minimise {
@@ -697,21 +697,8 @@ impl Audio {
             ctx.request_repaint();
         }
         let w = &mut self.window;
-        use ritsu_contracts::MouseConfinement::*;
-        let grab = focused
-            && match w.confine {
-                Never => false,
-                DuringGameplay => self.input_bindings.is_some(),
-                Always => true,
-            };
-        if grab != w.grabbed {
-            w.grabbed = grab;
-            ctx.send_viewport_cmd(ViewportCommand::CursorGrab(if grab {
-                CursorGrab::Confined
-            } else {
-                CursorGrab::None
-            }));
-        }
+        w.confine
+            .update(ctx, focused, self.input_bindings.is_some());
         if let Some(scale) = w.ui_scale.take() {
             ctx.set_zoom_factor(scale);
         }
