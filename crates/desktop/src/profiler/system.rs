@@ -25,6 +25,7 @@ pub struct Gpu {
     pub latest: Arc<std::sync::Mutex<Option<(Instant, String)>>>,
 }
 impl Gpu {
+    #[cfg_attr(not(windows), allow(unused_mut, unused_variables))]
     pub fn start(enabled: bool) -> Self {
         let mut gpu = Self::default();
         #[cfg(windows)]

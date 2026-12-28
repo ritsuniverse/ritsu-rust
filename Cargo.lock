@@ -3300,12 +3300,13 @@ dependencies = [
 
 [[package]]
 name = "ritsu-client"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "base64 0.22.1",
  "blake3",
  "egui",
  "image",
+ "libc",
  "rfd",
  "ritsu-contracts",
  "ritsu-framework",
@@ -3319,7 +3320,7 @@ dependencies = [
 
 [[package]]
 name = "ritsu-contracts"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3327,7 +3328,7 @@ dependencies = [
 
 [[package]]
 name = "ritsu-core"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "blake3",
  "ritsu-contracts",
@@ -3338,7 +3339,7 @@ dependencies = [
 
 [[package]]
 name = "ritsu-desktop"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "blake3",
  "cc",
@@ -3374,7 +3375,7 @@ dependencies = [
 
 [[package]]
 name = "ritsu-framework"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3395,7 +3396,7 @@ dependencies = [
 
 [[package]]
 name = "ritsu-lang"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "serde_json",
 ]

@@ -119,7 +119,12 @@ fn installed(roaming: Option<&Path>, local: Option<&Path>, user: Option<&str>) -
 fn found() -> Vec<Client> {
     let folder = |name| std::env::var_os(name).map(PathBuf::from);
     let user = std::env::var("USERNAME").ok();
-    let (roaming, local) = (folder("APPDATA"), folder("LOCALAPPDATA"));
+    // Elsewhere, osu!lazer keeps its data where Ritsu does, and stable is not there.
+    let (roaming, local) = if cfg!(windows) {
+        (folder("APPDATA"), folder("LOCALAPPDATA"))
+    } else {
+        (crate::local_data_root(), None)
+    };
     installed(roaming.as_deref(), local.as_deref(), user.as_deref())
 }
 

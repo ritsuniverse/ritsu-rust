@@ -689,6 +689,10 @@ fn a_search_understands_french_and_every_word_counts() {
         ("vulkan", "Renderer", "Fullscreen"),
         ("tablet", "Use the pen area", "Sensitivity"),
     ] {
+        // The pen is only read on Windows.
+        if text == "tablet" && !cfg!(windows) {
+            continue;
+        }
         p.panel.page.search = text.into();
         p.rest();
         assert!(p.reads(there), "{text}: {:?}", p.texts);
@@ -739,6 +743,10 @@ fn a_setting_opened_from_the_search_is_in_view() {
         ("debug", "gpu", "Also read the graphics card"),
         ("input", "threshold", "Threshold"),
     ] {
+        // This one is only shown on Windows.
+        if key == "gpu" && !cfg!(windows) {
+            continue;
+        }
         let mut p = Player::new();
         p.panel.select_category(page);
         p.panel.page.go_to(page, key);

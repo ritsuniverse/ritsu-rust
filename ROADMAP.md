@@ -2,7 +2,7 @@
 
 Where the Rust client stands and what comes next. What each version brought is in the [changelog](CHANGELOG.md). Checks and known limits are in [docs/status.md](docs/status.md).
 
-**0.5.1**, built on the first feedback of players, is out for Windows x64.
+**0.5.1**, built on the first feedback of players, is out for Windows x64. **0.5.2** is being prepared for Windows x64 and Linux x64.
 
 This is a separate client from the C# one, with its own versions and its own repository. Ideas that began there are listed here in the form they should take in this client.
 
@@ -21,7 +21,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 - **The 0.5.0 interface.** Main menu, top bar, Ctrl+K search, Song Select in slanted or square panels, mods, play queue, settings, loading, HUD, pause, results, analysis, Library, Get beatmaps and Profile. Eleven languages, nine of them not yet read by a native speaker.
 - **Guides.** One for each finished screen, on the first visit or with F7.
 - **Local profiles.** One page for the numbers, the plays, Mod Mastery and the ranking between profiles, with mod rules, SD, PF and speedrun profiles.
-- **Import from another client.** Settings and collections of osu!lazer, Torii, Ritsu C# and osu!stable, on request and undoable. Not in a published version yet.
+- **Import from another client.** Settings and collections of osu!lazer, Torii, Ritsu C# and osu!stable, on request and undoable, in the settings and in the first launch.
 - **Local PP.** Per profile, with the calculator version kept with each score.
 - **Modosu mods and variants**, mod presets, sessions, and target BPM.
 - **Anonymous Twitch requests**, off by default.
@@ -39,6 +39,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 | 0.4.10 | Optimisation of the framework, gameplay and Song Select, including frame rate, input latency, memory and stability on modest hardware | Local testing. Startup tested with up to 424,000 simulated difficulties on one laptop. RDC media paging and indexed search in progress. Standard linked Song Select pages static orders and text search. DX11 tested with 10 million simulated difficulties. Dynamic orders and advanced filters can still require the full projection |
 | 0.5.0 | Windows x64 installer and portable ZIP | Published |
 | 0.5.1 | First feedback of players: key overlay, circles and sliders closer to osu!lazer, results on a click, simulation on the results screen, several beatmap folders, interface animations in four levels, profile pictures in the scores | Published |
+| 0.5.2 | Import from another client, every key as a shortcut, errors that no longer close the game, faster downloads, first Linux x64 package | Approved by Nathan on Windows on 2026-12-28. Packages in preparation |
 
 Remaining work and acceptance checks:
 
@@ -49,7 +50,7 @@ Remaining work and acceptance checks:
 
 ### Distribution
 
-The [release workflow](artifacts/README.md) targets Windows x64. The updates branch serves signed catalogues and versioned packages. GitHub Releases contains the player downloads. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
+The [release workflow](artifacts/README.md) targets Windows x64 and Linux x64. The updates branch serves signed catalogues and versioned packages. GitHub Releases contains the player downloads. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
 
 ## After 0.5.0
 
@@ -94,7 +95,8 @@ In no fixed order.
 
 - **Performance.** Frame times, latency, memory and search delay on the same beatmaps and skins from one version to the next. Compare two recordings and mark the spikes.
 - **tosu.** A Ritsu adaptation for stream counters, with its own protocol and checks.
-- **Linux and macOS.** Local packaging experiments only. Native acceptance and release signing remain pending.
+- **Linux.** Try the AppImage on real computers: sound, input, several desktops, updates. Then ARM64.
+- **macOS.** Needs a Mac, or a hosted one, to build, sign and try.
 
 ## Reference
 

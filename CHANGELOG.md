@@ -4,13 +4,13 @@ Notable changes to the Rust client of Ritsu. Dates use the ISO calendar. What co
 
 Versions before 0.5.0 were not published. They follow the steps of the new interface.
 
-## Unreleased
+## [0.5.2] - 2026-12-28
 
 ### Added
 
+- **Linux x64**, as an AppImage. It is new and was only checked in a virtual machine: tell us what does not work. The pen area and the choice of Shift, Ctrl and Alt alone as keys are only on Windows.
 - **Import from another client**, in Settings > Library: the settings or the collections of osu!lazer, Torii, Ritsu C# or osu!stable. These clients are only read. The account, the language, the tablet area and the mouse sensitivity are left out. The import can be undone while its window is open, and collections taken twice are not doubled.
-- **Every key can be a shortcut**: Shift, Ctrl and Alt (left and right apart), Caps Lock, Menu, Print Screen, Pause and the key beside the left Shift.
-
+- **Every key can be a shortcut** on Windows: Shift, Ctrl and Alt (left and right apart), Caps Lock, Menu, Print Screen, Pause and the key beside the left Shift.
 - **The first launch** can take the settings and the collections of another client, after the step for the beatmaps. It asks before going on when no folder is linked.
 - **Errors no longer close the game** when they happen while a screen is drawn. Ritsu goes back to the main menu and says so in a notification. The details are written to `crash.txt` in the folder of the profile. Nothing is sent.
 

@@ -68,10 +68,21 @@ pub fn zone() -> i64 {
 }
 #[cfg(not(windows))]
 pub fn zone() -> i64 {
-    0
+    let now = since_epoch() as libc::time_t;
+    // A plain structure, filled by the call.
+    let mut there: libc::tm = unsafe { std::mem::zeroed() };
+    let known = unsafe { !libc::localtime_r(&now, &mut there).is_null() };
+    if known { there.tm_gmtoff as i64 } else { 0 }
+}
+#[cfg(not(windows))]
+fn since_epoch() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs() as i64)
 }
 /// Minutes between two clocks, whatever the day: from -12 to +14 hours. They
 /// are read one after the other, so a minute may pass between them.
+#[cfg(any(windows, test))]
 fn ahead(minutes: i64) -> i64 {
     let round = (minutes + 7).div_euclid(15) * 15;
     (round + 12 * 60 - 1).rem_euclid(24 * 60) - 12 * 60 + 1
@@ -79,11 +90,7 @@ fn ahead(minutes: i64) -> i64 {
 
 #[cfg(not(windows))]
 fn wall_time() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
-        % 86400
+    (since_epoch() + zone()).rem_euclid(86400) as u64
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 > Auteur : codex · 2026-12-20
 
-## After 0.5.1 · Local, not published
+## 0.5.2 · Import, keys, errors and Linux
 
 Built on `claude/0.5.1-ressenti`. Nathan tried it and approved it on 2026-12-28.
 
