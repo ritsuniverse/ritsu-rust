@@ -31,7 +31,7 @@ const RIGHT: f32 = 4.4;
 const TITLE: f32 = 2.2;
 const DETAIL: f32 = 1.9;
 const BUTTON: f32 = 3.4;
-/// Lines of a card before it is cut.
+/// Only transient toasts have a line limit.
 const LINES: usize = 4;
 
 /// What a card shows, in the words of the player.
@@ -115,6 +115,13 @@ impl Face {
                     face.detail.truncate(face.detail.trim_end().len());
                 }
             }
+            About::Reload => {
+                face.icon = drawing::DOWNLOAD;
+                face.title = tr("dev.ready").into();
+                face.detail = tr("dev.detail").into();
+                face.button_only = true;
+                face.button = Some((tr("dev.reload").into(), true));
+            }
             About::Update(version) => {
                 face.icon = drawing::DOWNLOAD;
                 face.title = fill("updates.ready", &[("version", version)]);
@@ -159,7 +166,7 @@ impl Face {
                 } else {
                     face.title = count("notice.requests", all.len());
                     let each = |(viewer, title): &(String, String)| format!("{viewer} · {title}");
-                    let lines: Vec<_> = all.iter().take(LINES).map(each).collect();
+                    let lines: Vec<_> = all.iter().map(each).collect();
                     face.detail = lines.join("\n");
                 }
                 face.button = Some((tr("notice.queue").into(), true));
@@ -230,11 +237,17 @@ fn side(u: f32) -> Label {
     Label::new(1.4 * u, SECONDARY).tabular()
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Surface {
+    History,
+    Toast,
+}
+
 impl Laid {
-    fn new(ctx: &Context, face: Face, width: f32, u: f32) -> Self {
+    fn new(ctx: &Context, face: Face, width: f32, u: f32, surface: Surface) -> Self {
         let cut = |label: Label, text: &str, width: f32| {
             let mut lines = label.lines(ctx, text, width);
-            if lines.len() > LINES {
+            if surface == Surface::Toast && lines.len() > LINES {
                 lines.truncate(LINES);
                 // Too long for its line, so it ends with an ellipsis.
                 lines[LINES - 1] += " …";
@@ -374,7 +387,7 @@ impl crate::Client {
     /// `corner` is its top right. Returns what was asked for.
     pub(crate) fn notices_panel(&mut self, ctx: &Context, corner: Pos2, u: f32) -> Option<Follow> {
         let width = (WIDTH - 2. * MARGIN) * u;
-        let laid = |face| Laid::new(ctx, face, width, u);
+        let laid = |face| Laid::new(ctx, face, width, u, Surface::History);
         let home = self.is_home() && !self.settings_open();
         let list = self.notices.list();
         let cards = |todo: bool| {
@@ -531,7 +544,7 @@ impl crate::Client {
                 face.button = None;
             }
             let width = (TOAST * u).min(screen.width() - 2. * u);
-            let card = Laid::new(ctx, face, width, u);
+            let card = Laid::new(ctx, face, width, u, Surface::Toast);
             let (shift, opacity) = slide(ctx, toast);
             let corner = pos2(screen.right() - u - width + shift * u, top);
             let rect = Rect::from_min_size(corner, vec2(width, card.height));
@@ -611,4 +624,24 @@ fn link(ui: &Ui, line: Rect, u: f32, text: &str) -> bool {
     p.rect_filled(under, 0., ink);
     hit.ring(p, shape, around, u);
     hit.clicked
+}
+
+#[test]
+fn history_keeps_the_last_line_while_the_toast_is_short() {
+    let ctx = Context::default();
+    let _ = ctx.run(Default::default(), |ctx| {
+        let msg = "one\ntwo\nthree\nfour\nfive\nlast";
+        let card = |surface| {
+            let mut face = Face::said(msg);
+            face.detail = msg.into();
+            Laid::new(ctx, face, 400., 10., surface)
+        };
+        let history = card(Surface::History);
+        let toast = card(Surface::Toast);
+        assert!(history.height > toast.height);
+        assert_eq!(history.title.join("\n"), msg);
+        assert_eq!(history.detail.join("\n"), msg);
+        assert_eq!(toast.title.len(), LINES);
+        assert!(toast.detail.last().unwrap().ends_with('…'));
+    });
 }

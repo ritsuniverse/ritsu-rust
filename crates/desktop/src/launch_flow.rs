@@ -1,9 +1,9 @@
 //! Presentation clocks are independent of chart and input time.
 use super::*;
 use std::time::{Duration, Instant};
-const WAIT: Duration = Duration::from_millis(2600);
+const WAIT: Duration = Duration::from_millis(950);
 /// Once what held it is let go.
-const AGAIN: Duration = Duration::from_millis(900);
+const AGAIN: Duration = Duration::from_millis(600);
 const EXIT: Duration = Duration::from_millis(240);
 
 pub(super) struct Launch {
@@ -261,7 +261,7 @@ mod tests {
         let mut app = App::new(dir.path().into(), None).unwrap();
         let mut page = Launch::new(&app).unwrap();
         page.offset = -34;
-        page.draft.offset_ms = 12;
+        page.draft.offset_ms = -12;
         page.draft.blur = 0.4;
         page.save(&mut app, &mut Audio::default()).unwrap();
         assert_eq!(

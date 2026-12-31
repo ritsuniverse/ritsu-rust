@@ -74,10 +74,11 @@ mod editor_flow;
 mod home;
 mod page;
 mod play_check;
-mod skip_check;
 mod profile_check;
+mod recent;
 mod run;
 mod score_transfer;
+mod skip_check;
 mod songs;
 mod speedrun;
 mod twitch;
@@ -101,6 +102,7 @@ struct App {
     simulated: Option<ritsu_contracts::simulation::Change>,
     volume: volume::Volume,
     home: home::Home,
+    recent_revision: Option<u64>,
     songs: songs::Songs,
     editor: Option<editor::Editor>,
     playtest: Option<Box<editor_flow::Playtest>>,
@@ -280,6 +282,7 @@ impl App {
             error = Some(format!("Settings reset for this session: {e}"));
             Settings::default()
         });
+        ui.restore_map_order(settings.map_order);
         Ok(Self {
             queue: Default::default(),
             catalogue: Default::default(),
@@ -333,6 +336,7 @@ impl App {
             simulated: None,
             volume: Default::default(),
             home: Default::default(),
+            recent_revision: None,
             songs: Default::default(),
             editor: None,
             playtest: None,
@@ -1228,6 +1232,9 @@ impl App {
                 }
             }
             let action = self.ui.show(ctx, &view);
+            if self.screen == Screen::Select {
+                self.save_map_order();
+            }
             if !matches!(action, Action::None) {
                 if let Some(p) = self.lib.pager.as_mut() {
                     p.pin();
@@ -1248,6 +1255,22 @@ impl App {
             action
         }
     }
+    fn save_map_order(&mut self) {
+        let order = self.ui.map_order();
+        if self.settings.map_order == order {
+            return;
+        }
+        let mut next = self.settings.clone();
+        next.map_order = order;
+        match settings::save(&self.lib.dir, &self.settings, &next) {
+            Ok(()) => self.settings = next,
+            Err(error) => {
+                self.ui.restore_map_order(self.settings.map_order);
+                self.ui.warn(error);
+            }
+        }
+    }
+
     fn list_skins(&mut self) {
         let choices = workshop::choices(&self.lib.dir, self.skin_source.as_deref());
         let more = self.stable_skins.clone();
@@ -1425,6 +1448,7 @@ impl App {
             self.sync_queue();
             self.sync_hidden();
             self.favorites.sync(&mut self.lib, page_revision);
+            self.sync_starts(page_revision);
             if let Some(snapshot) = self.collections.sync(&self.lib, page_revision) {
                 self.ui.set_collections(snapshot);
             }
@@ -1441,6 +1465,7 @@ impl App {
                     page_revision,
                     &self.config,
                     self.selected,
+                    self.ui.rating_priority(),
                 )
             {
                 self.ratings_dirty
@@ -1474,6 +1499,11 @@ impl App {
             &self.loader,
             (self.link.revision, self.selected),
             cmd,
+            if self.ui.is_home() {
+                ritsu_framework::MusicRate::NORMAL
+            } else {
+                ritsu_framework::MusicRate::standard(&self.config)
+            },
         ) {
             self.ui.warn(e);
         }
@@ -1760,7 +1790,9 @@ mod bar_check;
 mod find_check;
 mod guide_check;
 mod guides;
+mod hot_reload;
 mod library_check;
+mod live_logic;
 mod menu_check;
 mod mods_check;
 #[cfg(windows)]
@@ -1768,10 +1800,12 @@ mod paging_check;
 #[cfg(windows)]
 mod paging_trial;
 mod queue_check;
+mod rust_reload;
 mod screen_check;
 mod select_check;
 mod settings_check;
 mod song_check;
+mod workspace_reload;
 fn local_data_root() -> Option<PathBuf> {
     #[cfg(windows)]
     return std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
@@ -1785,6 +1819,13 @@ fn local_data_root() -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), String> {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--hot-reload")
+        && workspace_reload::session().is_none()
+    {
+        return workspace_reload::supervise();
+    }
     updates::init();
     #[cfg(windows)]
     if std::env::args_os()
@@ -1961,18 +2002,37 @@ fn main() -> Result<(), String> {
     {
         return smoke::run();
     }
-    let given = std::env::args_os().nth(1);
+    let mut args = std::env::args_os().skip(1);
+    let mut given = args.next();
+    let mut reload = if given.as_deref() == Some(std::ffi::OsStr::new("--hot-reload")) {
+        given = args.next();
+        let client = std::env::current_dir()
+            .map_err(|e| e.to_string())?
+            .join("crates/client");
+        Some((
+            workspace_reload::Watcher::new(workspace_reload::session().unwrap())?,
+            hot_reload::Watcher::new(client.join("assets/menu"))?,
+            rust_reload::RustWatcher::new(client.join("src/visuals.rs"))?,
+        ))
+    } else {
+        None
+    };
     // `--first-run` starts like the very first time, in a folder of its own that
     // goes away on exit. The real profiles and settings are not even read.
-    let fresh = match &given {
-        Some(arg) if arg == "--first-run" => Some(tempfile::tempdir().map_err(|e| e.to_string())?),
-        _ => None,
+    let first_run_arg = given.as_deref() == Some(std::ffi::OsStr::new("--first-run"));
+    let fresh;
+    let base = if first_run_arg {
+        given = None;
+        if let Some(session) = workspace_reload::session().filter(|_| reload.is_some()) {
+            session.join("sandbox")
+        } else {
+            fresh = tempfile::tempdir().map_err(|e| e.to_string())?;
+            fresh.path().to_owned()
+        }
+    } else {
+        local_data_root().ok_or("Missing user data directory")?
     };
-    let given = given.filter(|_| fresh.is_none()).map(PathBuf::from);
-    let base = match &fresh {
-        Some(fresh) => fresh.path().to_owned(),
-        None => local_data_root().ok_or("Missing user data directory")?,
-    };
+    let given = given.map(PathBuf::from);
     let dir = base.join("RitsuRust");
     preferences::check_directory(&dir)?;
     let guides = dir.join("guides.json");
@@ -2005,6 +2065,10 @@ fn main() -> Result<(), String> {
                 init = true
             }
             guard.frame(&mut app, ctx, audio, &slot, |app| {
+                if let Some((_, assets, rust)) = &mut reload {
+                    rust.frame(ctx);
+                    assets.frame(ctx, &mut app.ui);
+                }
                 app.volume_frame(ctx, audio);
                 if let Some(test) = app.playtest.as_mut() {
                     test.app.spawn_frame(ctx, audio, &slot);
@@ -2026,6 +2090,9 @@ fn main() -> Result<(), String> {
                 }
                 app.volume_after(ctx, audio);
                 updates(ctx, app);
+                if let Some((workspace, _, _)) = &mut reload {
+                    workspace.frame(ctx, app);
+                }
             });
         },
         Some(volume::capture),

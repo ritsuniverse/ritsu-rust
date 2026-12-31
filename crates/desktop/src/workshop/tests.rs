@@ -576,3 +576,56 @@ fn the_skin_in_use_is_not_read_again() {
     std::fs::write(path.join("skin.ini"), b"[General]\nName: Changed\n").unwrap();
     assert!(app.ui.skin_twin(Some(&path)).is_none());
 }
+
+#[test]
+fn preview_keeps_live_hits_but_never_replays_seek_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::new(dir.path().into(), None).unwrap();
+    let mut s = Session::open(&mut app).unwrap();
+    s.panel.show = Show::Map;
+    s.panel.recorded = false;
+    let first = s.map.as_ref().unwrap().chart.objects[0].start;
+    let ctx = Context::default();
+    let rect = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280., 720.));
+    let mut advance = |time| {
+        s.panel.time = time;
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(rect),
+                ..Default::default()
+            },
+            |ctx| {
+                s.stage(
+                    ctx,
+                    Stage {
+                        rect,
+                        mine: Some(rect),
+                        skin: Some(rect),
+                    },
+                    "Preview",
+                )
+                .unwrap();
+            },
+        );
+        !s.heads[0].game.sounds.is_empty() || !s.heads[0].game.sound_presses.is_empty()
+    };
+    assert!(!advance(first - 35.));
+    assert!(advance(first + 35.));
+    assert!(!advance(first + 35.));
+    assert!(!advance(0.));
+    assert!(!advance(first + 35.));
+    s.panel.playing = false;
+    let mut audio = Audio::default();
+    let start = std::time::Instant::now();
+    loop {
+        s.preview_hits(&app.lib, app.selected, &mut audio);
+        if matches!(s.hits, hits::Preview::Ready(_)) {
+            break;
+        }
+        assert!(start.elapsed().as_secs() < 5, "{}", s.panel.message);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    app.selected = 1;
+    s.follow_song(&mut app);
+    assert!(matches!(s.hits, hits::Preview::Idle));
+}

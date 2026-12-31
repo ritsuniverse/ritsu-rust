@@ -13,6 +13,7 @@ use std::{collections::VecDeque, time::Instant};
 pub(crate) enum About {
     Message(String),
     Update(String),
+    Reload,
     Problem(String),
     /// A screen was given up, and the details are in a file.
     Crash,
@@ -52,6 +53,7 @@ impl Notice {
                 | About::Offset(_)
                 | About::Requests(_)
                 | About::Update(_)
+                | About::Reload
                 | About::Crash
         )
     }
@@ -68,6 +70,7 @@ pub(crate) enum Follow {
     Queue,
     Folder,
     RestartUpdate,
+    Reload,
 }
 
 /// A download on its way. Without a part done, it waits for its turn.
@@ -105,6 +108,7 @@ pub(crate) struct Notices {
     list: Vec<Notice>,
     announced_update: Option<String>,
     pub(crate) restart_update: bool,
+    pub(crate) reload_requested: bool,
     toasts: Vec<Toast>,
     /// Came during a play.
     late: VecDeque<Card>,
@@ -235,7 +239,7 @@ impl Notices {
             Some(About::Message(_) | About::Silence | About::Offset(_) | About::Requests(_)) => {
                 Cue::Notice
             }
-            Some(About::Ready { .. } | About::Update(_)) => Cue::Done,
+            Some(About::Ready { .. } | About::Update(_) | About::Reload) => Cue::Done,
             Some(About::Problem(_) | About::Failed { .. } | About::Crash) => Cue::Problem,
         });
         let todo = about.is_some_and(Notice::todo);
@@ -472,6 +476,7 @@ pub(crate) fn follow(about: &About) -> Option<Follow> {
         }
         About::Failed { sets, .. } => Some(Follow::Retry(sets.clone())),
         About::Update(_) => Some(Follow::RestartUpdate),
+        About::Reload => Some(Follow::Reload),
         About::Silence => Some(Follow::Volume),
         About::Crash => Some(Follow::Folder),
         About::Requests(_) => Some(Follow::Queue),

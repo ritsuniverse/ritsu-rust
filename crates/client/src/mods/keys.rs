@@ -69,6 +69,17 @@ const DIGITS: [Key; 10] = [
 ];
 const SPEED_STEP: f64 = 0.05;
 
+pub(crate) fn speed_step(ctx: &Context) -> Option<f64> {
+    use crate::shortcuts::{Command, consume};
+    if consume(ctx, Command::IncreaseModSpeed) {
+        Some(SPEED_STEP)
+    } else if consume(ctx, Command::DecreaseModSpeed) {
+        Some(-SPEED_STEP)
+    } else {
+        None
+    }
+}
+
 /// The one to write next to a mod.
 pub(super) fn of(picked: &Picked, code: &str, style: ModKeys) -> Option<Key> {
     if style == ModKeys::Classic {
@@ -128,16 +139,10 @@ pub(super) fn presets(ctx: &Context, config: &mut PlayConfig, presets: &[Preset]
 pub(crate) fn apply(ctx: &Context, picked: &mut Picked, pitched: &mut bool, style: ModKeys) {
     remember_pitch(picked, pitched);
     for (key, held) in taps(ctx) {
-        if held.alt {
+        if held.alt || held.ctrl || held.command {
             continue;
         }
-        if held.ctrl || held.command {
-            match key {
-                Key::ArrowUp if !held.shift => picked.change_speed(SPEED_STEP, *pitched),
-                Key::ArrowDown if !held.shift => picked.change_speed(-SPEED_STEP, *pitched),
-                _ => {}
-            }
-        } else if key == Key::Backspace && !held.shift {
+        if key == Key::Backspace && !held.shift {
             picked.clear();
         } else if style == ModKeys::Classic {
             if let Some((_, codes)) = LETTERS.iter().find(|(letter, _)| *letter == key) {
@@ -153,7 +158,7 @@ pub(crate) fn apply(ctx: &Context, picked: &mut Picked, pitched: &mut bool, styl
     }
 }
 
-fn remember_pitch(picked: &Picked, pitched: &mut bool) {
+pub(super) fn remember_pitch(picked: &Picked, pitched: &mut bool) {
     if picked.active("NC") || picked.active("DC") {
         *pitched = true;
     } else if picked.active("DT") || picked.active("HT") {

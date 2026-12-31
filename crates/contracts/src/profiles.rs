@@ -137,7 +137,10 @@ pub struct Play {
     pub stats: Option<crate::Stats>,
     #[serde(default)]
     pub timing: Option<Timing>,
-    /// The offset of the settings during this play. Absent on older ones.
+    /// Universal offset in real milliseconds for new plays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub universal_offset_ms: Option<i32>,
+    /// Legacy delay in beatmap milliseconds, kept for existing histories.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offset_ms: Option<i32>,
     /// Content hash of the recorded inputs in this profile.

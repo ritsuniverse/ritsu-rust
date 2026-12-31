@@ -6,21 +6,44 @@ Versions before 0.5.0 were not published. They follow the steps of the new inter
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-31
+
+### Added
+
+- **Ctrl+Up** and **Ctrl+Down** change speed by 0.05× in Song Select and the Mods panel. The shortcuts switch between HT and DT, keep an existing DC or NC preference and remove the speed mod at 1×. Both shortcuts can be rebound.
+- **Add from Song Select** puts the selected difficulty or the missing difficulties of its set into a manual collection or folder.
+- **Skin Workshop** plays hit sounds in **This beatmap** using the current draft. Comparison plays them once.
+- Choose **Ritsu Glide** or **Stable Flash** for leaderboard overtakes.
+- Hover over a mod, difficulty stat or star rating in Song Select for details. The speed multiplier on a score now appears in the mod tooltip.
+- For contributors: the Windows live launcher reloads menu assets and supported Rust values and functions in place. Other changes offer a restart through the notification bell. Build errors leave the game running.
+
 ### Changed
 
+- **Universal offset** follows osu!stable and lazer. Lower it for late hits and raise it for early hits. Existing Rust profiles show the opposite sign to preserve timing at 1×. Speed mods keep the adjustment in real milliseconds. Beatmap delays are unchanged.
+- Song Select remembers sorting and grouping per profile, including score order. **Last played** includes failed and abandoned attempts, excluding previews and replays.
+- Star ratings prioritise the selected difficulty, the open set and visible rows. Scrolling prepares nearby sets and changing speed reuses recent calculations.
+- Song previews follow each difficulty’s audio file and preview time. Changing speed keeps the current position and pause state.
+- **Appearance** puts previous and next controls above a full-width skin picker. Import and removal have their own section. The inline rename field is gone.
+- Skins can hold up to 512 MiB of decoded sprites and sound files. Individual file and archive limits still apply.
+- **Results** puts Help at the top and Retry on the far right. The launch screen can start fading after 950 ms when ready.
+- Break countdowns clear at least 1.5 seconds before the next approach circle. Low health highlights the sides of the screen.
+- Legacy followpoints follow circle size and ease into place. Animated skins use their configured frame rate or one cycle per second by default.
 - New profiles start with **Like osu!** and hit lighting enabled. **Short fade** is the new name for Classic. Existing profiles keep their settings.
 - The playfield sits 8 osu! units lower, including in previews and when aiming.
 - The built-in skin starts with green, blue, red and yellow. It uses bolder numbers and shows GREAT, OK, MEH and MISS.
 
 ### Fixed
 
-- **Mouse and tablet**: with "Keep the cursor in the window" on "In game" or "Always", the cursor no longer stays stuck in the middle of the screen during a play on Windows. "In game" could come from the import of another client.
-- **Song Select**: the scroll bar of the list no longer goes behind the logo and the footer. It takes the longest free place, also when the logo was moved.
+- **Spinners** follow the speed of the play. Double Time required too much turning and Half Time too little. Replays with these combinations may give a different score.
+- **Classic** counts a press between 400 ms early and the start of the hit window as a miss. Replays containing these presses may give a different result.
 - Slider ends and repeats use the skin’s hit circle when it has no end circle. Hit lighting appears behind the notes.
-- Slider ticks appear individually and keep the colours of the skin image. Reverse arrows fade in after snaking. With Hidden, each tick fades on its own and arrows disappear at the turn.
-- **Spinners** follow the speed of the play as in osu!lazer. With Double Time, they asked for one and a half times too much turning. With Half Time, they asked for too little. A replay with a spinner and one of these mods can give another score when it is watched again.
-- **Classic**: pressing a note far too early, between the end of its window and 400 ms, misses it as in osu!lazer. The press used to do nothing. A replay that has one can give another result when it is watched again.
-- **Downloads** try again by themselves, up to three times, when Torii is not ready or has a passing error. Torii can also send to another site while it has no copy of a beatmap: Ritsu does not follow it and no longer shows "HTTP 302".
+- Slider ticks appear individually and keep their skin colours. Reverse arrows fade in after snaking. With Hidden, each tick fades on its own and arrows disappear at the turn.
+- **HT** and **DT** preserve music pitch in previews and gameplay. **NC** and **DC** keep their characteristic pitch at custom speeds.
+- **Mouse and tablet** no longer get stuck in the middle of the screen when the cursor is confined on Windows.
+- Song Select keeps the scroll bar clear of the logo and footer. Group counts stay inside the list and clicking an open group collapses it.
+- Notification history shows long messages in full. Replay analysis links and cause filters respond independently.
+- **Downloads** retry temporary errors and can follow Torii redirects to Sayobot and Nekoha.
+- For contributors: the Windows live launcher keeps the lazer reader available after reloads.
 
 ## [0.5.2] - 2026-12-28
 

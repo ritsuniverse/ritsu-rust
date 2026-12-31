@@ -490,11 +490,6 @@ fn every_setting_has_its_texts_in_every_language() {
                         all.iter().for_each(|(key, _)| need(key));
                         false
                     }
-                    Kind::Draft(_, _, all) => {
-                        all.iter().for_each(|(key, _)| need(key));
-                        need(item.hint());
-                        true
-                    }
                     Kind::Text(..) => {
                         need(item.hint());
                         true
@@ -1133,4 +1128,31 @@ fn everything_draws_at_every_size_and_changes_nothing() {
         });
     }
     assert!(cut.is_empty(), "{cut:#?}");
+}
+
+#[test]
+fn skin_navigation_sits_above_the_full_selector() {
+    let mut p = Player::new();
+    p.panel.host.skins = ["A", "B", "C"]
+        .map(|name| ritsu_contracts::SkinChoice {
+            name: name.into(),
+            path: name.into(),
+            active: name == "B",
+            pinned: false,
+            lazer: false,
+        })
+        .into();
+    p.go("skin");
+    let id = set("skin");
+    let select = p.ctx.read_response(id).unwrap().rect;
+    for forward in [false, true] {
+        let button = id.with(("step", forward));
+        let rect = p.ctx.read_response(button).unwrap().rect;
+        assert!(rect.bottom() <= select.top() && select.width() > rect.width() * 5.);
+        p.click(button);
+        assert!(
+            matches!(p.asked.pop(),Some(Action::Skin(Some(path))) if path.ends_with(if forward {"C"} else {"A"}))
+        );
+    }
+    assert!(tree::items().all(|(_, _, i)| i.key != "skin_name"));
 }

@@ -380,7 +380,15 @@ fn hear(app: &mut App, ctx: &Context, audio: &mut Audio) -> (f64, f64, bool) {
 fn pause(app: &mut App, audio: &mut Audio) {
     let key = (app.link.revision, app.selected);
     let toggle = Some(ritsu_client::Transport::Toggle);
-    app.preview.tick(audio, &app.loader, key, toggle).unwrap();
+    app.preview
+        .tick(
+            audio,
+            &app.loader,
+            key,
+            toggle,
+            ritsu_framework::MusicRate::standard(&app.config),
+        )
+        .unwrap();
 }
 
 #[test]

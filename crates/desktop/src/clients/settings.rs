@@ -164,9 +164,8 @@ pub fn lazer(now: &Settings, game: &Ini, framework: &Ini, rows: &[Row]) -> (Sett
     to.set(level(game, "PositionalHitsoundsLevel"), |s, v| {
         s.hitsound_separation = v;
     });
-    // It is added to the time of the song there, and taken from it here.
     to.set(game.number("AudioOffset"), |s, v| {
-        s.offset_ms = -(v.round() as i32);
+        s.offset_ms = v.round() as i32;
     });
     to.set(level(game, "DimLevel"), |s, v| s.dim = v);
     to.set(level(game, "BlurLevel"), |s, v| s.blur = v);
@@ -281,13 +280,14 @@ pub fn lazer(now: &Settings, game: &Ini, framework: &Ini, rows: &[Row]) -> (Sett
     (to.now, to.taken)
 }
 
-/// From osu!stable. Its offset stays there: its direction is not certain.
+/// From osu!stable. Universal offset uses the same sign as lazer.
 pub fn stable(now: &Settings, cfg: &Ini) -> (Settings, usize) {
     let mut to = Taking {
         now: now.clone(),
         taken: 0,
     };
     let level = |name| cfg.number(name).map(|v| (v / 100.).clamp(0., 1.));
+    to.set(cfg.number("Offset"), |s, v| s.offset_ms = v.round() as i32);
     to.set(level("VolumeUniversal"), |s, v| s.master = v);
     to.set(level("VolumeMusic"), |s, v| s.music = v);
     to.set(level("VolumeEffect"), |s, v| s.effects = v);
@@ -479,7 +479,7 @@ mod tests {
             (0.1, 0.75, 0.97)
         );
         // The same correction, whose sign is the other way round here.
-        assert_eq!(new.offset_ms, -12);
+        assert_eq!(new.offset_ms, 12);
         assert!(!new.mouse_buttons && !new.show_hud && new.fullscreen);
         assert_eq!(new.cursor_scale, 0.5);
         assert_eq!(new.play.board, Board::Hidden);
@@ -541,7 +541,7 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_of_stable_come_without_its_offset() {
+    fn stable_keeps_the_universal_offset_sign() {
         let cfg = Ini::parse(
             "# osu! configuration\nVolumeUniversal = 40\nDimLevel = 100\nCursorSize = 0.9\n\
              Offset = -30\nMouseSpeed = 3\nLanguage = fr\nSnakingSliders = 0\nManiaSpeed = 12\n\
@@ -553,7 +553,7 @@ mod tests {
         let old = Settings::default();
         let (new, _) = stable(&old, &cfg);
         assert_eq!((new.master, new.dim, new.cursor_scale), (0.4, 1., 0.9));
-        assert_eq!((new.offset_ms, new.sensitivity), (0, old.sensitivity));
+        assert_eq!((new.offset_ms, new.sensitivity), (-30, old.sensitivity));
         assert_eq!(new.language, old.language);
         assert!(!new.snake_in && new.vsync && new.disable_gameplay_volume_wheel);
         assert_eq!(new.mania_scroll_speed, 12.);

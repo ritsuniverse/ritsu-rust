@@ -1852,6 +1852,9 @@
       "workshops": {
         "name": "Werkstätten"
       },
+      "skin_library": {
+        "name": "Skins verwalten"
+      },
       "skin": {
         "name": "Skin"
       },

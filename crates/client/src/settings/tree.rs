@@ -9,7 +9,7 @@ use ritsu_contracts::{
     catalogue::Source,
     guide::Style,
     profiles::page::{GradesView, Layout, ScoreRows, Section, Showcase},
-    run::{Before, Board, Element, Hud, Loading, Pace, Results, Resume, Under},
+    run::{Before, Board, Element, Hud, Loading, Overtake, Pace, Results, Resume, Under},
 };
 use ritsu_framework::ui::{
     drawing::{self, Drawing},
@@ -70,8 +70,6 @@ pub(super) enum Kind {
         fn(&mut Settings) -> &mut String,
         usize,
     ),
-    /// A text used by the buttons next to it.
-    Draft(fn(&mut Host) -> &mut String, usize, &'static [Press]),
     Buttons(&'static [Press]),
     /// Asks in place before it acts. Question, then what was agreed to.
     Ask {
@@ -659,28 +657,25 @@ pub(super) static ALL: &[Category] = &[
                 usual: None,
                 search: Some(("set.skin.search", "set.skin.none")),
             })).ready(|h| h.can_manage),
-            buttons!("skin_step", ["back" => |h| super::skin::step(h, false), "next" => |h| super::skin::step(h, true)])
-                .there(|h| h.can_manage && h.skins.len() > 1),
+            buttons!("skin_pin", ["go" => |h| h.ask(Action::PinSkin), "export" => super::skin::export])
+                .there(|h| h.can_manage && super::skin::active(h).is_some_and(|s| !s.pinned)),
+            buttons!("skin_unpin", ["go" => |h| h.ask(Action::PinSkin), "export" => super::skin::export])
+                .there(|h| h.can_manage && super::skin::active(h).is_some_and(|s| s.pinned)),
             switch!("skin_pinned", cycle_pinned_skins),
+            switch!("numbers", numbers),
+        ]),
+        part!("skin_library", &[
             buttons!("skin_import", ["file" => super::skin::import_file, "folder" => super::skin::import_folder])
                 .there(|h| h.can_manage),
             buttons!("skin_stable", ["go" => |h| if let Some(folder) = h.more_skins.clone() {
                 local(h, LocalAction::IndexSkins(folder));
             }]).there(|h| h.can_manage && h.more_skins.is_some()),
-            buttons!("skin_pin", ["go" => |h| h.ask(Action::PinSkin), "export" => super::skin::export])
-                .there(|h| h.can_manage && super::skin::active(h).is_some_and(|s| !s.pinned)),
-            buttons!("skin_unpin", ["go" => |h| h.ask(Action::PinSkin), "export" => super::skin::export])
-                .there(|h| h.can_manage && super::skin::active(h).is_some_and(|s| s.pinned)),
-            item!("skin_name", Kind::Draft(|h| &mut h.skin_name, 80, press!("skin_name", [
-                "go" => |h| h.ask(Action::RenameSkin(h.skin_name.trim().to_owned())),
-            ]))).there(|h| h.can_manage && super::skin::active(h).is_some()).ready(super::skin::renamed),
             item!("skin_remove", Kind::Ask {
                 button: "set.skin_remove.go",
                 question: super::skin::question,
                 yes: "set.skin_remove.yes",
                 go: |h| h.ask(Action::RemoveSkin),
             }).there(|h| h.can_manage && super::skin::active(h).is_some()),
-            switch!("numbers", numbers),
         ]),
         part!("interface", &[
             item!("interface", Kind::List(List {
@@ -822,6 +817,8 @@ pub(super) static ALL: &[Category] = &[
         part!("during", &[
             pick!("board", play.board, [Board::Compact => "compact", Board::Full => "full", Board::Hidden => "hidden"])
                 .needs("hud", |h| h.now.show_hud).on(Seen::Play),
+            pick!("overtake", play.overtake, [Overtake::Ritsu => "ritsu", Overtake::Stable => "stable"])
+                .needs("board", |h| h.now.show_hud && h.now.play.board != Board::Hidden && !h.now.reduce_motion).on(Seen::Play),
             pick!("pace", play.pace, [Pace::Breaks => "breaks", Pace::Always => "always", Pace::Never => "never"])
                 .needs("hud", |h| h.now.show_hud).on(Seen::Play),
             switch!("break_details", play.break_details).on(Seen::Play),

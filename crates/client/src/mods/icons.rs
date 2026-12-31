@@ -2,7 +2,7 @@
 //! each size on the screen, so that they stay as sharp as the text around.
 use egui::{Color32, ColorImage, Context, Mesh, Painter, Pos2, Rect, TextureHandle, vec2};
 use image::{GrayImage, imageops};
-use std::{collections::HashMap, sync::LazyLock};
+use std::{collections::HashMap, sync::OnceLock};
 
 macro_rules! files {
     ($($code:literal)*) => {
@@ -21,44 +21,49 @@ const COLUMNS: u32 = 10;
 /// Sizes kept. A screen uses three or four.
 const KEPT: usize = 16;
 
-static PICTURES: LazyLock<Vec<GrayImage>> = LazyLock::new(|| {
-    let read = |bytes| {
-        let rgba = image::load_from_memory(bytes).expect("icon").into_rgba8();
-        GrayImage::from_fn(rgba.width(), rgba.height(), |x, y| {
-            [rgba.get_pixel(x, y).0[3]].into()
-        })
-    };
-    let fit = |picture: GrayImage| {
-        if picture.dimensions() == (SIZE[0], SIZE[1]) {
-            return picture;
-        }
-        let side = 69;
-        let small = imageops::resize(&picture, side, side, imageops::FilterType::Triangle);
-        let mut whole = GrayImage::new(SIZE[0], SIZE[1]);
-        let at = |all: u32| i64::from((all - side) / 2);
-        imageops::replace(&mut whole, &small, at(SIZE[0]), at(SIZE[1]));
-        whole
-    };
-    FILES.iter().map(|(_, bytes)| fit(read(bytes))).collect()
-});
+fn picture(index: usize) -> &'static GrayImage {
+    static PICTURES: [OnceLock<GrayImage>; FILES.len()] = [const { OnceLock::new() }; FILES.len()];
+    PICTURES[index].get_or_init(|| {
+        let read = |bytes| {
+            let rgba = image::load_from_memory(bytes).expect("icon").into_rgba8();
+            GrayImage::from_fn(rgba.width(), rgba.height(), |x, y| {
+                [rgba.get_pixel(x, y).0[3]].into()
+            })
+        };
+        let fit = |picture: GrayImage| {
+            if picture.dimensions() == (SIZE[0], SIZE[1]) {
+                return picture;
+            }
+            let side = 69;
+            let small = imageops::resize(&picture, side, side, imageops::FilterType::Triangle);
+            let mut whole = GrayImage::new(SIZE[0], SIZE[1]);
+            let at = |all: u32| i64::from((all - side) / 2);
+            imageops::replace(&mut whole, &small, at(SIZE[0]), at(SIZE[1]));
+            whole
+        };
+        fit(read(FILES[index].1))
+    })
+}
 
 #[derive(Clone, Default)]
-struct Sheets(HashMap<u32, (TextureHandle, [u32; 2])>);
+struct Sheets(HashMap<(u32, usize), (TextureHandle, [u32; 2])>);
 
-/// Every icon at one height, in pixels.
-fn sheet(ctx: &Context, height: u32) -> (TextureHandle, [u32; 2]) {
+/// Build just one row on demand. A speed shortcut only needs the first row.
+fn sheet(ctx: &Context, height: u32, row: usize) -> (TextureHandle, [u32; 2]) {
     let id = egui::Id::new("mod-icons");
-    let known = ctx.data(|d| d.get_temp::<Sheets>(id));
-    let mut sheets = known.unwrap_or_default();
-    if let Some(sheet) = sheets.0.get(&height) {
-        return sheet.clone();
+    let key = (height, row);
+    if let Some(sheet) =
+        ctx.data_mut(|d| d.get_temp_mut_or_default::<Sheets>(id).0.get(&key).cloned())
+    {
+        return sheet;
     }
     let width = (height * SIZE[0]).div_ceil(SIZE[1]);
     let cell = [width + 2, height + 2];
-    let rows = (FILES.len() as u32).div_ceil(COLUMNS);
-    let size = [(cell[0] * COLUMNS) as usize, (cell[1] * rows) as usize];
+    let start = row * COLUMNS as usize;
+    let size = [(cell[0] * COLUMNS) as usize, cell[1] as usize];
     let mut sheet = ColorImage::new(size, Color32::TRANSPARENT);
-    for (i, picture) in PICTURES.iter().enumerate() {
+    for (i, index) in (start..FILES.len()).take(COLUMNS as usize).enumerate() {
+        let picture = picture(index);
         let small = imageops::resize(picture, width, height, imageops::FilterType::CatmullRom);
         let (left, top) = (
             (i as u32 % COLUMNS) * cell[0] + 1,
@@ -71,12 +76,14 @@ fn sheet(ctx: &Context, height: u32) -> (TextureHandle, [u32; 2]) {
         }
     }
     let options = egui::TextureOptions::LINEAR;
-    let texture = crate::load_texture(ctx, format!("mod-icons-{height}"), sheet, options);
-    if sheets.0.len() >= KEPT {
-        sheets.0.clear();
-    }
-    sheets.0.insert(height, (texture.clone(), cell));
-    ctx.data_mut(|d| d.insert_temp(id, sheets));
+    let texture = crate::load_texture(ctx, format!("mod-icons-{height}-{row}"), sheet, options);
+    ctx.data_mut(|d| {
+        let sheets = d.get_temp_mut_or_default::<Sheets>(id);
+        if sheets.0.len() >= KEPT * FILES.len().div_ceil(COLUMNS as usize) {
+            sheets.0.clear();
+        }
+        sheets.0.insert(key, (texture.clone(), cell));
+    });
     (texture, cell)
 }
 
@@ -90,7 +97,7 @@ pub(crate) fn paint(p: &Painter, code: &str, at: Pos2, height: f32, color: Color
     if !(1..=512).contains(&pixels) || !p.is_visible() {
         return;
     }
-    let (texture, cell) = sheet(p.ctx(), pixels);
+    let (texture, cell) = sheet(p.ctx(), pixels, index / COLUMNS as usize);
     let size = vec2((cell[0] - 2) as f32, (cell[1] - 2) as f32);
     // On whole pixels, like the text.
     let corner = (at.to_vec2() * dpi - size * 0.5).round();
@@ -98,7 +105,7 @@ pub(crate) fn paint(p: &Painter, code: &str, at: Pos2, height: f32, color: Color
     if !p.clip_rect().intersects(rect) {
         return;
     }
-    let index = index as u32;
+    let index = index as u32 % COLUMNS;
     let first = vec2(
         ((index % COLUMNS) * cell[0] + 1) as f32,
         ((index / COLUMNS) * cell[1] + 1) as f32,
@@ -154,18 +161,19 @@ mod tests {
             assert!(FILES.iter().any(|file| file.0 == code), "{code}");
         }
         let drawn = |picture: &GrayImage| picture.pixels().any(|p| p.0[0] > 200);
-        assert!(PICTURES.iter().all(drawn));
+        assert!((0..FILES.len()).map(picture).all(drawn));
         let size = |picture: &GrayImage| picture.dimensions() == (SIZE[0], SIZE[1]);
-        assert!(PICTURES.iter().all(size));
+        assert!((0..FILES.len()).map(picture).all(size));
     }
 
     #[test]
     fn a_size_is_prepared_once() {
         let ctx = Context::default();
         let _ = ctx.run(Default::default(), |ctx| {
-            let (first, _) = sheet(ctx, 20);
-            assert_eq!(first.id(), sheet(ctx, 20).0.id());
-            assert_ne!(first.id(), sheet(ctx, 21).0.id());
+            let (first, _) = sheet(ctx, 20, 0);
+            assert_eq!(first.id(), sheet(ctx, 20, 0).0.id());
+            assert_ne!(first.id(), sheet(ctx, 21, 0).0.id());
+            assert_ne!(first.id(), sheet(ctx, 20, 1).0.id());
         });
     }
 }

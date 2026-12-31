@@ -1784,6 +1784,9 @@
       "workshops": {
         "name": "공방"
       },
+      "skin_library": {
+        "name": "스킨 관리"
+      },
       "skin": {
         "name": "스킨"
       },

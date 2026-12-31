@@ -1,6 +1,6 @@
 # Ritsu Rust
 
-Version 0.5.2 pour Windows x64 et Linux x64. Sous Windows, utilise l’installateur pour les mises à jour automatiques ou le ZIP pour une installation portable. Windows peut indiquer un éditeur inconnu. Sous Linux, rends l’AppImage exécutable et lance-la. Cette version Linux est nouvelle et n’a été essayée que dans une machine virtuelle. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
+Version en préparation pour Windows et Linux, x64 et ARM64. Les builds ARM64 nécessitent encore une validation sur matériel natif. Sous Windows, utilise l’installateur pour les mises à jour automatiques ou le ZIP pour une installation portable. Windows peut indiquer un éditeur inconnu. Sous Linux, rends l’AppImage exécutable et lance-la. Cette version Linux est nouvelle et n’a été essayée que dans une machine virtuelle. [Ce qui a changé](CHANGELOG.md) · [ce qui vient](ROADMAP.md)
 
 Client desktop hors ligne, Windows x64 et Linux x64. Le nouveau dépôt démarre à la racine du workspace Cargo. Le client C# de référence reste dans [ritsuniverse/ritsu](https://github.com/ritsuniverse/ritsu/tree/e38ee37b38b45aadd377b3f3dcade9ceedd066ae).
 
@@ -24,15 +24,22 @@ Le [guide de release](artifacts/README.md) détaille les commandes séparées `B
 - **Break** : deux appuis sur **Espace** le passent. Cliquer sur Passer marche aussi.
 - **Classement en jeu** : **Tab** le masque ou le remet. Compact, complet ou masqué dans Settings → Screens.
 - **Échec** : **F1** enregistre le replay.
+- Sur les résultats, l’aide se trouve en haut à droite. **Réessayer** occupe le coin inférieur droit, comme le bouton de lancement de Song Select.
 - **Résultats** : **A** ouvre l’analyse, **S** les scores, **F1** le replay, **F2** l’enregistre, **N** passe à la map suivante de la file. Cliquer sur une erreur de la frise la montre dans le replay.
 - **Settings → Screens** règle ce que chaque écran affiche.
 - **Guides** : chaque écran a le sien, ouvert à la première visite. **F7** ou le bouton « ? » le remontre. Forme et arrêt dans Settings → Screens → Menus. Limiter les images par seconde passe sur **Ctrl+F7**.
+
+### Classement en jeu et notifications
+
+- Dans les réglages, rechercher **Animation de dépassement**. **Ritsu · Élan** fait ressortir ta ligne avec deux chevrons dorés. **Stable · Flash** éclaire ta ligne et la fait monter. Les mouvements réduits et le mode léger désactivent ces transitions.
+- La cloche affiche les notifications complètes dans une liste défilante. Seul l’aperçu temporaire limite le nombre de lignes.
 
 ## Library, collections et téléchargement 4.0
 
 **Library** (L) du menu ou de la barre du haut ouvre les maps installées et les collections. **Get beatmaps** (Ctrl+B) ouvre le catalogue en ligne, sans compte.
 
 - **+** crée une collection. Clic droit sur **+** pour une collection intelligente, qui se remplit seule selon tes conditions : mods, précision, misses, rang, PP, étoiles, statut… Les conditions sont des boutons rangés en blocs : tout un bloc doit être vrai, un seul bloc suffit. Clic pour ajouter ou régler, clic droit pour l’inverse. Celles qui parlent d’une partie doivent être réunies sur une même partie, affichée dans la liste. Dans la recherche : `mod=HR acc>=97 misses<5`, et `|` pour « ou ». Une collection contient des dossiers et des sous-dossiers.
+- Dans une collection manuelle ou un dossier, **Ajouter depuis la sélection** reprend la difficulté active de Song Select. Vérifie le titre et choisis **Cette difficulté** ou **Tout le set**. Les difficultés déjà présentes sont conservées.
 - Glisser une map ou une difficulté sur une collection, un dossier ou le bouton **Queue**. Entre deux collections elle est copiée, avec **Ctrl** elle est déplacée. Dans une même collection elle est déplacée.
 - **Collections…** ou clic droit : coche les collections et les dossiers où ranger la sélection. Le bouton Collections de Song Select ouvre celle de la difficulté, son clic droit ouvre ce menu.
 - **Ctrl** ou **Maj** en sélectionne plusieurs, **Ctrl+A** tout, **Suppr** retire, **Ctrl+Z** annule, **F2** ou double clic sur le titre renomme, **Ctrl+F** cherche, **Entrée** montre dans Song Select.
@@ -44,8 +51,16 @@ Le [guide de release](artifacts/README.md) détaille les commandes séparées `B
 
 Écran du modèle Lazer et de ses copies. Le modèle Stable a sa propre disposition, avec les mêmes scores, le même classement et le même écran de mods.
 
+Dans Song Select, survole un mod pour lire ses réglages ou sa vitesse. Dans le classement, la vitesse correspond à la partie enregistrée. Survole les étoiles ou une stat pour voir ce que les mods ont changé. En mode standard, les infobulles indiquent aussi le rayon, le temps d’approche et les fenêtres de frappe.
+
+Pour mesurer la latence des étoiles en local, définir `RITSU_LATENCY_PROFILE` sur le dossier du profil contenant `lazer.txt` et le catalogue lié, puis lancer `cargo test --locked --profile live -p ritsu-desktop --bin ritsu-desktop linked_song_latency -- --ignored --nocapture`. Définir aussi `RITSU_COPY_RATINGS=1` pour démarrer avec une copie du cache de calcul. Le test utilise un profil temporaire et lit le catalogue existant. Il simule Ctrl+↑/↓, des sauts, la molette à deux vitesses puis 60 changements de vitesse en rafale à 1920 × 1080. Les temps en ms vont jusqu’à la préparation des images par le client, hors audio, GPU et écran. Pour les sets fermés, le relevé couvre jusqu’à 32 difficultés par carte. Les temps de molette concernent les étoiles observées pendant le passage. Le rapport donne aussi le nombre de valeurs observées sur le total rencontré.
+
+En mode standard, après un changement de vitesse ou de mods, le calcul commence par la difficulté sélectionnée, les difficultés visibles du set ouvert puis les autres cartes à l’écran. Pendant le défilement, le client prépare aussi jusqu’à huit sets de chaque côté dans la page chargée. Le précalcul des autres combinaisons continue en arrière-plan.
+
 - **Stats** (F9) ouvre la courbe de difficulté et les PP à 95, 98, 99 et 100 %. Fermé, le panneau montre les barres.
 - Avec des mods, chaque valeur s’affiche avant et après. **Maj+F9** change cette écriture : avant et après, différence ou couleur seule.
+- Le profil retient le tri des maps, le regroupement et le sens des tris de Song Select et du classement. Un clic sur le groupe ouvert le replie. Un autre clic le rouvre. Les recherches et plages d’étoiles restent temporaires.
+- **Last played** prend en compte les parties démarrées, même abandonnées ou perdues sans score. Les aperçus et replays ne changent pas la date. Chaque mode et chaque profil conservent leurs propres dates. Les tentatives anciennes sans trace locale ne peuvent pas être reconstituées.
 - **Ranking** trie les scores locaux par score, précision, combo, misses, date ou PP. **Selected Mods** ne garde que ceux joués avec les mods choisis. Cliquer sur un score l’ouvre.
 - **Details** montre d’où viennent les PP, tes parties dans le temps, l’endroit où elles s’arrêtent, et les tags. Cliquer sur un tag le cherche.
 - Clic droit sur une map ou une difficulté : jouer, file, favori, simuler un score, éditeur, collections, masquer.
@@ -59,6 +74,7 @@ Le [guide de release](artifacts/README.md) détaille les commandes séparées `B
 
 **F1** ou le bouton Mods, dans les quatre modes.
 
+- Dans Song Select, même avec le panneau Mods ouvert, **Ctrl + ↑** accélère la map et **Ctrl + ↓** la ralentit par pas de **0,05×**. Au-dessus de 1×, DT s’active. En dessous, HT s’active. À 1×, le mod de vitesse disparaît. Si tu as choisi NC ou DC, les raccourcis gardent cette famille. L’aperçu et la partie gardent la hauteur d’origine en DT et HT. NC conserve une hauteur multipliée par 1,5 et DC par 0,75, même si tu modifies la vitesse. Les deux raccourcis sont modifiables dans les réglages clavier, rubrique Song Select.
 - Un clic ajoute ou retire un mod tout de suite. Ceux qu’il remplace sont grisés, et cliquer dessus fait l’échange.
 - La bande du bas montre étoiles, BPM, durée, difficulté, PP à 98 % et multiplicateur de score avant et après. Survoler un mod montre ce qu’il changerait. Elle dit aussi si la partie comptera dans les PP locaux, et sinon à cause de quels mods.
 - **Clic droit** sur un mod, ou **Customise** : ses réglages. Un point jaune signale un mod réglé. Le nombre se modifie au clavier en cliquant dessus.
@@ -95,7 +111,8 @@ Pour capturer ce panneau, `--self-test-queue` prend les mêmes arguments que `--
 - **Input → Configure** ouvre les touches : le jeu, chaque mode, chaque commande. Si une touche sert déjà, garder l’ancienne ou échanger les deux.
 - L’écran derrière s’éclaircit quand le réglage survolé y est visible.
 - Dans **Screens**, chaque partie est repliée. Cliquer sur son titre l’ouvre et affiche derrière l’écran qu’elle change : menu principal, Song Select ou écran des mods. Pendant une partie, elle s’ouvre sans quitter l’écran.
-- La liste des skins a sa recherche : écrire suffit, flèches et Entrée pour choisir.
+- **Apparence → Skin**. Les deux chevrons changent de skin. Le sélecteur occupe la largeur de la carte. Pour chercher, ouvre la liste, écris puis utilise les flèches et Entrée. Les imports et le retrait du profil sont regroupés sous **Gérer les skins**.
+- Le plafond par skin assemblé est de 512 Mio pour les pixels décodés et les fichiers sonores conservés. Les limites par fichier et par archive restent distinctes. Le plafond ne couvre pas toute la mémoire du client.
 - Garder le clic gauche et tirer fait défiler, ici comme dans les autres listes refaites. Un clic simple garde son effet.
 - Échap ferme une chose à la fois : la question, la recherche, les touches, puis les réglages.
 - **Still to come**, à la fin de chaque catégorie, nomme les réglages du client C# qui ne sont pas encore portés.
@@ -113,7 +130,7 @@ Pour capturer l’écran, exécuter `ritsu-desktop.exe --self-test-song <dossier
 - Le groupe de la difficulté sélectionnée reste ouvert. Settings → Screens → Open every group rétablit l’affichage complet. Le tri ou regroupement par difficulté affiche directement les difficultés. Les cartes Lazer visibles utilisent aussi le cache de miniatures.
 - Dans Ranking, Current profile affiche le profil actif et All profiles le meilleur score de chaque profil local. Global reste indisponible hors ligne.
 - La recherche de beatmaps reste dans la barre supérieure. Depuis le menu principal, **Create** (C) ouvre l’éditeur de beatmaps (E), Skin Workshop (S ou W), Interface Workshop (I) et Mapperatorinator. Les raccourcis du menu sont dans les infobulles.
-- Le changement de mode conserve la piste si le chemin audio reste identique. Pendant le recalcul, les anciennes lignes sont temporairement en lecture seule. Le décodage prend aussi en charge MP4/AAC et FLAC.
+- Chaque difficulté utilise son fichier audio et son point de départ (`AudioFilename` et `PreviewTime`). La lecture continue si les deux sont identiques. Si seul le point de départ change, l’aperçu reprend à cet endroit. Pendant le recalcul, les anciennes lignes sont temporairement en lecture seule. Le décodage prend aussi en charge MP4/AAC et FLAC.
 - Cliquer sur Skip intro ou utiliser Ctrl+Entrée pour les longs départs. Skip break respecte les préférences de confirmation. Les intervalles vides de 10 s ou plus entre objets complètent les pauses déclarées. Le curseur suit le pointeur pendant la transition vers la simulation.
 - Vérification interactive à faire sur les quatre modes. Guide de développement [ritsu-framework](.agents/skills/ritsu-framework/SKILL.md).
 
@@ -294,6 +311,7 @@ Menu principal → **Create** → **Skin Workshop**. Aucune map n’est nécessa
 - À gauche, la catégorie : cercles, sliders, spinners, curseur, sons, éléments, gameplay. Au milieu, une scène faite pour elle, **Everything** ou **This beatmap**. À droite, l’élément seul, ses couleurs, ses tailles et ses fichiers.
 - Une couleur est fixe ou en dégradé, immobile, au rythme de la musique ou à vitesse constante. Les couleurs et les tailles marchent aussi avec Argon, qui n’a pas de fichiers.
 - **Gameplay** place le score, le combo, le classement et les autres compteurs, comme les parties d’un écran dans l’autre atelier. **Library** y propose les dispositions du HUD. Chaque skin garde les siennes, dans `settings.json`. Un skin jamais modifié suit la disposition commune du joueur, et **Reset** y revient.
+- **This beatmap** joue les impacts du skin en cours et de la map selon les réglages de jeu et le volume des hitsounds. En comparaison, seul le côté modifié produit les sons.
 - La map jouée est celle de la musique. En choisir une autre dans la barre du haut l’affiche. Avec **This beatmap**, la map et la musique avancent ensemble : mettre en pause ou déplacer l’une fait pareil pour l’autre. La musique attend en 0,25× et 0,5×, puis reprend au bon endroit.
 - **Library** (Tab) montre le même élément dans tous les skins. Clic pour le prendre, clic droit pour plus de choix. Déposer un PNG ou un son sur la fenêtre remplace l’élément correspondant.
 - **Compare** (F3) partage la scène entre le skin et ta version. **Reset** (F2) rend sa forme à la catégorie. **Full preview** (F4) cache les outils.
@@ -379,7 +397,7 @@ Trois difficultés originales de First Light sont fournies. Warmup propose des c
 
 Le lancement d’une map affiche sa bannière, sa difficulté, son auteur et trois panneaux à droite. Les réglages visuels permettent de prévisualiser le fond en survolant leur panneau. Une interaction avec les contrôles suspend le départ (« Loading paused… »). Quitter le panneau ou laisser la souris immobile pendant 1,5 s pour reprendre. Le jeu attend que le chargement soit prêt et que la fenêtre soit active. **Back** ou Échap annule le départ.
 
-L’assombrissement, le flou, les couleurs de la map, la normalisation des couleurs de combo, les hitsounds de la map, leur volume et les clics souris sont communs avec les paramètres du profil. Les changements sont enregistrés au départ, au retour ou à l’ouverture des réglages. L’offset de la difficulté s’ajoute à l’offset général. Il est conservé dans `offset-<hash>.txt` du profil, entre −300 et +300 ms. La clé de contenu dépend du type de bibliothèque. Le dossier lazer reste en lecture seule. La vidéo, le storyboard et le skin intégré à la map ne sont pas pris en charge.
+L’assombrissement, le flou, les couleurs de la map, la normalisation des couleurs de combo, les hitsounds de la map, leur volume et les clics souris sont communs avec les paramètres du profil. Les changements sont enregistrés au départ, au retour ou à l’ouverture des réglages. Un offset de difficulté positif retarde les objets de cette map. Il est conservé dans `offset-<hash>.txt` du profil, entre −300 et +300 ms. La clé de contenu dépend du type de bibliothèque. Le dossier lazer reste en lecture seule. La vidéo, le storyboard et le skin intégré à la map ne sont pas pris en charge.
 
 En pause, utiliser les flèches et Entrée ou cliquer sur Continue, Retry, Quit ou Settings. La reprise garde la simulation et l’audio suspendus pendant 350 ms. En cas d’échec, R relance et Échap quitte avec les touches par défaut. La dernière partie terminée reste intacte. La sauvegarde d’un replay d’échec reste indisponible.
 
@@ -418,7 +436,7 @@ Voir [l’inventaire par rapport au C#](docs/settings-parity.md) pour les limite
 Le panneau suit les groupes You, Game, Look & sound et System. **Library** permet de gérer la source depuis la sélection. **Appearance** offre le changement immédiat de skin et le réglage des numéros. Dans **Game modes**, régler la traînée, l’apparition et le retrait des sliders.
 
 - **Input** — ouvrir **Configure**, puis **osu!**. Cliquer sur la touche de **Hit 1** ou **Hit 2** et appuyer sur la touche souhaitée. Échap interrompt la capture. Utiliser deux touches distinctes (Z/X par défaut). Windows distingue notamment les modificateurs gauche/droite et le pavé numérique. Les touches interceptées par Windows ou le matériel et le repli sans Raw Input peuvent limiter la prise en charge. Si Échap ou R est affecté à la frappe, la pause passe à F10 ou le retry à F9, avec F8 en cas de conflit. La sélection indique les touches actives. Ce panneau règle aussi les boutons de souris et la sensibilité. Le stylet passe par le curseur Windows. Pour une tablette en position absolue, commencer à 1×. En dessous de 1×, la sensibilité remonte vers les bords pour garder tout le terrain accessible.
-- **Gameplay** règle la taille du curseur et l’assombrissement, **Audio → Offset** le décalage entre −300 et +300 ms. Une valeur positive retarde les objets par rapport au son. Après un changement en pause, recommencer la map pour un essai à décalage constant.
+- **Gameplay** règle la taille du curseur et l’assombrissement, **Audio → Offset** le décalage entre −300 et +300 ms. Un offset universel positif avance les objets par rapport au son. Si tu cliques en retard, diminue la valeur. Si tu cliques en avance, augmente-la. Le décalage universel est mesuré en millisecondes réelles même avec DT et HT. Pour les anciens profils Rust, le signe affiché est inversé et la calibration à 1× est conservée. Le champ historique offset_ms du profil reste un délai sur disque. Après un changement en pause, recommencer la map pour un essai à décalage constant.
 - **Audio** sépare musique et effets. Les samples de map ont priorité sur le skin. Les banques normal, soft et drum, les suffixes, les fichiers personnalisés et les volumes par objet sont pris en charge pour les frappes et les points de slider. Les boucles continues restent à compléter.
 - **Input → Key debounce** permet de filtrer les nouveaux appuis trop proches du dernier relâchement de la même touche (1 à 50 ms, désactivé par défaut). Le filtre peut aussi écarter des frappes rapides légitimes. Les clics souris et la lecture des replays existants restent indépendants.
 - **Screens → Gameplay HUD** affiche ou masque les indicateurs de jeu. Dans **Game modes**, choisir les animations de jugement et la bordure du terrain.
@@ -510,6 +528,44 @@ Depuis la racine du dépôt, ces commandes produisent un fichier JSON par passag
 ```
 
 Accepte `dx12` ou `vulkan`, une cible de 30 à 1 000, `--precise` uniquement à 1 000, puis une map et éventuellement son replay v2 ou v3. La variable `RITSU_BENCH_SKIN` choisit un skin local. Comparer les mêmes dimensions et les mêmes `replay_id` avec `verified` actif. Examiner les intervalles p01, médian et p99 en plus de la cadence moyenne. Dans chaque seconde du rapport, `pacing.wait_ms` mesure la durée moyenne dans le limiteur, sommeil et réveil tardif compris. `outside_wait_ms` regroupe le reste de l’intervalle, dont la présentation et les délais de planification. `over_budget_frames` compte les intervalles dont cette partie atteint déjà la période cible. Le test mesure les passages du rendu côté application, sans mesure du rafraîchissement physique de l’écran.
+
+### Recharger du Rust et les ressources du menu pendant le développement
+
+Sous Windows, lancer `pwsh -File .\tools\live.ps1` à la racine du dépôt. Le script publie le lecteur osu!lazer autonome avec le SDK .NET dans `target/lazer`, construit le client, le copie hors du chemin de sortie de Cargo et active `--hot-reload`. Ajouter `--first-run` pour un profil temporaire conservé pendant les rechargements. La commande `cargo run --release --locked -p ritsu-desktop -- --hot-reload` reste disponible. Le mode de développement compile et charge du code natif local. Le lancer depuis une copie de confiance avec `rustc` et l’éditeur de liens disponibles.
+
+Enregistrer [visuals.rs](crates/client/src/visuals.rs) déclenche une compilation du module en arrière-plan. Le client vérifie le contenu toutes les 250 ms, attend 100 ms pour les sauvegardes successives puis remplace les fonctions entre deux images. La fenêtre, la partie et la musique restent actives. Une erreur de compilation apparaît en bas à gauche et le code précédent continue de tourner.
+
+- Pour un essai visible, remplacer le corps de `menu_tint` par `0xff8080`, enregistrer, puis annuler et enregistrer. La teinte du fond change même si la parallaxe est désactivée.
+- Menu : `menu_response`, `menu_offset`, `logo_offset`, `silk` et `menu_tint`. Song Select moderne : `row_inset`. En partie : `play_response` et `play_depth` avec la parallaxe de jeu activée.
+- Garder les signatures de [visual_api.rs](crates/client/src/visual_api.rs). Le module peut contenir des fonctions auxiliaires et utiliser la bibliothèque standard. Le client conserve la propriété des textures, de la fenêtre et de la simulation. Après un changement de signature, adapter aussi les appelants et le contrat du module.
+
+### Valeurs Rust en cours de jeu
+
+Le script Windows prépare une copie de développement dans `target/live-src`. Cargo construit cette copie dans `target/live-build` pour séparer son cache des tests classiques. Modifier les fichiers originaux de `crates/`. Seul ce lanceur active le remplacement des valeurs. Le client lit les nouvelles valeurs lors des prochains appels, en gardant la fenêtre, la musique et l’état du jeu. Les valeurs déjà mises en cache peuvent nécessiter de rouvrir l’écran.
+
+Pour essayer dans [gameplay/extras.rs](crates/client/src/gameplay/extras.rs), modifier uniquement `1500.` pour la marge du décompte ou `0.065` pour la largeur maximale du dégradé rouge. Les valeurs acceptées sont les flottants, les entiers de 0 à 255 et les booléens dans les expressions prises en charge. Conserver le type, le suffixe et le reste du fichier identiques. Les constantes, macros, motifs, blocs unsafe et certaines expressions empruntées sont exclus. Cette instrumentation est réservée au développement. Mesurer les performances en release.
+
+### Logique Rust en cours de jeu
+
+Le lanceur écrit la liste des fonctions candidates dans `target/live-src/functions.txt`. Modifier le corps de la fonction dans le fichier original sous `crates/`. Pour essayer, remplacer le calcul de `out_quint` dans [motion.rs](crates/framework/src/ui/motion.rs) par `t * t`, puis annuler. Dans [extras.rs](crates/client/src/gameplay/extras.rs), `break_card_end` règle la fin du décompte et `warning_width` la largeur du dégradé.
+
+Les fonctions libres au niveau du fichier sont candidates si elles renvoient un nombre ou un booléen et prennent au plus huit arguments de ces types, jusqu’à 64 bits. Garder la signature et le texte hors de ces fonctions inchangés. Pour qu’une modification passe à chaud, le corps doit pouvoir se compiler seul avec la bibliothèque standard. Réserver ces fonctions aux calculs synchrones sans état. Ne pas lancer de thread, enregistrer de callback ou conserver de pointeur dans le module.
+
+Le client compile les calculs modifiés en arrière-plan et les active entre deux images. Chaque appel en cours garde son module en mémoire. Les prochains appels reçoivent la nouvelle logique. La musique, la fenêtre et les objets de la partie restent dans le client. Les résultats passés ne sont pas recalculés. Une méthode avec `self`, une modification de structure ou un calcul qui dépend d’autres éléments du projet passe par Cargo. Les erreurs de compilation laissent le dernier code valide actif.
+
+### Modifications qui demandent un redémarrage
+
+Les autres changements sous `crates/`, `vendor/`, `.cargo/` et dans les fichiers Cargo à la racine déclenchent une compilation en arrière-plan avec `--locked --profile live`. En cas d’erreur, corriger et enregistrer pour réessayer. Mettre aussi le fichier de verrouillage à jour en cas de changement des dépendances.
+
+Une notification propose **Recharger le client** au menu ou dans Song Select. Seul ce bouton demande le redémarrage de la fenêtre et de l’audio. Le client attend la fin de la partie, la sortie de l’éditeur et la fermeture des réglages. Il tente de retrouver la difficulté et de rouvrir les mods. Les dialogues, la recherche et la position audio peuvent être perdus. Relancer le script pour mettre à jour le lanceur lui-même. Une modification structurelle en attente entraîne une nouvelle compilation des changements suivants.
+
+### Ressources du menu
+
+Sur le menu principal, les modifications de `crates/client/assets/menu/` sont vérifiées toutes les 200 ms. Les images sont décodées en arrière-plan. Une erreur laisse la dernière version valide à l’écran et indique le fichier à corriger.
+
+- `motion.json` contrôle la parallaxe du fond (`parallax_scale` de 0 à 2), le temps de réponse du mouvement (`response_ms` de 1 à 1 000, une petite valeur accélère la réponse) et la déformation du fond (`silk_strength` de 0 à 1). Les trois champs sont obligatoires.
+- `silk.png` remplace le fond et `circle.png` le cercle dans ses deux tailles. Limites par PNG de 4 096 pixels par côté et 16 Mio.
+- Pour isoler le mouvement du curseur, activer la parallaxe dans Apparence, autoriser les animations puis essayer 2, 40 et 0 respectivement. Les paramètres du JSON ne sont appliqués qu’en mode développement. Les PNG sont aussi intégrés au prochain build.
 
 ### Comparer deux exécutables Windows
 

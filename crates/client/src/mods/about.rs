@@ -400,6 +400,47 @@ pub(super) fn applies(picked: &Picked, code: &str, setting: &Setting) -> bool {
     }
 }
 
+pub(crate) fn score_tip(code: &str, rate: Option<f64>) -> String {
+    let title = name(code);
+    let mut text = if title.is_empty() { code } else { title }.to_owned();
+    if matches!(code, "DT" | "HT" | "NC" | "DC") {
+        let rate = rate.unwrap_or(if matches!(code, "HT" | "DC") {
+            0.75
+        } else {
+            1.5
+        });
+        text.push_str(&format!("\n{} · {rate:.2}×", tr("mods.set.speed")));
+    }
+    text
+}
+
+pub(crate) fn tooltip(picked: &Picked, code: &str) -> String {
+    let mut text = score_tip(code, Some(picked.rate()));
+    text.push_str(&format!("\n{}", about(picked.mode(), code)));
+    for item in picked.settings(code) {
+        let value = picked.value(code, item);
+        if item.key == "speed_change" || value == item.default || !applies(picked, code, item) {
+            continue;
+        }
+        let (label, kind) = setting(code, item);
+        let shown = match kind {
+            Kind::Switch => if value != 0. {
+                tr("find.on")
+            } else {
+                tr("find.off")
+            }
+            .to_owned(),
+            Kind::List(names) => names.get(value as usize).cloned().unwrap_or_default(),
+            Kind::Number { unit } => format!("{value:.prec$}{unit}", prec = item.decimals()),
+        };
+        text.push_str(&format!("\n{label} · {shown}"));
+    }
+    if let Some(seed) = picked.seed(code) {
+        text.push_str(&format!("\n{} · {seed}", tr("mods.seed")));
+    }
+    text
+}
+
 /// The code, and the speed when it is not the usual one.
 pub(crate) fn label(picked: &Picked, code: &str) -> String {
     match picked.odd_rate() {

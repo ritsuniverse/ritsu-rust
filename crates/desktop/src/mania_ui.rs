@@ -290,7 +290,12 @@ impl Hub {
             })
         }));
     }
-    fn launch(&mut self, audio: &mut Audio, replay: Option<Replay>) -> Result<(), String> {
+    fn launch(
+        &mut self,
+        dir: &std::path::Path,
+        audio: &mut Audio,
+        replay: Option<Replay>,
+    ) -> Result<(), String> {
         let data = self.data.as_mut().ok_or("Select a difficulty")?;
         let track = data.track.clone();
         let mods = replay.as_ref().map_or(self.mods, |r| r.mods);
@@ -302,7 +307,7 @@ impl Hub {
         if replay.as_ref().is_some_and(|r| r.keys != engine.keys()) {
             return Err("Replay key count does not match the map".into());
         }
-        let offset = self.offset
+        let offset = -self.offset * speed
             + if self.choice == Choice::Convert(self.selected) {
                 self.selected_offset
             } else {
@@ -333,9 +338,21 @@ impl Hub {
             self.game = Some(game);
             return Ok(());
         }
-        audio.play_prepared(&game.track.music, true)?;
-        audio.set_speed(speed as f32);
+        audio.play_native(
+            &game.track.music,
+            ritsu_framework::MusicRate::native(mods, speed),
+        )?;
         audio.seek_with_lead_in(-1500. * speed);
+        if live {
+            if let Err(error) = crate::recent::record(
+                dir,
+                ritsu_contracts::profiles::Ruleset::Mania,
+                &game.track.id,
+                std::time::SystemTime::now(),
+            ) {
+                self.message = error;
+            }
+        }
         audio.resume();
         if live {
             audio.set_mania_input(Some(self.keys.keys(game.engine.keys())));
@@ -407,7 +424,7 @@ impl Hub {
                     }
                 }
                 if cmd != Cmd::Back {
-                    if let Err(e) = self.launch(audio, replay) {
+                    if let Err(e) = self.launch(&lib.dir, audio, replay) {
                         self.message = e;
                     }
                 }
@@ -480,7 +497,7 @@ impl Hub {
                     let recording = data.recording.take();
                     self.data = Some(data);
                     if self.direct {
-                        match self.launch(audio, recording) {
+                        match self.launch(&lib.dir, audio, recording) {
                             Ok(()) => {
                                 ctx.request_repaint();
                                 return false;
@@ -493,7 +510,7 @@ impl Hub {
                             let t = &self.data.as_ref().unwrap().track;
                             scores::import(&path, &t.md5, &t.bytes)
                         }
-                        .and_then(|r| self.launch(audio, Some(r)))
+                        .and_then(|r| self.launch(&lib.dir, audio, Some(r)))
                         {
                             Ok(()) => return false,
                             Err(e) => self.message = e,
@@ -513,10 +530,11 @@ impl Hub {
             if let Some(data) = &self.data {
                 let track = &data.track;
                 self.preview_attempted = true;
-                match audio.preview_music(
+                match audio.preview_music_at_rate(
                     &track.music,
                     track.cue,
                     ritsu_framework::Entrance::Change,
+                    ritsu_framework::MusicRate::native(self.mods, self.rate),
                 ) {
                     Ok(player) => self.preview = Some(player),
                     Err(e) if self.message.is_empty() => {
@@ -855,7 +873,7 @@ impl Hub {
             self.select(c, lib);
         }
         if let Some(action) = play {
-            if let Err(e) = action.and_then(|r| self.launch(audio, r)) {
+            if let Err(e) = action.and_then(|r| self.launch(&lib.dir, audio, r)) {
                 self.message = e;
             }
         }

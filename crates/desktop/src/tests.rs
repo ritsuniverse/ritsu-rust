@@ -822,7 +822,7 @@ fn raw_debounce_preserves_accepted_timestamps_across_updates() {
         .collect();
         app.chart = Some(chart.into());
         app.settings.key_debounce = true;
-        app.settings.offset_ms = 55;
+        app.settings.offset_ms = -55;
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(512., 384.));
         if batched {
             app.raw_events(events, rect, start + 35.);
@@ -868,11 +868,33 @@ fn settings_persist_and_invalid_edits_preserve_previous_values() {
 }
 
 #[test]
+fn universal_offset_advances_gameplay_in_real_milliseconds() {
+    let (_dir, app) = map();
+    let mut chart = Chart::load(&app.lib.files[0]).unwrap();
+    chart.info.catalogue.online_offset_ms = 0;
+    for rate in [0.75, 1., 1.5] {
+        let mut settings = Settings {
+            offset_ms: 4,
+            ..Default::default()
+        };
+        let click = 2000. + rate;
+        assert_eq!(
+            live::time(&settings, click, &chart, rate),
+            2000. + 5. * rate
+        );
+        settings.offset_ms = -1;
+        assert_eq!(live::time(&settings, click, &chart, rate), 2000.);
+        settings.map_offset_ms = 7;
+        assert_eq!(live::time(&settings, click, &chart, rate), 1993.);
+    }
+}
+
+#[test]
 fn offset_scales_game_coordinates_once_and_filters_mouse_buttons() {
     let (_dir, mut app) = map();
     let mut chart = Chart::load(&app.lib.files[0]).unwrap();
     chart.info.catalogue.online_offset_ms = -20;
-    app.settings.offset_ms = 55;
+    app.settings.offset_ms = -55;
     app.settings.sensitivity = 2.;
     app.settings.mouse_buttons = false;
     let pos = chart.objects[0].pos;
@@ -1236,4 +1258,33 @@ fn the_skins_of_osu_stable_are_offered_until_they_are_listed() {
     page.click("Second");
     page.frame(vec![]);
     assert_eq!(page.app.skin_source, Some(stable.join("Second")));
+}
+
+#[test]
+fn map_and_score_order_survive_reopening_only_the_same_profile() {
+    use ritsu_contracts::song_select::{MapGroup, MapOrder, MapSort, ScoreSort};
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("first");
+    let mut app = App::new(path.clone(), None).unwrap();
+    let order = MapOrder {
+        sort: MapSort::Bpm,
+        group: MapGroup::Difficulty,
+        reverse: true,
+        reverse_groups: true,
+        reverse_collection: true,
+    };
+    app.ui.restore_map_order(order);
+    app.save_map_order();
+    let mut look = app.settings.song_select;
+    look.sort = ScoreSort::Pp;
+    look.reversed = true;
+    app.command(Action::SongSelect(look), &mut Audio::default())
+        .unwrap();
+    drop(app);
+    let restored = App::new(path, None).unwrap();
+    assert_eq!(restored.ui.map_order(), order);
+    assert_eq!(restored.settings.song_select, look);
+    let fresh = App::new(root.path().join("second"), None).unwrap();
+    assert_eq!(fresh.ui.map_order(), MapOrder::default());
+    assert_eq!(fresh.settings.song_select.sort, ScoreSort::Score);
 }

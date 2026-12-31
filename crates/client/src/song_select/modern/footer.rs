@@ -78,7 +78,13 @@ impl Module {
 }
 
 /// The chosen mods, over their button.
-pub(super) fn bubble(ui: &Ui, button: Rect, u: f32, mods: &[String]) {
+pub(super) fn bubble(
+    ui: &Ui,
+    button: Rect,
+    u: f32,
+    mods: &[String],
+    picked: &ritsu_contracts::picked::Picked,
+) {
     if mods.is_empty() {
         return;
     }
@@ -94,5 +100,11 @@ pub(super) fn bubble(ui: &Ui, button: Rect, u: f32, mods: &[String]) {
         .slanted()
         .shadow(vec2(0., 0.2 * u), 0.8 * u, Color32::from_black_alpha(110))
         .paint(p, Region::new(slanted(cell)));
-    chips.paint(p, cell.left() + 0.9 * u, cell.center().y);
+    chips.paint_with_tips(
+        ui,
+        Id::new("song-active-mod"),
+        cell.left() + 0.9 * u,
+        cell.center().y,
+        |code| crate::mods::tooltip(picked, code),
+    );
 }

@@ -867,7 +867,7 @@ mod tests {
     fn old_profiles_start_with_ritsu() {
         let old = MapDeserializer::<_, Error>::new([("offset_ms", 37)].into_iter());
         let profile = crate::Settings::deserialize(old).unwrap();
-        assert_eq!(profile.offset_ms, 37);
+        assert_eq!(profile.offset_ms, -37);
         assert_eq!(profile.interface, InterfaceSettings::default());
         assert_eq!(profile.interface.preset(), Preset::Ritsu);
         assert!(!profile.interface.skin_priority());

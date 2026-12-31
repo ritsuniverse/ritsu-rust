@@ -4,7 +4,7 @@ use super::{
     tree::{Item, Kind, Press},
 };
 use crate::{finder::marked, theme::*};
-use egui::{Align2, Color32, Context, Id, Key, Pos2, Rect, Ui, UiBuilder, pos2, vec2};
+use egui::{Align2, Color32, Context, Id, Pos2, Rect, Ui, UiBuilder, pos2, vec2};
 use ritsu_framework::ui::{
     Gradient, Label, Panel, Region,
     kit::{self, Button, Choice, Field, Kind as Tone, Select, Slider, Switch},
@@ -118,9 +118,10 @@ pub(super) fn shape(
                 Place::Under(CONTROL_HEIGHT)
             }
         }
+        Kind::List(_) if item.key == "skin" => Place::Under(4.),
         Kind::List(_) => Place::Side((inner - ROOM - 1.).min(22.)),
         Kind::Text(_, _, most) if *most < SHORT => Place::Side((inner - ROOM - 1.).min(24.)),
-        Kind::Text(..) | Kind::Draft(..) => Place::Under(CONTROL_HEIGHT),
+        Kind::Text(..) => Place::Under(CONTROL_HEIGHT),
         Kind::Ask { .. } if asking => Place::Under(4.),
         Kind::Ask { button, .. } => Place::Side(button_width(ctx, tr(button), u)),
         Kind::Buttons(all) if item.name().is_some() => {
@@ -148,6 +149,7 @@ pub(super) fn shape(
         Kind::Drawn(drawn) => Place::Bare((drawn.height)(host, width)),
     };
     let room = match (&item.kind, place) {
+        (Kind::List(_), _) if item.key == "skin" => inner - 10.,
         (Kind::Number(_), _) => inner - 10.,
         (_, Place::Side(side)) => inner - side - 1.6,
         _ => inner,
@@ -189,6 +191,7 @@ pub(super) fn shape(
     shape.height = match place {
         Place::Side(_) => (said + 1.2).max(LEAST),
         Place::Under(_) if matches!(item.kind, Kind::Number(_)) => said.max(2.6) + 3.4,
+        Place::Under(control) if item.key == "skin" => said.max(3.2) + control + 2.,
         Place::Under(control) => said + control + if said > 0. { 1.9 } else { 1.4 },
         Place::Bare(control) if said > 0. => control + 0.4 + said,
         Place::Bare(control) => control,
@@ -237,15 +240,13 @@ pub(super) fn draw(
         shape.texts(ui, rect.shrink2(vec2(PAD * u, 0.)), u, look.words);
         return;
     }
-    // What can be typed stays open, only its buttons wait.
-    let ready = (item.ready)(host);
-    if !ready && !matches!(item.kind, Kind::Draft(..)) {
+    if !(item.ready)(host) {
         let mut off = ui.new_child(UiBuilder::new().max_rect(rect).disabled());
         off.set_clip_rect(ui.clip_rect());
-        control(host, &mut off, item, rect, shape, look, id, false);
+        control(host, &mut off, item, rect, shape, look, id);
         return;
     }
-    control(host, ui, item, rect, shape, look, id, ready);
+    control(host, ui, item, rect, shape, look, id);
     if item.changed(host) && kit::reset(ui, id, rect.right_center() + vec2(2.9 * u, 0.), u) {
         item.restore(host);
     }
@@ -281,7 +282,6 @@ fn control(
     shape: &Shape,
     look: &Look<'_>,
     id: Id,
-    ready: bool,
 ) {
     let u = look.u;
     let changed = item.changed(host);
@@ -304,7 +304,9 @@ fn control(
                 pos2(inner.left(), bottom - height * u),
                 pos2(inner.right(), bottom),
             );
-            let top = if matches!(item.kind, Kind::Number(_)) {
+            let top = if item.key == "skin" {
+                rect.top() + 0.6 * u + (3.2 * u - said).max(0.) * 0.5
+            } else if matches!(item.kind, Kind::Number(_)) {
                 let line = 2.6_f32.max(shape.said()) * u;
                 rect.top() + 0.5 * u + (line - said) * 0.5
             } else {
@@ -326,6 +328,7 @@ fn control(
     }
     let texts = inner.with_min_y(top).with_max_x(match shape.place {
         Place::Side(_) => free.left() - u,
+        _ if item.key == "skin" => inner.right() - 9.6 * u,
         _ => inner.right(),
     });
     shape.texts(ui, texts, u, look.words);
@@ -358,6 +361,12 @@ fn control(
             }
         }
         Kind::List(list) => {
+            if item.key == "skin" {
+                let strip = inner
+                    .with_min_y(rect.top() + 0.6 * u)
+                    .with_max_y(free.top() - 0.7 * u);
+                super::skin::arrows(host, ui, id, strip, u);
+            }
             let options = (list.options)(host);
             let names: Vec<_> = options.iter().map(String::as_str).collect();
             let mut row = (list.at)(host);
@@ -383,34 +392,6 @@ fn control(
                 field(&mut host.now),
             );
             host.typing |= field.has_focus();
-        }
-        Kind::Draft(field, most, all) => {
-            let widths: Vec<_> = all
-                .iter()
-                .map(|(key, _)| button_width(ui.ctx(), tr(key), u) * u)
-                .collect();
-            let taken = widths.iter().map(|w| w + 0.8 * u).sum::<f32>();
-            let cell = free.with_max_x(free.right() - taken);
-            let typed = Field::new(tr(item.hint())).fill(FIELD).most(*most).show(
-                ui,
-                id,
-                cell,
-                u,
-                field(host),
-            );
-            let enter = typed.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            let mut left = cell.right() + 0.8 * u;
-            for (n, ((key, go), width)) in all.iter().zip(widths).enumerate() {
-                let at = Rect::from_min_size(pos2(left, free.top()), vec2(width, free.height()));
-                left += width + 0.8 * u;
-                let hit =
-                    Button::new(tr(key), Tone::Normal)
-                        .enabled(ready)
-                        .show(ui, id.with(n), at, u);
-                if ready && (hit.clicked || n == 0 && enter) {
-                    go(host);
-                }
-            }
         }
         Kind::Buttons(all) => buttons(host, ui, id, all, free, u),
         Kind::Ask {

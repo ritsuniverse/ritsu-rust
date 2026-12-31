@@ -656,3 +656,12 @@ fn click_lighting_is_behind_the_next_circle() {
     let solid = vertices.position(|v| v.color == [255; 4]).unwrap();
     assert!(light < solid);
 }
+
+#[test]
+fn followpoints_settle_at_the_target_circle_scale() {
+    let (offset, scale) = follow_transform(0.5, 32.);
+    assert_eq!((offset, scale), (0.025, 0.5625));
+    assert_eq!(follow_transform(0., 32.), (0.1, 0.75));
+    assert_eq!(follow_transform(1., 32.), (0., 0.5));
+    assert_eq!(follow_transform(1., 16.), (0., 0.25));
+}

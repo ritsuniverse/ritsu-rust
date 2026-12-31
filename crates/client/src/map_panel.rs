@@ -344,7 +344,10 @@ impl Shape {
         let count = group.sets.to_string();
         let width = (label.measure(ui.ctx(), &count).x + 1.8 * u).max(5. * u);
         let badge = Rect::from_center_size(
-            pos2(rect.right() - 1.8 * u - width * 0.5, middle),
+            pos2(
+                rect.right().min(ui.clip_rect().right()) - 1.8 * u - width * 0.5,
+                middle,
+            ),
             vec2(width, 2. * u),
         );
         Panel::new(Color32::from_black_alpha(140))

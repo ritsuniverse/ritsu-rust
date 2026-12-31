@@ -23,6 +23,9 @@ const MAX_LINK: u64 = 4 * 1024 * 1024;
 const MAX_ASSET: u64 = 16 * 1024 * 1024;
 const MAX_TOTAL: usize = 96 * 1024 * 1024;
 const MAX_DECODED: usize = 96 * 1024 * 1024;
+// Only the assembled skin. Keep per-file, archive, component and menu limits independent.
+const MAX_RESIDENT_MIB: usize = 512;
+const MAX_RESIDENT: usize = MAX_RESIDENT_MIB * 1024 * 1024;
 const GRAPHICS: &[&str] = &[
     "hitcircle",
     "hitcircleoverlay",
@@ -101,7 +104,7 @@ pub(super) struct Skin {
     pub score_overlap: f32,
     pub combo_prefix: String,
     pub combo_overlap: f32,
-    animation_fps: f64,
+    animation_fps: Option<f64>,
     component_fps: HashMap<String, f64>,
     font_fallback: HashMap<String, String>,
     sprites: HashMap<String, Sprite>,
@@ -259,7 +262,7 @@ impl Skin {
                     if let Ok(value) = value.parse::<f64>()
                         && value.is_finite()
                     {
-                        self.animation_fps = value.clamp(1.0, 120.0);
+                        self.animation_fps = Some(value);
                     }
                 }
                 ("fonts", "scoreprefix") => {
@@ -365,6 +368,15 @@ impl Skin {
     pub fn animated(&self, base: &str) -> bool {
         self.animation_counts.get(base).is_some_and(|&n| n > 1)
     }
+    // LegacySkinExtensions uses one full cycle per second for automatic followpoints.
+    fn legacy_fps(&self, base: &str, count: usize) -> f64 {
+        match (base, self.animation_fps) {
+            ("followpoint", Some(fps)) if fps > 0. => fps,
+            ("followpoint", _) => count.max(1) as f64,
+            (_, fps) => fps.unwrap_or(60.).clamp(1., 120.),
+        }
+    }
+
     pub fn frame(&self, base: &str, elapsed: f64, separator: &str) -> String {
         let count = self.animation_counts.get(base).copied().unwrap_or(0);
         if count == 0 {
@@ -374,7 +386,7 @@ impl Skin {
             .component_fps
             .get(base)
             .copied()
-            .unwrap_or(self.animation_fps);
+            .unwrap_or_else(|| self.legacy_fps(base, count));
         let index = (elapsed.max(0.) * fps / 1000.0) as usize;
         let index = if base.starts_with("hit") {
             index.min(count - 1)
@@ -762,8 +774,6 @@ fn legacy_sprite_size(name: &str, size: Vec2) -> Vec2 {
         vec2(384., 384.)
     } else if name.starts_with("sliderscorepoint") {
         vec2(128., 128.)
-    } else if name.starts_with("followpoint") {
-        vec2(128., 64.)
     } else if [
         "hitcircle",
         "approachcircle",
@@ -891,6 +901,45 @@ mod tests {
         assert!(!Arc::ptr_eq(&uploaded, &score(&skin)));
         fs::write(dir.path().join("score-5.png"), png(25, 30)).unwrap();
         assert_eq!(score(&Skin::load(dir.path()).unwrap()).size().x, 48.);
+    }
+
+    #[test]
+    fn padded_followpoint_frames_are_cropped_at_their_own_density() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("followpoint-0@2x.png"), png(400, 60)).unwrap();
+        fs::write(dir.path().join("followpoint-1.png"), png(100, 220)).unwrap();
+        fs::write(dir.path().join("followpoint-2.png"), png(1, 1)).unwrap();
+        let skin = Skin::load(dir.path()).unwrap();
+        for (frame, size) in [
+            (0, vec2(128., 30.)),
+            (1, vec2(100., 64.)),
+            (2, vec2(1., 1.)),
+        ] {
+            assert_eq!(
+                skin.sprite_size(&format!("followpoint-{frame}")),
+                Some(size)
+            );
+        }
+    }
+
+    #[test]
+    fn followpoint_animation_uses_the_skin_clock() {
+        let mut skin = Skin::default();
+        skin.animation_counts.insert("followpoint".into(), 8);
+        for ini in ["", "-1", "0", "60"] {
+            skin.parse_ini(&format!("[General]\nAnimationFramerate: {ini}"));
+            let frame = |ms| skin.frame("followpoint", ms, "-");
+            assert_eq!(frame(0.), "followpoint-0");
+            if ini == "60" {
+                assert_eq!(frame(100.), "followpoint-6");
+            } else {
+                assert_eq!(frame(124.), "followpoint-0");
+                assert_eq!(frame(500.), "followpoint-4");
+                assert_eq!(frame(1000.), "followpoint-0");
+            }
+        }
+        skin.component_fps.insert("followpoint".into(), 20.);
+        assert_eq!(skin.frame("followpoint", 100., "-"), "followpoint-2");
     }
 
     #[test]
@@ -1088,10 +1137,25 @@ mod tests {
             return;
         };
         let skin = Skin::load(Path::new(&path)).unwrap();
+        println!(
+            "Resident {:.2} MiB",
+            skin.resident_bytes() as f64 / 1048576.
+        );
+        assert!(skin.resident_bytes() <= MAX_RESIDENT);
         assert!(skin.has("hitcircle"));
         assert!(skin.has("cursor"));
         assert!(skin.active);
         assert!(!skin.sounds.is_empty());
+        if let Some(&frames) = skin.animation_counts.get("followpoint") {
+            let fps = skin.legacy_fps("followpoint", frames);
+            for i in 0..frames {
+                let name = skin.frame("followpoint", (i as f64 + 0.5) * 1000. / fps, "-");
+                assert_eq!(name, format!("followpoint-{i}"));
+                let size = skin.sprite_size(&name).unwrap();
+                assert!(size.x <= 128. && size.y <= 64.);
+            }
+            println!("followpoints {frames} frames at {fps} fps");
+        }
     }
 
     #[test]

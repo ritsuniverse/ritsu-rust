@@ -145,7 +145,7 @@ impl Writer {
                 .to_le_bytes(),
         );
         self.page.extend(data);
-        if self.dir.count as usize % PAGE == 0 {
+        if (self.dir.count as usize).is_multiple_of(PAGE) {
             self.flush_page()?;
         }
         Ok(())
@@ -240,7 +240,9 @@ impl Index {
             .filter(|&t| t >= HEADER)
             .ok_or_else(invalid)?;
         let grams = bytes[8..]
-            .chunks_exact(28)
+            .as_chunks::<28>()
+            .0
+            .iter()
             .map(|p| {
                 (
                     u32::from_le_bytes(p[..4].try_into().unwrap()),
@@ -324,7 +326,7 @@ impl Index {
         accept: impl Fn(&Text) -> bool,
     ) -> io::Result<Vec<usize>> {
         let mut rare: Option<Block> = None;
-        for gram in grams(&needle) {
+        for gram in grams(needle) {
             let Ok(i) = self.grams.binary_search_by_key(&gram, |entry| entry.0) else {
                 return Ok(vec![]);
             };
@@ -361,8 +363,8 @@ impl Index {
             if ids.len() % 4 != 0 || ids.len() / 4 > self.documents {
                 return Err(invalid());
             }
-            for raw in ids.chunks_exact(4) {
-                if consider(u32::from_le_bytes(raw.try_into().unwrap()) as usize)? {
+            for raw in ids.as_chunks::<4>().0 {
+                if consider(u32::from_le_bytes(*raw) as usize)? {
                     break;
                 }
             }

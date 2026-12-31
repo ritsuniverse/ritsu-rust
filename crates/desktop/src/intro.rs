@@ -121,7 +121,7 @@ mod tests {
             };
             assert_eq!(
                 crate::live::time(&settings, 0., &chart, 1.),
-                (-offset_ms).max(0) as f64
+                offset_ms.max(0) as f64
             );
         }
         let mut retry = Intro::new(&chart, at(5000));

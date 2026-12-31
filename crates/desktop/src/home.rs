@@ -34,6 +34,14 @@ pub(super) struct Home {
     song: Option<(usize, f64)>,
 }
 
+pub(super) fn previous_attempt(
+    dir: &std::path::Path,
+) -> Option<(String, String, std::time::SystemTime)> {
+    let a: Attempt = serde_json::from_slice(&std::fs::read(dir.join(FILE)).ok()?).ok()?;
+    let time = std::time::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(a.unix_seconds))?;
+    Some((a.map, a.source, time))
+}
+
 impl Home {
     /// True once, when the preview goes back to its start on its own.
     fn ended(&mut self, row: usize, status: Option<(f64, f64, bool)>) -> bool {

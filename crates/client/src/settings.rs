@@ -77,7 +77,6 @@ pub(super) struct Host {
     pub skins: Vec<SkinChoice>,
     /// A folder of skins that are not listed yet.
     pub more_skins: Option<PathBuf>,
-    skin_name: String,
     skin_of: Option<(PathBuf, String)>,
     /// Every guide shows again.
     pub forget_guides: bool,

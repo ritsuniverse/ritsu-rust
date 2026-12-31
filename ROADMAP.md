@@ -40,6 +40,7 @@ This is a separate client from the C# one, with its own versions and its own rep
 | 0.5.0 | Windows x64 installer and portable ZIP | Published |
 | 0.5.1 | First feedback of players: key overlay, circles and sliders closer to osu!lazer, results on a click, simulation on the results screen, several beatmap folders, interface animations in four levels, profile pictures in the scores | Published |
 | 0.5.2 | Import from another client, every key as a shortcut, errors that no longer close the game, faster downloads, first Linux x64 package | Published |
+| 0.5.3 | Song Select, speed and pitch, universal offset, skins, slider and input fixes, ARM64 packaging | In preparation |
 
 Remaining work and acceptance checks:
 
@@ -54,6 +55,18 @@ Remaining work and acceptance checks:
 The [release workflow](artifacts/README.md) targets Windows x64 and Linux x64. The updates branch serves signed catalogues and versioned packages. GitHub Releases contains the player downloads. This release has no Authenticode signature. Verify a public feed upgrade and recovery after interruption once a stable release is public. Other operating systems and architectures need separate validation.
 
 ## After 0.5.0
+
+- **Song Select and gameplay.** Profile ordering, recent attempts, collapsible groups and two leaderboard animations are implemented. Verify the counter at different UI scales and compare loading times on a large library with shared and distinct tracks.
+
+- **Library.** Manual collections can import the Song Select difficulty or its set. Check the flow with linked sets and nested folders.
+- **Universal audio offset.** Positive values advance gameplay in real milliseconds. Check calibration with physical devices at different speeds. Local beatmap delays keep their existing sign.
+- **Song Select latency.** A repeatable headless benchmark measures speed changes, catalogue jumps and rapid wheel and speed inputs against a linked snapshot. Compare with presented frames and audio during a live session.
+- **Legacy followpoints.** Circle scaling, motion easing and automatic frame rates follow the C# implementation. Compare animated skins in play, including high AR and slider exits.
+- **Standard difficulty scheduling.** The active configuration of the open set and visible rows has priority. Wheel input warms nearby sets. Workers persist across page changes. Check return visits with a fully populated rating cache.
+- **Results actions.** Retry is separated from the other actions and Help sits alongside the top controls. Check the placement with custom layouts.
+- **Song Select tooltips.** Active mods, score rates and difficulty metrics are available on hover. Check the readability of long settings lists on small screens.
+- **Song Select speed controls.** Both layouts and the Mods panel support configurable 0.05× steps. Preview and gameplay preserve pitch for HT and DT and use the fixed NC and DC pitch ratios. Listen for artifacts on dense music and check transitions between difficulties on a multi-song set.
+- **Development previews.** Live Rust edits cover main menu effects, Song Select row positioning and gameplay parallax. The Windows launcher can update supported literals and replace standalone scalar calculations across five crates in place. Other changes offer a restart through the notification bell. Extend live changes to more Rust expressions while keeping the window, audio and current play intact.
 
 In no fixed order.
 
@@ -71,6 +84,10 @@ In no fixed order.
 - Review each variant on real beatmaps.
 
 ### Skin Workshop
+
+- **Large skins.** The assembled skin budget is 512 MiB. Check peak memory while switching between large skins and comparing drafts. Appearance groups stepping and search in one card.
+
+- **Beatmap preview.** The current draft plays hit sounds during beatmap playback. Check audio sync on real devices, including slow motion and linked maps.
 
 - **Skin creation.** Start from nothing, then skins described by layers and exported as Legacy.
 - **Colours.** Gradients that move along a slider or its border, and gradients written into the images of an exported skin.

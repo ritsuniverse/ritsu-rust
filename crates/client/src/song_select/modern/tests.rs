@@ -267,6 +267,91 @@ impl Player {
 }
 
 #[test]
+fn the_open_set_precedes_other_visible_sets_for_ratings() {
+    let mut p = Player::new();
+    for selected in [1, 3] {
+        p.selected = selected;
+        p.frame(vec![]);
+        p.frame(vec![]);
+        let list = p.client.rating_priority();
+        let other = if selected == 1 { 2 } else { 0 };
+        let position = |id| list.iter().position(|&i| i == id).unwrap();
+        assert!(
+            position(selected) < position(other) && position(selected - 1) < position(other),
+            "{list:?}"
+        );
+    }
+}
+
+#[test]
+fn song_tips_follow_the_hovered_item() {
+    let mut p = Player::new();
+    let hover = |p: &mut Player, id: Id, expected: &str| {
+        p.frame(vec![]);
+        let at = p.ctx.read_response(id).unwrap().rect.center();
+        p.frame(vec![Event::PointerMoved(at)]);
+        for _ in 0..3 {
+            p.frame(vec![]);
+        }
+        assert!(p.says(expected), "{expected}");
+    };
+    hover(&mut p, Id::new("song-active-mod").with(0usize), "Hard Rock");
+    hover(&mut p, Id::new(("song-stat-list", 0usize)), "Circle radius");
+    p.click("song-stats");
+    hover(&mut p, Id::new(("song-stat-bar", 1usize)), "600 ms");
+    hover(&mut p, Id::new("song-stars-tip"), "Star rating");
+}
+
+#[test]
+fn score_speed_is_only_in_the_correct_mod_tip() {
+    let mut p = Player::new();
+    let mut saved = score(true, 900, &["DT"]);
+    saved.rate = Some(1.2);
+    p.client.about.song.scores = vec![saved].into();
+    p.frame(vec![]);
+    p.frame(vec![]);
+    assert!(!p.says("1.20×"));
+    let id = Id::new(("song-score", 0usize)).with("mods").with(0usize);
+    let at = p.ctx.read_response(id).unwrap().rect.center();
+    p.frame(vec![Event::PointerMoved(at)]);
+    for _ in 0..3 {
+        p.frame(vec![]);
+    }
+    assert!(p.says("1.20×"));
+    p.click_at(at, PointerButton::Primary);
+    assert_eq!(p.client.scores.open, Some(0));
+    assert!(crate::mods::score_tip("DT", Some(1.2)).contains("1.20×"));
+    assert!(!crate::mods::score_tip("HD", Some(1.2)).contains("1.20×"));
+}
+
+#[test]
+fn active_da_only_lists_changed_values() {
+    let mut p = Player::new();
+    p.config.toggle("DA");
+    p.config.set_value("DA", "CS", 2.5);
+    let tip = crate::mods::tooltip(&ritsu_contracts::picked::Picked::Standard(p.config), "DA");
+    assert!(
+        tip.contains("Circle size · 2.5") && !tip.contains("Approach rate ·"),
+        "{tip}"
+    );
+}
+
+#[test]
+fn accuracy_windows_use_the_rate_once() {
+    for rate in [0.75, 1.5] {
+        let stat = stats::Stat {
+            kind: stats::Kind::Accuracy,
+            plain: 8.,
+            now: (80. - 32. / rate) / 6.,
+        };
+        let tip = stat.tooltip(Ruleset::Osu, rate);
+        for ms in [31.5, 75.5, 119.5] {
+            assert!(tip.contains(&format!("±{:.2} ms", ms / rate)), "{tip}");
+        }
+    }
+}
+
+#[test]
 fn the_panel_of_the_beatmap_reacts() {
     let mut p = Player::new();
     assert!(matches!(p.click("song-heart"), Action::Favorite(1)));

@@ -589,6 +589,7 @@ pub(super) fn run(root: PathBuf, out: PathBuf) -> Result<(), String> {
                     app.link.revision,
                     &app.config,
                     app.selected,
+                    app.ui.rating_priority(),
                 )
             {
                 app.filter_revision += 1;

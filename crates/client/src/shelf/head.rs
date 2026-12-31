@@ -295,6 +295,17 @@ impl Shelf {
                 self.rule = Some(rule::Rule::edit(node.id, rule));
             }
         } else {
+            if !facts.busy && self.sets.of(facts.song).is_some() {
+                let map = &facts.maps[facts.song];
+                let tip = format!("{} · {}", map.title, map.version);
+                if next(tr("lib.add_selected"), drawing::PLUS, PINK, &tip) {
+                    self.ask(
+                        ui.ctx(),
+                        Subject::FromSong(node.id, facts.song),
+                        line.left_bottom(),
+                    );
+                }
+            }
             let name = if node.parent.is_some() {
                 tr("lib.new_subfolder")
             } else {

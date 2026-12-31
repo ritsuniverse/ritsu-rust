@@ -266,7 +266,21 @@ impl App {
             player: self.ui.player_name().into(),
             profile: self.ui.player_list().0.into(),
             song: self.ui.known_song().clone(),
-            breaks: chart.drain.breaks().to_vec(),
+            // The break card must clear before the next approach circle.
+            // Keep the original breaks in drain, skipping and replay data.
+            breaks: chart
+                .drain
+                .breaks()
+                .iter()
+                .map(|&(start, end)| {
+                    let i = chart.objects.partition_point(|object| object.start < start);
+                    let until = chart
+                        .objects
+                        .get(i)
+                        .map_or(end, |object| end.min(object.start - chart.preempt));
+                    (start, until)
+                })
+                .collect(),
             past: track.past.get(&chart.id).cloned().unwrap_or_default(),
             ..Default::default()
         };

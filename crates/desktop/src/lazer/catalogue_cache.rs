@@ -194,7 +194,7 @@ pub(super) fn interactive(
 ) -> io::Result<Library> {
     let index = rdc::Index::open(path, digest)?;
     if index.len() >= 4096 {
-        if let Ok(lib) = order::Pager::new(
+        if let Ok(lib) = order::Pager::open_library(
             dir,
             files,
             label.clone(),

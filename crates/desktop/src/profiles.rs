@@ -264,7 +264,8 @@ impl App {
                 config.rate(),
             ),
             // Relax hits by itself: it says nothing of the player.
-            offset_ms: (!config.active("RX")).then_some(self.settings.offset_ms),
+            offset_ms: None,
+            universal_offset_ms: (!config.active("RX")).then_some(self.settings.offset_ms),
             source: if self.lib.linked_for(self.selected).is_some() {
                 self.lib.files[self.selected]
                     .file_name()
@@ -350,8 +351,8 @@ mod tests {
             .unwrap();
         assert!(app.unadvised < 0);
         let plays = read(&app.lib.dir).unwrap().plays;
-        assert_eq!(plays[0].offset_ms, Some(0));
-        assert_eq!(plays[9].offset_ms, None);
+        assert_eq!(plays[0].universal_offset_ms, Some(0));
+        assert_eq!(plays[9].universal_offset_ms, None);
     }
     #[test]
     fn seeded_attempt_restores_settings_without_changing_live_selection() {

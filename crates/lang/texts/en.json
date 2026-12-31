@@ -1,4 +1,5 @@
 {
+  "dev": { "ready": "Rust changes ready", "detail": "Reloading will restart the window and audio.", "reload": "Reload client" },
   "updates": { "checking": "Checking for updates…", "current": "Ritsu is up to date.", "error": "Could not check for updates.", "home": "Update ready. Return to the main menu to install.", "ready": "Ritsu {version} is ready", "restart": "Restart and install", "later": "Later", "failed": "Installation failed. Restart Ritsu to try again." },
   "language": { "name": "English", "plural": "one" },
   "menu": {
@@ -961,6 +962,9 @@
     "new_tip": "New collection. Right-click for one that fills itself",
     "new_smart": "New smart collection",
     "new_smart_name": "Smart collection",
+    "add_selected": "Add from Song Select",
+    "add_difficulty": "This difficulty",
+    "add_set": "Entire beatmap set",
     "new_folder": "New folder",
     "new_subfolder": "New subfolder",
     "no_collection": "Click the plus to create your first collection.",
@@ -1130,6 +1134,16 @@
     "mapped": "mapped by {name}",
     "converted": "Converted",
     "native": "Native",
+    "size_tip": "Higher values make circles smaller.",
+    "catch_tip": "Higher values make the catcher narrower.",
+    "approach_tip": "Higher values leave less time to react.",
+    "od_tip": "Higher values require more precise timing.",
+    "drain_tip": "Higher values make it harder to maintain health.",
+    "keys_tip": "Number of playable columns.",
+    "radius_tip": "Circle radius",
+    "preempt_tip": "Approach time",
+    "adjusted_tip": "Adjusted by mods",
+    "stars_tip": "Star rating",
     "circle_size": "Circle size",
     "approach_rate": "Approach rate",
     "accuracy": "Accuracy",
@@ -1647,6 +1661,9 @@
       },
       "workshops": {
         "name": "Workshops"
+      },
+      "skin_library": {
+        "name": "Manage skins"
       },
       "skin": {
         "name": "Skin"
@@ -2526,6 +2543,12 @@
       "full": "Full",
       "hidden": "Hidden"
     },
+    "overtake": {
+      "name": "Overtake animation",
+      "words": "leaderboard scores flash scroll",
+      "ritsu": "Ritsu · Glide",
+      "stable": "Stable · Flash"
+    },
     "pace": {
       "name": "Distance to your best",
       "words": "pace",
@@ -2891,6 +2914,8 @@
     "LimitFrames": "Cycle frame limit",
     "ChatInfo": "Chat availability",
     "BeatmapStats": "Beatmap stats",
+    "IncreaseModSpeed": "Increase beatmap speed (+0.05×)",
+    "DecreaseModSpeed": "Decrease beatmap speed (−0.05×)",
     "ModChanges": "Mod changes",
     "QueueAdd": "Add to the queue",
     "QueueNext": "Play next in the queue",

@@ -444,3 +444,81 @@ fn a_part_of_the_settings_shows_its_screen_behind() {
     assert!(!p.client.home && !p.client.song.mods_open);
     assert!(p.client.settings_open());
 }
+
+#[test]
+fn speed_shortcuts_change_the_map_without_moving_the_selection() {
+    for stable in [false, true] {
+        let mut p = Player::new();
+        if stable {
+            assert!(p.settings.interface.select("Stable"));
+            p.frame(vec![]);
+        }
+        p.config = standard(&["HD"]);
+        for (key, rate, speed) in [
+            (Key::ArrowUp, 1.05, "DT"),
+            (Key::ArrowUp, 1.10, "DT"),
+            (Key::ArrowDown, 1.05, "DT"),
+            (Key::ArrowDown, 1., ""),
+            (Key::ArrowDown, 0.95, "HT"),
+            (Key::ArrowUp, 1., ""),
+        ] {
+            assert!(matches!(
+                p.press_with(key, Modifiers::CTRL),
+                Action::ApplyMods(_)
+            ));
+            assert_eq!(p.config.rate(), rate);
+            assert!(p.config.active("HD"));
+            assert_eq!(p.config.active("DT"), speed == "DT");
+            assert_eq!(p.config.active("HT"), speed == "HT");
+            assert_eq!(p.selected, 1);
+            assert!(!p.client.song.mods_open);
+        }
+        assert!(matches!(p.press(Key::ArrowUp), Action::Select(0)));
+    }
+}
+
+#[test]
+fn speed_shortcuts_follow_bindings_and_leave_search_and_menus_alone() {
+    let mut p = Player::new();
+    p.settings
+        .shortcuts
+        .insert("IncreaseModSpeed".into(), "Ctrl+J".into());
+    crate::shortcuts::install(&p.ctx, &p.settings);
+    p.press_with(Key::ArrowUp, Modifiers::CTRL);
+    assert_eq!(p.config.rate(), 1.);
+    p.press_with(Key::J, Modifiers::CTRL);
+    assert_eq!(p.config.rate(), 1.05);
+    p.press(Key::F1);
+    p.frame(vec![]);
+    p.press_with(Key::ArrowUp, Modifiers::CTRL);
+    assert_eq!(p.config.rate(), 1.05);
+    p.press_with(Key::J, Modifiers::CTRL);
+    assert_eq!(p.config.rate(), 1.10);
+    p.press(Key::F1);
+    p.frame(vec![]);
+    p.press(Key::F3);
+    p.press_with(Key::ArrowDown, Modifiers::CTRL);
+    assert_eq!(p.config.rate(), 1.10);
+    p.press(Key::Escape);
+    p.press_with(Key::F, Modifiers::CTRL);
+    p.press_with(Key::ArrowDown, Modifiers::CTRL);
+    assert_eq!(p.config.rate(), 1.10);
+}
+
+#[test]
+fn speed_shortcuts_apply_to_native_difficulties_too() {
+    let mut p = Player::new();
+    p.client.select_ruleset(Ruleset::Mania, 8, MANIA);
+    p.maps
+        .iter_mut()
+        .for_each(|map| map.catalogue.converted = true);
+    p.frame(vec![]);
+    assert!(matches!(
+        p.press_with(Key::ArrowUp, Modifiers::CTRL),
+        Action::ModeMods(72, 1.05)
+    ));
+    assert!(matches!(
+        p.press_with(Key::ArrowDown, Modifiers::CTRL),
+        Action::ModeMods(8, 1.)
+    ));
+}

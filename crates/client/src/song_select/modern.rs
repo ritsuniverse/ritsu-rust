@@ -72,6 +72,7 @@ struct Scene<'a> {
     look: &'a Look,
     mode: Ruleset,
     mods: &'a [String],
+    picked: &'a ritsu_contracts::picked::Picked,
     rate: f64,
     /// Length at the chosen speed.
     seconds: f64,
@@ -322,7 +323,7 @@ impl Client {
             let wide = carousel::bar_width(false, u(Slot::List));
             let over = [Slot::Footer, Slot::Play].into_iter();
             let bar = geometry::bar_room(list, wide, over.filter(|s| visible(*s)).map(area));
-            self.modern_list(ui, view, action, list, bar, reveal, keys);
+            self.modern_list(ui, view, action, (list, bar), reveal, keys);
         });
 
         if view.maps.is_empty() || view.lazer_busy || self.song.empty {
@@ -388,8 +389,7 @@ impl Client {
         ui: &mut Ui,
         view: &View<'_>,
         action: &mut Action,
-        area: Rect,
-        bar: egui::Rangef,
+        (area, bar): (Rect, egui::Rangef),
         reveal: bool,
         keys: bool,
     ) {
@@ -441,7 +441,8 @@ impl Client {
         let map = &view.maps[view.selected];
         let look = &view.settings.song_select;
         let sets = &view.settings.interface;
-        let mods = self.chosen_mods(view);
+        let picked = self.picked(view);
+        let mods: Vec<String> = picked.codes().into_iter().map(Into::into).collect();
         let insight = self.about.song.insight.as_deref();
         let now = insight.map(|i| i.now).or(map.difficulty);
         // Without mods both are the same, and no thread has to say so.
@@ -466,6 +467,7 @@ impl Client {
             look,
             mode: self.mode.ruleset,
             mods: &mods,
+            picked: &picked,
             rate,
             seconds: (map.duration_ms / 1000. / rate).max(0.),
             plain,
@@ -527,7 +529,8 @@ impl Client {
         use shortcuts::Command as Cmd;
         let ctx = ui.ctx();
         let screen = ui.max_rect();
-        let mods = crate::mods::labels(&self.picked(view));
+        let picked = self.picked(view);
+        let mods: Vec<String> = picked.codes().into_iter().map(Into::into).collect();
         let any = !self.song.empty && !view.lazer_busy;
         let footer = area(Slot::Footer);
         for (i, module) in Module::ALL.into_iter().enumerate() {
@@ -560,7 +563,7 @@ impl Client {
                 (clicked, second) = module.show(ui, rect, u, &key, badge, enabled);
                 if module == Module::Mods {
                     spot::mark(ctx, "select.mods", draw::slanted(rect), Form::Leaning);
-                    footer::bubble(ui, rect, u, &mods);
+                    footer::bubble(ui, rect, u, &mods, &picked);
                 }
             }
             let asked = module == Module::Random && std::mem::take(&mut self.song.random);
@@ -617,6 +620,7 @@ impl Client {
     fn shortcuts(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) -> Option<Look> {
         let look = &view.settings.song_select;
         use shortcuts::Command as Cmd;
+        self.speed_shortcut(ctx, view, action);
         if Cmd::RefreshMaps.once(ctx) {
             if view.lazer_linked.is_some() {
                 *action = Action::RefreshLazer;

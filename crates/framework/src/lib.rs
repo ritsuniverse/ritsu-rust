@@ -15,6 +15,7 @@ mod shape;
 mod sounds;
 mod spectrum;
 mod tempo;
+pub use tempo::MusicRate;
 pub mod ui;
 pub mod voices;
 
@@ -56,7 +57,15 @@ pub struct Effects {
     sample_count: usize,
 }
 
+/// Only the original PCM, independent of mods, hit sounds and seek position.
+#[derive(Clone)]
+pub struct DecodedMusic(SamplesBuffer);
+
 impl PreparedAudio {
+    pub fn decoded_music(&self) -> DecodedMusic {
+        DecodedMusic(self.music.clone())
+    }
+
     /// Conservative PCM budget. A fallback shared between sets counts twice.
     pub fn decoded_bytes(&self) -> usize {
         let effects: usize = self
@@ -123,6 +132,7 @@ struct WindowPreferences {
 /// Each cue starts a fresh rodio timebase. Keep the original PCM cursor
 /// available even after the player drains, so rewinding always works.
 struct Playback {
+    tempo: f64,
     samples: Option<SamplesBuffer>,
     origin_ms: f64,
     speed: f32,
@@ -134,6 +144,7 @@ impl Playback {
     fn new(samples: Option<SamplesBuffer>) -> Self {
         Self {
             samples,
+            tempo: 1.,
             origin_ms: 0.,
             speed: 1.,
             rate: 1.,
@@ -224,9 +235,21 @@ impl Audio {
 
     /// Decode on a loader thread. A path alone never identifies the contents.
     pub fn prepare_music(&mut self, path: &Path) -> Result<(), String> {
+        self.prepare_music_checked(path, || Ok(()))
+    }
+
+    pub fn reuse_music(&mut self, music: DecodedMusic) {
+        self.prepared_music = Some(music.0);
+    }
+
+    pub fn prepare_music_checked(
+        &mut self,
+        path: &Path,
+        check: impl Fn() -> Result<(), String>,
+    ) -> Result<(), String> {
         self.prepared_music = None;
         // Bound decoded audio to 256 MiB of samples, including malformed inputs.
-        self.prepared_music = Some(sounds::decode(path, 64 * 1024 * 1024)?);
+        self.prepared_music = Some(sounds::decode_checked(path, 64 * 1024 * 1024, check)?);
         Ok(())
     }
 
@@ -274,6 +297,17 @@ impl Audio {
         self.play_prepared(&original, false)
     }
 
+    /// Native rulesets may change mods after decoding, including for a replay.
+    pub fn play_native(&mut self, prepared: &PreparedAudio, rate: MusicRate) -> Result<(), String> {
+        if !(0.05..=2.).contains(&rate.speed) {
+            return Err("Invalid playback rate".into());
+        }
+        let player = self.open_player()?;
+        self.install_sounds(prepared);
+        self.start_at_rate(player, prepared.music.clone(), true, rate);
+        Ok(())
+    }
+
     pub fn play_prepared(&mut self, prepared: &PreparedAudio, paused: bool) -> Result<(), String> {
         let player = self.open_player()?;
         self.install_prepared(player, prepared, paused);
@@ -281,11 +315,7 @@ impl Audio {
     }
 
     fn install_prepared(&mut self, player: Player, prepared: &PreparedAudio, paused: bool) {
-        self.skin_sounds = prepared.skin_sounds.clone();
-        self.hit_sounds = prepared.hit_sounds.clone();
-        self.hits_dir = None;
-        self.samples = prepared.samples.clone();
-        self.sample_count = prepared.sample_count;
+        self.install_sounds(prepared);
         self.start_player(
             player,
             prepared
@@ -297,10 +327,31 @@ impl Audio {
         );
     }
 
+    fn install_sounds(&mut self, prepared: &PreparedAudio) {
+        self.skin_sounds = prepared.skin_sounds.clone();
+        self.hit_sounds = prepared.hit_sounds.clone();
+        self.hits_dir = None;
+        self.samples = prepared.samples.clone();
+        self.sample_count = prepared.sample_count;
+    }
+
     fn start_player(&mut self, music: Player, samples: SamplesBuffer, paused: bool) {
+        self.start_at_rate(music, samples, paused, MusicRate::NORMAL);
+    }
+
+    fn start_at_rate(
+        &mut self,
+        music: Player,
+        samples: SamplesBuffer,
+        paused: bool,
+        rate: MusicRate,
+    ) {
         self.stop();
         self.end_jingle();
-        self.playback = Some(Playback::new(Some(samples)));
+        let mut playback = Playback::new(Some(samples));
+        playback.speed = rate.speed;
+        playback.tempo = rate.tempo();
+        self.playback = Some(playback);
         self.cue(Some(music), 0., paused);
     }
 
@@ -375,12 +426,15 @@ impl Audio {
             }
             // Rodio truncates the scaled sample rate to an integer. Use
             // that exact ratio to avoid drift on long, slow replays.
+            let length = samples.len();
+            let samples = tempo::Stream::new(samples, playback.tempo, Some(length));
             let original_rate = samples.sample_rate().get();
+            let remaining = samples.remaining();
             let source = samples.speed(playback.speed);
             let hz = f64::from(source.sample_rate().get());
             playback.rate = hz / f64::from(original_rate);
             playback.remaining_ms =
-                source.len() as f64 * 1000. / hz / f64::from(source.channels().get());
+                remaining as f64 * 1000. / hz / f64::from(source.channels().get());
             if ms < 0. {
                 // Rodio truncates the number of interleaved samples. Round
                 // to whole frames so stereo channels cannot switch places.
@@ -749,6 +803,27 @@ impl Audio {
         self.cache_sample(path, decoded)
     }
 
+    /// Queue a preview on the current mixer without replacing the song or its samples.
+    pub fn preview_effects(
+        &mut self,
+        effects: &mut Effects,
+        play: impl FnOnce(&mut Self),
+    ) -> Result<(), String> {
+        if self.device.is_none() {
+            self.open_player()?;
+        }
+        let exchange = |audio: &mut Self, bank: &mut Effects| {
+            std::mem::swap(&mut audio.skin_sounds, &mut bank.skin_sounds);
+            std::mem::swap(&mut audio.hit_sounds, &mut bank.hit_sounds);
+            std::mem::swap(&mut audio.samples, &mut bank.samples);
+            std::mem::swap(&mut audio.sample_count, &mut bank.sample_count);
+        };
+        exchange(self, effects);
+        play(self);
+        exchange(self, effects);
+        Ok(())
+    }
+
     /// One local workshop preview. Does not replace the live game's sample bank.
     pub fn audition(&mut self, sample: Audition) -> Result<(), String> {
         let player = self.open_player()?;
@@ -1085,6 +1160,8 @@ where
                         p99
                     );
                 }
+                // A final repaint can arrive before the OS closes the window.
+                self.smoke_frames = None;
                 context.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }

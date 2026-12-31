@@ -95,6 +95,23 @@ impl crate::Client {
     pub fn notify(&mut self, message: String) {
         self.notices.add(About::Message(message), false);
     }
+    pub fn reload_ready(&mut self, ready: bool) {
+        self.notices.reload_requested = false;
+        if ready {
+            self.notices.add(About::Reload, false);
+        } else if let Some(id) = self
+            .notices
+            .list()
+            .iter()
+            .find(|n| n.about == About::Reload)
+            .map(|n| n.id)
+        {
+            self.notices.remove(id);
+        }
+    }
+    pub fn take_reload_request(&mut self) -> bool {
+        std::mem::take(&mut self.notices.reload_requested)
+    }
     pub fn update_ready(&mut self, version: &str, remind: bool) {
         self.notices.update_ready(version, remind);
     }

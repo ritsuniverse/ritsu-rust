@@ -261,7 +261,7 @@ fn load(
         added,
     })
 }
-type RatingResult = (usize, Option<Known>);
+type RatingResult = (usize, Option<Known>, bool);
 
 // Lazer's content-addressed filename stays stable when selection fills in the
 // initially empty replay ID. Extracted maps have their content ID at scan time.
@@ -273,19 +273,34 @@ fn key(lib: &Library, index: usize) -> &str {
     }
 }
 
+struct Batch {
+    stop: AtomicBool,
+    db: Arc<Cache>,
+    grid: Vec<PlayConfig>,
+    config: PlayConfig,
+    known: bool,
+    output: Sender<RatingResult>,
+}
+type Job = (Arc<Batch>, usize, Library, bool);
+struct Pool {
+    jobs: Sender<Job>,
+    width: usize,
+}
+
 struct Queue {
-    stop: Arc<AtomicBool>,
-    jobs: Sender<(usize, Library)>,
+    batch: Arc<Batch>,
+    jobs: Sender<Job>,
     results: Receiver<RatingResult>,
     submitted: Vec<bool>,
     next: usize,
+    deferred: std::collections::VecDeque<usize>,
     pending: usize,
     width: usize,
 }
 
 impl Drop for Queue {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.batch.stop.store(true, Ordering::Relaxed);
     }
 }
 fn workers(request: usize) -> usize {
@@ -297,8 +312,49 @@ fn workers(request: usize) -> usize {
     };
     count.clamp(1, available.min(MAX_PRECALC_WORKERS))
 }
+impl Pool {
+    fn start(width: usize) -> Option<Self> {
+        let (jobs, input) = mpsc::channel::<Job>();
+        let input = Arc::new(Mutex::new(input));
+        for id in 0..width {
+            let rx = input.clone();
+            if thread::Builder::new()
+                .name(format!("song-ratings-{id}"))
+                .spawn(move || {
+                    loop {
+                        let job = rx.lock().unwrap().recv();
+                        let Ok((batch, index, row, quick)) = job else {
+                            break;
+                        };
+                        if batch.stop.load(Ordering::Relaxed) {
+                            continue;
+                        }
+                        let rating = std::panic::catch_unwind(|| {
+                            load(
+                                &row,
+                                &batch.db,
+                                if quick { &[] } else { &batch.grid },
+                                &batch.stop,
+                                &batch.config,
+                                batch.known,
+                            )
+                        })
+                        .unwrap_or_default();
+                        // A cancelled page has its own disconnected result channel.
+                        let _ = batch.output.send((index, rating, quick));
+                    }
+                })
+                .is_err()
+            {
+                return (id > 0).then_some(Self { jobs, width: id });
+            }
+        }
+        Some(Self { jobs, width })
+    }
+}
 impl Queue {
     fn start(
+        pool: &mut Option<Pool>,
         config: PlayConfig,
         submitted: Vec<bool>,
         db: Arc<Cache>,
@@ -306,72 +362,78 @@ impl Queue {
         width: usize,
         known: bool,
     ) -> Option<Self> {
-        let (jobs, input) = mpsc::channel::<(usize, Library)>();
-        let input = Arc::new(Mutex::new(input));
-        let (output, results) = mpsc::channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let mut started_count = 0;
-        for id in 0..width.min(submitted.len()) {
-            let (rx, tx, db, cfg, cancel) = (
-                input.clone(),
-                output.clone(),
-                db.clone(),
-                config.clone(),
-                stop.clone(),
-            );
-            let started = thread::Builder::new()
-                .name(format!("song-ratings-{id}"))
-                .spawn(move || {
-                    let grid = variants(n);
-                    loop {
-                        let job = rx.lock().unwrap().recv();
-                        let Ok((index, row)) = job else { break };
-                        if cancel.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        let rating = std::panic::catch_unwind(|| {
-                            load(&row, &db, &grid, &cancel, &cfg, known)
-                        })
-                        .unwrap_or_default();
-                        if tx.send((index, rating)).is_err() {
-                            break;
-                        }
-                    }
-                });
-            started_count += usize::from(started.is_ok());
-            if started.is_err() && id == 0 {
-                return None;
-            }
+        if pool.as_ref().is_none_or(|p| p.width != width) {
+            *pool = Pool::start(width);
         }
+        let pool = pool.as_ref()?;
+        let (output, results) = mpsc::channel();
+        let batch = Arc::new(Batch {
+            stop: AtomicBool::new(false),
+            db,
+            grid: variants(n),
+            config,
+            known,
+            output,
+        });
         Some(Self {
-            stop,
-            jobs,
+            batch,
+            jobs: pool.jobs.clone(),
             results,
             submitted,
             next: 0,
+            deferred: Default::default(),
             pending: 0,
-            width: started_count,
+            width: pool.width,
         })
     }
 
-    fn fill(&mut self, lib: &Library, selected: usize) {
-        // Bound both the work per frame and how long a new selection must wait.
-        while self.pending < self.width.max(8) {
-            let index = if self.submitted.get(selected) == Some(&false) {
-                selected
+    fn fill(
+        &mut self,
+        lib: &Library,
+        selected: usize,
+        visible: &[usize],
+        grid: usize,
+        coverage: &HashMap<String, u8>,
+    ) {
+        // Re-read the viewport on every refill. The bitmap also deduplicates overlaps.
+        let mut priority = std::iter::once(selected).chain(visible.iter().copied());
+        // Keep the larger batch for unattended precalculation.
+        let limit = self.width.max(if visible.is_empty() { 8 } else { 2 });
+        // Keep workers fed between frames while visible stars are missing.
+        // Do not launch expensive grid batches alongside the last visible rows.
+        let mut sent_focus = false;
+        while self.pending < limit * 2 {
+            let focus = priority.find(|&i| {
+                self.submitted.get(i) == Some(&false) && lib.maps[i].difficulty.is_none()
+            });
+            let (index, quick) = if let Some(i) = focus {
+                sent_focus = true;
+                (i, grid > 1)
+            } else if sent_focus || self.pending >= limit {
+                break;
+            } else if let Some(i) = self.deferred.pop_front() {
+                (i, false)
             } else {
-                let Some(&submitted) = self.submitted.get(self.next) else {
-                    break;
-                };
-                self.next += 1;
-                if submitted {
-                    continue;
+                while self.submitted.get(self.next) == Some(&true) {
+                    self.next += 1;
                 }
-                self.next - 1
+                if self.next >= self.submitted.len() {
+                    break;
+                }
+                self.next += 1;
+                (self.next - 1, false)
             };
             self.submitted[index] = true;
             if let Ok(row) = lib.selection(index) {
-                if self.jobs.send((index, row)).is_err() {
+                let covered = grid > 1
+                    && coverage
+                        .get(key(lib, index))
+                        .is_some_and(|&n| usize::from(n) >= grid);
+                if self
+                    .jobs
+                    .send((self.batch.clone(), index, row, quick || covered))
+                    .is_err()
+                {
                     break;
                 }
                 self.pending += 1;
@@ -382,6 +444,7 @@ impl Queue {
 
 #[derive(Default)]
 pub(super) struct Ratings {
+    pool: Option<Pool>,
     disk: Option<Arc<Cache>>,
     options: Option<(PrecalcMode, usize)>,
     manual: bool,
@@ -496,7 +559,7 @@ impl Ratings {
 
     #[cfg(test)]
     fn tick(&mut self, lib: &mut Library, revision: u64, bits: u32, selected: usize) -> bool {
-        self.tick_config(lib, revision, &PlayConfig::standard(bits), selected)
+        self.tick_config(lib, revision, &PlayConfig::standard(bits), selected, &[])
     }
     pub(super) fn tick_config(
         &mut self,
@@ -504,6 +567,7 @@ impl Ratings {
         revision: u64,
         mods: &PlayConfig,
         selected: usize,
+        visible: &[usize],
     ) -> bool {
         let mut changed = false;
         if self.refresh
@@ -543,7 +607,7 @@ impl Ratings {
             };
             self.recent.retain(|entry| entry != mods);
             self.recent.push_back(mods.clone());
-            if self.recent.len() > 4 {
+            while self.recent.len() > if lib.maps.len() <= 2048 { 8 } else { 4 } {
                 if let Some(old) = self.recent.pop_front() {
                     self.cache.remove(&old);
                 }
@@ -581,6 +645,7 @@ impl Ratings {
                     *db = Arc::new(Cache::new(&lib.dir));
                 }
                 let queue = Queue::start(
+                    &mut self.pool,
                     mods.clone(),
                     submitted,
                     db.clone(),
@@ -597,9 +662,19 @@ impl Ratings {
             };
         }
         if let Some(queue) = &mut self.queue {
-            for (index, rating) in queue.results.try_iter() {
+            for (index, rating, quick) in queue.results.try_iter() {
                 queue.pending -= 1;
-                if !self.paused {
+                // Publish active stars immediately. Only a full pass counts toward grid coverage.
+                let defer = quick
+                    && rating.is_some()
+                    && self
+                        .coverage
+                        .get(key(lib, index))
+                        .is_none_or(|&n| usize::from(n) < self.grid);
+                if defer {
+                    queue.deferred.push_back(index);
+                }
+                if !defer && !self.paused {
                     self.completed += 1;
                 }
                 if rating.is_none() {
@@ -617,7 +692,7 @@ impl Ratings {
                     };
                     let covered = self.coverage.entry(key(lib, index).to_owned());
                     let covered = covered.or_default();
-                    *covered = (*covered).max(self.grid as u8);
+                    *covered = (*covered).max(if quick { 1 } else { self.grid as u8 });
                     self.cache
                         .get_mut(mods)
                         .expect("current ratings")
@@ -625,7 +700,7 @@ impl Ratings {
                     lib.maps[index].difficulty = Some(value);
                 }
             }
-            queue.fill(lib, selected);
+            queue.fill(lib, selected, visible, self.grid, &self.coverage);
             if queue.pending == 0 {
                 self.queue = None;
                 if !self.paused {
@@ -741,6 +816,37 @@ mod tests {
         other.calculate(false);
         settle(&mut other, &mut lib, HR);
         assert_eq!(rated(&lib), 3);
+    }
+
+    #[test]
+    fn current_speed_and_viewport_precede_the_grid_and_unrelated_maps() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut lib = Library::new(dir.path().into());
+        lib.scan(&crate::library::demo(dir.path()).unwrap())
+            .unwrap();
+        let mut ratings = Ratings::default();
+        ratings.configure(PrecalcMode::Auto, 1);
+        let mut cfg = PlayConfig::standard(ritsu_contracts::mods::DT);
+        cfg.set_value("DT", "speed_change", 1.20);
+        let visible = [usize::MAX, 2, 2, 1];
+        ratings.tick_config(&mut lib, 0, &cfg, 2, &visible);
+        let queue = ratings.queue.as_ref().unwrap();
+        assert_eq!(queue.submitted, [false, true, true]);
+        let start = Instant::now();
+        while !ratings.settled() {
+            ratings.tick_config(&mut lib, 0, &cfg, 2, &visible);
+            assert!(start.elapsed() < Duration::from_secs(5));
+            if lib.maps[0].difficulty.is_some() {
+                assert!(lib.maps[1..].iter().all(|m| m.difficulty.is_some()));
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(ratings.completed, 3);
+        assert!(ratings.coverage.values().all(|&n| n == 8));
+        assert!(lib
+            .maps
+            .iter()
+            .all(|m| (m.difficulty.unwrap().clock_rate - 1.20).abs() < 1e-5));
     }
 
     #[test]
@@ -930,6 +1036,7 @@ mod tests {
                     .unwrap_or(0),
             );
             let queue = Queue::start(
+                &mut None,
                 PlayConfig::standard(0),
                 vec![false; rows.len()],
                 db,
@@ -939,11 +1046,14 @@ mod tests {
             )
             .unwrap();
             for (i, row) in rows.iter().enumerate() {
-                queue.jobs.send((i, row.selection(0).unwrap())).unwrap();
+                queue
+                    .jobs
+                    .send((queue.batch.clone(), i, row.selection(0).unwrap(), false))
+                    .unwrap();
             }
             let mut results = vec![None; rows.len()];
             for _ in &rows {
-                let (i, r) = queue.results.recv_timeout(Duration::from_secs(30)).unwrap();
+                let (i, r, _) = queue.results.recv_timeout(Duration::from_secs(30)).unwrap();
                 results[i] = Some(r.unwrap().rating);
             }
             println!(

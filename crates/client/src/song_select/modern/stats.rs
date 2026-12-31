@@ -82,6 +82,60 @@ pub(crate) fn stats(mode: Ruleset, plain: &Difficulty, now: &Difficulty) -> Vec<
 }
 
 impl Stat {
+    pub(super) fn tooltip(self, mode: Ruleset, rate: f64) -> String {
+        let kind = self.kind;
+        let short = if kind == Kind::Accuracy {
+            "OD"
+        } else {
+            kind.short()
+        };
+        let mut text = format!("{} · {}", kind.name(), number(kind, self.now));
+        if kind != Kind::Keys {
+            text.push_str(&format!(" ({short})"));
+        }
+        let description = match kind {
+            Kind::Size if mode == Ruleset::Catch => tr("select.catch_tip"),
+            Kind::Size => tr("select.size_tip"),
+            Kind::Approach => tr("select.approach_tip"),
+            Kind::Accuracy => tr("select.od_tip"),
+            Kind::Drain => tr("select.drain_tip"),
+            Kind::Keys => tr("select.keys_tip"),
+        };
+        text.push_str(&format!("\n{description}"));
+        match kind {
+            Kind::Size if mode == Ruleset::Osu => {
+                let radius = (54.4 - 4.48 * self.now.clamp(0., 10.)) * 1.00041;
+                text.push_str(&format!(
+                    "\n{} · {radius:.2} osu!px",
+                    tr("select.radius_tip")
+                ));
+            }
+            Kind::Approach => {
+                // The displayed AR already incorporates the playback rate.
+                let ms = 1200. - (self.now - 5.) * if self.now > 5. { 150. } else { 120. };
+                text.push_str(&format!("\n{} · {ms:.0} ms", tr("select.preempt_tip")));
+            }
+            Kind::Accuracy if mode == Ruleset::Osu => {
+                // Undo the rate on effective OD before applying Chart::windows rounding.
+                let od = (80. - (80. - 6. * self.now) * rate) / 6.;
+                for (score, base, slope) in [(300, 80., 6.), (100, 140., 8.), (50, 200., 10.)] {
+                    let ms = ((base - slope * od + 1e-8).floor() - 0.5) / rate;
+                    text.push_str(&format!("\n{score} · ±{ms:.2} ms"));
+                }
+            }
+            _ => {}
+        }
+        if self.change() != Ordering::Equal {
+            text.push_str(&format!(
+                "\n{} · {} → {}",
+                tr("select.adjusted_tip"),
+                number(kind, self.plain),
+                number(kind, self.now)
+            ));
+        }
+        text
+    }
+
     /// Only what can be read on one decimal counts as a change.
     pub fn change(&self) -> Ordering {
         let gap = self.now - self.plain;

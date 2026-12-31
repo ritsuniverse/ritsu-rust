@@ -12,11 +12,19 @@ const SAMPLE_NAMES: [&str; 4] = [
 ];
 
 pub(super) fn decode(path: &Path, max_samples: usize) -> Result<SamplesBuffer, String> {
+    decode_checked(path, max_samples, || Ok(()))
+}
+
+pub(super) fn decode_checked(
+    path: &Path,
+    max_samples: usize,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<SamplesBuffer, String> {
     let file = File::open(path)
         .map_err(|error| format!("Cannot open audio {}: {error}", path.display()))?;
     let decoder = rodio::Decoder::try_from(file)
         .map_err(|error| format!("Cannot decode audio {}: {error}", path.display()))?;
-    collect_samples(decoder, max_samples, &path.display().to_string())
+    collect_checked(decoder, max_samples, &path.display().to_string(), check)
 }
 
 pub(super) fn decode_bytes(
@@ -37,9 +45,27 @@ fn collect_samples(
     max_samples: usize,
     name: &str,
 ) -> Result<SamplesBuffer, String> {
+    collect_checked(decoder, max_samples, name, || Ok(()))
+}
+
+fn collect_checked(
+    mut decoder: impl Source,
+    max_samples: usize,
+    name: &str,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<SamplesBuffer, String> {
     let channels = decoder.channels();
     let sample_rate = decoder.sample_rate();
-    let samples: Vec<_> = decoder.take(max_samples + 1).collect();
+    let mut samples = Vec::new();
+    while samples.len() <= max_samples {
+        check()?;
+        let chunk = (max_samples + 1 - samples.len()).min(16384);
+        let end = samples.len() + chunk;
+        samples.extend(decoder.by_ref().take(chunk));
+        if samples.len() < end {
+            break;
+        }
+    }
     if samples.len() > max_samples {
         return Err(format!("Audio exceeds the decoded sample limit: {name}"));
     }
@@ -262,4 +288,24 @@ fn fragmented_library_audio() {
     let seconds = samples.total_duration().unwrap().as_secs_f64();
     eprintln!("Decoded {seconds:.2} seconds");
     assert!((186.0..190.0).contains(&seconds));
+}
+
+#[test]
+fn superseded_music_decode_stops_between_chunks() {
+    let calls = std::cell::Cell::new(0);
+    let wave = SamplesBuffer::new(
+        1.try_into().unwrap(),
+        44100.try_into().unwrap(),
+        vec![0.; 65536],
+    );
+    let result = collect_checked(wave, 65536, "test", || {
+        calls.set(calls.get() + 1);
+        if calls.get() == 2 {
+            Err("cancelled".into())
+        } else {
+            Ok(())
+        }
+    });
+    assert_eq!(result.err().as_deref(), Some("cancelled"));
+    assert_eq!(calls.get(), 2);
 }

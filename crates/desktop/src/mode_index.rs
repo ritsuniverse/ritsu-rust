@@ -116,6 +116,7 @@ pub(super) fn build(
         }
     }
     cache.save();
+    crate::recent::apply_native(&dir, mode, &mut maps, &ids);
     Ok(Index { maps, rows, ids })
 }
 

@@ -36,6 +36,7 @@ impl App {
 }
 impl Mode<4> for Game {
     mode_io!(taiko_maps, taiko_scores);
+    const RULESET: ritsu_contracts::profiles::Ruleset = ritsu_contracts::profiles::Ruleset::Taiko;
     const TITLE: &'static str = "osu!taiko";
     const KEYS: &'static str = "taiko-keys.json";
     fn keys(keys: &mut ritsu_contracts::NativeKeys) -> &mut [u16; 4] {

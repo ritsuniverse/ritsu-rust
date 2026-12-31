@@ -1852,6 +1852,9 @@
       "workshops": {
         "name": "Ateliers"
       },
+      "skin_library": {
+        "name": "Skins beheren"
+      },
       "skin": {
         "name": "Skin"
       },

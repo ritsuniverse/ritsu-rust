@@ -29,6 +29,10 @@ fn ext(p: &Path) -> String {
         .to_ascii_lowercase()
 }
 impl Transfers {
+    pub(super) fn busy(&self) -> bool {
+        self.job.is_some() || self.export.is_some() || !self.paths.is_empty()
+    }
+
     pub(super) fn enqueue_batch(&mut self, profile: &Path, mut paths: Vec<PathBuf>) {
         if self.dir != profile {
             self.paths.clear();

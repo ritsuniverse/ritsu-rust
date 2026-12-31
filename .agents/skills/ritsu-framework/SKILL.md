@@ -16,6 +16,7 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Espacement, grille, jauge, texte ancré | [Region, Track, Text et colors](../../../crates/framework/src/ui/mod.rs) | [HUD](../../../crates/client/src/gameplay/hud.rs) |
 | Texte des écrans 4.0 : graisse, japonais, coupe avec « … », chiffres fixes | [Label](../../../crates/framework/src/ui/label.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Surface droite ou inclinée, dégradé, image, contour, ombre, clic sur la forme | [Panel, Gradient, Picture](../../../crates/framework/src/ui/panel.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
+| Infobulle sur une zone sans focus (Sense::hover) ou une commande accessible au clavier | [kit::hint et kit::tip](../../../crates/framework/src/ui/kit/tip.rs) | [Stats de Song Select](../../../crates/client/src/song_select/modern/info.rs) |
 | Bouton, choix visibles, liste déroulante, longue liste, interrupteur, curseur, intervalle, infobulle des écrans 4.0 | [kit](../../../crates/framework/src/ui/kit.rs) | [Galerie](../../../crates/client/examples/gallery.rs) |
 | Texte affiché, valeur insérée, pluriel | [ritsu-lang](../../../crates/lang/src/lib.rs) et ses [fichiers par langue](../../../crates/lang/texts) | [Menu](../../../crates/client/src/menu/draw.rs) |
 | Icône | [Drawing](../../../crates/framework/src/ui/drawing.rs) | [Boutons du menu](../../../crates/client/src/menu/draw.rs) |
@@ -41,6 +42,7 @@ Pour porter ou créer un écran 4.0, lire d’abord [Porter ou créer un écran 
 | Badge de rang | [map_panel::grade_pill](../../../crates/client/src/map_panel.rs) | [Lignes du profil](../../../crates/client/src/profile/rows.rs) |
 | Notification, avec ou sans bouton | [notices](../../../crates/client/src/notices.rs) | [Décalage audio](../../../crates/desktop/src/profiles.rs) |
 | Rythme, refrain, volume par bande | [Beat](../../../crates/contracts/src/home.rs), [PreviewPlayer::levels](../../../crates/framework/src/preview.rs) | [Musique du menu](../../../crates/client/src/menu/music.rs), [desktop](../../../crates/desktop/src/home.rs) |
+| Impacts de prévisualisation | [Audio::preview_effects](../../../crates/framework/src/lib.rs) | [Skin Workshop](../../../crates/desktop/src/workshop/hits.rs), [test de lecture et de déplacement](../../../crates/desktop/src/workshop/tests.rs) |
 | Volumes, sourdines, fondus et filtres de la musique | [mixer](../../../crates/framework/src/mixer.rs), [shape](../../../crates/framework/src/shape.rs) | [Cadrans](../../../crates/client/src/volume.rs), [desktop](../../../crates/desktop/src/volume.rs) |
 | Sons de l’interface | [cue](../../../crates/framework/src/ui/cue.rs), [voices](../../../crates/framework/src/voices.rs) | [Écrans](../../../crates/client/src/cues.rs), [desktop](../../../crates/desktop/src/volume.rs) |
 | Clic, survol, anneau de focus, Échap | [press](../../../crates/framework/src/ui/press.rs) | [kit](../../../crates/framework/src/ui/kit/button.rs) |

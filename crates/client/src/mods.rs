@@ -8,7 +8,8 @@ pub(crate) mod icons;
 mod keys;
 mod list;
 
-pub(crate) use about::{family, name};
+pub(crate) use about::{family, name, score_tip, tooltip};
+pub(crate) use keys::speed_step;
 
 use egui::{Id, Key, Modifiers, Rect, Ui, vec2};
 use ritsu_contracts::{
@@ -365,6 +366,25 @@ impl Screen {
         self.show = code;
     }
 
+    /// Share the pitch preference across Song Select and the mod panel, even
+    /// when a step back to 1× has just removed the last rate mod.
+    pub(crate) fn step_speed(&mut self, now: &mut Picked, step: f64) -> Option<String> {
+        keys::remember_pitch(now, &mut self.pitched);
+        let before = now.rate();
+        now.change_speed(step, self.pitched);
+        let rate = now.rate();
+        if rate == before {
+            return None;
+        }
+        let code = ["DT", "HT", "NC", "DC"]
+            .into_iter()
+            .find(|code| now.active(code));
+        Some(match code {
+            Some(code) => format!("{code} {rate:.2}×"),
+            None => format!("{rate:.2}×"),
+        })
+    }
+
     fn keys(
         &mut self,
         ctx: &egui::Context,
@@ -373,6 +393,9 @@ impl Screen {
         answer: &mut Answer,
     ) {
         let before = now.clone();
+        if let Some(step) = speed_step(ctx) {
+            answer.say = self.step_speed(now, step);
+        }
         if let Picked::Standard(config) = &mut *now {
             keys::presets(ctx, config, facts.presets);
         }

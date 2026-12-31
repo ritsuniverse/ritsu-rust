@@ -3,6 +3,7 @@ name = "ritsu-desktop"
 version.workspace = true
 edition = "2021"
 [dependencies]
+libloading = "0.8"
 rustls = {version="0.23", default-features=false, features=["ring","std","tls12"]}
 webpki-roots = "1"
 ritsu-core = {path="../core"}

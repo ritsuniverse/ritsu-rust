@@ -535,6 +535,8 @@ pub struct Settings {
     #[serde(deserialize_with = "read_bindings")]
     pub keys: [u16; 2],
     pub shortcuts: std::collections::BTreeMap<String, String>,
+    /// Universal audio offset in real milliseconds. Positive advances gameplay.
+    #[serde(with = "stored_delay")]
     pub offset_ms: i32,
     pub sensitivity: f32,
     pub tablet: TabletSettings,
@@ -628,6 +630,7 @@ pub struct Settings {
     pub select_blur: f32,
     pub random_sets: bool,
     pub song_select: song_select::Look,
+    pub map_order: song_select::MapOrder,
     pub library: shelf::Look,
     pub profile: profiles::page::Look,
     pub play: run::Look,
@@ -808,6 +811,7 @@ impl Default for Settings {
             select_blur: 0.,
             random_sets: false,
             song_select: Default::default(),
+            map_order: Default::default(),
             library: Default::default(),
             profile: Default::default(),
             play: Default::default(),
@@ -1012,4 +1016,24 @@ fn click_defaults_only_for_new_profiles() {
         (saved.hit_effect, saved.hit_lighting),
         (HitEffect::Instant, true)
     );
+}
+
+// Existing profiles and live restart snapshots store a delay, the inverse of
+// the universal offset. Keep that wire format backward compatible.
+mod stored_delay {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(value: &i32, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_i32(
+            value
+                .checked_neg()
+                .ok_or_else(|| serde::ser::Error::custom("invalid offset"))?,
+        )
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
+        i32::deserialize(d)?
+            .checked_neg()
+            .ok_or_else(|| serde::de::Error::custom("invalid offset"))
+    }
 }

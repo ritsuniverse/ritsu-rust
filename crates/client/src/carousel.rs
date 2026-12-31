@@ -198,7 +198,7 @@ impl Layout {
 
     // Retain every original index for keyboard navigation, but represent each
     // folded group with one header in the virtualised list.
-    fn fold(&mut self, active: Option<usize>) {
+    fn fold(&mut self, expanded: impl Fn(usize) -> bool) {
         let m = self.metrics;
         let mut current = None;
         self.height = 0.;
@@ -211,7 +211,7 @@ impl Layout {
                     self.height += m.lead;
                 }
             }
-            set.folded = current.is_some() && current != active;
+            set.folded = current.is_some_and(|group| !expanded(group));
             if set.folded && set.group.is_none() {
                 rows.last_mut().unwrap().maps.end = set.maps.end;
                 continue;
@@ -325,10 +325,16 @@ pub(crate) struct Carousel {
     // Input order before difficulties are sorted inside their sets.
     ungrouped: Vec<usize>,
     active_group: Option<usize>,
+    closed: std::collections::HashSet<String>,
+    folds_changed: bool,
+    grouping: ritsu_contracts::song_select::MapGroup,
+    last_selected: Option<usize>,
     all_groups: bool,
     thumbs: thumbnails::Cache,
     layout: Layout,
     offset: f32,
+    pub(crate) rating_priority: Vec<usize>,
+    pub(crate) visible_ratings: Vec<usize>,
     pub(crate) painted_selection: bool,
     pub(crate) page_offset: usize,
     pub(crate) scroll_test: Option<usize>,
@@ -383,7 +389,22 @@ impl Carousel {
             let g = index.groups().partition_point(|(_, r)| r.end <= pos);
             index.groups().get(g).map(|_| g)
         });
-        let changed = self.generation != Some(version)
+        let grouping = index.grouping();
+        if self.grouping != grouping || self.all_groups != all {
+            self.closed.clear();
+            self.grouping = grouping;
+        }
+        if self.last_selected != Some(view.selected) {
+            self.last_selected = Some(view.selected);
+            if !all {
+                self.folds_changed |= !self.closed.is_empty();
+                self.closed.clear();
+            } else if let Some(g) = active {
+                self.folds_changed |= self.closed.remove(&index.groups()[g].0);
+            }
+        }
+        let changed = std::mem::take(&mut self.folds_changed)
+            || self.generation != Some(version)
             || self.all_groups != all
             || (!all && self.active_group != active);
         self.active_group = active;
@@ -430,8 +451,10 @@ impl Carousel {
                     }
                     self.layout.height = page.sets as f32 * metrics.set;
                 }
-                if !all && !index.groups().is_empty() {
-                    self.layout.fold(active);
+                if (!all || !self.closed.is_empty()) && !index.groups().is_empty() {
+                    self.layout.fold(|g| {
+                        (all || active == Some(g)) && !self.closed.contains(&index.groups()[g].0)
+                    });
                 }
             }
         }
@@ -467,6 +490,8 @@ impl Carousel {
         let individual = self.individual;
         let all = self.all_groups;
         let active = self.active_group;
+        self.rating_priority.clear();
+        self.visible_ratings.clear();
         let selected = layout.selection(view.selected);
         let keyboard = |ui: &Ui, jump: &std::cell::Cell<Option<usize>>| {
             use crate::shortcuts::Command::*;
@@ -538,8 +563,9 @@ impl Carousel {
             .filter(|art| !stable && !art.faint_panel)
             .map(|art| crate::presentation::lazer::Cover::of(&art.texture));
         let kind = stable.then(|| crate::presentation::lazer::Type::new(ui.ctx()));
-        let open = selected.filter(|_| !individual).map(|(i, _)| i);
-        let focus = selected.filter(|_| stable).map(|(i, pos)| {
+        let visible_selection = selected.filter(|(i, _)| !layout.sets[*i].folded);
+        let open = visible_selection.filter(|_| !individual).map(|(i, _)| i);
+        let focus = visible_selection.filter(|_| stable).map(|(i, pos)| {
             let set = &layout.sets[i];
             set.y + (pos - set.maps.start) as f32 * 77.
         });
@@ -561,6 +587,9 @@ impl Carousel {
         self.viewport_height = bounds.height();
         let center = selected.map(|(i, pos)| {
             let set = &layout.sets[i];
+            if set.folded {
+                return set.y - m.group * 0.5;
+            }
             if stable {
                 set.y + (pos - set.maps.start) as f32 * 77. + 54.5
             } else {
@@ -654,6 +683,7 @@ impl Carousel {
             let viewport = viewport.translate(vec2(0., -margin));
             let top = viewport.top() / scale - if stable { 70. } else { 0. };
             let bottom = viewport.bottom() / scale + if stable { 16. } else { 0. };
+            let mut priority = std::mem::take(&mut self.rating_priority);
             let mut draw = |y: f32, row: paint::Row<'_>, drawing_group: Option<usize>| {
                 let h = if stable { 77. } else { m.rows[0] };
                 if y + h <= top || y >= bottom {
@@ -671,6 +701,13 @@ impl Carousel {
                 let current = row.map_id() == Some(view.selected);
                 self.painted_selection |= current;
                 self.painted_row = true;
+                match row {
+                    paint::Row::Difficulty(i) => self.visible_ratings.push(i),
+                    paint::Row::Set(i, ids) if i != view.selected => {
+                        self.visible_ratings.extend(ids.iter().take(32).copied())
+                    }
+                    _ => {}
+                }
                 if !stable {
                     let key = if drawing_group.is_some() {
                         key
@@ -679,7 +716,10 @@ impl Carousel {
                         key.with("4.0")
                     };
                     let expanded = match drawing_group {
-                        Some(group) => all || active == Some(group),
+                        Some(group) => {
+                            (all || active == Some(group))
+                                && !self.closed.contains(&index.groups()[group].0)
+                        }
                         None => current,
                     };
                     let place = modern::Place {
@@ -691,7 +731,7 @@ impl Carousel {
                     let picture = dress.or(cover.filter(|_| current));
                     let touched = self.row(ui, key, view, &row, &place, extras, picture);
                     if let Some(group) = drawing_group {
-                        if touched.clicked && active != Some(group) {
+                        if touched.clicked {
                             picked_group = Some(group);
                             cue::play(ui.ctx(), Cue::Group);
                         }
@@ -741,7 +781,7 @@ impl Carousel {
                         let response = ui
                             .interact(rect, key, egui::Sense::click())
                             .on_hover_cursor(egui::CursorIcon::PointingHand);
-                        if response.clicked() && active != Some(g) {
+                        if response.clicked() {
                             picked_group = Some(g);
                             cue::play(ui.ctx(), Cue::Group);
                         }
@@ -849,6 +889,19 @@ impl Carousel {
                 menu |= response.context_menu_opened();
                 response.on_hover_cursor(egui::CursorIcon::PointingHand);
             };
+            // Export indices only. Never copy a whole practice pack on every frame.
+            if let Some(i) = open {
+                let ids = &layout.order[layout.sets[i].maps.clone()];
+                let first = layout.sets[i].y + layout.lead(i) + m.first;
+                let start = ((top - first) / m.difficulty).floor() as usize;
+                let end = ((bottom - first) / m.difficulty).ceil() as usize;
+                priority.extend(ids.iter().take(end).skip(start).copied());
+                if layout.sets[i].y < bottom && first + ids.len() as f32 * m.difficulty > top {
+                    priority.extend(ids.iter().take(64).copied());
+                }
+            }
+            let mut first_set = None;
+            let mut last_set = 0;
             for (i, set, y) in layout.visible(open, top, bottom) {
                 if let Some(g) = set.group {
                     let (name, maps) = &index.groups()[g];
@@ -865,7 +918,12 @@ impl Carousel {
                     continue;
                 }
                 let ids = &layout.order[set.maps.clone()];
+                first_set.get_or_insert(i);
+                last_set = i;
                 let expanded = open == Some(i);
+                if !expanded && y + m.rows[0] > top && y < bottom {
+                    priority.extend(ids.iter().take(32).copied());
+                }
                 if stable && (expanded || individual) {
                     let start = ((top - y) / 77.).floor() as usize;
                     let end = (((bottom - y) / 77.).ceil() as usize).min(ids.len());
@@ -890,6 +948,28 @@ impl Carousel {
                     }
                 }
             }
+            // Warm both edges after the actual viewport. Work outwards to keep
+            // reversing the wheel cheap. Do not fetch a new catalogue page here.
+            if let Some(first) = first_set
+                && ui.input(|i| {
+                    i.raw_scroll_delta.y != 0.
+                        || i.smooth_scroll_delta.y != 0.
+                        || i.pointer.is_decidedly_dragging()
+                })
+            {
+                for gap in 1..=8 {
+                    for i in [Some(last_set + gap), first.checked_sub(gap)]
+                        .into_iter()
+                        .flatten()
+                    {
+                        if let Some(set) = layout.sets.get(i).filter(|s| !s.folded) {
+                            priority
+                                .extend(layout.order[set.maps.clone()].iter().take(24).copied());
+                        }
+                    }
+                }
+            }
+            self.rating_priority = priority;
         });
         self.offset = output.state.offset.y;
         if let Some(page) = &index.live {
@@ -910,7 +990,17 @@ impl Carousel {
         }
 
         if let Some(g) = picked_group {
-            return Action::Select(index.matches[index.groups()[g].1.start]);
+            let (name, range) = &index.groups()[g];
+            if all || active == Some(g) {
+                if !self.closed.remove(name) {
+                    self.closed.insert(name.clone());
+                }
+                self.folds_changed = true;
+                self.destination = None;
+                ui.ctx().request_repaint();
+                return Action::None;
+            }
+            return Action::Select(index.matches[range.start]);
         }
         if !menu && matches!(action, Action::None) {
             return keyboard(ui, &self.jump);
@@ -972,11 +1062,25 @@ mod tests {
     }
 
     #[test]
+    fn closing_the_selected_group_keeps_only_headers_and_preserves_navigation() {
+        let maps = [map("A", 1.), map("B", 1.), map("C", 2.)];
+        let groups = [("1".into(), 0..2), ("2".into(), 2..3)];
+        let mut layout = Layout::arrange(&maps, &[0, 1, 2], &groups, SLANTED, true);
+        layout.fold(|_| false);
+        assert!(layout.sets.iter().all(|row| row.folded));
+        assert_eq!(layout.height, SLANTED.group * 2.);
+        assert!(matches!(
+            layout.navigate(layout.selection(1), Key::ArrowDown),
+            Action::Select(2)
+        ));
+    }
+
+    #[test]
     fn single_group_retains_other_headers_and_arrow_navigation() {
         let maps = [map("A", 1.), map("B", 1.), map("C", 2.), map("D", 3.)];
         let groups = [("1".into(), 0..2), ("2".into(), 2..3), ("3".into(), 3..4)];
         let mut l = Layout::arrange(&maps, &[0, 1, 2, 3], &groups, SLANTED, true);
-        l.fold(Some(1));
+        l.fold(|g| g == 1);
         assert!((l.height - 3. * SLANTED.group - SLANTED.set).abs() < 0.001);
         assert_eq!(l.sets.len(), 3);
         assert_eq!(l.sets[0].maps, 0..2);

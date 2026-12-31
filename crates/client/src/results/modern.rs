@@ -377,7 +377,6 @@ impl Client {
             let tile = Tile {
                 hint: next,
                 key: "N",
-                strong: true,
                 ..tile
             };
             tiles.push((Do::Next, tile));
@@ -386,13 +385,6 @@ impl Client {
             let tile = Tile::new(id.with(name), tr(name), icon, color);
             tiles.push((what, Tile { key, ..tile }));
         };
-        add(
-            Do::Retry,
-            "results.retry",
-            drawing::RETRY,
-            rgb(178, 255, 102),
-            &retry,
-        );
         if view.can_replay {
             add(Do::Watch, "results.watch", drawing::EYE, GOLD, "F1");
         }
@@ -424,6 +416,20 @@ impl Client {
             "",
         );
         let count = tiles.len();
+        let tile = Tile::new(
+            id.with("results.retry"),
+            tr("results.retry"),
+            drawing::RETRY,
+            PINK,
+        );
+        tiles.push((
+            Do::Retry,
+            Tile {
+                strong: true,
+                key: &retry,
+                ..tile
+            },
+        ));
         let pressed = |key| ctx.input(|i| i.modifiers.is_none() && i.key_pressed(key));
         let free = ui.is_enabled() && !ctx.wants_keyboard_input();
         for (i, (what, mut tile)) in tiles.into_iter().enumerate() {
@@ -441,7 +447,21 @@ impl Client {
                 Do::Retry => Cmd::Retry.pressed(ctx),
                 Do::Simulate | Do::Library => false,
             };
-            let area = footer::place(screen, u, i, count);
+            let area = if what == Do::Retry {
+                Rect::from_min_size(
+                    screen.right_bottom() - vec2(20., 8.4) * u,
+                    vec2(18., 8.4) * u,
+                )
+            } else {
+                // Keep the logo corner free even when the queue adds a seventh action.
+                let first = footer::place(screen, u, 0, 6);
+                let pitch = (first.width() + 0.8 * u)
+                    .min((screen.right() - 24. * u - first.left()) / count as f32);
+                Rect::from_min_size(
+                    first.min + vec2(i as f32 * pitch, 0.),
+                    vec2(pitch - 0.8 * u, first.height()),
+                )
+            };
             let name = match what {
                 Do::Retry => "results.retry",
                 Do::Watch => "results.watch",
@@ -1034,6 +1054,7 @@ pub(super) fn standing(ui: &Ui, (at, align): (Pos2, Align2), u: f32, play: &Play
 /// The title of a panel over the results. True when it closes.
 pub(super) fn close(ui: &Ui, id: Id, at: Pos2, u: f32) -> bool {
     let area = Rect::from_center_size(at, vec2(3.8, 3.8) * u);
+    spot::mark(ui.ctx(), "results.close", area, Form::Upright);
     let shape = Panel::new(CONTROL).rounded(0.8 * u);
     let hit = press(ui, id, &shape, area);
     let p = ui.painter();

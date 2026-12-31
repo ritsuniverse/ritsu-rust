@@ -179,7 +179,12 @@ fn header(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
     simulate.ring(p, shape, shown, u);
 
     let mut end = cell.left() - 1.4 * u;
-    if (scene.rate - 1.).abs() > 0.005 {
+    if (scene.rate - 1.).abs() > 0.005
+        && !scene
+            .mods
+            .iter()
+            .any(|m| matches!(m.as_str(), "DT" | "NC" | "DC" | "HT"))
+    {
         let label = Label::new(1.7 * u, TEXT).bold().tabular();
         let text = format!("{:.2}×", scene.rate);
         let cell = Align2::RIGHT_CENTER;
@@ -188,7 +193,9 @@ fn header(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
     let mods = Chips::new(ui.ctx(), u, scene.mods, 0.4 * area.width(), 8);
     if !scene.mods.is_empty() {
         end -= mods.width(ui.ctx());
-        mods.paint(p, end, y);
+        mods.paint_with_tips(ui, Id::new("song-header-mod"), end, y, |code| {
+            crate::mods::tooltip(scene.picked, code)
+        });
         end -= 1.2 * u;
     }
 
@@ -242,6 +249,7 @@ fn names(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
     let y = row.center().y;
     let right = named.right() - 1.2 * u;
     let mut x = row.left() + 2.4 * u;
+    let star_left = x;
     let star = |x: f32, stars: f64| {
         let text = format!("★ {stars:.2}");
         let (fill, ink) = (star_color(stars), star_ink(stars));
@@ -262,6 +270,22 @@ fn names(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
             let label = Label::new(1.5 * u, ink).bold().tabular();
             let text = format!("{arrow} {:.2}", gap.abs());
             x = line(p, pos2(x - 0.4 * u, y), right, label, &text) + 1.2 * u;
+        }
+        let hit = ui.interact(
+            row.with_min_x(star_left).with_max_x(x),
+            Id::new("song-stars-tip"),
+            egui::Sense::hover(),
+        );
+        if hit.hovered() {
+            let mut text = format!("{} · ★ {:.2}", tr("select.stars_tip"), now.stars);
+            if changed {
+                text.push_str(&format!(
+                    "\n{} · {plain:.2} → {:.2}",
+                    tr("select.adjusted_tip"),
+                    now.stars
+                ));
+            }
+            kit::hint(ui, &hit, u, &text);
         }
     }
     let name = Label::new(1.9 * u, GOLD).bold();
@@ -324,6 +348,8 @@ fn bars(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
         for (i, stat) in list.iter().enumerate() {
             let x = inner.left() + (width + gap) * i as f32;
             let at = |y: f32| pos2(x, row.top() + y * u);
+            let rect = Rect::from_min_size(at(0.), vec2(width, BARS * u));
+            stat_tip(ui, scene, rect, Id::new(("song-stat-bar", i)), *stat);
             let small = Label::new(1.35 * u, SECONDARY);
             line(p, at(1.75), x + width, small, stat.kind.name());
             let bar = Rect::from_min_size(at(3.15), vec2(width, 0.4 * u));
@@ -334,6 +360,13 @@ fn bars(ui: &Ui, area: Rect, scene: &Scene<'_>) -> Choice {
         }
     }
     best(ui, mine, scene, true)
+}
+
+fn stat_tip(ui: &Ui, scene: &Scene<'_>, rect: Rect, id: Id, stat: stats::Stat) {
+    let hit = ui.interact(rect, id, egui::Sense::hover());
+    if hit.hovered() {
+        kit::hint(ui, &hit, scene.u, &stat.tooltip(scene.mode, scene.rate));
+    }
 }
 
 /// Gold up to what stays, then what the mods add or take away.
@@ -392,6 +425,9 @@ fn values(ui: &Ui, area: Rect, scene: &Scene<'_>, list: bool) {
             let first = cell.center().y - 1.35 * u * (list.len() - 1) as f32;
             for (i, stat) in list.iter().enumerate() {
                 let y = first + 2.7 * u * i as f32;
+                let rect =
+                    Rect::from_center_size(pos2(cell.center().x, y), vec2(cell.width(), 2.7 * u));
+                stat_tip(ui, scene, rect, Id::new(("song-stat-list", i)), *stat);
                 let x = cell.left() + 2.4 * u;
                 line(p, pos2(x, y), cell.right(), name, stat.kind.short());
                 let label = Label::new(1.8 * u, TEXT).bold().tabular();

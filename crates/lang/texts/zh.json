@@ -1784,6 +1784,9 @@
       "workshops": {
         "name": "工坊"
       },
+      "skin_library": {
+        "name": "管理皮肤"
+      },
       "skin": {
         "name": "皮肤"
       },

@@ -9,6 +9,7 @@ pub(super) enum Subject {
     New,
     Node(u64),
     Delete(u64),
+    FromSong(u64, usize),
     Items(Vec<Item>),
     /// Where these difficulties are, and where they can go.
     Collections(Vec<usize>),
@@ -47,6 +48,52 @@ impl Shelf {
                 None
             }
             Subject::Node(id) => self.node_menu(ui, u, facts, id, at),
+            Subject::FromSong(id, row) => {
+                let node = facts.node(id)?;
+                if facts.busy
+                    || facts.song != row
+                    || node.query.is_some()
+                    || self.node() != Some(id)
+                {
+                    return None;
+                }
+                let map = facts.maps.get(row)?;
+                let set = self.sets.rows(Item::Set(self.sets.of(row)?));
+                let here = if node.parent.is_some() {
+                    &node.own
+                } else {
+                    &node.maps
+                };
+                let title = format!("{} · {}", map.title, map.version);
+                let mut entries = vec![
+                    Entry::new(tr("lib.add_difficulty"), drawing::NOTE)
+                        .checked(here.contains(&row)),
+                ];
+                if set.len() > 1 {
+                    entries.push(
+                        Entry::new(tr("lib.add_set"), drawing::FOLDER)
+                            .checked(set.iter().all(|i| here.contains(i))),
+                    );
+                }
+                let chosen = Menu::titled(ui, owner(), u, &title, &entries)?;
+                let source = if chosen == 0 {
+                    std::slice::from_ref(&row)
+                } else {
+                    set
+                };
+                let missing: Vec<_> = source
+                    .iter()
+                    .copied()
+                    .filter(|i| !here.contains(i))
+                    .collect();
+                if missing.is_empty() {
+                    return None;
+                }
+                Some(Ask::Edit(
+                    Edit::Put(id, missing),
+                    fill("lib.said_in", &[("name", &facts.path(node))]),
+                ))
+            }
             Subject::Delete(id) => {
                 let node = facts.node(id)?;
                 let up = node.parent.and_then(|id| facts.node(id));

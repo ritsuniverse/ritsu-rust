@@ -326,3 +326,21 @@ fn update_waits_in_the_bell_until_explicit_restart_or_dismissal() {
     assert_eq!(notices.follow(id), Some(Follow::RestartUpdate));
     assert!(notices.list().is_empty());
 }
+
+#[test]
+fn development_reload_is_separate_from_installing_an_update() {
+    let mut notices = Notices::default();
+    notices.update_ready("0.5.0", false);
+    notices.add(About::Reload, false);
+    notices.add(About::Reload, false);
+    notices.clear();
+    assert_eq!(notices.list().len(), 2);
+    let id = notices
+        .list()
+        .iter()
+        .find(|n| n.about == About::Reload)
+        .unwrap()
+        .id;
+    assert_eq!(notices.follow(id), Some(Follow::Reload));
+    assert!(matches!(notices.list()[0].about, About::Update(_)));
+}

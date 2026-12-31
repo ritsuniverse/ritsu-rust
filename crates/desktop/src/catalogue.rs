@@ -18,6 +18,8 @@ use std::{
 
 const TORII: &str = "https://api.toriinova.com/api/v2/beatmapsets";
 const HINAI: &str = "https://mirror.hinamizawa.ai";
+const SAYOBOT: &str = "dl.sayobot.cn";
+const NEKOHA: &str = "mirror.nekoha.moe";
 type Result<T> = std::result::Result<T, String>;
 type Job = JoinHandle<Result<()>>;
 #[derive(Default)]
@@ -327,17 +329,7 @@ pub(super) fn catalogue_client(seconds: u64) -> Result<Client> {
         .user_agent("Ritsu/local (+https://github.com/Azuuryy/ritsu)")
         .referer(false)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            let url = attempt.url();
-            if attempt.previous().len() <= 4
-                && url.scheme() == "https"
-                && url.port_or_known_default() == Some(443)
-                && url.username().is_empty()
-                && url.password().is_none()
-                && attempt
-                    .previous()
-                    .first()
-                    .is_some_and(|first| first.host_str() == url.host_str())
-            {
+            if followed(attempt.previous(), attempt.url()) {
                 attempt.follow()
             } else {
                 attempt.stop()
@@ -347,6 +339,25 @@ pub(super) fn catalogue_client(seconds: u64) -> Result<Client> {
         .timeout(Duration::from_secs(seconds))
         .build()
         .map_err(err)
+}
+
+/// An answer can send elsewhere on the same site. A download from Torii can
+/// also go on to Nekoha, or to Sayobot, which then picks one of its servers.
+fn followed(previous: &[Url], url: &Url) -> bool {
+    let (Some(first), Some(last)) = (previous.first(), previous.last()) else {
+        return false;
+    };
+    let usual = url.port_or_known_default() == Some(443);
+    let host = url.host_str().unwrap_or_default();
+    let download = first.as_str().starts_with(TORII) && first.path().ends_with("/download");
+    let sayobot = |host: &str| host.ends_with(".sayobot.cn");
+    previous.len() <= 4
+        && url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && (usual && first.host_str() == Some(host)
+            || download && usual && [SAYOBOT, NEKOHA].contains(&host)
+            || download && sayobot(host) && last.host_str().is_some_and(sayobot))
 }
 
 fn execute(req: Request, dir: &Path, progress: &Progress) -> Result<()> {
@@ -402,7 +413,7 @@ const PATIENCE: Duration = Duration::from_secs(2);
 /// Between two rounds, when a source said that it was not ready.
 const PAUSE: Duration = Duration::from_secs(2);
 /// Torii sends to a site of someone else while it has no copy of its own.
-/// Ritsu only talks to Torii and hinai, so that one is not followed.
+/// Only Sayobot and Nekoha are followed: see `followed`.
 const ELSEWHERE: &str = "This beatmap is not on the server yet";
 
 /// Asks again, up to three rounds, when a source had a passing problem.
@@ -1041,6 +1052,47 @@ mod tests {
         let reply = open(&client, Url::parse(&url).unwrap(), 9);
         assert_eq!(reply.err().as_deref(), Some(ELSEWHERE));
         job.join().unwrap();
+    }
+
+    #[test]
+    fn a_download_from_torii_can_go_on_to_two_other_sites() {
+        let url = |s: &str| Url::parse(s).unwrap();
+        let torii = download_url(Source::Torii, 7, false);
+        let sayobot = url("https://dl.sayobot.cn/beatmaps/download/novideo/7");
+        let server = url("https://tc1.sayobot.cn:25225/beatmaps/0/7/novideo");
+        let from_torii = [torii.clone()];
+        let nekoha = url("https://mirror.nekoha.moe/api/beatmapsets/7/download?noVideo=1");
+        assert!(followed(&from_torii, &sayobot));
+        assert!(followed(&from_torii, &nekoha));
+        assert!(followed(&[torii.clone(), sayobot.clone()], &server));
+        assert!(followed(
+            &from_torii,
+            &url("https://api.toriinova.com/file/cache/beatmapsets/7.osz")
+        ));
+        for other in [
+            "http://mirror.nekoha.moe/api/beatmapsets/7/download",
+            "https://nekoha.moe/api/beatmapsets/7/download",
+            "https://example.com/7",
+            "http://dl.sayobot.cn/beatmaps/download/novideo/7",
+            "https://dl.sayobot.cn:25225/beatmaps/download/novideo/7",
+            "https://a@dl.sayobot.cn/beatmaps/download/novideo/7",
+            "https://dl.sayobot.cn.example.com/7",
+            "https://evilsayobot.cn/7",
+            server.as_str(),
+        ] {
+            assert!(!followed(&from_torii, &url(other)), "{other}");
+        }
+        // Sayobot only sends to its own servers, still in https.
+        let from_sayobot = [torii, sayobot.clone()];
+        for other in ["https://example.com/7", "http://tc1.sayobot.cn:25225/7"] {
+            assert!(!followed(&from_sayobot, &url(other)), "{other}");
+        }
+        // Searches, covers and hinai have no reason to go there.
+        let search = search_url(Source::Torii, &Query::default(), None);
+        for first in [search, download_url(Source::Hinai, 7, false)] {
+            assert!(!followed(std::slice::from_ref(&first), &sayobot));
+            assert!(!followed(&[first], &nekoha));
+        }
     }
 
     #[test]

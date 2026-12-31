@@ -82,15 +82,12 @@ pub(super) fn group_name(name: &str) -> String {
 
 /// Rows lean away from the middle of the list, and the selected one comes out.
 fn inset(shape: Shape, row: &Row<'_>, selected: f32, from_middle: f32) -> f32 {
-    let curve = from_middle * from_middle * 6.;
-    let difficulty = matches!(row, Row::Difficulty(_));
-    curve
-        + match (shape, difficulty) {
-            (Shape::Slanted, true) => 6.2 - 2.8 * selected,
-            (Shape::Slanted, false) => -2.8 * selected,
-            (Shape::Classic, true) => 7.9 - 5.5 * selected,
-            (Shape::Classic, false) => 9. - 11. * selected,
-        }
+    crate::live_visuals::row_inset(
+        shape == Shape::Slanted,
+        matches!(row, Row::Difficulty(_)),
+        selected,
+        from_middle,
+    )
 }
 
 pub(super) struct Place {

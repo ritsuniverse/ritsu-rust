@@ -22,8 +22,6 @@ pub use extras::Skip;
 
 /// Seconds between a failure and its menu: shorter than the 2.5 of osu!.
 pub const FALL: f32 = 1.;
-/// The most the background leaves its place on each side, of the screen.
-const SWAY: f32 = 0.025;
 pub use slider::{SliderMetrics, SliderReserve};
 
 const WHITE: Color32 = Color32::WHITE;
@@ -211,7 +209,7 @@ impl GameplayState {
         let [x, y] = view.cursor;
         let to = vec2(1. - x / 256., 1. - y / 192.).clamp(Vec2::splat(-1.), Vec2::splat(1.));
         let step = self.last_time.map_or(0., |last| view.time_ms - last) as f32;
-        self.sway += (to - self.sway) * (1. - (-step.max(0.) / 180.).exp());
+        self.sway += (to - self.sway) * crate::live_visuals::play_response(step);
     }
 
     /// `still`: the play waits for the cursor, so no trail could fade.
@@ -329,8 +327,9 @@ impl GameplayState {
             };
             if depth > 0. {
                 // Larger by as much as it moves: no side ever shows.
-                factor *= 1. + 2. * SWAY * depth;
-                center += self.sway * SWAY * depth * screen.size();
+                let distance = crate::live_visuals::play_depth(depth);
+                factor *= 1. + 2. * distance.abs();
+                center += self.sway * distance * screen.size();
             }
             painter.image(
                 bg.id(),
@@ -352,14 +351,8 @@ impl GameplayState {
         }
         if view.settings.low_health_red && view.health < 0.3 {
             let opacity = ((0.3 - view.health) / 0.3).clamp(0., 1.);
-            painter.rect_filled(
-                screen,
-                0,
-                alpha(
-                    Color32::from_rgb(149, 6, 33),
-                    opacity * 0.55 * self.failure.map_or(1., |t| (1. - 2.5 * t).max(0.)),
-                ),
-            );
+            let fade = self.failure.map_or(1., |t| (1. - 2.5 * t).max(0.));
+            painter.add(extras::edges(screen, opacity * fade));
         }
         // Mirror FailAnimationContainer on presentation geometry only. Keep the HUD and clock stable.
         let falling = self.failure.filter(|&t| t < 1.).map(|t| {
@@ -400,26 +393,10 @@ impl GameplayState {
             && !["MG", "RP", "DP"].iter().any(|m| view.config.active(m))
         {
             if let (Some(first), Some(previous)) = (view.objects.first(), &self.previous_note) {
-                follow_points(
-                    painter,
-                    skin,
-                    field,
-                    previous,
-                    first,
-                    view.time_ms,
-                    view.preempt_ms,
-                );
+                follow_points(painter, skin, field, previous, first, view);
             }
             for pair in view.objects.windows(2) {
-                follow_points(
-                    painter,
-                    skin,
-                    field,
-                    &pair[0],
-                    &pair[1],
-                    view.time_ms,
-                    view.preempt_ms,
-                );
+                follow_points(painter, skin, field, &pair[0], &pair[1], view);
             }
         }
         if view.settings.hit_lighting && skin.look.shows(Piece::Lighting) {
@@ -680,7 +657,7 @@ impl GameplayState {
             );
         }
         if let Some(extras) = extras.filter(|_| view.settings.show_hud || peeks) {
-            extras.draw(ctx, painter, screen, view, skin.active);
+            extras.draw(ctx, painter, screen, view);
         }
         if let Some(back) = assets.extras.as_ref().and_then(|e| e.back) {
             back.draw(painter, screen, view.settings, view.cursor);
@@ -1867,14 +1844,20 @@ fn end_pos(object: &Object) -> [f32; 2] {
     object.pos
 }
 
+// FollowPointConnection in the C# client (ppy Pty Ltd, MIT). Alpha is
+// linear, but the position and scale ease out together over 400 ms.
+fn follow_transform(intro: f32, radius: f32) -> (f32, f32) {
+    let remaining = (1. - intro).powi(2);
+    (0.1 * remaining, (1. + 0.5 * remaining) * radius / 64.)
+}
+
 fn follow_points(
     painter: &Painter,
     skin: &Skin,
     field: Rect,
     start: &Object,
     end: &Object,
-    time: f64,
-    preempt: f64,
+    view: &GameplaySnapshot<'_>,
 ) {
     if start.combo_index != end.combo_index
         || end.number != start.number + 1
@@ -1883,12 +1866,13 @@ fn follow_points(
     {
         return;
     }
+    let (time, preempt) = (view.time_ms, view.preempt_ms);
     let scale = field.width() / 512.0;
     let from = end_pos(start);
     let from = point(field, from[0], from[1]);
     let to = point(field, end.pos[0], end.pos[1]);
     let vector = to - from;
-    let distance = vector.length() / scale;
+    let distance = (vector.length() / scale).floor();
     if distance <= 80.0 {
         return;
     }
@@ -1902,13 +1886,14 @@ fn follow_points(
         let outro = (1.0 - ((time - fade_end) / 400.0).clamp(0., 1.)) as f32;
         let opacity = intro * outro;
         if opacity > 0.0 {
-            let center = from + vector * (fraction - (1.0 - intro) * 0.1);
+            let (offset, size) = follow_transform(intro, view.radius);
+            let center = from + vector * (fraction - offset);
             let name = skin.frame("followpoint", time - fade_start, "-");
             if skin.draw_rotated(
                 painter,
                 &name,
                 center,
-                scale * 0.40,
+                scale * size,
                 alpha(WHITE, opacity),
                 direction.angle(),
                 true,

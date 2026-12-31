@@ -244,8 +244,11 @@ impl Browser {
                 }
                 records.insert(
                     j,
-                    b.chunks_exact(4)
-                        .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
+                    b.as_chunks::<4>()
+                        .0
+                        .iter()
+                        .copied()
+                        .map(u32::from_le_bytes)
                         .collect(),
                 );
                 j += 1;

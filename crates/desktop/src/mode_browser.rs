@@ -460,7 +460,14 @@ impl App {
                 .as_ref()
                 .map_or(0., |d| d.preview_ms);
             if enabled {
-                self.preview.track(audio, path, music, offset, cmd)?;
+                self.preview.track(
+                    audio,
+                    path,
+                    music,
+                    offset,
+                    cmd,
+                    ritsu_framework::MusicRate::native(self.mode_bits(), self.mode_rate()),
+                )?;
             }
         }
         Ok(())

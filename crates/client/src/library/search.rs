@@ -2,34 +2,29 @@
 use ritsu_contracts::{MapInfo, profiles::Ruleset, song_select::Score};
 use std::{collections::HashMap, ops::Range};
 
-#[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) enum Sort {
-    LastPlayed,
-    #[default]
-    Title,
-    Artist,
-    Mapper,
-    Difficulty,
-    Length,
-    Bpm,
-    MaxPp,
-    Farmability,
-    Score,
-    Added,
-}
+use ritsu_contracts::song_select::MapOrder;
+pub(super) use ritsu_contracts::song_select::{MapGroup as Group, MapSort as Sort};
 
-#[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(super) enum Group {
-    #[default]
-    None,
-    Title,
-    Artist,
-    Mapper,
-    Difficulty,
-    Length,
-    Played,
-    Status,
-    MaxPp,
+impl crate::Client {
+    pub fn map_order(&self) -> MapOrder {
+        let f = self.search_index.filters;
+        MapOrder {
+            sort: f.sort,
+            reverse: f.reverse,
+            group: f.group,
+            reverse_groups: f.reverse_groups,
+            reverse_collection: f.reverse_collection,
+        }
+    }
+
+    pub fn restore_map_order(&mut self, order: MapOrder) {
+        let f = &mut self.search_index.filters;
+        f.sort = order.sort;
+        f.reverse = order.reverse;
+        f.group = order.group;
+        f.reverse_groups = order.reverse_groups;
+        f.reverse_collection = order.reverse_collection;
+    }
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -94,8 +89,8 @@ impl Filters {
             Collection::Named(_) => members.is_some_and(|s| s.contains(&index)),
             Collection::Manage => false,
             Collection::Favorites => m.favorite,
-            Collection::Played => m.best > 0,
-            Collection::Unplayed => m.best == 0,
+            Collection::Played => m.best > 0 || m.catalogue.last_played.is_some(),
+            Collection::Unplayed => m.best == 0 && m.catalogue.last_played.is_none(),
         };
         let [lo, hi] = self.stars;
         let [least, most] = self.pp;
@@ -216,6 +211,9 @@ impl SearchIndex {
     pub(crate) fn other_mods(&self) -> std::collections::BTreeSet<&str> {
         let all = self.plays.values().flatten().flat_map(|play| &play.mods);
         all.map(String::as_str).collect()
+    }
+    pub(crate) fn grouping(&self) -> Group {
+        self.filters.group
     }
     pub fn groups(&self) -> &[(String, Range<usize>)] {
         &self.groups
@@ -370,7 +368,12 @@ impl SearchIndex {
                     None => "Unknown".into(),
                     Some(d) => pp_group(d.max_pp, step.into()),
                 },
-                Group::Played => if m.best > 0 { "Played" } else { "Unplayed" }.into(),
+                Group::Played => if m.best > 0 || m.catalogue.last_played.is_some() {
+                    "Played"
+                } else {
+                    "Unplayed"
+                }
+                .into(),
             }
         };
         let title = filters.sort == Sort::Title;
@@ -770,7 +773,7 @@ impl Term<'_> {
             }
             Self::Flag(key, expected) => {
                 let value = match key {
-                    "played" => m.best > 0,
+                    "played" => m.best > 0 || m.catalogue.last_played.is_some(),
                     "converted" => m.catalogue.converted,
                     "native" => !m.catalogue.converted,
                     _ => m.favorite,
@@ -1213,4 +1216,23 @@ fn filtered_order_matches_a_fresh_index_even_after_library_changes() {
         assert_eq!(cached.groups, fresh.groups);
         assert_eq!(cached.positions, fresh.positions);
     }
+}
+
+#[test]
+fn last_played_includes_attempts_without_a_score() {
+    let mut maps = vec![crate::song_select::tests::fixture_map(); 3];
+    for map in &mut maps {
+        map.best = 0;
+        map.catalogue.last_played = None;
+    }
+    maps[0].best = 5000;
+    maps[0].catalogue.last_played = Some(std::time::UNIX_EPOCH);
+    maps[1].catalogue.last_played = Some(std::time::SystemTime::now());
+    let mut index = SearchIndex::default();
+    index.filters.sort = Sort::LastPlayed;
+    index.update(&maps, 1, "");
+    assert_eq!(index.matches, [1, 0, 2]);
+    index.filters.collection = Collection::Played;
+    index.update(&maps, 1, "");
+    assert_eq!(index.matches, [1, 0]);
 }

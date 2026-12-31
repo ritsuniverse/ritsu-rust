@@ -117,6 +117,14 @@ fn region(ui: &mut Ui, name: &str, r: Rect) -> Ui {
     child
 }
 impl Client {
+    /// Indices from the last painted carousel, with the open set first.
+    pub fn rating_priority(&self) -> &[usize] {
+        if self.in_selection() {
+            &self.song.carousel.rating_priority
+        } else {
+            &[]
+        }
+    }
     #[doc(hidden)]
     pub fn selection_painted(&self) -> bool {
         self.song.carousel.painted_selection
@@ -124,6 +132,10 @@ impl Client {
     #[doc(hidden)]
     pub fn benchmark_scroll(&mut self, rank: usize) {
         self.song.carousel.scroll_test = Some(rank);
+    }
+    #[doc(hidden)]
+    pub fn benchmark_ratings(&self) -> &[usize] {
+        &self.song.carousel.visible_ratings
     }
     #[doc(hidden)]
     pub fn benchmark_visible(&self) -> bool {
@@ -180,6 +192,19 @@ impl Client {
             self.data_source.show(ctx, view, action);
         }
     }
+    fn speed_shortcut(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action) {
+        if !matches!(action, Action::None) || self.song.empty {
+            return;
+        }
+        if let Some(step) = crate::mods::speed_step(ctx) {
+            let mut picked = self.picked(view);
+            if let Some(message) = self.mods.step_speed(&mut picked, step) {
+                self.notices.say(message);
+                *action = modern::applied(picked);
+            }
+        }
+    }
+
     fn stable(&mut self, ctx: &Context, view: &View<'_>, action: &mut Action, covered: bool) {
         let standard = self.mode.ruleset == Ruleset::Osu;
         // A panel of the bar takes the pointer and the keys, but darkens nothing.
@@ -360,6 +385,9 @@ impl Client {
                 ) {
                     self.song.modes = true;
                 }
+            }
+            if keys {
+                self.speed_shortcut(ctx, view, action);
             }
             let f = footer.height() / 76.;
             if visible(Slot::Footer) {
@@ -1331,7 +1359,19 @@ impl Client {
             if hit.hovered() { 0.1 } else { 0.25 },
             ritsu_framework::ui::motion::out_quint,
         );
-        let badge = classic::score_line(p, kind, area, u, place, score);
+        let (badge, mods) = classic::score_line(p, kind, area, u, place, score);
+        if !score.mods.is_empty() {
+            let hovered = ui.interact(mods, id.with("score-mods"), Sense::hover());
+            if hovered.hovered() {
+                let text = score
+                    .mods
+                    .iter()
+                    .map(|code| crate::mods::score_tip(code, score.rate))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                ritsu_framework::ui::kit::hint(ui, &hovered, 10. * u, &text);
+            }
+        }
         let light = Color32::from_white_alpha((25. * glow) as u8);
         p.rect_filled(area, 2. * u, light);
         // The letter of the skin, or ours.

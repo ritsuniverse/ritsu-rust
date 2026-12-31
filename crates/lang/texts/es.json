@@ -1852,6 +1852,9 @@
       "workshops": {
         "name": "Talleres"
       },
+      "skin_library": {
+        "name": "Gestionar skins"
+      },
       "skin": {
         "name": "Skin"
       },

@@ -26,13 +26,10 @@ impl Hud<'_> {
         let s = (r.width() / 960.).min(r.height() / 600.);
         let p = ui.painter();
         if settings.low_health_red && self.health < 0.3 {
-            let warning = Color32::from_rgba_unmultiplied(
-                255,
-                32,
-                55,
-                (125. * (1. - self.health / 0.3)) as u8,
-            );
-            p.rect_stroke(r, 0., (10. * s, warning), egui::StrokeKind::Inside);
+            p.add(crate::gameplay::extras::edges(
+                r,
+                (1. - self.health / 0.3) as f32,
+            ));
         }
         let x = r.left() + 24. * s;
         let right = r.right() - 24. * s;

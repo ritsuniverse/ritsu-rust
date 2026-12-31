@@ -2,7 +2,13 @@
 
 > Auteur : codex · 2026-12-20
 
-## After 0.5.2 · Next to osu!lazer
+## 0.5.3 · Release checks
+
+- Universal offset now advances gameplay for positive values. Stable and lazer settings imports use their original sign. Old Rust settings retain their stored delay and display the inverse sign.
+- Check music pitch, hit timing, skin comparison and input latency on physical devices. Song Select latency tests measure CPU work before presentation.
+- Validate installers, the update path and restart separately on each target. Cross-compilation alone does not establish ARM64 device support.
+
+### Gameplay comparison
 
 Same map and same inputs in osu!lazer 2026.1223.1 and in Ritsu, with [tools/hit-check](../tools/hit-check/README.md). Not published.
 

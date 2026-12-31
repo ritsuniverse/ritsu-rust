@@ -541,6 +541,7 @@ impl crate::Client {
         };
         match follow {
             Follow::Retry(sets) => self.download(sets),
+            Follow::Reload => self.notices.reload_requested = true,
             Follow::RestartUpdate => self.notices.restart_update = true,
             Follow::Volume => self.restore_volume(),
             Follow::Queue => self.open_queue(),

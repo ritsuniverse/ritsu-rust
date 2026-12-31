@@ -23,7 +23,7 @@ impl Browser {
             if b.len() % 16 != 0 {
                 return Err(invalid());
             }
-            for w in b.chunks_exact(16) {
+            for w in b.as_chunks::<16>().0 {
                 let id = u64::from_le_bytes(w[..8].try_into().unwrap());
                 let row = u32::from_le_bytes(w[8..12].try_into().unwrap()) as usize;
                 let set = u32::from_le_bytes(w[12..].try_into().unwrap()) as usize;
@@ -170,7 +170,7 @@ pub(crate) struct Pager {
     pub(crate) reuse: bool,
 }
 impl Pager {
-    pub(crate) fn new(
+    pub(crate) fn open_library(
         dir: &Path,
         files: &Path,
         label: Arc<str>,

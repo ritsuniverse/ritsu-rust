@@ -215,7 +215,7 @@ pub(super) fn run() -> Result<(), String> {
                     first = tick + 1;
                 }
             }
-            if phase < 6 && tick % 5 == 0 {
+            if phase < 6 && tick.is_multiple_of(5) {
                 last = std::time::Instant::now();
                 let sort = [0, 0, 0, 0, 1, 2][phase];
                 if phase == 0 {

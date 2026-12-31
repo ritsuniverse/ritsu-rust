@@ -357,6 +357,10 @@ fn keys_and_buttons_lead_to_each_part() {
     p.settle();
     assert!(matches!(p.press(Key::F1), Action::Replay));
     assert!(matches!(p.press(Key::F2), Action::ExportReplay(None)));
+    let retry = p.ctx.read_response(foot("results.retry")).unwrap().rect;
+    let library = p.ctx.read_response(foot("results.library")).unwrap().rect;
+    assert!(retry.left() > library.right() && retry.width() > library.width());
+    assert!(retry.center().x > p.ctx.screen_rect().width() * 0.9);
     assert!(matches!(p.click(foot("results.retry")), Action::Retry));
     p.press(Key::A);
     assert_eq!(p.client.results.pane, Pane::Analysis);
@@ -385,6 +389,16 @@ fn the_queue_offers_its_next_beatmap() {
     p.client.set_run(run);
     p.settle();
     assert!(p.says("Next beatmap"));
+    for size in [vec2(800., 600.), vec2(1280., 720.), vec2(2560., 1080.)] {
+        p.size = size;
+        p.settle();
+        let retry = p.ctx.read_response(foot("results.retry")).unwrap().rect;
+        let library = p.ctx.read_response(foot("results.library")).unwrap().rect;
+        assert!(
+            library.right() < retry.left() && retry.right() <= size.x,
+            "{size:?}"
+        );
+    }
     assert!(matches!(p.press(Key::N), Action::Back));
     p.settings.play.next_up = false;
     p.settle();
@@ -424,7 +438,7 @@ fn the_analysis_filters_steps_and_watches() {
     p.press(Key::ArrowLeft);
     p.settle();
     assert!(p.says("4 of 4"));
-    p.click(Id::new("analysis-said").with(Kind::NoClick));
+    p.click(Id::new("analysis-said").with("cause").with(Kind::NoClick));
     p.settle();
     assert!(p.says("1 of 1") && p.says("No click. The cursor passed"));
     let Action::WatchFrom(ms) = p.click(Id::new("analysis-list").with("watch")) else {

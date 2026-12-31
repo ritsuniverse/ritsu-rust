@@ -832,3 +832,19 @@ fn song_select_opens_the_collection_of_its_difficulty() {
     client.open_library();
     assert_eq!(client.shelf.place, Place::Node(1), "the last list");
 }
+
+#[test]
+fn add_from_song_select_preserves_existing_difficulties() {
+    let mut p = Player::new();
+    p.open("Chill");
+    p.click("Add from Song Select");
+    p.frame(vec![]);
+    assert!(p.says("Alpha · Hard"));
+    p.click("This difficulty");
+    assert!(matches!(p.edit(), Edit::Put(3, rows) if rows == [1]));
+    p.open("Aim");
+    p.click("Add from Song Select");
+    p.frame(vec![]);
+    p.click("Entire beatmap set");
+    assert!(matches!(p.edit(), Edit::Put(1, rows) if rows == [2]));
+}

@@ -1,5 +1,5 @@
 //! Song selection has its own cursor on the shared, immutable music buffer.
-use super::{Audio, Entrance, Player, PreparedAudio, SamplesBuffer, Source, shape};
+use super::{Audio, Entrance, MusicRate, Player, PreparedAudio, SamplesBuffer, Source, shape};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering::Relaxed},
@@ -16,6 +16,7 @@ pub struct PreviewPlayer {
     device: std::sync::Weak<()>,
     start: f64,
     duration: f64,
+    rate: MusicRate,
     /// Shares the samples with the mixer.
     music: SamplesBuffer,
 }
@@ -51,9 +52,13 @@ impl PreviewPlayer {
             crate::spectrum::levels(&self.music, seconds, out);
         }
     }
+    pub fn rate(&self) -> MusicRate {
+        self.rate
+    }
     pub fn position(&self) -> (f64, f64, bool) {
         (
-            (self.start + self.player().get_pos().as_secs_f64()) % self.duration,
+            (self.start + self.player().get_pos().as_secs_f64() * f64::from(self.rate.speed))
+                % self.duration,
             self.duration,
             self.player().is_paused(),
         )
@@ -94,11 +99,25 @@ impl Audio {
         preview_ms: f64,
         entrance: Entrance,
     ) -> Result<PreviewPlayer, String> {
+        self.preview_music_at_rate(prepared, preview_ms, entrance, MusicRate::NORMAL)
+    }
+
+    /// Tempo and pitch are independent. Cue and position stay in chart time.
+    pub fn preview_music_at_rate(
+        &mut self,
+        prepared: &PreparedAudio,
+        preview_ms: f64,
+        entrance: Entrance,
+        rate: MusicRate,
+    ) -> Result<PreviewPlayer, String> {
+        if !rate.speed.is_finite() || !(0.05..=2.).contains(&rate.speed) {
+            return Err("Invalid preview rate".into());
+        }
         if prepared.music.len() == 0 {
             return Err("Cannot preview an empty track".into());
         }
         let player = self.open_player()?;
-        Ok(self.start_preview(player, &prepared.music, preview_ms, entrance))
+        Ok(self.start_preview(player, &prepared.music, preview_ms, entrance, rate))
     }
 
     fn start_preview(
@@ -107,6 +126,7 @@ impl Audio {
         music: &SamplesBuffer,
         preview_ms: f64,
         entrance: Entrance,
+        rate: MusicRate,
     ) -> PreviewPlayer {
         let first = cue(music, preview_ms);
         let samples_per_second =
@@ -122,7 +142,8 @@ impl Audio {
             std::iter::once(first).chain(std::iter::repeat(music.clone())),
         );
         let leave = Arc::new(AtomicBool::new(false));
-        let source = shape::Faded::new(source, entrance, leave.clone());
+        let source = super::tempo::Stream::new(source, rate.tempo(), None);
+        let source = shape::Faded::new(source.speed(rate.speed), entrance, leave.clone());
         player.append(shape::Filtered::new(source, &self.mix.bus));
         PreviewPlayer {
             player: Some(player),
@@ -130,6 +151,7 @@ impl Audio {
             device: Arc::downgrade(&self.output.generation),
             start,
             duration,
+            rate,
             music: music.clone(),
         }
     }
@@ -155,6 +177,35 @@ mod tests {
     }
 
     #[test]
+    fn preview_rate_changes_the_output_clock_but_keeps_chart_time() {
+        for rate in [0.95, 1., 1.05, 1.5] {
+            let mut audio = Audio::default();
+            let (player, mut output) = Player::new();
+            let preview = audio.start_preview(
+                player,
+                &track(),
+                500.,
+                Entrance::Seek,
+                MusicRate::native(0, rate),
+            );
+            let _ = output.next();
+            assert!(output.sample_rate().get().abs_diff(1000) <= 1);
+            output.by_ref().take((500. / rate) as usize).for_each(drop);
+            assert!(
+                (preview.position().0 - 1.).abs() < 0.05,
+                "{rate}: {:?}",
+                preview.position()
+            );
+            preview.toggle();
+            output.by_ref().take(100).for_each(drop);
+            let stopped = preview.position();
+            output.by_ref().take(100).for_each(drop);
+            assert!(stopped.2);
+            assert_eq!(preview.position(), stopped);
+        }
+    }
+
+    #[test]
     fn seek_uses_preview_time_or_forty_percent_without_consuming_the_original() {
         let original = track();
         for bad in [-1., 2000., f64::NAN, f64::INFINITY, f64::MAX] {
@@ -177,7 +228,8 @@ mod tests {
                 .map(|i| if i < 500 { -1. } else { 1. })
                 .collect::<Vec<_>>(),
         );
-        let preview = audio.start_preview(player, &music, 1500., Entrance::Change);
+        let preview =
+            audio.start_preview(player, &music, 1500., Entrance::Change, MusicRate::NORMAL);
         assert_eq!(preview.position().0, 1.5);
         let pcm: Vec<_> = output.by_ref().take(4700).collect();
         for end in [500, 2500, 4500] {
@@ -200,7 +252,8 @@ mod tests {
         let mut audio = Audio::default();
         for cut in [false, true] {
             let (player, mut output) = Player::new();
-            let preview = audio.start_preview(player, &track(), 0., Entrance::Change);
+            let preview =
+                audio.start_preview(player, &track(), 0., Entrance::Change, MusicRate::NORMAL);
             assert_eq!(output.by_ref().take(300).count(), 300);
             if cut {
                 preview.cut();
@@ -219,7 +272,7 @@ mod tests {
         let (game, _) = Player::new();
         audio.start_player(game, track(), true);
         let (player, mut output) = Player::new();
-        let preview = audio.start_preview(player, &track(), 0., Entrance::Seek);
+        let preview = audio.start_preview(player, &track(), 0., Entrance::Seek, MusicRate::NORMAL);
         assert!(!preview.finished());
         preview.toggle();
         assert!(preview.position().2);

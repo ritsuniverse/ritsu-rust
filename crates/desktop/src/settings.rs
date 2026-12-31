@@ -189,6 +189,8 @@ fn advanced_keys_are_shared_without_implicit_migration() {
 fn legacy_profile_and_new_controls_round_trip() {
     let mut s: Settings = serde_json::from_str(r#"{"offset_ms":17,"keys":[90,88]}"#).unwrap();
     validate(&s).unwrap();
+    assert_eq!(s.offset_ms, -17);
+    assert_eq!(serde_json::to_value(&s).unwrap()["offset_ms"], 17);
     assert_eq!(s.precalc_mode, ritsu_contracts::PrecalcMode::Auto);
     assert_eq!(s.precalc_workers, 0);
     s.precalc_mode = ritsu_contracts::PrecalcMode::Full;

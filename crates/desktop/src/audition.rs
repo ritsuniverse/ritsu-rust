@@ -6,6 +6,7 @@ pub(super) struct Preview {
     path: Option<std::path::PathBuf>,
     player: Option<PreviewPlayer>,
     revision: u64,
+    preview_ms: f64,
     full: bool,
     /// The last song left to make room for another one.
     changing: bool,
@@ -13,6 +14,9 @@ pub(super) struct Preview {
     held: bool,
 }
 impl Preview {
+    fn same_preview(&self, path: &std::path::Path, offset: f64) -> bool {
+        self.path.as_deref() == Some(path) && self.preview_ms == offset
+    }
     fn paused(&self) -> bool {
         self.held || self.status().is_some_and(|(_, _, paused)| paused)
     }
@@ -34,6 +38,7 @@ impl Preview {
         loader: &Loader,
         key: (u64, usize),
         cmd: Option<Transport>,
+        rate: ritsu_framework::MusicRate,
     ) -> Result<(), String> {
         if self.revision != key.0 {
             self.rest();
@@ -43,19 +48,20 @@ impl Preview {
             self.full = true;
         }
         let Some((path, music, offset)) = loader.preview(key.0, key.1) else {
-            // Different difficulties sharing one audio file must never interrupt it.
+            // Wait for the difficulty cue before changing a shared track.
             if loader
                 .upcoming(key)
                 .zip(self.path.as_deref())
                 .is_some_and(|(next, old)| next != old)
             {
+                self.held = self.paused();
                 self.player = None;
                 self.path = None;
                 self.changing = true;
             }
             return Ok(());
         };
-        self.track(audio, path, music, offset, cmd)
+        self.track(audio, path, music, offset, cmd, rate)
     }
     pub(super) fn track(
         &mut self,
@@ -64,36 +70,43 @@ impl Preview {
         music: &ritsu_framework::PreparedAudio,
         offset: f64,
         cmd: Option<Transport>,
+        rate: ritsu_framework::MusicRate,
     ) -> Result<(), String> {
         if matches!(cmd, Some(Transport::Start)) {
             self.full = true;
         }
-        let same = self.path.as_deref() == Some(path);
-        let held = std::mem::take(&mut self.held);
+        let same = self.same_preview(path, offset);
+        let held = self.paused();
+        self.held = false;
         if let (true, Some(p)) = (same && !self.full, &self.player) {
             if p.finished() {
                 // The device was replaced. Natural track ends loop inside the mixer.
-                self.player = Some(audio.preview_music(music, offset, Entrance::Change)?);
+                let next = audio.preview_music_at_rate(music, offset, Entrance::Change, rate)?;
+                if held != matches!(cmd, Some(Transport::Toggle)) {
+                    next.toggle();
+                }
+                self.player = Some(next);
                 return Ok(());
             }
-            match cmd {
-                Some(Transport::Toggle) => p.toggle(),
-                Some(Transport::Seek(sec)) => {
-                    let (_, len, paused) = p.position();
-                    let to = sec.clamp(0., (len - 0.01).max(0.)) * 1000.;
-                    let next = audio.preview_music(music, to, Entrance::Seek)?;
-                    if paused {
-                        next.toggle()
-                    }
-                    if let Some(before) = self.player.replace(next) {
-                        before.cut();
-                    }
-                }
-                _ => {}
+            if matches!(cmd, Some(Transport::Toggle)) {
+                p.toggle();
             }
-            return Ok(());
-        }
-        if same && !self.full {
+            // Re-cue from the existing PCM buffer, keeping the cursor and pause
+            // state. Changing the running player's clock would move the cursor.
+            if matches!(cmd, Some(Transport::Seek(_))) || p.rate() != rate {
+                let (at, len, paused) = p.position();
+                let to = match cmd {
+                    Some(Transport::Seek(sec)) => sec.clamp(0., (len - 0.01).max(0.)),
+                    _ => at,
+                };
+                let next = audio.preview_music_at_rate(music, to * 1000., Entrance::Seek, rate)?;
+                if paused {
+                    next.toggle()
+                }
+                if let Some(before) = self.player.replace(next) {
+                    before.cut();
+                }
+            }
             return Ok(());
         }
         // Slowly after silence, such as the end of a play.
@@ -102,14 +115,15 @@ impl Preview {
         } else {
             Entrance::Arrive
         };
-        self.path = Some(path.to_owned());
-        self.player = None;
+
         let full = std::mem::take(&mut self.full);
         let cue = if full { 0. } else { offset };
-        let player = audio.preview_music(music, cue, entrance)?;
+        let player = audio.preview_music_at_rate(music, cue, entrance, rate)?;
         if held && !full && !matches!(cmd, Some(Transport::Toggle)) {
             player.toggle();
         }
+        self.path = Some(path.to_owned());
+        self.preview_ms = offset;
         self.player = Some(player);
         Ok(())
     }
@@ -129,4 +143,18 @@ impl Preview {
     pub(super) fn stop(&mut self) {
         *self = Self::default();
     }
+}
+
+#[test]
+fn preview_identity_uses_both_the_difficulty_audio_and_its_cue() {
+    use std::path::Path;
+    let a = Path::new("set/a.mp3");
+    let preview = Preview {
+        path: Some(a.to_owned()),
+        preview_ms: 12000.,
+        ..Default::default()
+    };
+    assert!(preview.same_preview(a, 12000.));
+    assert!(!preview.same_preview(a, 30000.));
+    assert!(!preview.same_preview(Path::new("set/b.mp3"), 12000.));
 }

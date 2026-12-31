@@ -65,6 +65,7 @@ pub(crate) type Best = HashMap<usize, (&'static str, f64)>;
 
 /// What the screen shows without owning it.
 struct Facts<'a> {
+    song: usize,
     maps: &'a [MapInfo],
     nodes: &'a [Row],
     best: &'a Best,
@@ -716,6 +717,7 @@ impl Client {
         let live = live.map(|rule| rule.live(view.maps, &index.named, index));
         let facts = Facts {
             maps: view.maps,
+            song: view.selected,
             nodes: &self.search_index.named,
             best: &self.about.grades,
             look: view.settings.library,
@@ -875,6 +877,7 @@ impl Client {
         let mut shelf = std::mem::take(&mut self.shelf);
         let facts = Facts {
             maps: view.maps,
+            song: view.selected,
             nodes: &self.search_index.named,
             best: &self.about.grades,
             look: view.settings.library,

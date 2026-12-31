@@ -568,7 +568,6 @@ impl ComponentData {
             number_overlap: -2.,
             score_prefix: "score".into(),
             combo_prefix: "score".into(),
-            animation_fps: 60.,
             ..Default::default()
         };
         if let Some(ini) = source.read_relative("skin.ini", 256 * 1024)? {
@@ -640,7 +639,7 @@ impl ComponentData {
             }
             if !pictures.is_empty() {
                 let fps = if separator(layer).is_some() {
-                    donor.animation_fps
+                    donor.legacy_fps(layer, pictures.len())
                 } else {
                     60.
                 };

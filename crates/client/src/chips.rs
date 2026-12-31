@@ -127,6 +127,39 @@ impl<'a> Chips<'a> {
         (chips + more).max(0.)
     }
 
+    pub fn paint_with_tips(
+        &self,
+        ui: &egui::Ui,
+        id: Id,
+        mut x: f32,
+        y: f32,
+        describe: impl Fn(&str) -> String,
+    ) {
+        self.paint(ui.painter(), x, y);
+        let shown = self.widths.len();
+        for i in 0..shown + usize::from(self.more > 0) {
+            let width =
+                self.widths.get(i).copied().unwrap_or_else(|| {
+                    rest(self.u).measure(ui.ctx(), &format!("+{}", self.more)).x
+                });
+            let area = Rect::from_min_size(pos2(x, y - 1.1 * self.u), vec2(width, 2.2 * self.u));
+            let hit = ui.interact(area, id.with(i), egui::Sense::hover());
+            if hit.hovered() {
+                let text = if i < shown {
+                    describe(&self.codes[i])
+                } else {
+                    self.codes[shown..]
+                        .iter()
+                        .map(|c| describe(c))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                ritsu_framework::ui::kit::hint(ui, &hit, self.u, &text);
+            }
+            x += width + GAP * self.u;
+        }
+    }
+
     /// From the middle of the left side.
     pub fn paint(&self, p: &Painter, mut x: f32, y: f32) -> f32 {
         let u = self.u;

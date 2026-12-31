@@ -1,6 +1,7 @@
 //! What is known around a play, and what a break says of it. The HUD places
 //! the rest. Drawn under the cursor.
 //! BreakOverlay and GameplayLeaderboard (ppy, MIT).
+mod overtake;
 use super::{Painter, WHITE, alpha};
 use crate::song_select::modern::draw::line;
 use crate::{
@@ -14,7 +15,7 @@ use egui::{Align2, Color32, Context, Id, Mesh, Pos2, Rect, Shape, Stroke, pos2, 
 use ritsu_contracts::{
     GameplaySnapshot,
     profiles::grade,
-    run::{Board, Hud, Live, Pace, Run},
+    run::{Board, Live, Pace, Run},
 };
 use ritsu_framework::ui::{Grid, Label, Panel, Region, colors::*, motion};
 use ritsu_lang::tr;
@@ -174,25 +175,13 @@ impl Extras {
     pub fn calm(&self, view: &GameplaySnapshot) -> bool {
         view.time_ms < view.first_hit_ms - 1000. || view.break_progress > 0. || self.covered
     }
-    /// `skinned`: the skin has counters of its own.
-    pub fn draw(
-        &self,
-        ctx: &Context,
-        painter: &Painter,
-        screen: Rect,
-        view: &GameplaySnapshot,
-        skinned: bool,
-    ) {
+    pub fn draw(&self, ctx: &Context, painter: &Painter, screen: Rect, view: &GameplaySnapshot) {
         let u = Grid::new(screen).unit;
         let rest = if self.covered {
             0.
         } else {
             view.break_progress
         };
-        let skinned = view.settings.play.layout(skinned) == Hud::Skin;
-        if !skinned && view.health < 0.2 && !view.failed {
-            edges(painter, screen, (0.2 - view.health) / 0.2);
-        }
         if rest > 0. {
             self.rest(painter, screen, u, view, rest);
         }
@@ -229,16 +218,24 @@ impl Extras {
             return;
         }
         let pitch = (4.62 + 0.2 * open) * u;
-        for (rank, row) in rows.iter().enumerate().take(ROWS) {
-            let own = row.index.is_none();
-            let place = Id::new(("play-board", row.index));
-            let y = rank as f32;
-            let y = motion::animate(ctx, place, y, y, 0.35, motion::out_quint);
+        let mine = rows.iter().position(|row| row.index.is_none()).unwrap();
+        let style = view.settings.play.overtake;
+        let slide = overtake::frame(ctx, &self.run, view, mine, editing || self.covered);
+        // Keep the active card on top, including halfway through a multi-row pass.
+        for rank in (0..rows.len()).filter(|&i| i != mine).chain([mine]) {
+            let row = &rows[rank];
+            let own = rank == mine;
+            let y = slide.row(rank, mine);
             let width = 8.4 + 21.3 * open;
             let area =
                 Rect::from_min_size(pos2(left, area.top() + y * pitch), vec2(width, 4.55) * u);
+            let area = if own {
+                slide.lift(p, area, u, style, left < field.center().x)
+            } else {
+                area
+            };
             let face = if own {
-                MINE
+                slide.color(style)
             } else {
                 Color32::from_rgba_unmultiplied(28, 26, 37, 217)
             };
@@ -293,6 +290,13 @@ impl Extras {
             .copied()
             .find(|&(start, end)| start <= view.time_ms && view.time_ms <= end);
         let Some((start, end)) = now else { return };
+        let rate = view.config.rate();
+        let end = break_card_end(start, end, rate);
+        let left = (end - view.time_ms) / rate;
+        if left <= 0. {
+            return;
+        }
+        let shown = shown.min((left / 350.).clamp(0., 1.) as f32);
         let look = view.settings.play;
         let c = screen.center();
         let mut p = egui::Painter::clone(p);
@@ -309,8 +313,6 @@ impl Extras {
             let at = pos2(c.x + side * (47.9 * u + away), screen.top() + 52.5 * u);
             arrow(p, at, -side, u);
         }
-        let rate = view.config.rate();
-        let left = (end - view.time_ms) / rate;
         let count = ((left / 1000.).ceil().max(0.)).to_string();
         let number = Label::new(5. * u, WHITE).bold().tabular();
         number.at(
@@ -470,23 +472,48 @@ fn arrow(p: &egui::Painter, at: Pos2, side: f32, u: f32) {
     p.add(Shape::line(points, pen));
 }
 
-fn edges(p: &Painter, screen: Rect, strength: f32) {
+pub(crate) fn edges(screen: Rect, strength: f32) -> Shape {
+    Shape::mesh(warning_mesh(screen, strength))
+}
+
+// Keep 1.5 real seconds clear. Skip cards lasting less than one second.
+fn break_card_end(start: f64, end: f64, rate: f64) -> f64 {
+    let finish = end - 1500. * rate;
+    if finish - start < 1000. * rate {
+        start
+    } else {
+        finish
+    }
+}
+
+fn warning_width(width: f32, height: f32) -> f32 {
+    (width * 0.065).min(height * 0.11)
+}
+
+fn warning_mesh(screen: Rect, strength: f32) -> Mesh {
     let red = |a: f32| alpha(Color32::from_rgb(237, 69, 69), a * strength.clamp(0., 1.));
-    let width = screen.width() * 0.2;
+    let width = warning_width(screen.width(), screen.height());
     let mut mesh = Mesh::default();
     for (edge, inside) in [
         (screen.left(), screen.left() + width),
         (screen.right(), screen.right() - width),
     ] {
         let n = mesh.vertices.len() as u32;
-        for (x, ink) in [(edge, red(0.9)), (inside, Color32::TRANSPARENT)] {
+        for (t, ink) in [
+            (0., red(0.68)),
+            (0.32, red(0.23)),
+            (1., Color32::TRANSPARENT),
+        ] {
+            let x = edge + (inside - edge) * t;
             mesh.colored_vertex(pos2(x, screen.top()), ink);
             mesh.colored_vertex(pos2(x, screen.bottom()), ink);
         }
-        mesh.add_triangle(n, n + 1, n + 2);
-        mesh.add_triangle(n + 1, n + 2, n + 3);
+        for i in [n, n + 2] {
+            mesh.add_triangle(i, i + 1, i + 2);
+            mesh.add_triangle(i + 1, i + 2, i + 3);
+        }
     }
-    p.add(Shape::mesh(mesh));
+    mesh
 }
 
 #[cfg(test)]
@@ -497,6 +524,34 @@ mod tests {
         Settings, Stats,
         song_select::{Insight, Score, Song},
     };
+
+    #[test]
+    fn break_margin_uses_real_seconds_at_each_rate() {
+        for rate in [0.75, 1., 1.5] {
+            assert_eq!((9000. - break_card_end(1000., 9000., rate)) / rate, 1500.);
+            assert_eq!(break_card_end(1000., 1000. + 2000. * rate, rate), 1000.);
+        }
+    }
+
+    #[test]
+    fn warning_triangles_never_cover_the_playfield_center() {
+        for width in [800., 1920., 3440.] {
+            let screen = Rect::from_min_size(pos2(72., 30.), vec2(width, 1080.));
+            let mesh = warning_mesh(screen, 1.);
+            assert_eq!(mesh.indices.len(), 24);
+            for triangle in mesh.indices.as_chunks::<3>().0 {
+                let x = |i: &u32| mesh.vertices[*i as usize].pos.x;
+                assert!(
+                    triangle
+                        .iter()
+                        .all(|i| x(i) <= screen.left() + width * 0.066)
+                        || triangle
+                            .iter()
+                            .all(|i| x(i) >= screen.right() - width * 0.066)
+                );
+            }
+        }
+    }
 
     fn run() -> Run {
         let score = |player: &str, points| Score {
@@ -610,9 +665,14 @@ mod tests {
             ahead: Some(-1234),
         };
         let all = texts(&settings, live, 200, 5000., 1.);
-        for text in ["4", "46", "Misses", "3", "−1,234", "Current progress"] {
+        for text in ["3", "46", "Misses", "3", "−1,234", "Current progress"] {
             assert!(all.contains(&text.into()), "{text} {all:?}");
         }
+        let almost = texts(&settings, live, 200, 7200., 1.);
+        assert!(almost.contains(&"1".into()));
+        let clear = texts(&settings, live, 200, 7500., 1.);
+        assert!(!clear.contains(&"Current progress".into()));
+        assert!(!clear.contains(&"−1,234".into()));
         // Out of a break, the comparison waits.
         let playing = texts(&settings, live, 200, 9500., 0.);
         assert!(!playing.contains(&"−1,234".into()));

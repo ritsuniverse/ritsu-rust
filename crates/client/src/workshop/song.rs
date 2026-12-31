@@ -31,6 +31,9 @@ impl Panel {
     pub fn follow_song(&mut self, heard: Option<Heard>) {
         self.song.heard = heard;
     }
+    pub fn playing_map(&self) -> bool {
+        self.show == Show::Map && self.playing && !self.song.held && self.song.asks.is_empty()
+    }
     pub fn hears(&self) -> bool {
         self.song.heard.is_some()
     }

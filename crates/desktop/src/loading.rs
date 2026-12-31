@@ -10,6 +10,8 @@ use std::sync::{
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+type RecentMusic = (MediaStamp, ritsu_framework::DecodedMusic);
+
 type Sounds = Arc<[(String, Vec<u8>)]>;
 
 struct Assets {
@@ -46,6 +48,7 @@ struct Job {
     library: Library,
     sounds: Sounds,
     prior: Option<Arc<Assets>>,
+    music: Option<RecentMusic>,
     cancel: Arc<AtomicBool>,
     launch: Option<bool>,
 }
@@ -137,7 +140,15 @@ impl Job {
             lib.prepare_hits(0, &mut temp)?;
             let bank = bank::Bank::new(&chart, lib, 0, sounds(), &mut temp);
             self.check()?;
-            temp.prepare_music(&chart.audio)?;
+            if let Some((_, music)) = self
+                .music
+                .take()
+                .filter(|(previous, _)| previous.same_music(&stamp))
+            {
+                temp.reuse_music(music);
+            } else {
+                temp.prepare_music_checked(&chart.audio, || self.check())?;
+            }
             self.check()?;
             let mut audio = temp.into_prepared()?;
             if self.launch.is_none() && audio.decoded_bytes() <= 320 * 1024 * 1024 {
@@ -204,6 +215,7 @@ pub(super) struct Loader {
     cue: Arc<Cue>,
     sounds: Sounds,
     cache: Option<Arc<Assets>>,
+    music: Option<RecentMusic>,
     flight: Option<Flight>,
     request: Option<(bool, Instant)>,
     recording: Recording,
@@ -310,17 +322,15 @@ impl App {
     }
 
     fn job(&self, launch: Option<bool>) -> Result<Job, String> {
+        let cache = std::env::var_os("RITSU_DISABLE_MEDIA_CACHE").is_none();
         Ok(Job {
             recording: self.loader.recording.clone(),
             cue: self.loader.cue.clone(),
             config: self.config.clone(),
             library: self.lib.selection(self.selected)?,
             sounds: self.loader.sounds.clone(),
-            prior: if std::env::var_os("RITSU_DISABLE_MEDIA_CACHE").is_some() {
-                None
-            } else {
-                self.loader.cache.clone()
-            },
+            prior: cache.then(|| self.loader.cache.clone()).flatten(),
+            music: cache.then(|| self.loader.music.clone()).flatten(),
             cancel: Arc::default(),
             launch,
         })
@@ -355,6 +365,13 @@ impl App {
         self.loader.cue = Arc::default();
         self.loader.cache =
             (ready.assets.audio.decoded_bytes() <= 320 * 1024 * 1024).then(|| ready.assets.clone());
+        // Keep only one shared PCM cursor across selection changes. The next
+        // difficulty still prepares its own timing, samples, mods and artwork.
+        self.loader.music = self
+            .loader
+            .cache
+            .as_ref()
+            .map(|assets| (assets.stamp.clone(), assets.audio.decoded_music()));
         if ready.game.is_some() {
             self.ui.install_background(ready.assets.background.clone());
             self.loader.ready = Some(ready);
@@ -497,7 +514,7 @@ impl App {
             let Some(since) = self.loader.stable_since else {
                 return Ok(());
             };
-            let delay = Duration::from_millis(45).saturating_sub(since.elapsed());
+            let delay = Duration::from_millis(30).saturating_sub(since.elapsed());
             if !delay.is_zero() {
                 ctx.request_repaint_after(delay);
                 return Ok(());
@@ -570,6 +587,7 @@ impl App {
             .map_or_else(|| (vec![], None), |r| (r.frames, Some((0, r.last))));
         self.debounce = live::KeyDebounce::default();
         self.screen = Screen::Playing;
+        self.record_start();
         self.begin_run();
         if let Some(reserve) = self.loader.reserve.take() {
             self.ui.begin_slider_run(reserve);
@@ -696,6 +714,46 @@ mod tests {
         assert!(!fresh.reused);
         std::fs::write(&app.lib.files[app.selected], b"changed").unwrap();
         assert!(app.job(Some(false)).unwrap().run().is_err());
+    }
+
+    #[test]
+    fn collection_previews_follow_the_selected_difficulty() {
+        let (dir, mut app) = setup();
+        let folder = dir.path().join("collection");
+        std::fs::create_dir(&folder).unwrap();
+        let original = app.lib.load_chart(app.selected).unwrap();
+        let parts = [("a.wav", 1000), ("b.wav", 2500), ("b.wav", 5000)];
+        for (index, (file, cue)) in parts.into_iter().enumerate() {
+            std::fs::copy(&original.audio, folder.join(file)).unwrap();
+            let map = include_str!("../../../fixtures/pulse.osu")
+                .replace("pulse.wav", &format!("{file}\nPreviewTime: {cue}"))
+                .replace("Version:Pulse", &format!("Version:Part {index}"));
+            std::fs::write(folder.join(format!("{index}.osu")), map).unwrap();
+        }
+        let mut audio = Audio::default();
+        app.command(Action::Folder(folder.clone()), &mut audio)
+            .unwrap();
+        for (index, (file, cue)) in parts.into_iter().enumerate() {
+            let row = app
+                .lib
+                .files
+                .iter()
+                .position(|f| f.ends_with(format!("{index}.osu")))
+                .unwrap();
+            app.command(Action::Select(row), &mut audio).unwrap();
+            app.selection_changed();
+            let ready = app.job(None).unwrap().run().unwrap();
+            if let Some((stamp, _)) = &app.loader.music {
+                assert_eq!(stamp.same_music(&ready.assets.stamp), index == 2);
+            }
+            let (path, _, start) = app.loader.preview(app.link.revision, row).unwrap();
+            assert!(path.ends_with(file));
+            assert_eq!(start, f64::from(cue));
+            app.accept(ready);
+            let (path, _, start) = app.loader.preview(app.link.revision, row).unwrap();
+            assert!(path.ends_with(file));
+            assert_eq!(start, f64::from(cue));
+        }
     }
 
     #[test]

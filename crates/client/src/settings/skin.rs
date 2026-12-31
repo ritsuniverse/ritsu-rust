@@ -119,19 +119,14 @@ pub(super) fn export(host: &mut Host) {
         host.ask(Action::ExportSkin(path));
     }
 }
-pub(super) fn renamed(host: &Host) -> bool {
-    let name = host.skin_name.trim();
-    !name.is_empty() && active(host).is_some_and(|skin| skin.name != name)
-}
 pub(super) fn question(host: &Host) -> String {
     let name = active(host).map_or("", |skin| &skin.name);
     fill("set.skin_remove.question", &[("name", &name)])
 }
-/// The field and the question follow the current skin.
+/// The removal confirmation follows the current skin.
 pub(super) fn follow(host: &mut Host) {
     let now = active(host).map(|skin| (skin.path.clone(), skin.name.clone()));
     if host.skin_of != now {
-        host.skin_name = now.as_ref().map_or(String::new(), |(_, name)| name.clone());
         host.skin_of = now;
         if host.asking == Some("skin_remove") {
             host.asking = None;
@@ -267,6 +262,43 @@ fn with_osk(path: PathBuf) -> PathBuf {
     let mut path = path.into_os_string();
     path.push(".osk");
     path.into()
+}
+
+/// Two compact arrows in the title strip, above the searchable list.
+pub(super) fn arrows(host: &mut Host, ui: &Ui, id: Id, strip: Rect, u: f32) {
+    use ritsu_framework::ui::kit::{self, Button, Kind};
+    let eligible = host
+        .skins
+        .iter()
+        .filter(|s| !host.now.cycle_pinned_skins || s.pinned)
+        .any(|s| !s.active);
+    for (forward, label, offset, sign) in [
+        (false, tr("set.skin_step.back"), 6.6, -1.),
+        (true, tr("set.skin_step.next"), 2., 1.),
+    ] {
+        let center = strip.right_center() - vec2(offset * u, 0.);
+        let cell = Rect::from_center_size(center, vec2(4., 3.2) * u);
+        let hit = Button::new("", Kind::Normal).enabled(eligible).show(
+            ui,
+            id.with(("step", forward)),
+            cell,
+            u,
+        );
+        let ink = if eligible {
+            TEXT
+        } else {
+            SECONDARY.gamma_multiply(0.5)
+        };
+        let tip = center + vec2(0.26 * sign, 0.) * u;
+        for dy in [-0.56, 0.56] {
+            ui.painter()
+                .line_segment([tip, center + vec2(-0.3 * sign, dy) * u], (0.2 * u, ink));
+        }
+        kit::tip(ui, &hit, u, label);
+        if hit.clicked {
+            step(host, forward);
+        }
+    }
 }
 
 #[cfg(test)]

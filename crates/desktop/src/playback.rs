@@ -256,7 +256,7 @@ mod tests {
         app.game.allow_failure_playback = true;
         app.chart = Some(chart.into());
         app.screen = Screen::Paused;
-        app.settings.offset_ms = 80;
+        app.settings.offset_ms = -80;
         app.settings.map_offset_ms = -30;
         app.loader.armed = true;
         let mut audio = Audio::default();
@@ -280,7 +280,7 @@ mod tests {
             assert!(!app.loader.armed);
             assert!(app.screen == Screen::Paused);
             assert_eq!(audio.speed(), speed as f32);
-            assert!((audio.position_ms() - ms - 50. - 24. * speed).abs() < 0.001);
+            assert!((audio.position_ms() - ms + 30. - 104. * speed).abs() < 0.001);
             let restored = live::time(
                 &app.settings,
                 audio.position_ms(),

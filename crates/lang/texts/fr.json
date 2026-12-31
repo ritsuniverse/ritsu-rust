@@ -1,4 +1,5 @@
 {
+  "dev": { "ready": "Modifications Rust prêtes", "detail": "Le rechargement relancera la fenêtre et l’audio.", "reload": "Recharger le client" },
   "updates": { "checking": "Recherche de mises à jour…", "current": "Ritsu est à jour.", "error": "Impossible de vérifier les mises à jour.", "home": "Mise à jour prête. Retourne au menu principal pour installer la mise à jour.", "ready": "Ritsu {version} est prêt", "restart": "Redémarrer et installer", "later": "Plus tard", "failed": "Installation impossible. Relance Ritsu pour réessayer." },
   "language": { "name": "Français", "plural": "zero-one" },
   "menu": {
@@ -961,6 +962,9 @@
     "new_tip": "Nouvelle collection. Clic droit pour une collection qui se remplit seule",
     "new_smart": "Nouvelle collection intelligente",
     "new_smart_name": "Collection intelligente",
+    "add_selected": "Ajouter depuis la sélection",
+    "add_difficulty": "Cette difficulté",
+    "add_set": "Tout le set",
     "new_folder": "Nouveau dossier",
     "new_subfolder": "Nouveau sous-dossier",
     "no_collection": "Clique sur le plus pour créer ta première collection.",
@@ -1130,6 +1134,16 @@
     "mapped": "mappée par {name}",
     "converted": "Convertie",
     "native": "Native",
+    "size_tip": "Plus la valeur est élevée, plus les cercles sont petits.",
+    "catch_tip": "Plus la valeur est élevée, plus le récepteur est étroit.",
+    "approach_tip": "Plus la valeur est élevée, moins tu as de temps pour réagir.",
+    "od_tip": "Plus la valeur est élevée, plus le timing doit être précis.",
+    "drain_tip": "Plus la valeur est élevée, plus il est difficile de garder sa vie.",
+    "keys_tip": "Nombre de colonnes jouables.",
+    "radius_tip": "Rayon du cercle",
+    "preempt_tip": "Temps d’approche",
+    "adjusted_tip": "Modifié par les mods",
+    "stars_tip": "Difficulté en étoiles",
     "circle_size": "Taille des cercles",
     "approach_rate": "Vitesse d’approche",
     "accuracy": "Précision",
@@ -1647,6 +1661,9 @@
       },
       "workshops": {
         "name": "Ateliers"
+      },
+      "skin_library": {
+        "name": "Gérer les skins"
       },
       "skin": {
         "name": "Skin"
@@ -2526,6 +2543,12 @@
       "full": "Complet",
       "hidden": "Masqué"
     },
+    "overtake": {
+      "name": "Animation de dépassement",
+      "words": "classement scores flash défilement",
+      "ritsu": "Ritsu · Élan",
+      "stable": "Stable · Flash"
+    },
     "pace": {
       "name": "Écart avec ton record",
       "words": "rythme",
@@ -2891,6 +2914,8 @@
     "LimitFrames": "Changer la limite de FPS",
     "ChatInfo": "Disponibilité du chat",
     "BeatmapStats": "Infos de la map",
+    "IncreaseModSpeed": "Accélérer la map (+0,05×)",
+    "DecreaseModSpeed": "Ralentir la map (−0,05×)",
     "ModChanges": "Effet des mods",
     "QueueAdd": "Ajouter à la file",
     "QueueNext": "Jouer juste après",

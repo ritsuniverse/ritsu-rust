@@ -20,7 +20,7 @@ pub fn tip(ui: &Ui, hit: &Press, u: f32, text: &str) {
 }
 
 /// For a part of a control that Tab does not reach.
-pub(super) fn hint(ui: &Ui, response: &Response, u: f32, text: &str) {
+pub fn hint(ui: &Ui, response: &Response, u: f32, text: &str) {
     show(ui, response, false, u, text);
 }
 

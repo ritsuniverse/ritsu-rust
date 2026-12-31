@@ -190,7 +190,7 @@ pub(super) fn show(
         line(
             p,
             pos2(end + 1.3 * u, from.y),
-            at(wide - 10., 0.).x,
+            at(wide - 15., 0.).x,
             label,
             &text,
         );
@@ -325,6 +325,14 @@ fn rich(p: &Painter, at: Pos2, right: f32, label: Label, text: &str) -> f32 {
     x.min(right)
 }
 
+// A numeric index and an enum discriminant can hash to the same egui ID.
+fn fact_id(i: usize) -> Id {
+    Id::new("analysis-said").with("fact").with(i)
+}
+fn cause_id(kind: Kind) -> Id {
+    Id::new("analysis-said").with("cause").with(kind)
+}
+
 /// Facts, then the causes with their number.
 fn said(ui: &Ui, area: Rect, u: f32, play: &Play<'_>, review: &Review, state: &mut State) {
     let p = ui.painter();
@@ -342,7 +350,7 @@ fn said(ui: &Ui, area: Rect, u: f32, play: &Play<'_>, review: &Review, state: &m
         let shape = Panel::new(CONTROL).rounded(0.4 * u);
         let width = label.measure(ui.ctx(), &fact.text).x.min(row.width());
         let row = row.with_max_x(row.left() + width);
-        let hit = press(ui, id.with(i), &shape, row);
+        let hit = press(ui, fact_id(i), &shape, row);
         let ink = SOFT.lerp_to_gamma(Color32::WHITE, hit.hover);
         let end = rich(
             p,
@@ -402,7 +410,7 @@ fn said(ui: &Ui, area: Rect, u: f32, play: &Play<'_>, review: &Review, state: &m
             vec2(area.width() + 1.6 * u, pitch * 0.96),
         );
         let shape = Panel::new(CONTROL).rounded(0.5 * u);
-        let hit = press_with(ui, id.with(kind), &shape, row, Sense::click());
+        let hit = press_with(ui, cause_id(kind), &shape, row, Sense::click());
         let light = if on { 1. } else { 0.6 * hit.hover };
         Panel::new(CONTROL.gamma_multiply(light))
             .rounded(0.5 * u)
@@ -1115,6 +1123,21 @@ fn parts(ui: &Ui, area: Rect, u: f32, play: &Play<'_>, review: &Review, state: &
 mod tests {
     use super::*;
     use ritsu_contracts::run::Shape as Note;
+
+    #[test]
+    fn replay_facts_and_cause_filters_have_distinct_ids() {
+        for i in 0..5 {
+            for kind in [
+                Kind::Outside,
+                Kind::Early,
+                Kind::Late,
+                Kind::NoClick,
+                Kind::Locked,
+            ] {
+                assert_ne!(fact_id(i), cause_id(kind));
+            }
+        }
+    }
 
     fn event(ms: f64, kind: Kind, combo: u32) -> Event {
         Event {

@@ -17,35 +17,38 @@ pub(super) struct Prepared {
 
 impl Prepared {
     pub fn decode() -> Self {
-        let load = |name, bytes: &[u8]| {
-            let rgba = image::load_from_memory(bytes)
+        let decode = |bytes: &[u8]| {
+            image::load_from_memory(bytes)
                 .expect("bundled Ritsu PNG")
-                .into_rgba8();
-            if name == "launch-circle" {
-                let mut rgba = rgba;
-                for pixel in rgba.pixels_mut() {
-                    let [r, g, b, a] = pixel.0;
-                    let mul = |x: u8| ((u16::from(x) * u16::from(a) + 127) / 255) as u8;
-                    pixel.0 = [mul(r), mul(g), mul(b), a];
-                }
-                let small =
-                    image::imageops::resize(&rgba, 104, 104, image::imageops::FilterType::Triangle);
-                egui::ColorImage::from_rgba_premultiplied([104, 104], small.as_raw())
-            } else {
-                crate::skin::sprite_image(&rgba)
-            }
+                .into_rgba8()
         };
+        let circle = decode(include_bytes!("../../assets/menu/circle.png"));
+        let silk = decode(include_bytes!("../../assets/menu/silk.png"));
         Self {
-            small_circle: load(
-                "launch-circle",
-                include_bytes!("../../assets/menu/circle.png"),
-            ),
-            circle: load(
-                "menu-circle",
-                include_bytes!("../../assets/menu/circle.png"),
-            ),
-            silk: load("menu-silk", include_bytes!("../../assets/menu/silk.png")),
+            circle: crate::skin::sprite_image(&circle),
+            small_circle: small_circle(circle),
+            silk: crate::skin::sprite_image(&silk),
         }
+    }
+}
+
+fn small_circle(mut rgba: image::RgbaImage) -> egui::ColorImage {
+    for pixel in rgba.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        let mul = |x: u8| ((u16::from(x) * u16::from(a) + 127) / 255) as u8;
+        pixel.0 = [mul(r), mul(g), mul(b), a];
+    }
+    let small = image::imageops::resize(&rgba, 104, 104, image::imageops::FilterType::Triangle);
+    egui::ColorImage::from_rgba_premultiplied([104, 104], small.as_raw())
+}
+
+impl super::MenuUpdate {
+    pub fn circle(image: image::RgbaImage) -> Self {
+        Self::Circle(crate::skin::sprite_image(&image), small_circle(image))
+    }
+
+    pub fn silk(image: image::RgbaImage) -> Self {
+        Self::Silk(crate::skin::sprite_image(&image))
     }
 }
 
@@ -62,7 +65,8 @@ impl Artwork {
         }
     }
 
-    pub fn background(&self, p: &Painter, screen: Rect, open: f32, motion: bool) {
+    pub fn background(&self, p: &Painter, screen: Rect, open: f32, motion: bool, strength: f32) {
+        let motion = motion && strength > 0.;
         // Evaluate the C# Silk shader on a coarse grid. The texture and all
         // flow periods are much smoother than the spacing between vertices.
         const N: u32 = 20;
@@ -77,14 +81,14 @@ impl Artwork {
         let mut mesh = Mesh::with_texture(self.silk.id());
         mesh.reserve_vertices(((N + 1) * (N + 1)) as usize);
         mesh.reserve_triangles((2 * N * N) as usize);
-        let color = Color32::from_gray((245. - 41. * open) as u8);
+        let color = crate::live_visuals::menu_tint(open);
         for y in 0..=N {
             for x in 0..=N {
                 let fraction = vec2(x as f32, y as f32) / N as f32;
                 let uv = pos2(0.5, 0.5) + (fraction - Vec2::splat(0.5)) * crop;
                 mesh.vertices.push(egui::epaint::Vertex {
                     pos: screen.min + fraction * screen.size(),
-                    uv: uv + flow(uv, t),
+                    uv: uv + crate::live_visuals::silk(uv, t) * strength,
                     color,
                 });
                 if x < N && y < N {
@@ -100,14 +104,6 @@ impl Artwork {
                 .request_repaint_after(std::time::Duration::from_millis(33));
         }
     }
-}
-
-// Ritsu sh_RitsuMotion.fs, flowOffset. Copyright (c) 2026 Ritsu contributors.
-fn flow(uv: Pos2, t: f32) -> Vec2 {
-    vec2(
-        0.012 * (uv.y * 6. + t * 0.21).sin() + 0.006 * (uv.y * 13. - t * 0.17 + uv.x * 4.).sin(),
-        0.012 * (uv.x * 5. + t * 0.18).sin() + 0.006 * (uv.x * 11. + t * 0.13 + uv.y * 3.).sin(),
-    )
 }
 
 /// The tint multiplies the image. Without alpha, it lights up what is behind.

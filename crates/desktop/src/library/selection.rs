@@ -29,12 +29,19 @@ impl FileStamp {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MediaStamp(Arc<[Option<FileStamp>]>);
 
+impl MediaStamp {
+    /// The first entry always identifies the original music file.
+    pub fn same_music(&self, other: &Self) -> bool {
+        self.0[0] == other.0[0]
+    }
+}
+
 impl Library {
     /// No I/O. The linked sample table is shared only for the selected row.
     pub fn selection(&self, index: usize) -> Result<Self, String> {
         let map = self.maps.get(index).ok_or("Select a difficulty")?;
         Ok(Self {
-            pager:None,
+            pager: None,
             linked: self
                 .linked_for(index)
                 .map(|s| s.selection(index))

@@ -62,6 +62,8 @@ PauseTrack, "MAIN MENU", "Pause / resume the song", 1, F3, 0;
 NextTrack, "MAIN MENU", "Next song", 1, F5, 0;
 Search, "SONG SELECT", "Search", 2, F, 1;
 Mods, "SONG SELECT", "Mods", 2, F1, 0;
+IncreaseModSpeed, "SONG SELECT", "Increase beatmap speed (+0.05×)", 2, ArrowUp, 1;
+DecreaseModSpeed, "SONG SELECT", "Decrease beatmap speed (−0.05×)", 2, ArrowDown, 1;
 Random, "SONG SELECT", "Random", 2, F2, 0;
 PreviousRandom, "SONG SELECT", "Previous random beatmap", 2, F2, 2;
 MapOptions, "SONG SELECT", "Options", 2, F3, 0;
@@ -239,6 +241,8 @@ impl Command {
                 | Self::PreviousRandom
                 | Self::BeatmapStats
                 | Self::ModChanges
+                | Self::IncreaseModSpeed
+                | Self::DecreaseModSpeed
                 | Self::EditInterface
                 | Self::OpenLibrary
                 | Self::Create

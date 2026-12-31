@@ -25,6 +25,13 @@ pub enum Board {
     Full,
     Hidden,
 }
+/// How the active row passes a score on the in-game leaderboard.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Overtake {
+    #[default]
+    Ritsu,
+    Stable,
+}
 /// When the distance to the best score shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Pace {
@@ -224,6 +231,7 @@ pub struct Look {
     /// The play waits for a key.
     pub start_key: bool,
     pub board: Board,
+    pub overtake: Overtake,
     pub pace: Pace,
     pub break_details: bool,
     pub pause_details: bool,
@@ -253,6 +261,7 @@ impl Default for Look {
             quick_edge: false,
             start_key: false,
             board: Board::Compact,
+            overtake: Overtake::default(),
             pace: Pace::Breaks,
             break_details: true,
             pause_details: true,

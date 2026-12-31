@@ -691,8 +691,7 @@ fn edges_flash_every_four_beats_and_alternate_in_the_chorus() {
     let mut music = Music::default();
     let mut peaks = [[0_f32; 2]; 9];
     play(&mut music, 0, 9, false, |m, beat| {
-        for side in 0..2 {
-            let peak = &mut peaks[beat as usize][side];
+        for (side, peak) in peaks[beat as usize].iter_mut().enumerate() {
             *peak = peak.max(m.sides[side]);
         }
     });
@@ -705,8 +704,7 @@ fn edges_flash_every_four_beats_and_alternate_in_the_chorus() {
     let mut music = Music::default();
     let mut peaks = [[0_f32; 2]; 4];
     play(&mut music, 0, 4, true, |m, beat| {
-        for side in 0..2 {
-            let peak = &mut peaks[beat as usize][side];
+        for (side, peak) in peaks[beat as usize].iter_mut().enumerate() {
             *peak = peak.max(m.sides[side]);
         }
     });
@@ -1025,4 +1023,31 @@ fn the_parts_of_the_menu_are_moved_and_hidden_like_those_of_other_screens() {
     player.wait(1.);
     assert_eq!(player.click(there, PointerButton::Primary), Choice::None);
     assert_eq!(player.press(Key::P), Choice::Play);
+}
+
+#[test]
+fn live_motion_changes_keep_the_open_menu_and_respect_reduced_motion() {
+    let mut player = Player::at_top();
+    player.settings.menu_parallax = true;
+    player.settings.reduce_motion = false;
+    let at = pos2(1920., 540.);
+    player.frame(vec![Event::PointerMoved(at)]);
+    assert!((player.menu.lean.x - 0.0952).abs() < 0.001);
+    let mut client = crate::Client {
+        menu: player.menu,
+        ..Default::default()
+    };
+    let changed = br#"{"parallax_scale":1.5,"response_ms":10,"silk_strength":0}"#;
+    client.apply_menu_update(&player.ctx, MenuUpdate::motion(changed).unwrap());
+    assert!(
+        MenuUpdate::motion(br#"{"parallax_scale":3,"response_ms":0,"silk_strength":1}"#).is_err()
+    );
+    player.menu = client.menu;
+    player.frame(vec![]);
+    assert!(player.menu.lean.x > 0.85);
+    assert_eq!(player.menu.tuning.parallax_scale, 1.5);
+    assert!(player.menu.at_top());
+    player.settings.reduce_motion = true;
+    player.wait(0.2);
+    assert_eq!(player.menu.lean, Vec2::ZERO);
 }

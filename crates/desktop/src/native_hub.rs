@@ -14,6 +14,7 @@ pub(crate) mod controls;
 type Task<T> = JoinHandle<Result<T, String>>;
 pub(super) trait Mode<const N: usize>: Sized + 'static {
     type Replay: Send;
+    const RULESET: ritsu_contracts::profiles::Ruleset;
     const TITLE: &'static str;
     const KEYS: &'static str;
     fn keys(keys: &mut ritsu_contracts::NativeKeys) -> &mut [u16; N];
@@ -355,7 +356,12 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
             })
         }));
     }
-    fn launch(&mut self, audio: &mut Audio, replay: Option<M::Replay>) -> Result<(), String> {
+    fn launch(
+        &mut self,
+        dir: &std::path::Path,
+        audio: &mut Audio,
+        replay: Option<M::Replay>,
+    ) -> Result<(), String> {
         let track = self
             .data
             .as_ref()
@@ -364,7 +370,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
             .clone();
         let mods = replay.as_ref().map_or(self.mods, M::mods);
         let speed = replay.as_ref().map_or(self.rate, M::replay_rate);
-        let offset = self.offset
+        let offset = -self.offset * speed
             + if self.choice == Choice::Convert(self.selected) {
                 self.selected_offset
             } else {
@@ -380,9 +386,18 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
             self.game = Some(game);
             return Ok(());
         }
-        audio.play_prepared(&track.music, true)?;
-        audio.set_speed(speed as f32);
+        audio.play_native(
+            &track.music,
+            ritsu_framework::MusicRate::native(mods, speed),
+        )?;
         audio.seek_with_lead_in(-1500. * speed);
+        if live {
+            if let Err(error) =
+                crate::recent::record(dir, M::RULESET, &track.id, std::time::SystemTime::now())
+            {
+                self.message = error;
+            }
+        }
         audio.resume();
         if live {
             M::capture(audio, self.keys);
@@ -440,7 +455,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                     }
                 }
                 if cmd != Cmd::Back {
-                    if let Err(e) = self.launch(audio, replay) {
+                    if let Err(e) = self.launch(&lib.dir, audio, replay) {
                         self.message = e;
                     }
                 }
@@ -513,7 +528,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                     let recording = data.recording.take();
                     self.data = Some(data);
                     if self.direct {
-                        match self.launch(audio, recording) {
+                        match self.launch(&lib.dir, audio, recording) {
                             Ok(()) => {
                                 ctx.request_repaint();
                                 return false;
@@ -523,7 +538,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                     }
                     if let Some(path) = self.watch.take() {
                         match M::import(&path, &self.data.as_ref().unwrap().track.md5)
-                            .and_then(|r| self.launch(audio, Some(r)))
+                            .and_then(|r| self.launch(&lib.dir, audio, Some(r)))
                         {
                             Ok(()) => return false,
                             Err(e) => self.message = e,
@@ -544,7 +559,12 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
                 let track = &data.track;
                 self.preview_attempted = true;
                 self.preview = audio
-                    .preview_music(&track.music, track.cue, ritsu_framework::Entrance::Change)
+                    .preview_music_at_rate(
+                        &track.music,
+                        track.cue,
+                        ritsu_framework::Entrance::Change,
+                        ritsu_framework::MusicRate::native(self.mods, self.rate),
+                    )
                     .ok();
             }
         }
@@ -778,7 +798,7 @@ impl<M: Mode<N>, const N: usize> Hub<M, N> {
             self.select(c, lib);
         }
         if let Some(action) = play {
-            if let Err(e) = action.and_then(|r| self.launch(audio, r)) {
+            if let Err(e) = action.and_then(|r| self.launch(&lib.dir, audio, r)) {
                 self.message = e;
             }
         }

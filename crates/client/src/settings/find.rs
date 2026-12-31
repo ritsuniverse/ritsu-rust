@@ -30,7 +30,10 @@ fn item_words(category: &Category, part: &Part, item: &Item) -> String {
     all.extend([item.words(), item.need()]);
     match &item.kind {
         Kind::Pick(pick) => all.extend(pick.options.iter().map(|key| tr(key))),
-        Kind::Buttons(all_of) | Kind::Draft(_, _, all_of) => {
+        Kind::List(_) if item.key == "skin" => {
+            all.extend([tr("set.skin_step.back"), tr("set.skin_step.next")])
+        }
+        Kind::Buttons(all_of) => {
             all.extend(all_of.iter().map(|(key, _)| tr(key)));
         }
         Kind::Ask { button, .. } => all.push(tr(button)),

@@ -282,14 +282,32 @@ impl Skin {
         if size.contains(&0) || size.iter().any(|&v| v > 4096) || !matches!(asset.density, 1 | 2) {
             return Err("Invalid skin image dimensions or density".into());
         }
+        // LegacySkinExtensions.WithMaximumSize crops each axis independently.
+        // Scaling down the entire frame makes padded animations change size.
+        let image = if name.starts_with("followpoint") {
+            let (w, h) = image.dimensions();
+            let width = w.min(128 * asset.density);
+            let height = h.min(64 * asset.density);
+            if (width, height) != (w, h) {
+                image::imageops::crop_imm(&image, (w - width) / 2, (h - height) / 2, width, height)
+                    .to_image()
+            } else {
+                image
+            }
+        } else {
+            image
+        };
+        let size = [image.width() as usize, image.height() as usize];
         let replaced = self
             .report
             .assets
             .get(name)
             .and_then(|a| a.pixels)
             .map_or(0, |[w, h]| w * h * 4);
-        if self.resident_bytes() - replaced + image.len() > MAX_DECODED {
-            return Err("Skin exceeds 96 MiB resident budget".into());
+        if self.resident_bytes() - replaced + image.len() > MAX_RESIDENT {
+            return Err(format!(
+                "Skin exceeds {MAX_RESIDENT_MIB} MiB resident budget"
+            ));
         }
         let logical_size = legacy_sprite_size(
             name,
@@ -414,7 +432,6 @@ impl Skin {
             number_overlap: -2.,
             score_prefix: "score".into(),
             combo_prefix: "score".into(),
-            animation_fps: 60.,
             bpm: 120.,
             ..Default::default()
         };
@@ -539,8 +556,10 @@ impl Skin {
                     .insert(sample, Asset::new(Provider::Builtin, "no sample supplied"));
             }
         }
-        if skin.resident_bytes() > MAX_DECODED {
-            return Err("Skin exceeds 96 MiB resident budget".into());
+        if skin.resident_bytes() > MAX_RESIDENT {
+            return Err(format!(
+                "Skin exceeds {MAX_RESIDENT_MIB} MiB resident budget"
+            ));
         }
         // Reuse the read-only inventory. Decode selection assets only when a
         // Stable component asks for them, never as part of gameplay warmup.

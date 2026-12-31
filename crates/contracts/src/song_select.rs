@@ -275,3 +275,44 @@ mod tests {
         assert!(all.of("", "").is_empty());
     }
 }
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum MapSort {
+    LastPlayed,
+    #[default]
+    Title,
+    Artist,
+    Mapper,
+    Difficulty,
+    Length,
+    Bpm,
+    MaxPp,
+    Farmability,
+    Score,
+    Added,
+}
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum MapGroup {
+    #[default]
+    None,
+    Title,
+    Artist,
+    Mapper,
+    Difficulty,
+    Length,
+    Played,
+    Status,
+    MaxPp,
+}
+
+/// Persistent order, independent of temporary searches and filter ranges.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MapOrder {
+    pub sort: MapSort,
+    pub reverse: bool,
+    pub group: MapGroup,
+    pub reverse_groups: bool,
+    pub reverse_collection: bool,
+}

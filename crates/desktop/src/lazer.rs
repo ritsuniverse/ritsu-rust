@@ -5,6 +5,8 @@ use serde::Deserialize;
 use std::{path::Path, process::Command, sync::Arc, thread::JoinHandle};
 
 pub(crate) mod catalogue_cache;
+#[cfg(test)]
+mod latency;
 mod rdc;
 pub(crate) mod skins;
 impl ritsu_client::CatalogueSearch for rdc::Index {
@@ -412,9 +414,10 @@ fn parse_rows(
 }
 
 fn helper(root: &Path, mode_flag: Option<&str>) -> Result<Command, String> {
-    let helper = std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .with_file_name("lazer")
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let helper = crate::workspace_reload::resources(&exe)
+        .unwrap_or_else(|| exe.parent().unwrap().to_owned())
+        .join("lazer")
         .join(if cfg!(windows) {
             "Ritsu.Lazer.exe"
         } else {

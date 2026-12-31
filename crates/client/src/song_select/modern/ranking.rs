@@ -319,15 +319,14 @@ fn entry(ui: &Ui, row: Rect, u: f32, of: &Entry<'_>) -> (bool, bool) {
         crate::faces::paint(p, face, 0.7 * u, &score.profile, &score.player);
         left = face.right() + 1.1 * u;
     }
-    let mut mods = score.mods.clone();
-    if let Some(rate) = score.rate {
-        mods.push(format!("{rate:.2}×"));
-    }
+    let mods = &score.mods;
     let room = (right - left - 14. * u).max(0.);
-    let chips = Chips::new(ui.ctx(), u, &mods, room, 6);
+    let chips = Chips::new(ui.ctx(), u, mods, room, 6);
     if !mods.is_empty() && room > 3. * u {
         let x = right - chips.width(ui.ctx());
-        chips.paint(p, x, y);
+        chips.paint_with_tips(ui, of.id.with("mods"), x, y, |code| {
+            crate::mods::score_tip(code, score.rate)
+        });
         right = x - 1.2 * u;
     }
     let name = normal.bold();

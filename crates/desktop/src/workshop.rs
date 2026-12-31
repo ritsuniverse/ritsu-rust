@@ -1,6 +1,7 @@
 //! Offline workshop. A session owns its simulation and never enters App::start,
-//! consumes live inputs, starts audio or writes to the score store.
+//! consumes live inputs, starts a music track or writes to the score store.
 pub(super) mod check;
+mod hits;
 mod inventory;
 mod scenes;
 mod scorebar;
@@ -248,6 +249,10 @@ impl Head {
             };
             self.game.allow_failure_playback = true;
         }
+        // Preserve every step of ordinary playback, never the history reconstructed
+        // on a seek, a resize, or switching between a scene and a map.
+        let audible = played.scene.is_none() && self.tick.is_some_and(|t| target - t <= 12);
+        self.game.clear_sounds();
         let frames = if played.recorded {
             timeline.recorded.as_ref().unwrap_or(&timeline.generated)
         } else {
@@ -270,7 +275,9 @@ impl Head {
                     ..self.game.input
                 },
             );
-            self.game.clear_sounds();
+            if !audible {
+                self.game.clear_sounds();
+            }
             if tick < target {
                 self.game.prepare_objects(chart, time);
                 visuals.advance(
@@ -315,7 +322,8 @@ pub(super) struct Session {
     /// Something is not saved.
     pub(super) dirty: bool,
     /// The selected beatmap, when there is one.
-    map: Option<Timeline>,
+    map: Option<std::sync::Arc<Timeline>>,
+    hits: hits::Preview,
     /// The library and the beatmap it was read from.
     song: (u64, usize),
     bpm: f64,
@@ -501,6 +509,7 @@ impl Session {
             ask: None,
             dirty: false,
             map: None,
+            hits: Default::default(),
             song: Default::default(),
             bpm: 120.,
             cover: Default::default(),
@@ -531,14 +540,17 @@ impl Session {
         if self.covering.is_none() {
             self.set_cover(Default::default());
         }
-        self.map = map.map(|map| Timeline {
-            generated: trace::generate(&map.chart, "clean"),
-            until: map.chart.info.duration_ms,
-            chart: map.chart,
-            recorded: map.recorded,
-            show_hud: true,
+        self.map = map.map(|map| {
+            std::sync::Arc::new(Timeline {
+                generated: trace::generate(&map.chart, "clean"),
+                until: map.chart.info.duration_ms,
+                chart: map.chart,
+                recorded: map.recorded,
+                show_hud: true,
+            })
         });
         self.panel.recorded = self.map.as_ref().is_some_and(|map| map.recorded.is_some());
+        self.hits = Default::default();
         self.heads = Default::default();
         if self.panel.show == Show::Map {
             self.start_map();
@@ -716,6 +728,7 @@ impl Session {
         self.panel = next.panel;
         self.visuals = next.visuals;
         self.before = None;
+        self.hits = Default::default();
         self.heads = Default::default();
         self.find_kept();
         Ok(())
@@ -904,6 +917,9 @@ impl Session {
         ui: &mut ritsu_client::Client,
         dirty_audio: &mut bool,
     ) -> Result<bool, String> {
+        for head in &mut self.heads {
+            head.game.clear_sounds();
+        }
         self.arrivals(false);
         if self.covering.is_some() || self.cutting.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
@@ -982,6 +998,7 @@ impl Session {
                         .bind_progress(editor, self.sources.progress_group);
                 } else {
                     self.visuals = self.build(true)?;
+                    self.hits = Default::default();
                     self.heads = Default::default();
                 }
                 self.panel.report = self.visuals.diagnostic();
@@ -1136,6 +1153,9 @@ impl App {
         } else {
             draw()
         };
+        if !close {
+            session.preview_hits(&self.lib, self.selected, audio);
+        }
         if let Some(sample) = session.panel.audition.take() {
             if let Err(error) = audio.audition(sample) {
                 session.panel.message = error;

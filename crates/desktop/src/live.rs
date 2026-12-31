@@ -64,12 +64,12 @@ pub fn spawn(slot: &Slot, audio: &Arc<Mutex<Audio>>) {
         .expect("simulation thread");
 }
 
-// lazer FramedBeatmapClock / OffsetCorrectionClock: subtract the set offset
-// in real milliseconds, scaled by the effective playback rate. Keep Ritsu's
-// existing local calibration convention separate from the linked metadata.
+// Subtract this delay from both the clock and raw input. Universal offset
+// advances gameplay, online offset delays it. Both are in real milliseconds.
+// The per-map delay stays in beatmap milliseconds, independent of speed.
 pub fn delay(settings: &Settings, chart: &Chart, rate: f64) -> f64 {
-    f64::from(settings.offset_ms + settings.map_offset_ms)
-        + f64::from(chart.info.catalogue.online_offset_ms) * rate
+    f64::from(settings.map_offset_ms)
+        + (f64::from(chart.info.catalogue.online_offset_ms) - f64::from(settings.offset_ms)) * rate
 }
 
 pub fn time(settings: &Settings, position: f64, chart: &Chart, rate: f64) -> f64 {

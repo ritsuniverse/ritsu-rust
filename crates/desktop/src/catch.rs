@@ -39,6 +39,7 @@ pub(super) struct Game {
 }
 impl Mode<6> for Game {
     mode_io!(catch_maps, catch_scores);
+    const RULESET: ritsu_contracts::profiles::Ruleset = ritsu_contracts::profiles::Ruleset::Catch;
     const TITLE: &'static str = "osu!catch";
     const KEYS: &'static str = "catch-keys.json";
     fn keys(keys: &mut ritsu_contracts::NativeKeys) -> &mut [u16; 6] {

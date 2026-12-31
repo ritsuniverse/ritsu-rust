@@ -1852,6 +1852,9 @@
       "workshops": {
         "name": "Laboratori"
       },
+      "skin_library": {
+        "name": "Gestisci skin"
+      },
       "skin": {
         "name": "Skin"
       },

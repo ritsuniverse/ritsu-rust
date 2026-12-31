@@ -1920,6 +1920,9 @@
       "workshops": {
         "name": "Warsztaty"
       },
+      "skin_library": {
+        "name": "Zarządzaj skórkami"
+      },
       "skin": {
         "name": "Skin"
       },

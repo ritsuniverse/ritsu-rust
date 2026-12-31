@@ -761,7 +761,7 @@ pub(crate) fn score_line(
     s: f32,
     place: usize,
     score: &Score,
-) -> Rect {
+) -> (Rect, Rect) {
     shade(p, r, s);
     let halo = Some(0.7 * s);
     let white = Color32::WHITE;
@@ -829,13 +829,11 @@ pub(crate) fn score_line(
             white,
             halo,
         );
-        return badge;
+        // Compact rows have no space for mod labels. Hover anywhere on the row.
+        return (badge, r);
     }
-    let mut mods = score.mods.clone();
-    if let Some(rate) = score.rate {
-        mods.push(format!("{rate:.2}×"));
-    }
-    let limit = right(y(0.28), &mods.join(","), 13.5);
+    let limit = right(y(0.28), &score.mods.join(","), 13.5);
+    let mods = Rect::from_min_max(pos2(limit, r.top()), pos2(end, y(0.5)));
     let font = kind.body(18. * s);
     let name = pos2(x, y(0.3));
     label(
@@ -858,7 +856,7 @@ pub(crate) fn score_line(
         white,
         halo,
     );
-    badge
+    (badge, mods)
 }
 
 pub(crate) fn no_records(p: &Painter, kind: &Type, panel: Rect, s: f32, zoom: f32, message: &str) {

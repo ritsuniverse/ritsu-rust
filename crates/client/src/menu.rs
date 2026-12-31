@@ -95,7 +95,63 @@ struct Tip {
     start: f64,
 }
 
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MenuMotion {
+    parallax_scale: f32,
+    response_ms: f32,
+    silk_strength: f32,
+}
+
+impl Default for MenuMotion {
+    fn default() -> Self {
+        Self {
+            parallax_scale: 1.,
+            response_ms: 200.,
+            silk_strength: 1.,
+        }
+    }
+}
+
+pub enum MenuUpdate {
+    Motion(MenuMotion),
+    Silk(egui::ColorImage),
+    Circle(egui::ColorImage, egui::ColorImage),
+}
+
+impl MenuUpdate {
+    pub fn motion(bytes: &[u8]) -> Result<Self, String> {
+        let value: MenuMotion = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        if !(0.0..=2.0).contains(&value.parallax_scale)
+            || !(1.0..=1000.0).contains(&value.response_ms)
+            || !(0.0..=1.0).contains(&value.silk_strength)
+        {
+            return Err(
+                "Expected parallax_scale 0–2, response_ms 1–1000 and silk_strength 0–1".into(),
+            );
+        }
+        Ok(Self::Motion(value))
+    }
+}
+
 impl crate::Client {
+    pub fn apply_menu_update(&mut self, ctx: &Context, update: MenuUpdate) {
+        let menu = &mut self.menu;
+
+        let upload =
+            |name, image| crate::load_texture(ctx, name, image, egui::TextureOptions::LINEAR);
+        match update {
+            MenuUpdate::Motion(value) => menu.tuning = value,
+            MenuUpdate::Silk(image) => menu.art(ctx).silk = upload("menu-silk", image),
+            MenuUpdate::Circle(image, small) => {
+                let art = menu.art(ctx);
+                art.circle = upload("menu-circle", image);
+                art.small_circle = upload("launch-circle", small);
+            }
+        }
+        ctx.request_repaint();
+    }
+
     /// Overlap PNG decoding with window creation. Upload on the render thread.
     pub fn prepare_menu(&mut self) {
         if self.menu.artwork.is_none() && self.menu.preparing.is_none() {
@@ -109,6 +165,7 @@ impl crate::Client {
 
 #[derive(Default)]
 pub(crate) struct Menu {
+    tuning: MenuMotion,
     artwork: Option<art::Artwork>,
     preparing: Option<std::thread::JoinHandle<art::Prepared>>,
     covers: Cache,
@@ -143,6 +200,11 @@ pub(crate) struct Menu {
 }
 
 impl Menu {
+    fn art(&mut self, ctx: &Context) -> &mut art::Artwork {
+        self.artwork
+            .get_or_insert_with(|| art::Artwork::load(ctx, self.preparing.take()))
+    }
+
     /// The caller supplies the full square, including the part beyond the footer.
     pub(super) fn select_logo(&mut self, ui: &mut Ui, rect: Rect, enabled: bool) -> bool {
         let ctx = ui.ctx();
@@ -338,7 +400,7 @@ impl Menu {
         } else {
             Vec2::ZERO
         };
-        let near = 1. - 0.92_f32.powf(elapsed.clamp(0., 0.1) * 60.);
+        let near = crate::live_visuals::menu_response(elapsed, self.tuning.response_ms);
         self.lean += (target - self.lean) * near;
         if (target - self.lean).length() > 0.002 {
             ctx.request_repaint();
@@ -606,7 +668,7 @@ impl Menu {
         let ((lone, large), (near, _)) = (usual.logo(false), usual.logo(true));
         let small = frame.logo(true).1;
         let near = there.center() + (near - base.center()) * placement.scale;
-        let shift = self.lean * vec2(0.9, 0.5) * u;
+        let shift = crate::live_visuals::logo_offset(self.lean) * u;
         let center = lone.lerp(near, open) + shift;
         let rest = large + (small - large) * open;
 
@@ -687,13 +749,21 @@ impl Menu {
             .artwork
             .get_or_insert_with(|| art::Artwork::load(ctx, self.preparing.take()));
         let back = if settings.menu_parallax {
+            let offset = crate::live_visuals::menu_offset(self.lean);
+            let scale = u * self.tuning.parallax_scale;
             screen
-                .expand(2.5 * u)
-                .translate(self.lean * vec2(1.9, 1.1) * u)
+                .expand(2.5_f32.max(offset.abs().max_elem()) * scale)
+                .translate(offset * scale)
         } else {
             screen
         };
-        art.background(&p, back, open, settings.menu_moves());
+        art.background(
+            &p,
+            back,
+            open,
+            settings.menu_moves(),
+            self.tuning.silk_strength,
+        );
         self.music.edges(&p, screen, u);
         let opened = self.opened.map_or(9., |at| (now - at) as f32);
         if !still {
